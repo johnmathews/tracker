@@ -27,3 +27,14 @@ to try, before any commit or push.
     on the home server pulls them ([docs/deployment.md](docs/deployment.md)).
     Check: `gh run list --workflow docker.yml --branch main --limit 1` (the publish; the pull
     itself shows only in the live site's assets)
+
+## Issues
+
+- Tracker: Linear
+- Team: JOH
+- Areas: `tracker`, from the `app` label group. Every tracker issue carries it, and only one `app`
+  label fits an issue.
+- Titles: `Area: claim`, such as `Programmes: …` or `Insights: …`
+- Types: Bug, Feature, Improvement, Maintenance or Investigation, one per issue. Severity goes in
+  the priority field. Security, Reliability and Performance are concern labels; add any that fit.
+- Issues filed before 2026-11-28 are still on GitHub (`gh issue list`). Search both before filing.
