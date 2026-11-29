@@ -375,8 +375,6 @@ The store offers:
 
 - `get(section, id, week)` (a frozen `{}` when that week shows none), `notesOf(section, id, week)`,
   `fieldOf(section, id, week, key)` and `rowsOf(section, id)` (the item's rows by week);
-- `atWeek(section, week)`: each item with rows, and the document that week shows (`{}` for a
-  cleared one);
 - `canSetNotes(section, id, week, text)`, which the new item page asks before it adds anything
   (`id` null for an item not added yet);
 - `setNotes(section, id, week, text)` and `setField(section, id, week, key, text)`, which store the

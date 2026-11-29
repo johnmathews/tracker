@@ -12,7 +12,6 @@ import {
   normaliseDetails,
   normaliseText,
   type DetailRows,
-  type DetailsByItem,
   type DetailsMap,
   type ItemDetails,
 } from '@/lib/storage'
@@ -79,14 +78,6 @@ export const useDetailsStore = defineStore('details', () => {
   /** One of an item's fields for `week`, or '' when it is blank. */
   function fieldOf(section: string, id: string, week: string, key: string): string {
     return get(section, id, week).fields?.[key] ?? ''
-  }
-
-  /** Each item of a tracker with rows, and the document `week` shows of it (`{}` once cleared). */
-  function atWeek(section: string, week: string): DetailsByItem {
-    const out: DetailsByItem = {}
-    if (!Object.hasOwn(docs.value, section)) return out
-    for (const id of Object.keys(docs.value[section]!)) out[id] = get(section, id, week)
-    return out
   }
 
   /** The document `next` makes, normalised, or null when it is over the API's size cap. */
@@ -211,7 +202,6 @@ export const useDetailsStore = defineStore('details', () => {
     get,
     notesOf,
     fieldOf,
-    atWeek,
     canSetNotes,
     setNotes,
     setField,

@@ -210,19 +210,6 @@ describe('details store', () => {
     expect(details.docs).toEqual({})
   })
 
-  it('gives each item with rows and what a week shows of it, a cleared week included', () => {
-    const details = useDetailsStore()
-    details.adopt({
-      exercise: {
-        sq: { '2026-10-05': { notes: 'A' }, '2026-10-26': { notes: 'B' } },
-        pu: { [W]: {} },
-      },
-    })
-    expect(details.atWeek('exercise', W)).toEqual({ sq: { notes: 'A' }, pu: {} })
-    expect(details.atWeek('exercise', '2026-11-02')).toEqual({ sq: { notes: 'B' }, pu: {} })
-    expect(details.atWeek('diet', W)).toEqual({})
-  })
-
   it('adopts every section, one week’s row, and clears', () => {
     const details = useDetailsStore()
     details.adopt({
