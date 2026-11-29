@@ -48,6 +48,16 @@
       "revs": {}
     }
   },
+  "detailsByWeek": {
+    "exercise": {},
+    "cardio": {},
+    "diet": {}
+  },
+  "detailRevsByWeek": {
+    "exercise": {},
+    "cardio": {},
+    "diet": {}
+  },
   "details": {
     "exercise": {},
     "cardio": {},

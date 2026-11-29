@@ -409,6 +409,36 @@
       }
     }
   },
+  "detailsByWeek": {
+    "exercise": {},
+    "cardio": {},
+    "diet": {},
+    "xmwdbhk000001": {
+      "deadlift": {
+        "2026-11-09": {
+          "notes": "Hinge, don’t squat. Bar close to the shins."
+        }
+      },
+      "squat": {
+        "2026-11-09": {
+          "notes": "Belt from week 5."
+        }
+      }
+    }
+  },
+  "detailRevsByWeek": {
+    "exercise": {},
+    "cardio": {},
+    "diet": {},
+    "xmwdbhk000001": {
+      "deadlift": {
+        "2026-11-09": 1
+      },
+      "squat": {
+        "2026-11-09": 1
+      }
+    }
+  },
   "details": {
     "exercise": {},
     "cardio": {},

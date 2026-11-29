@@ -349,8 +349,7 @@ have no entry, and an item with none has no rows. One week's details are `{ note
 (`ItemDetails`): the item's notes in markdown, and its text fields by key. A blank key is left
 out. A row of `{}` is a week whose details were cleared. It is kept, so that week shows nothing,
 not an earlier week's details. The sync store fills it through `adopt` and saves its changes like
-the plans (§7). For now the sync store still caches and sends one document per item: the one the
-current week shows.
+the plans (§7). It caches and sends each row on its own, by item and week.
 
 **Which row a week reads** is `detailsSource` (`src/lib/plans.ts`), the rule `planSource` uses for
 plans. A week reads its own row. With none, it reads the latest earlier row. With none of those,
@@ -444,10 +443,11 @@ with storage blocked or full the app keeps working in memory.
 | Key                                            | Holds                                                                           | Written |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------- |
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
-| `tracker-cache-v6:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
-| `tracker-outbox-v6:<user>`                     | writes not yet sent (§7)                                                        | yes     |
+| `tracker-cache-v7:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
+| `tracker-outbox-v7:<user>`                     | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`       | both    |
+| `tracker-cache-v6:<user>`, `-outbox-v6:<user>` | the cache and outbox from before details had weeks; moved at sign-in (below)    | never   |
 | `tracker-cache-v5:<user>`, `-outbox-v5:<user>` | the cache and outbox from before trackers; moved at sign-in onto the first three | never   |
 | `tracker-cache-v4:<user>`, `-outbox-v4:<user>` | the cache and outbox from before Cardio; moved at sign-in as they are           | never   |
 | `tracker-cache-v3:<user>`, `-outbox-v3:<user>` | the cache and outbox from before item details; moved at sign-in, notes lifted   | never   |
@@ -521,6 +521,22 @@ revisions not known yet (0). One it can't read is dropped, and the app loads afr
 outbox names those trackers' ids already, so its writes move as they are and go out as they were
 queued: marks and plans made offline on older code still reach the server. A tracker write at
 revision 0 that conflicts goes again at the server's revision, since this device never saw one.
+
+The names went to `-v7` on 2026-11-29, when an item's details came to belong to weeks. A `-v7`
+cache keeps the `-v6` shape, but each section's `details` holds every item's rows by week Monday,
+`{}` rows included, and `detailRevs` holds each row's revision by item and week. A tab still open
+on `-v6` code would read a week's row as a document with no notes, and write the cache back with
+every note gone. Moving an older cache gives each item's one document a single row, at the
+tracker's first week with a plan or a mark, or at the current week with neither
+(`detailsAtWeek(docs, firstWeek(plans, log) ?? currentWeek)`). Each item's revision moves to the
+same week. This is where the API's migration puts the same document, so every week shows what it
+showed before. A `details` write queued in an older outbox has no week. It moves to the current
+week, which is the week the older code's write changed on screen. A write lifted from a `-v3` cache
+moves to its tracker's first week instead, where the server keeps migration 7's copy of the note.
+The moved cache then gets a row at that week for each such write, holding what the week shows
+(`{}` for an item with none). That row is what the write sends, and it is the document the older
+code would have sent. Without it the current week would have no row of its own, the write would
+send nothing (§7), and the edit made offline would be lost.
 
 **Migration.** Before weekly plans, one list served every week: `{ exercises, log }` under
 `tracker-v1` (the design prototype's shape, under its key renamed) and `{ foods, log }` under
@@ -1215,10 +1231,14 @@ in the outbox:
 - `tick`: one day of one item and its mark (or `null`), `PUT /api/ticks/…` with `{ "mark": … }`,
   so devices marking different days never collide. An outbox saved before marks had kinds holds
   `done` instead; it is read as `"great"` or `null` on load;
-- `details`: one item's details, sent as `PUT /api/details/<section>/<item>` with
-  `{ details, rev }`, the revision last seen (`detailRevs`). Clearing them sends `{}`. An item
-  whose id holds `/`, or is `.` or `..`, can't be named in that path, so it has no details
-  (`isDetailsId`, below);
+- `details`: one week's row of one item's details, sent as
+  `PUT /api/details/<section>/<item>/<week>` with `{ details, rev }`. The revision is that week's
+  own row's, last seen (`detailRevs`, by item and week), and 0 when the week has no row yet.
+  Clearing them sends `{}`. An edit on a past week also writes the rows `editWeek` pins (§3), and
+  each pinned row is a `details` write of its own, so a past-week edit queues two or three. A row
+  gone from the store sends nothing: the API has no route that removes one. An item whose id
+  holds `/`, or is `.` or `..`, can't be named in that path, so it has no details (`isDetailsId`,
+  below);
 - `tracker-create`: a tracker made here, `POST /api/trackers` with its own `id` (from `newId`),
   `name`, `kind` and the `week` it starts in, so sending it again returns the stored one. The
   server places it last: its position is taken here, and a name or daily target changed since is
@@ -1242,7 +1262,8 @@ Tracker operations come first in each batch the diff makes, so a new tracker exi
 before its plans, marks and details reach it; a daily target change is a `tracker-patch`, not a
 settings write.
 
-A newer operation for the same plan, cell, item's details or settings replaces a queued one. Each
+A newer operation for the same plan, cell, week of an item's details or settings replaces a queued
+one. Each
 carries an id, so the reply to one already in flight removes only that one. Plan, details and
 settings operations read their values when sent, so the server always gets the latest. Operations
 go out one at a time, in order. A tick on a week with no plan of its own creates the plan first, as
@@ -1259,7 +1280,7 @@ pending (`readPending`), and runs once the held details are sent and the outbox 
 | Reply                                               | What happens                                                                                                                  |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | success                                             | dequeued; a plan's or details' new revision is stored                                                                         |
-| 409 with the server copy                            | that week shows the server's plan, or that item the server's details, with a notice                                           |
+| 409 with the server copy                            | that week shows the server's plan, or that week of the item the server's details, with a notice                               |
 | 409 with no server plan or details                  | sent again as a create                                                                                                        |
 | offline, a timeout, or a 5xx with no API error code | kept; retried after 5 s, doubling to 60 s, and at once when the browser is back online                                        |
 | 404 to a details write                              | kept and retried as for a 5xx, holding the operations behind it (below)                                                       |
@@ -1270,9 +1291,12 @@ Two devices creating the same week from the same carried plan send identical ite
 accepts without a conflict (P7 in [decisions.md](decisions.md)), so the common case raises no notice.
 Details follow the same rule.
 
-**A details conflict** brings the server's copy in: the sync store writes it into `base` first, so
-adopting it is no change to send back, then `adoptItem` puts it in the details store. A cleared copy
-(`{}`) reads as no details. A write lifted from a `-v3` cache (§4) is the exception: a 409 at rev 1
+**A details conflict** is one week's. It brings the server's copy of that week's row in: the sync
+store writes it into `base` first, so adopting it is no change to send back, then `adoptItem` puts
+it in the details store at that week. The item's other weeks keep what they have. A cleared copy
+(`{}`) is kept as a cleared row. A conflict with `details: null` means the week has no row on the
+server, so the write goes again as a create, at rev 0. A write lifted from a `-v3` cache (§4) is
+the exception: a 409 at rev 1
 is migration 7's copy of the old note, so it is sent again at rev 1 instead. `SyncStatus` shows `DETAILS_CONFLICT_NOTICE`: "An item's notes or
 details were changed on another device, so this device now shows that version." An item page open
 on that item takes the server's copy into its field instead of overwriting it on the next keystroke.
@@ -1302,9 +1326,19 @@ Vue runs the watcher after a reply can already have landed. Without that, an edi
 tick as the reply would be overwritten before it was ever queued. A refresh therefore never undoes
 an edit that has not reached the server.
 
-**The cache** holds the last state the stores showed, with each plan's and each item's details'
-revision, so a reload or a
-cold start offline shows data at once. It is written on every change and every read. Another tab's
+`stateFromApi` reads each tracker's details from `detailsByWeek` and their revisions from
+`detailRevsByWeek`, by item and week, `{}` rows included ([api.md](api.md) §3). The API still
+sends the older `details` and `detailRevs`, the current week's document per item, for tabs on older
+code; the app reads them only when `detailsByWeek` is missing. That is an API from before details
+had weeks, mid-deploy. Each document then goes at its tracker's first week, as the `-v6` move puts
+it (§4).
+
+**Export and import** still write and send version 6, one document per item (§4). `exportFile`
+takes the document the current week shows of each item, and leaves out an item that shows none.
+`importFile` sends a file's documents as the file has them, and the server places each one.
+
+**The cache** holds the last state the stores showed, with each plan's revision and each row of
+an item's details' revision, so a reload or a cold start offline shows data at once. It is written on every change and every read. Another tab's
 write to it arrives as a `storage` event, and this tab adopts it as both its state and its `base`:
 that tab's own writes are already in the shared outbox. Adopting it also counts as a local change,
 so a read this tab already had in flight cannot overwrite it. Adopting never writes the cache back:

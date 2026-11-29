@@ -28,6 +28,7 @@ import {
   parseExport,
 } from '@/lib/transfer'
 import { dateKey, mondayOf } from '@/lib/dates'
+import { detailsSource } from '@/lib/plans'
 import { TRACKER_TYPES, isTrackerKind, type Section } from '@/lib/trackerTypes'
 import {
   MAX_TRACKERS,
@@ -43,8 +44,10 @@ import {
 type Plan = { items: unknown[]; rev: number }
 /** A map per tracker id: the first three are always there, any other once it has been used. */
 type ByTracker<T> = Record<Section, T> & Partial<Record<string, T>>
-/** An item's stored details: `{}` once cleared, which still holds its revision. */
+/** One week's row of an item's details: `{}` once cleared, which still holds its revision. */
 type Details = { doc: ItemDetails; rev: number }
+/** An item's rows by week Monday, as the API's `item_details` keeps them. */
+type DetailRows = Record<string, Details>
 type Settings = PortableSettings
 
 export type Account = {
@@ -52,7 +55,8 @@ export type Account = {
   /** The account's trackers, ended ones included; the first three as migration 16 makes them. */
   trackers: Tracker[]
   plans: ByTracker<Record<string, Plan>>
-  details: ByTracker<Record<string, Details>>
+  /** Each tracker's items' details by item id, then by week Monday. */
+  details: ByTracker<Record<string, DetailRows>>
   /** Week → item → a 7-bit mask of its marked days, Monday in bit 0, as the API's `days`. */
   ticks: ByTracker<Record<string, Record<string, number>>>
   /** The marked days that are partial, and those missed, as the API's `partial` and `missed`. */
@@ -184,6 +188,21 @@ function setMark(a: Account, s: string, week: string, id: string, day: number, m
   setBit(mapOf(a.missed, s), week, id, bit, m.startsWith('missed'))
   setBit(mapOf(a.solid, s), week, id, bit, m.endsWith('-solid'))
   setBit(mapOf(a.hatch, s), week, id, bit, m.endsWith('-hatch'))
+}
+
+/** Whether `v` is a real Monday as `YYYY-MM-DD`, as the API's `monday_key` checks a week. */
+function isMonday(v: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
+  if (!m) return false
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12)
+  return dateKey(d) === v && d.getDay() === 1
+}
+
+/** The document `week` shows of an item: its source row's (`detailsSource`), or null. */
+function shownIn(rows: DetailRows, week: string): ItemDetails | null {
+  const docs = Object.fromEntries(Object.entries(rows).map(([w, d]) => [w, d.doc]))
+  const source = detailsSource(docs, week)
+  return source === null ? null : docs[source]!
 }
 
 /** The Monday of the week a `YYYY-MM-DD` date falls in, or of today's week; null for a bad date. */
@@ -347,8 +366,14 @@ export class FakeApi {
     return this.calls.map((c) => `${c.method} ${c.path}`).filter((p) => p.includes(prefix))
   }
 
-  /** One tracker's data as the version 5 state words it: plans, log, details and revisions. */
+  /**
+   * One tracker's data as the state words it: plans, log and revisions, its details by item and
+   * week (`{}` rows kept) and theirs, and, for older tabs, `details` and `detailRevs` as the
+   * current week shows them (D8).
+   */
   private section(a: Account, s: string) {
+    const week = dateKey(mondayOf(new Date()))
+    const rows = Object.entries(a.details[s] ?? {})
     return {
       plans: Object.fromEntries(Object.entries(a.plans[s] ?? {}).map(([w, p]) => [w, p.items])),
       log: Object.fromEntries(
@@ -357,23 +382,36 @@ export class FakeApi {
           Object.fromEntries(Object.keys(items).map((id) => [id, marksOf(a, s, w, id)])),
         ]),
       ),
-      // As the API: a cleared document is left out of `details` but keeps its revision.
+      // As the API: an item showing none, or a cleared document, is left out of `details`, but
+      // keeps the current week's own revision (0 with no row there).
       details: Object.fromEntries(
-        Object.entries(a.details[s] ?? {})
-          .filter(([, d]) => Object.keys(d.doc).length)
-          .map(([id, d]) => [id, d.doc]),
+        rows.flatMap(([id, byWeek]) => {
+          const doc = shownIn(byWeek, week)
+          return doc && Object.keys(doc).length ? [[id, doc]] : []
+        }),
       ),
       revs: Object.fromEntries(Object.entries(a.plans[s] ?? {}).map(([w, p]) => [w, p.rev])),
-      detailRevs: Object.fromEntries(
-        Object.entries(a.details[s] ?? {}).map(([id, d]) => [id, d.rev]),
+      detailRevs: Object.fromEntries(rows.map(([id, byWeek]) => [id, byWeek[week]?.rev ?? 0])),
+      detailsByWeek: Object.fromEntries(
+        rows.map(([id, byWeek]) => [
+          id,
+          Object.fromEntries(Object.entries(byWeek).map(([w, d]) => [w, d.doc])),
+        ]),
+      ),
+      detailRevsByWeek: Object.fromEntries(
+        rows.map(([id, byWeek]) => [
+          id,
+          Object.fromEntries(Object.entries(byWeek).map(([w, d]) => [w, d.rev])),
+        ]),
       ),
     }
   }
 
   /**
    * `GET /api/state` (docs/api.md §3): the trackers, each one's data under `sections`, its items'
-   * details and their revisions under keys of their own, and the settings; plus the version 5
-   * state's `exercise`, `cardio` and `diet`, as the API still sends them.
+   * details by week and their revisions under keys of their own, the older `details` and
+   * `detailRevs`, and the settings; plus the version 5 state's `exercise`, `cardio` and `diet`, as
+   * the API still sends them.
    */
   state(name: string): unknown {
     const a = this.accounts.get(name)!
@@ -387,13 +425,21 @@ export class FakeApi {
       sections: Object.fromEntries(
         Object.entries(each).map(([id, { plans, log, revs }]) => [id, { plans, log, revs }]),
       ),
+      detailsByWeek: by('detailsByWeek'),
+      detailRevsByWeek: by('detailRevsByWeek'),
       details: by('details'),
       detailRevs: by('detailRevs'),
-      exercise: this.section(a, 'exercise'),
-      cardio: this.section(a, 'cardio'),
-      diet: this.section(a, 'diet'),
+      exercise: this.old(a, 'exercise'),
+      cardio: this.old(a, 'cardio'),
+      diet: this.old(a, 'diet'),
       settings: a.settings,
     }
+  }
+
+  /** One of the first three trackers' data as the version 5 state words it. */
+  private old(a: Account, s: string) {
+    const { plans, log, details, revs, detailRevs } = this.section(a, s)
+    return { plans, log, details, revs, detailRevs }
   }
 
   /**
@@ -587,16 +633,17 @@ export class FakeApi {
       }
       return error(409, 'conflict', { items: current?.items ?? null, rev })
     }
-    m = path.match(/^\/details\/([^/]+)\/([^/]+)$/)
+    // One week's row; the route without a week writes the current week's (D8).
+    m = path.match(/^\/details\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/)
     if (method === 'PUT' && m) {
-      const all = mapOf(a.details, m[1]!)
-      const id = decodeURIComponent(m[2]!)
+      const week = m[3] ?? dateKey(mondayOf(new Date()))
+      const all = (mapOf(a.details, m[1]!)[decodeURIComponent(m[2]!)] ??= {})
       const doc = normaliseDetails(body.details)
-      if (!doc || typeof body.rev !== 'number') return error(400, 'invalid')
-      const current = all[id]
+      if (!doc || typeof body.rev !== 'number' || !isMonday(week)) return error(400, 'invalid')
+      const current = all[week]
       const rev = current?.rev ?? 0
       if (body.rev === rev) {
-        all[id] = { doc, rev: rev + 1 }
+        all[week] = { doc, rev: rev + 1 }
         return Response.json({ rev: rev + 1 })
       }
       if (current && JSON.stringify(current.doc) === JSON.stringify(doc)) {
@@ -915,18 +962,26 @@ export class FakeApi {
       for (const [week, items] of Object.entries(incoming.plans)) {
         mapOf(a.plans, section)[week] ??= { items, rev: 1 }
       }
-      for (const [id, doc] of Object.entries(incoming.details)) {
-        const current = mapOf(a.details, section)[id]
-        if (!current?.doc || !Object.keys(current.doc).length) {
-          mapOf(a.details, section)[id] = { doc, rev: (current?.rev ?? 0) + 1 }
-        }
-      }
       for (const [week, entries] of Object.entries(incoming.log)) {
         for (const [id, days] of Object.entries(entries)) {
           // A marked day keeps its mark; an empty one takes the file's.
           const before = marksOf(a, section, week, id)
           days.forEach((mark, i) => setMark(a, section, week, id, i, before[i] ?? mark))
         }
+      }
+      // As the API: an item with a document in any week keeps its rows; one with cleared rows
+      // only takes the file's in each of them; a new one lands at the tracker's first week.
+      const first =
+        [
+          ...Object.keys(a.plans[section] ?? {}),
+          ...Object.keys(a.ticks[section] ?? {}),
+        ].sort()[0] ?? dateKey(mondayOf(new Date()))
+      for (const [id, doc] of Object.entries(incoming.details)) {
+        const rows = (mapOf(a.details, section)[id] ??= {})
+        const weeks = Object.values(rows)
+        if (weeks.some((d) => Object.keys(d.doc).length)) continue
+        if (!weeks.length) rows[first] = { doc, rev: 1 }
+        for (const d of weeks) Object.assign(d, { doc, rev: d.rev + 1 })
       }
     }
     // As the API: saved settings stay, but the file's goals and limits fill empty ones (F17, K107).

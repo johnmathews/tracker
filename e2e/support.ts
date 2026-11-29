@@ -41,13 +41,16 @@ type Tracker = {
   rev: number
 }
 
-/** One tracker's data as the mock keeps it. */
+/**
+ * One tracker's data as the mock keeps it: its items' details and their revisions by item id,
+ * then by week Monday.
+ */
 type Section = {
   plans: Record<string, Record<string, unknown>[]>
   log: Record<string, Record<string, (string | null)[]>>
-  details: Record<string, unknown>
+  details: Record<string, Record<string, unknown>>
   revs: Record<string, number>
-  detailRevs: Record<string, number>
+  detailRevs: Record<string, Record<string, number>>
 }
 
 /** The first three trackers, as every account starts (K123). */
@@ -82,11 +85,15 @@ function state() {
           { id: 'kh', name: 'Kettlebell halos', reps: 8, perSide: true, target: 2 },
         ],
       },
-      // Each item's notes, one copy for every week (D2).
+      // Each item's notes, in a row at the plan's week, which every week reads (D2, D3).
       details: {
-        pu: { notes: 'Slow on the way down. [Form video](https://example.com/push-ups)' },
+        pu: {
+          [MONDAY]: { notes: 'Slow on the way down. [Form video](https://example.com/push-ups)' },
+        },
         kh: {
-          notes: '**Ribs down.** Change direction each set, and keep the bell close to the head.',
+          [MONDAY]: {
+            notes: '**Ribs down.** Change direction each set, and keep the bell close to the head.',
+          },
         },
       },
       log: {
@@ -99,7 +106,7 @@ function state() {
         },
       },
       revs: {},
-      detailRevs: { pu: 1, kh: 1 },
+      detailRevs: { pu: { [MONDAY]: 1 }, kh: { [MONDAY]: 1 } },
     },
     // Cardio (K90): a time, a distance, each marked like an exercise.
     cardio: {
@@ -143,8 +150,8 @@ function sectionOf(s: MockState, id: string): Section {
 
 /**
  * GET /api/state as the API sends it (docs/api.md §3): the trackers, then each one's plans, log
- * and revisions under `sections`, its details and their revisions under `details` and
- * `detailRevs`, by tracker id.
+ * and revisions under `sections`, its details by item and week and their revisions under
+ * `detailsByWeek` and `detailRevsByWeek`, by tracker id.
  */
 function stateReply(s: MockState) {
   const by = <T>(pick: (d: Section) => T) =>
@@ -152,8 +159,8 @@ function stateReply(s: MockState) {
   return {
     trackers: s.trackers,
     sections: by((d) => ({ plans: d.plans, log: d.log, revs: d.revs })),
-    details: by((d) => d.details),
-    detailRevs: by((d) => d.detailRevs),
+    detailsByWeek: by((d) => d.details),
+    detailRevsByWeek: by((d) => d.detailRevs),
     settings: s.settings,
   }
 }
@@ -162,7 +169,8 @@ function stateReply(s: MockState) {
  * The tracker and plan writes, kept as the API keeps them, so a later read of the state returns
  * what the app wrote: `POST /trackers` adds one last, `PATCH /trackers/<id>` renames it or sets
  * its daily target, `POST /trackers/<id>/end` ends it, `PUT /plans/<id>/<week>` stores a plan and
- * `PUT /ticks/<id>/<week>/<item>/<day>` a mark and `PUT /details/<id>/<item>` an item's details.
+ * `PUT /ticks/<id>/<week>/<item>/<day>` a mark and `PUT /details/<id>/<item>/<week>` a week of an
+ * item's details.
  * Null for any other route.
  */
 function trackerReply(s: MockState, method: string, path: string, body: unknown): unknown {
@@ -206,13 +214,14 @@ function trackerReply(s: MockState, method: string, path: string, body: unknown)
     d.revs[plan[2]!] = (d.revs[plan[2]!] ?? 0) + 1
     return { rev: d.revs[plan[2]!] }
   }
-  const doc = /^\/details\/([^/]+)\/([^/]+)$/.exec(path)
+  const doc = /^\/details\/([^/]+)\/([^/]+)\/([0-9-]+)$/.exec(path)
   if (method === 'PUT' && doc) {
     const d = sectionOf(s, decodeURIComponent(doc[1]!))
-    const item = decodeURIComponent(doc[2]!)
-    d.details[item] = b.details
-    d.detailRevs[item] = (d.detailRevs[item] ?? 0) + 1
-    return { rev: d.detailRevs[item] }
+    const [item, week] = [decodeURIComponent(doc[2]!), doc[3]!]
+    const revs = (d.detailRevs[item] ??= {})
+    ;(d.details[item] ??= {})[week] = b.details
+    revs[week] = (revs[week] ?? 0) + 1
+    return { rev: revs[week] }
   }
   const tick = /^\/ticks\/([^/]+)\/([0-9-]+)\/([^/]+)\/([0-6])$/.exec(path)
   if (method === 'PUT' && tick) {
@@ -289,7 +298,7 @@ function askReply(method: string, path: string): { json?: unknown; body?: string
 
 /**
  * Opens the app signed in as alice, with the API mocked: /auth/me knows her, /state returns the
- * week above as a version 6 state, tracker, plan and mark writes are kept (`trackerReply`), and
+ * week above, tracker, plan, mark and details writes are kept (`trackerReply`), and
  * every other write succeeds. With `ask`, the planner answers questions: the bar has
  * Ask, and /api/ask answers from the history and the answer above.
  */
@@ -381,7 +390,7 @@ export async function openApp(
       if (sessionStorage.getItem('e2e-seeded')) return
       sessionStorage.setItem('e2e-seeded', '1')
       localStorage.setItem('tracker-session-v1', JSON.stringify({ user: 'alice' }))
-      localStorage.setItem('tracker-cache-v6:alice', JSON.stringify(st))
+      localStorage.setItem('tracker-cache-v7:alice', JSON.stringify(st))
       localStorage.setItem('tracker-settings-v1', JSON.stringify({ theme }))
     },
     [cacheOf(s), theme] as const,
@@ -392,7 +401,7 @@ export async function openApp(
   return s
 }
 
-/** The app's cache as it writes it (`tracker-cache-v6`): the state with each tracker's data whole. */
+/** The app's cache as it writes it (`tracker-cache-v7`): the state with each tracker's data whole. */
 function cacheOf(s: MockState) {
   return {
     trackers: s.trackers,

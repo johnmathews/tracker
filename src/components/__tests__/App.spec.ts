@@ -7,15 +7,19 @@ import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { SESSION_KEY, useSessionStore } from '@/stores/session'
-import { CACHE_PREFIX, type SyncState } from '@/stores/sync'
+import { CACHE_PREFIX, OLD_CACHE_PREFIXES, type SyncState } from '@/stores/sync'
 import {
   DRAWINGS,
   MARKS,
   defaultExercises,
   markDrawing,
   markKind,
+  type DetailsByItem,
+  type Log,
   type PortableSettings,
 } from '@/lib/storage'
+import type { Plans } from '@/lib/plans'
+import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { readFixture } from '@/lib/__tests__/fixtures'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, cached, emptyState, signedIn } from '@/lib/__tests__/signedIn'
@@ -627,11 +631,11 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     const state = emptyState()
     state.sections.exercise.plans = { '2026-10-05': defaultExercises() }
     const old = { notes: 'Old', fields: { equipment: 'Rack' } }
-    state.sections.exercise.details = { sq: old }
+    state.sections.exercise.details = { sq: { '2026-10-05': old } }
     mountApp(state)
     const account = api.accounts.get(USER)!
     account.plans.exercise['2026-10-05'] = { items: defaultExercises(), rev: 1 }
-    account.details.exercise.sq = { doc: old, rev: 1 }
+    account.details.exercise.sq = { '2026-10-05': { doc: old, rev: 1 } }
   }
   const note = () =>
     ex()
@@ -1218,18 +1222,29 @@ describe('export and import', () => {
 describe('export and import with the sample data', () => {
   // Four weeks of edited plans, ticks and diet over a five-week span, items' details, two trackers
   // of the account's own (one ended), plus non-default settings (fixtures/transfer/sample/). The
-  // storage is alice's cache as the sync store keeps it, under the current key: a new cache
-  // format needs a new sample. `storage.json` and `export.json` are the version 5 pair: the file
-  // still imports, onto the first three trackers.
+  // storage is alice's cache as the `-v6` code kept it, one document per item: seeded under its
+  // own key, it moves to the current one at sign-in, each document to its tracker's first week
+  // (D3). `storage.json` and `export.json` are the version 5 pair: the file still imports, onto
+  // the first three trackers.
   const storage = readFixture<Record<string, unknown>>('sample/storage-v6.json')
   const sample = readFixture<Record<string, unknown>>('sample/export-v6.json')
   const v5Storage = readFixture<Record<string, unknown>>('sample/storage.json')
   const v5Sample = readFixture<Record<string, unknown>>('sample/export.json')
 
-  const cache = storage[CACHE_PREFIX + USER] as SyncState
+  const V6_KEY = OLD_CACHE_PREFIXES.find((p) => p.endsWith('-v6:'))! + USER
   type Section = { plans: unknown; log: unknown; details: unknown }
+  const cache = storage[V6_KEY] as { trackers: { id: string }[]; sections: Record<string, Section> }
   const v5Cache = v5Storage['tracker-cache-v5:alice'] as Record<string, Section>
   const strip = ({ plans, log, details }: Section) => ({ plans, log, details })
+  /** A section from before details had weeks, each document at its tracker's first week (D3). */
+  const dated = ({ plans, log, details }: Section) => ({
+    plans,
+    log,
+    details: detailsAtWeek(
+      details as DetailsByItem,
+      firstWeek(plans as Plans<unknown>, log as Log) ?? '2026-10-19',
+    ),
+  })
   const [exercise, cardio, diet] = (['exercise', 'cardio', 'diet'] as const).map((id) =>
     strip(v5Cache[id]!),
   )
@@ -1237,16 +1252,28 @@ describe('export and import with the sample data', () => {
   // The cache and the file carry the same goals.
   const { goals, limits } = v5Sample.settings as PortableSettings
 
-  /** The sample as alice's cache, a fresh copy each time. */
-  function sampleCache(): SyncState {
-    return JSON.parse(JSON.stringify(cache)) as SyncState
+  /** A browser signed in as alice whose cache is the sample, under its `-v6` key. */
+  function signedInWithSample(): FakeApi {
+    const fake = signedIn()
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    localStorage.setItem(V6_KEY, JSON.stringify(cache))
+    return fake
   }
 
-  it('holds the cache under the current key', () => {
-    expect(
-      cache,
-      `fixtures/transfer/sample/storage.json needs ${CACHE_PREFIX}${USER}`,
-    ).toBeDefined()
+  it('holds the cache under the -v6 key', () => {
+    expect(cache, `fixtures/transfer/sample/storage-v6.json needs ${V6_KEY}`).toBeDefined()
+  })
+
+  it('moves the sample cache to the current key, each document at its tracker’s first week', () => {
+    api = signedInWithSample()
+    api.stall('GET', '/state') // show the moved cache, as the browser does before the server answers
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    expect(localStorage.getItem(V6_KEY)).toBeNull()
+    for (const t of cache.trackers) {
+      expect(strip(cached().sections[t.id]!)).toEqual(dated(cache.sections[t.id]!))
+    }
   })
 
   function button(name: string) {
@@ -1272,12 +1299,13 @@ describe('export and import with the sample data', () => {
     })
     URL.revokeObjectURL = vi.fn<(url: string) => void>()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    api = signedIn(sampleCache())
+    api = signedInWithSample()
     api.stall('GET', '/state') // show the cache, as the browser does before the server answers
     const pinia = createPinia()
     setActivePinia(pinia)
     wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
-    // The seeded week shows its edited plan, so the app really loaded the sample.
+    // The seeded week shows its edited plan, so the app really loaded the moved sample. Its
+    // export is the sample file: each item's document, as the current week shows it.
     expect(
       ex()
         .findAll('[data-testid="item-name"]')
@@ -1305,11 +1333,13 @@ describe('export and import with the sample data', () => {
     )
     await button('Import').trigger('click')
     await flushPromises()
-    expect(strip(cached().sections.exercise)).toEqual(exercise)
-    expect(strip(cached().sections.cardio)).toEqual(cardio)
-    expect(strip(cached().sections.diet)).toEqual(diet)
+    // The cache keeps each item's details by week: the file's document, at the first week.
+    expect(strip(cached().sections.exercise)).toEqual(dated(exercise!))
+    expect(strip(cached().sections.cardio)).toEqual(dated(cardio!))
+    expect(strip(cached().sections.diet)).toEqual(dated(diet!))
     expect(cached().settings).toEqual({ accent, dailyPick, foodPick, goals, limits })
-    // Every plan, tick and item's details reached the server too, under the first three ids.
+    // Every plan, tick and item's details reached the server too, under the first three ids, which
+    // the state's version 5 keys word as the current week shows them.
     const server = api.state(USER) as Record<'exercise' | 'cardio' | 'diet', Section> & {
       settings: unknown
     }
@@ -1337,7 +1367,7 @@ describe('export and import with the sample data', () => {
       (sample.trackers as { id: string }[]).map((t) => t.id),
     )
     for (const t of cache.trackers) {
-      expect(strip(cached().sections[t.id]!)).toEqual(strip(cache.sections[t.id]!))
+      expect(strip(cached().sections[t.id]!)).toEqual(dated(cache.sections[t.id]!))
     }
   })
 })

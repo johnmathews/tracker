@@ -22,7 +22,8 @@ import {
  *
  * Each row records what one version stores: the marks, the fields an exercise, a cardio item and a
  * food keep, the keys a cache holds, the keys of a cached section, the keys an item's details
- * keep, and the keys of a cached tracker. A row may change only before its version ships.
+ * keep, the keys a cached item's details keep from one holding a week's row and a note, and the
+ * keys of a cached tracker. A row may change only before its version ships.
  */
 type Format = {
   marks: string[]
@@ -32,6 +33,7 @@ type Format = {
   sections: string[]
   section: string[]
   details: string[]
+  cachedItem: string[]
   tracker: string[]
 }
 
@@ -66,6 +68,7 @@ const FORMATS: Record<string, Format> = {
     sections: ['diet', 'exercise', 'settings'],
     section: ['log', 'plans', 'revs'],
     details: [],
+    cachedItem: [],
     tracker: [],
   },
   // Item details (D2): an item's notes leave its plan for its details, one copy for every week.
@@ -77,6 +80,7 @@ const FORMATS: Record<string, Format> = {
     sections: ['diet', 'exercise', 'settings'],
     section: ['detailRevs', 'details', 'log', 'plans', 'revs'],
     details: ['fields', 'notes'],
+    cachedItem: ['notes'],
     tracker: [],
   },
   // Cardio (K90): a third section, whose items keep a time and a distance.
@@ -88,6 +92,7 @@ const FORMATS: Record<string, Format> = {
     sections: ['cardio', 'diet', 'exercise', 'settings'],
     section: ['detailRevs', 'details', 'log', 'plans', 'revs'],
     details: ['fields', 'notes'],
+    cachedItem: ['notes'],
     tracker: [],
   },
   // Trackers are the account's own (K123): the cache holds them, and each one's data by its id.
@@ -99,6 +104,19 @@ const FORMATS: Record<string, Format> = {
     sections: ['sections', 'settings', 'trackers'],
     section: ['detailRevs', 'details', 'log', 'plans', 'revs'],
     details: ['fields', 'notes'],
+    cachedItem: ['notes'],
+    tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
+  },
+  // Details belong to weeks: a cached item's details are its rows by week Monday, `{}` included.
+  'tracker-cache-v7:': {
+    marks: MARK_NAMES,
+    exercise: ['duration', 'id', 'name', 'perSide', 'reps', 'sets', 'target', 'weight'],
+    cardio: ['distance', 'duration', 'id', 'name', 'target'],
+    food: ['id', 'name', 'target'],
+    sections: ['sections', 'settings', 'trackers'],
+    section: ['detailRevs', 'details', 'log', 'plans', 'revs'],
+    details: ['fields', 'notes'],
+    cachedItem: ['2026-10-19'],
     tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
   },
 }
@@ -135,7 +153,13 @@ describe('the stored format (K14)', () => {
       probe: 'not a field',
     })
     const tracker = { id: 'exercise', name: 'Strength', kind: 'strength', rev: 1, probe: 'x' }
-    const state = normaliseState({ trackers: [tracker], probe: 'not a key' })!
+    // An item's details as a week's row and as one document: a format keeps one of the two.
+    const item = { '2026-10-19': { notes: 'a week’s note' }, notes: 'a note' }
+    const state = normaliseState({
+      trackers: [tracker],
+      sections: { exercise: { details: { sq: item } } },
+      probe: 'not a key',
+    })!
     const now = {
       marks: [...MARKS],
       exercise: keptFields(normaliseExercise),
@@ -144,6 +168,7 @@ describe('the stored format (K14)', () => {
       sections: Object.keys(state).sort(),
       section: Object.keys(state.sections.exercise!).sort(),
       details: Object.keys(details ?? {}).sort(),
+      cachedItem: Object.keys(state.sections.exercise!.details.sq ?? {}).sort(),
       tracker: Object.keys(state.trackers[0]!).sort(),
     }
     expect(

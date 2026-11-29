@@ -15,7 +15,6 @@ import {
   REFUSED_NOTICE,
   TRACKER_CONFLICT_NOTICE,
   TRACKER_FULL_NOTICE,
-  DETAILS_CONFLICT_NOTICE,
   diff,
   legacyState,
   normaliseState,
@@ -25,7 +24,7 @@ import {
 } from '@/stores/sync'
 import { DATA_KEY, DIET_KEY, LEGACY_DATA_KEY, defaultExercises } from '@/lib/storage'
 import type { Arrangement, ItemSections } from '@/lib/itemSections'
-import type { DetailsByItem, Log } from '@/lib/storage'
+import type { DetailsMap, Log } from '@/lib/storage'
 import type { Plans } from '@/lib/plans'
 import type { TrackerTypeId } from '@/lib/trackerTypes'
 import type { TrackerInfo } from '@/lib/trackers'
@@ -33,9 +32,16 @@ import type { ExportData } from '@/lib/transfer'
 import { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, cached, emptyState, oldState } from '@/lib/__tests__/signedIn'
 
-// The -v3 names (before item details) are moved and lifted in syncDetails.spec.ts.
-const [V5_CACHE, V4_CACHE, , V2_CACHE, V1_CACHE] = OLD_CACHE_PREFIXES
-const [V5_OUTBOX, V4_OUTBOX, , V2_OUTBOX, V1_OUTBOX] = OLD_OUTBOX_PREFIXES
+// The -v3 names (before item details) and the -v6 ones (before details had weeks) are moved in
+// syncDetails.spec.ts.
+const named = (prefixes: readonly string[], v: number) =>
+  prefixes.find((p) => p.endsWith(`-v${v}:`))!
+const [V5_CACHE, V4_CACHE, V2_CACHE, V1_CACHE] = [5, 4, 2, 1].map((v) =>
+  named(OLD_CACHE_PREFIXES, v),
+)
+const [V5_OUTBOX, V4_OUTBOX, V2_OUTBOX, V1_OUTBOX] = [5, 4, 2, 1].map((v) =>
+  named(OLD_OUTBOX_PREFIXES, v),
+)
 
 const NOW = new Date(2026, 9, 23, 18, 0)
 const WEEK = '2026-10-19'
@@ -730,7 +736,9 @@ describe('sync', () => {
     const trackers = useTrackersStore()
     sync.start(USER, lost)
     expect(trackers.markOf('exercise', 'sq', 0)).toBe('partial')
-    expect(cached().sections.exercise.details).toEqual({ sq: { notes: 'Knees out' } })
+    // One document per item, at the tracker's first week (D3), its revision with it.
+    expect(cached().sections.exercise.details).toEqual({ sq: { [WEEK]: { notes: 'Knees out' } } })
+    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [WEEK]: 2 } })
     expect(cached().sections.exercise.revs).toEqual({ [WEEK]: 3 })
     expect(cached().sections.cardio).toEqual({
       plans: {},
@@ -1328,14 +1336,14 @@ describe('trackers (K123)', () => {
     api.stall('GET', '/state')
     const a = api.accounts.get(USER)!
     a.trackers.push({ ...a.trackers[1]!, id: 'xsrv', name: 'Other', position: 3, rev: 1 })
-    a.details.xsrv = { le: { doc: { notes: 'Theirs' }, rev: 2 } }
+    a.details.xsrv = { le: { [WEEK]: { doc: { notes: 'Theirs' }, rev: 2 } } }
     localStorage.setItem(
       OUTBOX_PREFIX + USER,
       JSON.stringify([
         // Another tab's create for one of the first three, which the server holds already.
         { kind: 'tracker-create', section: 'cardio', id: 'a' },
         { kind: 'tracker-end', section: 'xsrv', week: WEEK, id: 'b' },
-        { kind: 'details', section: 'xsrv', item: 'le', id: 'c' },
+        { kind: 'details', section: 'xsrv', item: 'le', week: WEEK, id: 'c' },
       ]),
     )
     const { sync } = await start(emptyState())
@@ -1345,8 +1353,11 @@ describe('trackers (K123)', () => {
       week: WEEK,
     })
     expect(api.tracker(USER, 'xsrv')!.endWeek).toBe(WEEK)
-    expect(useDetailsStore().notesOf('xsrv', 'le', WEEK)).toBe('Theirs')
-    expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
+    // A week's details this device holds no row for send nothing: `{}` would clear the week on
+    // the server, where a missing row reads another week's. The server's note stays.
+    expect(api.paths('PUT /details')).toEqual([])
+    expect(api.accounts.get(USER)!.details.xsrv!.le![WEEK]!.doc).toEqual({ notes: 'Theirs' })
+    expect(sync.notice).toBeNull()
   })
 
   it('keeps its own earlier end over a later one the server’s copy brings', async () => {
@@ -1474,7 +1485,9 @@ describe('upgrading from the cache and outbox before trackers (-v5)', () => {
     expect([trackers.dailyTarget('exercise'), trackers.dailyTarget('diet')]).toEqual([4, 5])
     expect(trackers.itemsOf('diet')).toEqual([{ id: 'veg', name: 'Vegetables', target: 7 }])
     expect(useDetailsStore().notesOf('diet', 'veg', WEEK)).toBe('Greens')
-    // The details move as they are: nothing is lifted or queued.
+    expect(useDetailsStore().notesOf('diet', 'veg', '2026-10-05')).toBe('Greens')
+    // Each document moves to the tracker's first week: nothing is lifted or queued.
+    expect(cached().sections.diet.details).toEqual({ veg: { [WEEK]: { notes: 'Greens' } } })
     expect(outbox()).toEqual([])
     expect(cached().trackers).toHaveLength(3)
   })
@@ -1741,7 +1754,7 @@ describe('diff', () => {
       exercise: { plans: {}, log: {}, details: {} },
       cardio: { plans: {}, log: {}, details: {} },
       diet: { plans: {}, log: {}, details: {} },
-    } as Record<string, { plans: Plans<unknown>; log: Log; details: DetailsByItem }>,
+    } as Record<string, { plans: Plans<unknown>; log: Log; details: DetailsMap }>,
     settings: { ...settings } as Parameters<typeof diff>[0]['settings'],
   })
 
@@ -1890,9 +1903,9 @@ describe('normaliseState', () => {
             [WEEK]: [{ id: 'cy', name: 'Cycling', duration: 1799.6, distance: 0, reps: 3 }],
           },
           log: { [WEEK]: { cy: ['partial-hatch', 'nope'] } },
-          details: { cy: { fields: { route: ' The river ' } } },
+          details: { cy: { [WEEK]: { fields: { route: ' The river ' } } } },
           revs: { [WEEK]: 4 },
-          detailRevs: { cy: 2 },
+          detailRevs: { cy: { [WEEK]: 2 } },
         },
       },
     })!
@@ -1902,9 +1915,9 @@ describe('normaliseState', () => {
     expect(state.sections.xswim).toEqual({
       plans: { [WEEK]: [{ id: 'cy', name: 'Cycling', duration: 1800, target: 3 }] },
       log: { [WEEK]: { cy: ['partial-hatch', null, null, null, null, null, null] } },
-      details: { cy: { fields: { route: 'The river' } } },
+      details: { cy: { [WEEK]: { fields: { route: 'The river' } } } },
       revs: { [WEEK]: 4 },
-      detailRevs: { cy: 2 },
+      detailRevs: { cy: { [WEEK]: 2 } },
     })
   })
 
@@ -1932,13 +1945,19 @@ describe('normaliseState', () => {
 })
 
 describe('stateFromApi', () => {
-  it('reads the API’s keys, each tracker’s details moved into its section', () => {
+  it('reads the API’s keys, each tracker’s details by week moved into its section', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
     api = new FakeApi()
     const a = api.addUser(USER)
     a.plans.exercise[WEEK] = { items: [PUSHUPS], rev: 2 }
-    a.details.diet.veg = { doc: { notes: 'Greens' }, rev: 3 }
-    a.details.diet.nuts = { doc: {}, rev: 1 }
-    const state = stateFromApi(api.state(USER))!
+    a.details.diet.veg = {
+      '2026-10-12': { doc: { notes: 'October' }, rev: 2 },
+      [WEEK]: { doc: { notes: 'Greens' }, rev: 3 },
+    }
+    a.details.diet.nuts = { [WEEK]: { doc: {}, rev: 1 } }
+    const state = stateFromApi(api.state(USER), WEEK)!
+    vi.useRealTimers()
     expect(state.trackers.map((t) => [t.id, t.rev])).toEqual([
       ['exercise', 1],
       ['cardio', 1],
@@ -1948,48 +1967,92 @@ describe('stateFromApi', () => {
       plans: { [WEEK]: [PUSHUPS] },
       revs: { [WEEK]: 2 },
     })
+    // A cleared week is a row of its own.
     expect(state.sections.diet).toMatchObject({
-      details: { veg: { notes: 'Greens' } },
-      detailRevs: { veg: 3, nuts: 1 },
+      details: {
+        veg: { '2026-10-12': { notes: 'October' }, [WEEK]: { notes: 'Greens' } },
+        nuts: { [WEEK]: {} },
+      },
+      detailRevs: { veg: { '2026-10-12': 2, [WEEK]: 3 }, nuts: { [WEEK]: 1 } },
     })
+  })
+
+  it('reads an API from before details had weeks, each document at its tracker’s first week', () => {
+    const state = stateFromApi(
+      {
+        trackers: [{ id: 'exercise', name: 'Strength', kind: 'strength', position: 0, rev: 1 }],
+        sections: { exercise: { plans: { '2026-10-05': [PUSHUPS] }, log: {}, revs: {} } },
+        details: { exercise: { pu: { notes: 'Slow' } }, xnone: { a: { notes: 'Gone' } } },
+        detailRevs: { exercise: { pu: 2, kh: 1 } },
+      },
+      WEEK,
+    )!
+    expect(state.sections.exercise).toMatchObject({
+      details: { pu: { '2026-10-05': { notes: 'Slow' } } },
+      detailRevs: { pu: { '2026-10-05': 2 }, kh: { '2026-10-05': 1 } },
+    })
+    // A tracker with no plan or mark puts them at the current week.
+    const bare = stateFromApi(
+      {
+        trackers: [{ id: 'diet', name: 'Food', kind: 'food', position: 0, rev: 1 }],
+        details: { diet: { veg: { notes: 'Greens' } } },
+      },
+      WEEK,
+    )!
+    expect(bare.sections.diet!.details).toEqual({ veg: { [WEEK]: { notes: 'Greens' } } })
   })
 
   it('passes over a tracker it can’t read, and keeps at most 100', () => {
     const t = { name: 'T', kind: 'food', position: 0, rev: 1 }
-    const state = stateFromApi({
-      trackers: ['nope', { ...t, id: 'bad id' }, { ...t, id: 'xok' }],
-      sections: { xok: { plans: {} } },
-    })!
+    const state = stateFromApi(
+      {
+        trackers: ['nope', { ...t, id: 'bad id' }, { ...t, id: 'xok' }],
+        sections: { xok: { plans: {} } },
+      },
+      WEEK,
+    )!
     expect(state.trackers.map((x) => x.id)).toEqual(['xok'])
     const many = Array.from({ length: 105 }, (_, i) => ({ ...t, id: `x${i}` }))
     expect(normaliseState({ trackers: many })!.trackers).toHaveLength(100)
   })
 
   it('ignores the version 5 keys, and reads nothing without a list of trackers', () => {
-    expect(stateFromApi(null)).toBeNull()
+    expect(stateFromApi(null, WEEK)).toBeNull()
     const v5 = { exercise: { plans: { [WEEK]: [PUSHUPS] } }, diet: {}, settings: null }
-    expect(stateFromApi(v5)).toBeNull()
-    const state = stateFromApi({ ...v5, trackers: [], sections: {} })!
+    expect(stateFromApi(v5, WEEK)).toBeNull()
+    const state = stateFromApi({ ...v5, trackers: [], sections: {} }, WEEK)!
     expect(state).toEqual({ trackers: [], sections: {}, settings: null })
   })
 })
 
 describe('legacyState', () => {
   it('maps a cache from before trackers onto the first three, named and with its daily picks', () => {
-    const state = legacyState({
-      exercise: { plans: { [WEEK]: [PUSHUPS] }, revs: { [WEEK]: 2 } },
-      diet: {},
-      settings: { accent: '#30d158', dailyPick: 5, foodPick: 4, goals: 'x' },
-    })!
+    const state = legacyState(
+      {
+        exercise: {
+          plans: { [WEEK]: [PUSHUPS] },
+          revs: { [WEEK]: 2 },
+          details: { pu: { notes: 'Slow' } },
+          detailRevs: { pu: 2 },
+        },
+        diet: { details: { veg: { notes: 'Greens' } } },
+        settings: { accent: '#30d158', dailyPick: 5, foodPick: 4, goals: 'x' },
+      },
+      '2026-10-26',
+    )!
     expect(state.trackers.map((t) => [t.id, t.name, t.kind, t.dailyTarget, t.rev])).toEqual([
       ['exercise', 'Strength', 'strength', 5, 0],
       ['cardio', 'Cardio', 'cardio', null, 0],
       ['diet', 'Food', 'food', 4, 0],
     ])
+    // Each item's document goes at its tracker's first week, or the current week with none.
     expect(state.sections.exercise).toMatchObject({
       plans: { [WEEK]: [PUSHUPS] },
       revs: { [WEEK]: 2 },
+      details: { pu: { [WEEK]: { notes: 'Slow' } } },
+      detailRevs: { pu: { [WEEK]: 2 } },
     })
+    expect(state.sections.diet!.details).toEqual({ veg: { '2026-10-26': { notes: 'Greens' } } })
     // A cache from before Cardio (K90) reads as none.
     expect(state.sections.cardio).toEqual({
       plans: {},
@@ -1999,7 +2062,7 @@ describe('legacyState', () => {
       detailRevs: {},
     })
     expect(state.settings).toMatchObject({ dailyPick: 5, goals: 'x' })
-    expect(legacyState({ exercise: {} })).toBeNull()
-    expect(legacyState(null)).toBeNull()
+    expect(legacyState({ exercise: {} }, WEEK)).toBeNull()
+    expect(legacyState(null, WEEK)).toBeNull()
   })
 })

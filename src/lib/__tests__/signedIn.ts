@@ -4,10 +4,11 @@ import { SESSION_KEY } from '@/stores/session'
 import { CACHE_PREFIX, type SyncState } from '@/stores/sync'
 import { firstTrackers } from '@/lib/trackers'
 import type { Section } from '@/lib/trackerTypes'
+import type { DetailsByItem } from '@/lib/storage'
 
 export const USER = 'alice'
 
-/** One tracker's part of the cache, with nothing in it. */
+/** One tracker's part of the cache, with nothing in it: its details by item and week, none yet. */
 export function emptySection(): SyncState['sections'][string] {
   return { plans: {}, log: {}, details: {}, revs: {}, detailRevs: {} }
 }
@@ -24,14 +25,27 @@ export function emptyState(): SyncState & {
 }
 
 /**
+ * One section of a cache from before details had weeks (`-v6` and older): each item's details as
+ * one document, and its revision by item.
+ */
+export type OldSection = Omit<SyncState['sections'][string], 'details' | 'detailRevs'> & {
+  details: DetailsByItem
+  detailRevs: Record<string, number>
+}
+
+function emptyOldSection(): OldSection {
+  return { plans: {}, log: {}, details: {}, revs: {}, detailRevs: {} }
+}
+
+/**
  * A cache in the format from before trackers were the account's own (`-v5` and older): the first
- * three trackers' sections under fixed keys.
+ * three trackers' sections under fixed keys, each item's details one document.
  */
 export function oldState() {
   return {
-    exercise: emptySection(),
-    cardio: emptySection(),
-    diet: emptySection(),
+    exercise: emptyOldSection(),
+    cardio: emptyOldSection(),
+    diet: emptyOldSection(),
     settings: null as SyncState['settings'],
   }
 }

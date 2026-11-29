@@ -59,13 +59,14 @@ describe('the planner grids (W10)', () => {
         { id: 'kh', name: 'Halos', reps: 8, target: 2 },
       ]
       state.sections.exercise.plans = { [WEEK]: exercises, '2026-10-26': exercises }
+      // Each item's details in a row at the first week, which every week reads (D3).
       state.sections.exercise.details = {
-        pu: { notes: 'Slow **down**.\n[Form video](https://example.com/push-ups)' },
-        kh: { notes: '<script>alert(1)</script>', fields: { equipment: 'Kettlebell' } },
-        sq: { fields: { works: 'Legs' } },
+        pu: { [WEEK]: { notes: 'Slow **down**.\n[Form video](https://example.com/push-ups)' } },
+        kh: { [WEEK]: { notes: '<script>alert(1)</script>', fields: { equipment: 'Kettlebell' } } },
+        sq: { [WEEK]: { fields: { works: 'Legs' } } },
       }
       state.sections.diet.plans = { [WEEK]: [{ id: 'fr', name: 'Fruit', target: 5 }] }
-      state.sections.diet.details = { fr: { notes: 'Not juice' } }
+      state.sections.diet.details = { fr: { [WEEK]: { notes: 'Not juice' } } }
       return state
     }
     const row = (name: string) =>
