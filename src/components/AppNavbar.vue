@@ -40,11 +40,13 @@ const props = defineProps<{
 
 const store = usePlannerStore()
 const header = ref<HTMLElement | null>(null)
-// A long press toggles Edit plan, on the screens and in Edit plan; the handle opens it (K80).
+// A long press, or a mouse's double-click on empty space, toggles Edit plan, on the screens and in
+// Edit plan; the handle opens it (K80, K193).
 const reveal = useBarReveal(header, {
   overlay: toRef(() => props.overlay),
   holdable: toRef(() => props.overlay || store.configMode),
-  onLongPress: () => store.setConfigMode(!store.configMode),
+  onLongPress: toggleEditPlan,
+  onDoubleClick: toggleEditPlan,
   onHandle: () => store.setConfigMode(true),
 })
 const fullscreen = useFullscreen()
@@ -196,7 +198,7 @@ function skipToToday(): void {
   Programmes (spec §9.1), Print and Full screen (K49). At phone width Print and Full screen hide,
   and Programmes stays (K160). There is no
   wordmark and no Edit plan or Done button: the bar showing and Edit plan are one thing (K80),
-  and a long press, E or Esc leave it (K91). The Settings and Ask pages have no bar (K52). Every size is a `--bar-*`
+  and a long press, a double-click on empty space, E or Esc leave it (K91, K193). The Settings and Ask pages have no bar (K52). Every size is a `--bar-*`
   size from main.css, so the bar follows the screen. Folded, the week takes the first row and the
   actions share the second; the markup stays in the desktop order, which is the tab order.
 
@@ -205,9 +207,10 @@ function skipToToday(): void {
   the focus ring.
 
   With `overlay` (the planner's screens) the bar is fixed above the top edge (Header card, Out of
-  sight). A long press anywhere, or the handle at the top centre wherever a finger may be, opens
-  Edit plan (K80), where the bar is sticky and the page sits below it, so it covers nothing; a
-  long press there, E or Esc closes it again. Focus inside the bar slides it down over the screen,
+  sight). A long press anywhere, a mouse's double-click on empty space (K193), or the handle at the
+  top centre wherever a finger may be, opens Edit plan (K80), where the bar is sticky and the page
+  sits below it, so it covers nothing; a long press or double-click there, E or Esc closes it
+  again. Focus inside the bar slides it down over the screen,
   so it stays reachable by Tab: it is moved out of view, never hidden.
 -->
 <template>

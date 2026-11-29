@@ -615,6 +615,8 @@ listed in [api.md](api.md) §10):
   F, P and S, and none in a field, with a modifier, repeating or under a dialog; K91; A for Ask,
   only while Ask is offered, and in Edit plan for the Add of the tracker on screen, K109), H and B
   back and L forward on every page (K105),
+  a mouse's double-click on empty space turning Edit plan on and off, and leaving a day cell, a
+  button, a field and a finger's double-tap alone (K193),
   a long press turning Edit plan on and a second one off (by mouse or finger; not when let go
   early, moved, cancelled, held with another button, or in a field, popover, dialog or the bar),
   the held day cell or button left unpressed, a later click not swallowed, a finger's or pen's

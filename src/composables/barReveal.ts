@@ -34,6 +34,27 @@ const NOT_A_HOLD = [
   '[contenteditable]',
 ].join(', ')
 
+/**
+ * Where a double-click is never Edit plan's: everywhere a press is never a hold, and every control,
+ * whose two clicks already did something (a day cell marked and unmarked, a button pressed twice).
+ */
+const NOT_A_DOUBLE_CLICK = [
+  NOT_A_HOLD,
+  'button',
+  'a[href]',
+  'label',
+  'summary',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="checkbox"]',
+  '[role="switch"]',
+  '[role="radio"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="option"]',
+  '[role="slider"]',
+].join(', ')
+
 interface BarRevealOptions {
   /** The bar is out of sight above the screen (the planner's screens). */
   overlay: Ref<boolean>
@@ -41,6 +62,8 @@ interface BarRevealOptions {
   holdable: Ref<boolean>
   /** A long press: Edit plan on from the screens, off from Edit plan. */
   onLongPress: () => void
+  /** A mouse's double-click on empty space: the same as a long press. */
+  onDoubleClick: () => void
   /** The handle, pressed or pulled down: Edit plan on. */
   onHandle: () => void
 }
@@ -55,6 +78,10 @@ interface BarRevealOptions {
  *   ends it is swallowed, so a held day cell or button is never pressed, and a finger's or pen's
  *   hold opens no context menu. A press in a field, a popover, a dialog or the bar is never a
  *   hold.
+ * - **Double-click, mouse only:** a double-click on empty space calls `onDoubleClick`, where a
+ *   long press counts. A double-click on a control, a field, a popover, a dialog or the bar is
+ *   left alone, since its two clicks already pressed it. A finger's double-tap is the browser's
+ *   (it zooms), so it never counts.
  * - **Finger:** pressing the handle, or pulling it down, calls `onHandle`.
  * - **Keyboard:** the bar floats over the screen while focus is inside it (by CSS), so Tab still
  *   reaches it; Escape takes focus out of it.
@@ -68,6 +95,8 @@ export function useBarReveal(bar: Ref<HTMLElement | null>, options: BarRevealOpt
   let graceTimer: ReturnType<typeof setTimeout> | undefined
   /** A finger's or pen's long press fired and is still down (its context menu is kept back). */
   let touchHoldDown = false
+  /** The kind of pointer that pressed last: a double-click counts only from a mouse. */
+  let lastPointerType = ''
 
   function cancelHold(): void {
     if (held) clearTimeout(held.timer)
@@ -145,9 +174,18 @@ export function useBarReveal(bar: Ref<HTMLElement | null>, options: BarRevealOpt
   function onPointerDown(ev: PointerEvent): void {
     // A new press: a click still owed to the last long press is not coming.
     stopSwallowing()
+    lastPointerType = ev.pointerType
     if (!holdable.value) return
     const target = ev.target as Element | null
     if (!target?.closest(NOT_A_HOLD)) startHold(ev)
+  }
+  function onDoubleClick(ev: MouseEvent): void {
+    if (!holdable.value || lastPointerType !== 'mouse' || ev.button !== 0) return
+    const target = ev.target as Element | null
+    if (!target || target.closest(NOT_A_DOUBLE_CLICK)) return
+    // A double-click selects the word under it: this one was Edit plan's.
+    window.getSelection?.()?.removeAllRanges()
+    options.onDoubleClick()
   }
   function onVisibility(): void {
     if (document.visibilityState === 'hidden') forgetPress()
@@ -166,6 +204,7 @@ export function useBarReveal(bar: Ref<HTMLElement | null>, options: BarRevealOpt
     document.addEventListener('pointerup', onHoldEnd)
     document.addEventListener('pointercancel', onHoldEnd)
     document.addEventListener('contextmenu', onContextMenu)
+    document.addEventListener('dblclick', onDoubleClick)
     document.addEventListener('keydown', onKeydown)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('blur', forgetPress)
@@ -179,6 +218,7 @@ export function useBarReveal(bar: Ref<HTMLElement | null>, options: BarRevealOpt
     document.removeEventListener('pointerup', onHoldEnd)
     document.removeEventListener('pointercancel', onHoldEnd)
     document.removeEventListener('contextmenu', onContextMenu)
+    document.removeEventListener('dblclick', onDoubleClick)
     document.removeEventListener('keydown', onKeydown)
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('blur', forgetPress)

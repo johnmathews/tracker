@@ -749,8 +749,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   name cell's widget, so Enter opens the page in one press, and F2 reaches the cell's other controls
   (§6.5).
 - **Config mode and normal mode.** Normal mode, the default on every load, only marks cells. A
-  long press, the handle, E, or the keyboard's hidden "Edit plan" button (K80, K82, K91) turns on
-  config mode (Edit plan), where the bar is in view. Another long press, E, Esc or the hidden
+  long press, a mouse's double-click on empty space, the handle, E, or the keyboard's hidden "Edit
+  plan" button (K80, K82, K91, K193) turns on config mode (Edit plan), where the bar is in view.
+  Another long press or double-click, E, Esc or the hidden
   button (reading "Done") turns it off; the bar has no Done (K91). `useShortcuts`
   (`src/composables/shortcuts.ts`) carries the week's keys: E, Esc (full screen first, then Edit
   plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for Ask, or in Edit plan the Add button of the
@@ -1037,7 +1038,11 @@ wide) and `short:` (landscape, 540px tall or less).
   long press arms a capture-phase `click` guard on `window` that swallows the click ending it, so
   the held cell or button is not pressed; the guard lapses on the next `pointerdown`, any key, a
   window `blur` or a hidden page, or 300ms after `pointerup`, since a touch hold may end with no
-  click. A finger's or pen's hold has its `contextmenu` prevented. A press in a field, a popover,
+  click. It also listens for `dblclick` (K193): where a long press counts, a double-click with the
+  primary button toggles Edit plan too, when the last `pointerdown` was a mouse's and the target
+  is not inside a control (`button`, `a[href]`, `label`, `summary`, an ARIA button, link, checkbox,
+  switch, radio, tab, menu item, option or slider) or anywhere a press is never a hold. It clears
+  the word the double-click selected. A day cell's two clicks still mark it as two taps do. A finger's or pen's hold has its `contextmenu` prevented. A press in a field, a popover,
   `[role="dialog"]` or the bar starts no hold, and `html.planner-screens` turns off text selection
   and the iOS callout outside fields, popovers and dialogs. The bar is moved out of view with a
   transform, never hidden, so its controls stay reachable by Tab.

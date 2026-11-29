@@ -73,6 +73,15 @@ async function release(el: Element, init: PointerInit = {}): Promise<void> {
   el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   await flushPromises()
 }
+/** A double-click on `el`, as the browser sends it: two presses, each with its click, then the dblclick. */
+async function doubleClick(el: Element, init: PointerInit = {}): Promise<void> {
+  for (let i = 0; i < 2; i++) {
+    pointer(el, 'pointerdown', init)
+    await release(el, init)
+  }
+  el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+  await flushPromises()
+}
 /** A whole long press on the page: held, then let go. */
 async function longPress(init: PointerInit = {}): Promise<void> {
   await hold(document.body, HOLD_MS, init)
@@ -553,6 +562,50 @@ describe('the planner’s screens (K24–K27)', () => {
     pointer(document.body, 'pointermove', { x: 206, y: 306 })
     vi.advanceTimersByTime(HOLD_MS)
     await flushPromises()
+    expect(editing()).toBe(true)
+  })
+
+  it('turns Edit plan on with a mouse’s double-click on empty space, and off with another (K193)', async () => {
+    mountApp()
+    await doubleClick(document.body)
+    expect(editing()).toBe(true)
+    expect(editScreens()).toBe(true)
+    // Text that is no control is empty space too: a tracker's heading.
+    await doubleClick(wrapper.get('h2').element)
+    expect(editing()).toBe(false)
+    expect(screens()).toBe(true)
+    // Not a word left selected by it.
+    expect(window.getSelection()?.rangeCount ?? 0).toBe(0)
+  })
+
+  it('leaves a double-click on a control, a field or the bar alone, and a finger’s (K193)', async () => {
+    mountApp()
+    // A day cell: its two clicks did what two clicks do, and the double-click nothing more.
+    const cell = dayCell().element
+    for (let i = 0; i < 2; i++) {
+      pointer(cell, 'pointerdown')
+      await release(cell)
+    }
+    const afterTwoClicks = cell.outerHTML
+    cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(cell.outerHTML).toBe(afterTwoClicks)
+    expect(editing()).toBe(false)
+    // A button in the bar.
+    await doubleClick(wrapper.get('[data-testid="edit-plan-button"]').element)
+    expect(editing()).toBe(false)
+    // A finger's double-tap is the browser's.
+    await doubleClick(document.body, finger)
+    expect(editing()).toBe(false)
+    // In Edit plan, a field (a tracker's name being renamed) keeps its double-click for words.
+    await longPress()
+    expect(editing()).toBe(true)
+    await wrapper.get('[data-testid="add-exercise"]').trigger('dblclick')
+    expect(editing()).toBe(true)
+    const field = document.createElement('input')
+    document.body.append(field)
+    await doubleClick(field)
+    field.remove()
     expect(editing()).toBe(true)
   })
 

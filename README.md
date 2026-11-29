@@ -43,8 +43,9 @@
 - **Normal mode and config mode.** The app opens in normal mode, where you only mark cells. The
   week stays fixed at the top centre as the page's title, and the trackers move under it,
   one screen at a time, each a step smaller under the week.
-  A long press anywhere (or the handle at the top centre) turns on config mode, **Edit plan**, for
-  changing the plan, with the bar in view; another long press, **E** or **Esc** goes back:
+  A long press anywhere, a double-click on empty space with a mouse, or the handle at the top
+  centre turns on config mode, **Edit plan**, for changing the plan, with the bar in view; another
+  long press or double-click, **E** or **Esc** goes back:
   - while **Daily goal** is on, a counter centred on the title line of each tracker with a daily
     target, reading "− 3 per day +", sets it (1–8): exercises a day, foods a day. Each tracker
     has its own, the same for every week. The week isn't shown over the trackers in config mode,
