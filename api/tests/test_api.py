@@ -66,6 +66,8 @@ FIRSTS = ("exercise", "cardio", "diet")
 EMPTY_STATE: dict[str, Any] = {
     "trackers": [{**t, "rev": 1} for t in FIRST_TRACKERS],
     "sections": {s: {"plans": {}, "log": {}, "revs": {}} for s in FIRSTS},
+    "detailsByWeek": {s: {} for s in FIRSTS},
+    "detailRevsByWeek": {s: {} for s in FIRSTS},
     "details": {s: {} for s in FIRSTS},
     "detailRevs": {s: {} for s in FIRSTS},
     "exercise": EMPTY,
@@ -228,6 +230,11 @@ def test_unknown_routes_and_methods(client: TestClient) -> None:
     assert client.get("/api/nope").json() == {"error": "not-found"}
     r = client.delete("/api/state", headers={"Content-Type": "application/json"})
     assert (r.status_code, r.json()) == (405, {"error": "method"})
+    # The details routes take a PUT, by item or by item and week, and nothing deeper.
+    r = client.get(f"/api/details/exercise/pu/{WEEK}")
+    assert (r.status_code, r.json()) == (405, {"error": "method"})
+    r = client.put(f"/api/details/exercise/pu/{WEEK}/x", json={})
+    assert (r.status_code, r.json()) == (404, {"error": "not-found"})
 
 
 @pytest.mark.parametrize(
@@ -239,6 +246,7 @@ def test_unknown_routes_and_methods(client: TestClient) -> None:
         ("PUT", f"/api/plans/exercise/{WEEK}"),
         ("PUT", f"/api/ticks/exercise/{WEEK}/pu/0"),
         ("PUT", "/api/details/exercise/pu"),
+        ("PUT", f"/api/details/exercise/pu/{WEEK}"),
         ("PUT", "/api/settings"),
         ("POST", "/api/import"),
     ],

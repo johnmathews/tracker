@@ -462,6 +462,8 @@ def test_the_state_carries_trackers_and_the_older_keys(client: TestClient, confi
     assert set(state) == {
         "trackers",
         "sections",
+        "detailsByWeek",
+        "detailRevsByWeek",
         "details",
         "detailRevs",
         "exercise",
@@ -477,6 +479,9 @@ def test_the_state_carries_trackers_and_the_older_keys(client: TestClient, confi
         "revs": {WEEK: 1},
     }
     assert state["sections"]["exercise"] == exercise
+    # The route without a week writes the current week, WEEK; the older keys read that week.
+    assert state["detailsByWeek"]["exercise"] == {"pu": {WEEK: {"notes": "Slow."}}}
+    assert state["detailRevsByWeek"]["exercise"] == {"pu": {WEEK: 1}}
     assert state["details"]["exercise"] == {"pu": {"notes": "Slow."}}
     assert state["detailRevs"]["exercise"] == {"pu": 1}
     assert state["exercise"] == {

@@ -1,0 +1,280 @@
+<title>Which week do Notes and Details belong to</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md).
+  The question: how the item page says which week its Notes and Details belong to, and how far an
+  edit reaches. Everything else on the page stays as the ItemPage card draws it. No colour is new:
+  the options differ only in copy and where it sits. The stage is the ItemPage card's own markup
+  and style block (project/components/ItemPage/preview.html), drawn by page() below.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1320px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2.opt { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option > p { margin: 0; }
+  .mockup-head ul { margin: 0; padding-left: 1.2em; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* One pane per row here: the page is drawn at its laptop size (a 320px heading column), so a
+     half-width pane would fold it. On a phone each pane folds as the app does. */
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- The ItemPage card's styles, as preview.html has them (the parts this stage uses). ---- */
+  .page, .page * { box-sizing: border-box; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page { padding: 28px 48px 40px; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+  .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 19px; line-height: 26px; text-decoration: underline; text-underline-offset: 4px; }
+  .back svg { width: 26px; height: 26px; }
+  .type.label { margin: 16px 0 0; color: var(--ink-secondary); font-size: 19px; line-height: 25px; }
+  .titleline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 28px; }
+  h1.title-1 { margin: 0; font-size: 40px; line-height: 46px; }
+  .chip.label { background: var(--tile); color: var(--ink-secondary); border-radius: var(--radius-sm); padding: 2px var(--space-2); font-size: 19px; line-height: 26px; white-space: nowrap; }
+  .pen { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); }
+  .pen svg { width: 28px; height: 28px; }
+  .sec { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; padding: 32px 0; border-top: 1px solid var(--line); }
+  .sec > .content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  h2.title-2 { margin: 0; font-size: 27px; line-height: 34px; }
+  .lede { margin: 0; max-width: 60ch; color: var(--ink-secondary); font-size: 19px; line-height: 28px; }
+  .page > .lede { margin: -12px 0 28px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px 28px; align-items: start; }
+  .fields > .wide { grid-column: 1 / -1; }
+  .field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .field > .label { font-size: 19px; line-height: 25px; }
+  .hint { margin: 0; color: var(--ink-secondary); }
+  input { height: 60px; width: 100%; padding: 0 15px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: inherit; font-size: 19px; }
+  input.num { max-width: 96px; }
+  input.weight { max-width: 170px; }
+  .btn { align-self: flex-start; height: 60px; padding: 0 22px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); }
+  .btn svg { width: 26px; height: 26px; }
+  .note-body { max-width: 66ch; font-family: var(--font-serif); font-style: italic; font-size: 19px; line-height: 29px; color: var(--ink); }
+  .note-body p, .note-body ul { margin: 0 0 12px; }
+  .note-body > :last-child { margin-bottom: 0; }
+  .note-body ul { padding-left: 1.2em; }
+  .note-body strong { font-weight: 600; }
+  .area { display: block; width: 100%; min-height: 150px; padding: 14px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--tile); color: var(--ink); font-family: var(--font-serif); font-style: italic; font-size: 19px; line-height: 29px; resize: vertical; }
+  .edit { display: flex; flex-direction: column; gap: var(--space-2); }
+  dl.plan { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px 28px; }
+  dl.plan div { display: flex; flex-direction: column; gap: 4px; }
+  dl.plan dt { font-size: 19px; line-height: 25px; }
+  dl.plan dd { margin: 0; font-size: 19px; line-height: 28px; }
+  @media (max-width: 639px) {
+    .pane { padding: var(--space-2, 8px); }
+    .page { padding: 20px 8px 32px; }
+    .back, .lede, dl.plan dd { font-size: 18px; line-height: 26px; }
+    .back svg, .btn svg { width: 22px; height: 22px; }
+    .type.label, .field > .label, dl.plan dt, .chip.label { font-size: 16px; line-height: 22px; }
+    h1.title-1 { font-size: 30px; line-height: 36px; }
+    .pen { width: 44px; height: 44px; }
+    .pen svg { width: 24px; height: 24px; }
+    .titleline { margin-bottom: 20px; }
+    .page > .lede { margin: -8px 0 20px; }
+    h2.title-2 { font-size: 22px; line-height: 28px; }
+    .sec { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; }
+    .sec > .content { gap: 16px; align-self: stretch; }
+    .note-body, .area { font-size: 18px; line-height: 28px; }
+    .fields, dl.plan { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    input, .btn { height: 48px; }
+    input { font-size: 18px; }
+    .btn { font-size: 16px; }
+  }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-11-29 · Tracker</p>
+    <h1 class="title-1">Which week do Notes and Details belong to</h1>
+    <p class="body"><strong>Decided: B</strong>, one line under the name (John, 2026-11-29).</p>
+    <p class="body">Notes and Details now belong to weeks, as the plan does. An edit on this week
+      reaches this week and the weeks after it. An edit on an earlier week changes only that week.
+      The question is how the item page says so. The plan, Recent weeks and Remove stay as they are,
+      and no colour is new.</p>
+    <p class="body">Each option shows the page three ways, from top to bottom:</p>
+    <ul class="body">
+      <li>opened from this week;</li>
+      <li>opened from the week of 19 October, the notes being edited;</li>
+      <li>opened from a week whose plan doesn’t hold the item. Notes and Details are then read-only,
+        as the plan already is there.</li>
+    </ul>
+  </header>
+
+  <section class="option" id="a" data-recommended aria-labelledby="a-h">
+    <div class="option-head">
+      <h2 class="title-2 opt" id="a-h">A. The headings name the week, as the plan’s does</h2>
+      <span class="label option-tag">Option A</span>
+    </div>
+    <p class="body">“This week’s notes” and “This week’s details”, or “Notes for the week of 19
+      October”, mirroring “Plan for the week of 19 October”. On an earlier week a line under each
+      heading says the edit stays there. This week needs no line, since an edit going forward is
+      what people expect. Recommended: it uses the pattern the page already has, and the warning
+      shows only where an edit behaves differently.</p>
+    <div class="panes" data-option="a"></div>
+  </section>
+
+  <section class="option" id="b" aria-labelledby="b-h">
+    <div class="option-head">
+      <h2 class="title-2 opt" id="b-h">B. One line under the name, for the whole page</h2>
+      <span class="label option-tag">Option B</span>
+    </div>
+    <p class="body">The headings stay “Notes” and “Details”. One line under the name says which
+      week the page shows and how far an edit reaches, on every week. Quieter headings, but the
+      line sits far from the Details fields it is about.</p>
+    <div class="panes" data-option="b"></div>
+  </section>
+
+  <section class="option" id="c" aria-labelledby="c-h">
+    <div class="option-head">
+      <h2 class="title-2 opt" id="c-h">C. Only while editing, as a hint</h2>
+      <span class="label option-tag">Option C</span>
+    </div>
+    <p class="body">Nothing changes on reading. The hint under the notes field, and a hint under
+      the Details fields, says where the edit saves. Least on screen. But Details fields save as you
+      type, so their hint shows all the time anyway, and reading the page never says whose notes
+      these are.</p>
+    <div class="panes" data-option="c"></div>
+  </section>
+
+  <section class="option" aria-labelledby="m-h">
+    <h2 class="title-2 opt" id="m-h">Contrast</h2>
+    <p class="body">Every line here is <code>ink-secondary</code> on <code>canvas</code> or
+      <code>ink</code> on <code>tile</code>, pairings the system already has.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">Line on the page</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">Notes being edited</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(() => {
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>',
+    done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+  }
+  const NOTE_NOW = '<p><strong>Hinge, don’t squat.</strong> The hips drive the bell. The arms only guide it.</p><p>Move to 20 kg once all three sets feel easy.</p>'
+  const NOTE_OCT_TEXT = 'Hinge, don’t squat. The hips drive the bell.\n\nStay at 16 kg until the end of October.'
+  const NOTE_OLD = '<p><strong>Hinge, don’t squat.</strong> The hips drive the bell.</p><p>Start at 12 kg.</p>'
+  const HINT = 'Markdown works: **bold**, *italic*, lists, links.'
+
+  // What each option says, by case: 'now' (this week), 'past' (the week of 19 October, editing)
+  // and 'absent' (the item isn't in the week opened; its notes from the week of 12 October).
+  const COPY = {
+    a: {
+      notesH: { now: 'This week’s notes', past: 'Notes for the week of 19 October', absent: 'Latest notes' },
+      detailsH: { now: 'This week’s details', past: 'Details for the week of 19 October', absent: 'Latest details' },
+      notesLine: { past: 'An edit here changes only the week of 19 October.', absent: 'Kettlebell swings isn’t in this week’s plan. These are its notes from the week of 12 October.' },
+      detailsLine: { past: 'An edit here changes only the week of 19 October.', absent: 'These are its details from the week of 12 October.' },
+    },
+    b: {
+      notesH: { now: 'Notes', past: 'Notes', absent: 'Notes' },
+      detailsH: { now: 'Details', past: 'Details', absent: 'Details' },
+      pageLine: {
+        now: 'Notes and details for this week. An edit carries on into the weeks after it.',
+        past: 'Notes and details for the week of 19 October. An edit changes only that week.',
+        absent: 'Kettlebell swings isn’t in this week’s plan. Its plan, notes and details are from the week of 12 October.',
+      },
+    },
+    c: {
+      notesH: { now: 'Notes', past: 'Notes', absent: 'Notes' },
+      detailsH: { now: 'Details', past: 'Details', absent: 'Details' },
+      notesHint: { now: 'Saves to this week and the weeks after it. ' + HINT, past: 'Saves to the week of 19 October only. ' + HINT },
+      detailsHint: { now: 'Saves to this week and the weeks after it.', past: 'Saves to the week of 19 October only.' },
+      notesLine: { absent: 'Kettlebell swings isn’t in this week’s plan. These are its notes from the week of 12 October.' },
+    },
+  }
+  const PLAN_H = { now: 'This week’s plan', past: 'Plan for the week of 19 October', absent: 'Latest plan' }
+  const CASES = [
+    ['now', 'Opened from this week'],
+    ['past', 'Opened from the week of 19 October, editing the notes'],
+    ['absent', 'Opened from the week of 7 September, before the item was added'],
+  ]
+
+  let n = 0
+  const id = (s) => `${s}-${++n}`
+  const line = (t) => (t ? `<p class="lede">${t}</p>` : '')
+
+  function page(opt, kind) {
+    const c = COPY[opt]
+    const pid = id('p'), nid = id('n'), did = id('d')
+    const head = `<div class="topline"><a class="back" href="#">${ICON.back}<span>Back to the week</span></a></div>
+      <p class="type label">Exercise</p>
+      <div class="titleline"><h1 class="title-1">Kettlebell swings</h1><span class="pen" aria-hidden="true">${ICON.pen}</span>${kind === 'absent' ? '' : '<span class="chip label">3 × 15</span><span class="chip label">16 kg</span>'}</div>
+      ${c.pageLine ? `<p class="lede">${c.pageLine[kind]}</p>` : ''}`
+    const plan = kind === 'absent'
+      ? `<section class="sec" aria-labelledby="${pid}"><h2 class="title-2" id="${pid}">${PLAN_H.absent}</h2><div class="content">${opt === 'b' ? '' : '<p class="lede">Kettlebell swings isn’t in this week’s plan. This is its plan from the week of 12 October.</p>'}<dl class="plan"><div><dt class="label">Sets</dt><dd>3</dd></div><div><dt class="label">Reps</dt><dd>15</dd></div><div><dt class="label">Weight in kg</dt><dd>12</dd></div><div><dt class="label">Times a week</dt><dd>3</dd></div></dl></div></section>`
+      : `<section class="sec" aria-labelledby="${pid}"><h2 class="title-2" id="${pid}">${PLAN_H[kind]}</h2><div class="content"><div class="fields"><div class="field"><span class="label">Sets</span><input class="num" value="3" aria-label="Sets"></div><div class="field"><span class="label">Reps</span><input class="num" value="15" aria-label="Reps"></div><div class="field"><span class="label">Weight in kg</span><input class="weight" value="16" aria-label="Weight in kg"></div></div></div></section>`
+    let notes
+    if (kind === 'absent') {
+      notes = `${line(c.notesLine?.absent)}<div class="note-body">${NOTE_OLD}</div>`
+    } else if (kind === 'past') {
+      notes = `${line(c.notesLine?.past)}<div class="edit"><textarea class="area" rows="4" aria-labelledby="${nid}">${NOTE_OCT_TEXT}</textarea><p class="caption hint">${c.notesHint?.past ?? HINT}</p></div><span class="btn">${ICON.done}<span>Done</span></span>`
+    } else {
+      notes = `${line(c.notesLine?.now)}<div class="note-body">${NOTE_NOW}</div>${c.notesHint ? '' : ''}<span class="btn">${ICON.pen}<span>Edit notes</span></span>`
+    }
+    let details
+    if (kind === 'absent') {
+      details = `${line(c.detailsLine?.absent)}<dl class="plan"><div><dt class="label">Equipment</dt><dd>12 kg kettlebell</dd></div><div><dt class="label">Works</dt><dd>Glutes, hamstrings, grip</dd></div></dl>`
+    } else {
+      const hint = c.detailsHint?.[kind]
+      details = `${line(c.detailsLine?.[kind])}<div class="fields"><div class="field"><span class="label">Equipment</span><input value="${kind === 'past' ? '16 kg kettlebell' : '16 kg kettlebell, chalk'}" aria-label="Equipment"></div><div class="field"><span class="label">Works</span><input value="Glutes, hamstrings, grip" aria-label="Works"></div></div>${hint ? `<p class="caption hint">${hint}</p>` : ''}`
+    }
+    return `<div class="page">${head}${plan}
+      <section class="sec" aria-labelledby="${nid}"><h2 class="title-2" id="${nid}">${c.notesH[kind]}</h2><div class="content">${notes}</div></section>
+      <section class="sec" aria-labelledby="${did}"><h2 class="title-2" id="${did}">${c.detailsH[kind]}</h2><div class="content">${details}</div></section></div>`
+  }
+
+  for (const box of document.querySelectorAll('.panes[data-option]')) {
+    const opt = box.dataset.option
+    box.innerHTML = CASES.flatMap(([kind, label]) => ['light', 'dark'].map((theme) =>
+      `<div class="pane" data-theme="${theme}"><p class="label pane-label">${label} · ${theme === 'light' ? 'Light' : 'Dark'}</p>${page(opt, kind)}</div>`)).join('')
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault() })
+})()
+</script>
+
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

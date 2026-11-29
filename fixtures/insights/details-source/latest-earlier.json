@@ -1,0 +1,13 @@
+{
+  "description": "A week without a row of its own reads the latest earlier row, not a later one",
+  "week": "2026-11-02",
+  "rows": {
+    "2026-10-05": { "notes": "October." },
+    "2026-10-19": { "notes": "Later in October." },
+    "2026-11-09": { "notes": "November." }
+  },
+  "expected": {
+    "source": "2026-10-19",
+    "details": { "notes": "Later in October." }
+  }
+}

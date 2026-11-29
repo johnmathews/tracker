@@ -1,0 +1,9 @@
+{
+  "description": "An item with no rows has no source, and no details in any week",
+  "week": "2026-10-19",
+  "rows": {},
+  "expected": {
+    "source": null,
+    "details": null
+  }
+}

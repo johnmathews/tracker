@@ -61,6 +61,7 @@ from .validate import (
     Conversation,
     Days,
     Details,
+    DetailsByWeek,
     DetailsMap,
     ExportData,
     ImportData,
@@ -69,6 +70,7 @@ from .validate import (
     Log,
     Mark,
     MarkEventFile,
+    Plans,
     Portable,
     ProgrammeFile,
     RunFile,
@@ -77,6 +79,7 @@ from .validate import (
     TrackerChanges,
     TrackerInfo,
     Turn,
+    WeekDetails,
     days_to_masks,
     details_fit,
     encode_details,
@@ -539,38 +542,65 @@ def stored_items(items_json: str) -> list[Item]:
     ]
 
 
-def load_details(conn: sqlite3.Connection, user_id: int, section: str) -> DetailsMap:
-    """A tracker's item details, leaving out cleared (empty) documents."""
-    out: DetailsMap = {}
+def load_details(conn: sqlite3.Connection, user_id: int, section: str) -> DetailsByWeek:
+    """A tracker's item details by item id, then week: every row, cleared (`{}`) ones too, since
+    a cleared week is that week's own (D2)."""
+    out: DetailsByWeek = {}
     for r in conn.execute(
-        "SELECT item_id, details_json FROM item_details"
-        " WHERE user_id = ? AND section = ? ORDER BY item_id",
+        "SELECT item_id, week, details_json FROM item_details"
+        " WHERE user_id = ? AND section = ? ORDER BY item_id, week",
         (user_id, section),
     ):
-        details: Details = json.loads(r["details_json"])
-        if details:
-            out[r["item_id"]] = details
+        out.setdefault(r["item_id"], {})[r["week"]] = json.loads(r["details_json"])
     return out
 
 
+def details_in(rows: DetailsByWeek, week: str) -> DetailsMap:
+    """Each item's details as `week` shows them (`insights.details_source`), leaving out items
+    that show none: the shape of a version 6 file and of the state's older keys (D8)."""
+    # insights imports this module, so its rule is imported when first used.
+    from .insights import details_source
+
+    out: DetailsMap = {}
+    for item_id, weeks in rows.items():
+        source = details_source(weeks, week)
+        if source is not None and weeks[source]:
+            out[item_id] = weeks[source]
+    return out
+
+
+def this_week(when: When | None = None) -> str:
+    """The Monday of today's week, as a week key: `when`'s, or by the system clock in the default
+    time zone, as `state` reads it without one."""
+    when = when or When(int(time.time()), ZoneInfo(DEFAULT_TIMEZONE))
+    return _monday(when.today).isoformat()
+
+
 def notes_of(details: DetailsMap, item_id: str) -> str:
-    """An item's notes from its section's details, one copy for every week (D3); "" for none."""
+    """An item's notes from its section's details as one week shows them; "" for none."""
     return details.get(item_id, {}).get("notes", "")
 
 
-def load_tracked(conn: sqlite3.Connection, user_id: int, section: str) -> Tracked:
-    """A tracker's plans, log and item details, by its id (the stored `section`)."""
-    plans = {
+def _load_plans(conn: sqlite3.Connection, user_id: int, section: str) -> Plans:
+    return {
         r["week"]: stored_items(r["items_json"])
         for r in conn.execute(
             "SELECT week, items_json FROM plans WHERE user_id = ? AND section = ? ORDER BY week",
             (user_id, section),
         )
     }
+
+
+def load_tracked(
+    conn: sqlite3.Connection, user_id: int, section: str, week: str | None = None
+) -> Tracked:
+    """A tracker's plans, log and item details, by its id (the stored `section`). The details are
+    as `week` shows them (`details_in`), this week's without one; `load_details` has every
+    week's rows."""
     return {
-        "plans": plans,
+        "plans": _load_plans(conn, user_id, section),
         "log": load_log(conn, user_id, section),
-        "details": load_details(conn, user_id, section),
+        "details": details_in(load_details(conn, user_id, section), week or this_week()),
     }
 
 
@@ -599,49 +629,68 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     return settings
 
 
-def _revs(conn: sqlite3.Connection, user_id: int, section: str) -> tuple[Any, Any]:
-    """A tracker's plans' revisions by week, and its details' by item id (cleared ones too)."""
+def _revs(
+    conn: sqlite3.Connection, user_id: int, section: str
+) -> tuple[dict[str, int], dict[str, dict[str, int]]]:
+    """A tracker's plans' revisions by week, and its details' by item id, then week (cleared
+    ones too)."""
     key = (user_id, section)
     revs = {
         r["week"]: r["rev"]
         for r in conn.execute("SELECT week, rev FROM plans WHERE user_id = ? AND section = ?", key)
     }
-    detail_revs = {
-        r["item_id"]: r["rev"]
-        for r in conn.execute(
-            "SELECT item_id, rev FROM item_details WHERE user_id = ? AND section = ?", key
-        )
-    }
+    detail_revs: dict[str, dict[str, int]] = {}
+    for r in conn.execute(
+        "SELECT item_id, week, rev FROM item_details WHERE user_id = ? AND section = ?"
+        " ORDER BY item_id, week",
+        key,
+    ):
+        detail_revs.setdefault(r["item_id"], {})[r["week"]] = r["rev"]
     return revs, detail_revs
 
 
 def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> dict[str, Any]:
     """Everything the client renders: the trackers, ended ones included; per tracker id its plans,
-    log and plan revisions by week (`sections`), its item details (`details`) and their revisions
-    by item id (`detailRevs`, which also lists items whose details were cleared); settings;
+    log and plan revisions by week (`sections`), its item details by item id and week
+    (`detailsByWeek`, cleared weeks included) and their revisions (`detailRevsByWeek`); settings;
     `today` in the server's time zone, which the app locks past days by (programmes spec §8); and
     each programme run's summary by its tracker's id (`runs`, `run_summaries`), every run sealed
     up to yesterday first. `when` defaults to the system clock in the default time zone; the
     API passes its own.
 
-    The first three trackers' data also goes under the keys of version 5 (`exercise`, `cardio`,
+    For a tab on older code (D8), `details` holds each item's details as today's week shows them
+    (`details_in`), and `detailRevs` the revision of each item's own row in today's week, 0 for an
+    item with rows in other weeks only: what `PUT /api/details/{section}/{item}` compares. The
+    first three trackers' data also goes under the keys of version 5 (`exercise`, `cardio`,
     `diet`, each `{plans, log, details, revs, detailRevs}`), and an arrangement of the strength
     kind's pages under its old key too, so a tab still running that code keeps working."""
     when = when or When(int(time.time()), ZoneInfo(DEFAULT_TIMEZONE))
+    week = this_week(when)
     runs = run_summaries(conn, user_id, when)
     trackers = load_trackers(conn, user_id)
     ids = [t["id"] for t in trackers]
-    out: dict[str, Any] = {"trackers": trackers, "sections": {}, "details": {}, "detailRevs": {}}
+    out: dict[str, Any] = {
+        "trackers": trackers,
+        "sections": {},
+        "detailsByWeek": {},
+        "detailRevsByWeek": {},
+        "details": {},
+        "detailRevs": {},
+    }
     for tracker_id in ids + [s for s in SECTIONS if s not in ids]:
-        tracked = load_tracked(conn, user_id, tracker_id)
+        rows = load_details(conn, user_id, tracker_id)
         revs, detail_revs = _revs(conn, user_id, tracker_id)
         out["sections"][tracker_id] = {
-            "plans": tracked["plans"],
-            "log": tracked["log"],
+            "plans": _load_plans(conn, user_id, tracker_id),
+            "log": load_log(conn, user_id, tracker_id),
             "revs": revs,
         }
-        out["details"][tracker_id] = tracked["details"]
-        out["detailRevs"][tracker_id] = detail_revs
+        out["detailsByWeek"][tracker_id] = rows
+        out["detailRevsByWeek"][tracker_id] = detail_revs
+        out["details"][tracker_id] = details_in(rows, week)
+        out["detailRevs"][tracker_id] = {
+            item_id: weeks.get(week, 0) for item_id, weeks in detail_revs.items()
+        }
     for section in SECTIONS:
         out[section] = {
             **out["sections"][section],
@@ -732,22 +781,26 @@ def put_details(
     rev: int,
     *,
     quota: int,
+    week: str | None = None,
 ) -> DetailsSaved | DetailsConflict:
-    """Store an item's details if `rev` is current, by put_plan's rules: a stale `rev` conflicts
-    unless the stored document already equals the sent one after validation. An empty document
-    is stored too, so the revision keeps counting and a device holding an older one conflicts.
-    Raises DetailsTooLarge for a document over MAX_DETAILS_BYTES, and NoTracker when the user
-    has no tracker `section`."""
+    """Store an item's details for `week`, a Monday (this week's by the system clock without
+    one), if `rev` is that week's own row's, by put_plan's rules: a stale `rev` conflicts unless
+    the week's stored document already equals the sent one after validation. Only that week's
+    row is written: a week without a row of its own reads it by `insights.details_source`. An
+    empty document is stored too, so the revision keeps counting and a device holding an older
+    one conflicts. Raises DetailsTooLarge for a document over MAX_DETAILS_BYTES, and NoTracker
+    when the user has no tracker `section`."""
+    week = week or this_week()
     details = normalise_details(raw)
     assert details is not None  # `raw` is an object
     if not details_fit(details):
         raise DetailsTooLarge
     with transaction(conn):
         tracker_kind(conn, user_id, section)
-        row = _details_row(conn, user_id, section, item_id)
+        row = _details_row(conn, user_id, section, item_id, week)
         current = 0 if row is None else int(row["rev"])
         if rev == current:
-            saved = _write_details(conn, user_id, section, item_id, details, row, quota)
+            saved = _write_details(conn, user_id, section, item_id, week, details, row, quota)
             return DetailsSaved(saved)
         stored: Details | None = None if row is None else json.loads(row["details_json"])
         if stored is not None and stored == details:
@@ -771,16 +824,27 @@ def set_notes_locked(
     item_id: str,
     text: str,
     *,
+    week: str,
     quota: int,
 ) -> NotesSet:
-    """Set an item's notes, or clear them with blank text, keeping its fields: the details
-    store's `setNotes` (src/stores/details.ts), for a caller already inside `transaction`.
+    """Set an item's notes for `week`, or clear them with blank text, keeping the fields that week
+    shows: the details store's `setNotes` (src/stores/details.ts), for a caller already inside
+    `transaction`. The week's own row is written; a week without one starts from the row it
+    reads (`insights.details_source`), so the weeks after it that have no row follow it.
 
-    The document is validated as `put_details` validates it, at the stored revision, so the
-    write never conflicts; it moves the revision on, so a device holding the older copy gets a
-    409 on its next write and adopts this one. Raises DetailsTooLarge or QuotaExceeded."""
-    row = _details_row(conn, user_id, section, item_id)
-    stored: Details = {} if row is None else json.loads(row["details_json"])
+    The document is validated as `put_details` validates it, at the week's stored revision, so
+    the write never conflicts; it moves that revision on, so a device holding the older copy gets
+    a 409 on its next write and adopts this one. Raises DetailsTooLarge or QuotaExceeded."""
+    row = _details_row(conn, user_id, section, item_id, week)
+    rows: WeekDetails = {
+        r["week"]: json.loads(r["details_json"])
+        for r in conn.execute(
+            "SELECT week, details_json FROM item_details"
+            " WHERE user_id = ? AND section = ? AND item_id = ?",
+            (user_id, section, item_id),
+        )
+    }
+    stored: Details = details_in({item_id: rows}, week).get(item_id, {})
     details = normalise_details({**stored, "notes": text})
     assert details is not None  # an object
     before, after = stored.get("notes", ""), details.get("notes", "")
@@ -790,17 +854,18 @@ def set_notes_locked(
     if not details_fit(details):
         raise DetailsTooLarge
     return NotesSet(
-        before, after, _write_details(conn, user_id, section, item_id, details, row, quota)
+        before, after, _write_details(conn, user_id, section, item_id, week, details, row, quota)
     )
 
 
 def _details_row(
-    conn: sqlite3.Connection, user_id: int, section: str, item_id: str
+    conn: sqlite3.Connection, user_id: int, section: str, item_id: str, week: str
 ) -> sqlite3.Row | None:
+    """The week's own row of the item's details, or None."""
     row: sqlite3.Row | None = conn.execute(
         "SELECT details_json, rev FROM item_details"
-        " WHERE user_id = ? AND section = ? AND item_id = ?",
-        (user_id, section, item_id),
+        " WHERE user_id = ? AND section = ? AND item_id = ? AND week = ?",
+        (user_id, section, item_id, week),
     ).fetchone()
     return row
 
@@ -810,22 +875,23 @@ def _write_details(
     user_id: int,
     section: str,
     item_id: str,
+    week: str,
     details: Details,
     row: sqlite3.Row | None,
     quota: int,
 ) -> int:
-    """Store a validated document over `row` (read in this transaction) at the next revision,
-    within the quota; the new revision."""
+    """Store a validated document as the week's row, over `row` (that row, read in this
+    transaction) at the next revision, within the quota; the new revision."""
     encoded = encode_details(details)
     current = 0 if row is None else int(row["rev"])
     before = usage(conn, user_id)
     old_size = 0 if row is None else len(row["details_json"].encode())
     _check_growth(before, before - old_size + len(encoded.encode()), quota)
     conn.execute(
-        "INSERT INTO item_details (user_id, section, item_id, details_json, rev)"
-        " VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, section, item_id)"
+        "INSERT INTO item_details (user_id, section, item_id, week, details_json, rev)"
+        " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, section, item_id, week)"
         " DO UPDATE SET details_json = excluded.details_json, rev = excluded.rev",
-        (user_id, section, item_id, encoded, current + 1),
+        (user_id, section, item_id, week, encoded, current + 1),
     )
     return current + 1
 
@@ -1837,9 +1903,11 @@ def _write_weeks(
 
 
 def _write_activity_details(
-    conn: sqlite3.Connection, user_id: int, tracker_id: str, activity: Activity
+    conn: sqlite3.Connection, user_id: int, tracker_id: str, activity: Activity, week: str
 ) -> None:
-    """An activity's notes and link as its item's details (§3.1), unless the item has some."""
+    """An activity's notes and link as its item's details (§3.1) at `week`, unless the item has
+    some in any week. A start writes them at the run's first week, a change at its first week
+    (D9), so every later week reads them, and so does every week before."""
     raw: dict[str, Any] = {}
     if activity.notes:
         raw["notes"] = activity.notes
@@ -1847,10 +1915,12 @@ def _write_activity_details(
         raw["fields"] = {"link": activity.link}
     details = normalise_details(raw)
     if details:
+        item = (user_id, tracker_id, activity.key)
         conn.execute(
-            "INSERT INTO item_details (user_id, section, item_id, details_json, rev)"
-            " VALUES (?, ?, ?, ?, 1) ON CONFLICT (user_id, section, item_id) DO NOTHING",
-            (user_id, tracker_id, activity.key, encode_details(details)),
+            "INSERT INTO item_details (user_id, section, item_id, week, details_json, rev)"
+            " SELECT ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM item_details"
+            " WHERE user_id = ? AND section = ? AND item_id = ?)",
+            (*item, week, encode_details(details), *item),
         )
 
 
@@ -2359,13 +2429,14 @@ def _new_run(
     rp = replay(run, [], until=when.today)
     tracker_id = make_id({t["id"] for t in trackers})
     daily = programme.daily_target
+    start_week = _monday(run.start).isoformat()
     tracker: Tracker = {
         "id": tracker_id,
         "name": title,
         "kind": programme.kind,
         "position": _next_position(conn, user_id),
         "dailyTarget": TYPES[programme.kind].daily_target if daily is None else daily,
-        "startWeek": _monday(run.start).isoformat(),
+        "startWeek": start_week,
         "endWeek": None if rp.end is None else _week_after(rp.end),
         "rev": 1,
     }
@@ -2385,7 +2456,7 @@ def _new_run(
         ),
     )
     for activity in programme.activities:
-        _write_activity_details(conn, user_id, tracker_id, activity)
+        _write_activity_details(conn, user_id, tracker_id, activity, start_week)
     _write_weeks(conn, user_id, tracker_id, rp, when.today)
     loaded = _load_run(conn, user_id, tracker_id, when)
     assert loaded is not None  # written just now
@@ -2547,13 +2618,15 @@ def change_run(
                 (new.seq, *key, p.undoes),
             )
         if p.deletes is not None:
+            # Every week's row goes: the activity never had a day (D9).
             conn.execute(
                 "DELETE FROM item_details WHERE user_id = ? AND section = ? AND item_id = ?",
                 (*key, p.deletes),
             )
         for added in p.after.activities:
             if added.added_by == new.seq:
-                _write_activity_details(conn, user_id, tracker_id, added.activity)
+                week = _monday(new.from_date).isoformat()
+                _write_activity_details(conn, user_id, tracker_id, added.activity, week)
         loaded = _load_run(conn, user_id, tracker_id, when)
         assert loaded is not None
         rp = loaded.replay(until=when.today)
@@ -3543,19 +3616,25 @@ def _insert_conversation(conn: sqlite3.Connection, user_id: int, c: Conversation
 # --- export and import ---------------------------------------------------------------------------
 
 
-def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, Any]:
+def export_file(
+    conn: sqlite3.Connection, user_id: int, now: int, *, zone: tzinfo | None = None
+) -> dict[str, Any]:
     """The file Settings → Export writes, version 6: the trackers, ended ones included, each
     tracker's plans and log under `sections` and its items' details under `details`, both by
     tracker id; the settings; Ask's conversations, which only the server holds; and, when the
     account has any, the programme library (`programmes`) and the runs (`runs`), each with its
-    log, sealed days and mark events. Seal the runs first (`seal_runs`): an export is a read."""
+    log, sealed days and mark events. Seal the runs first (`seal_runs`): an export is a read.
+
+    Version 6 holds one document per item: the one today's week shows (`details_in`), `now` read
+    in `zone` (the default time zone without one)."""
+    week = this_week(When(now, zone or ZoneInfo(DEFAULT_TIMEZONE)))
     trackers: list[TrackerInfo] = []
     sections: dict[str, Any] = {}
     details: dict[str, DetailsMap] = {}
     for t in load_trackers(conn, user_id):
         info: dict[str, Any] = {k: v for k, v in t.items() if k != "rev"}
         trackers.append(info)  # type: ignore[arg-type]
-        tracked = load_tracked(conn, user_id, t["id"])
+        tracked = load_tracked(conn, user_id, t["id"], week)
         sections[t["id"]] = {"plans": tracked["plans"], "log": tracked["log"]}
         details[t["id"]] = tracked["details"]
     file: dict[str, Any] = {
@@ -3594,6 +3673,19 @@ def _add_trackers(conn: sqlite3.Connection, user_id: int, data: ExportData) -> d
     return have
 
 
+def _first_week(conn: sqlite3.Connection, user_id: int, section: str) -> str | None:
+    """The Monday of the tracker's first plan or tick week, keys that aren't dates aside: where an
+    item's one document goes (D3), as migration 20 placed each. None with neither."""
+    first: str | None = conn.execute(
+        "SELECT date(min(week), '-6 days', 'weekday 1') FROM ("
+        " SELECT week FROM plans WHERE user_id = ? AND section = ?"
+        " UNION ALL SELECT week FROM ticks WHERE user_id = ? AND section = ?"
+        ") WHERE date(week) IS week",
+        (user_id, section, user_id, section),
+    ).fetchone()[0]
+    return first
+
+
 def import_data(
     conn: sqlite3.Connection,
     user_id: int,
@@ -3601,6 +3693,7 @@ def import_data(
     *,
     quota: int,
     zone: tzinfo = UTC,
+    week: str | None = None,
 ) -> ImportResult:
     """Merge a parsed export in, never deleting (architecture.md §4); returns what it added.
 
@@ -3613,7 +3706,14 @@ def import_data(
     events, and only with a tracker this import adds; one whose document, parameters, days or log
     don't read is passed over, and its tracker comes in as an ordinary one. A programme tracker
     the account already has takes nothing from a file: its plans are its run's, and its past
-    days are locked. `zone` reads the log's times, as the server's time zone does."""
+    days are locked. `zone` reads the log's times, as the server's time zone does.
+
+    A file holds one document per item. An item with a document in any week keeps its rows. One
+    whose every row was cleared takes the file's in each of them, as a new revision, so a device
+    holding a cleared copy conflicts. One with no rows takes it at the tracker's first plan or tick
+    week, the file's included, or at `week` (this week's Monday in `zone` without one) when there
+    is neither (D3), so every week shows it."""
+    current = week or this_week(When(int(time.time()), zone))
     weeks = ticks = details = 0
     kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
     kinds.update({t["id"]: t["kind"] for t in data["trackers"]})
@@ -3625,29 +3725,30 @@ def import_data(
         for section, incoming in data["sections"].items():
             if have.get(section) != kinds.get(section) or section in locked:
                 continue
-            existing = load_tracked(conn, user_id, section)
+            rows = load_details(conn, user_id, section)
+            # An item has details when any week of it holds a document.
+            having: DetailsMap = {
+                item_id: next(doc for doc in by_week.values() if doc)
+                for item_id, by_week in rows.items()
+                if any(by_week.values())
+            }
+            existing: Tracked = {
+                "plans": _load_plans(conn, user_id, section),
+                "log": load_log(conn, user_id, section),
+                "details": having,
+            }
             summary = merge_summary(existing, incoming)
             weeks += summary["weeks"]
             ticks += summary["ticks"]
             details += summary["details"]
-            for item_id, doc in incoming["details"].items():
-                # An item with details keeps them. One whose details were cleared takes the
-                # file's as a new revision, so a device holding the cleared one conflicts.
-                if item_id not in existing["details"]:
-                    conn.execute(
-                        "INSERT INTO item_details (user_id, section, item_id, details_json, rev)"
-                        " VALUES (?, ?, ?, ?, 1) ON CONFLICT (user_id, section, item_id)"
-                        " DO UPDATE SET details_json = excluded.details_json, rev = rev + 1",
-                        (user_id, section, item_id, encode_details(doc)),
-                    )
-            for week, items in incoming["plans"].items():
-                if week not in existing["plans"]:
+            for plan_week, items in incoming["plans"].items():
+                if plan_week not in existing["plans"]:
                     conn.execute(
                         "INSERT INTO plans (user_id, section, week, items_json, rev)"
                         " VALUES (?, ?, ?, ?, 1)",
-                        (user_id, section, week, json.dumps(items)),
+                        (user_id, section, plan_week, json.dumps(items)),
                     )
-            for week, entries in incoming["log"].items():
+            for log_week, entries in incoming["log"].items():
                 for item_id, days in entries.items():
                     # An all-empty row is kept too, so an export of the result matches the file.
                     # A marked day keeps its mark: SET reads the old row, so `~days` masks off
@@ -3662,7 +3763,25 @@ def import_data(
                         " missed = missed | (excluded.missed & ~days),"
                         " solid = solid | (excluded.solid & ~days),"
                         " hatch = hatch | (excluded.hatch & ~days)",
-                        (user_id, section, week, item_id, *days_to_masks(days)),
+                        (user_id, section, log_week, item_id, *days_to_masks(days)),
+                    )
+            # After the file's plans and marks, which can move the first week earlier.
+            first = _first_week(conn, user_id, section) or current
+            for item_id, doc in incoming["details"].items():
+                if item_id in having:
+                    continue
+                if item_id in rows:
+                    conn.execute(
+                        "UPDATE item_details SET details_json = ?, rev = rev + 1"
+                        " WHERE user_id = ? AND section = ? AND item_id = ?",
+                        (encode_details(doc), user_id, section, item_id),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO item_details"
+                        " (user_id, section, item_id, week, details_json, rev)"
+                        " VALUES (?, ?, ?, ?, ?, 1)",
+                        (user_id, section, item_id, first, encode_details(doc)),
                     )
         # Saved settings stay, but the file's goals and limits fill empty ones (merge_settings).
         saved = load_settings(conn, user_id)

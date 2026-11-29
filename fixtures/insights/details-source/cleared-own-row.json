@@ -1,0 +1,12 @@
+{
+  "description": "A week whose own row is empty was cleared on purpose: it shows no details, and does not fall through to an earlier row",
+  "week": "2026-10-19",
+  "rows": {
+    "2026-10-12": { "notes": "Kept in the week before." },
+    "2026-10-19": {}
+  },
+  "expected": {
+    "source": "2026-10-19",
+    "details": {}
+  }
+}

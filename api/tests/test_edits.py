@@ -65,7 +65,9 @@ def set_notes(
     current = details_row(conn, uid, item_id, section)
     rev = 0 if current is None else current[1]
     doc = {} if current is None else current[0]
-    saved = data.put_details(conn, uid, section, item_id, {**doc, "notes": notes}, rev, quota=10**9)
+    saved = data.put_details(
+        conn, uid, section, item_id, {**doc, "notes": notes}, rev, quota=10**9, week=WEEK
+    )
     assert isinstance(saved, data.DetailsSaved)
     return saved.rev
 
@@ -527,6 +529,7 @@ def test_a_note_keeps_the_items_fields_and_clears_alone(
         {"notes": "old", "fields": {"equipment": "Rack"}},
         0,
         quota=10**9,
+        week=WEEK,
     )
     edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "new"})
     assert details_row(conn, uid, "sq") == ({"notes": "new", "fields": {"equipment": "Rack"}}, 2)
@@ -548,7 +551,7 @@ def test_a_device_holding_the_old_notes_conflicts(
     seen = set_notes(conn, uid, "sq", "from the phone")
     edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "from the agent"})
     result = data.put_details(
-        conn, uid, "exercise", "sq", {"notes": "edited offline"}, seen, quota=10**9
+        conn, uid, "exercise", "sq", {"notes": "edited offline"}, seen, quota=10**9, week=WEEK
     )
     assert result == data.DetailsConflict({"notes": "from the agent"}, seen + 1)
 

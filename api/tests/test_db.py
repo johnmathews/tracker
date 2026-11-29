@@ -27,7 +27,7 @@ def _step_of(marker: str) -> int:
 
 
 TOKENS_STEP = "CREATE TABLE IF NOT EXISTS api_tokens"
-DETAILS_STEP = "CREATE TABLE IF NOT EXISTS item_details"
+DETAILS_STEP = "INSERT OR IGNORE INTO item_details"
 SECTIONS_STEP = "ADD COLUMN item_sections"
 GOALS_STEP = "ADD COLUMN goals"
 ASK_LOG_STEP = "CREATE TABLE ask_log"
@@ -40,14 +40,16 @@ TRACKERS_STEP = "CREATE TABLE trackers"
 WEEK_TITLE_STEP = "ADD COLUMN week_title"
 PROGRAMMES_STEP = "CREATE TABLE IF NOT EXISTS programmes"
 SHARED_STEP = "CREATE TABLE shared_programmes"
+WEEK_DETAILS_STEP = "CREATE TABLE IF NOT EXISTS item_details_new"
 
 
 def test_steps_are_numbered_as_the_docs_say() -> None:
     """Schema 6 adds API tokens, 7 item details, 8 the item pages' arrangement, 9 My goals,
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
-    week title, 18 the programmes and 19 the shared library (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 19
+    week title, 18 the programmes, 19 the shared library and 20 item details by week
+    (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 20
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -63,8 +65,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         WEEK_TITLE_STEP,
         PROGRAMMES_STEP,
         SHARED_STEP,
+        WEEK_DETAILS_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 20)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 21)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -357,9 +360,11 @@ def test_details_migration_lifts_each_items_latest_note(
     # The plans themselves are untouched: their notes stay until each is next written.
     assert c.execute("SELECT count(*) FROM plans").fetchone()[0] == len(DIRTY_PLANS)
     # User 2's plans are clean, so the state reads (user 1's invalid items_json would not).
+    # Step 20 puts the note at the section's first plan week, which every week reads.
     s = state(c, 2)
     assert s["exercise"]["details"] == {"pu": {"notes": "bob's"}}
-    assert s["exercise"]["detailRevs"] == {"pu": 1}
+    assert s["detailsByWeek"]["exercise"] == {"pu": {"2026-10-12": {"notes": "bob's"}}}
+    assert s["detailRevsByWeek"]["exercise"] == {"pu": {"2026-10-12": 1}}
     c.close()
 
 
@@ -754,7 +759,7 @@ def test_deleting_a_user_cascades_to_their_rows(conn: sqlite3.Connection) -> Non
     conn.execute("INSERT INTO sessions VALUES ('t', 1, 0, 0, 0)")
     conn.execute("INSERT INTO confirmations VALUES ('c', 1, 0, 0, NULL)")
     conn.execute("INSERT INTO mail_log (user_id, kind, sent_at) VALUES (1, 'confirm', 0)")
-    conn.execute("INSERT INTO item_details VALUES (1, 'exercise', 'pu', '{}', 1)")
+    conn.execute("INSERT INTO item_details VALUES (1, 'exercise', 'pu', '2026-10-19', '{}', 1)")
     conn.execute("INSERT INTO api_tokens VALUES ('t', 1, 'laptop', 'abcdefgh', 'read', 0, NULL)")
     conn.execute("DELETE FROM users WHERE id = 1")
     tables = ("settings", "plans", "ticks", "sessions", "confirmations", "mail_log")
@@ -788,10 +793,11 @@ def test_constraints_reject_bad_rows(conn: sqlite3.Connection) -> None:
         "INSERT INTO mail_log (user_id, kind, sent_at) VALUES (1, 'report', 0)",
         "INSERT INTO mail_log (user_id, kind, sent_at) VALUES (2, 'reset', 0)",
         "INSERT INTO confirmations VALUES ('c', 2, 0, 0, NULL)",
-        # Item details: a positive revision, text JSON, a real user.
-        "INSERT INTO item_details VALUES (1, 'exercise', 'pu', '{}', 0)",
-        "INSERT INTO item_details VALUES (1, 'exercise', 'pu', x'7b7d', 1)",  # STRICT
-        "INSERT INTO item_details VALUES (2, 'exercise', 'pu', '{}', 1)",
+        # Item details: a positive revision, text JSON, a real user, a Monday.
+        "INSERT INTO item_details VALUES (1, 'exercise', 'pu', '2026-10-19', '{}', 0)",
+        "INSERT INTO item_details VALUES (1, 'exercise', 'pu', '2026-10-19', x'7b7d', 1)",
+        "INSERT INTO item_details VALUES (2, 'exercise', 'pu', '2026-10-19', '{}', 1)",
+        "INSERT INTO item_details VALUES (1, 'exercise', 'pu', NULL, '{}', 1)",
         # A token has one of two scopes and a name, belongs to a user, and its prefix is unique
         # per user.
         "INSERT INTO api_tokens VALUES ('t2', 1, 'n', 'p2', 'admin', 0, NULL)",
@@ -811,7 +817,7 @@ def test_item_details_take_any_section(conn: sqlite3.Connection) -> None:
     conn.execute(
         "INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)"
     )
-    conn.execute("INSERT INTO item_details VALUES (1, 'stretching', 'hip', '{}', 1)")
+    conn.execute("INSERT INTO item_details VALUES (1, 'stretching', 'hip', '2026-10-19', '{}', 1)")
     assert conn.execute("SELECT section FROM item_details").fetchone()[0] == "stretching"
     conn.execute("INSERT INTO plans VALUES (1, 'stretching', '2026-10-19', '[]', 1)")
     conn.execute("INSERT INTO ticks VALUES (1, 'stretching', '2026-10-19', 'hip', 1, 0, 0, 0, 0)")
@@ -959,11 +965,16 @@ def test_trackers_migration_gives_each_user_the_first_three(
     """Step 16 backfills three trackers per user, named and kinded as the spec says, with the
     daily targets from their settings (the defaults without any). Plans, ticks and details stay
     as they were, and an arranged exercise page moves to the `strength` key."""
+    from tracker_api import db
+
     c = before_trackers(tmp_path / "f.db", monkeypatch)
     data_tables = ("plans", "ticks", "item_details")
     before = table_rows(c, *data_tables)
+    # Up to step 16 alone: step 20 gives item_details a week.
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[: _step_of(TRACKERS_STEP) + 1])
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    monkeypatch.undo()
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 16
     assert tracker_rows(c) == [
         (1, "exercise", "strength", "Strength", 0, 5, None, None, 1),
         (1, "cardio", "cardio", "Cardio", 1, None, None, None, 1),
@@ -1417,12 +1428,17 @@ def test_shared_migration_keeps_every_row_and_makes_nobody_an_admin(
 ) -> None:
     """Step 19 adds `users.admin` (0 for every account there) and an empty `shared_programmes`;
     every other row, table, index and trigger stays as it was."""
+    from tracker_api import db
+
     c = before_shared(tmp_path / "f.db", monkeypatch)
     names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
     rows = table_rows(c, *names)
     schema = schema_but(c, "users")
+    # Up to step 19 alone: step 20 gives item_details a week (its own tests below).
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[: _step_of(SHARED_STEP) + 1])
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 19
+    monkeypatch.undo()
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 19
     after = table_rows(c, *names)
     # Each account's row gains admin = 0 at its end; nothing else in it changes.
     assert after.pop("users") == [(*row, 0) for row in rows.pop("users")]
@@ -1500,3 +1516,252 @@ def test_deleting_the_admins_account_keeps_the_shared_library(conn: sqlite3.Conn
     ]
     assert conn.execute("SELECT count(*) FROM programmes").fetchone()[0] == 0
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+# --- step 20: item details by week ----------------------------------------------------------------
+
+
+def this_monday_utc() -> str:
+    """The Monday SQLite's `date('now', '-6 days', 'weekday 1')` gives: today's week, in UTC."""
+    from datetime import UTC, datetime, timedelta
+
+    today = datetime.now(UTC).date()
+    return (today - timedelta(days=today.weekday())).isoformat()
+
+
+def before_week_details(path: Path, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Connection:
+    """A database at schema 19, the last one before details by week, with details in sections of
+    every shape: plans and ticks (the plans first), a tick before the first plan, neither, plan
+    weeks that aren't Mondays or aren't dates, a cleared document, and a second user."""
+    from tracker_api import db
+
+    c = connect(path)
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[: _step_of(WEEK_DETAILS_STEP)])
+    db.migrate(c)
+    monkeypatch.undo()
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 19
+    c.executescript(
+        """
+        INSERT INTO users (id, username, password_hash, created_at)
+            VALUES (1, 'a', 'h', 0), (2, 'b', 'h', 0);
+        INSERT INTO plans VALUES (1, 'diet', '2026-10-19', '[]', 1),
+            (1, 'xlegs', '2026-10-27', '[]', 1), (1, 'xlegs', '2026-13-40', '[]', 1),
+            (1, 'xlegs', '2026-11-09', '[]', 1);
+        INSERT INTO ticks (user_id, section, week, item_id, days)
+            VALUES (1, 'exercise', '2026-10-19', 'pu', 7), (1, 'diet', '2026-10-05', 'veg', 1);
+        INSERT INTO item_details VALUES (1, 'exercise', 'pu', '{"notes":"A"}', 3),
+            (1, 'exercise', 'sq', '{}', 2), (1, 'diet', 'veg', '{"notes":"Raw"}', 1),
+            (1, 'cardio', 'ru', '{"fields":{"link":"https://e.x"}}', 1),
+            (1, 'xlegs', 'sq', '{"notes":"legs"}', 1), (2, 'exercise', 'pu', '{"notes":"bob"}', 1);
+        """
+    )
+    pu = json.dumps([{"id": "pu", "name": "Push-ups", "reps": 10, "target": 4}])
+    for uid, week, rev in (
+        (1, "2026-10-19", 2),
+        (1, "2026-10-12", 1),
+        (1, "2026-11-02", 1),
+        (2, "2026-09-28", 1),
+    ):
+        c.execute("INSERT INTO plans VALUES (?, 'exercise', ?, ?, ?)", (uid, week, pu, rev))
+    return c
+
+
+def week_rows(c: sqlite3.Connection) -> list[tuple[object, ...]]:
+    return [
+        (r[0], r[1], r[2], r[3], json.loads(r[4]), r[5])
+        for r in c.execute(
+            "SELECT user_id, section, item_id, week, details_json, rev FROM item_details"
+            " ORDER BY user_id, section, item_id, week"
+        )
+    ]
+
+
+def week_rows_wanted() -> list[tuple[object, ...]]:
+    """`before_week_details`' rows after step 20: each at its section's first plan or tick week,
+    as a Monday, or at this week's Monday for a section with neither (D3)."""
+    return [
+        (1, "cardio", "ru", this_monday_utc(), {"fields": {"link": "https://e.x"}}, 1),
+        (1, "diet", "veg", "2026-10-05", {"notes": "Raw"}, 1),
+        (1, "exercise", "pu", "2026-10-12", {"notes": "A"}, 3),
+        (1, "exercise", "sq", "2026-10-12", {}, 2),
+        # A Tuesday's plan counts in its Monday's week; a key that isn't a date doesn't count.
+        (1, "xlegs", "sq", "2026-10-26", {"notes": "legs"}, 1),
+        (2, "exercise", "pu", "2026-09-28", {"notes": "bob"}, 1),
+    ]
+
+
+def test_week_details_migration_puts_each_row_at_its_sections_first_week(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 20 keeps every document and revision, at D3's week. Every other table stays."""
+    c = before_week_details(tmp_path / "f.db", monkeypatch)
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "item_details"]
+    rows = table_rows(c, *others)
+    schema = schema_but(c, "item_details")
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 20
+    assert week_rows(c) == week_rows_wanted()
+    assert table_rows(c, *others) == rows
+    assert schema_but(c, "item_details") == schema
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    c.close()
+
+
+def test_week_details_rows_are_keyed_and_checked_by_week(conn: sqlite3.Connection) -> None:
+    """An item has a row per week, each week a Monday `YYYY-MM-DD`. The table stays strict and
+    without rowid, and its rows go with their user."""
+    assert columns_of(conn, "item_details") == [
+        ("user_id", "INTEGER", 1),
+        ("section", "TEXT", 1),
+        ("item_id", "TEXT", 1),
+        ("week", "TEXT", 1),
+        ("details_json", "TEXT", 1),
+        ("rev", "INTEGER", 1),
+    ]
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)"
+    )
+    row = "INSERT INTO item_details VALUES (1, 'exercise', 'pu', ?, '{}', 1)"
+    conn.execute(row, ("2026-10-19",))
+    conn.execute(row, ("2026-10-26",))
+    for bad in ("2026-10-19", "2026-10-20", "2026-02-30", "2026-13-01", "2026-10-19 ", "w", ""):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(row, (bad,))
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'item_details'").fetchone()[0]
+    assert "STRICT" in sql and "WITHOUT ROWID" in sql
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "item_details_new" not in tables
+    conn.execute("DELETE FROM users WHERE id = 1")
+    assert conn.execute("SELECT count(*) FROM item_details").fetchone()[0] == 0
+
+
+def test_week_details_migration_reruns_over_a_leftover_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that died while copying left `item_details_new` beside the old table, and older code
+    went on writing the old table. The step empties the copy and fills it again from the old
+    table, so no stale row survives."""
+    from tracker_api import db
+
+    c = before_week_details(tmp_path / "f.db", monkeypatch)
+    step = db.MIGRATIONS[_step_of(WEEK_DETAILS_STEP)]
+    create = step[: step.index(";")]
+    assert WEEK_DETAILS_STEP in create
+    c.executescript(create)
+    c.execute("INSERT INTO item_details_new VALUES (1, 'exercise', 'pu', '2026-10-12', '{}', 1)")
+    c.execute("INSERT INTO item_details_new VALUES (1, 'exercise', 'x', '2026-10-12', '{}', 1)")
+    c.execute('UPDATE item_details SET details_json = \'{"notes":"A2"}\', rev = 4 WHERE rev = 3')
+    migrate(c)
+    wanted = week_rows_wanted()
+    wanted[2] = (1, "exercise", "pu", "2026-10-12", {"notes": "A2"}, 4)
+    assert week_rows(c) == wanted
+    tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "item_details_new" not in tables
+    c.close()
+
+
+def test_week_details_migration_reruns_after_the_old_table_went(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that died after dropping the old table but before the rename left every row in
+    `item_details_new` alone. The step keeps that copy and renames it into place."""
+    from tracker_api import db
+
+    c = before_week_details(tmp_path / "f.db", monkeypatch)
+    c.executescript(db.MIGRATIONS[_step_of(WEEK_DETAILS_STEP)])  # without the version bump
+    c.execute("ALTER TABLE item_details RENAME TO item_details_new")
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 20
+    assert week_rows(c) == week_rows_wanted()
+    tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "item_details_new" not in tables
+    c.close()
+
+
+def test_week_details_migration_reruns_after_a_finished_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The step runs inside the version bump's transaction; if it ever finished without one, it
+    runs again over the new table and changes nothing."""
+    from tracker_api import db
+
+    c = before_week_details(tmp_path / "f.db", monkeypatch)
+    step = db.MIGRATIONS[_step_of(WEEK_DETAILS_STEP)]
+    c.executescript(step)  # a first run, without the version bump
+    schema = schema_but(c)
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 20
+    assert week_rows(c) == week_rows_wanted()
+    c.executescript(step)  # and once more changes nothing
+    assert week_rows(c) == week_rows_wanted()
+    assert schema_but(c) == schema
+    c.close()
+
+
+def test_week_details_migration_shows_each_note_in_every_week(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D3: "Today's notes everywhere". After step 20 the state shows note A in a week before the
+    stored week, in it and after it, as every week showed it before. The older keys carry the
+    revision of the current week's own row, 0 without one."""
+    from datetime import UTC, datetime
+
+    from tracker_api.data import When, state
+
+    c = before_week_details(tmp_path / "f.db", monkeypatch)
+    migrate(c)
+    for day, own in ((7, False), (14, True), (35, False)):
+        noon = datetime(2026, 10, 1, 12, tzinfo=UTC).timestamp() + (day - 1) * 86_400
+        s = state(c, 1, When(int(noon), UTC))
+        assert s["details"]["exercise"] == {"pu": {"notes": "A"}}
+        assert s["detailRevs"]["exercise"] == ({"pu": 3, "sq": 2} if own else {"pu": 0, "sq": 0})
+        assert s["detailsByWeek"]["exercise"] == {
+            "pu": {"2026-10-12": {"notes": "A"}},
+            "sq": {"2026-10-12": {}},
+        }
+        assert s["detailRevsByWeek"]["exercise"] == {
+            "pu": {"2026-10-12": 3},
+            "sq": {"2026-10-12": 2},
+        }
+        assert s["exercise"]["details"] == s["details"]["exercise"]
+        assert s["exercise"]["detailRevs"] == s["detailRevs"]["exercise"]
+    c.close()
+
+
+def test_revert_week_details_gives_back_version_19(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REVERT_WEEK_DETAILS, run after step 20, gives back version 19's schema and rows. An item
+    with rows in several weeks keeps its latest week's, a cleared one included."""
+    from tracker_api.db import REVERT_WEEK_DETAILS
+
+    c = before_week_details(tmp_path / "f.db", monkeypatch)
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    before = table_rows(c, *names)
+
+    def schema() -> list[tuple[object, ...]]:
+        """Each table, index and trigger's SQL, its spacing aside."""
+        return [(*row[:3], " ".join(str(row[3]).split())) for row in schema_but(c)]
+
+    at_19 = schema()
+    migrate(c)
+    later = "INSERT INTO item_details VALUES (1, ?, ?, ?, ?, ?)"
+    c.execute(later, ("exercise", "pu", "2026-11-02", '{"notes":"B"}', 1))
+    c.execute(later, ("diet", "veg", "2026-11-09", "{}", 5))
+    with transaction(c):
+        c.executescript(REVERT_WEEK_DETAILS)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 19
+    assert schema() == at_19
+    after = table_rows(c, *names)
+    details = {(r[0], r[1], r[2]): r for r in before.pop("item_details")}
+    details[(1, "exercise", "pu")] = (1, "exercise", "pu", '{"notes":"B"}', 1)
+    details[(1, "diet", "veg")] = (1, "diet", "veg", "{}", 5)
+    assert after.pop("item_details") == sorted(details.values())
+    assert after == before
+    # And the step runs again from there.
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 20
+    assert c.execute("SELECT count(*) FROM item_details").fetchone()[0] == 6
+    c.close()

@@ -37,6 +37,7 @@ from .validate import (
     check_tracker_id,
     check_tracker_name,
     check_tracker_patch,
+    monday_key,
     normalise_title,
     parse_export,
     parse_json,
@@ -587,18 +588,36 @@ def create_app(
             raise ApiError(409, "conflict", items=result.items, rev=result.rev)
         return {"rev": result.rev}
 
-    @app.put("/api/details/{section}/{item_id}")
-    def put_details(
-        section: str, item_id: str, body: Body, user: User, conn: Conn
+    def save_details(
+        section: str,
+        item_id: str,
+        week: str,
+        body: dict[str, Any],
+        user_id: int,
+        conn: sqlite3.Connection,
     ) -> dict[str, int]:
         details, rev = check_details_body(body)
         item_id = check_details_id(item_id)
         result = data.put_details(
-            conn, user.id, section, item_id, details, rev, quota=config.user_quota_bytes
+            conn, user_id, section, item_id, details, rev, quota=config.user_quota_bytes, week=week
         )
         if isinstance(result, data.DetailsConflict):
             raise ApiError(409, "conflict", details=result.details, rev=result.rev)
         return {"rev": result.rev}
+
+    @app.put("/api/details/{section}/{item_id}/{week}")
+    def put_week_details(
+        section: str, item_id: str, week: str, body: Body, user: User, conn: Conn
+    ) -> dict[str, int]:
+        """An item's details for one week, a Monday (D1); `rev` is that week's own row's."""
+        return save_details(section, item_id, monday_key(week), body, user.id, conn)
+
+    @app.put("/api/details/{section}/{item_id}")
+    def put_details(
+        section: str, item_id: str, body: Body, user: User, conn: Conn
+    ) -> dict[str, int]:
+        """The current week's row, for a tab on older code (D8)."""
+        return save_details(section, item_id, config.this_week(), body, user.id, conn)
 
     @app.put("/api/ticks/{section}/{week}/{item_id}/{day}")
     def put_tick(
@@ -636,7 +655,7 @@ def create_app(
     @app.get("/api/export")
     def export(user: User, conn: Conn, response: Response) -> dict[str, Any]:
         data.seal_runs(conn, user.id, now())
-        file = data.export_file(conn, user.id, config.clock())
+        file = data.export_file(conn, user.id, config.clock(), zone=config.timezone)
         day = file["exportedAt"][:10]
         response.headers["Content-Disposition"] = f'attachment; filename="tracker-{day}.json"'
         return file
@@ -648,7 +667,12 @@ def create_app(
         except ExportError as e:
             raise ApiError(400, e.code) from None
         result = data.import_data(
-            conn, user.id, parsed, quota=config.user_quota_bytes, zone=config.timezone
+            conn,
+            user.id,
+            parsed,
+            quota=config.user_quota_bytes,
+            zone=config.timezone,
+            week=config.this_week(),
         )
         return dict(result)
 

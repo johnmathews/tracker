@@ -128,7 +128,7 @@ Every reader keeps these rules:
 | `ask_log`           | `id`                                | `user_id`, `asked_at`: one row per question claimed (a failed answer still counts), for Ask's caps. It holds nothing of the question or the answer                                                                                                                                                                                                             |
 | `ask_conversations` | `(user_id, id)`                     | `title` (the first question, trimmed and cut to 80 characters), `created_at`, `updated_at`: Ask's history (§3.2). The id is the account's own                                                                                                                                                                                                                  |
 | `ask_turns`         | `(user_id, conversation_id, seq)`   | `question`, `answer`, `stop` (`end_turn`, `max_tokens`, `refused`, `error` or `cancelled`), `asked_at`: one question and its answer, text only. Only `end_turn` and `max_tokens` keep an answer; any other is `''`                                                                                                                                             |
-| `item_details`      | `(user_id, section, item_id)`       | `details_json` (one document per item for every week: `{notes?, fields?}`), `rev`                                                                                                                                                                                                                                                                              |
+| `item_details`      | `(user_id, section, item_id, week)` | `details_json` (one item's document for one week, a Monday: `{notes?, fields?}`), `rev`. A week with no row of its own reads another week's (§3, Item details)                                                                                                                                                                                                 |
 | `trackers`          | `(user_id, id)`                     | `kind`, `name`, `position`, `daily_target` (NULL for a kind without one), `start_week` and `end_week` (a Monday, `YYYY-MM-DD`, or NULL), `rev`: the account's trackers (K123, §3)                                                                                                                                                                              |
 | `programmes`        | `(user_id, id)`                     | `name` (the document's), `doc_json` (the document as sent, compact), `rev`, `created_at`, `updated_at`: the programme library (§3.4)                                                                                                                                                                                                                           |
 | `programme_runs`    | `(user_id, tracker_id)`             | `programme_id` (the library programme it started from, which may be gone), `doc_json` (the run's own copy), `params_json`, `start_date`, `status` (`upcoming`, `running`, `paused` or `ended`, as at the last write or seal), `rev`: one per programme tracker                                                                                                 |
@@ -227,6 +227,19 @@ finds the row a publish replaces, and an index on `updated_at` serves the list.
 leaves the shared library as it is. The step only adds a column and a table, so rolling the code
 back leaves them unused.
 
+Version 20 gives `item_details` a `week`, so an item's Notes and Details belong to weeks, as its
+plan does. The table is built again as `item_details_new`, filled and renamed into place, as in
+version 14. The new table adds `week` with a CHECK that it is a Monday `YYYY-MM-DD`, and its key
+is `(user_id, section, item_id, week)`. `STRICT`, `WITHOUT ROWID` and the cascade from `users`
+stay. Each row keeps its document and `rev`. It goes in at its section's earliest plan or tick
+week, or at the current week's Monday (UTC) when the section has neither. A week with no row of
+its own reads the earliest row when no row is earlier (§3, Item details), so every week shows what
+it showed before. The step can run again from a partial state. While the old table is there, a
+leftover `item_details_new` is emptied and filled again. Once the old table is gone, the copy is
+renamed into place. To roll back, run `db.REVERT_WEEK_DETAILS` in one transaction before starting
+the older API. It keeps each item's latest week's row, puts the old key back and sets the version
+to 19. Edits made since to an item's earlier weeks are lost.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -274,7 +287,8 @@ but the same `Content-Type` header.
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev}` → `{rev}`; 409 `conflict` with the server copy. `section` is a tracker id; 409 `programme-tracker` for a programme tracker           |
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark}` → `{days}`, the week's seven marks for that item; 409 `locked-day` for a programme tracker's day before yesterday                          |
-| `PUT /details/{section}/{item}`            | session | `{details, rev}` → `{rev}`; 409 `conflict` with the server copy (below)                                                                             |
+| `PUT /details/{section}/{item}/{week}`     | session | `{details, rev}` → `{rev}`, the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below)                          |
+| `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
 | `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
 | `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `programmes` and `runs` for a file with them   |
@@ -324,16 +338,21 @@ sees a change at its next `/auth/me`. While mail is on the account also carries 
 once the address is confirmed. A legacy account still named by a username (below), and every
 account while mail is off, has no such key.
 
-`GET /state` returns `{trackers, sections, details, detailRevs, settings, today, runs}`, plus
-the keys of the version 5 state, below:
+`GET /state` returns `{trackers, sections, detailsByWeek, detailRevsByWeek, details, detailRevs,
+settings, today, runs}`, plus the keys of the version 5 state, below:
 
 - `trackers` is the account's trackers, ended ones included, in the week's order (§3, Trackers).
 - `sections` maps each tracker id to `{plans, log, revs}`. `plans` and `log` have the same shape
   as in the app's cache (a log row is seven marks or nulls). Plan items never carry `notes`.
   `revs` maps each planned week to its revision.
-- `details` maps each tracker id to its items' details: each item id to its `{notes?, fields?}`,
-  leaving out items whose details were cleared.
-- `detailRevs` maps each tracker id to its details' revisions by item id, cleared ones included.
+- `detailsByWeek` maps each tracker id to its items' details: each item id, then each Monday with
+  a row, to its `{notes?, fields?}`. A cleared week holds `{}`.
+- `detailRevsByWeek` has the same keys, and holds each row's revision.
+- `details` maps each tracker id to its items' details as the current week shows them (the Monday
+  of `today`), leaving out items that show none. Tabs on older code read it.
+- `detailRevs` maps each tracker id to the revision of each item's current-week row, by item id.
+  An item with rows in other weeks only has 0. Tabs on older code send it back to
+  `PUT /details/{section}/{item}`.
 - `today` is the date in `TIMEZONE` (§6), `YYYY-MM-DD`. The app locks a programme tracker's past
   days by it, not by the device's clock.
 - `runs` maps each programme tracker's id to its run's summary: `{programmeId, name, status, week,
@@ -467,22 +486,29 @@ On a programme tracker the lock applies (§3.4): a day before yesterday gets 409
 `{"error": "locked-day", "date": "2026-11-16"}`, yesterday's mark is recorded as late, and each
 mark also goes into `mark_events`.
 
-**Item details** are one document per item, the same for every week, keyed by section and item id
-(an id of 1 to 128 characters). The body of `PUT /details/{section}/{item}` is
-`{"details": {...}, "rev": n}`, where `rev` is the revision the client last saw, 0 for an item it
-has never seen with details. The rules follow plans:
+**Item details** belong to weeks. A row is one item's document for one week, keyed by section,
+item id (1 to 128 characters) and the week's Monday. A week reads its own row. With none, it reads
+the latest earlier row, and with none of those, the earliest (`insights.details_source`, the rule
+`plan_source` follows for plans). A row holding `{}` is the week's own: a week cleared on purpose
+shows no details. The body of `PUT /details/{section}/{item}/{week}` is
+`{"details": {...}, "rev": n}`, where `rev` is the revision of that week's row the client last
+saw, 0 for a week it has never seen with a row. The server stores only the week it is sent. A
+client that must keep another week as it was writes that week too. `PUT /details/{section}/{item}`
+writes the current week's row (the Monday of today in `TIMEZONE`), so a tab on older code still
+saves. The rules follow plans:
 
 - A matching `rev` stores the document and returns `{"rev": rev + 1}`.
-- A stale `rev` gets 409 `{"error": "conflict", "details": d, "rev": n}`, where `d` is the server's
-  copy, `{}` once cleared, or null when the item has never had details. A stale write of a document
+- A stale `rev` gets 409 `{"error": "conflict", "details": d, "rev": n}`, where `d` is that week's
+  stored copy, `{}` once cleared, or null when the week has no row. A stale write of a document
   equal to the stored one after validation succeeds with the current `rev`, as P7 does for plans.
 - An empty document is stored rather than deleted, so the revision keeps counting and a device
   holding an older copy still conflicts (P27 in [decisions.md](decisions.md)).
 - `details` that is not an object, a `rev` that is not a whole number from 0, an unknown section,
-  an item id over 128 characters, or an id the path can't name get 400 `invalid`
+  a week that isn't a Monday `YYYY-MM-DD`, an item id over 128 characters, or an id the path can't
+  name get 400 `invalid`
   (`check_details_id`). That is an id holding `/` or one that is `.` or `..`: Starlette decodes
-  `%2F` before routing, so `PUT /details/exercise/a%2Fb` never reaches the route (a 404
-  `not-found`), and browsers fold dot segments out of a path. The app never sends one
+  `%2F` before routing, so `PUT /details/exercise/a%2Fb` never reaches its item. It reads as item
+  `a` and week `b`, and browsers fold dot segments out of a path. The app never sends one
   (`isDetailsId`, [architecture.md](architecture.md) §7). Plans and ticks still take any id of 1
   to 128 characters, since an import can carry one; such an item just can't have details.
 - A document over 32 KB as stored gets 413 `too-large`, and one that would take the account over
@@ -519,7 +545,8 @@ indexes. The client drops a refused write with a notice that the account is full
 **Export** writes version 6 of the file: `{format, version, exportedAt, trackers, sections,
 details, settings, conversations}`. `trackers` is the account's trackers, ended ones included,
 without revisions. `sections` maps each tracker id to its `{plans, log}`, and `details` each
-tracker id to its items' `{notes?, fields?}` without revisions. Each log row is seven marks,
+tracker id to its items' `{notes?, fields?}` as the current week shows them, without revisions.
+Each log row is seven marks,
 drawings included, or nulls. Its settings carry `goals` and `limits`, which took no new version, as `foodPick` didn't: a
 reader from before them drops the keys, and a file without them reads as no goals and no limits. The API's export
 also carries `conversations`, Ask's history, the one updated last first, in the shape
@@ -562,8 +589,10 @@ another kind, is passed over. Each tracker's data then merges by id under the ru
 week, item and day a marked day keeps its mark and an empty one takes the file's; an item with
 details keeps them, and one without takes the file's; and settings apply only when the account has
 none, except that the file's My goals fill the account's when those are empty and never replace
-goals already saved, and the limits note does the same. An item whose details were cleared counts as without, and takes the file's as a new
-revision, so a device holding the cleared copy conflicts. It returns what it added (`trackers` counts the trackers added, `ticks`
+goals already saved, and the limits note does the same. An item whose details were cleared in every week counts as without, and each
+of its rows takes the file's as a new revision, so a device holding a cleared copy conflicts. An
+item with no rows takes the file's at its tracker's earliest plan or tick week, the file's
+included, or at the current week's Monday when there is none, so every week shows it. It returns what it added (`trackers` counts the trackers added, `ticks`
 counts the empty days that gained a mark, `details` the items that gained details; `settings` is true when the file changed the account's
 settings, its goals or limits alone included; `conversations` counts the conversations added), in one
 transaction. A file's conversation is added only when the account has none with its id, and one
@@ -1725,7 +1754,8 @@ PUBLIC_ORIGIN=http://localhost:5173 COOKIE_SECURE=false DATA_DIR=./.data \
 Tests sit in `api/tests/`:
 
 - `test_parity.py`: every case in `fixtures/transfer/`, the same files Vitest runs, plus the
-  deliberate divergences from JavaScript (§9).
+  deliberate divergences from JavaScript (§9), and the details source rule's cases in
+  `fixtures/insights/details-source/` (own week, latest earlier, earliest, a cleared week, none).
 - `test_insights.py`: every case in `fixtures/insights/` (§9), then each reader over a real
   database: the defaults, missed days, the output's shape and cuts, user isolation, no writes,
   the 26-week bound, Monday keys, item history, goals with both notes and consistency, and cardio's session with
@@ -1755,8 +1785,10 @@ Tests sit in `api/tests/`:
   (links, expiry, resend and its limits, invited accounts, mail off, a failed send), forgot
   password (same answer for anyone, the hour's lifetime, confirming by a mailed reset only, silent
   limits) and `MAIL_PER_HOUR` across kinds.
-- `test_details.py`: item details: one copy for every week, plans stored with notes read without
-  them, validation (trimming, the 20,000 and 500 code-point cuts, field keys and their count, the
+- `test_details.py`: item details: a note belonging to its week and the later weeks without a row,
+  a week's write leaving the week before as it was, the week route's checks, the old route writing
+  the current week, rows by week keeping a cleared week, a file's document landing at its
+  tracker's first week, plans stored with notes read without them, validation (trimming, the 20,000 and 500 code-point cuts, field keys and their count, the
   32 KB cap as stored), revisions and conflicts, an empty document keeping its revision, sections
   and users kept apart, 400s, the quota, export version 6, import keeping existing details, and a
   version 4 file's notes lifting into details.
@@ -1816,7 +1848,10 @@ Tests sit in `api/tests/`:
   a dirty version 17 database with every row kept, rerun from a partial state, the spec's columns,
   the checks on a run's rows, and a run's rows going with their user, and step 19's admin flag
   and shared table: every row kept with nobody an admin, the columns and indexes, the checks, and
-  the shared rows kept with `published_by` NULL when the admin's account goes), configuration from the environment (`TIMEZONE`, and the
+  the shared rows kept with `published_by` NULL when the admin's account goes, and step 20's
+  week on `item_details`: each row at its section's first plan or tick week or the current week,
+  the Monday CHECK, a rerun from a leftover copy, from a dropped old table and from a finished step,
+  and `REVERT_WEEK_DETAILS` giving back version 19), configuration from the environment (`TIMEZONE`, and the
   week turning over at local midnight), daily copies, `tracker-admin` (`admin` and `admin --off`
   with `users` showing the flag included).
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,

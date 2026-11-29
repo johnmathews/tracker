@@ -1,0 +1,13 @@
+{
+  "description": "A week with a row of its own reads it, whatever the weeks around it hold",
+  "week": "2026-10-19",
+  "rows": {
+    "2026-10-12": { "notes": "Before." },
+    "2026-10-19": { "notes": "This week.", "fields": { "equipment": "Rack" } },
+    "2026-10-26": { "notes": "After." }
+  },
+  "expected": {
+    "source": "2026-10-19",
+    "details": { "notes": "This week.", "fields": { "equipment": "Rack" } }
+  }
+}

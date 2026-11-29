@@ -168,11 +168,16 @@ def test_start_creates_a_tracker_of_the_programmes_kind_with_every_week(
         "weight": 42.5,
         "target": 3,
     }
-    # The activities' notes become the items' notes.
+    # The activities' notes become the items' notes, at the run's first week (D9). The current
+    # week is before it, so it reads them too, as a week before the first plan reads that plan.
     state = client.get("/api/state").json()
     assert state["details"][tracker["id"]] == {
         "squat": {"notes": "Belt from week 5."},
         "deadlift": {"notes": doc()["activities"][3]["notes"]},
+    }
+    assert state["detailsByWeek"][tracker["id"]] == {
+        "squat": {NEXT_MONDAY: {"notes": "Belt from week 5."}},
+        "deadlift": {NEXT_MONDAY: {"notes": doc()["activities"][3]["notes"]}},
     }
     run = made["run"]
     assert run["tracker"] == tracker["id"]
@@ -830,11 +835,17 @@ def test_undo_reverses_a_change(client: TestClient, config: Config) -> None:
 def test_ending_an_activity_with_no_days_deletes_it(client: TestClient, config: Config) -> None:
     made = started(client, config)
     tracker = made["tracker"]["id"]
+    # A note of its own on a later week goes with the rest: the activity loses every row (D9).
+    later = {"details": {"notes": "Mine."}, "rev": 0}
+    assert client.put(f"/api/details/{tracker}/squat/2026-11-02", json=later).json() == {"rev": 1}
     body = {"type": "end-activity", "activity": "squat"}
     assert change(client, tracker, body, NEXT_MONDAY).json()["deletes"] == "squat"
     run = apply(client, tracker, body, NEXT_MONDAY)["run"]
     assert all("squat" not in [i["id"] for i in items] for items in plans(client, tracker).values())
-    assert "squat" not in client.get("/api/state").json()["details"][tracker]
+    state = client.get("/api/state").json()
+    assert "squat" not in state["details"][tracker]
+    assert "squat" not in state["detailsByWeek"][tracker]
+    assert "deadlift" in state["detailsByWeek"][tracker]
     assert "squat" not in [a["key"] for a in run["grid"]["activities"]]
 
 
@@ -863,10 +874,11 @@ def test_an_added_activity_gets_its_item_and_notes(client: TestClient, config: C
         "target": 2,
     }
     assert item(written["2026-11-02"], "curl")["weight"] == 11
-    assert client.get("/api/state").json()["details"][tracker]["curl"] == {
-        "notes": "Slow.",
-        "fields": {"link": "https://example.com/curl"},
-    }
+    # Its notes and link go in at the change's first week (D9), which and every later week read.
+    state = client.get("/api/state").json()
+    curl_details = {"notes": "Slow.", "fields": {"link": "https://example.com/curl"}}
+    assert state["detailsByWeek"][tracker]["curl"] == {NEXT_MONDAY: curl_details}
+    assert state["details"][tracker]["curl"] == curl_details
 
 
 def test_a_change_past_the_quota_is_413_and_writes_nothing(
@@ -1429,7 +1441,9 @@ def history(config: Config, tracker: str) -> tuple[list[tuple[Any, ...]], ...]:
         rows(config, "SELECT * FROM programme_days WHERE tracker_id = ? ORDER BY date", tracker),
         rows(config, "SELECT * FROM plans WHERE section = ? ORDER BY week", tracker),
         rows(config, "SELECT end_week FROM trackers WHERE id = ?", tracker),
-        rows(config, "SELECT * FROM item_details WHERE section = ? ORDER BY item_id", tracker),
+        rows(
+            config, "SELECT * FROM item_details WHERE section = ? ORDER BY item_id, week", tracker
+        ),
         rows(config, "SELECT * FROM ticks WHERE section = ? ORDER BY week, item_id", tracker),
     )
 

@@ -1,10 +1,13 @@
-"""The shared fixtures through the Python port: what src/lib/__tests__/transfer.spec.ts runs."""
+"""The shared fixtures through the Python port: what src/lib/__tests__/transfer.spec.ts runs, and
+the details source rule's cases in fixtures/insights/details-source/, shared with the web app."""
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tracker_api.insights import details_source
 from tracker_api.validate import (
     MARKS,
     Days,
@@ -25,6 +28,13 @@ PARSE = fixture_cases("parse")
 MERGE = fixture_cases("merge")
 SETTINGS = read_fixture("merge-settings.json")["cases"]
 CONVERSATIONS = read_fixture("merge-conversations.json")["cases"]
+DETAILS_SOURCE_DIR = (
+    Path(__file__).resolve().parents[2] / "fixtures" / "insights" / "details-source"
+)
+DETAILS_SOURCE: list[tuple[str, Any]] = [
+    (p.name, json.loads(p.read_text(encoding="utf-8")))
+    for p in sorted(DETAILS_SOURCE_DIR.glob("*.json"))
+]
 
 
 def run_parse(text: str) -> dict[str, Any]:
@@ -43,12 +53,23 @@ def test_finds_the_fixture_files() -> None:
     assert len([n for n, _ in PARSE if n.startswith("limits")]) >= 4
     assert len([n for n, _ in PARSE if n.startswith("v6-")]) >= 4
     assert len([c for c in SETTINGS if "limits" in c["description"]]) >= 4
+    assert len(DETAILS_SOURCE) >= 5
 
 
 @pytest.mark.parametrize(("name", "case"), PARSE, ids=[n for n, _ in PARSE])
 def test_parse(name: str, case: dict[str, Any]) -> None:
     text = case["inputText"] if "inputText" in case else json.dumps(case["input"])
     assert run_parse(text) == case["expected"]
+
+
+@pytest.mark.parametrize(("name", "case"), DETAILS_SOURCE, ids=[n for n, _ in DETAILS_SOURCE])
+def test_details_source(name: str, case: dict[str, Any]) -> None:
+    """D2: a week reads its own row, else the latest earlier one, else the earliest; an own row
+    holding `{}` is the week's and does not fall through."""
+    rows = case["rows"]
+    source = details_source(rows, case["week"])
+    assert source == case["expected"]["source"]
+    assert (None if source is None else rows[source]) == case["expected"]["details"]
 
 
 @pytest.mark.parametrize(("name", "case"), MERGE, ids=[n for n, _ in MERGE])

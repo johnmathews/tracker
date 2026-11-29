@@ -490,7 +490,13 @@ def _edit_plan(
                     copied_from = None
                 if note is not None:
                     notes_after[item["id"]] = data.set_notes_locked(
-                        conn, user_id, tracker_id, item["id"], note, quota=config.user_quota_bytes
+                        conn,
+                        user_id,
+                        tracker_id,
+                        item["id"],
+                        note,
+                        week=config.this_week(),
+                        quota=config.user_quota_bytes,
                     ).after
         except QuotaExceeded:
             raise EditError("quota", "the account is full, so nothing was changed") from None

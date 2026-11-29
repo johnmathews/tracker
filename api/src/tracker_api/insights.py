@@ -32,6 +32,7 @@ from .data import load_settings, load_tracked, load_trackers, notes_of, shows_in
 from .types import CARDIO, TYPES, TypeId
 from .validate import (
     MAX_NOTES,
+    Details,
     DetailsMap,
     Item,
     MarkKind,
@@ -82,6 +83,15 @@ def plan_source(plans: Mapping[str, object], week: str) -> str | None:
     if earlier:
         return earlier[-1]
     return keys[0] if keys else None
+
+
+def details_source(rows: Mapping[str, Details], week: str) -> str | None:
+    """The week whose row an item's details in `week` come from (D2), by `plan_source`'s rule:
+    its own row; else the latest earlier one; else, for weeks before every row, the earliest.
+    None when the item has no rows. A row holding `{}` is the week's own, so a week cleared on
+    purpose shows none and does not fall through. Its cases are in fixtures/insights/details-source/
+    (tests/test_parity.py), shared with the web app's `detailsSource`."""
+    return plan_source(rows, week)
 
 
 def week_items(tracker_id: str, plans: Mapping[str, list[Item]], week: str) -> list[Item]:

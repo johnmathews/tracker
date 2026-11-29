@@ -145,8 +145,8 @@ type Log = dict[str, dict[str, Days]]
 
 
 class Details(TypedDict, total=False):
-    """One item's details, the same for every week (D2). A key is left out when blank, so `{}` is
-    an item with none."""
+    """One item's details for one week (D1). A key is left out when blank, so `{}` is a week with
+    none."""
 
     notes: str
     #: Text fields by key. The type's field list (types.py) names the ones the app shows; keys it
@@ -154,8 +154,15 @@ class Details(TypedDict, total=False):
     fields: dict[str, str]
 
 
-#: Each item's details by item id; an item with none (an empty document) is left out.
+#: Each item's details by item id, as one week shows them; an item with none (an empty document)
+#: is left out. A version 6 file carries this shape, and so do the state's older keys (D8).
 type DetailsMap = dict[str, Details]
+#: One item's rows: each Monday with a row of its own to its document. A row holding `{}` is a week
+#: cleared on purpose (D2), so it stays.
+type WeekDetails = dict[str, Details]
+#: Each item's rows by item id, then week, as `item_details` stores them and `GET /state` sends
+#: them (`detailsByWeek`).
+type DetailsByWeek = dict[str, WeekDetails]
 
 
 class Tracked(TypedDict):
@@ -480,6 +487,27 @@ def normalise_details_map(v: object) -> DetailsMap:
     return out
 
 
+def normalise_details_by_week(v: object) -> DetailsByWeek:
+    """Rows by item and week: a usable document per Monday key per usable item id. A cleared
+    week's `{}` stays, since it is the week's own row (D2). A week that isn't a Monday key, a
+    document that isn't an object or is over the size cap, an unusable item id and `__proto__`
+    drop out, and so does an item left with no weeks."""
+    out: DetailsByWeek = {}
+    if not isinstance(v, dict):
+        return out
+    for item_id, weeks in v.items():
+        if not is_item_id(item_id) or item_id == "__proto__" or not isinstance(weeks, dict):
+            continue
+        kept: WeekDetails = {}
+        for week, raw in weeks.items():
+            details = normalise_details(raw)
+            if is_monday(week) and details is not None and details_fit(details):
+                kept[week] = details
+        if kept:
+            out[item_id] = kept
+    return out
+
+
 def lift_notes(section: Section, v: object) -> DetailsMap:
     """A version 4 file's plan notes as details (D3): per item, the note from the latest week
     whose copy of the item has one, the first such copy in that week. Only items the plan keeps
@@ -583,6 +611,16 @@ def is_week(key: str) -> bool:
     return WEEK_RE.fullmatch(key) is not None
 
 
+def is_monday(key: object) -> bool:
+    """A week key in full: `YYYY-MM-DD` in ASCII digits, a real date, and a Monday."""
+    if not isinstance(key, str) or not is_week(key):
+        return False
+    try:
+        return date.fromisoformat(key).weekday() == 0
+    except ValueError:
+        return False
+
+
 class Invalid(ValueError):
     """A request rejected by a shared check. REST answers it `400 invalid`; MCP tools say why."""
 
@@ -593,6 +631,14 @@ def week_key(week: str) -> str:
     `insights.is_monday`."""
     if not is_week(week):
         raise Invalid("week must look like 2026-10-19")
+    return week
+
+
+def monday_key(week: str) -> str:
+    """`week` when it is a Monday written `YYYY-MM-DD`, else `Invalid`. Details by week check it
+    in full, unlike `week_key`: their route is new, so no older client sends anything else."""
+    if not is_monday(week):
+        raise Invalid("week must be a Monday such as 2026-10-19")
     return week
 
 

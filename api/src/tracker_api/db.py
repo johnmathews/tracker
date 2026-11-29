@@ -490,6 +490,58 @@ MIGRATIONS = [
     CREATE UNIQUE INDEX shared_programmes_by_source ON shared_programmes (published_by, source_id);
     CREATE INDEX shared_programmes_by_time ON shared_programmes (updated_at);
     """,
+    # Item details by week (D1): an item's notes and details belong to weeks, as its plan does.
+    # The table is built again, as in step 14, with `week` in its key and a CHECK that it is a
+    # Monday `YYYY-MM-DD`. Each row keeps its document and revision. It goes in at its section's
+    # first plan or tick week, as that week's Monday (a key that isn't a date doesn't count), or
+    # at this week's Monday (UTC) for a section with neither (D3). A week with no row of its own
+    # reads the earliest when none is earlier, so every week shows what it showed before.
+    #
+    # It runs again from whatever a run outside its transaction could leave. While the old table
+    # is there, a leftover copy is emptied and filled again, since older code may have written the
+    # old table since. Once the old table is gone, the copy holds every row: an empty stand-in
+    # lets the copy statement run, and is dropped. A finished step copies its rows onto
+    # themselves. REVERT_WEEK_DETAILS undoes it.
+    """
+    CREATE TABLE IF NOT EXISTS item_details_new (
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        section TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        week TEXT NOT NULL CHECK (date(week) IS week AND strftime('%w', week) = '1'),
+        details_json TEXT NOT NULL,
+        rev INTEGER NOT NULL CHECK (rev > 0),
+        PRIMARY KEY (user_id, section, item_id, week)
+    ) STRICT, WITHOUT ROWID;
+    DELETE FROM item_details_new
+    WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'item_details');
+    CREATE TABLE IF NOT EXISTS item_details (
+        user_id INTEGER NOT NULL,
+        section TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        details_json TEXT NOT NULL,
+        rev INTEGER NOT NULL
+    ) STRICT;
+
+    INSERT INTO item_details_new (user_id, section, item_id, week, details_json, rev)
+    SELECT d.user_id, d.section, d.item_id,
+        coalesce(
+            (
+                SELECT date(min(w.week), '-6 days', 'weekday 1')
+                FROM (
+                    SELECT week FROM plans WHERE user_id = d.user_id AND section = d.section
+                    UNION ALL
+                    SELECT week FROM ticks WHERE user_id = d.user_id AND section = d.section
+                ) AS w
+                WHERE date(w.week) IS w.week
+            ),
+            date('now', '-6 days', 'weekday 1')
+        ),
+        d.details_json, d.rev
+    FROM item_details AS d;
+
+    DROP TABLE item_details;
+    ALTER TABLE item_details_new RENAME TO item_details;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 
@@ -513,6 +565,35 @@ END;
 DROP TRIGGER users_get_trackers;
 DROP TABLE trackers;
 PRAGMA user_version = 15;
+"""
+
+#: Undoes step 20, details by week, for a rollback to the code before it: run it in one
+#: transaction, then start the older API. Each item keeps its latest week's row, its document and
+#: revision, a cleared one included, under the old key. An item's other weeks are lost, so edits
+#: made since to its earlier weeks are gone. `tests/test_db.py` checks it gives back the schema
+#: and rows of version 19. It undoes step 20 only: a database past it has each later step undone
+#: first.
+REVERT_WEEK_DETAILS = """
+ALTER TABLE item_details RENAME TO item_details_by_week;
+CREATE TABLE item_details (
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    section TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    details_json TEXT NOT NULL,
+    rev INTEGER NOT NULL CHECK (rev > 0),
+    PRIMARY KEY (user_id, section, item_id)
+) STRICT, WITHOUT ROWID;
+INSERT INTO item_details (user_id, section, item_id, details_json, rev)
+SELECT user_id, section, item_id, details_json, rev
+FROM (
+    SELECT *, row_number() OVER (
+        PARTITION BY user_id, section, item_id ORDER BY week DESC
+    ) AS n
+    FROM item_details_by_week
+)
+WHERE n = 1;
+DROP TABLE item_details_by_week;
+PRAGMA user_version = 19;
 """
 
 
