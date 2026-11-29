@@ -13,7 +13,9 @@
     "2026-11-09": [{ "id": "run", "name": "Run", "reps": 1, "target": 2 }]
   },
   "details": {
-    "sq": { "notes": "Slow on the way down.", "fields": { "equipment": "Rack" } }
+    "sq": {
+      "2026-10-19": { "notes": "Slow on the way down.", "fields": { "equipment": "Rack" } }
+    }
   },
   "log": {
     "2026-10-19": { "pu": ["great", "great", "great", "great", null, null, null] },

@@ -524,17 +524,18 @@ DAILY_GOAL_OFF = (
     "so its are always null; that is not Daily goal turned off."
 )
 NOTE_HELP = (
-    "An item's `note` is the item's own, the same in every week, as on its page in the app: "
-    "changing it changes no week's plan. `week_summary`, `weeks` and `goals` cut a note at 500 "
-    'characters, ending in "…"; `item_history` gives the whole note: read it there before '
-    "writing a note back."
+    "A `note` applies from the current week on, whatever `week` names: later weeks show it "
+    "unless they have a note of their own, and earlier weeks keep theirs. Changing it changes "
+    "no week's plan. `week_summary`, `weeks` and `goals` give each week's own note, cut at 500 "
+    'characters, ending in "…"; `item_history` gives the current week\'s whole note: read it '
+    "there before writing a note back."
 )
 NoteArg = Annotated[
     str | None,
     Field(
-        description="The item's note in markdown, up to 20,000 characters, the same in every "
-        "week; empty clears it. It replaces the whole note: read that with `item_history` "
-        "first, since the other reads cut it at 500."
+        description="The item's note in markdown, up to 20,000 characters, from the current "
+        "week on; earlier weeks keep theirs, and empty clears it. It replaces the whole note: "
+        "read that with `item_history` first, since the other reads cut it at 500."
     ),
 ]
 MARK_HELP = (
@@ -907,9 +908,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="One item of one tracker over the last weeks: its goal and marks in each "
         "week that shows it, and whether the goal was met. Call it for 'how are my squats "
         "going'. Get `item_id` from `week_summary` or `goals`. Weeks that do not show the item, "
-        "or not the tracker, have `in_plan` false. `notes` is the item's whole note, uncut (up "
-        "to 20,000 characters), where the other reads cut it at 500: read it here before "
-        "writing a note back.",
+        "or not the tracker, have `in_plan` false. `notes` is the item's whole note in the "
+        "current week, uncut (up to 20,000 characters), where the other reads cut it at 500: "
+        "read it here before writing a note back.",
         annotations=READ_ONLY,
     )
     def item_history(

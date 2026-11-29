@@ -11,6 +11,10 @@ week keys. They read only that user's rows, write nothing, and carry no user or 
 Names and notes are cut in their output, since they reach a model as text (docs/api.md §1),
 except `item_history`'s note: one item's, given whole so it can be read before it is rewritten.
 
+An item's notes are its details as the week described shows them (`details_source`): each week
+of `week_summary`, `weeks` and `consistency` reads its own, and `goals` and `item_history` read
+the week `today` is in. Never the clock's week, which may not be the asker's.
+
 Each reader takes a tracker (`tracker_of`): its id, or its name without regard to case. A tracker
 shows in a week by `data.shows_in` (spec §2), and the readers follow it: a week it doesn't show in
 is refused, left out or read as empty, as each reader says.
@@ -28,11 +32,20 @@ from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from typing import NotRequired, TypedDict, cast
 
-from .data import load_settings, load_tracked, load_trackers, notes_of, shows_in
+from .data import (
+    details_in,
+    load_details,
+    load_settings,
+    load_tracked,
+    load_trackers,
+    notes_of,
+    shows_in,
+)
 from .types import CARDIO, TYPES, TypeId
 from .validate import (
     MAX_NOTES,
     Details,
+    DetailsByWeek,
     DetailsMap,
     Item,
     MarkKind,
@@ -232,9 +245,9 @@ class ItemHistory(TypedDict):
     item_id: str
     #: Its name in the latest week that shows it; None when no week in the range does.
     name: str | None
-    #: The item's whole note, uncut (up to 20,000 code points), the same in every week; "" when
-    #: it has none. The readers of many items cut theirs at MAX_NOTES; read it here before
-    #: writing one back.
+    #: The item's whole note in the range's last week, today's, uncut (up to 20,000 code
+    #: points); "" when it has none. The readers of many items cut theirs at MAX_NOTES; read it
+    #: here before writing one back.
     notes: str
     start: str
     end: str
@@ -444,6 +457,7 @@ def session_of(kind: TypeId, item: Item) -> Session:
 
 
 def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsMap) -> ItemWeek:
+    """One item in one week: `week` is that week's log, and `details` the details it shows."""
     marks = [_kind(_mark(week, item["id"], i)) for i in range(7)]
     done = total_for(week, item["id"])
     return {
@@ -451,7 +465,7 @@ def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsMap) -> 
         "name": _cut(item["name"], MAX_NAME),
         "target": item["target"],
         **session_of(kind, item),
-        # The item's notes, one copy for every week (its details), not the week's plan's.
+        # The item's notes as the week shows them (its details), not the week's plan's.
         "notes": _cut_note(notes_of(details, item["id"])),
         "marks": marks,
         "done": done,
@@ -463,9 +477,17 @@ def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsMap) -> 
 
 
 def _summary(
-    tracker: Tracker, tracked: Tracked, monday: date, today: date, target: int | None
+    tracker: Tracker,
+    tracked: Tracked,
+    rows: DetailsByWeek,
+    monday: date,
+    today: date,
+    target: int | None,
 ) -> WeekSummary:
+    """One week's summary from the tracker's plans and log, and every week's details `rows`,
+    of which the week reads its own (`details_source`)."""
     week = monday.isoformat()
+    details = details_in(rows, week)
     plan_week = plan_source(tracked["plans"], week)
     items = week_items(tracker["id"], tracked["plans"], week)
     log = tracked["log"].get(week, {})
@@ -482,16 +504,21 @@ def _summary(
             {"date": d.isoformat(), "count": counts[i], "met": met[i], "future": d > today}
             for i, d in enumerate(dates)
         ],
-        "items": [_item_week(tracker["kind"], it, log, tracked["details"]) for it in items],
+        "items": [_item_week(tracker["kind"], it, log, details) for it in items],
         "goals_met": goals_met(items, log),
         "days_met": None if target is None else sum(1 for m in met if m),
     }
 
 
-def _load(conn: sqlite3.Connection, user_id: int, tracker: Tracker) -> tuple[Tracked, int | None]:
-    """The tracker's plans and log, and its daily target (None while Daily goal is off)."""
-    tracked = load_tracked(conn, user_id, tracker["id"])
-    return tracked, _daily_target(load_settings(conn, user_id), tracker)
+def _load(
+    conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str
+) -> tuple[Tracked, DetailsByWeek, int | None]:
+    """The tracker's tracking with its details as `week` shows them, every week's details rows,
+    and its daily target (None while Daily goal is off). `week` is the reader's, so the clock is
+    never read."""
+    tracked = load_tracked(conn, user_id, tracker["id"], week)
+    rows = load_details(conn, user_id, tracker["id"])
+    return tracked, rows, _daily_target(load_settings(conn, user_id), tracker)
 
 
 def trackers(conn: sqlite3.Connection, user_id: int, today: date) -> TrackerList:
@@ -527,8 +554,8 @@ def week_summary(
     why = not_shown(found, week)
     if why is not None:
         raise InsightsError("week", why)
-    tracked, target = _load(conn, user_id, found)
-    return _summary(found, tracked, monday, today, target)
+    tracked, rows, target = _load(conn, user_id, found, week)
+    return _summary(found, tracked, rows, monday, today, target)
 
 
 def weeks(
@@ -543,13 +570,13 @@ def weeks(
     count = (last - first).days // 7 + 1
     if count > MAX_WEEKS:
         raise InsightsError("weeks", f"at most {MAX_WEEKS} weeks at a time")
-    tracked, target = _load(conn, user_id, found)
+    tracked, rows, target = _load(conn, user_id, found, end)
     return {
         "tracker": found["id"],
         "start": start,
         "end": end,
         "weeks": [
-            _summary(found, tracked, m, today, target)
+            _summary(found, tracked, rows, m, today, target)
             for m in _mondays(last, count)
             if shows_in(found, m.isoformat())
         ],
@@ -565,12 +592,12 @@ def item_history(
     today: date,
 ) -> ItemHistory:
     """One item over the last `weeks` weeks, today's included, oldest first: its goal and marks
-    in each week that shows it, and its whole note (the one reader that doesn't cut it). A week
-    the tracker doesn't show in doesn't show the item either."""
+    in each week that shows it, and the whole note of the last week, today's (the one reader
+    that doesn't cut it). A week the tracker doesn't show in doesn't show the item either."""
     found = tracker_of(conn, user_id, tracker)
     count = _week_count(weeks)
-    tracked = load_tracked(conn, user_id, found["id"])
     mondays = _mondays(monday_of(today), count)
+    tracked, details_rows, _ = _load(conn, user_id, found, mondays[-1].isoformat())
     rows: list[HistoryWeek] = []
     name: str | None = None
     for monday in mondays:
@@ -595,7 +622,9 @@ def item_history(
                 }
             )
             continue
-        shown = _item_week(found["kind"], item, tracked["log"].get(week, {}), tracked["details"])
+        shown = _item_week(
+            found["kind"], item, tracked["log"].get(week, {}), details_in(details_rows, week)
+        )
         name = shown["name"]
         rows.append(
             {
@@ -614,6 +643,7 @@ def item_history(
         "tracker": found["id"],
         "item_id": item_id,
         "name": name,
+        # The last week's, as `_load` read them: uncut.
         "notes": notes_of(tracked["details"], item_id),
         "start": mondays[0].isoformat(),
         "end": mondays[-1].isoformat(),
@@ -624,7 +654,8 @@ def item_history(
 def _goal_tracker(
     conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str, settings: Portable | None
 ) -> GoalTracker:
-    tracked = load_tracked(conn, user_id, tracker["id"])
+    # The details as `week`, today's, shows them.
+    tracked = load_tracked(conn, user_id, tracker["id"], week)
     items: list[GoalItem] = [
         {
             "id": it["id"],
@@ -676,10 +707,10 @@ def consistency(
     the tracker shows in count."""
     found = tracker_of(conn, user_id, tracker)
     count = _week_count(weeks)
-    tracked, target = _load(conn, user_id, found)
     mondays = _mondays(monday_of(today), count)
+    tracked, rows, target = _load(conn, user_id, found, mondays[-1].isoformat())
     summaries = [
-        _summary(found, tracked, m, today, target)
+        _summary(found, tracked, rows, m, today, target)
         for m in mondays
         if shows_in(found, m.isoformat())
     ]

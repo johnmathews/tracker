@@ -12,6 +12,7 @@ import pytest
 
 from tracker_api import insights
 from tracker_api.data import (
+    DetailsSaved,
     PlanSaved,
     create_tracker,
     end_tracker,
@@ -77,6 +78,30 @@ def load(
         put_settings(conn, user_id, settings)
 
 
+def load_case(
+    conn: sqlite3.Connection,
+    user_id: int,
+    case: Mapping[str, Any],
+    settings: dict[str, Any] | None = None,
+) -> None:
+    """A shared fixture's tracker as stored: its plans and log as an import writes them, then
+    its details (`{item_id: {monday: doc}}`) as each week's own row."""
+    section = case["section"]
+    stored = {"plans": case["plans"], "log": case["log"]}
+    load(conn, user_id, **{section: stored}, settings=settings)
+    for item_id, rows in case.get("details", {}).items():
+        for week, doc in rows.items():
+            saved = put_details(conn, user_id, section, item_id, doc, 0, quota=QUOTA, week=week)
+            assert isinstance(saved, DetailsSaved)
+
+
+def fixture_notes(case: Mapping[str, Any], item_id: str) -> str:
+    """An item's notes in the fixture's week, by the details source rule; "" for none."""
+    rows = case.get("details", {}).get(item_id, {})
+    source = insights.details_source(rows, case["week"])
+    return "" if source is None else str(rows[source].get("notes", ""))
+
+
 def days(*marked: int) -> list[Any]:
     return ["great" if i in marked else None for i in range(7)]
 
@@ -105,7 +130,9 @@ def keys(value: object) -> set[str]:
 
 
 def test_finds_the_fixture_files() -> None:
-    assert len(CASES) >= 11
+    assert len(CASES) >= 15
+    names = {n for n, _ in CASES}
+    assert {"week-notes-october.json", "week-notes-november.json"} <= names
 
 
 @pytest.mark.parametrize(("name", "case"), CASES, ids=[n for n, _ in CASES])
@@ -133,26 +160,33 @@ def test_fixture_rules(name: str, case: dict[str, Any]) -> None:
             "target": it["target"],
             "done": insights.total_for(week_log, it["id"]),
             "goalMet": insights.goal_met(insights.total_for(week_log, it["id"]), it["target"]),
+            # The week's own note, by the details source rule (D2), never the plan's.
+            "notes": fixture_notes(case, it["id"]),
         }
         for it in items
     ] == [
-        {k: it[k] for k in ("id", "name", "target", "done", "goalMet")} for it in expected["items"]
+        {
+            **{k: it[k] for k in ("id", "name", "target", "done", "goalMet")},
+            "notes": it.get("notes", ""),
+        }
+        for it in expected["items"]
     ]
 
 
 @pytest.mark.parametrize(("name", "case"), CASES, ids=[n for n, _ in CASES])
 def test_fixture_week_summary(conn: sqlite3.Connection, name: str, case: dict[str, Any]) -> None:
-    """The reader over stored data says what the screen shows for the same week."""
+    """The reader over stored data says what the screen shows for the same week, each item
+    with the note that week shows."""
     expected = case["expected"]
     section: Section = case["section"]
     uid = add_user(conn)
     if section == "exercise":
-        load(conn, uid, exercise=case, settings={"dailyPick": case["dailyTarget"]})
+        load_case(conn, uid, case, settings={"dailyPick": case["dailyTarget"]})
     elif section == "cardio":
         # Cardio has no daily target, whatever the saved picks say.
-        load(conn, uid, cardio=case, settings={"dailyPick": 1, "foodPick": 1})
+        load_case(conn, uid, case, settings={"dailyPick": 1, "foodPick": 1})
     else:
-        load(conn, uid, diet=case, settings={"foodPick": case["dailyTarget"]})
+        load_case(conn, uid, case, settings={"foodPick": case["dailyTarget"]})
     out = insights.week_summary(conn, uid, section, case["week"], date.fromisoformat(case["today"]))
     assert out["week"] == case["week"]
     assert out["plan_week"] == expected["planWeek"]
@@ -354,12 +388,20 @@ def test_names_and_notes_are_cut_in_output(conn: sqlite3.Connection) -> None:
     assert history["notes"] == notes
 
 
-def test_item_history_gives_the_whole_note_in_any_week(conn: sqlite3.Connection) -> None:
+def test_item_history_gives_the_last_weeks_whole_note(conn: sqlite3.Connection) -> None:
+    """`notes` is the note the range's last week shows, today's: not an earlier week's, and not
+    a later week's own row."""
     uid = add_user(conn)
     note = ("Slow on the way down. " * 900).strip()  # 19,799 code points
     plan = {"2026-10-05": [{"id": "pu", "name": "Push-ups", "reps": 10, "target": 2}]}
-    load(conn, uid, exercise={"plans": plan, "details": {"pu": {"notes": note}}})
+    load(conn, uid, exercise={"plans": plan})
+    for week, text in (("2026-10-05", "October."), ("2026-10-19", note), ("2026-11-02", "Later.")):
+        put_details(conn, uid, "exercise", "pu", {"notes": text}, 0, quota=QUOTA, week=week)
+    # TODAY is in the week of 26 October, which carries 19 October's note.
     assert insights.item_history(conn, uid, "exercise", "pu", 2, TODAY)["notes"] == note
+    assert insights.item_history(conn, uid, "exercise", "pu", 4, TODAY)["notes"] == note
+    later = date(2026, 11, 4)
+    assert insights.item_history(conn, uid, "exercise", "pu", 1, later)["notes"] == "Later."
     # An item no week shows still has its note; one without a note reads "".
     load(conn, uid, diet={"details": {"gone": {"notes": "Still here."}}})
     assert insights.item_history(conn, uid, "diet", "gone", 1, TODAY)["notes"] == "Still here."
@@ -371,10 +413,11 @@ def test_an_item_without_notes_reads_an_empty_note(conn: sqlite3.Connection) -> 
     assert insights.week_summary(conn, uid, "diet", "2026-10-26", TODAY)["items"][0]["notes"] == ""
 
 
-def test_notes_are_the_items_details_in_every_week(conn: sqlite3.Connection) -> None:
-    """An item's notes are its details, one copy for every week (D3), as its row and page show
-    them. A plan stored before migration 7 still holds a note per week until it is next written;
-    a reader never shows those."""
+def test_each_week_reads_its_own_notes(conn: sqlite3.Connection) -> None:
+    """An item's notes are its details as each week shows them (D2), as its row and page show
+    them: a week's own row, else the latest earlier one, else the earliest. A plan stored before
+    migration 7 still holds a note per week until it is next written; a reader never shows
+    those."""
     uid = add_user(conn)
     for week, note in (("2026-10-19", "the old week's copy"), ("2026-10-26", "this week's copy")):
         stale = [
@@ -384,14 +427,35 @@ def test_notes_are_the_items_details_in_every_week(conn: sqlite3.Connection) -> 
         conn.execute(
             "INSERT INTO plans VALUES (?, 'exercise', ?, ?, 1)", (uid, week, json.dumps(stale))
         )
-    put_details(conn, uid, "exercise", "pu", {"notes": "Elbows in."}, 0, quota=QUOTA)
-    for week in ("2026-10-19", "2026-10-26"):
+    for week, text in (
+        ("2026-10-19", "Elbows in."),
+        ("2026-10-26", "Elbows tucked."),
+        ("2026-11-09", "Later."),
+    ):
+        put_details(conn, uid, "exercise", "pu", {"notes": text}, 0, quota=QUOTA, week=week)
+    by_week = {
+        # Before every row: the earliest row, as a week before the first plan reads it.
+        "2026-10-12": "Elbows in.",
+        "2026-10-19": "Elbows in.",
+        "2026-10-26": "Elbows tucked.",
+        # No row of its own: the latest earlier one, not the later one.
+        "2026-11-02": "Elbows tucked.",
+        "2026-11-09": "Later.",
+    }
+    for week, text in by_week.items():
         items = insights.week_summary(conn, uid, "exercise", week, TODAY)["items"]
-        assert [(it["id"], it["notes"]) for it in items] == [("pu", "Elbows in."), ("sq", "")]
+        assert [(it["id"], it["notes"]) for it in items] == [("pu", text), ("sq", "")], week
+    summaries = insights.weeks(conn, uid, "exercise", "2026-10-12", "2026-11-09", TODAY)["weeks"]
+    assert {w["week"]: w["items"][0]["notes"] for w in summaries} == by_week
+    # `goals` reads the week `today` is in, whatever the clock says.
     goals = goal_items(insights.goals(conn, uid, TODAY), "exercise")
-    assert [(it["id"], it["notes"]) for it in goals] == [("pu", "Elbows in."), ("sq", "")]
+    assert [(it["id"], it["notes"]) for it in goals] == [("pu", "Elbows tucked."), ("sq", "")]
+    october = goal_items(insights.goals(conn, uid, date(2026, 10, 21)), "exercise")
+    assert october[0]["notes"] == "Elbows in."
     # Another tracker's details for the same id are another item's.
-    put_details(conn, uid, "diet", "sq", {"notes": "Not squats."}, 0, quota=QUOTA)
+    put_details(
+        conn, uid, "diet", "sq", {"notes": "Not squats."}, 0, quota=QUOTA, week="2026-10-26"
+    )
     assert goal_items(insights.goals(conn, uid, TODAY), "exercise")[1]["notes"] == ""
 
 

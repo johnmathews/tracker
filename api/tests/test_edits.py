@@ -84,6 +84,28 @@ def details_row(
     return None if row is None else (json.loads(row["details_json"]), row["rev"])
 
 
+def detail_weeks(
+    conn: sqlite3.Connection, uid: int, item_id: str, section: str = "exercise"
+) -> dict[str, tuple[dict[str, Any], int]]:
+    """An item's details rows as stored: each week's document and rev."""
+    return {
+        r["week"]: (json.loads(r["details_json"]), r["rev"])
+        for r in conn.execute(
+            "SELECT week, details_json, rev FROM item_details"
+            " WHERE user_id = ? AND section = ? AND item_id = ?",
+            (uid, section, item_id),
+        )
+    }
+
+
+def note_at(conn: sqlite3.Connection, uid: int, item_id: str, week: str, text: str) -> None:
+    """Give an item a note of `week`'s own, as the app's item page does on that week."""
+    saved = data.put_details(
+        conn, uid, "exercise", item_id, {"notes": text}, 0, quota=10**9, week=week
+    )
+    assert isinstance(saved, data.DetailsSaved)
+
+
 def add(conn: sqlite3.Connection, config: Config, uid: int, **fields: object) -> edits.PlanEdit:
     week = str(fields.pop("week", WEEK))
     tracker = str(fields.pop("section", "exercise"))
@@ -483,38 +505,75 @@ def test_a_new_tick_row_over_the_quota_is_refused(
     assert e.value.field == "quota"
 
 
-# --- notes: the item's details, one copy for every week ------------------------------------------
+# --- notes: the item's details, from today's week on ---------------------------------------------
 
 
-def test_a_note_lands_in_the_items_details_for_every_week(
+def test_a_note_lands_in_todays_week_and_the_weeks_after(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
-    """The app reads an item's note from its details (D3), so that is where an agent's goes:
-    never into a week's plan, and the same in every week that shows the item."""
+    """The app reads an item's note from its details, so that is where an agent's goes: never
+    into a week's plan, but into today's week's row (the asker's week, by `config`). The weeks
+    after it follow; an earlier week with a note of its own keeps it."""
     plan(conn, uid, SOURCE, [SQUATS])
     plan(conn, uid, WEEK, [SQUATS, PLANKS])
+    note_at(conn, uid, "sq", SOURCE, "Old.")
     out = edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": " Knees out. "})
     assert out["item"] == {**SQUATS_WORDS, "note": "Knees out."}
-    assert out["before"] == [SQUATS_WORDS, PLANKS_WORDS]
+    # This week carried the October row's note until now.
+    assert out["before"] == [{**SQUATS_WORDS, "note": "Old."}, PLANKS_WORDS]
     assert out["after"] == [out["item"], PLANKS_WORDS]
-    assert details_row(conn, uid, "sq") == ({"notes": "Knees out."}, 1)
+    assert detail_weeks(conn, uid, "sq") == {
+        SOURCE: ({"notes": "Old."}, 1),
+        WEEK: ({"notes": "Knees out."}, 1),
+    }
     assert "notes" not in stored(conn, uid, WEEK)[0]
-    for week in (SOURCE, WEEK, LATER):
+    for week, text in ((SOURCE, "Old."), (WEEK, "Knees out."), (LATER, "Knees out.")):
         items = insights.week_summary(conn, uid, "exercise", week, FRIDAY)["items"]
-        assert items[0]["notes"] == "Knees out."
+        assert items[0]["notes"] == text, week
     # A note alone changes no plan: the week keeps its rev, and the details theirs.
     assert out["rev"] == 1
     assert stored(conn, uid, WEEK)[1] == 1
 
 
+def test_a_note_goes_to_todays_week_whatever_week_the_call_names(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """An earlier week named in the call keeps its note, and so does a later week with a note
+    of its own. `before` and `after` give today's week's notes, the ones the note replaced."""
+    plan(conn, uid, SOURCE, [SQUATS])
+    note_at(conn, uid, "sq", SOURCE, "October's.")
+    note_at(conn, uid, "sq", WEEK, "This week's.")
+    note_at(conn, uid, "sq", LATER, "November's.")
+    out = edits.update_item(conn, config, uid, "exercise", SOURCE, "sq", {"note": "Knees out."})
+    assert out["week"] == SOURCE
+    assert out["before"] == [{**SQUATS_WORDS, "note": "This week's."}]
+    assert out["after"] == [{**SQUATS_WORDS, "note": "Knees out."}]
+    assert detail_weeks(conn, uid, "sq") == {
+        SOURCE: ({"notes": "October's."}, 1),
+        WEEK: ({"notes": "Knees out."}, 2),
+        LATER: ({"notes": "November's."}, 1),
+    }
+    shown = {
+        week: insights.week_summary(conn, uid, "exercise", week, FRIDAY)["items"][0]["notes"]
+        for week in (SOURCE, WEEK, "2026-10-26", LATER)
+    }
+    assert shown == {
+        SOURCE: "October's.",
+        WEEK: "Knees out.",
+        "2026-10-26": "Knees out.",
+        LATER: "November's.",
+    }
+
+
 def test_a_note_alone_on_a_carried_week_copies_nothing(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
+    """No plan is copied, and the note is today's week's row: the details row has a week."""
     plan(conn, uid, SOURCE, [SQUATS])
     out = edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "Slow."})
     assert (out["rev"], out["copied_from"]) == (0, None)
     assert set(plans(conn, uid)) == {SOURCE}
-    assert details_row(conn, uid, "sq") == ({"notes": "Slow."}, 1)
+    assert detail_weeks(conn, uid, "sq") == {WEEK: ({"notes": "Slow."}, 1)}
 
 
 def test_a_note_keeps_the_items_fields_and_clears_alone(

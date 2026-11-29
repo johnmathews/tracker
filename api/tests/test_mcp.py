@@ -24,7 +24,7 @@ from tracker_api.programme import FORMAT, check_programme, programme_schema
 from tracker_api.programme_replay import CHANGE_KEYS, CHANGE_TYPES
 
 from .conftest import ORIGIN, START, Clock
-from .test_insights import CASES
+from .test_insights import CASES, load_case
 from .test_insights import load as load_tracked
 from .test_oauth import StubFetch, approve
 from .test_programmes_api import doc
@@ -669,11 +669,11 @@ def test_week_summary_matches_the_shared_fixtures(
     the app's screen shows for the fixture's week."""
     expected = case["expected"]
     if case["section"] == "exercise":
-        load_tracked(conn, uid, exercise=case, settings={"dailyPick": case["dailyTarget"]})
+        load_case(conn, uid, case, settings={"dailyPick": case["dailyTarget"]})
     elif case["section"] == "cardio":
-        load_tracked(conn, uid, cardio=case)
+        load_case(conn, uid, case)
     else:
-        load_tracked(conn, uid, diet=case, settings={"foodPick": case["dailyTarget"]})
+        load_case(conn, uid, case, settings={"foodPick": case["dailyTarget"]})
     day = datetime.fromisoformat(case["today"]).replace(hour=12, tzinfo=UTC)
     clock.now = int(day.timestamp())
     out = tool(agent, token, "week_summary", section=case["section"], week=case["week"])
@@ -826,20 +826,54 @@ def test_update_and_remove_item_on_a_given_week(
 def test_a_note_through_the_tool_shows_in_the_apps_state(
     agent: TestClient, client: TestClient, uid: int, writer: str
 ) -> None:
-    """The app reads an item's note from its details, one copy for every week (D3), so an
-    agent's note lands there, and a note alone copies no week."""
+    """The app reads an item's note from its details, so an agent's note lands there, as the
+    current week's row, and a note alone copies no week. A later week without a row of its own
+    shows it."""
     out = tool(agent, writer, "update_item", item_id="sq", note="Knees out.")
     assert out["item"]["note"] == "Knees out."
     assert (out["copied_from"], out["rev"]) == (None, 0)
     login = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
     assert login.status_code == 200
-    state = client.get("/api/state").json()["exercise"]
+    whole = client.get("/api/state").json()
+    assert whole["detailsByWeek"]["exercise"] == {"sq": {THIS_WEEK: {"notes": "Knees out."}}}
+    assert whole["detailRevsByWeek"]["exercise"] == {"sq": {THIS_WEEK: 1}}
+    state = whole["exercise"]
     assert state["details"] == {"sq": {"notes": "Knees out."}}
     assert state["detailRevs"] == {"sq": 1}
     assert state["plans"] == {}
     assert tool(agent, writer, "week_summary", week="2026-11-02")["items"][2]["notes"] == (
         "Knees out."
     )
+
+
+def test_a_note_in_november_leaves_octobers_note(
+    agent: TestClient, conn: sqlite3.Connection, clock: Clock, uid: int, writer: str
+) -> None:
+    """A note an agent writes in November goes to November's week: an October week keeps the
+    note it had, in `week_summary` and `weeks`."""
+    load_tracked(conn, uid, exercise=plans(("sq", "Squats", 3)))
+    saved = data.put_details(
+        conn, uid, "exercise", "sq", {"notes": "October."}, 0, quota=10**9, week=THIS_WEEK
+    )
+    assert isinstance(saved, data.DetailsSaved)
+    # Wednesday 11 November 2026, in the week of Monday 9 November.
+    clock.now = int(datetime(2026, 11, 11, 12, tzinfo=UTC).timestamp())
+    out = tool(agent, writer, "update_item", item_id="sq", note="November.")
+    assert out["week"] == "2026-11-09"
+    squats = {"id": "sq", "name": "Squats", "reps": 0, "times_a_week": 3}
+    assert out["before"] == [{**squats, "note": "October."}]
+    assert out["item"]["note"] == "November."
+    october = tool(agent, writer, "week_summary", week=THIS_WEEK)
+    assert october["items"][0]["notes"] == "October."
+    assert tool(agent, writer, "week_summary")["items"][0]["notes"] == "November."
+    both = tool(agent, writer, "weeks", start=THIS_WEEK, end="2026-11-09")["weeks"]
+    assert [w["items"][0]["notes"] for w in both] == [
+        "October.",
+        "October.",
+        "October.",
+        "November.",
+    ]
+    assert tool(agent, writer, "item_history", item_id="sq")["notes"] == "November."
 
 
 def test_cardio_through_the_tools(

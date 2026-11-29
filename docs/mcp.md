@@ -44,7 +44,7 @@ starts empty.
 | `list_trackers` | Every tracker: id, name, kind, daily target, start and end weeks.                  |
 | `week_summary`  | How one week of one tracker went, item by item, against its goals.                 |
 | `weeks`         | Several weeks of one tracker side by side, for a trend.                            |
-| `item_history`  | One item over the last weeks, and its whole note.                                  |
+| `item_history`  | One item over the last weeks, and this week's whole note.                          |
 | `goals`         | This week's goals and daily target per tracker, and the My goals and limits notes. |
 | `consistency`   | The share of days and goals met in one tracker, and the current streaks.           |
 
@@ -65,11 +65,14 @@ Ask does in the app.
 `set_daily_targets` takes `tracker` and `daily_target`, 1 to 8. Its older form still works:
 `exercises_a_day` sets the `exercise` tracker's target and `foods_a_day` the `diet` tracker's.
 
-An item's note belongs to the item, not to a week. It is the note the item's row and its page show
-in the app, the same in every week. Changing it changes no week's plan. A note runs to 20,000
-characters. `week_summary`, `weeks` and `goals` give the first 500, and a longer note ends in "…"
-there. `item_history` gives the whole note. A `note` sent to `add_item` or `update_item` replaces
-the whole note, so read it with `item_history` before writing it back.
+An item's note belongs to weeks, as its plan does. It is the note the item's row and its page show
+in the app for that week. A `note` sent to `add_item` or `update_item` goes to the current week,
+whatever week the call names. The weeks after it show the new note too, unless they have a note of
+their own. Earlier weeks keep the note they had, and an item's first note shows in the weeks before
+it too, as a first plan does. Changing a note changes no week's plan. A note runs to 20,000
+characters. `week_summary`, `weeks` and `goals` give each week's own note, the first 500 characters
+of it, and a longer note ends in "…" there. `item_history` gives the current week's whole note. A
+`note` replaces the whole note, so read it with `item_history` before writing it back.
 
 [api.md](api.md) §3.1 lists the arguments and results of every tool.
 
@@ -462,7 +465,7 @@ With a write token or a Read and change connection, ask for a change:
 - "Pause the deadlift for two weeks: my back is sore." (The agent shows the preview first.)
 
 Every write tool returns what it changed as it was (`before`) and as it is now (`after`): a week's
-items with their notes, a day's mark, or each daily target it set. To undo a change, ask the agent
+items with their notes in the current week, a day's mark, or each daily target it set. To undo a change, ask the agent
 to restore the `before` values, or edit the plan in the app.
 
 ## 6. Troubleshooting

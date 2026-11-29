@@ -17,10 +17,13 @@ src/stores/diet.ts:
 - **Plan writes go through `data.put_plan`'s rules** (`put_plan_locked`). A newer `rev` on the
   server means another device saved the week since it was read: the operation re-reads the week
   and runs again, up to `MAX_TRIES` times in all.
-- **A note is the item's, not the week's** (D3): its details, one copy for every week, as its row
-  and its page in the app read it. `note` goes to `data.set_notes_locked`, in the same
-  transaction as the plan write, so a refused note leaves the plan as it was. A note alone
-  changes no plan, so it copies no week.
+- **A note is the item's notes for this week and the weeks after it**: its details, as its row
+  and its page in the app read them. `note` goes to `data.set_notes_locked` at today's week
+  (`config.this_week()`, the asker's), whatever week the call names, so the weeks after it without
+  a row of their own follow it and earlier weeks keep theirs. It runs in the same transaction as
+  the plan write, so a refused note leaves the plan as it was. A note alone changes no plan, so it
+  copies no week. Results give each item's notes as today's week shows them: the ones a note
+  replaces.
 - **A programme tracker's plan is its programme's** (programmes spec §11.1, §11.3). Adding,
   changing or removing one of its items is refused with a pointer to `change_programme`; a note
   alone still goes through, since it changes no plan. Its marks follow the lock (§8): today's and
@@ -400,13 +403,13 @@ def _own_plan(
 
 
 def _shown(
-    conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str
+    conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str, notes_week: str
 ) -> tuple[Owned, Tracked]:
     """What the week shows, writing nothing: its own plan and rev, or for a week without one the
     plan it carries (or the defaults) at rev 0, ready to be created as its own. Also the
-    tracker's tracking, as read."""
+    tracker's tracking, as read, with the details as `notes_week` (today's) shows them."""
     own = _own_plan(conn, user_id, tracker, week)
-    tracked = load_tracked(conn, user_id, tracker["id"])
+    tracked = load_tracked(conn, user_id, tracker["id"], notes_week)
     if own is not None:
         return {"items": own[0], "rev": own[1], "copied_from": None}, tracked
     source = plan_source(tracked["plans"], week)
@@ -427,7 +430,7 @@ def own_week(
 def _own(
     conn: sqlite3.Connection, config: Config, user_id: int, tracker: Tracker, week: str
 ) -> Owned:
-    shown, _ = _shown(conn, user_id, tracker, week)
+    shown, _ = _shown(conn, user_id, tracker, week, config.this_week())
     if shown["copied_from"] is None:
         return shown
     with transaction(conn):
@@ -443,7 +446,7 @@ type Change = Callable[[list[Item], Tracked], tuple[list[Item], Item]]
 
 
 def _notes(tracked: Tracked) -> dict[str, str]:
-    """Each item's notes in the tracker, by id."""
+    """Each item's notes in the tracker, by id, as the week `tracked` was read for shows them."""
     return {item_id: notes_of(tracked["details"], item_id) for item_id in tracked["details"]}
 
 
@@ -466,13 +469,16 @@ def _edit_plan(
     app's sync sends `own()` and the edit as one create at rev 0. A refusal therefore writes
     nothing, and the week goes on following its source.
 
-    `note`, when given, becomes the acted-on item's notes in its details, in the same
-    transaction. With `plan_changes` false (a note alone) the plan is not written at all: the
-    week keeps its rev and, without a plan of its own, follows its source still."""
+    `note`, when given, becomes the acted-on item's notes in its details for today's week, the
+    asker's, and the weeks after it, in the same transaction. The result's notes are today's
+    week's. With `plan_changes` false (a note alone) the plan is not written at all: the week
+    keeps its rev and, without a plan of its own, follows its source still."""
     week = _shown_week(tracker, week)
     tracker_id = tracker["id"]
+    # The week a note is written to and the result's notes are read from.
+    notes_week = config.this_week()
     for _ in range(MAX_TRIES):
-        owned, tracked = _shown(conn, user_id, tracker, week)
+        owned, tracked = _shown(conn, user_id, tracker, week, notes_week)
         before = owned["items"]
         after, item = change(copy.deepcopy(before), tracked)
         after = normalise_kind_items(tracker["kind"], after)
@@ -495,7 +501,7 @@ def _edit_plan(
                         tracker_id,
                         item["id"],
                         note,
-                        week=config.this_week(),
+                        week=notes_week,
                         quota=config.user_quota_bytes,
                     ).after
         except QuotaExceeded:
@@ -563,8 +569,7 @@ def update_item(
 ) -> PlanEdit:
     """Change the fields given of one item in the week, keeping its id, its place and the rest:
     the stores' `updateExercise`, `updateCardio`, `updateFood`. A `note` is the item's notes in
-    its details,
-    the same in every week; given alone, it writes no plan."""
+    its details for today's week and the weeks after it; given alone, it writes no plan."""
     found = find(conn, user_id, tracker)
     kind = found["kind"]
     changes = _changes(kind, fields)
@@ -635,11 +640,11 @@ def mark_day(
         raise EditError("mark", f"a food is marked {', '.join(FOOD_MARKS)}, or null")
     week = _shown_week(found, monday_of(day).isoformat(), "date")
     weekday = day.weekday()
-    tracked = load_tracked(conn, user_id, tracker_id)
+    tracked = load_tracked(conn, user_id, tracker_id, week)
     _find(week_items(tracker_id, tracked["plans"], week), item_id, week)
     programme = has_run(conn, user_id, tracker_id)
     owned = (
-        _shown(conn, user_id, found, week)[0]
+        _shown(conn, user_id, found, week, week)[0]
         if programme
         else _own(conn, config, user_id, found, week)
     )

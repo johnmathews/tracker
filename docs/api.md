@@ -77,6 +77,9 @@ The rules are ports of the web app's:
   one, else the earliest. `week_items` gives the items a week shows, and `default_items` the
   defaults when nothing is planned. Only the `exercise` and `diet` trackers have defaults
   (spec §4). `cardio` and every tracker the person makes start empty.
+- `details_source` is `detailsSource`: an item's details in a week come from the week's own row,
+  else the latest earlier one, else the earliest (§3, item details). A row holding `{}` is the
+  week's own. Its cases are in `fixtures/insights/details-source/`.
 - `total_for`, `day_counts`, `goal_met`, `goals_met` and `met_days` are `src/lib/tracker.ts`'s.
   Every mark counts towards a goal, a missed day included. A goal of 0 is never met. Only the
   items the week shows count. A day is met when its count reaches the tracker's daily target.
@@ -88,7 +91,7 @@ The readers each return a dict:
 | `trackers(conn, user_id, today)`                              | every tracker, ended ones too, in the week's order: `id`, `name`, `kind`, `daily_target`, `start_week`, `end_week`, `shows_this_week`; and `daily_goal`                                                                                                             |
 | `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`); the `items` (`id`, `name`, `target`, `notes`, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`); `goals_met`, `days_met` |
 | `weeks(conn, user_id, tracker, start, end, today)`            | `tracker` (its id), `start`, `end`, and `week_summary` for each week from `start` to `end` that shows the tracker, oldest first, at most 26                                                                                                                         |
-| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, its whole `notes` (uncut), and per week `in_plan`, `target`, the marks and their counts. A week that doesn't show the item reads as empty, as on screen                                                |
+| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, and per week `in_plan`, `target`, the marks and their counts. A week that doesn't show the item reads as empty, as on screen                                |
 | `goals(conn, user_id, today)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
 | `consistency(conn, user_id, tracker, weeks, today)`           | over the last `weeks` weeks that show the tracker: the days up to today, how many met the daily target and the rate; the goals of the finished weeks, how many were met and the rate; the current runs of met days and of weeks with every goal met                 |
 
@@ -102,8 +105,10 @@ Every reader keeps these rules:
 - Names are cut to 100 characters, because they reach a model as text. The readers of many items
   (`week_summary`, `weeks`, `goals`) cut a note at 500 characters, a longer one ending in "…".
   `item_history`, one item's reader, gives its whole note (up to 20,000), so an agent reads it
-  there before writing a note back. An item's `notes` are its details' (§3), the same in every
-  week, never a week's plan's.
+  there before writing a note back. An item's `notes` are its details' (§3) as the week described
+  shows them (`details_source`), never a week's plan's. `week_summary`, `weeks` and `consistency`
+  read each week's own. `goals` reads today's week's. `item_history` gives the note of its range's
+  last week, which is today's.
 - A reader reads only `user_id`'s rows and writes nothing.
 - A `missed` day counts in `done` and shows in `missed`. Read `goal_met` beside the kind counts.
 
@@ -687,8 +692,8 @@ describe the person's own trackers and their kinds.
 | `consistency`   | `tracker` (`exercise`), `weeks` (8)                                       | Met-day and goal-met rates over the last `weeks` weeks that show the tracker, streaks                                              |
 
 `week_summary`, `weeks` and `goals` cut each item's `notes` at 500 characters, a longer note
-ending in "…", and their descriptions say so. `item_history` returns the item's whole note as
-`notes`. `NOTE_HELP` and the `note` argument of `add_item` and `update_item` tell the agent to read
+ending in "…", and their descriptions say so. Each gives the note of the week it describes.
+`item_history` returns the current week's whole note as `notes`. `NOTE_HELP` and the `note` argument of `add_item` and `update_item` tell the agent to read
 it there before writing a note back, since a `note` replaces the whole note.
 
 A refused argument (a `week` that is not a Monday or doesn't show the tracker, an unknown
@@ -738,12 +743,14 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   `edits.TYPE_WORDS` each kind's fields. A field another kind has is refused by name, as
   `reps: a cardio item has no reps; it has name, seconds, distance_km, times_a_week, note`. A 0,
   or an empty `note`, clears the field.
-- **A note is the item's, not the week's.** `note` is the item's notes in its details (§3), one
-  copy for every week, which the app's row and item page read. It never goes into a plan. The
-  plan write and the note are one transaction, so a note refused for the quota or for the 32 KB
+- **A note goes to the current week.** `note` is the item's notes in its details (§3), which the
+  app's row and item page read. It is written to the current week's row (the Monday of today in
+  `TIMEZONE`), whatever week the call names. Later weeks without a row of their own follow it, and
+  earlier weeks keep theirs. An item's first row shows in the weeks before it too, as a first plan
+  does. It never goes into a plan. The plan write and the note are one transaction, so a note refused for the quota or for the 32 KB
   cap leaves the plan as it was. A call that changes only the note writes no plan, so a week
-  without its own plan copies nothing and goes on following its source. The note moves the
-  details' revision on, so a device holding the older copy gets a 409 on its next write and adopts
+  without its own plan copies nothing and goes on following its source. The note moves that
+  week's details revision on, so a device holding the older copy gets a 409 on its next write and adopts
   the agent's, as after any details conflict. Setting the same note again writes nothing. An
   exercise (strength or mobility) counts reps or
   seconds, not both: giving `seconds` to an exercise with reps sets its reps to 0, and giving
@@ -781,7 +788,7 @@ table):
 
 | Tool                 | Returns                                                                                                                                                                 |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the three item tools | `tracker`, `week`, `item` (the item added, updated or removed), `before` and `after` (the week's items, in the app's words, each with its `note`), `rev`, `copied_from` |
+| the three item tools | `tracker`, `week`, `item` (the item added, updated or removed), `before` and `after` (the week's items, in the app's words, each with its current week's `note`), `rev`, `copied_from` |
 | `mark_day`           | `tracker`, `date`, `week`, `day` (0 is Monday), `item_id`, `before` and `after` (the day's mark or null), `days` (the item's seven marks), `rev`, `copied_from`; on a programme tracker also `late` |
 | `set_daily_targets`  | `targets`, each `{tracker, name, before, after}` in the order given, and `daily_goal`                                                                                   |
 
