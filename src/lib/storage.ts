@@ -41,15 +41,27 @@ export type Cardio = {
 }
 
 /**
- * An item's details (D2): its notes in markdown (K43) and its text fields by key, one copy for
- * every week. A key is left out when blank, so `{}` is an item with none. The type's field list
+ * An item's details for a week (D2): its notes in markdown (K43) and its text fields by key. A key
+ * is left out when blank, so `{}` is a document with none. The type's field list
  * (src/lib/trackerTypes.ts) names the fields the app shows; other keys are kept, so changing the
  * list never loses text.
  */
 export type ItemDetails = { notes?: string; fields?: Record<string, string> }
 
-/** A section's details by item id; an item with none is left out. */
-export type DetailsMap = Record<string, ItemDetails>
+/**
+ * An item's details by week Monday `YYYY-MM-DD`. A week without a row reads another week's
+ * (`detailsSource`); a row of `{}` is a week whose details were cleared, and is kept.
+ */
+export type DetailRows = Record<string, ItemDetails>
+
+/** A section's details by item id, then by week; an item with none is left out. */
+export type DetailsMap = Record<string, DetailRows>
+
+/**
+ * A section's details as one document per item id: the shape of an export of version 5 or 6, a
+ * `-v6` cache and the API's older `details` key in `GET /state`, which is the current week's.
+ */
+export type DetailsByItem = Record<string, ItemDetails>
 
 /**
  * How a marked day went (DayMark card): done well, done in part, or too difficult. Every kind
@@ -395,8 +407,8 @@ export function isDetailsId(id: string): boolean {
  * A section's details from a file, the cache or the API: a usable document per usable item id.
  * Documents that are empty or over the size cap drop out. As the API's `normalise_details_map`.
  */
-export function normaliseDetailsMap(v: unknown): DetailsMap {
-  const out: DetailsMap = {}
+export function normaliseDetailsMap(v: unknown): DetailsByItem {
+  const out: DetailsByItem = {}
   if (!isRecord(v)) return out
   for (const [id, raw] of Object.entries(v)) {
     const details = normaliseDetails(raw)
@@ -412,8 +424,8 @@ export function normaliseDetailsMap(v: unknown): DetailsMap {
  * note from the latest week whose copy of the item has one, the first such copy in that week. Only
  * items the plan keeps count. As the API's `lift_notes`, and its migration 7.
  */
-export function liftNotes(v: unknown, normalise: (item: unknown) => object | null): DetailsMap {
-  const out: DetailsMap = {}
+export function liftNotes(v: unknown, normalise: (item: unknown) => object | null): DetailsByItem {
+  const out: DetailsByItem = {}
   if (!isRecord(v)) return out
   const weeks = Object.keys(v)
     .filter((week) => WEEK_KEY.test(week) && Array.isArray(v[week]))
@@ -435,7 +447,7 @@ export function normaliseExercise(v: unknown): Exercise | null {
   const weight = normaliseWeight(v.weight)
   const sets = toInt(v.sets, 0)
   const duration = toInt(v.duration, 0)
-  // An item keeps no `notes` (D3): they are the item's details, one copy for every week.
+  // An item keeps no `notes` (D3): they are the item's details, kept by week.
   return {
     id: v.id,
     name: v.name,

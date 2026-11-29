@@ -2,13 +2,15 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { planSource, type Plans } from '@/lib/plans'
+import { detailsSource, planSource, type Plans } from '@/lib/plans'
 import {
   defaultCardio,
   defaultExercises,
   defaultFoods,
   markKind,
+  type DetailRows,
   type DetailsMap,
+  type ItemDetails,
   type Log,
   type Mark,
   type MarkKind,
@@ -33,7 +35,7 @@ type ExpectedItem = {
   partial: number
   missed: number
   goalMet: boolean
-  /** The item's notes, from its details, the same in every week; "" when left out. */
+  /** The item's notes, from its details for the case's week (D2); "" when left out. */
   notes?: string
 }
 
@@ -46,7 +48,7 @@ type InsightsCase = {
   dailyTarget: number | null
   plans: Plans<Tracked>
   log: Log
-  /** The section's item details; none when left out. */
+  /** The section's item details, by item and then week; none when left out. */
   details?: DetailsMap
   expected: {
     planWeek: string | null
@@ -64,6 +66,27 @@ const CASES: [string, InsightsCase][] = readdirSync(FIXTURES)
   .filter((f) => f.endsWith('.json'))
   .sort()
   .map((f) => [f, JSON.parse(readFileSync(join(FIXTURES, f), 'utf8')) as InsightsCase])
+
+/** Which row of an item's details a week reads (D2), as `details_source` in insights.py. */
+type SourceCase = {
+  description: string
+  week: string
+  rows: DetailRows
+  expected: { source: string | null; details: ItemDetails | null }
+}
+
+const SOURCE_DIR = join(FIXTURES, 'details-source')
+const SOURCE_CASES: [string, SourceCase][] = readdirSync(SOURCE_DIR)
+  .filter((f) => f.endsWith('.json'))
+  .sort()
+  .map((f) => [f, JSON.parse(readFileSync(join(SOURCE_DIR, f), 'utf8')) as SourceCase])
+
+/** The notes an item's details show in `week`; "" with none. */
+function notesIn(c: InsightsCase, id: string): string {
+  const rows = c.details?.[id] ?? {}
+  const source = detailsSource(rows, c.week)
+  return (source === null ? undefined : rows[source]!.notes) ?? ''
+}
 
 const DEFAULTS: Record<Section, () => Tracked[]> = {
   exercise: defaultExercises,
@@ -122,8 +145,8 @@ describe('insights fixtures', () => {
           partial: kindCount(days, 'partial'),
           missed: kindCount(days, 'missed'),
           goalMet: goalMet(done, it.target),
-          // An item's notes are its details', never a week's plan's.
-          notes: c.details?.[it.id]?.notes ?? '',
+          // An item's notes are its details' for the week, never a week's plan's.
+          notes: notesIn(c, it.id),
         }
       }),
     ).toEqual(expectedItems(c))
@@ -170,12 +193,24 @@ describe('insights fixtures', () => {
       const counts = trackers.dayCounts(c.section)
       expect(items.map((it) => it.id)).toEqual(c.expected.items.map((it) => it.id))
       // The note the row and the item page show is the one insights gives.
-      expect(items.map((it) => details.notesOf(c.section, it.id))).toEqual(
+      expect(items.map((it) => details.notesOf(c.section, it.id, planner.weekKey))).toEqual(
         expectedItems(c).map((it) => it.notes),
       )
       expect(counts).toEqual(c.expected.dayCounts)
       expect(metFor(counts, pick && trackers.dailyTarget(c.section))).toEqual(c.expected.metDays)
       expect(planner.days.map((d) => d.isFuture)).toEqual(c.expected.future)
+    })
+  })
+
+  describe('details-source', () => {
+    it('finds the case files', () => {
+      expect(SOURCE_CASES.length).toBeGreaterThanOrEqual(5)
+    })
+
+    it.each(SOURCE_CASES)('%s', (_, c) => {
+      const source = detailsSource(c.rows, c.week)
+      expect(source).toBe(c.expected.source)
+      expect(source === null ? null : c.rows[source]).toEqual(c.expected.details)
     })
   })
 })

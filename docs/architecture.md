@@ -12,7 +12,7 @@ A Vue 3 SPA with accounts. The API service in `api/` ([api.md](api.md)) holds ea
 the app syncs with it through the same origin (§7). Three Pinia stores hold what the app shows:
 `planner` (the visible week, the mode, the mark set and the settings), `trackers` (the account's
 trackers and, per tracker, its plans and log, which take their week from `planner`; K123) and
-`details` (each item's notes and fields, one copy for every week, by tracker, §3). Two more run the
+`details` (each item's notes and fields, by tracker, item and week, §3). Two more run the
 account: `session` (who is signed in, and whether the API sends email and answers questions) and
 `sync` (the per-user cache, the outbox of unsent writes, and reads). A sixth, `ask`, holds the Ask
 page's conversation and history (§3), read through `request` and `stream` in `src/lib/api.ts`;
@@ -245,9 +245,12 @@ cardio (with a time, a distance and a goal) and the foods (with goals). Ticks li
 - Items keep their ids when copied, so a week's ticks stay attached to the same exercise or food.
   Removing an item from one week leaves weeks with their own plan alone; its ticks stay in the log,
   uncounted.
-- An item's notes and fields are not part of any week's plan. They are its details, one copy for
-  every week, keyed by section and item id (the details store, §3). Before 2026-11-01 each week's
-  copy of an item carried its own note, so an edit on one week missed the weeks with their own plan.
+- An item's notes and fields are not part of any week's plan. They are its details, kept in rows
+  of their own by section, item id and week (the details store, §3). A week reads its details by
+  the same rule as its plan, so an edit on one week reaches the later weeks that have no row of
+  their own, whatever their plans. Before 2026-11-01 each week's copy of an item carried its own
+  note, so an edit on one week missed the weeks with their own plan. From then until 2026-11-29
+  the details were one copy for every week, so an edit in November changed October too.
 
 ## 3. Stores
 
@@ -340,20 +343,55 @@ card's words).
 `Tracked` (`src/lib/tracker.ts`), the item shape every kind's items share, is `{ id, name, target }`.
 It has no `notes`: they are the item's details.
 
-`useDetailsStore` (`src/stores/details.ts`) holds `docs`, each tracker's details by item id, keyed
-by tracker id (a tracker with none may have no entry). An
-item's details are `{ notes?, fields? }` (`ItemDetails` in `src/lib/storage.ts`): its notes in
-markdown, and its text fields by key. A blank key is left out, so `{}` is an item with none, and
-the store drops an empty document. The sync store fills it through `adopt` and saves its changes
-like the plans (§7). It offers:
+`useDetailsStore` (`src/stores/details.ts`) holds `docs`: each tracker's details by item id, then
+by week Monday (`DetailsMap` in `src/lib/storage.ts`), keyed by tracker id. A tracker with none may
+have no entry, and an item with none has no rows. One week's details are `{ notes?, fields? }`
+(`ItemDetails`): the item's notes in markdown, and its text fields by key. A blank key is left
+out. A row of `{}` is a week whose details were cleared. It is kept, so that week shows nothing,
+not an earlier week's details. The sync store fills it through `adopt` and saves its changes like
+the plans (§7). For now the sync store still caches and sends one document per item: the one the
+current week shows.
 
-- `get(section, id)` (a frozen `{}` when there are none), `notesOf` and `fieldOf(section, id, key)`;
-- `canSetNotes(section, id, text)`, which the new item page asks before it adds anything (`id` null
-  for an item not added yet);
-- `setNotes` and `setField`, which store the document as the API would and return `false`, changing
-  nothing, over a limit (§4), over 32 KB, for a bad field key, a 33rd field or an id the API can't
-  name;
-- `adopt` (every tracker), `adoptItem(section, id, doc)` (one item, from a conflict) and `clear`.
+**Which row a week reads** is `detailsSource` (`src/lib/plans.ts`), the rule `planSource` uses for
+plans. A week reads its own row. With none, it reads the latest earlier row. With none of those,
+it reads the earliest row: a week before an item's first row shows that row, as a week before the
+first plan shows the earliest plan. An item with no rows has no source. The API's
+`details_source` ports the rule, and the cases in `fixtures/insights/details-source/` keep the two
+in step.
+
+**What an edit writes** is `editWeek` (`src/lib/weekDetails.ts`), a pure function that returns the
+rows to write. The edited week gets its own row, and the later weeks with no row of their own
+follow it. That is the whole rule for the current week and the weeks after it. An edit on an
+earlier week changes only that week, so it also pins its neighbours with what they showed before
+the edit:
+
+- the week after it, when that week has no row of its own;
+- the week before it, when the edited week is earlier than every row the item has. The
+  earliest-row fallback would otherwise carry the edit back to every earlier week.
+
+An item with no rows pins nothing: there is nothing to keep. An edit that leaves the week's
+document as it was writes nothing.
+
+The store offers:
+
+- `get(section, id, week)` (a frozen `{}` when that week shows none), `notesOf(section, id, week)`,
+  `fieldOf(section, id, week, key)` and `rowsOf(section, id)` (the item's rows by week);
+- `atWeek(section, week)`: each item with rows, and the document that week shows (`{}` for a
+  cleared one). The import summary counts against it;
+- `canSetNotes(section, id, week, text)`, which the new item page asks before it adds anything
+  (`id` null for an item not added yet);
+- `setNotes(section, id, week, text)` and `setField(section, id, week, key, text)`, which store the
+  document as the API would and write `editWeek`'s rows, with `planner.currentWeekKey` as the
+  current week. They return `false`, changing nothing, over a limit (§4), over 32 KB, for a bad
+  field key, a 33rd field or an id the API can't name;
+- `add(section, id, week, doc)`, a new item's notes and fields in one write at the week on screen,
+  with the same checks. The item has no rows yet, so nothing is pinned;
+- `adopt` (every tracker), `adoptItem(section, id, week, doc)` (one week's row, from a conflict;
+  `null` removes the row, `{}` keeps it cleared) and `clear`.
+
+Every reader passes the week on screen (`planner.weekKey`): the item page's Notes, Details and
+print, the week row's note (`TrackerSection`'s `noteFor`), the new item page and the import
+summary.
 
 A page that saves as you type keeps its own draft of the text and calls a setter on each change,
 so a trailing space stays in the field while the stored copy is trimmed.

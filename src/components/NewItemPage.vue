@@ -124,7 +124,7 @@ function check(): boolean {
   notesError.value =
     n > MAX_DETAILS_NOTES
       ? `These notes are ${n.toLocaleString('en-US')} characters. Shorten them to ${MAX_DETAILS_NOTES.toLocaleString('en-US')} or fewer to add them.`
-      : details.canSetNotes(props.section, null, notes.value)
+      : details.canSetNotes(props.section, null, planner.weekKey, notes.value)
         ? undefined
         : NOTES_TOO_BIG
   for (const f of type.value.fields) {
@@ -157,10 +157,11 @@ async function add(): Promise<void> {
   const fields =
     kind.value === 'exercise' ? form.value() : kind.value === 'cardio' ? cardioForm.value() : {}
   const id = trackers.addItem(props.section, { ...fields, name: title, target: target.value })!
-  if (notes.value.trim()) details.setNotes(props.section, id, notes.value)
-  for (const f of type.value.fields) {
-    if (fieldDrafts[f.key]!.trim()) details.setField(props.section, id, f.key, fieldDrafts[f.key]!)
-  }
+  // One write at the week on screen: a new item has no rows, so nothing is pinned (D5).
+  details.add(props.section, id, planner.weekKey, {
+    notes: notes.value,
+    fields: Object.fromEntries(type.value.fields.map((f) => [f.key, fieldDrafts[f.key]!])),
+  })
   leaveForWeek()
 }
 </script>

@@ -317,9 +317,11 @@ const weeks = computed(() =>
   }),
 )
 
-/* ---- Notes: one copy for every week, saved as you type (details store). ---- */
+/* ---- Notes: the week's, saved as you type (details store, D2). ---- */
 
-const storedNotes = computed(() => details.notesOf(props.section, props.itemId))
+/** The week whose notes and details the page reads and writes: the one it was opened from. */
+const detailsWeek = computed(() => planner.weekKey)
+const storedNotes = computed(() => details.notesOf(props.section, props.itemId, detailsWeek.value))
 const editing = ref(false)
 /** The text being typed: kept here, so a trailing space stays while the stored copy is trimmed. */
 const draft = ref('')
@@ -342,7 +344,7 @@ watch(storedNotes, (now) => {
 
 function onNotes(text: string): void {
   draft.value = text
-  if (details.setNotes(props.section, props.itemId, text)) {
+  if (details.setNotes(props.section, props.itemId, detailsWeek.value, text)) {
     notesError.value = undefined
     notesSeen = storedNotes.value
     return
@@ -374,13 +376,15 @@ async function doneNotes(): Promise<void> {
   root.value!.querySelector<HTMLElement>('[data-testid="item-notes-button"]')!.focus()
 }
 
-/* ---- Details: the type's fields, one copy for every week, saved as you type. ---- */
+/* ---- Details: the type's fields for the week, saved as you type. ---- */
 
 const fieldDrafts = reactive<Record<string, string>>({})
 const fieldErrors = reactive<Record<string, string | undefined>>({})
 const fieldsSeen: Record<string, string> = {}
 const storedFields = computed(() =>
-  type.value.fields.map((f) => details.fieldOf(props.section, props.itemId, f.key)),
+  type.value.fields.map((f) =>
+    details.fieldOf(props.section, props.itemId, detailsWeek.value, f.key),
+  ),
 )
 for (const [i, f] of type.value.fields.entries()) {
   fieldDrafts[f.key] = fieldsSeen[f.key] = storedFields.value[i]!
@@ -396,9 +400,9 @@ watch(storedFields, (now) => {
 function onField(key: string, value: string | number | undefined): void {
   const text = String(value)
   fieldDrafts[key] = text
-  if (details.setField(props.section, props.itemId, key, text)) {
+  if (details.setField(props.section, props.itemId, detailsWeek.value, key, text)) {
     fieldErrors[key] = undefined
-    fieldsSeen[key] = details.fieldOf(props.section, props.itemId, key)
+    fieldsSeen[key] = details.fieldOf(props.section, props.itemId, detailsWeek.value, key)
     return
   }
   const n = codePoints(text.trim())

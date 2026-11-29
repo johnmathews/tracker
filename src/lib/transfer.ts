@@ -13,7 +13,7 @@ import {
   type AskTurn,
   type Conversation,
   type Days,
-  type DetailsMap,
+  type DetailsByItem,
   type ItemDetails,
   type Log,
   type Mark,
@@ -71,7 +71,7 @@ const READ_VERSIONS: readonly unknown[] = [
 ]
 
 /** One tracker's data in a file: its plans and log, and its items' details. */
-export type SectionData<T = Item> = TrackedData<T> & { details: DetailsMap }
+export type SectionData<T = Item> = TrackedData<T> & { details: DetailsByItem }
 
 /** Ask's history, in characters (code points, as Python counts them). */
 export const MAX_TITLE = 80
@@ -112,7 +112,7 @@ export type ExportFile = {
   exportedAt: string
   trackers: TrackerInfo[]
   sections: Record<string, TrackedData<Item>>
-  details: Record<string, DetailsMap>
+  details: Record<string, DetailsByItem>
   settings: PortableSettings
 }
 
@@ -147,7 +147,7 @@ export function buildExport(input: {
     }),
   )
   const sections: Record<string, TrackedData<Item>> = {}
-  const details: Record<string, DetailsMap> = {}
+  const details: Record<string, DetailsByItem> = {}
   for (const { id } of trackers) {
     const data = Object.hasOwn(input.sections, id) ? input.sections[id]! : emptySection()
     sections[id] = { plans: data.plans, log: data.log }
@@ -331,7 +331,7 @@ export function mergeTracked<T extends object>(
   for (const [week, items] of Object.entries(incoming.plans)) {
     if (!(week in plans)) plans[week] = copyPlan(items)
   }
-  const details: DetailsMap = JSON.parse(JSON.stringify(existing.details)) as DetailsMap
+  const details: DetailsByItem = JSON.parse(JSON.stringify(existing.details)) as DetailsByItem
   for (const [id, doc] of Object.entries(incoming.details)) {
     if (!Object.hasOwn(details, id)) details[id] = JSON.parse(JSON.stringify(doc)) as ItemDetails
   }

@@ -51,11 +51,13 @@ export function useImportSummary() {
     for (const [id, incoming] of Object.entries(data.sections)) {
       const kind = kinds.get(id) ?? (isSection(id) ? SECTIONS[id].id : null)
       if (kind === null || (trackers.has(id) && trackers.kindOf(id) !== kind)) continue
+      // An item with rows in any week, a cleared one too, keeps them all: it counts by item, so
+      // what the week on screen shows of each is enough.
       const added = mergeSummary(
         {
           plans: trackers.plansOf(id),
           log: trackers.logOf(id),
-          details: Object.hasOwn(details.docs, id) ? details.docs[id]! : {},
+          details: details.atWeek(id, planner.weekKey),
         },
         incoming,
       )
@@ -102,7 +104,7 @@ export function useImportSummary() {
       limits,
       conversations,
     } = additions(data)
-    // Notes and fields come once per item (D2), so they count by item. The settings as Edit plan
+    // An item gains notes and fields only when it has none in any week, so they count by item. The settings as Edit plan
     // names them: Exercises a day and Foods a day (K56). The file's accent comes too, but nothing
     // shows it any more, so the summary leaves it out.
     const extras: string[] = []

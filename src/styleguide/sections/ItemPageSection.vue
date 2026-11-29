@@ -68,20 +68,23 @@ trackers.adopt(firstTrackers(null), {
   cardio: { plans: cardioPlans, log: cardioLog },
   diet: { plans: dietPlans, log: dietLog },
 })
+// Each item's details from its tracker's first week, so every week shows them (D3).
 details.adopt({
   exercise: {
     ks: {
-      notes:
-        '**Hinge, don’t squat.** The hips drive the bell. The arms only guide it.\n\n- Brace before each swing\n- The bell stops at chest height, no higher\n- Breathe out hard at the top\n\nMove to 20 kg once all three sets feel easy. [Form video](https://youtube.com/watch?v=swing-form)',
-      fields: {
-        equipment: '16 kg kettlebell',
-        works: 'Glutes, hamstrings, grip',
-        link: 'https://youtube.com/watch?v=swing-form',
+      '2026-09-07': {
+        notes:
+          '**Hinge, don’t squat.** The hips drive the bell. The arms only guide it.\n\n- Brace before each swing\n- The bell stops at chest height, no higher\n- Breathe out hard at the top\n\nMove to 20 kg once all three sets feel easy. [Form video](https://youtube.com/watch?v=swing-form)',
+        fields: {
+          equipment: '16 kg kettlebell',
+          works: 'Glutes, hamstrings, grip',
+          link: 'https://youtube.com/watch?v=swing-form',
+        },
       },
     },
   },
-  cardio: { ru: { fields: { route: 'Round the park, twice' } } },
-  diet: { nuts: { fields: { serving: 'A small handful' } } },
+  cardio: { ru: { '2026-10-19': { fields: { route: 'Round the park, twice' } } } },
+  diet: { nuts: { '2026-10-12': { fields: { serving: 'A small handful' } } } },
 })
 
 const PAGES = [

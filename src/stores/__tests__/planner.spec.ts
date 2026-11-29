@@ -7,6 +7,7 @@ import { SETTINGS_KEY } from '@/lib/storage'
 
 // Friday 23 Oct 2026: the week is Mon 19 – Sun 25 and today is index 4.
 const NOW = new Date(2026, 9, 23, 18, 0)
+const WEEK = '2026-10-19'
 
 function stored(key: string): unknown {
   const raw = localStorage.getItem(key)
@@ -86,9 +87,9 @@ describe('planner store', () => {
     s.nextWeek()
     s.setTheme('dark')
     const details = useDetailsStore()
-    details.setNotes('exercise', 'sq', 'Knees out')
+    details.setNotes('exercise', 'sq', WEEK, 'Knees out')
     s.clear()
-    expect(details.notesOf('exercise', 'sq')).toBe('')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('')
     expect(s.savedSettings()).toBeNull()
     expect(s.configMode).toBe(false)
     expect(s.weekOffset).toBe(0)

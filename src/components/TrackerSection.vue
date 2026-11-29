@@ -76,9 +76,9 @@ function toggle(item: string, day: number): void {
   trackers.toggle(id.value, item, day)
 }
 
-/** An item's notes, from its details: one copy for every week (D2). */
+/** An item's notes, from its details for the week on screen (D2). */
 function noteFor(item: { id: string }): string {
-  return details.notesOf(id.value, item.id)
+  return details.notesOf(id.value, item.id, planner.weekKey)
 }
 
 /* ---- A programme tracker (PlannerScreen card's programme screen, K146, spec §9.5). ---- */

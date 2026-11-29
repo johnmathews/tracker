@@ -25,7 +25,7 @@ import {
 } from '@/stores/sync'
 import { DATA_KEY, DIET_KEY, LEGACY_DATA_KEY, defaultExercises } from '@/lib/storage'
 import type { Arrangement, ItemSections } from '@/lib/itemSections'
-import type { DetailsMap, Log } from '@/lib/storage'
+import type { DetailsByItem, Log } from '@/lib/storage'
 import type { Plans } from '@/lib/plans'
 import type { TrackerTypeId } from '@/lib/trackerTypes'
 import type { TrackerInfo } from '@/lib/trackers'
@@ -1345,7 +1345,7 @@ describe('trackers (K123)', () => {
       week: WEEK,
     })
     expect(api.tracker(USER, 'xsrv')!.endWeek).toBe(WEEK)
-    expect(useDetailsStore().notesOf('xsrv', 'le')).toBe('Theirs')
+    expect(useDetailsStore().notesOf('xsrv', 'le', WEEK)).toBe('Theirs')
     expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
   })
 
@@ -1473,7 +1473,7 @@ describe('upgrading from the cache and outbox before trackers (-v5)', () => {
     expect(trackers.shown.map((t) => t.name)).toEqual(['Strength', 'Cardio', 'Food'])
     expect([trackers.dailyTarget('exercise'), trackers.dailyTarget('diet')]).toEqual([4, 5])
     expect(trackers.itemsOf('diet')).toEqual([{ id: 'veg', name: 'Vegetables', target: 7 }])
-    expect(useDetailsStore().notesOf('diet', 'veg')).toBe('Greens')
+    expect(useDetailsStore().notesOf('diet', 'veg', WEEK)).toBe('Greens')
     // The details move as they are: nothing is lifted or queued.
     expect(outbox()).toEqual([])
     expect(cached().trackers).toHaveLength(3)
@@ -1586,7 +1586,7 @@ describe('importFile', () => {
     expect(trackers.get('xswim')).toEqual({ ...swim, position: 3 })
     expect(trackers.itemsOf('xswim')).toEqual([lengths])
     expect(trackers.markOf('xswim', 'le', 0)).toBe('great')
-    expect(useDetailsStore().fieldOf('xswim', 'le', 'route')).toBe('The lido')
+    expect(useDetailsStore().fieldOf('xswim', 'le', WEEK, 'route')).toBe('The lido')
     expect(cached().trackers.map((t) => t.id)).toEqual(['exercise', 'cardio', 'diet', 'xswim'])
   })
 
@@ -1741,7 +1741,7 @@ describe('diff', () => {
       exercise: { plans: {}, log: {}, details: {} },
       cardio: { plans: {}, log: {}, details: {} },
       diet: { plans: {}, log: {}, details: {} },
-    } as Record<string, { plans: Plans<unknown>; log: Log; details: DetailsMap }>,
+    } as Record<string, { plans: Plans<unknown>; log: Log; details: DetailsByItem }>,
     settings: { ...settings } as Parameters<typeof diff>[0]['settings'],
   })
 

@@ -13,6 +13,9 @@ import type { Section } from '@/lib/trackerTypes'
 
 // Today is Wednesday 21 October 2026: the current week starts on Monday 19 October.
 const NOW = new Date(2026, 9, 21, 12)
+const WEEK = '2026-10-19'
+/** The week the seeded details belong to: the first plan's, so every week shows them (D3). */
+const SEED = '2026-10-05'
 const KS: Exercise = {
   id: 'ks',
   name: 'Kettlebell swings',
@@ -54,11 +57,13 @@ beforeEach(() => {
   useDetailsStore().adopt({
     exercise: {
       ks: {
-        notes: '**Hinge, don’t squat.**\n\n- Brace\n\n[Form video](https://example.com/ks)',
-        fields: { equipment: '16 kg kettlebell' },
+        [SEED]: {
+          notes: '**Hinge, don’t squat.**\n\n- Brace\n\n[Form video](https://example.com/ks)',
+          fields: { equipment: '16 kg kettlebell' },
+        },
       },
     },
-    cardio: { ru: { fields: { route: 'Round the park' } } },
+    cardio: { ru: { [SEED]: { fields: { route: 'Round the park' } } } },
     diet: {},
   })
 })
@@ -167,11 +172,11 @@ describe('notes', () => {
     expect(wrapper!.get('[data-testid="item-notes-body"]').classes()).toContain('hidden')
 
     await type(ta, 'Hips drive the bell. ')
-    expect(useDetailsStore().notesOf('exercise', 'ks')).toBe('Hips drive the bell.')
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Hips drive the bell.')
     // The draft keeps its trailing space while the stored copy is trimmed.
     expect(ta.element.value).toBe('Hips drive the bell. ')
     await type(ta, 'Hips drive the bell. Breathe')
-    expect(useDetailsStore().notesOf('exercise', 'ks')).toBe('Hips drive the bell. Breathe')
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Hips drive the bell. Breathe')
 
     await button().trigger('click')
     expect(area().exists()).toBe(false)
@@ -206,7 +211,7 @@ describe('notes', () => {
     await type(area(), '  ')
     await button().trigger('click')
     expect(button().text()).toBe('Add notes')
-    expect(useDetailsStore().get('exercise', 'pu')).toEqual({})
+    expect(useDetailsStore().get('exercise', 'pu', WEEK)).toEqual({})
   })
 
   it('counts from 19,000, and over 20,000 says so and saves nothing until they fit', async () => {
@@ -221,10 +226,10 @@ describe('notes', () => {
       'These notes are 20,140 characters. Shorten them to 20,000 or fewer to save them.',
     )
     expect(area().attributes('aria-invalid')).toBe('true')
-    expect(useDetailsStore().notesOf('exercise', 'ks')).toBe('a'.repeat(19_620))
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('a'.repeat(19_620))
     await type(area(), 'b'.repeat(20_000))
     expect(area().attributes('aria-invalid')).toBeUndefined()
-    expect(useDetailsStore().notesOf('exercise', 'ks')).toBe('b'.repeat(20_000))
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('b'.repeat(20_000))
   })
 
   it('says when notes within the limit are still too big to save (32 KB)', async () => {
@@ -233,7 +238,7 @@ describe('notes', () => {
     // 12,000 characters of three bytes each: within 20,000, over the API's 32 KB.
     await type(area(), '€'.repeat(12_000))
     expect(section('notes').text()).toContain('These notes are too long to save. Shorten them.')
-    expect(useDetailsStore().notesOf('exercise', 'ks')).toContain('Hinge')
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toContain('Hinge')
   })
 
   it('says an item whose id has a slash can’t keep notes, and saves nothing', async () => {
@@ -244,7 +249,7 @@ describe('notes', () => {
     expect(section('notes').text()).toContain(
       'This item’s notes can’t be saved: its id has a slash in it.',
     )
-    expect(useDetailsStore().get('exercise', 'a/b')).toEqual({})
+    expect(useDetailsStore().get('exercise', 'a/b', WEEK)).toEqual({})
     await type(field('works'), 'Chest')
     expect(section('details').text()).toContain(
       'This item’s details can’t be saved: its id has a slash in it.',
@@ -256,15 +261,15 @@ describe('notes', () => {
     await button().trigger('click')
     await type(area(), 'Mine')
     // The server's copy comes in after a conflict (sync's adoptTheirDetails).
-    useDetailsStore().adoptItem('exercise', 'ks', { notes: 'Theirs' })
+    useDetailsStore().adoptItem('exercise', 'ks', WEEK, { notes: 'Theirs' })
     await nextTick()
     expect(area().element.value).toBe('Theirs')
     // The next keystroke builds on the server's version rather than overwriting it.
     await type(area(), 'Theirs, and more')
-    expect(useDetailsStore().notesOf('exercise', 'ks')).toBe('Theirs, and more')
-    // An error from a draft too long goes when the stored copy replaces it.
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Theirs, and more')
+    // An error from a draft too long goes when the stored copy replaces it: a cleared one here.
     await type(area(), 'x'.repeat(20_001))
-    useDetailsStore().adoptItem('exercise', 'ks', null)
+    useDetailsStore().adoptItem('exercise', 'ks', WEEK, {})
     await nextTick()
     expect(area().element.value).toBe('')
     expect(area().attributes('aria-invalid')).toBeUndefined()
@@ -280,7 +285,7 @@ describe('details', () => {
     expect(labels).toEqual(['Equipment', 'Works', 'Link'])
     expect(field('equipment').element.value).toBe('16 kg kettlebell')
     await type(field('works'), 'Glutes, hamstrings ')
-    expect(useDetailsStore().fieldOf('exercise', 'ks', 'works')).toBe('Glutes, hamstrings')
+    expect(useDetailsStore().fieldOf('exercise', 'ks', WEEK, 'works')).toBe('Glutes, hamstrings')
     expect(field('works').element.value).toBe('Glutes, hamstrings ')
     // Link takes a row of its own.
     expect(field('link').element.closest('div.col-span-full')).not.toBeNull()
@@ -292,14 +297,14 @@ describe('details', () => {
     expect(section('details').text()).toContain(
       'This is 540 characters. Shorten it to 500 or fewer to save it.',
     )
-    expect(useDetailsStore().fieldOf('exercise', 'ks', 'works')).toBe('')
+    expect(useDetailsStore().fieldOf('exercise', 'ks', WEEK, 'works')).toBe('')
     await type(field('works'), 'w'.repeat(500))
     expect(field('works').attributes('aria-invalid')).toBeUndefined()
-    expect(useDetailsStore().fieldOf('exercise', 'ks', 'works')).toBe('w'.repeat(500))
+    expect(useDetailsStore().fieldOf('exercise', 'ks', WEEK, 'works')).toBe('w'.repeat(500))
   })
 
   it('says when a field fits but the item’s details would be too big to save', async () => {
-    useDetailsStore().setNotes('exercise', 'ks', '€'.repeat(10_500))
+    useDetailsStore().setNotes('exercise', 'ks', WEEK, '€'.repeat(10_500))
     mountPage()
     await type(field('works'), '€'.repeat(500))
     expect(section('details').text()).toContain(
@@ -323,7 +328,7 @@ describe('details', () => {
   it('takes a field’s stored copy when it changes from elsewhere', async () => {
     mountPage()
     await type(field('works'), 'w'.repeat(501))
-    useDetailsStore().adoptItem('exercise', 'ks', { fields: { works: 'Grip' } })
+    useDetailsStore().adoptItem('exercise', 'ks', WEEK, { fields: { works: 'Grip' } })
     await nextTick()
     expect(field('works').element.value).toBe('Grip')
     expect(field('equipment').element.value).toBe('')
@@ -336,6 +341,44 @@ describe('details', () => {
     expect(paper.classes()).toContain('print:flex')
     expect(paper.findAll('dt').map((d) => d.text())).toEqual(['Equipment'])
     expect(paper.get('dd').text()).toBe('16 kg kettlebell')
+  })
+})
+
+describe('another week’s notes and details', () => {
+  beforeEach(() => {
+    useDetailsStore().adopt({
+      exercise: {
+        ks: {
+          [SEED]: { notes: 'October', fields: { equipment: '12 kg' } },
+          '2026-10-12': { notes: 'The week before', fields: { equipment: '16 kg' } },
+        },
+      },
+    })
+    usePlannerStore().prevWeek()
+  })
+
+  it('reads the notes, the details and the printed details of the week it was opened from', () => {
+    mountPage()
+    expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toBe('The week before')
+    expect(field('equipment').element.value).toBe('16 kg')
+    expect(section('details').get('dl').get('dd').text()).toBe('16 kg')
+  })
+
+  it('saves an edit there to that week only: this week keeps its notes and details', async () => {
+    mountPage()
+    await button().trigger('click')
+    await type(area(), 'Edited')
+    await type(field('equipment'), '20 kg')
+    const details = useDetailsStore()
+    expect(details.get('exercise', 'ks', '2026-10-12')).toEqual({
+      notes: 'Edited',
+      fields: { equipment: '20 kg' },
+    })
+    expect(details.get('exercise', 'ks', WEEK)).toEqual({
+      notes: 'The week before',
+      fields: { equipment: '16 kg' },
+    })
+    expect(details.notesOf('exercise', 'ks', SEED)).toBe('October')
   })
 })
 

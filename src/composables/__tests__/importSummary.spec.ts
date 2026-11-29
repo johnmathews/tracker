@@ -56,7 +56,7 @@ describe('what an import adds (K123)', () => {
   it('skips data for a tracker the account has as another kind, as the API does', () => {
     const t = useTrackersStore()
     t.adoptTracker({ ...SWIM, kind: 'food' })
-    useDetailsStore().setNotes('xswim', 'b', 'Mine')
+    useDetailsStore().setNotes('xswim', 'b', WEEK, 'Mine')
     const summary = useImportSummary()
     const data = file({
       trackers: [SWIM],
@@ -66,6 +66,22 @@ describe('what an import adds (K123)', () => {
     // The same kind counts against what the account holds.
     t.adoptTracker({ ...SWIM, kind: 'cardio' })
     expect(summary.additions(data)).toMatchObject({ plans: 1, ticks: 1 })
+  })
+
+  it('counts an item with rows in any week as the account’s, a cleared one too', () => {
+    useTrackersStore().adoptTracker(SWIM)
+    const details = useDetailsStore()
+    details.adopt({ xswim: { b: { '2026-11-02': { notes: 'Later' } }, c: { [WEEK]: {} } } })
+    const summary = useImportSummary()
+    const notes = { notes: 'From the file' }
+    const data = file({
+      trackers: [SWIM],
+      sections: {
+        ...file().sections,
+        xswim: { plans: {}, log: {}, details: { b: notes, c: notes, d: notes } },
+      },
+    })
+    expect(summary.additions(data)).toMatchObject({ details: 1 })
   })
 
   it('reads a file from before version 6 onto the first three trackers', () => {

@@ -16,6 +16,7 @@ import {
   readKey,
   removeKey,
   writeKey,
+  type DetailsByItem,
   type DetailsMap,
   type KnownSettings,
   type Log,
@@ -23,6 +24,7 @@ import {
   type PortableSettings,
 } from '@/lib/storage'
 import type { Plans } from '@/lib/plans'
+import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { addDays, dateKey } from '@/lib/dates'
 import { dayText, runsFromState, type RunSummary } from '@/lib/programmes'
 import { numberWord } from '@/lib/words'
@@ -126,7 +128,11 @@ export type Op =
  */
 type Queued = Op & { id: string }
 
-type Tracked = { plans: Plans<unknown>; log: Log; details: DetailsMap }
+/**
+ * `details` is one document per item: the one the current week shows. The details store keeps
+ * them by week; this store still caches and sends the current week's alone.
+ */
+type Tracked = { plans: Plans<unknown>; log: Log; details: DetailsByItem }
 type Revs = Record<string, Record<string, number>>
 /**
  * One tracker's part of the cache: its plans, log and items' details, the plans' revisions by
@@ -136,7 +142,7 @@ type Revs = Record<string, Record<string, number>>
 type SectionState = {
   plans: Plans<Item>
   log: Log
-  details: DetailsMap
+  details: DetailsByItem
   revs: Record<string, number>
   detailRevs: Record<string, number>
 }
@@ -614,7 +620,7 @@ export const useSyncStore = defineStore('sync', () => {
     const doc = baseSection(section).details
     if (Object.keys(theirs).length) doc[item] = clone(theirs)
     else delete doc[item]
-    details.adoptItem(section, item, theirs)
+    details.adoptItem(section, item, planner.currentWeekKey, theirs)
   }
 
   /**
@@ -641,6 +647,12 @@ export const useSyncStore = defineStore('sync', () => {
     return settings && { ...settings, ...picks() }
   }
 
+  /** Each item's details as the current week shows them, an item showing none left out. */
+  function currentDetails(section: string): DetailsByItem {
+    const all = details.atWeek(section, planner.currentWeekKey)
+    return Object.fromEntries(Object.entries(all).filter(([, doc]) => Object.keys(doc).length))
+  }
+
   function local(): Snapshot {
     const ids = new Set([
       ...trackers.list.map((t) => t.id),
@@ -652,7 +664,7 @@ export const useSyncStore = defineStore('sync', () => {
       sections[id] = {
         plans: trackers.plansOf(id),
         log: trackers.logOf(id),
-        details: Object.hasOwn(details.docs, id) ? details.docs[id]! : {},
+        details: currentDetails(id),
       }
     }
     return clone({
@@ -737,7 +749,9 @@ export const useSyncStore = defineStore('sync', () => {
       revs[id] = { ...section.revs }
       detailRevs[id] = { ...section.detailRevs }
       data[id] = { plans: section.plans, log: section.log }
-      docs[id] = section.details
+      // One document per item, at the tracker's first week, so every week shows it (D3).
+      const week = firstWeek(section.plans, section.log) ?? planner.currentWeekKey
+      docs[id] = detailsAtWeek(section.details, week)
     }
     adopting = true
     try {
@@ -855,7 +869,7 @@ export const useSyncStore = defineStore('sync', () => {
     const res = await call<{ rev: number }>(
       'PUT',
       `/details/${section}/${encodeURIComponent(item)}`,
-      { details: details.get(section, item), rev },
+      { details: details.get(section, item, planner.currentWeekKey), rev },
     )
     if (gen !== generation) return 'stop'
     if (res.ok) {
@@ -1167,7 +1181,7 @@ export const useSyncStore = defineStore('sync', () => {
       return { ok: false, code: status.value === 'offline' ? 'offline' : 'server' }
     }
     const sections: Record<string, { plans: Plans<Item>; log: Log }> = {}
-    const docs: Record<string, DetailsMap> = {}
+    const docs: Record<string, DetailsByItem> = {}
     for (const [id, section] of Object.entries(data.sections)) {
       sections[id] = { plans: section.plans, log: section.log }
       docs[id] = section.details

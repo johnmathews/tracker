@@ -134,6 +134,18 @@ afterEach(() => {
 })
 
 describe('TrackerSection: the week (K123)', () => {
+  it('shows each row’s note for the week on screen', async () => {
+    mountApp(withCardio())
+    const details = useDetailsStore()
+    details.adoptItem('cardio', 'ru', '2026-10-12', { notes: 'The week before' })
+    details.adoptItem('cardio', 'ru', WEEK, { notes: 'This week' })
+    await settle()
+    const note = () => grid('cardio').get('[data-testid="item-note"]').text()
+    expect(note()).toBe('This week')
+    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+    expect(note()).toBe('The week before')
+  })
+
   it('shows each tracker by its name, in position order, with its heading id', () => {
     mountApp()
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
@@ -321,7 +333,7 @@ describe('TrackerSection: adding items by kind', () => {
       distance: 1.5,
       target: 3,
     })
-    expect(useDetailsStore().notesOf('cardio', swim.id)).toBe('Front crawl')
+    expect(useDetailsStore().notesOf('cardio', swim.id, WEEK)).toBe('Front crawl')
     await flushPromises()
     const plan = api.accounts.get(USER)!.plans.cardio[WEEK]!.items as { name: string }[]
     expect(plan.map((c) => c.name)).toEqual(['Cycling', 'Running', 'Swimming'])

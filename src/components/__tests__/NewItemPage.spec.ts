@@ -130,10 +130,25 @@ describe('the new item page (K104)', () => {
       target: 4,
     })
     const details = useDetailsStore()
-    expect(details.notesOf('exercise', added().id)).toBe('**Hinge.**')
-    expect(details.fieldOf('exercise', added().id, 'equipment')).toBe('16 kg kettlebell')
-    expect(details.fieldOf('exercise', added().id, 'works')).toBe('')
+    expect(details.notesOf('exercise', added().id, WEEK)).toBe('**Hinge.**')
+    expect(details.fieldOf('exercise', added().id, WEEK, 'equipment')).toBe('16 kg kettlebell')
+    expect(details.fieldOf('exercise', added().id, WEEK, 'works')).toBe('')
     expect(location.hash).toBe('#/')
+  })
+
+  it('adds an item on an earlier week with its notes and details at that week alone', async () => {
+    usePlannerStore().prevWeek()
+    mountPage()
+    await nameField().setValue('Kettlebell swings')
+    await wrapper!.get('[data-testid="new-notes-button"]').trigger('click')
+    await wrapper!.get('textarea').setValue('**Hinge.**')
+    await field('equipment').setValue('16 kg kettlebell')
+    await add()
+    const id = trackerView('exercise').plans['2026-10-12']!.at(-1)!.id
+    // A new item has no rows, so its first write pins nothing (D5): one row, holding both.
+    expect(useDetailsStore().rowsOf('exercise', id)).toEqual({
+      '2026-10-12': { notes: '**Hinge.**', fields: { equipment: '16 kg kettlebell' } },
+    })
   })
 
   it('adds a timed exercise counted each side', async () => {

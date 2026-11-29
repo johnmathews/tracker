@@ -8,7 +8,14 @@ import { useTrackersStore } from '@/stores/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { CACHE_PREFIX, type SyncState } from '@/stores/sync'
-import { DRAWINGS, MARKS, markDrawing, markKind, type PortableSettings } from '@/lib/storage'
+import {
+  DRAWINGS,
+  MARKS,
+  defaultExercises,
+  markDrawing,
+  markKind,
+  type PortableSettings,
+} from '@/lib/storage'
 import { readFixture } from '@/lib/__tests__/fixtures'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, cached, emptyState, signedIn } from '@/lib/__tests__/signedIn'
@@ -612,36 +619,83 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     expect(wrapper.find(PAGE).exists()).toBe(false)
   })
 
-  it('shows a note typed on the page on every week', async () => {
-    mountApp()
+  /**
+   * Mount with Squats noted "Old", with "Rack" for its equipment, since a plan from 5 October:
+   * every week shows them (D3) until an edit gives a week its own.
+   */
+  function mountNoted(): void {
+    const state = emptyState()
+    state.sections.exercise.plans = { '2026-10-05': defaultExercises() }
+    const old = { notes: 'Old', fields: { equipment: 'Rack' } }
+    state.sections.exercise.details = { sq: old }
+    mountApp(state)
+    const account = api.accounts.get(USER)!
+    account.plans.exercise['2026-10-05'] = { items: defaultExercises(), rev: 1 }
+    account.details.exercise.sq = { doc: old, rev: 1 }
+  }
+  const note = () =>
+    ex()
+      .findAll('[role="rowheader"]')
+      .find((r) => r.text().startsWith('Squats'))!
+      .get('[data-testid="item-note"]')
+  const prev = () => wrapper.get('button[aria-label="Previous week"]').trigger('click')
+  const next = () => wrapper.get('button[aria-label="Next week"]').trigger('click')
+
+  it('shows a note typed on this week’s page on the weeks after it, not the week before', async () => {
+    mountNoted()
+    await settle()
+    expect(note().text()).toBe('Old')
     await openItem('Squats')
     await wrapper.get('[data-testid="item-notes-button"]').trigger('click')
     await wrapper.get('textarea').setValue('Knees **out**')
     await back()
-    const note = () =>
-      ex()
-        .findAll('[role="rowheader"]')
-        .find((r) => r.text().startsWith('Squats'))!
-        .get('[data-testid="item-note"]')
     expect(note().html()).toContain('<strong>out</strong>')
-    await wrapper.get('button[aria-label="Next week"]').trigger('click')
+    await next()
     expect(note().text()).toBe('Knees out')
-    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
-    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
-    expect(note().text()).toBe('Knees out')
+    await prev()
+    await prev()
+    expect(note().text()).toBe('Old')
   })
 
-  it('shows a field typed on the page from every week’s page', async () => {
-    mountApp()
+  it('shows a note typed on a week two weeks back on that week only', async () => {
+    mountNoted()
+    await settle()
+    await prev()
+    await prev()
+    await openItem('Squats')
+    expect(wrapper.get(PAGE).text()).toContain('Plan for the week of 5 October')
+    await wrapper.get('[data-testid="item-notes-button"]').trigger('click')
+    await wrapper.get('textarea').setValue('Two weeks back')
+    await back()
+    expect(note().text()).toBe('Two weeks back')
+    await prev()
+    expect(note().text()).toBe('Old')
+    await next()
+    await next()
+    expect(note().text()).toBe('Old')
+    await next()
+    expect(note().text()).toBe('Old')
+  })
+
+  it('shows a field typed on this week’s page from later weeks’ pages, not an earlier one’s', async () => {
+    mountNoted()
+    await settle()
     await openItem('Squats')
     await wrapper.get('input[data-field="equipment"]').setValue('Barbell')
     await back()
-    await wrapper.get('button[aria-label="Next week"]').trigger('click')
+    await next()
     await openItem('Squats')
     expect(wrapper.get<HTMLInputElement>('input[data-field="equipment"]').element.value).toBe(
       'Barbell',
     )
     expect(wrapper.get(PAGE).text()).toContain('Plan for the week of 26 October')
+    await back()
+    await prev()
+    await prev()
+    await openItem('Squats')
+    expect(wrapper.get<HTMLInputElement>('input[data-field="equipment"]').element.value).toBe(
+      'Rack',
+    )
   })
 
   it('shows a plan change in this week’s row', async () => {

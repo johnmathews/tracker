@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import { detailsAtWeek, editWeek, firstWeek } from '@/lib/weekDetails'
+import type { DetailRows } from '@/lib/storage'
+
+// The current week starts on Monday 19 October 2026.
+const NOW = '2026-10-19'
+const A = { notes: 'A' }
+const B = { notes: 'B' }
+
+describe('editWeek (D4, D5)', () => {
+  it('pins nothing for an edit on the current week: the later weeks follow it', () => {
+    const rows: DetailRows = { '2026-10-05': A }
+    expect(editWeek(rows, NOW, B, NOW)).toEqual({ [NOW]: B })
+  })
+
+  it('pins nothing for an edit on a later week either', () => {
+    const rows: DetailRows = { '2026-10-05': A }
+    expect(editWeek(rows, '2026-11-02', B, NOW)).toEqual({ '2026-11-02': B })
+  })
+
+  it('pins the next week with what it showed, for an edit on an earlier week', () => {
+    const rows: DetailRows = { '2026-09-28': A }
+    expect(editWeek(rows, '2026-10-05', B, NOW)).toEqual({ '2026-10-05': B, '2026-10-12': A })
+  })
+
+  it('pins the next week with the edited week’s own row, when it had one', () => {
+    const rows: DetailRows = { '2026-09-28': A, '2026-10-05': { notes: 'X' } }
+    expect(editWeek(rows, '2026-10-05', B, NOW)).toEqual({
+      '2026-10-05': B,
+      '2026-10-12': { notes: 'X' },
+    })
+  })
+
+  it('pins the current week, for an edit on the week before it', () => {
+    const rows: DetailRows = { '2026-09-28': A }
+    expect(editWeek(rows, '2026-10-12', B, NOW)).toEqual({ '2026-10-12': B, [NOW]: A })
+  })
+
+  it('leaves the next week alone when it has a row of its own', () => {
+    const rows: DetailRows = { '2026-09-28': A, '2026-10-12': { notes: 'C' } }
+    expect(editWeek(rows, '2026-10-05', B, NOW)).toEqual({ '2026-10-05': B })
+  })
+
+  it('pins the week before, for an edit on the earliest row: earlier weeks read it (F3)', () => {
+    const rows: DetailRows = { '2026-10-05': A, [NOW]: { notes: 'C' } }
+    expect(editWeek(rows, '2026-10-05', B, NOW)).toEqual({
+      '2026-09-28': A,
+      '2026-10-05': B,
+      '2026-10-12': A,
+    })
+  })
+
+  it('pins the week before and the week after, for an edit before every row', () => {
+    const rows: DetailRows = { '2026-10-12': A }
+    expect(editWeek(rows, '2026-09-28', B, NOW)).toEqual({
+      '2026-09-21': A,
+      '2026-09-28': B,
+      '2026-10-05': A,
+    })
+  })
+
+  it('pins nothing for an item with no rows: there is nothing to keep', () => {
+    expect(editWeek({}, '2026-10-05', B, NOW)).toEqual({ '2026-10-05': B })
+    expect(editWeek({}, NOW, B, NOW)).toEqual({ [NOW]: B })
+  })
+
+  it('writes `{}` to clear a week, pinning as any edit does', () => {
+    const rows: DetailRows = { '2026-09-28': A }
+    expect(editWeek(rows, NOW, {}, NOW)).toEqual({ [NOW]: {} })
+    expect(editWeek(rows, '2026-10-05', {}, NOW)).toEqual({ '2026-10-05': {}, '2026-10-12': A })
+  })
+
+  it('writes nothing for an edit that leaves the week as it shows, whatever the key order', () => {
+    const rows: DetailRows = { '2026-09-28': { notes: 'A', fields: { a: '1', b: '2' } } }
+    const same = { fields: { b: '2', a: '1' }, notes: 'A' }
+    expect(editWeek(rows, '2026-10-05', same, NOW)).toEqual({})
+    expect(editWeek({}, NOW, {}, NOW)).toEqual({})
+    // A field more is a change.
+    expect(
+      editWeek(rows, NOW, { ...same, fields: { ...same.fields, c: '3' } }, NOW),
+    ).toHaveProperty(NOW)
+  })
+
+  it('returns copies, so a pinned row never shares an object with the row it came from', () => {
+    const rows: DetailRows = { '2026-09-28': { notes: 'A', fields: { a: '1' } } }
+    const out = editWeek(rows, '2026-10-05', B, NOW)
+    expect(out['2026-10-12']).toEqual(rows['2026-09-28'])
+    expect(out['2026-10-12']).not.toBe(rows['2026-09-28'])
+    expect(out['2026-10-12']!.fields).not.toBe(rows['2026-09-28']!.fields)
+  })
+
+  it('steps across a clock change and a year’s end by calendar weeks', () => {
+    // 26 October 2026 is the Monday after the clocks go back in Europe.
+    expect(editWeek({ '2026-10-12': A }, '2026-10-19', B, '2026-11-02')).toEqual({
+      '2026-10-19': B,
+      '2026-10-26': A,
+    })
+    expect(editWeek({ '2027-01-04': A }, '2027-01-04', B, '2027-02-01')).toEqual({
+      '2026-12-28': A,
+      '2027-01-04': B,
+      '2027-01-11': A,
+    })
+  })
+})
+
+describe('firstWeek (D3)', () => {
+  it('is the earliest week with a plan or a mark, and null with neither', () => {
+    expect(firstWeek({ '2026-10-12': [], '2026-10-05': [] }, { '2026-10-19': {} })).toBe(
+      '2026-10-05',
+    )
+    expect(firstWeek({ '2026-10-12': [] }, { '2026-09-28': {} })).toBe('2026-09-28')
+    expect(firstWeek({}, {})).toBeNull()
+  })
+})
+
+describe('detailsAtWeek', () => {
+  it('gives each item’s one document as its only row, at the week', () => {
+    expect(detailsAtWeek({ sq: A, pu: B }, '2026-10-05')).toEqual({
+      sq: { '2026-10-05': A },
+      pu: { '2026-10-05': B },
+    })
+  })
+})

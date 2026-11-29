@@ -12,13 +12,13 @@ import {
   parseExport,
   type ExportData,
 } from '@/lib/transfer'
-import type { Conversation, DetailsMap, Exercise, Log } from '@/lib/storage'
+import type { Conversation, DetailsByItem, Exercise, Log } from '@/lib/storage'
 import type { ItemSections } from '@/lib/itemSections'
 import type { Plans } from '@/lib/plans'
 import type { TrackerInfo } from '@/lib/trackers'
 import { fixtureCases, readFixture } from './fixtures'
 
-type Tracked = { plans: Plans<Exercise>; log: Log; details: DetailsMap }
+type Tracked = { plans: Plans<Exercise>; log: Log; details: DetailsByItem }
 type ParseCase = { input?: unknown; inputText?: string; expected: unknown }
 type MergeCase = {
   existing: Tracked

@@ -91,7 +91,7 @@ describe('sync of item details', () => {
     api.accounts.get(USER)!.details.exercise.sq = { doc: { notes: 'Knees out' }, rev: 2 }
     api.accounts.get(USER)!.details.diet.veg = { doc: {}, rev: 3 }
     const { details } = await start()
-    expect(details.notesOf('exercise', 'sq')).toBe('Knees out')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Knees out')
     expect(cached().sections.exercise.details).toEqual({ sq: { notes: 'Knees out' } })
     expect(cached().sections.exercise.detailRevs).toEqual({ sq: 2 })
     expect(cached().sections.diet.details).toEqual({})
@@ -100,7 +100,7 @@ describe('sync of item details', () => {
 
   it('sends a note as the item’s details, with the revision last seen', async () => {
     const { details } = await start(emptyState())
-    details.setNotes('exercise', 'sq', '  Knees **out** ')
+    details.setNotes('exercise', 'sq', WEEK, '  Knees **out** ')
     await settle()
     expect(detailsPuts()).toEqual([
       { path: '/details/exercise/sq', body: { details: { notes: 'Knees **out**' }, rev: 0 } },
@@ -110,7 +110,7 @@ describe('sync of item details', () => {
       rev: 1,
     })
     expect(cached().sections.exercise.detailRevs).toEqual({ sq: 1 })
-    details.setField('exercise', 'sq', 'equipment', 'Kettlebell')
+    details.setField('exercise', 'sq', WEEK, 'equipment', 'Kettlebell')
     await settle()
     expect(detailsPuts().at(-1)!.body).toEqual({
       details: { notes: 'Knees **out**', fields: { equipment: 'Kettlebell' } },
@@ -121,7 +121,7 @@ describe('sync of item details', () => {
 
   it('sends a food’s details under the diet section, and an id as a path segment', async () => {
     const { details } = await start(emptyState())
-    details.setField('diet', 'a b?#', 'serving', 'A handful')
+    details.setField('diet', 'a b?#', WEEK, 'serving', 'A handful')
     await settle()
     expect(detailsPuts().map((c) => c.path)).toEqual(['/details/diet/a%20b%3F%23'])
   })
@@ -151,7 +151,7 @@ describe('sync of item details', () => {
   it('clears details by sending an empty document', async () => {
     api.accounts.get(USER)!.details.exercise.sq = { doc: { notes: 'Old' }, rev: 1 }
     const { details } = await start()
-    details.setNotes('exercise', 'sq', '')
+    details.setNotes('exercise', 'sq', WEEK, '')
     await settle()
     expect(detailsPuts()).toEqual([{ path: '/details/exercise/sq', body: { details: {}, rev: 1 } }])
     expect(cached().sections.exercise.details).toEqual({})
@@ -161,7 +161,7 @@ describe('sync of item details', () => {
   it('waits for typing to pause, then sends the latest text once', async () => {
     const { details } = await start(emptyState())
     for (const text of ['K', 'Kn', 'Kne', 'Knee', 'Knees']) {
-      details.setNotes('exercise', 'sq', text)
+      details.setNotes('exercise', 'sq', WEEK, text)
       await nextTick()
       await vi.advanceTimersByTimeAsync(DETAILS_DELAY / 2)
     }
@@ -175,7 +175,7 @@ describe('sync of item details', () => {
 
   it('runs a read skipped while details were held once they are sent', async () => {
     const { sync, details } = await start(emptyState())
-    details.setNotes('exercise', 'sq', 'Knees out')
+    details.setNotes('exercise', 'sq', WEEK, 'Knees out')
     await nextTick()
     // Another device changes a note meanwhile; this tab refreshes (focus) within the second.
     api.accounts.get(USER)!.details.exercise.pu = { doc: { notes: 'From the phone' }, rev: 1 }
@@ -185,19 +185,19 @@ describe('sync of item details', () => {
     await vi.advanceTimersByTimeAsync(DETAILS_DELAY)
     await flushPromises()
     expect(api.paths().slice(-2)).toEqual(['PUT /details/exercise/sq', 'GET /state'])
-    expect(details.notesOf('exercise', 'pu')).toBe('From the phone')
+    expect(details.notesOf('exercise', 'pu', WEEK)).toBe('From the phone')
   })
 
   it('reads nothing extra after held details when no read was skipped', async () => {
     const { details } = await start(emptyState())
-    details.setNotes('exercise', 'sq', 'Knees out')
+    details.setNotes('exercise', 'sq', WEEK, 'Knees out')
     await settle()
     expect(api.paths().at(-1)).toBe('PUT /details/exercise/sq')
   })
 
   it('sends a tick at once, whatever details wait behind it', async () => {
     const { details, trackers } = await start(emptyState())
-    details.setNotes('exercise', 'sq', 'Knees out')
+    details.setNotes('exercise', 'sq', WEEK, 'Knees out')
     await nextTick()
     trackers.toggle('exercise', 'pu', 0)
     await nextTick()
@@ -214,7 +214,7 @@ describe('sync of item details', () => {
   it('keeps an edit made offline through a reload, and sends it once back', async () => {
     const { sync, details } = await start(emptyState())
     api.offline = true
-    details.setNotes('exercise', 'sq', 'Written offline')
+    details.setNotes('exercise', 'sq', WEEK, 'Written offline')
     await settle()
     expect(sync.status).toBe('offline')
     expect(outbox()).toMatchObject([{ kind: 'details', section: 'exercise', item: 'sq' }])
@@ -222,7 +222,7 @@ describe('sync of item details', () => {
     sync.stop()
     setActivePinia(createPinia())
     const again = await start()
-    expect(again.details.notesOf('exercise', 'sq')).toBe('Written offline')
+    expect(again.details.notesOf('exercise', 'sq', WEEK)).toBe('Written offline')
     api.offline = false
     await again.sync.flush()
     expect(api.accounts.get(USER)!.details.exercise.sq!.doc).toEqual({ notes: 'Written offline' })
@@ -236,9 +236,9 @@ describe('sync of item details', () => {
     cache.sections.exercise.details = { sq: { notes: 'Mine' } }
     cache.sections.exercise.detailRevs = { sq: 1 }
     const { sync, details } = await start(cache)
-    details.setNotes('exercise', 'sq', 'Mine, edited')
+    details.setNotes('exercise', 'sq', WEEK, 'Mine, edited')
     await settle()
-    expect(details.notesOf('exercise', 'sq')).toBe('Theirs')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Theirs')
     expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
     expect(cached().sections.exercise.details).toEqual({ sq: { notes: 'Theirs' } })
     expect(cached().sections.exercise.detailRevs).toEqual({ sq: 2 })
@@ -253,9 +253,9 @@ describe('sync of item details', () => {
     cache.sections.exercise.details = { sq: { notes: 'Mine' } }
     cache.sections.exercise.detailRevs = { sq: 1 }
     const { details } = await start(cache)
-    details.setField('exercise', 'sq', 'works', 'Legs')
+    details.setField('exercise', 'sq', WEEK, 'works', 'Legs')
     await settle()
-    expect(details.get('exercise', 'sq')).toEqual({})
+    expect(details.get('exercise', 'sq', WEEK)).toEqual({})
   })
 
   it('reads a server copy that is not an object as no details', async () => {
@@ -265,16 +265,16 @@ describe('sync of item details', () => {
     cache.sections.exercise.detailRevs = { sq: 1 }
     const { details } = await start(cache)
     api.failNext('PUT', '/details', 409, { error: 'conflict', details: 'damaged', rev: 2 })
-    details.setNotes('exercise', 'sq', 'Mine, edited')
+    details.setNotes('exercise', 'sq', WEEK, 'Mine, edited')
     await settle()
-    expect(details.get('exercise', 'sq')).toEqual({})
+    expect(details.get('exercise', 'sq', WEEK)).toEqual({})
     expect(cached().sections.exercise.detailRevs).toEqual({ sq: 2 })
   })
 
   it('lets the reply to a details write that lands after sign-out touch nothing', async () => {
     const { sync, details } = await start(emptyState())
     const release = api.hold()
-    details.setNotes('exercise', 'sq', 'Sent, then signed out')
+    details.setNotes('exercise', 'sq', WEEK, 'Sent, then signed out')
     await settle()
     sync.stop()
     release()
@@ -291,7 +291,7 @@ describe('sync of item details', () => {
     cache.sections.exercise.details = { sq: { notes: 'Mine' } }
     cache.sections.exercise.detailRevs = { sq: 4 }
     const { sync, details } = await start(cache)
-    details.setNotes('exercise', 'sq', 'Mine, edited')
+    details.setNotes('exercise', 'sq', WEEK, 'Mine, edited')
     await settle()
     expect(detailsPuts().map((c) => (c.body as { rev: number }).rev)).toEqual([4, 0])
     expect(api.accounts.get(USER)!.details.exercise.sq!.rev).toBe(1)
@@ -302,7 +302,7 @@ describe('sync of item details', () => {
     api.accounts.get(USER)!.details.exercise.sq = { doc: { notes: 'Same' }, rev: 5 }
     api.stall('GET', '/state')
     const { sync, details } = await start(emptyState())
-    details.setNotes('exercise', 'sq', 'Same')
+    details.setNotes('exercise', 'sq', WEEK, 'Same')
     await settle()
     expect(sync.notice).toBeNull()
     expect(cached().sections.exercise.detailRevs).toEqual({ sq: 5 })
@@ -311,7 +311,7 @@ describe('sync of item details', () => {
   it('keeps a details write on a 404, as an API older than details answers, and retries', async () => {
     const { sync, details } = await start(emptyState())
     api.failNext('PUT', '/details', 404, { detail: 'Not Found' })
-    details.setNotes('exercise', 'sq', 'Kept')
+    details.setNotes('exercise', 'sq', WEEK, 'Kept')
     await settle()
     expect(sync.status).toBe('offline')
     expect(sync.notice).toBeNull()
@@ -336,12 +336,12 @@ describe('sync of item details', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { sync, details } = await start(emptyState())
     api.failNext('PUT', '/details', 413, { error: 'too-large' })
-    details.setNotes('exercise', 'sq', 'Big')
+    details.setNotes('exercise', 'sq', WEEK, 'Big')
     await settle()
     expect(sync.pending).toBe(0)
     expect(sync.notice).toBe(REFUSED_NOTICE)
     api.failNext('PUT', '/details', 413, { error: 'quota' })
-    details.setNotes('exercise', 'sq', 'Bigger')
+    details.setNotes('exercise', 'sq', WEEK, 'Bigger')
     await settle()
     expect(sync.notice).toBe(QUOTA_NOTICE)
   })
@@ -367,7 +367,7 @@ describe('sync of item details', () => {
 
   it('sends queued details before an import, without waiting for the pause', async () => {
     const { sync, details } = await start(emptyState())
-    details.setNotes('exercise', 'sq', 'Before the import')
+    details.setNotes('exercise', 'sq', WEEK, 'Before the import')
     const outcome = await sync.importFile({
       trackers: [],
       sections: {
@@ -385,15 +385,15 @@ describe('sync of item details', () => {
       details: Record<string, unknown>
     }
     expect(imported.details.exercise).toEqual({ pl: { notes: 'From the file' } })
-    expect(details.notesOf('exercise', 'sq')).toBe('Before the import')
-    expect(details.notesOf('exercise', 'pl')).toBe('From the file')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Before the import')
+    expect(details.notesOf('exercise', 'pl', WEEK)).toBe('From the file')
   })
 
   it('forgets the details on sign-out with the rest of the user’s data', async () => {
     api.accounts.get(USER)!.details.exercise.sq = { doc: { notes: 'Private' }, rev: 1 }
     const { details, planner } = await start()
     planner.clear()
-    expect(details.notesOf('exercise', 'sq')).toBe('')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('')
   })
 })
 
@@ -447,9 +447,9 @@ describe('moving a -v3 cache and outbox', () => {
     const sync = useSyncStore()
     sync.start(USER, lost)
     const details = useDetailsStore()
-    expect(details.notesOf('exercise', 'sq')).toBe('Latest note')
-    expect(details.notesOf('exercise', 'pu')).toBe('Push')
-    expect(details.notesOf('diet', 'veg')).toBe('Not juice')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Latest note')
+    expect(details.notesOf('exercise', 'pu', WEEK)).toBe('Push')
+    expect(details.notesOf('diet', 'veg', WEEK)).toBe('Not juice')
     expect(cached().sections.exercise.plans[WEEK]).toEqual([
       SQUATS,
       { id: 'pu', name: 'Push-ups', reps: 10, target: 4 },
@@ -530,7 +530,7 @@ describe('moving a -v3 cache and outbox', () => {
       doc: { notes: 'Edited offline' },
       rev: 2,
     })
-    expect(details.notesOf('exercise', 'sq')).toBe('Edited offline')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Edited offline')
     expect(sync.notice).toBeNull()
     expect(sync.pending).toBe(0)
   })
@@ -540,7 +540,7 @@ describe('moving a -v3 cache and outbox', () => {
     editedOffline()
     const { details } = await start()
     expect(api.accounts.get(USER)!.details.exercise.kh).toEqual({ doc: {}, rev: 2 })
-    expect(details.notesOf('exercise', 'kh')).toBe('')
+    expect(details.notesOf('exercise', 'kh', WEEK)).toBe('')
   })
 
   it('keeps the lifted note when it is edited again before it is sent', async () => {
@@ -548,7 +548,7 @@ describe('moving a -v3 cache and outbox', () => {
     editedOffline()
     api.offline = true
     const { sync, details } = await start()
-    details.setNotes('exercise', 'sq', 'Edited again')
+    details.setNotes('exercise', 'sq', WEEK, 'Edited again')
     await settle()
     expect(outbox()).toMatchObject([
       { kind: 'plan' },
@@ -591,7 +591,7 @@ describe('moving a -v3 cache and outbox', () => {
     api.accounts.get(USER)!.details.exercise.sq = { doc: { notes: 'Changed since' }, rev: 2 }
     editedOffline()
     const { sync, details } = await start()
-    expect(details.notesOf('exercise', 'sq')).toBe('Changed since')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Changed since')
     expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
   })
 
@@ -599,9 +599,9 @@ describe('moving a -v3 cache and outbox', () => {
     migrated({ sq: 'Old note' })
     api.stall('GET', '/state')
     const { sync, details } = await start(emptyState())
-    details.setNotes('exercise', 'sq', 'Mine')
+    details.setNotes('exercise', 'sq', WEEK, 'Mine')
     await settle()
-    expect(details.notesOf('exercise', 'sq')).toBe('Old note')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Old note')
     expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
   })
 
@@ -614,7 +614,7 @@ describe('moving a -v3 cache and outbox', () => {
     localStorage.setItem(V3_OUTBOX + USER, '[]')
     sync.onStorage(V3_OUTBOX + USER)
     await settle()
-    expect(details.notesOf('exercise', 'sq')).toBe('Knees out')
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Knees out')
     expect(cached().sections.exercise.details).toEqual({ sq: { notes: 'Knees out' } })
     expect(api.paths('PUT')).toEqual([])
   })
