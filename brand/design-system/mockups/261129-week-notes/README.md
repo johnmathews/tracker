@@ -5,7 +5,7 @@ edit reaches, now that they belong to weeks (an edit on this week reaches the we
 edit on an earlier week changes only that week). The plan, Recent weeks, Remove and every colour
 stay as they are.
 
-**Status:** decided: B (decision ID assigned in W9).
+**Status:** decided: B (K194).
 
 **Link:** https://claude.ai/artifact/3pxStW7GC25fgbC12887yr
 
@@ -33,7 +33,7 @@ B, one line under the name. John, 2026-11-29: "B. One line under the name". The 
 carries on into the weeks after it." On an earlier week: "Notes and details for the week of 19
 October. An edit changes only that week." For an item not in the week opened, the line replaces
 the plan's own line: "Kettlebell swings isn't in this week's plan. Its plan, notes and details are
-from the week of 12 October.", and the plan, notes and details are read-only.
+from the week of 12 October.", and the plan, notes and details are read-only. Recorded as K194.
 
 ## Rounds
 

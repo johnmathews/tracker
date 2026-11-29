@@ -600,7 +600,7 @@ def normalise_exercise(v: object) -> Item | None:
     if weight is not None:
         out["weight"] = weight
     out["target"] = clamp(to_int(v.get("target"), NEW_EXERCISE_TARGET), MIN_TARGET, MAX_TARGET)
-    # An item keeps no `notes` (D3): they are the item's details, one copy for every week.
+    # An item keeps no `notes` (D3): they are the item's details, kept by week (K194).
     return out
 
 

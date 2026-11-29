@@ -249,7 +249,7 @@ cardio (with a time, a distance and a goal) and the foods (with goals). Ticks li
   of their own by section, item id and week (the details store, §3). A week reads its details by
   the same rule as its plan, so an edit on one week reaches the later weeks that have no row of
   their own, whatever their plans. Before 2026-11-01 each week's copy of an item carried its own
-  note, so an edit on one week missed the weeks with their own plan. From then until 2026-11-29
+  note, so an edit on one week missed the weeks with their own plan. From then until K194
   the details were one copy for every week, so an edit in November changed October too.
 
 ## 3. Stores
