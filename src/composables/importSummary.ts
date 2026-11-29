@@ -51,13 +51,13 @@ export function useImportSummary() {
     for (const [id, incoming] of Object.entries(data.sections)) {
       const kind = kinds.get(id) ?? (isSection(id) ? SECTIONS[id].id : null)
       if (kind === null || (trackers.has(id) && trackers.kindOf(id) !== kind)) continue
-      // An item with rows in any week, a cleared one too, keeps them all: it counts by item, so
-      // what the week on screen shows of each is enough.
+      // Details count by item, as the merge keeps them: an item with rows in any week, a cleared
+      // one too, keeps them all (F6), so every row the store holds counts.
       const added = mergeSummary(
         {
           plans: trackers.plansOf(id),
           log: trackers.logOf(id),
-          details: details.atWeek(id, planner.weekKey),
+          details: Object.hasOwn(details.docs, id) ? details.docs[id]! : {},
         },
         incoming,
       )
@@ -104,9 +104,10 @@ export function useImportSummary() {
       limits,
       conversations,
     } = additions(data)
-    // An item gains notes and fields only when it has none in any week, so they count by item. The settings as Edit plan
-    // names them: Exercises a day and Foods a day (K56). The file's accent comes too, but nothing
-    // shows it any more, so the summary leaves it out.
+    // An item gains notes and fields only when it has no rows and the file brings a document for
+    // it, so they count by item, not by week. The settings as Edit plan names them: Exercises a
+    // day and Foods a day (K56). The file's accent comes too, but nothing shows it any more, so the
+    // summary leaves it out.
     const extras: string[] = []
     if (added) extras.push(countOf(added, 'tracker'))
     if (items) extras.push(`the notes and details of ${countOf(items, 'item')}`)

@@ -12,14 +12,16 @@ import {
   parseExport,
   type ExportData,
 } from '@/lib/transfer'
-import type { Conversation, DetailsByItem, Exercise, Log } from '@/lib/storage'
+import type { Conversation, DetailsByItem, DetailsMap, Exercise, Log } from '@/lib/storage'
 import type { ItemSections } from '@/lib/itemSections'
 import type { Plans } from '@/lib/plans'
 import type { TrackerInfo } from '@/lib/trackers'
+import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { fixtureCases, readFixture } from './fixtures'
 
-type Tracked = { plans: Plans<Exercise>; log: Log; details: DetailsByItem }
-type ParseCase = { input?: unknown; inputText?: string; expected: unknown }
+type Tracked = { plans: Plans<Exercise>; log: Log; details: DetailsMap }
+/** A case with a `week` reads it as the importing side's current week (D3). */
+type ParseCase = { input?: unknown; inputText?: string; week?: string; expected: unknown }
 type MergeCase = {
   existing: Tracked
   incoming: Tracked
@@ -40,17 +42,22 @@ describe('parseExport fixtures', () => {
     expect(fixtureCases('parse').length).toBeGreaterThanOrEqual(8)
     const conversations = fixtureCases('parse').filter(([n]) => n.startsWith('conversations'))
     expect(conversations.length).toBeGreaterThanOrEqual(4)
+    const names = fixtureCases('parse').map(([n]) => n)
+    expect(names).toContain('v6-first-week.json')
+    expect(names).toContain('v7-details.json')
   })
 
   it.each(fixtureCases<ParseCase>('parse'))('%s', (_, c) => {
     const text = c.inputText ?? JSON.stringify(c.input)
-    expect(parseExport(text)).toEqual(c.expected)
+    expect(parseExport(text, c.week)).toEqual(c.expected)
   })
 })
 
 describe('mergeTracked fixtures', () => {
   it('finds the fixture files', () => {
     expect(fixtureCases('merge').length).toBeGreaterThanOrEqual(5)
+    // F6: a cleared row is the account's own.
+    expect(fixtureCases('merge').map(([n]) => n)).toContain('cleared-details-are-the-accounts.json')
   })
 
   it.each(fixtureCases<MergeCase>('merge'))('%s', (_, c) => {
@@ -100,37 +107,39 @@ describe('mergeConversations', () => {
 })
 
 describe('mergeTracked', () => {
+  const WEEK = '2026-10-19'
+
   it('copies what it adds, so later edits do not reach the imported data', () => {
     const incoming: Tracked = {
-      plans: { '2026-10-19': [{ id: 'pu', name: 'Push-ups', reps: 10, target: 4 }] },
-      log: { '2026-10-19': { pu: ['great', null, null, null, null, null, null] } },
-      details: { pu: { notes: 'Slow.', fields: { equipment: 'Mat' } } },
+      plans: { [WEEK]: [{ id: 'pu', name: 'Push-ups', reps: 10, target: 4 }] },
+      log: { [WEEK]: { pu: ['great', null, null, null, null, null, null] } },
+      details: { pu: { [WEEK]: { notes: 'Slow.', fields: { equipment: 'Mat' } } } },
     }
     const merged = mergeTracked({ plans: {}, log: {}, details: {} }, incoming)
-    merged.plans['2026-10-19']![0]!.reps = 99
-    merged.log['2026-10-19']!.pu![1] = 'missed'
-    merged.details.pu!.fields!.equipment = 'Bar'
-    expect(incoming.plans['2026-10-19']![0]!.reps).toBe(10)
-    expect(incoming.log['2026-10-19']!.pu![1]).toBeNull()
-    expect(incoming.details.pu!.fields!.equipment).toBe('Mat')
+    merged.plans[WEEK]![0]!.reps = 99
+    merged.log[WEEK]!.pu![1] = 'missed'
+    merged.details.pu![WEEK]!.fields!.equipment = 'Bar'
+    expect(incoming.plans[WEEK]![0]!.reps).toBe(10)
+    expect(incoming.log[WEEK]!.pu![1]).toBeNull()
+    expect(incoming.details.pu![WEEK]!.fields!.equipment).toBe('Mat')
   })
 
   it('leaves the existing data untouched', () => {
     const existing: Tracked = {
       plans: {},
-      log: { '2026-10-19': { pu: [null, null, null, null, null, null, null] } },
-      details: { sq: { notes: 'Mine.' } },
+      log: { [WEEK]: { pu: [null, null, null, null, null, null, null] } },
+      details: { sq: { [WEEK]: { notes: 'Mine.' } } },
     }
     const merged = mergeTracked(existing, {
       plans: {},
       log: {
-        '2026-10-19': { pu: ['great', 'great', 'great', 'great', 'great', 'great', 'great'] },
+        [WEEK]: { pu: ['great', 'great', 'great', 'great', 'great', 'great', 'great'] },
       },
-      details: { pu: { notes: 'Theirs.' } },
+      details: { pu: { [WEEK]: { notes: 'Theirs.' } } },
     })
-    merged.details.sq!.notes = 'Changed.'
-    expect(existing.log['2026-10-19']!.pu).toEqual([null, null, null, null, null, null, null])
-    expect(existing.details).toEqual({ sq: { notes: 'Mine.' } })
+    merged.details.sq![WEEK]!.notes = 'Changed.'
+    expect(existing.log[WEEK]!.pu).toEqual([null, null, null, null, null, null, null])
+    expect(existing.details).toEqual({ sq: { [WEEK]: { notes: 'Mine.' } } })
   })
 })
 
@@ -174,7 +183,8 @@ describe('buildExport', () => {
     const exercise: Tracked = {
       plans: { '2026-10-19': [{ id: 'pu', name: 'Push-ups', reps: 10, target: 4 }] },
       log: {},
-      details: { pu: { notes: 'Slow.' } },
+      // Every row, a cleared week's {} too.
+      details: { pu: { '2026-10-19': { notes: 'Slow.' }, '2026-11-02': {} } },
     }
     const file = buildExport({
       trackers: [STRENGTH, CARDIO, FOOD],
@@ -184,7 +194,7 @@ describe('buildExport', () => {
     })
     expect(file).toEqual({
       format: EXPORT_FORMAT,
-      version: 6,
+      version: 7,
       exportedAt: '2026-10-24T09:30:00.000Z',
       trackers: [STRENGTH, CARDIO, FOOD],
       sections: {
@@ -201,7 +211,7 @@ describe('buildExport', () => {
     const swim: Tracked = {
       plans: {},
       log: { '2026-10-12': { sw: ['great', null, null, null, null, null, null] } },
-      details: { sw: { fields: { route: 'Lake' } } },
+      details: { sw: { '2026-10-12': { fields: { route: 'Lake' } } } },
     }
     const file = buildExport({
       trackers: [SWIM, FOOD, { ...CARDIO, position: 3, id: 'cardio' }, STRENGTH],
@@ -253,7 +263,14 @@ describe('buildExport', () => {
         exercise: {
           plans: { '2026-10-19': [{ id: 'sq', name: 'Squats', sets: 3, reps: 15, target: 4 }] },
           log: { '2026-10-19': { sq: ['great', null, null, null, null, null, 'partial'] } },
-          details: { sq: { notes: 'Knees out.', fields: { equipment: 'Kettlebell' } } },
+          // October's and November's notes differ, and a later week is cleared.
+          details: {
+            sq: {
+              '2026-10-19': { notes: 'Knees out.', fields: { equipment: 'Kettlebell' } },
+              '2026-11-02': { notes: 'Pause at the bottom.' },
+              '2026-11-16': {},
+            },
+          },
         },
         cardio: {
           plans: {
@@ -262,7 +279,7 @@ describe('buildExport', () => {
             ],
           },
           log: { '2026-10-19': { cy: [null, 'missed-hatch', null, null, null, null, null] } },
-          details: { cy: { fields: { route: 'Along the river' } } },
+          details: { cy: { '2026-10-19': { fields: { route: 'Along the river' } } } },
         },
         diet: {
           plans: { '2026-10-19': [{ id: 'veg', name: 'Vegetables', target: 7 }] },
@@ -287,8 +304,8 @@ describe('buildExport', () => {
     expect(parseExport(JSON.stringify(buildExport(data)))).toEqual({ ok: true, data })
   })
 
-  it('reads the sample file the API exports (fixtures/transfer/sample/export-v6.json)', () => {
-    const sample = readFixture('sample/export-v6.json') as Record<string, unknown>
+  it('reads the sample file the API exports (fixtures/transfer/sample/export-v7.json)', () => {
+    const sample = readFixture('sample/export-v7.json') as Record<string, unknown>
     const parsed = parseExport(JSON.stringify(sample))
     expect(parsed.ok).toBe(true)
     const data = (parsed as { data: ExportData }).data
@@ -301,10 +318,32 @@ describe('buildExport', () => {
     const { conversations: _, ...rest } = sample
     expect(file).toEqual(rest)
   })
+
+  it('reads a version 6 file with each document at its tracker’s first week (D3)', () => {
+    const sample = readFixture('sample/export-v6.json') as {
+      sections: Record<string, { plans: Plans<unknown>; log: Log }>
+      details: Record<string, DetailsByItem>
+    }
+    const parsed = parseExport(JSON.stringify(sample), '2026-11-30')
+    expect(parsed.ok).toBe(true)
+    const { sections } = (parsed as { data: ExportData }).data
+    const firsts: Record<string, string> = {
+      exercise: '2026-09-21',
+      cardio: '2026-10-12',
+      diet: '2026-09-21',
+      xmgx1k2a9: '2026-10-12',
+      xmgx1k3b7: '2026-10-05',
+    }
+    for (const [id, week] of Object.entries(firsts)) {
+      const { plans, log } = sample.sections[id]!
+      expect(firstWeek(plans, log)).toBe(week)
+      expect(sections[id]!.details).toEqual(detailsAtWeek(sample.details[id]!, week))
+    }
+  })
 })
 
 describe('a file’s programmes and runs (programmes spec §11.2)', () => {
-  const file = { format: EXPORT_FORMAT, version: 6, trackers: [], sections: {}, details: {} }
+  const file = { format: EXPORT_FORMAT, version: 7, trackers: [], sections: {}, details: {} }
 
   it('passes the library and the runs through as the file has them, for the server to check', () => {
     const programmes = [{ id: 'p1', doc: { name: 'Beginner 5×5' }, rev: 2 }, 'not one']

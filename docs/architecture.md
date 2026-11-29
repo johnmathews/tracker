@@ -376,7 +376,7 @@ The store offers:
 - `get(section, id, week)` (a frozen `{}` when that week shows none), `notesOf(section, id, week)`,
   `fieldOf(section, id, week, key)` and `rowsOf(section, id)` (the item's rows by week);
 - `atWeek(section, week)`: each item with rows, and the document that week shows (`{}` for a
-  cleared one). The import summary counts against it;
+  cleared one);
 - `canSetNotes(section, id, week, text)`, which the new item page asks before it adds anything
   (`id` null for an item not added yet);
 - `setNotes(section, id, week, text)` and `setField(section, id, week, key, text)`, which store the
@@ -389,8 +389,8 @@ The store offers:
   `null` removes the row, `{}` keeps it cleared) and `clear`.
 
 Every reader passes the week on screen (`planner.weekKey`): the item page's Notes, Details and
-print, the week row's note (`TrackerSection`'s `noteFor`), the new item page and the import
-summary.
+print, the week row's note (`TrackerSection`'s `noteFor`) and the new item page. The import
+summary reads every row (`docs`), since an import keeps an item with any.
 
 A page that saves as you type keeps its own draft of the text and calls a setter on each change,
 so a trailing space stays in the field while the stored copy is trimmed.
@@ -599,7 +599,7 @@ load as `system`, and before the mark set existed as `squiggles`.
 ```json
 {
   "format": "tracker-export",
-  "version": 6,
+  "version": 7,
   "exportedAt": "2026-10-24T09:30:00.000Z",
   "trackers": [
     {
@@ -613,15 +613,18 @@ load as `system`, and before the mark set existed as `squiggles`.
     }
   ],
   "sections": { "exercise": { "plans": {}, "log": {} } },
-  "details": { "exercise": {} },
+  "details": {
+    "exercise": { "pu": { "2026-10-05": { "notes": "Slow." }, "2026-11-02": {} } }
+  },
   "settings": { "accent": "#30d158", "dailyPick": 3, "foodPick": 2, "goals": "" },
   "conversations": [{ "id": "Kq3x…", "title": "…", "createdAt": 0, "updatedAt": 0, "turns": [] }]
 }
 ```
 
 `trackers` lists every tracker, ended ones too, in the week's order and without revisions;
-`sections` and `details` hold each one's data by id. `details` maps each item id to its
-`{ notes?, fields? }`, without revisions. `dailyPick` and `foodPick` are the `exercise` and `diet`
+`sections` and `details` hold each one's data by id. `details` maps each item id to its rows by
+week Monday, each row `{ notes?, fields? }`, without revisions. The file holds every row the
+device has. A row of `{}` is a week cleared on purpose, as in the store (§3). `dailyPick` and `foodPick` are the `exercise` and `diet`
 trackers' targets, kept for a reader from before trackers. `settings` also
 carries `itemSections` when a type's item page is arranged (K66); a file's arrangement is
 normalised like the cache's, and applies with the other settings only to an account that has none.
@@ -631,13 +634,21 @@ list; an account with none writes no `conversations` key, and offline the file d
 them and says so. The theme is not
 exported, because it belongs to the device rather than the person. Import… reads a file through
 `parseExport` (`src/lib/transfer.ts`), which rejects anything that is not JSON, has another
-`format`, or has a `version` other than 1 to 6 (a version 1 file's `true` days read as `"great"`,
+`format`, or has a `version` other than 1 to 7 (a version 1 file's `true` days read as `"great"`,
 K12; version 4 added notes on plan items, K43; version 5 moved them into `details`; version 6
-carries the trackers, K123). Every version reads as `{ trackers, sections, settings,
-conversations? }`: a file of version 5 or older has no trackers of its own, and its fixed keys
-(`exercise`, `cardio`, `diet`) become the first three trackers' sections. A version 6 file's data
-is read for the first three ids and each of its trackers, by that tracker's kind; data under any
-other id drops (`parseExport`, the API's `parse_export`; the parse fixtures hold the two to it). My goals
+carries the trackers, K123; version 7 keeps the details by week). Every version reads as
+`{ trackers, sections, settings, conversations? }`, each section's details by item and week. A
+file of version 5 or older has no trackers of its own, and its fixed keys (`exercise`, `cardio`,
+`diet`) become the first three trackers' sections. A file of version 6 or 7 is read for the first
+three ids and each of its trackers, by that tracker's kind; data under any other id drops
+(`parseExport`, the API's `parse_export`; the parse fixtures hold the two to it).
+
+A file of version 6 or older holds one document per item. `parseExport` puts each one at its
+tracker's first week (D3), so every week shows it, as the `-v6` cache move does. The first week
+is the Monday of the tracker's earliest plan or log week in the file (`firstWeek` in
+`src/lib/weekDetails.ts`, the API's `first_week`). A key that isn't a real date doesn't count. A
+tracker with neither puts it at the current week, which `parseExport` takes as its second
+argument (this week's Monday by the clock without one). My goals
 came without a new version, as `foodPick` did: an older reader drops the key, and a file without
 it reads as no goals. Your limits (`limits`) came the same way. The `cardio` section came the same way (K90): a file without it reads as no
 cardio. A cardio item keeps `duration` in whole seconds (capped at 86,400) and `distance` in km to 2
@@ -661,7 +672,9 @@ applies the same rules):
 - A week that already has a plan keeps it; a week with no plan takes the file's.
 - Per week, item and day, a marked day keeps its mark and an empty one takes the file's, so an
   import can add marks but never clears or changes one.
-- An item with details keeps them whole, and an item without takes the file's.
+- An item with any rows keeps them all, and an item with none takes all of the file's rows. A
+  cleared row (`{}`) is the account's own, so an item whose rows are all cleared keeps them and
+  takes nothing (F6).
 - The file's accent and daily pick apply only when the account has no settings of their own yet.
 - The file's My goals fill the account's when those are empty, and never replace goals already
   saved (K72). Its limits do the same with the account's limits (K107).
@@ -676,7 +689,9 @@ server merges against everything this device has; if they cannot be sent, nothin
 the import cannot be done, the Settings page says why (offline, a server failure, an ended session,
 a full account) and
 keeps the file ready to try again. The confirm step names how many weeks and marked days the file
-adds, and how many items gain notes or details ("…plus the notes and details of two items"), before
+adds, and how many items gain notes or details ("…plus the notes and details of two items"). It
+counts items, not rows: an item gains them when it has no rows and the file has a document for it.
+The count comes before
 anything is written (`mergeSummary`, through `useImportSummary`, which the first-login prompt
 shares), and names the rest: the exercises and foods a day, your goals and your limits (each
 filling empty ones counts as a change on its own), and how many conversations from Ask the account
@@ -1333,9 +1348,10 @@ code; the app reads them only when `detailsByWeek` is missing. That is an API fr
 had weeks, mid-deploy. Each document then goes at its tracker's first week, as the `-v6` move puts
 it (§4).
 
-**Export and import** still write and send version 6, one document per item (§4). `exportFile`
-takes the document the current week shows of each item, and leaves out an item that shows none.
-`importFile` sends a file's documents as the file has them, and the server places each one.
+**Export and import** write and send version 7, rows by week (§4). `exportFile` writes every row
+the details store holds, cleared ones too. `importFile` sends the parsed file's rows by week. A
+file of version 6 or older was given its weeks when it was read, so the server stores the rows as
+they come.
 
 **The cache** holds the last state the stores showed, with each plan's revision and each row of
 an item's details' revision, so a reload or a cold start offline shows data at once. It is written on every change and every read. Another tab's

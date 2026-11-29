@@ -111,6 +111,16 @@ describe('firstWeek (D3)', () => {
     expect(firstWeek({ '2026-10-12': [] }, { '2026-09-28': {} })).toBe('2026-09-28')
     expect(firstWeek({}, {})).toBeNull()
   })
+
+  it('is a Monday that is a real date, as the API’s first_week (a row needs one)', () => {
+    // A file's week keys are checked for shape alone: a Wednesday counts as its week's Monday.
+    expect(firstWeek({ '2026-10-14': [] }, {})).toBe('2026-10-12')
+    // A key that isn't a real date doesn't count.
+    expect(firstWeek({ '2026-02-30': [], '2026-10-12': [] }, {})).toBe('2026-10-12')
+    expect(firstWeek({ '2026-02-30': [] }, {})).toBeNull()
+    // A year before 100 reads as written, as Python reads it, not as 19xx.
+    expect(firstWeek({ '0050-01-06': [] }, {})).toBe('0050-01-03')
+  })
 })
 
 describe('detailsAtWeek', () => {

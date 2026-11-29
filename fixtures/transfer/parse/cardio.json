@@ -56,7 +56,11 @@
             }
           },
           "details": {
-            "ru": { "fields": { "route": "Round the park", "link": "https://example.com" } }
+            "ru": {
+              "2026-10-19": {
+                "fields": { "route": "Round the park", "link": "https://example.com" }
+              }
+            }
           }
         },
         "diet": { "plans": {}, "log": {}, "details": {} }

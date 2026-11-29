@@ -123,7 +123,9 @@
           "log": {
             "2026-10-19": { "pu": ["great", null, "partial-solid", null, null, null, null] }
           },
-          "details": { "pu": { "notes": "Slow.", "fields": { "equipment": "Mat" } } }
+          "details": {
+            "pu": { "2026-10-19": { "notes": "Slow.", "fields": { "equipment": "Mat" } } }
+          }
         },
         "cardio": { "plans": {}, "log": {}, "details": {} },
         "diet": {
@@ -134,7 +136,7 @@
         "xsupp": {
           "plans": { "2026-10-19": [{ "id": "d3", "name": "Vitamin D", "target": 7 }] },
           "log": { "2026-10-19": { "d3": ["great", "great", null, null, null, null, null] } },
-          "details": { "d3": { "fields": { "serving": "One tablet" } } }
+          "details": { "d3": { "2026-10-19": { "fields": { "serving": "One tablet" } } } }
         },
         "xmob": {
           "plans": {

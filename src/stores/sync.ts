@@ -2,14 +2,14 @@ import { ref, watch, type WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
 import { request, type ApiError } from '@/lib/api'
 import {
-  detailsFit,
   isDetailsId,
-  isEmptyDetails,
   isItemId,
   isMark,
+  isMonday,
   isRecord,
   liftNotes,
   normaliseDetails,
+  normaliseDetailsByWeek,
   normaliseDetailsMap,
   normaliseLog,
   normalisePlans,
@@ -18,8 +18,6 @@ import {
   readKey,
   removeKey,
   writeKey,
-  type DetailRows,
-  type DetailsByItem,
   type DetailsMap,
   type KnownSettings,
   type Log,
@@ -268,14 +266,6 @@ function opKey(op: Op): string {
 
 const WEEK_KEY = /^\d{4}-\d{2}-\d{2}$/
 
-/** A real Monday as `YYYY-MM-DD`: the week of a details row, as the API's `monday_key` checks it. */
-function isMonday(v: unknown): v is string {
-  if (typeof v !== 'string' || !WEEK_KEY.test(v)) return false
-  const [y, m, d] = v.split('-').map(Number)
-  const day = new Date(y!, m! - 1, d!, 12)
-  return dateKey(day) === v && day.getDay() === 1
-}
-
 /** A tick queued before marks had kinds: `done: true` is a great day, `done: false` an empty one. */
 function upgradeQueued(v: unknown): unknown {
   if (!isRecord(v) || v.kind !== 'tick' || 'mark' in v || typeof v.done !== 'boolean') return v
@@ -371,34 +361,6 @@ function storedTrackers(v: unknown[]): Tracker[] {
   return out
 }
 
-/**
- * An item's rows from the cache or the API: a usable document per Monday. A cleared week's `{}`
- * stays, since it is that week's own row (D2). Null when none is left.
- */
-function detailRows(v: unknown): DetailRows | null {
-  if (!isRecord(v)) return null
-  const out: DetailRows = {}
-  for (const [week, raw] of Object.entries(v)) {
-    const doc = normaliseDetails(raw)
-    if (isMonday(week) && doc && detailsFit(doc)) out[week] = doc
-  }
-  return Object.keys(out).length ? out : null
-}
-
-/**
- * A tracker's details by item and week, from the cache or the API's `detailsByWeek`: the rows of
- * each usable item id, an item with none left out. As the API's `normalise_details_by_week`.
- */
-function detailsByWeek(v: unknown): DetailsMap {
-  const out: DetailsMap = {}
-  if (!isRecord(v)) return out
-  for (const [id, raw] of Object.entries(v)) {
-    const rows = detailRows(raw)
-    if (isItemId(id) && rows) out[id] = rows
-  }
-  return out
-}
-
 /** A tracker's details' revisions by item and week: those that are revisions, of Monday weeks. */
 function detailRevsOf(v: unknown): DetailRevs {
   const out: DetailRevs = {}
@@ -433,7 +395,7 @@ function sectionState(
   const log = normaliseLog(own(v, 'log'))
   const revs = revsOf(own(v, 'revs'))
   if (!undated) {
-    const details = detailsByWeek(own(v, 'details'))
+    const details = normaliseDetailsByWeek(own(v, 'details'))
     return { plans, log, details, revs, detailRevs: detailRevsOf(own(v, 'detailRevs')) }
   }
   const docs = undated.itemNotes
@@ -1277,8 +1239,9 @@ export const useSyncStore = defineStore('sync', () => {
    * Merge `data` into the account on the server (`POST /api/import`), then show the result. Local
    * writes go first, so the server merges against everything this device has; the server's merge
    * never deletes (docs/architecture.md §4). One request, however much the data holds: a file of
-   * any version goes as version 6, its data under the trackers' ids, and its details one document
-   * per item, which the server places.
+   * any version goes as version 7, its data under the trackers' ids and its details by item and
+   * week. `parseExport` gave an older file's documents their weeks, so the server stores the rows
+   * as they come.
    */
   async function importFile(data: ExportData): Promise<ImportOutcome> {
     if (!user.value) return { ok: false, code: 'auth' }
@@ -1293,10 +1256,10 @@ export const useSyncStore = defineStore('sync', () => {
       return { ok: false, code: status.value === 'offline' ? 'offline' : 'server' }
     }
     const sections: Record<string, { plans: Plans<Item>; log: Log }> = {}
-    const docs: Record<string, DetailsByItem> = {}
+    const rows: Record<string, DetailsMap> = {}
     for (const [id, section] of Object.entries(data.sections)) {
       sections[id] = { plans: section.plans, log: section.log }
-      docs[id] = section.details
+      rows[id] = section.details
     }
     const file = {
       format: EXPORT_FORMAT,
@@ -1304,7 +1267,7 @@ export const useSyncStore = defineStore('sync', () => {
       exportedAt: new Date().toISOString(),
       trackers: data.trackers,
       sections,
-      details: docs,
+      details: rows,
       ...(data.settings ? { settings: data.settings } : {}),
       // Ask's history: the server adds the ones it has no id for, and never changes the rest.
       ...(data.conversations ? { conversations: data.conversations } : {}),
@@ -1565,22 +1528,14 @@ export const useSyncStore = defineStore('sync', () => {
    */
   function exportFile(now = new Date()): ExportFile {
     const { sections, settings } = local()
-    // Version 6 holds one document per item: the one the current week shows, an item that shows
-    // none left out.
-    const flat: Record<string, SectionData> = {}
-    for (const [id, section] of Object.entries(sections)) {
-      const shown = details.atWeek(id, planner.currentWeekKey)
-      flat[id] = {
-        plans: section.plans as Plans<Item>,
-        log: section.log,
-        details: Object.fromEntries(
-          Object.entries(shown).filter(([, doc]) => !isEmptyDetails(doc)),
-        ),
-      }
+    // Version 7 holds every row the details store has, by week, cleared ones too.
+    const data: Record<string, SectionData> = {}
+    for (const [id, { plans, log, details: rows }] of Object.entries(sections)) {
+      data[id] = { plans: plans as Plans<Item>, log, details: rows }
     }
     return buildExport({
       trackers: trackers.list,
-      sections: flat,
+      sections: data,
       settings: { ...settings, ...picks() },
       now,
     })

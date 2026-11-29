@@ -25,7 +25,7 @@ from tracker_api.data import (
     set_tick,
 )
 from tracker_api.types import TypeId
-from tracker_api.validate import MAX_NOTES, ExportData, Section, Tracked, Tracker
+from tracker_api.validate import MAX_NOTES, ExportData, Section, SectionData, Tracker, first_week
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "insights"
 CASES: list[tuple[str, Any]] = [
@@ -44,13 +44,18 @@ def add_user(conn: sqlite3.Connection, username: str = "ann") -> int:
     return cur.lastrowid
 
 
-def tracked(section: Mapping[str, Any] | None) -> Tracked:
-    """A section as an import reads it: `plans`, `log` and `details`, each empty when left out."""
+def tracked(section: Mapping[str, Any] | None) -> SectionData:
+    """A section as an import reads it: `plans`, `log` and `details`, each empty when left out.
+    `details` is one document per item, as a version 6 file holds them; each goes at the
+    section's first week, or at TODAY's with neither, as `parse_export` puts them (D3)."""
     given = section or {}
+    plans, log = given.get("plans", {}), given.get("log", {})
+    week = first_week(plans, log) or "2026-10-26"
+    docs: dict[str, Any] = given.get("details", {})
     return {
-        "plans": given.get("plans", {}),
-        "log": given.get("log", {}),
-        "details": given.get("details", {}),
+        "plans": plans,
+        "log": log,
+        "details": {item_id: {week: doc} for item_id, doc in docs.items()},
     }
 
 

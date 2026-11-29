@@ -1,0 +1,27 @@
+{
+  "description": "F6: a cleared row ({}) is the account's own. An item whose rows are all cleared keeps them and takes nothing from the file, so notes someone cleared on purpose don't come back. A file whose item has only cleared rows brings no notes or details, so the summary doesn't count it.",
+  "existing": {
+    "plans": {},
+    "log": {},
+    "details": {
+      "pu": { "2026-10-05": {}, "2026-11-02": {} }
+    }
+  },
+  "incoming": {
+    "plans": {},
+    "log": {},
+    "details": {
+      "pu": { "2026-10-05": { "notes": "Theirs." } },
+      "sq": { "2026-10-12": {} }
+    }
+  },
+  "expected": {
+    "plans": {},
+    "log": {},
+    "details": {
+      "pu": { "2026-10-05": {}, "2026-11-02": {} },
+      "sq": { "2026-10-12": {} }
+    }
+  },
+  "summary": { "weeks": 0, "ticks": 0, "details": 0 }
+}

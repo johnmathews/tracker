@@ -1561,9 +1561,9 @@ describe('importFile', () => {
     expect(trackers.isDone('exercise', 'pu', 3) && trackers.isDone('exercise', 'sq', 0)).toBe(true)
     expect(trackers.itemsOf('cardio')).toEqual(data.sections.cardio!.plans[WEEK])
     expect(planner.accent).toBe('#0a84ff')
-    // The file went as version 6, its data under the trackers' ids (K123).
+    // The file went as version 7, its data under the trackers' ids (K123).
     const sent = api.calls.find((c) => c.path === '/import')!.body as Record<string, unknown>
-    expect(sent).toMatchObject({ version: 6, trackers: [], details: { exercise: {} } })
+    expect(sent).toMatchObject({ version: 7, trackers: [], details: { exercise: {} } })
     expect(Object.keys(sent.sections as object)).toEqual(['exercise', 'cardio', 'diet'])
     // The file's daily picks reach the first trackers, as the settings they are kept in step with.
     expect([trackers.dailyTarget('exercise'), trackers.dailyTarget('diet')]).toEqual([5, 4])
@@ -1589,7 +1589,7 @@ describe('importFile', () => {
         xswim: {
           plans: { '2026-10-12': [lengths] },
           log: { [WEEK]: { le: ['great', null, null, null, null, null, null] } },
-          details: { le: { fields: { route: 'The lido' } } },
+          details: { le: { '2026-10-12': { fields: { route: 'The lido' } } } },
         },
       },
     }

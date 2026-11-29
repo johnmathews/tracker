@@ -420,6 +420,59 @@ export function normaliseDetailsMap(v: unknown): DetailsByItem {
 }
 
 /**
+ * A week key's date, at noon local time so a clock change moves no day, or null when the key isn't
+ * `YYYY-MM-DD` or isn't a real date (`2026-02-30`). A year before 100 is read as written, as
+ * Python's `date.fromisoformat` reads it, not as 19xx.
+ */
+export function realDate(key: string): Date | null {
+  if (!WEEK_KEY.test(key)) return null
+  const [y, m, d] = key.split('-').map(Number)
+  const day = new Date(2000, m! - 1, d!, 12)
+  day.setFullYear(y!, m! - 1, d!)
+  return day.getFullYear() === y && day.getMonth() === m! - 1 && day.getDate() === d ? day : null
+}
+
+/** A date as a week key, `YYYY-MM-DD`, its year in four digits as the API writes it. */
+export function isoKey(d: Date): string {
+  const pad = (n: number, width: number) => String(n).padStart(width, '0')
+  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`
+}
+
+/** A real Monday as `YYYY-MM-DD`: the week of a details row, as the API's `is_monday` checks it. */
+export function isMonday(v: unknown): v is string {
+  return typeof v === 'string' && realDate(v)?.getDay() === 1
+}
+
+/**
+ * An item's rows from a file, the cache or the API: a usable document per Monday. A cleared week's
+ * `{}` stays, since it is that week's own row (D2). Null when none is left.
+ */
+function detailRows(v: unknown): DetailRows | null {
+  if (!isRecord(v)) return null
+  const out: DetailRows = {}
+  for (const [week, raw] of Object.entries(v)) {
+    const doc = normaliseDetails(raw)
+    if (isMonday(week) && doc && detailsFit(doc)) out[week] = doc
+  }
+  return Object.keys(out).length ? out : null
+}
+
+/**
+ * A section's details by item and week, from a version 7 file, the cache or the API's
+ * `detailsByWeek`: the rows of each usable item id, an item with none left out. As the API's
+ * `normalise_details_by_week`.
+ */
+export function normaliseDetailsByWeek(v: unknown): DetailsMap {
+  const out: DetailsMap = {}
+  if (!isRecord(v)) return out
+  for (const [id, raw] of Object.entries(v)) {
+    const rows = detailRows(raw)
+    if (isItemId(id) && rows) out[id] = rows
+  }
+  return out
+}
+
+/**
  * Plan notes as details (D3), from an export of version 4 or older or a `-v3` cache: per item, the
  * note from the latest week whose copy of the item has one, the first such copy in that week. Only
  * items the plan keeps count. As the API's `lift_notes`, and its migration 7.

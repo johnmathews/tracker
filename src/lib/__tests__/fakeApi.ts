@@ -926,18 +926,21 @@ export class FakeApi {
           return [t.id, { plans, log }]
         }),
       ),
-      details: Object.fromEntries(trackers.map((t) => [t.id, this.section(a, t.id).details])),
+      // Version 7: every row by week, cleared ones too.
+      details: Object.fromEntries(trackers.map((t) => [t.id, this.section(a, t.id).detailsByWeek])),
       settings: a.settings,
       conversations: a.conversations,
     }
   }
 
   /**
-   * The API's merge: existing weeks keep their plan and marks, items with details keep them, and
-   * settings apply only if none (goals aside).
+   * The API's merge: existing weeks keep their plan and marks, items with any rows of details keep
+   * them, and settings apply only if none (goals aside).
    */
   private import(a: Account, body: unknown): Response {
-    const parsed = parseExport(JSON.stringify(body))
+    // As the API: a file from before details had weeks puts a tracker's documents at this week
+    // when the tracker has no plans or log (D3).
+    const parsed = parseExport(JSON.stringify(body), dateKey(mondayOf(new Date())))
     if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 })
     // As the API: trackers the account lacks are added after its own, in the file's order.
     let trackers = 0
@@ -955,7 +958,8 @@ export class FakeApi {
       const mine = a.trackers.find((t) => t.id === section)
       const kind = kinds.get(section) ?? mine?.kind
       if (!mine || mine.kind !== kind) continue
-      const added = mergeSummary(this.section(a, section), incoming)
+      const { plans, log, detailsByWeek } = this.section(a, section)
+      const added = mergeSummary({ plans, log, details: detailsByWeek }, incoming)
       weeks += added.weeks
       ticks += added.ticks
       details += added.details
@@ -969,19 +973,14 @@ export class FakeApi {
           days.forEach((mark, i) => setMark(a, section, week, id, i, before[i] ?? mark))
         }
       }
-      // As the API: an item with a document in any week keeps its rows; one with cleared rows
-      // only takes the file's in each of them; a new one lands at the tracker's first week.
-      const first =
-        [
-          ...Object.keys(a.plans[section] ?? {}),
-          ...Object.keys(a.ticks[section] ?? {}),
-        ].sort()[0] ?? dateKey(mondayOf(new Date()))
-      for (const [id, doc] of Object.entries(incoming.details)) {
-        const rows = (mapOf(a.details, section)[id] ??= {})
-        const weeks = Object.values(rows)
-        if (weeks.some((d) => Object.keys(d.doc).length)) continue
-        if (!weeks.length) rows[first] = { doc, rev: 1 }
-        for (const d of weeks) Object.assign(d, { doc, rev: d.rev + 1 })
+      // As the API: an item with any rows keeps them all, a cleared one too (F6); one with none
+      // takes every row of the file's, each at revision 1.
+      const held = mapOf(a.details, section)
+      for (const [id, rows] of Object.entries(incoming.details)) {
+        if (Object.hasOwn(held, id)) continue
+        held[id] = Object.fromEntries(
+          Object.entries(rows).map(([week, doc]) => [week, { doc, rev: 1 }]),
+        )
       }
     }
     // As the API: saved settings stay, but the file's goals and limits fill empty ones (F17, K107).

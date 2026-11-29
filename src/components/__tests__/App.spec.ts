@@ -991,7 +991,7 @@ describe('export and import', () => {
     const file = JSON.parse(await blob!.text())
     expect(file).toMatchObject({
       format: 'tracker-export',
-      version: 6,
+      version: 7,
       trackers: [{ id: 'exercise' }, { id: 'cardio' }, { id: 'diet' }],
       settings: { accent: '#30d158', dailyPick: 3, foodPick: 2 },
     })
@@ -1181,7 +1181,7 @@ describe('export and import', () => {
     ['another format', jsonFile({ plans: {} }), 'That file isn’t a Tracker export.'],
     [
       'a newer version',
-      jsonFile({ format: 'fitness-planner-export', version: 7 }),
+      jsonFile({ format: 'fitness-planner-export', version: 8 }),
       'That export comes from a newer version of the app.',
     ],
   ])('rejects %s with an inline error and changes nothing', async (_, file, message) => {
@@ -1221,19 +1221,24 @@ describe('export and import', () => {
 
 describe('export and import with the sample data', () => {
   // Four weeks of edited plans, ticks and diet over a five-week span, items' details, two trackers
-  // of the account's own (one ended), plus non-default settings (fixtures/transfer/sample/). The
-  // storage is alice's cache as the `-v6` code kept it, one document per item: seeded under its
-  // own key, it moves to the current one at sign-in, each document to its tracker's first week
-  // (D3). `storage.json` and `export.json` are the version 5 pair: the file still imports, onto
-  // the first three trackers.
+  // of the account's own (one ended), plus non-default settings (fixtures/transfer/sample/).
+  // `storage-v7.json` is alice's cache under the current key, its details by item and week, and
+  // `export-v7.json` the file it exports. The `-v6` pair is from before details had weeks, one
+  // document per item: the cache moves to the current key at sign-in and the file imports, each
+  // document at its tracker's first week (D3). `storage.json` and `export.json` are the version 5
+  // pair: the file still imports, onto the first three trackers.
   const storage = readFixture<Record<string, unknown>>('sample/storage-v6.json')
   const sample = readFixture<Record<string, unknown>>('sample/export-v6.json')
+  const v7Storage = readFixture<Record<string, unknown>>('sample/storage-v7.json')
+  const v7Sample = readFixture<Record<string, unknown>>('sample/export-v7.json')
   const v5Storage = readFixture<Record<string, unknown>>('sample/storage.json')
   const v5Sample = readFixture<Record<string, unknown>>('sample/export.json')
 
   const V6_KEY = OLD_CACHE_PREFIXES.find((p) => p.endsWith('-v6:'))! + USER
   type Section = { plans: unknown; log: unknown; details: unknown }
-  const cache = storage[V6_KEY] as { trackers: { id: string }[]; sections: Record<string, Section> }
+  type Cache = { trackers: { id: string }[]; sections: Record<string, Section> }
+  const cache = storage[V6_KEY] as Cache
+  const v7Cache = v7Storage[CACHE_PREFIX + USER] as Cache
   const v5Cache = v5Storage['tracker-cache-v5:alice'] as Record<string, Section>
   const strip = ({ plans, log, details }: Section) => ({ plans, log, details })
   /** A section from before details had weeks, each document at its tracker's first week (D3). */
@@ -1260,8 +1265,17 @@ describe('export and import with the sample data', () => {
     return fake
   }
 
-  it('holds the cache under the -v6 key', () => {
+  /** A browser signed in as alice whose cache is the version 7 sample, under the current key. */
+  function signedInWithV7Sample(): FakeApi {
+    const fake = signedIn()
+    localStorage.setItem(CACHE_PREFIX + USER, JSON.stringify(v7Cache))
+    return fake
+  }
+
+  it('holds the caches under the -v6 key and the current key', () => {
     expect(cache, `fixtures/transfer/sample/storage-v6.json needs ${V6_KEY}`).toBeDefined()
+    const key = CACHE_PREFIX + USER
+    expect(v7Cache, `fixtures/transfer/sample/storage-v7.json needs ${key}`).toBeDefined()
   })
 
   it('moves the sample cache to the current key, each document at its tracker’s first week', () => {
@@ -1291,7 +1305,8 @@ describe('export and import with the sample data', () => {
     vi.restoreAllMocks()
   })
 
-  it('exports the sample storage as the sample export file', async () => {
+  /** Mount the app on the seeded cache, click Export, and give the file it downloads. */
+  async function exported(): Promise<unknown> {
     let blob: Blob | undefined
     URL.createObjectURL = vi.fn<(b: Blob) => string>((b) => {
       blob = b
@@ -1299,13 +1314,11 @@ describe('export and import with the sample data', () => {
     })
     URL.revokeObjectURL = vi.fn<(url: string) => void>()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    api = signedInWithSample()
     api.stall('GET', '/state') // show the cache, as the browser does before the server answers
     const pinia = createPinia()
     setActivePinia(pinia)
     wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
-    // The seeded week shows its edited plan, so the app really loaded the moved sample. Its
-    // export is the sample file: each item's document, as the current week shows it.
+    // The seeded week shows its edited plan, so the app really loaded the sample.
     expect(
       ex()
         .findAll('[data-testid="item-name"]')
@@ -1313,10 +1326,29 @@ describe('export and import with the sample data', () => {
     ).toEqual(['Push-ups', 'Pull-ups', 'Squats', 'Kettlebell halos', 'Plank'])
     await openSettings('data')
     await button('Export').trigger('click')
-    // The account has no Ask conversations, so the file is the sample as it was, without the list.
     await flushPromises()
+    return JSON.parse(await blob!.text())
+  }
+
+  it('exports the sample storage as the sample export file, every row by week', async () => {
+    api = signedInWithV7Sample()
+    // The account has no Ask conversations, so the file is the sample as it was, without the list.
+    const { conversations: _, ...file } = v7Sample
+    expect(await exported()).toEqual({ ...file, exportedAt: NOW.toISOString() })
+  })
+
+  it('exports a moved -v6 cache at version 7, each document at its tracker’s first week', async () => {
+    api = signedInWithSample()
     const { conversations: _, ...file } = sample
-    expect(JSON.parse(await blob!.text())).toEqual({ ...file, exportedAt: NOW.toISOString() })
+    const details = Object.fromEntries(
+      cache.trackers.map((t) => [t.id, dated(cache.sections[t.id]!).details]),
+    )
+    expect(await exported()).toEqual({
+      ...file,
+      version: 7,
+      details,
+      exportedAt: NOW.toISOString(),
+    })
   })
 
   it('imports the version 5 sample export into an empty account and syncs all of it', async () => {
@@ -1369,6 +1401,31 @@ describe('export and import with the sample data', () => {
     for (const t of cache.trackers) {
       expect(strip(cached().sections[t.id]!)).toEqual(dated(cache.sections[t.id]!))
     }
+  })
+
+  it('imports the version 7 sample into an empty account, each row at its week', async () => {
+    mountApp()
+    await flushPromises()
+    await openSettings('data')
+    const input = wrapper.get('[data-testid="import-file"]')
+    const file = new File([JSON.stringify(v7Sample)], 'sample.json', { type: 'application/json' })
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    // Four items gain notes or details, however many weeks each brings.
+    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+      'Adds nine weekly plans and 111 marked days, plus two trackers, the notes and details of four items, the exercises and foods a day, your goals and your limits. Existing plans and marks stay as they are.',
+    )
+    await button('Import').trigger('click')
+    await flushPromises()
+    // The cache and the server hold every row, Push-ups' two and the overhead press's cleared week.
+    for (const t of v7Cache.trackers) {
+      expect(strip(cached().sections[t.id]!)).toEqual(strip(v7Cache.sections[t.id]!))
+    }
+    const server = api.state(USER) as { detailsByWeek: Record<string, unknown> }
+    expect(server.detailsByWeek).toEqual(
+      Object.fromEntries(v7Cache.trackers.map((t) => [t.id, v7Cache.sections[t.id]!.details])),
+    )
   })
 })
 

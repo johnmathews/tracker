@@ -547,10 +547,12 @@ and takes marks on a week whose tick row exists. The quota measures what the acc
 indexes. The client drops a refused write with a notice that the account is full (`architecture.md`
 §7), and an import says the same.
 
-**Export** writes version 6 of the file: `{format, version, exportedAt, trackers, sections,
+**Export** writes version 7 of the file: `{format, version, exportedAt, trackers, sections,
 details, settings, conversations}`. `trackers` is the account's trackers, ended ones included,
-without revisions. `sections` maps each tracker id to its `{plans, log}`, and `details` each
-tracker id to its items' `{notes?, fields?}` as the current week shows them, without revisions.
+without revisions. `sections` maps each tracker id to its `{plans, log}`. `details` maps each
+tracker id to its items' rows, `details[tracker][item][monday] = {notes?, fields?}`, without
+revisions. The export writes every row. A week whose details were cleared is `{}`, and an item
+with no rows is left out.
 Each log row is seven marks,
 drawings included, or nulls. Its settings carry `goals` and `limits`, which took no new version, as `foodPick` didn't: a
 reader from before them drops the keys, and a file without them reads as no goals and no limits. The API's export
@@ -566,12 +568,15 @@ changes, days, marks}`: the run's copy and parameters, its log as
 `{date, item, mark, enteredAt, source, late}`. They took no new version either: a reader from
 before them drops the keys, and a run's tracker then reads as an ordinary one, with its plans and
 marks. `GET /export` seals every run up to yesterday first.
+Version 6 had the same keys, with one document per item in `details` instead of rows by week.
 Version 5 kept the first three trackers under fixed keys (`exercise`, `cardio`, `diet`), each
 `{plans, log, details}`. Its `cardio` section (K90) took no new version: a file without it has
 no cardio.
 Import reads:
 
-- version 6. Its trackers normalise: each needs an id by `POST /trackers`' rule, a kind the
+- version 7. A row needs a Monday key that is a real date, and an item id by the details rule.
+  A row of `{}` stays, since it is a week cleared on purpose. An item left with no rows drops out;
+- version 6, which carries the trackers as version 7 does. Its trackers normalise: each needs an id by `POST /trackers`' rule, a kind the
   registry has (the first three ids their own kind) and a name that isn't blank, cut to 60
   characters. The first of each id is kept, at most 100. A bad position reads as the tracker's
   place in the list, a daily target is clamped to 1 to 8 (null for cardio), and a week that isn't
@@ -586,19 +591,25 @@ Import reads:
 
 Any other version gets `version`. A file's details document over 32 KB drops out.
 
+A file of version 6 or older holds one document per item. Reading it puts each document at one
+week of its tracker (D3), so every week shows it. That week is the Monday of the tracker's
+earliest plan or log week in the file, keys that aren't real dates aside
+(`validate.first_week`, the app's `firstWeek`). A tracker with neither puts it at the importing
+side's current week: `POST /import` passes the server's this week to `parse_export`.
+
 **Import** adds the file's trackers the account has no id for, after the account's own and in the
 file's order, each with its name, kind, daily target and weeks, up to the cap. It never changes a
 tracker the account has, and never ends one. Data for a tracker the account lacks, or has with
 another kind, is passed over. Each tracker's data then merges by id under the rule from
 `architecture.md` §4: existing weeks keep their plan; per
 week, item and day a marked day keeps its mark and an empty one takes the file's; an item with
-details keeps them, and one without takes the file's; and settings apply only when the account has
+any rows keeps them all, and one with none takes all of the file's rows; and settings apply only when the account has
 none, except that the file's My goals fill the account's when those are empty and never replace
-goals already saved, and the limits note does the same. An item whose details were cleared in every week counts as without, and each
-of its rows takes the file's as a new revision, so a device holding a cleared copy conflicts. An
-item with no rows takes the file's at its tracker's earliest plan or tick week, the file's
-included, or at the current week's Monday when there is none, so every week shows it. It returns what it added (`trackers` counts the trackers added, `ticks`
-counts the empty days that gained a mark, `details` the items that gained details; `settings` is true when the file changed the account's
+goals already saved, and the limits note does the same. A cleared row (`{}`) is the account's
+own, so an item whose every row is cleared keeps them and takes nothing from the file (F6). Each
+row the file adds starts at revision 1. It returns what it added (`trackers` counts the trackers added, `ticks`
+counts the empty days that gained a mark, `details` the items that gained details: items with no
+rows that the file brings a document for, not rows; `settings` is true when the file changed the account's
 settings, its goals or limits alone included; `conversations` counts the conversations added), in one
 transaction. A file's conversation is added only when the account has none with its id, and one
 the account has is never changed. A file's library programmes are added where the account has
@@ -1558,8 +1569,8 @@ fails with status 1 and revokes nothing.
 It creates the account when it doesn't exist (`demo@example.com` with the password
 `demo-password` by default), confirms its email, and merges in three weeks of plans and marks
 ending today, on the first three trackers, through the same merge as Settings → Import. That merge adds a week's plan only where
-the account has none, fills only empty days and gives details only to items that have none, so a
-second run adds nothing, and an existing account keeps its password and every mark and note it
+the account has none, fills only empty days and gives details only to items with no rows (a
+cleared row counts as the account's own), so a second run adds nothing, and an existing account keeps its password and every mark and note it
 has. The demo uses the default plan's ids, and shows every kind in every drawing, met and unmet
 goals, and a day over the pick. Push-ups, Running and Fish get details, so the item page has
 something to show.
@@ -1728,8 +1739,13 @@ as whole numbers from 0 to 2^53 − 1, the five stops, no answer kept without `e
 `tests/test_types.py` and the app's `trackerTypes.spec.ts` both read `fixtures/types/registry.json`,
 so the two registries keep the same first three trackers' ids and names, kinds, fields,
 daily-target keys, new trackers' daily targets and new-item goals. The `parse/v6-*.json` cases
-hold a version 6 file's trackers and data by id to one reader, and `sample/export-v6.json` is a
-version 6 export that imports and exports unchanged.
+hold a version 6 file's trackers and data by id to one reader. `parse/v6-first-week.json` puts a
+version 6 file's documents at each tracker's first week, and at the case's `week` for a tracker
+with no plans or log. The `parse/v7-*.json` cases hold the rows by week to one normaliser.
+`merge/cleared-details-are-the-accounts.json` holds the F6 rule: an item whose rows are all `{}`
+keeps them. `sample/export-v7.json` is a version 7 export that imports and exports unchanged, with
+different notes in October and November. `sample/export-v6.json` stays as an input: a file from
+before details had weeks.
 
 `fixtures/insights/` holds the same contract for what a week shows (§1.1). Each case gives a
 section's plans and log, a week, today and the daily target, and expects the plan week, the
@@ -1778,8 +1794,9 @@ Tests sit in `api/tests/`:
   daily target, revisions and conflicts, 400s, 404s and the cap), the weeks a tracker shows in and
   Delete tracker keeping its history, writes checked against the user's trackers and validated by
   kind (a mobility plan by hold time and by reps, its weight dropped), users kept apart, the daily targets moving with the settings both ways, the state's new
-  and older keys, and export version 6 into another account, never changing or ending a tracker,
-  the cap, version 5 files and the version 6 sample.
+  and older keys, and export version 7 into another account, never changing or ending a tracker,
+  the cap, version 5 files, the version 6 sample landing at each tracker's first week, and the
+  version 7 sample.
 - `test_auth.py`: hashing one at a time and the busy queue, login, lockout and its window and
   races, sessions sliding and expiring, invite and reset links, races between redemptions;
   sign-up's email rule (254 characters, ASCII), password length, taken emails, `MAX_USERS`, the
@@ -1797,8 +1814,9 @@ Tests sit in `api/tests/`:
   the current week, rows by week keeping a cleared week, a file's document landing at its
   tracker's first week, plans stored with notes read without them, validation (trimming, the 20,000 and 500 code-point cuts, field keys and their count, the
   32 KB cap as stored), revisions and conflicts, an empty document keeping its revision, sections
-  and users kept apart, 400s, the quota, export version 6, import keeping existing details, and a
-  version 4 file's notes lifting into details.
+  and users kept apart, 400s, the quota, export version 7 with every row, import keeping an item's
+  rows (a cleared one too) and adding an item's whole set, a version 6 file landing at its first
+  week, and a version 4 file's notes lifting into details.
 - `test_types.py`: the registry against `fixtures/types/registry.json`, the `Section` literal,
   `validate.py` reading it, the `strength` kind, cardio having no daily pick or target, and
   mobility as strength without weight (a hold and reps, the weight dropped, reps or seconds not

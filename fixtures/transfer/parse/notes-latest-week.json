@@ -47,10 +47,10 @@
           },
           "log": {},
           "details": {
-            "pu": { "notes": "newest" },
-            "dup": { "notes": "second" },
-            "sq": { "notes": "squat note" },
-            "kh": { "notes": "halos" }
+            "pu": { "2026-10-12": { "notes": "newest" } },
+            "dup": { "2026-10-12": { "notes": "second" } },
+            "sq": { "2026-10-12": { "notes": "squat note" } },
+            "kh": { "2026-10-12": { "notes": "halos" } }
           }
         },
         "cardio": { "plans": {}, "log": {}, "details": {} },

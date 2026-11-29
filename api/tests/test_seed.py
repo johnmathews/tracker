@@ -129,20 +129,29 @@ def test_gives_demo_items_details_for_the_item_page(
     uid = user_id(conn, seed.DEMO_EMAIL)
     demo: tuple[tuple[Section, str], ...] = (("exercise", "pu"), ("cardio", "ru"), ("diet", "fish"))
     for section, item_id in demo:
-        details = tracked(conn, local, uid, section)["details"][item_id]
+        exported = tracked(conn, local, uid, section)
+        # One row, at the first demo week, so every week shows it (D3).
+        ((week, details),) = exported["details"][item_id].items()
+        assert week == min(exported["plans"])
         assert details["fields"]
         # Every demo field is one the type lists, so the page shows it.
         keys = {f.key for f in SECTION_TYPES[section].fields}
         assert set(details["fields"]) <= keys
 
 
-def test_keeps_an_accounts_own_details(local: Config, conn: sqlite3.Connection) -> None:
+@pytest.mark.parametrize("mine", [{"notes": "My own push-up note."}, {}])
+def test_keeps_an_accounts_own_details(
+    local: Config, conn: sqlite3.Connection, mine: dict[str, Any]
+) -> None:
+    """The account's own row stays as it is, a cleared one (`{}`) too (F6)."""
     uid = auth.signup(conn, local, "alice@example.com", "her own password")
-    mine = {"notes": "My own push-up note."}
-    put_details(conn, uid, "exercise", "pu", mine, 0, quota=local.user_quota_bytes)
-    seed.seed(conn, local, "alice@example.com", None)
+    week = "2026-10-19"
+    put_details(conn, uid, "exercise", "pu", mine, 0, quota=local.user_quota_bytes, week=week)
+    result = seed.seed(conn, local, "alice@example.com", None)
     details = tracked(conn, local, uid, "exercise")["details"]
-    assert details["pu"] == mine
+    assert details["pu"] == {week: mine}
+    # Running and Fish gain theirs; Push-ups doesn't.
+    assert result["details"] == 2 + RUN_DETAILS
 
 
 def test_leaves_the_days_after_today_empty(local: Config, conn: sqlite3.Connection) -> None:

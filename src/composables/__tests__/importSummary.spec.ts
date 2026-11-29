@@ -19,7 +19,7 @@ const SWIM: TrackerInfo = {
 const PLAN = { [WEEK]: [{ id: 'a', name: 'A', target: 2 }] }
 const LOG = { [WEEK]: { a: ['great' as const, null, null, null, null, null, null] } }
 
-/** A version 6 file's data with the first three trackers and `more`. */
+/** A file's data, as `parseExport` reads it, with the first three trackers and `more`. */
 function file(more: Partial<ExportData> = {}): ExportData {
   return {
     trackers: [],
@@ -41,7 +41,7 @@ describe('what an import adds (K123)', () => {
       trackers: [SWIM, { ...SWIM, id: 'cardio', name: 'Cardio' }],
       sections: {
         ...file().sections,
-        xswim: { plans: PLAN, log: LOG, details: { a: { notes: 'Lido' } } },
+        xswim: { plans: PLAN, log: LOG, details: { a: { [WEEK]: { notes: 'Lido' } } } },
       },
     })
     expect(summary.additions(data)).toMatchObject({ trackers: 1, plans: 1, ticks: 1, details: 1 })
@@ -68,17 +68,31 @@ describe('what an import adds (K123)', () => {
     expect(summary.additions(data)).toMatchObject({ plans: 1, ticks: 1 })
   })
 
-  it('counts an item with rows in any week as the account’s, a cleared one too', () => {
+  it('counts an item with rows in any week as the account’s, a cleared one too (F6)', () => {
     useTrackersStore().adoptTracker(SWIM)
     const details = useDetailsStore()
     details.adopt({ xswim: { b: { '2026-11-02': { notes: 'Later' } }, c: { [WEEK]: {} } } })
     const summary = useImportSummary()
-    const notes = { notes: 'From the file' }
+    const notes = { [WEEK]: { notes: 'From the file' } }
     const data = file({
       trackers: [SWIM],
       sections: {
         ...file().sections,
         xswim: { plans: {}, log: {}, details: { b: notes, c: notes, d: notes } },
+      },
+    })
+    expect(summary.additions(data)).toMatchObject({ details: 1 })
+  })
+
+  it('counts items, not rows, and not an item the file brings only cleared rows for', () => {
+    useTrackersStore().adoptTracker(SWIM)
+    const summary = useImportSummary()
+    const rows = { [WEEK]: { notes: 'October' }, '2026-11-02': { notes: 'November' } }
+    const data = file({
+      trackers: [SWIM],
+      sections: {
+        ...file().sections,
+        xswim: { plans: {}, log: {}, details: { a: rows, e: { [WEEK]: {} } } },
       },
     })
     expect(summary.additions(data)).toMatchObject({ details: 1 })

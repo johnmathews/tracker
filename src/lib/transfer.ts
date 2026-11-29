@@ -1,9 +1,11 @@
-import { dateKey } from '@/lib/dates'
-import { copyPlan } from '@/lib/plans'
+import { dateKey, mondayOf } from '@/lib/dates'
+import { copyPlan, type Plans } from '@/lib/plans'
 import {
   cutText,
+  isEmptyDetails,
   isRecord,
   liftNotes,
+  normaliseDetailsByWeek,
   normaliseDetailsMap,
   normaliseLog,
   normalisePlans,
@@ -13,8 +15,9 @@ import {
   type AskTurn,
   type Conversation,
   type Days,
+  type DetailRows,
   type DetailsByItem,
-  type ItemDetails,
+  type DetailsMap,
   type Log,
   type Mark,
   type PortableSettings,
@@ -28,6 +31,7 @@ import {
   type TrackerTypeId,
 } from '@/lib/trackerTypes'
 import { inOrder, normaliseTrackers, type TrackerInfo } from '@/lib/trackers'
+import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 
 /**
  * The export file: what Settings → Export downloads and Import… reads. It is also the contract for
@@ -43,35 +47,41 @@ export const OLD_EXPORT_FORMATS: readonly unknown[] = [
   'exercise-planner-export',
 ]
 /**
- * Version 6 files carry the account's trackers (K123), each tracker's plans and log under
- * `sections` and its items' details under `details`, both keyed by tracker id. Version 5 files
+ * Version 7 files keep each item's details by week: `details[tracker][item][monday]`, every row,
+ * a cleared week's `{}` included. Version 6 files carry the account's trackers (K123), each
+ * tracker's plans and log under `sections` and its items' details under `details`, both keyed by
+ * tracker id, one document per item. A file of version 6 or older puts each document at its
+ * tracker's first week (`firstWeek`, D3), so every week shows it. Version 5 files
  * carry the first three trackers under fixed keys (`exercise`, `cardio`, `diet`), each with its
  * items' details (notes and fields) beside its plans and log. Version 4 files may carry a note on
  * an exercise or a food in a week's plan (K43); it lifts into the item's details on import, the
  * latest week's winning. Version 3 files carry a mark per day with its drawing (`great`,
  * `partial-solid`, `missed-hatch` … or null). Version 2 files carry the kinds alone, which read as
- * the zigzag; version 1 files a `true` per done day, which reads as `great`. All six import.
+ * the zigzag; version 1 files a `true` per done day, which reads as `great`. All seven import.
  * Settings may carry My goals (`goals`) with no new version, as `foodPick` came: a reader from
  * before them drops the key, and a file without them reads as none. Ask's conversations
  * (`conversations`), which only the API's export writes, came the same way, and so did the
  * `cardio` section (K90): a file without one reads as no cardio.
  */
-export const EXPORT_VERSION = 6
+export const EXPORT_VERSION = 7
 /** The last version whose notes live in plan items. */
 const LAST_ITEM_NOTES_VERSION = 4
 /** The last version whose sections are the first three trackers' fixed keys. */
 const LAST_FIXED_VERSION = 5
+/** The last version with one details document per item, before they had weeks. */
+const LAST_ONE_DOC_VERSION = 6
 const READ_VERSIONS: readonly unknown[] = [
   1,
   2,
   3,
   LAST_ITEM_NOTES_VERSION,
   LAST_FIXED_VERSION,
+  LAST_ONE_DOC_VERSION,
   EXPORT_VERSION,
 ]
 
-/** One tracker's data in a file: its plans and log, and its items' details. */
-export type SectionData<T = Item> = TrackedData<T> & { details: DetailsByItem }
+/** One tracker's data in a file: its plans and log, and its items' details by item and week. */
+export type SectionData<T = Item> = TrackedData<T> & { details: DetailsMap }
 
 /** Ask's history, in characters (code points, as Python counts them). */
 export const MAX_TITLE = 80
@@ -112,7 +122,7 @@ export type ExportFile = {
   exportedAt: string
   trackers: TrackerInfo[]
   sections: Record<string, TrackedData<Item>>
-  details: Record<string, DetailsByItem>
+  details: Record<string, DetailsMap>
   settings: PortableSettings
 }
 
@@ -147,7 +157,7 @@ export function buildExport(input: {
     }),
   )
   const sections: Record<string, TrackedData<Item>> = {}
-  const details: Record<string, DetailsByItem> = {}
+  const details: Record<string, DetailsMap> = {}
   for (const { id } of trackers) {
     const data = Object.hasOwn(input.sections, id) ? input.sections[id]! : emptySection()
     sections[id] = { plans: data.plans, log: data.log }
@@ -172,37 +182,60 @@ function own(v: unknown, key: string): unknown {
 }
 
 /**
- * One of the first three trackers' sections in a file of version 5 or older. With `itemNotes` (a
- * file of version 4 or older) the details come from the plans' notes, and any `details` key is
- * not read.
+ * A section whose details are one document per item: each goes at the section's first week, or at
+ * `week`, the importing side's current week, with neither (D3).
  */
-function fixedSection(v: unknown, kind: TrackerTypeId, itemNotes: boolean): SectionData {
-  if (!isRecord(v)) return emptySection()
-  const { normalise } = TRACKER_TYPES[kind]
-  return {
-    plans: normalisePlans(v.plans, normalise),
-    log: normaliseLog(v.log),
-    details: itemNotes ? liftNotes(v.plans, normalise) : normaliseDetailsMap(v.details),
-  }
+function dated(plans: Plans<Item>, log: Log, docs: DetailsByItem, week: string): SectionData {
+  return { plans, log, details: detailsAtWeek(docs, firstWeek(plans, log) ?? week) }
 }
 
-/** One tracker's data in a version 6 file: its section and its details, read apart. */
-function trackerSection(kind: TrackerTypeId, v: unknown, details: unknown): SectionData {
-  return {
-    plans: normalisePlans(own(v, 'plans'), TRACKER_TYPES[kind].normalise),
-    log: normaliseLog(own(v, 'log')),
-    details: normaliseDetailsMap(details),
-  }
+/**
+ * One of the first three trackers' sections in a file of version 5 or older. With `itemNotes` (a
+ * file of version 4 or older) the details come from the plans' notes, and any `details` key is
+ * not read. Each item's document goes at the section's first week, or at `week` with neither.
+ */
+function fixedSection(
+  v: unknown,
+  kind: TrackerTypeId,
+  itemNotes: boolean,
+  week: string,
+): SectionData {
+  if (!isRecord(v)) return emptySection()
+  const { normalise } = TRACKER_TYPES[kind]
+  const docs = itemNotes ? liftNotes(v.plans, normalise) : normaliseDetailsMap(v.details)
+  return dated(normalisePlans(v.plans, normalise), normaliseLog(v.log), docs, week)
+}
+
+/**
+ * One tracker's data in a file of version 6 or 7: its section and its details, read apart. A
+ * version 7 file's details are rows by week (`undated` null). A version 6 file's are one document
+ * per item, which goes at the tracker's first week, or at `undated` with neither (D3).
+ */
+function trackerSection(
+  kind: TrackerTypeId,
+  v: unknown,
+  details: unknown,
+  undated: string | null,
+): SectionData {
+  const plans = normalisePlans(own(v, 'plans'), TRACKER_TYPES[kind].normalise)
+  const log = normaliseLog(own(v, 'log'))
+  if (undated === null) return { plans, log, details: normaliseDetailsByWeek(details) }
+  return dated(plans, log, normaliseDetailsMap(details), undated)
 }
 
 /**
  * Read an export file. Anything that is not an object with the right `format` and `version` is
  * rejected whole; inside a valid file, fields are normalised the way stored data is. A file from
- * before version 6 maps its fixed keys onto the first three trackers' ids. A version 6 file's data
+ * before version 6 maps its fixed keys onto the first three trackers' ids. A file of version 6 or 7
  * is read for the first three ids and for each of its trackers, by that tracker's kind; data under
  * any other id is dropped. As the API's `parse_export`.
+ *
+ * Every version reads as rows by week. A file of version 6 or older holds one document per item,
+ * which goes at its tracker's first week (`firstWeek`, D3), so every week shows it. `week`, a
+ * Monday, is the importing side's current week: it takes the documents of a tracker with no plans
+ * or log. Without one it is this week's Monday by the clock, as `planner.currentWeekKey` reads it.
  */
-export function parseExport(text: string): ParseResult {
+export function parseExport(text: string, week = dateKey(mondayOf(new Date()))): ParseResult {
   // parseJson maps a syntax error to null, and so does the literal `null`; both are "not JSON".
   const parsed = parseJson(text)
   if (parsed === null) return { ok: false, error: 'json' }
@@ -220,14 +253,16 @@ export function parseExport(text: string): ParseResult {
   if (version <= LAST_FIXED_VERSION) {
     const itemNotes = version <= LAST_ITEM_NOTES_VERSION
     for (const id of SECTION_NAMES) {
-      data.sections[id] = fixedSection(parsed[id], SECTIONS[id].id, itemNotes)
+      data.sections[id] = fixedSection(parsed[id], SECTIONS[id].id, itemNotes, week)
     }
   } else {
     data.trackers = normaliseTrackers(parsed.trackers)
     const kinds = new Map<string, TrackerTypeId>(SECTION_NAMES.map((id) => [id, SECTIONS[id].id]))
     for (const t of data.trackers) kinds.set(t.id, t.kind)
+    const undated = version <= LAST_ONE_DOC_VERSION ? week : null
     for (const [id, kind] of kinds) {
-      data.sections[id] = trackerSection(kind, own(parsed.sections, id), own(parsed.details, id))
+      const details = own(parsed.details, id)
+      data.sections[id] = trackerSection(kind, own(parsed.sections, id), details, undated)
     }
   }
   data.settings = isRecord(parsed.settings) ? normalisePortableSettings(parsed.settings) : null
@@ -319,9 +354,11 @@ const NO_DAYS: readonly (Mark | null)[] = Array<Mark | null>(7).fill(null)
 
 /**
  * Merge without deleting: a week that has a plan keeps it (an empty plan included), a week without
- * one takes the incoming plan, per week, item and day a marked day keeps its mark while an empty
- * one takes the file's, and an item with details keeps them whole while one without takes the
- * file's. Returns new objects; neither argument changes.
+ * one takes the incoming plan, and per week, item and day a marked day keeps its mark while an
+ * empty one takes the file's. Details merge by item: an item with any rows keeps them all, and one
+ * with none takes all of the file's. A cleared row (`{}`) is the account's own, so an item whose
+ * rows are all cleared takes nothing (F6). Returns new objects; neither argument changes. As the
+ * API's `merge_tracked`.
  */
 export function mergeTracked<T extends object>(
   existing: SectionData<T>,
@@ -331,9 +368,9 @@ export function mergeTracked<T extends object>(
   for (const [week, items] of Object.entries(incoming.plans)) {
     if (!(week in plans)) plans[week] = copyPlan(items)
   }
-  const details: DetailsByItem = JSON.parse(JSON.stringify(existing.details)) as DetailsByItem
-  for (const [id, doc] of Object.entries(incoming.details)) {
-    if (!Object.hasOwn(details, id)) details[id] = JSON.parse(JSON.stringify(doc)) as ItemDetails
+  const details = JSON.parse(JSON.stringify(existing.details)) as DetailsMap
+  for (const [id, rows] of Object.entries(incoming.details)) {
+    if (!Object.hasOwn(details, id)) details[id] = JSON.parse(JSON.stringify(rows)) as DetailRows
   }
   const log: Log = {}
   for (const week of new Set([...Object.keys(existing.log), ...Object.keys(incoming.log)])) {
@@ -350,8 +387,12 @@ export function mergeTracked<T extends object>(
   return { plans, log, details }
 }
 
-/** What a merge would add: weeks that gain a plan, empty days that gain a mark, and items that
- * gain details. */
+/**
+ * What a merge would add: weeks that gain a plan, empty days that gain a mark, and items that gain
+ * details, counted by item rather than by row. An item gains details when it has no rows and the
+ * file brings a document for it: rows that are all cleared bring nothing to show. As the API's
+ * `merge_summary`.
+ */
 export function mergeSummary<T>(
   existing: SectionData<T>,
   incoming: SectionData<T>,
@@ -364,8 +405,9 @@ export function mergeSummary<T>(
       ticks += days.filter((m, i) => m !== null && mine[i] === null).length
     }
   }
-  const details = Object.keys(incoming.details).filter(
-    (id) => !Object.hasOwn(existing.details, id),
+  const details = Object.entries(incoming.details).filter(
+    ([id, rows]) =>
+      !Object.hasOwn(existing.details, id) && Object.values(rows).some((d) => !isEmptyDetails(d)),
   ).length
   return { weeks, ticks, details }
 }

@@ -1,28 +1,39 @@
 {
-  "description": "An item that has details keeps them whole, even where the file's differ; an item without any takes the file's. Details are per item, not per week, so plans and marks merge as before beside them.",
+  "description": "Details merge by item, never by week. An item with any rows keeps them all, even in weeks where only the file has a row and where the file's differ. An item with none takes all of the file's rows, a cleared week's {} included. The summary counts items, not rows: one item gains details here.",
   "existing": {
     "plans": {},
     "log": {},
     "details": {
-      "pu": { "notes": "Mine.", "fields": { "equipment": "Mat" } },
-      "veg": { "fields": { "serving": "80 g" } }
+      "pu": { "2026-10-05": { "notes": "Mine.", "fields": { "equipment": "Mat" } } },
+      "veg": { "2026-10-12": { "fields": { "serving": "80 g" } } }
     }
   },
   "incoming": {
     "plans": {},
     "log": {},
     "details": {
-      "pu": { "notes": "Theirs.", "fields": { "works": "Chest" } },
-      "sq": { "notes": "Squats." }
+      "pu": {
+        "2026-10-05": { "notes": "Theirs.", "fields": { "works": "Chest" } },
+        "2026-11-02": { "notes": "Theirs in November." }
+      },
+      "sq": {
+        "2026-10-05": { "notes": "Squats." },
+        "2026-11-02": { "notes": "Squats in November." },
+        "2026-11-09": {}
+      }
     }
   },
   "expected": {
     "plans": {},
     "log": {},
     "details": {
-      "pu": { "notes": "Mine.", "fields": { "equipment": "Mat" } },
-      "veg": { "fields": { "serving": "80 g" } },
-      "sq": { "notes": "Squats." }
+      "pu": { "2026-10-05": { "notes": "Mine.", "fields": { "equipment": "Mat" } } },
+      "veg": { "2026-10-12": { "fields": { "serving": "80 g" } } },
+      "sq": {
+        "2026-10-05": { "notes": "Squats." },
+        "2026-11-02": { "notes": "Squats in November." },
+        "2026-11-09": {}
+      }
     }
   },
   "summary": { "weeks": 0, "ticks": 0, "details": 1 }

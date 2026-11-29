@@ -1856,7 +1856,7 @@ def test_export_carries_the_library_and_the_runs(
     made = alices_run(client, config, clock)
     tracker = made["tracker"]["id"]
     exported = client.get("/api/export").json()
-    assert exported["version"] == 6
+    assert exported["version"] == 7
     record = client.get(f"/api/programmes/{made['run']['programmeId']}").json()
     assert exported["programmes"] == [
         {

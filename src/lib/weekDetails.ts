@@ -1,6 +1,14 @@
 import { addDays, dateKey } from '@/lib/dates'
 import { detailsSource, type Plans } from '@/lib/plans'
-import type { DetailRows, DetailsByItem, DetailsMap, ItemDetails, Log } from '@/lib/storage'
+import {
+  isoKey,
+  realDate,
+  type DetailRows,
+  type DetailsByItem,
+  type DetailsMap,
+  type ItemDetails,
+  type Log,
+} from '@/lib/storage'
 
 /** The Monday `weeks` weeks from `week`'s, by the calendar (a clock change moves no key). */
 function weeksFrom(week: string, weeks: number): string {
@@ -63,13 +71,16 @@ export function editWeek(
 }
 
 /**
- * The earliest week with a plan or a mark, or null with neither: where a section's details from
- * before they had weeks go (D3), so every week shows them. The caller falls back to the current
- * week, as the API's migration does.
+ * The Monday of the earliest week with a plan or a mark that is a real date, or null with neither:
+ * where a section's details from before they had weeks go (D3), so every week shows them. A file's
+ * week keys are checked for shape alone, so a key that isn't a Monday counts as its week's, and one
+ * that isn't a real date (`2026-02-30`) doesn't count. The caller falls back to the current week,
+ * as the API's migration does. As the API's `first_week`.
  */
 export function firstWeek(plans: Plans<unknown>, log: Log): string | null {
-  const weeks = [...Object.keys(plans), ...Object.keys(log)].sort()
-  return weeks[0] ?? null
+  const weeks = [...Object.keys(plans), ...Object.keys(log)].filter((w) => realDate(w)).sort()
+  const first = weeks.length ? realDate(weeks[0]!)! : null
+  return first && isoKey(addDays(first, -((first.getDay() + 6) % 7)))
 }
 
 /** Each item's one document (a version 6 cache, file or state) as its only row, at `week`. */

@@ -1,5 +1,5 @@
 """Item details (notes and fields, a document per item and week): the document's rules, the
-endpoints, the state, the quota, export version 6 and the version 4 lift."""
+endpoints, the state, the quota, export version 7, the import merge and the version 4 lift."""
 
 import json
 from dataclasses import replace
@@ -296,7 +296,10 @@ def test_an_empty_document_clears_but_keeps_the_revision(
     # A device that still holds rev 1 conflicts with the cleared copy, not with nothing.
     r = client.put(PU_WEEK, json={"details": {"notes": "old"}, "rev": 1})
     assert (r.status_code, r.json()) == (409, {"error": "conflict", "details": {}, "rev": 2})
-    assert client.get("/api/export").json()["details"]["exercise"] == {}
+    # The export keeps the cleared week too, so an import elsewhere clears it there as well.
+    assert client.get("/api/export").json()["details"]["exercise"] == {
+        "pu": {EARLIER: {"notes": "earlier"}, WEEK: {}}
+    }
 
 
 def test_sections_and_users_keep_their_own_details(client: TestClient, config: Config) -> None:
@@ -334,7 +337,7 @@ def test_unknown_field_keys_survive_a_round_trip(client: TestClient, config: Con
     doc = {"fields": {"tempo": "3-1-1", "equipment": "Bench"}}
     client.put(PU, json={"details": doc, "rev": 0})
     assert state(client)["exercise"]["details"]["pu"] == doc
-    assert client.get("/api/export").json()["details"]["exercise"]["pu"] == doc
+    assert client.get("/api/export").json()["details"]["exercise"]["pu"] == {WEEK: doc}
 
 
 @pytest.mark.parametrize(
@@ -450,17 +453,21 @@ def test_the_quota_refuses_details_growth_but_not_shrinking(
 # --- export and import ----------------------------------------------------------------------------
 
 
-def test_export_is_version_6_with_details_per_tracker(client: TestClient, config: Config) -> None:
+def test_export_is_version_7_with_every_row(client: TestClient, config: Config) -> None:
+    """Version 7 holds each item's rows by week: every row, a cleared week's `{}` included."""
     sign_up(client, config)
-    client.put(PU, json={"details": {"notes": "Slow.", "fields": {"tempo": "3-1-1"}}, "rev": 0})
+    october = {"notes": "October.", "fields": {"tempo": "3-1-1"}}
+    client.put(f"{PU}/{EARLIER}", json={"details": october, "rev": 0})
+    client.put(PU_WEEK, json={"details": {"notes": "Slow."}, "rev": 0})
+    client.put(f"{PU}/{LATER}", json={"details": {}, "rev": 0})
     client.put("/api/details/diet/veg", json={"details": {"fields": {"serving": "80 g"}}, "rev": 0})
     exported = client.get("/api/export").json()
-    assert exported["version"] == 6
+    assert exported["version"] == 7
     assert exported["sections"]["exercise"] == {"plans": {}, "log": {}}
     assert exported["details"] == {
-        "exercise": {"pu": {"notes": "Slow.", "fields": {"tempo": "3-1-1"}}},
+        "exercise": {"pu": {EARLIER: october, WEEK: {"notes": "Slow."}, LATER: {}}},
         "cardio": {},
-        "diet": {"veg": {"fields": {"serving": "80 g"}}},
+        "diet": {"veg": {WEEK: {"fields": {"serving": "80 g"}}}},
     }
 
 
@@ -472,9 +479,11 @@ def v5(exercise_details: dict[str, Any], **extra: Any) -> dict[str, Any]:
     }
 
 
-def test_import_keeps_existing_details_and_adds_missing_ones(
+def test_import_keeps_an_items_rows_and_adds_an_item_with_none(
     client: TestClient, config: Config
 ) -> None:
+    """An item with any rows keeps them all. A cleared row (`{}`) is the account's own, so the
+    file's notes don't come back over it (F6). An item with no rows takes the file's."""
     sign_up(client, config)
     client.put(PU, json={"details": {"notes": "mine"}, "rev": 0})
     client.put("/api/details/exercise/sq", json={"details": {}, "rev": 0})  # cleared, rev 1
@@ -486,18 +495,21 @@ def test_import_keeps_existing_details_and_adds_missing_ones(
         "trackers": 0,
         "weeks": 0,
         "ticks": 0,
-        "details": 2,
+        "details": 1,
         "settings": False,
         "conversations": 0,
     }
-    exercise = state(client)["exercise"]
-    assert exercise["details"] == {
-        "pu": {"notes": "mine"},
-        "sq": {"notes": "squats"},
-        "pl": {"fields": {"a": "b"}},
+    # The file has no plans or marks, so its document lands at the current week (D3).
+    assert by_week(client) == {
+        "pu": {WEEK: {"notes": "mine"}},
+        "sq": {WEEK: {}},
+        "pl": {WEEK: {"fields": {"a": "b"}}},
     }
-    # The cleared row took the file's copy as a new revision, so devices holding rev 1 conflict.
-    assert exercise["detailRevs"] == {"pu": 1, "sq": 2, "pl": 1}
+    assert state(client)["detailRevsByWeek"]["exercise"] == {
+        "pu": {WEEK: 1},
+        "sq": {WEEK: 1},
+        "pl": {WEEK: 1},
+    }
     # The same file again adds nothing.
     again = post_import(client, v5({"pu": {"notes": "theirs"}, "sq": {"notes": "squats"}}))
     assert again.json() == {
@@ -514,9 +526,10 @@ def test_an_imported_document_lands_at_its_trackers_first_week(
     client: TestClient, config: Config
 ) -> None:
     """A version 6 file holds one document per item. It goes in at the tracker's first plan or
-    tick week, the file's included, so every week shows it (D3), as the migration placed them."""
+    tick week in the file, so every week shows it (D3), as the migration placed them. The
+    account's own earlier plan doesn't move it: the weeks before it read the earliest row."""
     sign_up(client, config)
-    client.put(f"/api/plans/exercise/{NEXT_WEEK}", json={"items": [PUSHUPS], "rev": 0})
+    client.put("/api/plans/exercise/2026-10-05", json={"items": [PUSHUPS], "rev": 0})
     marks = {EARLIER: {"pu": ["great", None, None, None, None, None, None]}}
     r = post_import(client, v5({"pu": {"notes": "theirs"}}, log=marks))
     assert (r.json()["details"], r.json()["ticks"]) == (1, 1)
@@ -532,12 +545,35 @@ def test_an_imported_document_lands_at_its_trackers_first_week(
     assert by_week(client, "diet") == {"veg": {WEEK: {"notes": "Raw"}}}
 
 
+def test_a_version_7_file_brings_an_items_rows_at_their_weeks(
+    client: TestClient, config: Config
+) -> None:
+    """An item with no rows takes every row of the file's, each at its own week and revision 1,
+    a cleared week included. An item with a row keeps its own, whatever weeks the file has."""
+    sign_up(client, config)
+    client.put(f"{PU}/{EARLIER}", json={"details": {"notes": "mine"}, "rev": 0})
+    rows = {EARLIER: {"notes": "October."}, LATER: {"notes": "November."}, "2026-11-09": {}}
+    file = {
+        "format": "tracker-export",
+        "version": 7,
+        "details": {"exercise": {"pu": {WEEK: {"notes": "theirs"}}, "sq": rows}},
+    }
+    r = post_import(client, file)
+    assert r.json()["details"] == 1
+    assert by_week(client) == {"pu": {EARLIER: {"notes": "mine"}}, "sq": rows}
+    assert state(client)["detailRevsByWeek"]["exercise"]["sq"] == dict.fromkeys(rows, 1)
+    assert shows(client, "sq", WEEK) == {"notes": "October."}
+    assert shows(client, "sq", LATER) == {"notes": "November."}
+    assert shows(client, "sq", "2026-11-16") == {}
+    assert post_import(client, file).json()["details"] == 0
+
+
 def test_a_files_document_over_32_kb_drops_out(client: TestClient, config: Config) -> None:
     """A write over the cap is refused; in a file, that one document is left out (normalisers
     drop rather than refuse) and the rest imports."""
     big = {"notes": "é" * MAX_DETAILS_NOTES}
-    data = parse_export(json.dumps(v5({"pu": big, "sq": {"notes": "fine"}})))
-    assert data["sections"]["exercise"]["details"] == {"sq": {"notes": "fine"}}
+    data = parse_export(json.dumps(v5({"pu": big, "sq": {"notes": "fine"}})), week=WEEK)
+    assert data["sections"]["exercise"]["details"] == {"sq": {WEEK: {"notes": "fine"}}}
     sign_up(client, config)
     r = post_import(client, v5({"pu": big, "sq": {"notes": "fine"}}))
     assert r.json() == {

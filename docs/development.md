@@ -271,22 +271,32 @@ listed in [api.md](api.md) §10):
   (`api/tests/test_parity.py`) read the same files.
 - `fixtures/transfer/parse/v6-*.json`: the version 6 cases: an empty file, sections by tracker id
   (a kind's unknown fields dropped, such as a mobility item's weight), the trackers list and its
-  normal form, and a `trackers` that isn't a list.
-- `fixtures/transfer/sample/`: two pairs of a realistic `localStorage` snapshot and the export it
-  makes. `storage-v6.json` is alice's cache under the current key, `tracker-cache-v6:alice`, as the
-  sync store keeps it, and a `tracker-settings-v1` holding the dark theme; `export-v6.json` is the
-  version 6 export it must produce. It has the first three trackers and two of the account's own
+  normal form, and a `trackers` that isn't a list. `v6-first-week.json` puts each document at its
+  tracker's first week, and at the case's `week` for a tracker with no plans or log (D3). A parse
+  case's `week` is the importing side's current week, which both runners pass to the parser.
+- `fixtures/transfer/parse/v7-details.json`: a version 7 file's rows by week: a real Monday and an
+  object kept, a cleared week's `{}` kept, the rest dropped.
+- `fixtures/transfer/merge/cleared-details-are-the-accounts.json`: F6. An item whose rows are all
+  cleared keeps them, and the summary doesn't count an item the file brings only cleared rows for.
+- `fixtures/transfer/sample/`: three pairs of a realistic `localStorage` snapshot and the export it
+  makes. `storage-v7.json` is alice's cache under the current key, `tracker-cache-v7:alice`, as the
+  sync store keeps it, and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
+  version 7 export it must produce. It has the first three trackers and two of the account's own
   (Upper body, and Swimming, ended), each tracker's `plans`, `log`, `details`, `revs` and
-  `detailRevs`. `storage.json` and `export.json` are the version 5 pair, from before trackers: five
+  `detailRevs`, the details by item and week. Push-ups has a second row with other notes, and the
+  overhead press a cleared week (`{}`). `storage-v6.json` and `export-v6.json` are the pair from
+  before details had weeks, one document per item, kept as inputs: the cache moves at sign-in and
+  the file imports, each document at its tracker's first week (D3).
+  `storage.json` and `export.json` are the version 5 pair, from before trackers: five
   weeks (2026-09-21 to 2026-10-19), four with data, and 2026-09-28 left empty so it carries the plan
   before it forward; plans edited over time (sets, weights, Back extensions removed, Plank added),
   108 ticks, a diet with an added food, cardio (Cycling with a time, Running with a distance and a
   Route, K90), details for Push-ups (notes and two fields), Fish (one field) and Running, and
   non-default settings. A new cache format needs a new snapshot: `App.spec.ts` fails when the key
-  isn't `CACHE_PREFIX`'s. `App.spec.ts` seeds `storage-v6.json` and checks Export gives
-  `export-v6.json`. It also imports each export into an empty account and checks the cache and the
+  isn't `CACHE_PREFIX`'s. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
+  `export-v7.json`. It also imports each export into an empty account and checks the cache and the
   (fake) server both end up holding the sample, with the theme left on the device. To see the app
-  populated while developing, import `fixtures/transfer/sample/export-v6.json` from Settings →
+  populated while developing, import `fixtures/transfer/sample/export-v7.json` from Settings →
   Import… on a scratch origin. Tests read fixtures through `src/lib/__tests__/fixtures.ts`.
 - `fixtures/types/registry.json`: the tracker-kind registry, the first three trackers' kinds and
   names, and each kind's fields, daily-target key, new tracker's daily target and new-item goal. `src/lib/__tests__/trackerTypes.spec.ts` and the
@@ -448,7 +458,9 @@ listed in [api.md](api.md) §10):
   and marks from the trackers store in one shape for every kind.
 - `src/composables/__tests__/importSummary.spec.ts`: what an import adds (K123): trackers the account
   doesn't have and their data, data skipped for a tracker the account holds as another kind (as the
-  API does), and a file from before version 6 read onto the first three trackers.
+  API does), a file from before version 6 read onto the first three trackers, and details counted
+  by item: an item with rows in any week, a cleared one too, is the account's, and an item the file
+  brings only cleared rows for gains nothing.
 - `src/stores/__tests__/details.spec.ts`: the details store: a note edited on one week showing on
   every week (owned plans included), readers updating when an item's first details arrive, storing
   as the API would, fields beside the notes (unknown keys kept), and refusing a bad field key, notes
@@ -460,7 +472,8 @@ listed in [api.md](api.md) §10):
   once, an offline edit surviving a reload, conflicts (the server's copy with the notice, a cleared
   copy, a create again, no notice for the same details), a 404 kept and retried while a tick's 404
   is dropped, `too-large` and `quota` dropped with a notice, the outbox read back, an import sending
-  held details first, and sign-out. Also moving a `-v3` cache and outbox (notes lifted with the
+  held details first and the file's rows by week, export writing every row at version 7, and
+  sign-out. Also moving a `-v3` cache and outbox (notes lifted with the
   latest week winning, lifted notes sent only for a section with queued plan writes, an old tab
   ignored), and details in `diff` and `normaliseState`.
 - `src/stores/__tests__/sync.spec.ts`: the sync store against the fake API:

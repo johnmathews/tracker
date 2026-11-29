@@ -74,6 +74,7 @@ from .validate import (
     Portable,
     ProgrammeFile,
     RunFile,
+    SectionData,
     Tracked,
     Tracker,
     TrackerChanges,
@@ -3616,27 +3617,26 @@ def _insert_conversation(conn: sqlite3.Connection, user_id: int, c: Conversation
 # --- export and import ---------------------------------------------------------------------------
 
 
-def export_file(
-    conn: sqlite3.Connection, user_id: int, now: int, *, zone: tzinfo | None = None
-) -> dict[str, Any]:
-    """The file Settings → Export writes, version 6: the trackers, ended ones included, each
+def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, Any]:
+    """The file Settings → Export writes, version 7: the trackers, ended ones included, each
     tracker's plans and log under `sections` and its items' details under `details`, both by
     tracker id; the settings; Ask's conversations, which only the server holds; and, when the
     account has any, the programme library (`programmes`) and the runs (`runs`), each with its
     log, sealed days and mark events. Seal the runs first (`seal_runs`): an export is a read.
 
-    Version 6 holds one document per item: the one today's week shows (`details_in`), `now` read
-    in `zone` (the default time zone without one)."""
-    week = this_week(When(now, zone or ZoneInfo(DEFAULT_TIMEZONE)))
+    Version 7 holds every row of each item's details by week (`load_details`), a cleared week's
+    `{}` included, without revisions."""
     trackers: list[TrackerInfo] = []
     sections: dict[str, Any] = {}
-    details: dict[str, DetailsMap] = {}
+    details: dict[str, DetailsByWeek] = {}
     for t in load_trackers(conn, user_id):
         info: dict[str, Any] = {k: v for k, v in t.items() if k != "rev"}
         trackers.append(info)  # type: ignore[arg-type]
-        tracked = load_tracked(conn, user_id, t["id"], week)
-        sections[t["id"]] = {"plans": tracked["plans"], "log": tracked["log"]}
-        details[t["id"]] = tracked["details"]
+        sections[t["id"]] = {
+            "plans": _load_plans(conn, user_id, t["id"]),
+            "log": load_log(conn, user_id, t["id"]),
+        }
+        details[t["id"]] = load_details(conn, user_id, t["id"])
     file: dict[str, Any] = {
         "format": EXPORT_FORMAT,
         "version": EXPORT_VERSION,
@@ -3673,19 +3673,6 @@ def _add_trackers(conn: sqlite3.Connection, user_id: int, data: ExportData) -> d
     return have
 
 
-def _first_week(conn: sqlite3.Connection, user_id: int, section: str) -> str | None:
-    """The Monday of the tracker's first plan or tick week, keys that aren't dates aside: where an
-    item's one document goes (D3), as migration 20 placed each. None with neither."""
-    first: str | None = conn.execute(
-        "SELECT date(min(week), '-6 days', 'weekday 1') FROM ("
-        " SELECT week FROM plans WHERE user_id = ? AND section = ?"
-        " UNION ALL SELECT week FROM ticks WHERE user_id = ? AND section = ?"
-        ") WHERE date(week) IS week",
-        (user_id, section, user_id, section),
-    ).fetchone()[0]
-    return first
-
-
 def import_data(
     conn: sqlite3.Connection,
     user_id: int,
@@ -3693,7 +3680,6 @@ def import_data(
     *,
     quota: int,
     zone: tzinfo = UTC,
-    week: str | None = None,
 ) -> ImportResult:
     """Merge a parsed export in, never deleting (architecture.md §4); returns what it added.
 
@@ -3708,12 +3694,11 @@ def import_data(
     the account already has takes nothing from a file: its plans are its run's, and its past
     days are locked. `zone` reads the log's times, as the server's time zone does.
 
-    A file holds one document per item. An item with a document in any week keeps its rows. One
-    whose every row was cleared takes the file's in each of them, as a new revision, so a device
-    holding a cleared copy conflicts. One with no rows takes it at the tracker's first plan or tick
-    week, the file's included, or at `week` (this week's Monday in `zone` without one) when there
-    is neither (D3), so every week shows it."""
-    current = week or this_week(When(int(time.time()), zone))
+    Details merge by item (`merge_tracked`). An item with any rows keeps them all. A cleared row
+    (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6). An item
+    with no rows takes every row of the file's, each at revision 1. The file's rows already have
+    their weeks: `parse_export` puts a version 6 file's documents at each tracker's first week
+    (D3)."""
     weeks = ticks = details = 0
     kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
     kinds.update({t["id"]: t["kind"] for t in data["trackers"]})
@@ -3725,17 +3710,10 @@ def import_data(
         for section, incoming in data["sections"].items():
             if have.get(section) != kinds.get(section) or section in locked:
                 continue
-            rows = load_details(conn, user_id, section)
-            # An item has details when any week of it holds a document.
-            having: DetailsMap = {
-                item_id: next(doc for doc in by_week.values() if doc)
-                for item_id, by_week in rows.items()
-                if any(by_week.values())
-            }
-            existing: Tracked = {
+            existing: SectionData = {
                 "plans": _load_plans(conn, user_id, section),
                 "log": load_log(conn, user_id, section),
-                "details": having,
+                "details": load_details(conn, user_id, section),
             }
             summary = merge_summary(existing, incoming)
             weeks += summary["weeks"]
@@ -3765,24 +3743,18 @@ def import_data(
                         " hatch = hatch | (excluded.hatch & ~days)",
                         (user_id, section, log_week, item_id, *days_to_masks(days)),
                     )
-            # After the file's plans and marks, which can move the first week earlier.
-            first = _first_week(conn, user_id, section) or current
-            for item_id, doc in incoming["details"].items():
-                if item_id in having:
-                    continue
-                if item_id in rows:
-                    conn.execute(
-                        "UPDATE item_details SET details_json = ?, rev = rev + 1"
-                        " WHERE user_id = ? AND section = ? AND item_id = ?",
-                        (encode_details(doc), user_id, section, item_id),
-                    )
-                else:
-                    conn.execute(
-                        "INSERT INTO item_details"
-                        " (user_id, section, item_id, week, details_json, rev)"
-                        " VALUES (?, ?, ?, ?, ?, 1)",
-                        (user_id, section, item_id, first, encode_details(doc)),
-                    )
+            # An item with any rows keeps them all, a cleared one too (F6); one with none takes
+            # every row of the file's, as `merge_tracked` does.
+            conn.executemany(
+                "INSERT INTO item_details (user_id, section, item_id, week, details_json, rev)"
+                " VALUES (?, ?, ?, ?, ?, 1)",
+                [
+                    (user_id, section, item_id, row_week, encode_details(doc))
+                    for item_id, by_week in incoming["details"].items()
+                    if item_id not in existing["details"]
+                    for row_week, doc in by_week.items()
+                ],
+            )
         # Saved settings stay, but the file's goals and limits fill empty ones (merge_settings).
         saved = load_settings(conn, user_id)
         merged = merge_settings(saved, data["settings"])

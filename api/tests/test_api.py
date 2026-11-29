@@ -14,7 +14,7 @@ from tracker_api import auth, data
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
-from tracker_api.validate import MARKS, Mark
+from tracker_api.validate import MARKS, Mark, first_week
 
 from .conftest import ORIGIN, Clock
 from .fixtures import read_fixture
@@ -80,20 +80,23 @@ EMPTY_STATE: dict[str, Any] = {
 }
 
 
-def as_version_6(file: dict[str, Any], trackers: list[dict[str, Any]]) -> dict[str, Any]:
+def as_version_7(file: dict[str, Any], trackers: list[dict[str, Any]]) -> dict[str, Any]:
     """A version 5 file as the API exports it once imported: its fixed keys under `sections` and
-    `details` by tracker id, beside `trackers`."""
+    `details` by tracker id, beside `trackers`. Each item's document is a row at its tracker's
+    first week (D3)."""
     rest = {k: v for k, v in file.items() if k not in FIRSTS}
-    return {
-        **rest,
-        "version": 6,
-        "trackers": trackers,
-        "sections": {
-            s: {"plans": file.get(s, {}).get("plans", {}), "log": file.get(s, {}).get("log", {})}
-            for s in FIRSTS
-        },
-        "details": {s: file.get(s, {}).get("details", {}) for s in FIRSTS},
+    sections = {
+        s: {"plans": file.get(s, {}).get("plans", {}), "log": file.get(s, {}).get("log", {})}
+        for s in FIRSTS
     }
+    details = {
+        s: {
+            item_id: {first_week(sections[s]["plans"], sections[s]["log"]): doc}
+            for item_id, doc in file.get(s, {}).get("details", {}).items()
+        }
+        for s in FIRSTS
+    }
+    return {**rest, "version": 7, "trackers": trackers, "sections": sections, "details": details}
 
 
 def invite(config: Config, name: str) -> str:
@@ -1186,7 +1189,7 @@ def test_sample_import_then_export_round_trips(client: TestClient, config: Confi
         "conversations": 0,
     }
     exported = client.get("/api/export")
-    assert (sample["version"], exported.json()["version"]) == (5, 6)
+    assert (sample["version"], exported.json()["version"]) == (5, 7)
     assert (
         exported.headers["content-disposition"] == 'attachment; filename="tracker-2026-10-23.json"'
     )
@@ -1198,7 +1201,7 @@ def test_sample_import_then_export_round_trips(client: TestClient, config: Confi
     trackers = copy.deepcopy(FIRST_TRACKERS)
     trackers[0]["dailyTarget"], trackers[2]["dailyTarget"] = picks
     expected = {
-        **as_version_6(sample, trackers),
+        **as_version_7(sample, trackers),
         "exportedAt": "2026-10-23T08:00:00.000Z",
         "settings": {**sample["settings"], "dailyGoal": True, "weekTitle": "dates"},
         "conversations": [],
@@ -1213,6 +1216,28 @@ def test_sample_import_then_export_round_trips(client: TestClient, config: Confi
         "conversations": 0,
     }
     assert client.get("/api/export").json() == expected
+
+
+def test_a_version_7_round_trip_keeps_each_weeks_notes(client: TestClient, config: Config) -> None:
+    """October's and November's notes differ, and a later week is cleared: export and import
+    into another account keep each row at its week, and every week shows what it showed."""
+    sign_up(client, config)
+    pu = "/api/details/exercise/pu"
+    rows = {
+        "2026-10-05": {"notes": "October.", "fields": {"equipment": "Mat"}},
+        "2026-11-02": {"notes": "November."},
+        "2026-11-16": {},
+    }
+    for week, doc in rows.items():
+        assert client.put(f"{pu}/{week}", json={"details": doc, "rev": 0}).status_code == 200
+    exported = client.get("/api/export").json()
+    assert exported["details"]["exercise"] == {"pu": rows}
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, exported).json()["details"] == 1
+        assert bob.get("/api/state").json()["detailsByWeek"]["exercise"] == {"pu": rows}
+        again = bob.get("/api/export").json()
+        assert {**again, "exportedAt": ""} == {**exported, "exportedAt": ""}
 
 
 def test_import_merges_without_deleting(client: TestClient, config: Config) -> None:
@@ -1322,7 +1347,7 @@ def test_import_fills_empty_limits_only(client: TestClient, config: Config) -> N
         ("null", "json"),
         ('{"format": "fitness-planner-export", "version": 1, "x": NaN}', "json"),
         ({"plans": {}}, "format"),
-        ({"format": "fitness-planner-export", "version": 7}, "version"),
+        ({"format": "fitness-planner-export", "version": 8}, "version"),
         ({"format": "fitness-planner-export", "version": 0}, "version"),
     ],
 )
@@ -1384,7 +1409,7 @@ def test_import_keeps_existing_marks_and_fills_empty_days(
     }
 
 
-def test_a_version_1_import_exports_as_version_6(client: TestClient, config: Config) -> None:
+def test_a_version_1_import_exports_as_version_7(client: TestClient, config: Config) -> None:
     sign_up(client, config)
     old = {
         "format": "fitness-planner-export",
@@ -1401,7 +1426,7 @@ def test_a_version_1_import_exports_as_version_6(client: TestClient, config: Con
         "conversations": 0,
     }
     exported = client.get("/api/export").json()
-    assert exported["version"] == 6
+    assert exported["version"] == 7
     assert exported["sections"]["exercise"]["log"] == {
         WEEK: {"pu": ["great", None, "great", None, None, None, None]}
     }
@@ -1528,7 +1553,7 @@ def test_export_then_import_round_trips_conversations(client: TestClient, config
     sign_up(client, config)
     add_conversation(config, 1, CONVERSATION)
     exported = client.get("/api/export").json()
-    assert exported["version"] == 6
+    assert exported["version"] == 7
     assert exported["conversations"] == [CONVERSATION]
     nothing = {"trackers": 0, "weeks": 0, "ticks": 0, "details": 0, "settings": False}
     with other_client(config) as bob:

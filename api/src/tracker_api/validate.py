@@ -11,7 +11,7 @@ import json
 import math
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Literal, NotRequired, TypedDict, TypeIs, cast
@@ -27,14 +27,17 @@ EXPORT_FORMAT = "tracker-export"
 #: Files exported under the app's earlier names (Fitness Planner, and Exercise Planner before it)
 #: carry these formats; they import as if current.
 OLD_EXPORT_FORMATS = ("fitness-planner-export", "exercise-planner-export")
-#: Version 6 files carry the account's trackers (K123), and each tracker's plans and log under
-#: `sections` and its items' details under `details`, both keyed by tracker id. Version 5 files
+#: Version 7 files keep each item's details by week: `details[tracker][item][monday]`, every row,
+#: a cleared week's `{}` included. Version 6 files carry the account's trackers (K123), and each
+#: tracker's plans and log under `sections` and its items' details under `details`, both keyed by
+#: tracker id, one document per item. A file of version 6 or older puts each document at its
+#: tracker's first week (`first_week`, D3), so every week shows it. Version 5 files
 #: carry the first three trackers under fixed keys (`exercise`, `cardio`, `diet`), each with its
 #: items' details (notes and fields) beside its plans and log. Version 4 files may carry a note on
 #: an exercise or a food in a week's plan (K43); it lifts into the item's details on import, the
 #: latest week's winning. Version 3 files carry a mark per day with its drawing (`great`,
 #: `partial-solid`, `missed-hatch` … or null). Version 2 files carry the kinds alone, which read
-#: as the zigzag; version 1 files a `true` per done day, which reads as `great`. All six import.
+#: as the zigzag; version 1 files a `true` per done day, which reads as `great`. All seven import.
 #: Settings may carry My goals (`goals`) and the limits note (`limits`, K107) with no new version,
 #: as `foodPick` came: a reader from before them drops the key, and a file without them reads as
 #: none. Ask's conversations (`conversations`) came the same way, and so did Daily goal
@@ -43,12 +46,22 @@ OLD_EXPORT_FORMATS = ("fitness-planner-export", "exercise-planner-export")
 #: programme library (`programmes`) and the programme runs (`runs`: each with its log, sealed days
 #: and mark events) came the same way: a reader from before them drops the keys, and the runs'
 #: trackers then read as ordinary ones, with their plans and marks.
-EXPORT_VERSION = 6
+EXPORT_VERSION = 7
 #: The last version whose notes live in plan items.
 LAST_ITEM_NOTES_VERSION = 4
 #: The last version whose sections are the first three trackers' fixed keys.
 LAST_FIXED_VERSION = 5
-READ_VERSIONS = (1, 2, 3, LAST_ITEM_NOTES_VERSION, LAST_FIXED_VERSION, EXPORT_VERSION)
+#: The last version with one details document per item, before they had weeks.
+LAST_ONE_DOC_VERSION = 6
+READ_VERSIONS = (
+    1,
+    2,
+    3,
+    LAST_ITEM_NOTES_VERSION,
+    LAST_FIXED_VERSION,
+    LAST_ONE_DOC_VERSION,
+    EXPORT_VERSION,
+)
 
 MIN_TARGET, MAX_TARGET = 0, 7
 MIN_DAILY_PICK, MAX_DAILY_PICK = 1, 8
@@ -160,15 +173,26 @@ type DetailsMap = dict[str, Details]
 #: One item's rows: each Monday with a row of its own to its document. A row holding `{}` is a week
 #: cleared on purpose (D2), so it stays.
 type WeekDetails = dict[str, Details]
-#: Each item's rows by item id, then week, as `item_details` stores them and `GET /state` sends
-#: them (`detailsByWeek`).
+#: Each item's rows by item id, then week, as `item_details` stores them, `GET /state` sends
+#: them (`detailsByWeek`) and a version 7 file carries them.
 type DetailsByWeek = dict[str, WeekDetails]
 
 
 class Tracked(TypedDict):
+    """One tracker's plans and log, and its items' details as one week shows them."""
+
     plans: Plans
     log: Log
     details: DetailsMap
+
+
+class SectionData(TypedDict):
+    """One tracker's data in a file, as `parse_export` reads it and the import merges it: its
+    plans and log, and its items' rows by week. The app's `SectionData` (src/lib/transfer.ts)."""
+
+    plans: Plans
+    log: Log
+    details: DetailsByWeek
 
 
 class TrackerInfo(TypedDict):
@@ -308,11 +332,12 @@ class RunFile(TypedDict):
 
 
 class ExportData(TypedDict):
-    """A file as read: its trackers (none before version 6) and each tracker's data by id. The
-    first three ids are always there, so a file from before version 6 maps onto them."""
+    """A file as read: its trackers (none before version 6) and each tracker's data by id, its
+    details by item and week. The first three ids are always there, so a file from before
+    version 6 maps onto them."""
 
     trackers: list[TrackerInfo]
-    sections: dict[str, Tracked]
+    sections: dict[str, SectionData]
     settings: Portable | None
     #: Present only when the file carries a list of them.
     conversations: NotRequired[list[Conversation]]
@@ -506,6 +531,33 @@ def normalise_details_by_week(v: object) -> DetailsByWeek:
         if kept:
             out[item_id] = kept
     return out
+
+
+def _real_date(key: str) -> date | None:
+    """A week key's date, or None when the key isn't a real date (`2026-02-30`)."""
+    if not is_week(key):
+        return None
+    try:
+        return date.fromisoformat(key)
+    except ValueError:
+        return None
+
+
+def first_week(plans: Mapping[str, object], log: Mapping[str, object]) -> str | None:
+    """The Monday of the earliest plan or log week that is a real date, or None with neither:
+    where a tracker's details from before they had weeks go (D3), so every week shows them. A
+    file's week keys are checked for shape alone, so a key that isn't a Monday counts as its
+    week's. The app's `firstWeek` (src/lib/weekDetails.ts)."""
+    days = [d for d in map(_real_date, (*plans, *log)) if d is not None]
+    if not days:
+        return None
+    first = min(days)
+    return (first - timedelta(days=first.weekday())).isoformat()
+
+
+def _at_week(docs: DetailsMap, week: str) -> DetailsByWeek:
+    """Each item's one document as its only row, at `week`. The app's `detailsAtWeek`."""
+    return {item_id: {week: doc} for item_id, doc in docs.items()}
 
 
 def lift_notes(section: Section, v: object) -> DetailsMap:
@@ -989,28 +1041,35 @@ def parse_json(text: str) -> object:
     return parsed
 
 
-def section(name: Section, v: object, *, item_notes: bool) -> Tracked:
+def section(name: Section, v: object, *, item_notes: bool, week: str) -> SectionData:
     """One of the first three trackers' sections in a file of version 5 or older. With
     `item_notes` (version 4 or older) the details come from the plans' notes, and any `details`
-    key is not read."""
+    key is not read. Each item's document goes at the section's first week, or at `week`, the
+    importing side's current week, with neither (D3)."""
     if not isinstance(v, dict):
         return {"plans": {}, "log": {}, "details": {}}
-    plans = v.get("plans")
-    details = lift_notes(name, plans) if item_notes else normalise_details_map(v.get("details"))
-    return {
-        "plans": normalise_plans(SECTION_TYPES[name].id, plans),
-        "log": normalise_log(v.get("log")),
-        "details": details,
-    }
+    raw = v.get("plans")
+    plans = normalise_plans(SECTION_TYPES[name].id, raw)
+    log = normalise_log(v.get("log"))
+    docs = lift_notes(name, raw) if item_notes else normalise_details_map(v.get("details"))
+    return {"plans": plans, "log": log, "details": _at_week(docs, first_week(plans, log) or week)}
 
 
-def tracked(kind: TypeId, v: object, details: object) -> Tracked:
-    """One tracker's data in a version 6 file: its section and its details, read apart."""
+def tracked(kind: TypeId, v: object, details: object, *, undated: str | None) -> SectionData:
+    """One tracker's data in a file of version 6 or 7: its section and its details, read apart.
+    A version 7 file's details are rows by week (`undated` None). A version 6 file's are one
+    document per item, which goes at the tracker's first week, or at `undated`, the importing
+    side's current week, with neither (D3)."""
     raw: dict[str, Any] = v if isinstance(v, dict) else {}
+    plans = normalise_plans(kind, raw.get("plans"))
+    log = normalise_log(raw.get("log"))
+    if undated is None:
+        return {"plans": plans, "log": log, "details": normalise_details_by_week(details)}
+    docs = normalise_details_map(details)
     return {
-        "plans": normalise_plans(kind, raw.get("plans")),
-        "log": normalise_log(raw.get("log")),
-        "details": normalise_details_map(details),
+        "plans": plans,
+        "log": log,
+        "details": _at_week(docs, first_week(plans, log) or undated),
     }
 
 
@@ -1248,12 +1307,18 @@ def normalise_run_files(v: list[Any]) -> list[RunFile]:
     return out
 
 
-def parse_export(text: str) -> ImportData:
+def parse_export(text: str, *, week: str | None = None) -> ImportData:
     """Read an export file, or raise ExportError. Valid files normalise like stored data.
 
-    A file from before version 6 maps its fixed keys onto the first three trackers' ids. A
-    version 6 file's data is read for the first three ids and for each of its trackers, by that
-    tracker's kind; data under any other id is dropped."""
+    A file from before version 6 maps its fixed keys onto the first three trackers' ids. A file
+    of version 6 or 7 is read for the first three ids and for each of its trackers, by that
+    tracker's kind; data under any other id is dropped.
+
+    Every version reads as rows by week. A file of version 6 or older holds one document per
+    item, which goes at its tracker's first week (`first_week`, D3), so every week shows it.
+    `week`, a Monday, is the importing side's current week: it takes the documents of a tracker
+    with no plans or log. Without one it is today's Monday by the machine's clock."""
+    undated = week or (date.today() - timedelta(days=date.today().weekday())).isoformat()
     parsed = parse_json(text)
     if parsed is None:
         raise ExportError("json")
@@ -1270,16 +1335,20 @@ def parse_export(text: str) -> ImportData:
         item_notes = version <= LAST_ITEM_NOTES_VERSION
         data["trackers"] = []
         data["sections"] = {
-            name: section(name, parsed.get(name), item_notes=item_notes) for name in SECTIONS
+            name: section(name, parsed.get(name), item_notes=item_notes, week=undated)
+            for name in SECTIONS
         }
     else:
         trackers = normalise_trackers(parsed.get("trackers"))
         kinds: dict[str, TypeId] = {name: t.id for name, t in SECTION_TYPES.items()}
         kinds.update({t["id"]: t["kind"] for t in trackers})
         sections, details = _dict(parsed.get("sections")), _dict(parsed.get("details"))
+        one_doc = undated if version <= LAST_ONE_DOC_VERSION else None
         data["trackers"] = trackers
         data["sections"] = {
-            tracker_id: tracked(kind, sections.get(tracker_id), details.get(tracker_id))
+            tracker_id: tracked(
+                kind, sections.get(tracker_id), details.get(tracker_id), undated=one_doc
+            )
             for tracker_id, kind in kinds.items()
         }
     data["settings"] = normalise_portable(settings) if isinstance(settings, dict) else None
@@ -1299,18 +1368,20 @@ def parse_export(text: str) -> ImportData:
 NO_DAYS: Days = [None] * 7
 
 
-def merge_tracked(existing: Tracked, incoming: Tracked) -> Tracked:
-    """Merge without deleting: existing weeks keep their plan, per week, item and day a marked
-    day keeps its mark while an empty one takes the file's, and an item with details keeps them
-    while one without takes the file's. Returns new objects."""
+def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
+    """Merge without deleting: existing weeks keep their plan, and per week, item and day a
+    marked day keeps its mark while an empty one takes the file's. Details merge by item: an
+    item with any rows keeps them all, and one with none takes all of the file's. A cleared row
+    (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6).
+    Returns new objects."""
     plans = copy.deepcopy(existing["plans"])
     for week, items in incoming["plans"].items():
         if week not in plans:
             plans[week] = copy.deepcopy(items)
     details = copy.deepcopy(existing["details"])
-    for item_id, doc in incoming["details"].items():
+    for item_id, rows in incoming["details"].items():
         if item_id not in details:
-            details[item_id] = copy.deepcopy(doc)
+            details[item_id] = copy.deepcopy(rows)
     log: Log = {}
     for week in {**existing["log"], **incoming["log"]}:
         mine = existing["log"].get(week, {})
@@ -1325,16 +1396,21 @@ def merge_tracked(existing: Tracked, incoming: Tracked) -> Tracked:
     return {"plans": plans, "log": log, "details": details}
 
 
-def merge_summary(existing: Tracked, incoming: Tracked) -> Summary:
+def merge_summary(existing: SectionData, incoming: SectionData) -> Summary:
     """What a merge would add: weeks that gain a plan, empty days that gain a mark, and items
-    that gain details."""
+    that gain details, counted by item rather than by row. An item gains details when it has no
+    rows and the file brings a document for it: rows that are all cleared bring nothing to show."""
     weeks = sum(1 for w in incoming["plans"] if w not in existing["plans"])
     ticks = 0
     for week, entries in incoming["log"].items():
         for item_id, days in entries.items():
             mine = existing["log"].get(week, {}).get(item_id, NO_DAYS)
             ticks += sum(1 for i, m in enumerate(days) if m is not None and mine[i] is None)
-    details = sum(1 for i in incoming["details"] if i not in existing["details"])
+    details = sum(
+        1
+        for i, rows in incoming["details"].items()
+        if i not in existing["details"] and any(rows.values())
+    )
     return {"weeks": weeks, "ticks": ticks, "details": details}
 
 

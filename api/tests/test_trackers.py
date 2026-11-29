@@ -1,6 +1,6 @@
 """Trackers each account owns (K123, docs/specs/2026-11-14-account-trackers.md): the REST
 endpoints, the weeks a tracker shows in, the daily targets kept in step with settings, the state
-and export version 6."""
+and export version 7."""
 
 import copy
 import json
@@ -450,7 +450,7 @@ def test_users_keep_their_own_trackers(client: TestClient, config: Config) -> No
     ]
 
 
-# --- the state and export version 6 -----------------------------------------------------------
+# --- the state and export version 7 -----------------------------------------------------------
 
 
 def test_the_state_carries_trackers_and_the_older_keys(client: TestClient, config: Config) -> None:
@@ -506,12 +506,12 @@ def alices_account(client: TestClient, config: Config) -> dict[str, str]:
     return {"upper": upper, "swim": swim}
 
 
-def test_export_is_version_6_and_imports_into_another_account(
+def test_export_is_version_7_and_imports_into_another_account(
     client: TestClient, config: Config
 ) -> None:
     made = alices_account(client, config)
     exported = client.get("/api/export").json()
-    assert exported["version"] == 6
+    assert exported["version"] == 7
     assert [t["id"] for t in exported["trackers"]] == [
         "exercise",
         "cardio",
@@ -529,7 +529,8 @@ def test_export_is_version_6_and_imports_into_another_account(
         "plans": {WEEK: [PUSHUPS]},
         "log": {WEEK: {"pu": [None, None, "great-solid", None, None, None, None]}},
     }
-    assert exported["details"][made["upper"]] == {"pu": {"notes": "Slow."}}
+    # The route without a week wrote this week's row.
+    assert exported["details"][made["upper"]] == {"pu": {WEEK: {"notes": "Slow."}}}
     with other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
         r = post_import(bob, exported)
@@ -604,21 +605,47 @@ def test_a_version_5_file_imports_onto_the_first_three(client: TestClient, confi
     }
     exported = client.get("/api/export").json()
     assert exported["sections"]["exercise"]["plans"] == {WEEK: [PUSHUPS]}
-    assert exported["details"]["exercise"] == {"pu": {"notes": "Old."}}
+    assert exported["details"]["exercise"] == {"pu": {WEEK: {"notes": "Old."}}}
     assert exported["sections"]["cardio"]["log"] == {WEEK: {"cy": ["great"] + [None] * 6}}
     assert exported["sections"]["diet"]["plans"] == {WEEK: []}
 
 
-def test_the_v6_sample_imports_and_exports_as_it_was(client: TestClient, config: Config) -> None:
+def test_the_v7_sample_imports_and_exports_as_it_was(client: TestClient, config: Config) -> None:
+    from .fixtures import read_fixture
+
+    sample = read_fixture("sample/export-v7.json")
+    sign_up(client, config)
+    r = post_import(client, sample)
+    assert (r.json()["trackers"], r.json()["details"]) == (2, 4)
+    exported = client.get("/api/export").json()
+    assert {**exported, "exportedAt": ""} == {**sample, "exportedAt": ""}
+    assert json.loads(json.dumps(exported)) == exported
+
+
+def test_the_v6_sample_imports_each_document_at_its_trackers_first_week(
+    client: TestClient, config: Config
+) -> None:
+    """A file from before details had weeks (D3): each item's one document becomes a row at the
+    Monday of its tracker's first plan or log week, and the export is version 7."""
     from .fixtures import read_fixture
 
     sample = read_fixture("sample/export-v6.json")
     sign_up(client, config)
     r = post_import(client, sample)
-    assert r.json()["trackers"] == 2
+    assert (r.json()["trackers"], r.json()["details"]) == (2, 4)
     exported = client.get("/api/export").json()
-    assert {**exported, "exportedAt": ""} == {**sample, "exportedAt": ""}
-    assert json.loads(json.dumps(exported)) == exported
+    firsts = {"exercise": "2026-09-21", "cardio": "2026-10-12", "diet": "2026-09-21"}
+    firsts |= {"xmgx1k2a9": "2026-10-12", "xmgx1k3b7": "2026-10-05"}
+    details = {
+        tracker_id: {item_id: {firsts[tracker_id]: doc} for item_id, doc in docs.items()}
+        for tracker_id, docs in sample["details"].items()
+    }
+    assert {**exported, "exportedAt": ""} == {
+        **sample,
+        "version": 7,
+        "details": details,
+        "exportedAt": "",
+    }
 
 
 def test_a_file_brings_at_most_max_trackers(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -655,7 +655,7 @@ def create_app(
     @app.get("/api/export")
     def export(user: User, conn: Conn, response: Response) -> dict[str, Any]:
         data.seal_runs(conn, user.id, now())
-        file = data.export_file(conn, user.id, config.clock(), zone=config.timezone)
+        file = data.export_file(conn, user.id, config.clock())
         day = file["exportedAt"][:10]
         response.headers["Content-Disposition"] = f'attachment; filename="tracker-{day}.json"'
         return file
@@ -663,16 +663,13 @@ def create_app(
     @app.post("/api/import")
     def import_(text: Annotated[str, Depends(body_text)], user: User, conn: Conn) -> dict[str, Any]:
         try:
-            parsed = parse_export(text)
+            # A file from before details had weeks puts a tracker's documents at this week when
+            # the tracker has no plans or log (D3).
+            parsed = parse_export(text, week=config.this_week())
         except ExportError as e:
             raise ApiError(400, e.code) from None
         result = data.import_data(
-            conn,
-            user.id,
-            parsed,
-            quota=config.user_quota_bytes,
-            zone=config.timezone,
-            week=config.this_week(),
+            conn, user.id, parsed, quota=config.user_quota_bytes, zone=config.timezone
         )
         return dict(result)
 

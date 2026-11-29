@@ -1,8 +1,8 @@
 """`tracker-admin seed-demo`: a demo account with three weeks of plausible marks, for a local stack
 only (docs/api.md §5). It goes through the same parser and merge as Settings → Import, so it
 adds a week's plan only where the account has none, fills only empty days, and gives details only
-to items that have none: a second run changes nothing, and nothing the person wrote or marked by
-hand is ever overwritten.
+to items with no rows, a cleared row counting as the account's own: a second run changes nothing,
+and nothing the person wrote, cleared or marked by hand is ever overwritten.
 
 It also gives the account a running programme (docs/programmes.md): the beginner programme of
 `fixtures/programmes/valid/beginner-5x5.json` in the library, and a run of it that started three
@@ -347,9 +347,13 @@ def require_local(config: Config) -> None:
 
 def demo_file(today: date) -> str:
     """The demo weeks as an export file of the current version, ending this week; days after
-    `today` stay empty. It fills the first three trackers, which every account has."""
+    `today` stay empty. It fills the first three trackers, which every account has. Each demo
+    item's details are one row, at the first demo week, so every week shows them (D3)."""
     monday = today - timedelta(days=today.weekday())
     weeks = [monday - timedelta(weeks=2), monday - timedelta(weeks=1), monday]
+
+    def rows(docs: dict[str, dict[str, object]]) -> dict[str, object]:
+        return {item: {weeks[0].isoformat(): doc} for item, doc in docs.items()}
 
     def section(items: list[dict[str, object]], marks: list[Week]) -> dict[str, object]:
         log: dict[str, Week] = {}
@@ -373,9 +377,9 @@ def demo_file(today: date) -> str:
                 "diet": section(FOODS, FOOD_WEEKS),
             },
             "details": {
-                "exercise": EXERCISE_DETAILS,
-                "cardio": CARDIO_DETAILS,
-                "diet": FOOD_DETAILS,
+                "exercise": rows(EXERCISE_DETAILS),
+                "cardio": rows(CARDIO_DETAILS),
+                "diet": rows(FOOD_DETAILS),
             },
             "settings": {"accent": "#30d158", "dailyPick": 3, "foodPick": 2, "dailyGoal": True},
         }

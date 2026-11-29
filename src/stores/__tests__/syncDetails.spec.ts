@@ -574,7 +574,11 @@ describe('sync of item details', () => {
     const outcome = await sync.importFile({
       trackers: [],
       sections: {
-        exercise: { plans: {}, log: {}, details: { pl: { notes: 'From the file' } } },
+        exercise: {
+          plans: {},
+          log: {},
+          details: { pl: { [LAST]: { notes: 'October' }, [WEEK]: { notes: 'From the file' } } },
+        },
         cardio: { plans: {}, log: {}, details: {} },
         diet: { plans: {}, log: {}, details: {} },
       },
@@ -587,13 +591,17 @@ describe('sync of item details', () => {
     const imported = api.calls.find((c) => c.path === '/import')!.body as {
       details: Record<string, unknown>
     }
-    // Still version 6: one document per item, which the server places.
-    expect(imported.details.exercise).toEqual({ pl: { notes: 'From the file' } })
+    // Version 7: the file's rows by week, which the server stores as they come.
+    expect(imported).toMatchObject({ version: 7 })
+    expect(imported.details.exercise).toEqual({
+      pl: { [LAST]: { notes: 'October' }, [WEEK]: { notes: 'From the file' } },
+    })
     expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Before the import')
+    expect(details.notesOf('exercise', 'pl', LAST)).toBe('October')
     expect(details.notesOf('exercise', 'pl', WEEK)).toBe('From the file')
   })
 
-  it('exports each item’s details as the current week shows them, at version 6', async () => {
+  it('exports every row of each item’s details, cleared ones too, at version 7', async () => {
     const a = api.accounts.get(USER)!
     a.details.exercise.sq = {
       [LAST]: { doc: { notes: 'October' }, rev: 1 },
@@ -603,8 +611,12 @@ describe('sync of item details', () => {
     a.details.exercise.kh = { [WEEK]: { doc: {}, rev: 2 } }
     const { sync } = await start()
     const file = sync.exportFile(NOW)
-    expect(file.version).toBe(6)
-    expect(file.details.exercise).toEqual({ sq: { notes: 'Now' }, pu: { notes: 'Carried' } })
+    expect(file.version).toBe(7)
+    expect(file.details.exercise).toEqual({
+      sq: { [LAST]: { notes: 'October' }, [WEEK]: { notes: 'Now' } },
+      pu: { [LAST]: { notes: 'Carried' } },
+      kh: { [WEEK]: {} },
+    })
   })
 
   it('forgets the details on sign-out with the rest of the user’s data', async () => {
