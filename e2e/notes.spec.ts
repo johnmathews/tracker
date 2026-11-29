@@ -1,5 +1,5 @@
 // An item's note (WeekGrid card, K43): one line under the name and chips, and the whole of it in
-// a popover with working links. The note is the item's details' notes, one copy for every week
+// a popover with working links. The note is the item's details' notes for the week on show
 // (D2). The popover opens in a real browser here; jsdom can't lay it out.
 import { expect, test } from '@playwright/test'
 import { openApp } from './support'

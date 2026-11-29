@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=6500 subtitle="An item's own page, in rows like Settings: the name with its pen, this week's plan, notes, details and recent weeks, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and the new item page (K104)" -->
+<!-- @dsCard group="Screens" height=6500 subtitle="An item's own page, in rows like Settings: the name with its pen, the week line, this week's plan, notes, details and recent weeks, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and the new item page (K104)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -30,6 +30,8 @@
   h2.title-2 { margin: 0; font-size: 27px; line-height: 34px; }
   .lede { margin: 0; max-width: 60ch; color: var(--ink-secondary); font-size: 19px; line-height: 28px; }
   .lede strong { color: var(--ink); font-weight: 600; }
+  /* The week line (option B, 261129-week-notes): under the name, whose notes and details these are. */
+  .page > .lede.weekline { margin: -12px 0 28px; }
 
   /* Fields in columns at least 300px wide: two to a row on a laptop. Link takes a row of its own. */
   .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px 28px; align-items: start; }
@@ -204,6 +206,7 @@
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button></div>
     <p class="type label">Exercise</p>
     <div class="titleline" data-rename><h1 class="title-1" tabindex="-1">Kettlebell swings</h1><button type="button" class="pen" aria-label="Rename Kettlebell swings" data-pen><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><span class="chip label">3 × 15</span><span class="chip label">16 kg</span><div class="renamebox"><input class="rename" aria-label="Name" value="Kettlebell swings"></div><button type="button" class="btn quiet done" data-done><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
+    <p class="lede weekline">Notes and details for this week. An edit carries on into the weeks after it.</p>
 
     <section class="sec" aria-labelledby="s-plan">
       <h2 class="title-2" id="s-plan">This week’s plan</h2>
@@ -348,13 +351,13 @@ Good with yoghurt in the morning, or on their own after training.</textarea>
 </div>
 
 <div class="gap"></div>
-<p class="variant label">Opened for an item that isn’t in this week’s plan: the plan section is read-only</p>
+<p class="variant label">Opened for an item that isn’t in this week’s plan: the plan, notes and details are read-only, from the latest week whose plan holds it</p>
 <div class="stage">
   <div class="page">
+    <p class="lede weekline" style="margin-top: 0">Kettlebell swings isn’t in this week’s plan. Its plan, notes and details are from the week of 12 October.</p>
     <section class="sec" aria-labelledby="r-plan">
       <h2 class="title-2" id="r-plan">Latest plan</h2>
       <div class="content">
-        <p class="lede">Kettlebell swings isn’t in this week’s plan. This is its plan from the week of 12 October.</p>
         <dl class="plan">
           <div><dt class="label">Sets</dt><dd>3</dd></div>
           <div><dt class="label">Measure</dt><dd>Reps</dd></div>
@@ -362,6 +365,18 @@ Good with yoghurt in the morning, or on their own after training.</textarea>
           <div><dt class="label">Weight in kg</dt><dd>16</dd></div>
           <div><dt class="label">Sides</dt><dd>Per set</dd></div>
           <div><dt class="label">Times a week</dt><dd>3</dd></div>
+        </dl>
+      </div>
+    </section>
+    <section class="sec" aria-labelledby="r-notes">
+      <h2 class="title-2" id="r-notes">Notes</h2>
+      <div class="content"><div class="note-body"><p><strong>Hinge, don’t squat.</strong> The hips drive the bell.</p></div></div>
+    </section>
+    <section class="sec" aria-labelledby="r-details">
+      <h2 class="title-2" id="r-details">Details</h2>
+      <div class="content">
+        <dl class="plan">
+          <div><dt class="label">Equipment</dt><dd>12 kg kettlebell</dd></div>
         </dl>
       </div>
     </section>

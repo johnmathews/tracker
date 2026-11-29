@@ -4,7 +4,7 @@ import { TRACKER_TYPES, type TrackerTypeId } from '@/lib/trackerTypes'
 
 /**
  * Anything tracked as a tick per day against a weekly goal: exercises and foods. Its notes are its
- * details, one copy for every week (src/stores/details.ts), not part of a week's plan.
+ * details for the week on show (src/stores/details.ts), not part of a week's plan.
  */
 export type Tracked = { id: string; name: string; target: number }
 

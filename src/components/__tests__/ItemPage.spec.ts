@@ -344,6 +344,39 @@ describe('details', () => {
   })
 })
 
+describe('the line saying whose notes and details the page shows (option B, 261129-week-notes)', () => {
+  const line = () => wrapper!.get('[data-testid="item-week-line"]').text()
+
+  it('says an edit on this week carries on into the weeks after it', () => {
+    mountPage()
+    expect(line()).toBe(
+      'Notes and details for this week. An edit carries on into the weeks after it.',
+    )
+  })
+
+  it('says an edit on an earlier week changes only that week', () => {
+    usePlannerStore().prevWeek()
+    mountPage()
+    expect(line()).toBe(
+      'Notes and details for the week of 12 October. An edit changes only that week.',
+    )
+  })
+
+  it('says an edit on a later week carries on, as nothing after it is pinned', () => {
+    usePlannerStore().nextWeek()
+    mountPage()
+    expect(line()).toBe(
+      'Notes and details for the week of 26 October. An edit carries on into the weeks after it.',
+    )
+  })
+
+  it('goes while arranging, where the arranging line takes its place', async () => {
+    mountPage()
+    await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
+    expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
+  })
+})
+
 describe('another week’s notes and details', () => {
   beforeEach(() => {
     useDetailsStore().adopt({
@@ -634,8 +667,10 @@ describe('an item not in the week', () => {
     mountPage()
     const plan = section('plan')
     expect(plan.get('h2').text()).toBe('Latest plan')
-    expect(wrapper!.get('[data-testid="item-plan-line"]').text()).toBe(
-      'Kettlebell swings isn’t in this week’s plan. This is its plan from the week of 12 October.',
+    // One line under the name says it for the plan, the notes and the details (option B).
+    expect(wrapper!.find('[data-testid="item-plan-line"]').exists()).toBe(false)
+    expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
+      'Kettlebell swings isn’t in this week’s plan. Its plan, notes and details are from the week of 12 October.',
     )
     const dl = plan.get('[data-testid="item-latest-plan"]')
     expect(dl.element.tagName).toBe('DL')
@@ -652,16 +687,47 @@ describe('an item not in the week', () => {
       '3 × 15',
       '16 kg',
     ])
-    // Notes and details work as usual.
-    expect(button().text()).toBe('Edit notes')
-    expect(field('equipment').element.value).toBe('16 kg kettlebell')
+    // Notes and details are read-only too, from the latest plan's week: an edit here would land
+    // on a week whose plan doesn't hold the item (F4).
+    expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toContain('Hinge, don’t squat.')
+    expect(section('notes').findAll('button, textarea')).toHaveLength(0)
+    expect(section('details').findAll('input')).toHaveLength(0)
+    expect(
+      section('details')
+        .get('[data-testid="item-latest-details"]')
+        .findAll('div')
+        .map((d) => [d.get('dt').text(), d.get('dd').text()]),
+    ).toEqual([['Equipment', '16 kg kettlebell']])
+  })
+
+  it('reads its notes and details from the latest plan’s week, not the week opened', () => {
+    trackerView('exercise').plans['2026-10-19'] = [{ ...PU }]
+    useDetailsStore().adopt({
+      exercise: {
+        ks: {
+          [SEED]: { notes: 'October' },
+          '2026-10-12': { notes: 'Its last week' },
+          [WEEK]: { notes: 'After it left the plan' },
+        },
+      },
+    })
+    mountPage()
+    expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toBe('Its last week')
+  })
+
+  it('says so when that week has no notes or details', () => {
+    trackerView('exercise').plans['2026-10-19'] = [{ ...PU }]
+    useDetailsStore().adopt({ exercise: {} })
+    mountPage()
+    expect(section('notes').text()).toContain('No notes.')
+    expect(section('details').text()).toContain('No details.')
   })
 
   it('writes a timed exercise’s settings, and names another week it was opened from', () => {
     usePlannerStore().prevWeek()
     mountPage('exercise', 'pl')
-    expect(wrapper!.get('[data-testid="item-plan-line"]').text()).toBe(
-      'Plank isn’t in the plan for the week of 12 October. This is its plan from the week of 5 October.',
+    expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
+      'Plank isn’t in the plan for the week of 12 October. Its plan, notes and details are from the week of 5 October.',
     )
     const dl = section('plan').get('dl')
     expect(dl.findAll('div').map((d) => [d.get('dt').text(), d.get('dd').text()])).toEqual([

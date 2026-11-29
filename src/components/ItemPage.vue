@@ -121,12 +121,33 @@ const planHeading = computed(() => {
   if (!inWeek.value) return 'Latest plan'
   return isCurrent.value ? 'This week’s plan' : `Plan for the week of ${weekName.value}`
 })
-/** Only an item missing from the week says more than its heading: whose plan it is showing. */
-const planLine = computed(() => {
-  if (inWeek.value) return null
-  const where = isCurrent.value ? 'this week’s plan' : `the plan for the week of ${weekName.value}`
-  const from = dayMonth(weekMonday(latest.value!.week))
-  return `${shown.value!.name} isn’t in ${where}. This is its plan from the week of ${from}.`
+/**
+ * The item isn't in the week opened (an old address, or an item since removed): its plan, notes
+ * and details show read-only, from the latest week whose plan holds it (F4).
+ */
+const absent = computed(() => !ownItem.value && latest.value !== null)
+/**
+ * One line under the name, for the whole page (option B, mockup 261129-week-notes): which week's
+ * notes and details the page shows and how far an edit reaches. An edit on a week before this one
+ * changes only that week (D5); on this week or a later one it carries on into the weeks after.
+ * For an item not in the week, it says whose plan, notes and details are showing instead.
+ */
+const weekLine = computed(() => {
+  // No plan holds it any more (another tab removed it): App leaves, and the page shows nothing.
+  if (!shown.value) return ''
+  if (absent.value) {
+    const where = isCurrent.value
+      ? 'this week’s plan'
+      : `the plan for the week of ${weekName.value}`
+    const from = dayMonth(weekMonday(latest.value!.week))
+    return `${shown.value!.name} isn’t in ${where}. Its plan, notes and details are from the week of ${from}.`
+  }
+  const which = isCurrent.value ? 'this week' : `the week of ${weekName.value}`
+  const reach =
+    planner.weekKey < planner.currentWeekKey
+      ? 'An edit changes only that week.'
+      : 'An edit carries on into the weeks after it.'
+  return `Notes and details for ${which}. ${reach}`
 })
 
 const form = useExerciseForm()
@@ -319,8 +340,11 @@ const weeks = computed(() =>
 
 /* ---- Notes: the week's, saved as you type (details store, D2). ---- */
 
-/** The week whose notes and details the page reads and writes: the one it was opened from. */
-const detailsWeek = computed(() => planner.weekKey)
+/**
+ * The week whose notes and details the page reads and writes: the one it was opened from, or for
+ * an item not in it, the latest week whose plan holds it (read-only then).
+ */
+const detailsWeek = computed(() => (absent.value ? latest.value!.week : planner.weekKey))
 const storedNotes = computed(() => details.notesOf(props.section, props.itemId, detailsWeek.value))
 const editing = ref(false)
 /** The text being typed: kept here, so a trailing space stays while the stored copy is trimmed. */
@@ -608,6 +632,16 @@ const filled = computed(() =>
       </template>
     </div>
 
+    <!-- Whose notes and details these are, and how far an edit reaches (option B). Arranging has
+         its own line in this place. -->
+    <p
+      v-if="!arranging"
+      :class="LEDE"
+      class="-mt-[calc(var(--u)*12)] mb-[calc(var(--u)*28)]"
+      data-testid="item-week-line"
+    >
+      {{ weekLine }}
+    </p>
     <!-- Arranging (K66): every section, hidden ones too, as its heading over Show and the moves. -->
     <template v-if="arranging">
       <p :class="LEDE" class="mb-[calc(var(--u)*16)]" data-testid="item-arrange-line">
@@ -686,7 +720,8 @@ const filled = computed(() =>
             v-html="notesHtml"
           ></div>
           <!-- eslint-enable vue/no-v-html -->
-          <div v-if="editing" data-noprint>
+          <p v-if="absent && !storedNotes" :class="LEDE">No notes.</p>
+          <div v-if="editing && !absent" data-noprint>
             <TextArea
               :id="`${ids.notes}-field`"
               :model-value="draft"
@@ -703,6 +738,7 @@ const filled = computed(() =>
             />
           </div>
           <Button
+            v-if="!absent"
             class="self-start"
             data-noprint
             data-testid="item-notes-button"
@@ -725,7 +761,19 @@ const filled = computed(() =>
         data-testid="item-details"
       >
         <h2 :id="ids.details" :class="H2">Details</h2>
-        <div :class="BODY">
+        <div v-if="absent" :class="BODY">
+          <!-- Read-only, from the latest plan's week: each label over its value. -->
+          <dl v-if="filled.length" :class="FIELDS" data-testid="item-latest-details">
+            <div v-for="f in filled" :key="f.key" class="flex min-w-0 flex-col gap-1">
+              <dt class="label text-(length:--set-label) leading-snug text-ink">{{ f.label }}</dt>
+              <dd class="body text-(length:--set-text) leading-normal break-words text-ink">
+                {{ f.value }}
+              </dd>
+            </div>
+          </dl>
+          <p v-else :class="LEDE">No details.</p>
+        </div>
+        <div v-else :class="BODY">
           <div :class="FIELDS" class="print:hidden">
             <div
               v-for="f in type.fields"
@@ -787,7 +835,6 @@ const filled = computed(() =>
       >
         <h2 :id="ids.plan" :class="H2">{{ planHeading }}</h2>
         <div :class="BODY">
-          <p v-if="planLine" :class="LEDE" data-testid="item-plan-line">{{ planLine }}</p>
           <PlanFields
             v-if="inWeek"
             :kind="planKind"

@@ -1,8 +1,9 @@
 // An item's own page (ItemPage card, K64; rows like Settings, K65): pressing a name opens it, by
-// the pointer or by Enter on its cell (F9); its notes save as you type and show on every week;
+// the pointer or by Enter on its cell (F9); its notes save as you type, belong to the week on
+// show, and an edit on an earlier week stays there (option B, 261129-week-notes);
 // Back returns to the week with focus on the name; nothing scrolls sideways on a phone.
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, openApp, settle } from './support'
+import { callUpBar, expectNoSidewaysScroll, openApp, settle } from './support'
 
 const grid = (page: Page) => page.getByTestId('exercise-grid')
 const nameOf = (page: Page, name: string) => grid(page).getByRole('link', { name, exact: true })
@@ -67,7 +68,7 @@ test.describe('desktop', () => {
     await expect(nameOf(page, 'Push-ups')).toBeFocused()
   })
 
-  test('a note typed on the page shows in the row on every week', async ({ page }) => {
+  test('a note typed on the page shows in this week’s row', async ({ page }) => {
     await openApp(page)
     await nameOf(page, 'Squats').click()
     await page.getByRole('button', { name: 'Add notes' }).click()
@@ -81,6 +82,28 @@ test.describe('desktop', () => {
       .getByRole('row', { name: /Squats/ })
       .getByTestId('item-note')
     await expect(note).toHaveText('Knees out, chest up.')
+  })
+
+  test('a note edited on last week stays there: this week keeps its own', async ({ page }) => {
+    await openApp(page)
+    await callUpBar(page)
+    await page.getByRole('button', { name: 'Previous week' }).click()
+    await nameOf(page, 'Push-ups').click()
+    await expect(page.getByTestId('item-week-line')).toHaveText(
+      /^Notes and details for the week of .+\. An edit changes only that week\.$/,
+    )
+    await page.getByRole('button', { name: 'Edit notes' }).click()
+    await page.getByRole('textbox', { name: 'Notes' }).fill('Last week, on the knees.')
+    await page.getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('link', { name: 'Back to the week' }).click()
+    const note = () =>
+      grid(page)
+        .getByRole('row', { name: /Push-ups/ })
+        .getByTestId('item-note')
+    await expect(note()).toHaveText('Last week, on the knees.')
+    await callUpBar(page)
+    await page.getByRole('button', { name: 'Next week' }).click()
+    await expect(note()).toHaveText('Slow on the way down. Form video')
   })
 
   test('a plan change on the page shows in this week’s row', async ({ page }) => {
