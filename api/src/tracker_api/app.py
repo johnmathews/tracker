@@ -595,27 +595,43 @@ def create_app(
         body: dict[str, Any],
         user_id: int,
         conn: sqlite3.Connection,
-    ) -> dict[str, int]:
-        details, rev = check_details_body(body)
+    ) -> dict[str, Any]:
+        """Write one week's row. With `pin`, the server also writes the edit's pins from its own
+        rows (`data.put_details`), and the reply lists them under `pins`, `{}` for none; without
+        it, the reply is `{rev}` alone, as before (JOH-9). The pins go by `current`, the week the
+        edit was made in as the device showed it, or the server's week when it is absent (K195)."""
+        details, rev, pin, current = check_details_body(body)
         item_id = check_details_id(item_id)
         result = data.put_details(
-            conn, user_id, section, item_id, details, rev, quota=config.user_quota_bytes, week=week
+            conn,
+            user_id,
+            section,
+            item_id,
+            details,
+            rev,
+            quota=config.user_quota_bytes,
+            week=week,
+            pin=pin,
+            current_week=current or config.this_week(),
         )
         if isinstance(result, data.DetailsConflict):
             raise ApiError(409, "conflict", details=result.details, rev=result.rev)
-        return {"rev": result.rev}
+        if not pin:
+            return {"rev": result.rev}
+        pins = {w: {"details": p.details, "rev": p.rev} for w, p in result.pins.items()}
+        return {"rev": result.rev, "pins": pins}
 
     @app.put("/api/details/{section}/{item_id}/{week}")
     def put_week_details(
         section: str, item_id: str, week: str, body: Body, user: User, conn: Conn
-    ) -> dict[str, int]:
+    ) -> dict[str, Any]:
         """An item's details for one week, a Monday (D1); `rev` is that week's own row's."""
         return save_details(section, item_id, monday_key(week), body, user.id, conn)
 
     @app.put("/api/details/{section}/{item_id}")
     def put_details(
         section: str, item_id: str, body: Body, user: User, conn: Conn
-    ) -> dict[str, int]:
+    ) -> dict[str, Any]:
         """The current week's row, for a tab on older code (D8)."""
         return save_details(section, item_id, config.this_week(), body, user.id, conn)
 

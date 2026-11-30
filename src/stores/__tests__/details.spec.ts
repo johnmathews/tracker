@@ -47,6 +47,26 @@ describe('details store', () => {
     })
   })
 
+  it('records each edit’s week and the weeks it pinned, for the server to pin (JOH-9)', () => {
+    const details = useDetailsStore()
+    details.adopt({ exercise: { sq: { '2026-09-28': { notes: 'Old' } } } })
+    details.setNotes('exercise', 'sq', '2026-10-05', 'New')
+    details.setField('exercise', 'sq', W, 'equipment', 'Bar')
+    expect(details.takeEdits()).toEqual([
+      { section: 'exercise', item: 'sq', week: '2026-10-05', pins: ['2026-10-12'], current: W },
+      { section: 'exercise', item: 'sq', week: W, pins: [], current: W },
+    ])
+    expect(details.takeEdits()).toEqual([])
+    // An edit that writes nothing, and a new item's details, record nothing.
+    details.setNotes('exercise', 'sq', '2026-10-05', 'New')
+    details.add('exercise', 'ks', W, { notes: 'Hinge' })
+    expect(details.takeEdits()).toEqual([])
+    // Adopting another state drops the edits it replaced.
+    details.setNotes('exercise', 'sq', W, 'Gone')
+    details.adopt({})
+    expect(details.takeEdits()).toEqual([])
+  })
+
   it('pins the week before for a field edited on the earliest row, so earlier weeks keep theirs', () => {
     const details = useDetailsStore()
     details.adopt({ exercise: { sq: { '2026-10-05': { fields: { equipment: 'Rack' } } } } })

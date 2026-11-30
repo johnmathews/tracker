@@ -168,14 +168,15 @@ class Details(TypedDict, total=False):
 
 
 #: Each item's details by item id, as one week shows them; an item with none (an empty document)
-#: is left out. A version 6 file carries this shape, and so do the state's older keys (D8).
-type DetailsMap = dict[str, Details]
+#: is left out. A version 6 file carries this shape, and so do the state's older keys (D8). The
+#: app's `DetailsByItem` (src/lib/storage.ts).
+type DetailsByItem = dict[str, Details]
 #: One item's rows: each Monday with a row of its own to its document. A row holding `{}` is a week
 #: cleared on purpose (D2), so it stays.
 type WeekDetails = dict[str, Details]
 #: Each item's rows by item id, then week, as `item_details` stores them, `GET /state` sends
-#: them (`detailsByWeek`) and a version 7 file carries them.
-type DetailsByWeek = dict[str, WeekDetails]
+#: them (`detailsByWeek`) and a version 7 file carries them. The app's `DetailsMap`.
+type DetailsMap = dict[str, WeekDetails]
 
 
 class Tracked(TypedDict):
@@ -183,7 +184,7 @@ class Tracked(TypedDict):
 
     plans: Plans
     log: Log
-    details: DetailsMap
+    details: DetailsByItem
 
 
 class SectionData(TypedDict):
@@ -192,7 +193,7 @@ class SectionData(TypedDict):
 
     plans: Plans
     log: Log
-    details: DetailsByWeek
+    details: DetailsMap
 
 
 class TrackerInfo(TypedDict):
@@ -498,11 +499,11 @@ def is_item_id(v: object) -> TypeIs[str]:
     return isinstance(v, str) and 1 <= len(v) <= MAX_ITEM_ID
 
 
-def normalise_details_map(v: object) -> DetailsMap:
+def normalise_details_map(v: object) -> DetailsByItem:
     """A file's details for one section: a usable document per usable item id. Documents that are
     empty or over the size cap drop out, as does a `__proto__` key (JavaScript would set the
     object's prototype instead)."""
-    out: DetailsMap = {}
+    out: DetailsByItem = {}
     if not isinstance(v, dict):
         return out
     for item_id, raw in v.items():
@@ -512,12 +513,12 @@ def normalise_details_map(v: object) -> DetailsMap:
     return out
 
 
-def normalise_details_by_week(v: object) -> DetailsByWeek:
+def normalise_details_by_week(v: object) -> DetailsMap:
     """Rows by item and week: a usable document per Monday key per usable item id. A cleared
     week's `{}` stays, since it is the week's own row (D2). A week that isn't a Monday key, a
     document that isn't an object or is over the size cap, an unusable item id and `__proto__`
     drop out, and so does an item left with no weeks."""
-    out: DetailsByWeek = {}
+    out: DetailsMap = {}
     if not isinstance(v, dict):
         return out
     for item_id, weeks in v.items():
@@ -555,16 +556,16 @@ def first_week(plans: Mapping[str, object], log: Mapping[str, object]) -> str | 
     return (first - timedelta(days=first.weekday())).isoformat()
 
 
-def _at_week(docs: DetailsMap, week: str) -> DetailsByWeek:
+def _at_week(docs: DetailsByItem, week: str) -> DetailsMap:
     """Each item's one document as its only row, at `week`. The app's `detailsAtWeek`."""
     return {item_id: {week: doc} for item_id, doc in docs.items()}
 
 
-def lift_notes(section: Section, v: object) -> DetailsMap:
+def lift_notes(section: Section, v: object) -> DetailsByItem:
     """A version 4 file's plan notes as details (D3): per item, the note from the latest week
     whose copy of the item has one, the first such copy in that week. Only items the plan keeps
     count. Migration 7 (db.py) reads stored plans by the same rule."""
-    out: DetailsMap = {}
+    out: DetailsByItem = {}
     if not isinstance(v, dict):
         return out
     normalise = NORMALISERS[section]
@@ -702,12 +703,24 @@ def check_plan_body(body: dict[str, Any]) -> tuple[list[Any], int]:
     return items, rev
 
 
-def check_details_body(body: dict[str, Any]) -> tuple[dict[str, Any], int]:
-    """A details write's `details` (an object) and `rev` (an int from 0 up, not a bool)."""
-    details, rev = body.get("details"), body.get("rev")
+def check_details_body(
+    body: dict[str, Any],
+) -> tuple[dict[str, Any], int, bool, str | None]:
+    """A details write's `details` (an object), `rev` (an int from 0 up, not a bool), `pin` (a
+    bool; false when absent, as an older tab sends it): whether the server writes the edit's pins
+    (`data.put_details`), and `current`, the device's current week when the edit was made (a
+    Monday), which decides the pins in place of the server's week (K195); None when absent."""
+    details, rev, pin = body.get("details"), body.get("rev"), body.get("pin", False)
     if not isinstance(details, dict) or type(rev) is not int or rev < 0:
         raise Invalid("details must be an object and rev a whole number from 0")
-    return details, rev
+    if not isinstance(pin, bool):
+        raise Invalid("pin must be true or false")
+    if "current" not in body:
+        return details, rev, pin, None
+    current = body["current"]
+    if not is_monday(current):
+        raise Invalid("current must be a Monday such as 2026-10-19")
+    return details, rev, pin, current
 
 
 def check_item_id(item_id: str) -> str:

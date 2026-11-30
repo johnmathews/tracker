@@ -9,7 +9,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import Callable, Container, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from typing import Any, Literal, NotRequired, TypedDict, cast
@@ -61,7 +61,7 @@ from .validate import (
     Conversation,
     Days,
     Details,
-    DetailsByWeek,
+    DetailsByItem,
     DetailsMap,
     ExportData,
     ImportData,
@@ -305,8 +305,18 @@ class PlanConflict:
 
 
 @dataclass(frozen=True)
+class PinnedRow:
+    """A row an edit wrote to a neighbouring week so that week keeps what it showed (a pin)."""
+
+    details: Details
+    rev: int
+
+
+@dataclass(frozen=True)
 class DetailsSaved:
     rev: int
+    #: The pins the write added, by week (`put_details` with `pin`); none without.
+    pins: dict[str, PinnedRow] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -543,10 +553,10 @@ def stored_items(items_json: str) -> list[Item]:
     ]
 
 
-def load_details(conn: sqlite3.Connection, user_id: int, section: str) -> DetailsByWeek:
+def load_details(conn: sqlite3.Connection, user_id: int, section: str) -> DetailsMap:
     """A tracker's item details by item id, then week: every row, cleared (`{}`) ones too, since
     a cleared week is that week's own (D2)."""
-    out: DetailsByWeek = {}
+    out: DetailsMap = {}
     for r in conn.execute(
         "SELECT item_id, week, details_json FROM item_details"
         " WHERE user_id = ? AND section = ? ORDER BY item_id, week",
@@ -556,13 +566,13 @@ def load_details(conn: sqlite3.Connection, user_id: int, section: str) -> Detail
     return out
 
 
-def details_in(rows: DetailsByWeek, week: str) -> DetailsMap:
+def details_in(rows: DetailsMap, week: str) -> DetailsByItem:
     """Each item's details as `week` shows them (`insights.details_source`), leaving out items
     that show none: the shape of a version 6 file and of the state's older keys (D8)."""
     # insights imports this module, so its rule is imported when first used.
     from .insights import details_source
 
-    out: DetailsMap = {}
+    out: DetailsByItem = {}
     for item_id, weeks in rows.items():
         source = details_source(weeks, week)
         if source is not None and weeks[source]:
@@ -570,14 +580,12 @@ def details_in(rows: DetailsByWeek, week: str) -> DetailsMap:
     return out
 
 
-def this_week(when: When | None = None) -> str:
-    """The Monday of today's week, as a week key: `when`'s, or by the system clock in the default
-    time zone, as `state` reads it without one."""
-    when = when or When(int(time.time()), ZoneInfo(DEFAULT_TIMEZONE))
+def this_week(when: When) -> str:
+    """The Monday of `when`'s today, as a week key."""
     return _monday(when.today).isoformat()
 
 
-def notes_of(details: DetailsMap, item_id: str) -> str:
+def notes_of(details: DetailsByItem, item_id: str) -> str:
     """An item's notes from its section's details as one week shows them; "" for none."""
     return details.get(item_id, {}).get("notes", "")
 
@@ -592,16 +600,14 @@ def _load_plans(conn: sqlite3.Connection, user_id: int, section: str) -> Plans:
     }
 
 
-def load_tracked(
-    conn: sqlite3.Connection, user_id: int, section: str, week: str | None = None
-) -> Tracked:
+def load_tracked(conn: sqlite3.Connection, user_id: int, section: str, week: str) -> Tracked:
     """A tracker's plans, log and item details, by its id (the stored `section`). The details are
-    as `week` shows them (`details_in`), this week's without one; `load_details` has every
-    week's rows."""
+    as `week` shows them (`details_in`), the caller's week, such as `config.this_week()`;
+    `load_details` has every week's rows."""
     return {
         "plans": _load_plans(conn, user_id, section),
         "log": load_log(conn, user_id, section),
-        "details": details_in(load_details(conn, user_id, section), week or this_week()),
+        "details": details_in(load_details(conn, user_id, section), week),
     }
 
 
@@ -782,16 +788,28 @@ def put_details(
     rev: int,
     *,
     quota: int,
-    week: str | None = None,
+    week: str,
+    pin: bool = False,
+    current_week: str | None = None,
 ) -> DetailsSaved | DetailsConflict:
-    """Store an item's details for `week`, a Monday (this week's by the system clock without
-    one), if `rev` is that week's own row's, by put_plan's rules: a stale `rev` conflicts unless
-    the week's stored document already equals the sent one after validation. Only that week's
-    row is written: a week without a row of its own reads it by `insights.details_source`. An
-    empty document is stored too, so the revision keeps counting and a device holding an older
-    one conflicts. Raises DetailsTooLarge for a document over MAX_DETAILS_BYTES, and NoTracker
-    when the user has no tracker `section`."""
-    week = week or this_week()
+    """Store an item's details for `week`, a Monday, if `rev` is that week's own row's, by
+    put_plan's rules: a stale `rev` conflicts unless the week's stored document already equals
+    the sent one after validation. A week without a row of its own reads one by
+    `insights.details_source`. An empty document is stored too, so
+    the revision keeps counting and a device holding an older one conflicts. Raises
+    DetailsTooLarge for a document over MAX_DETAILS_BYTES, QuotaExceeded past the quota, and
+    NoTracker when the user has no tracker `section`.
+
+    With `pin` (the app's edits, K194), a write that saves also writes, in the same transaction,
+    the pins that keep the other weeks as they showed (`_pin_neighbours`), from the server's rows
+    before the edit and by `current_week`: the week the edit was made in as the device showed
+    it, or the server's (`config.this_week()`) when the device didn't say (K195); they are in
+    the result. Pinning here rather than in the browser keeps a device with a stale cache
+    from pinning a week with an old note that hides a newer one (JOH-9). A conflict, or a stale
+    write of the stored document, saves nothing and pins nothing. Without `pin`, only the week's
+    row is written, as an older tab expects."""
+    if pin and current_week is None:
+        raise ValueError("pinning needs the server's current_week")
     details = normalise_details(raw)
     assert details is not None  # `raw` is an object
     if not details_fit(details):
@@ -801,12 +819,70 @@ def put_details(
         row = _details_row(conn, user_id, section, item_id, week)
         current = 0 if row is None else int(row["rev"])
         if rev == current:
+            pins: dict[str, PinnedRow] = {}
+            if pin:
+                rows = _item_rows(conn, user_id, section, item_id)
+                pins = _pin_neighbours(
+                    conn, user_id, section, item_id, week, rows, quota, current_week
+                )
             saved = _write_details(conn, user_id, section, item_id, week, details, row, quota)
-            return DetailsSaved(saved)
+            return DetailsSaved(saved, pins)
         stored: Details | None = None if row is None else json.loads(row["details_json"])
         if stored is not None and stored == details:
             return DetailsSaved(current)
         return DetailsConflict(stored, current)
+
+
+def _item_rows(conn: sqlite3.Connection, user_id: int, section: str, item_id: str) -> WeekDetails:
+    """Every row of one item's details, by week, cleared ones too."""
+    return {
+        r["week"]: json.loads(r["details_json"])
+        for r in conn.execute(
+            "SELECT week, details_json FROM item_details"
+            " WHERE user_id = ? AND section = ? AND item_id = ?",
+            (user_id, section, item_id),
+        )
+    }
+
+
+def _pin_neighbours(
+    conn: sqlite3.Connection,
+    user_id: int,
+    section: str,
+    item_id: str,
+    week: str,
+    rows: WeekDetails,
+    quota: int,
+    current_week: str | None,
+) -> dict[str, PinnedRow]:
+    """Write the pins an edit of `week` needs (K194), each with what its week showed in `rows`,
+    the item's rows before the edit (`{}` when it had none), inside the caller's transaction:
+
+    - the week before, when no row is earlier than `week`: the earliest-row fallback would
+      otherwise carry the edit to every earlier week;
+    - the week after, when `week` is before `current_week` and the week after has no row of its
+      own, so an edit on an earlier week changes only that week. None pins nothing after.
+
+    The app's `editWeek` (src/lib/weekDetails.ts) is the same rule, for display until the
+    server's reply arrives. Neither week has a row, so each pin is a new one. The pins written,
+    by week; QuotaExceeded when one doesn't fit."""
+    weeks: list[str] = []
+    if all(w >= week for w in rows):  # none earlier, or none at all: it showed {}
+        weeks.append(_weeks_from(week, -1))
+    after = _weeks_from(week, 1)
+    if current_week is not None and week < current_week and after not in rows:
+        weeks.append(after)
+    pins: dict[str, PinnedRow] = {}
+    for w in weeks:
+        shown = details_in({item_id: rows}, w).get(item_id, {})
+        rev = _write_details(conn, user_id, section, item_id, w, shown, None, quota)
+        pins[w] = PinnedRow(shown, rev)
+    return pins
+
+
+def _weeks_from(week: str, weeks: int) -> str:
+    """The Monday `weeks` weeks from `week`'s."""
+    return (date.fromisoformat(week) + timedelta(weeks=weeks)).isoformat()
 
 
 @dataclass(frozen=True)
@@ -834,7 +910,7 @@ def set_notes_locked(
     `transaction`. The week's own row is written; a week without one starts from the row it
     reads (`insights.details_source`), so the weeks after it that have no row follow it. Earlier
     weeks never change: when no row is earlier than `week`, the week before it is written with
-    what it showed (a pin, as the app's `editWeek` in src/lib/weekDetails.ts), or the
+    what it showed (a pin, `_pin_neighbours`, as `put_details` with `pin`), or the
     earliest-row fallback would carry the note to every earlier week. A new item's note passes
     `pin` false, as the details store's `add`: no plan before it holds the item.
 
@@ -842,14 +918,7 @@ def set_notes_locked(
     the write never conflicts; it moves that revision on, so a device holding the older copy gets
     a 409 on its next write and adopts this one. Raises DetailsTooLarge or QuotaExceeded."""
     row = _details_row(conn, user_id, section, item_id, week)
-    rows: WeekDetails = {
-        r["week"]: json.loads(r["details_json"])
-        for r in conn.execute(
-            "SELECT week, details_json FROM item_details"
-            " WHERE user_id = ? AND section = ? AND item_id = ?",
-            (user_id, section, item_id),
-        )
-    }
+    rows = _item_rows(conn, user_id, section, item_id)
     stored: Details = details_in({item_id: rows}, week).get(item_id, {})
     details = normalise_details({**stored, "notes": text})
     assert details is not None  # an object
@@ -859,10 +928,8 @@ def set_notes_locked(
         return NotesSet(before, after, current)
     if not details_fit(details):
         raise DetailsTooLarge
-    if pin and all(w >= week for w in rows):  # none earlier, or none at all: it showed {}
-        prior = (date.fromisoformat(week) - timedelta(weeks=1)).isoformat()
-        shown = details_in({item_id: rows}, prior).get(item_id, {})
-        _write_details(conn, user_id, section, item_id, prior, shown, None, quota)
+    if pin:  # the week before alone: the asker's week is the current one, with nothing after
+        _pin_neighbours(conn, user_id, section, item_id, week, rows, quota, None)
     return NotesSet(
         before, after, _write_details(conn, user_id, section, item_id, week, details, row, quota)
     )
@@ -3637,7 +3704,7 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
     `{}` included, without revisions."""
     trackers: list[TrackerInfo] = []
     sections: dict[str, Any] = {}
-    details: dict[str, DetailsByWeek] = {}
+    details: dict[str, DetailsMap] = {}
     for t in load_trackers(conn, user_id):
         info: dict[str, Any] = {k: v for k, v in t.items() if k != "rev"}
         trackers.append(info)  # type: ignore[arg-type]

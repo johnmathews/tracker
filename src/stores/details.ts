@@ -18,6 +18,19 @@ import {
 /** Each tracker's details by item id and week, keyed by tracker id. */
 export type DetailsByTracker = Record<string, DetailsMap>
 
+/**
+ * An edit the sync store has yet to queue (JOH-9): the week it wrote, the weeks `editWeek` pinned
+ * beside it here, which the server pins again from its own rows, and `current`, this device's
+ * current week when the edit was made, by which the server decides them (K195).
+ */
+export type PinnedEdit = {
+  section: string
+  item: string
+  week: string
+  pins: string[]
+  current: string
+}
+
 /** No tracker's details. */
 export function noDetails(): DetailsByTracker {
   return {}
@@ -44,6 +57,11 @@ function trimmedLength(text: string): number {
  * The sync store fills it through `adopt` and saves it, as it does the plans: a change here is
  * queued as a `details` operation and sent with the revision last seen (docs/architecture.md §7).
  *
+ * The pins written here are for display until the server answers. The server writes an edit's
+ * pins itself, from its own rows and by the edit's current week, and those count (JOH-9, K195):
+ * each edit is recorded (`takeEdits`), so the sync store sends its pins as a flag on the edit's
+ * write rather than as writes of their own, and takes the server's pins in their place.
+ *
  * The setters store the document as the API would (trimmed, blanks left out), so what shows is
  * what is saved. A page that edits as you type keeps its own draft of the text and calls a setter
  * on each change: a trailing space stays in the draft, and a change that normalises to the
@@ -52,6 +70,8 @@ function trimmedLength(text: string): number {
 export const useDetailsStore = defineStore('details', () => {
   const planner = usePlannerStore()
   const docs = ref<DetailsByTracker>(noDetails())
+  /** The edits made since the sync store last took them; not state, so not reactive. */
+  let edits: PinnedEdit[] = []
 
   /** An item's rows by week; none when it has no details in any week. */
   function rowsOf(section: string, id: string): Readonly<DetailRows> {
@@ -89,16 +109,32 @@ export const useDetailsStore = defineStore('details', () => {
 
   /** Store `rows` as the item's, beside the rows it has. */
   function put(section: string, id: string, rows: DetailRows): void {
-    if (!Object.keys(rows).length) return
     if (!Object.hasOwn(docs.value, section)) docs.value[section] = {}
     const map = docs.value[section]!
     if (!Object.hasOwn(map, id)) map[id] = {}
     Object.assign(map[id]!, rows)
   }
 
-  /** Write `doc` as what `week` shows of the item, with the pins `editWeek` adds (D5). */
+  /**
+   * Write `doc` as what `week` shows of the item, with the pins `editWeek` adds (D5), and record
+   * the edit for the sync store (`takeEdits`). An edit that writes nothing records nothing.
+   */
   function edit(section: string, id: string, week: string, doc: ItemDetails): void {
-    put(section, id, editWeek(rowsOf(section, id), week, doc, planner.currentWeekKey))
+    const current = planner.currentWeekKey
+    const rows = editWeek(rowsOf(section, id), week, doc, current)
+    if (!Object.keys(rows).length) return
+    put(section, id, rows)
+    const pins = Object.keys(rows)
+      .filter((w) => w !== week)
+      .sort()
+    edits.push({ section, item: id, week, pins, current })
+  }
+
+  /** The edits made since the last call, oldest first; they are forgotten here. */
+  function takeEdits(): PinnedEdit[] {
+    const taken = edits
+    edits = []
+    return taken
   }
 
   /**
@@ -174,9 +210,13 @@ export const useDetailsStore = defineStore('details', () => {
     return true
   }
 
-  /** Replace every tracker's details: from the cache, the server, or another tab. */
+  /**
+   * Replace every tracker's details: from the cache, the server, or another tab. The edits not
+   * taken yet go with the rows they wrote.
+   */
   function adopt(next: DetailsByTracker): void {
     docs.value = next
+    edits = []
   }
 
   /**
@@ -208,6 +248,7 @@ export const useDetailsStore = defineStore('details', () => {
     setNotes,
     setField,
     add,
+    takeEdits,
     adopt,
     adoptItem,
     clear,

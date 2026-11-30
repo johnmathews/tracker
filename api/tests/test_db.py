@@ -452,7 +452,7 @@ def test_marks_migration_reads_existing_ticks_as_great(
         for r in c.execute("SELECT item_id, days, partial, missed, solid, hatch FROM ticks")
     ]
     assert sorted(rows) == [("pu", 5, 0, 0, 0, 0), ("sq", 0, 0, 0, 0, 0)]
-    assert load_tracked(c, 1, "exercise")["log"] == {
+    assert load_tracked(c, 1, "exercise", "2026-10-19")["log"] == {
         "2026-10-19": {
             "pu": ["great", None, "great", None, None, None, None],
             "sq": [None] * 7,

@@ -27,7 +27,7 @@ import {
   mergeSummary,
   parseExport,
 } from '@/lib/transfer'
-import { dateKey, mondayOf } from '@/lib/dates'
+import { addDays, dateKey, mondayOf } from '@/lib/dates'
 import { detailsSource } from '@/lib/plans'
 import { TRACKER_TYPES, isTrackerKind, type Section } from '@/lib/trackerTypes'
 import {
@@ -205,6 +205,35 @@ function shownIn(rows: DetailRows, week: string): ItemDetails | null {
   return source === null ? null : docs[source]!
 }
 
+/** The Monday `weeks` weeks from `week`'s, by the calendar. */
+function weeksFrom(week: string, weeks: number): string {
+  const [y, m, d] = week.split('-').map(Number)
+  return dateKey(addDays(new Date(y!, m! - 1, d!, 12), weeks * 7))
+}
+
+/**
+ * The pins an edit of `week` writes, as the API's `_pin_neighbours` (JOH-9): the week before when
+ * no row is earlier, and the week after when `week` is before `current` and that week has no row,
+ * each with what it showed (`{}` for none). Written into `rows` at rev 1; the pins, by week.
+ */
+function pinNeighbours(
+  rows: DetailRows,
+  week: string,
+  current: string,
+): Record<string, { details: ItemDetails; rev: number }> {
+  const weeks: string[] = []
+  if (Object.keys(rows).every((w) => w >= week)) weeks.push(weeksFrom(week, -1))
+  const after = weeksFrom(week, 1)
+  if (week < current && !(after in rows)) weeks.push(after)
+  const shown = weeks.map((w) => [w, shownIn(rows, w) ?? {}] as const)
+  const pins: Record<string, { details: ItemDetails; rev: number }> = {}
+  for (const [w, doc] of shown) {
+    rows[w] = { doc: { ...doc }, rev: 1 }
+    pins[w] = { details: { ...doc }, rev: 1 }
+  }
+  return pins
+}
+
 /** The Monday of the week a `YYYY-MM-DD` date falls in, or of today's week; null for a bad date. */
 function mondayKey(v: unknown): string | null {
   if (v === undefined || v === null) return dateKey(mondayOf(new Date()))
@@ -246,6 +275,11 @@ export class FakeApi {
   /** Every address a reset link was asked for, sent or not. */
   forgotten: string[] = []
   offline = false
+  /**
+   * Whether a details write's `pin` has the server write its pins (JOH-9); false answers as an
+   * API from before that: no pins written, and no `pins` in the reply.
+   */
+  serverPins = true
   /** Whether Ask is on (an Anthropic key on the server); off, as on a planner without one. */
   ask = false
   /** Questions left today, and the per-account cap, as `GET /api/ask` says them. */
@@ -640,14 +674,26 @@ export class FakeApi {
       const all = (mapOf(a.details, m[1]!)[decodeURIComponent(m[2]!)] ??= {})
       const doc = normaliseDetails(body.details)
       if (!doc || typeof body.rev !== 'number' || !isMonday(week)) return error(400, 'invalid')
+      if (body.pin !== undefined && typeof body.pin !== 'boolean') return error(400, 'invalid')
+      if (
+        body.current !== undefined &&
+        (typeof body.current !== 'string' || !isMonday(body.current))
+      ) {
+        return error(400, 'invalid')
+      }
+      // The week the edit was made in decides the pins; the server's week without one (K195).
+      const today = typeof body.current === 'string' ? body.current : dateKey(mondayOf(new Date()))
+      // As the API: with `pin`, a write that saves also writes its pins, from the server's rows.
+      const pin = body.pin === true && this.serverPins
       const current = all[week]
       const rev = current?.rev ?? 0
       if (body.rev === rev) {
+        const pins = pin ? pinNeighbours(all, week, today) : null
         all[week] = { doc, rev: rev + 1 }
-        return Response.json({ rev: rev + 1 })
+        return Response.json(pins ? { rev: rev + 1, pins } : { rev: rev + 1 })
       }
       if (current && JSON.stringify(current.doc) === JSON.stringify(doc)) {
-        return Response.json({ rev })
+        return Response.json(pin ? { rev, pins: {} } : { rev })
       }
       return error(409, 'conflict', { details: current?.doc ?? null, rev })
     }

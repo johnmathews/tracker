@@ -55,7 +55,7 @@ def stored(conn: sqlite3.Connection, uid: int, week: str, section: str = "exerci
 
 
 def plans(conn: sqlite3.Connection, uid: int, section: str = "exercise") -> dict[str, Any]:
-    return load_tracked(conn, uid, section)["plans"]
+    return load_tracked(conn, uid, section, WEEK)["plans"]
 
 
 def set_notes(
@@ -479,7 +479,7 @@ def test_a_mark_refused_for_the_quota_keeps_the_weeks_copy(
         edits.mark_day(conn, just_the_copy, uid, "exercise", FRIDAY, "sq", "great")
     assert e.value.field == "quota"
     assert plans(conn, uid) == {SOURCE: [SQUATS], WEEK: [SQUATS]}
-    assert load_tracked(conn, uid, "exercise")["log"] == {}
+    assert load_tracked(conn, uid, "exercise", WEEK)["log"] == {}
 
 
 def test_copying_a_week_over_the_quota_is_refused(
@@ -492,7 +492,7 @@ def test_copying_a_week_over_the_quota_is_refused(
     with pytest.raises(edits.EditError):
         edits.mark_day(conn, tiny, uid, "exercise", FRIDAY, "sq", "great")
     assert plans(conn, uid) == {}
-    assert load_tracked(conn, uid, "exercise")["log"] == {}
+    assert load_tracked(conn, uid, "exercise", WEEK)["log"] == {}
 
 
 def test_a_new_tick_row_over_the_quota_is_refused(
@@ -825,7 +825,7 @@ def test_mark_day_on_an_unplanned_week_creates_its_plan_first(
     }
     assert plans(conn, uid)[WEEK] == [SQUATS]
     assert stored(conn, uid, SOURCE) == source_row
-    assert load_tracked(conn, uid, "exercise")["log"][WEEK]["sq"][4] == "great"
+    assert load_tracked(conn, uid, "exercise", WEEK)["log"][WEEK]["sq"][4] == "great"
 
 
 def test_mark_day_on_an_empty_account_copies_the_defaults(
@@ -863,7 +863,7 @@ def test_a_mark_on_a_removed_item_is_refused(
         edits.mark_day(conn, config, uid, "exercise", FRIDAY, "sq", "great")
     assert e.value.field == "item_id"
     assert "no item sq" in str(e.value)
-    assert load_tracked(conn, uid, "exercise")["log"] == {}
+    assert load_tracked(conn, uid, "exercise", WEEK)["log"] == {}
 
 
 def test_a_refused_mark_does_not_copy_the_week(
@@ -1215,7 +1215,7 @@ def test_add_and_mark_on_a_new_tracker_by_id_and_by_name(
     assert e.value.field == "mark"
     marked = edits.mark_day(conn, config, uid, "snacks", FRIDAY, nuts["id"], "great")
     assert (marked["tracker"], marked["after"]) == ("xsnack1", "great")
-    assert load_tracked(conn, uid, "xsnack1")["log"][WEEK][nuts["id"]][4] == "great"
+    assert load_tracked(conn, uid, "xsnack1", WEEK)["log"][WEEK][nuts["id"]][4] == "great"
     # Update and remove find it the same way.
     out = edits.update_item(conn, config, uid, "Snacks", WEEK, nuts["id"], {"times_a_week": 5})
     assert out["item"]["times_a_week"] == 5
@@ -1263,7 +1263,7 @@ def test_an_ended_tracker_takes_no_change_from_its_end_week_on(
     with pytest.raises(edits.EditError, match="the week of 2026-11-02 doesn't show it"):
         edits.mark_day(conn, config, uid, "Yoga", later, "sq", "great")
     assert list(plans(conn, uid, "xyoga1")) == [SOURCE]
-    assert load_tracked(conn, uid, "xyoga1")["log"] == {}
+    assert load_tracked(conn, uid, "xyoga1", WEEK)["log"] == {}
     # The week before its end still takes changes.
     out = edits.add_item(conn, config, uid, "Yoga", SOURCE, {"name": "Dips"})
     assert [it["name"] for it in out["after"]] == ["Squats", "Dips"]

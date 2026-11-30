@@ -25,7 +25,7 @@ import {
   type PortableSettings,
 } from '@/lib/storage'
 import { detailsSource, type Plans } from '@/lib/plans'
-import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
+import { detailsAtWeek, firstWeek, sameDetails } from '@/lib/weekDetails'
 import { addDays, dateKey } from '@/lib/dates'
 import { dayText, runsFromState, type RunSummary } from '@/lib/programmes'
 import { numberWord } from '@/lib/words'
@@ -46,7 +46,7 @@ import {
   type ExportFile,
   type SectionData,
 } from '@/lib/transfer'
-import { useDetailsStore } from '@/stores/details'
+import { useDetailsStore, type PinnedEdit } from '@/stores/details'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 
@@ -122,9 +122,21 @@ export type Op =
   /**
    * One week's row of an item's details (D4): `week` is its Monday. `lifted`: queued by
    * `moveOldKeys` from a `-v3` cache whose plan writes were still queued. The server's rev 1 is
-   * then migration 7's copy of the old note, which this one replaces.
+   * then migration 7's copy of the old note, which this one replaces. `pins`: an edit's write,
+   * sent with `pin: true` so the server writes the edit's pins from its own rows (JOH-9); the
+   * weeks it pinned here, none perhaps, whose rows the server's pins replace. `current`: this
+   * device's current week when the edit was made, sent with it, so the server pins by the week
+   * the screen showed, however late the write arrives (K195).
    */
-  | { kind: 'details'; section: string; item: string; week: string; lifted?: true }
+  | {
+      kind: 'details'
+      section: string
+      item: string
+      week: string
+      lifted?: true
+      pins?: string[]
+      current?: string
+    }
   | { kind: 'settings' }
   /** A tracker made here: sent with its id, so sending it again is safe. */
   | { kind: 'tracker-create'; section: string }
@@ -251,7 +263,7 @@ function opKey(op: Op): string {
     case 'tick':
       return `tick/${op.section}/${op.week}/${op.item}/${op.day}`
     case 'details':
-      return `details/${op.section}/${op.item}/${op.week}`
+      return detailsKey(op.section, op.item, op.week)
     case 'settings':
       return 'settings'
     case 'tracker-create':
@@ -293,8 +305,16 @@ function isQueued(v: unknown): v is Queued {
   if (v.kind === 'tracker-create' || v.kind === 'tracker-patch') return sectionOk
   if (v.kind === 'details') {
     const liftedOk = v.lifted === undefined || v.lifted === true
+    const pinsOk = v.pins === undefined || (Array.isArray(v.pins) && v.pins.every(isMonday))
+    const currentOk = v.current === undefined || isMonday(v.current)
     return (
-      sectionOk && liftedOk && typeof v.item === 'string' && isItemId(v.item) && isMonday(v.week)
+      sectionOk &&
+      liftedOk &&
+      pinsOk &&
+      currentOk &&
+      typeof v.item === 'string' &&
+      isItemId(v.item) &&
+      isMonday(v.week)
     )
   }
   const weekOk = typeof v.week === 'string' && WEEK_KEY.test(v.week)
@@ -534,9 +554,9 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
         }
       }
     }
-    // Each week's row on its own (D4): a pin `editWeek` adds is a row like any other, so it is a
-    // write of its own. Clearing a week sends `{}`. A row gone from the stores sends nothing: the
-    // API has no route that removes one.
+    // Each week's row on its own (D4): a pin `editWeek` adds is a row like any other here, and
+    // `withPins` then hands it to its edit's write (JOH-9). Clearing a week sends `{}`. A row gone
+    // from the stores sends nothing: the API has no route that removes one.
     for (const [item, rows] of Object.entries(l.details)) {
       const known = Object.hasOwn(b.details, item) ? b.details[item]! : {}
       for (const week of Object.keys(rows).sort()) {
@@ -560,6 +580,45 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     ops.push({ kind: 'settings' })
   }
   return ops
+}
+
+/** The key of an item's details operation for one week, as `opKey` gives it. */
+function detailsKey(section: string, item: string, week: string): string {
+  return `details/${section}/${item}/${week}`
+}
+
+/** The weeks in `a` or `b`, in order, each once. */
+function union(a: readonly string[], b: readonly string[]): string[] {
+  return [...new Set([...a, ...b])].sort()
+}
+
+/**
+ * `ops` with the details edits' pins handed to the server (JOH-9). The server writes an edit's
+ * pins from its own rows, since this device's may be stale: each edited week's operation carries
+ * `pins`, the weeks its edit pinned here, and the pins' own operations go. A pinned week that was
+ * also edited in this change keeps its operation (an edit wins) and is no pin. An edit whose week
+ * has no operation (it came back to what the server holds) leaves its pins as writes of their
+ * own, as before: no write would ask for them.
+ */
+export function withPins(ops: Op[], edits: readonly PinnedEdit[]): Op[] {
+  const queued = new Set(ops.map(opKey))
+  const edited = new Set(edits.map((e) => detailsKey(e.section, e.item, e.week)))
+  const pins = new Map<string, { pins: string[]; current: string }>()
+  const handed = new Set<string>()
+  for (const e of edits) {
+    const key = detailsKey(e.section, e.item, e.week)
+    if (!queued.has(key)) continue
+    const own = e.pins.filter((w) => !edited.has(detailsKey(e.section, e.item, w)))
+    for (const w of own) handed.add(detailsKey(e.section, e.item, w))
+    // The latest edit's week: edits are taken oldest first.
+    pins.set(key, { pins: union(pins.get(key)?.pins ?? [], own), current: e.current })
+  }
+  return ops
+    .filter((op) => !handed.has(opKey(op)))
+    .map((op) => {
+      const flagged = op.kind === 'details' ? pins.get(opKey(op)) : undefined
+      return flagged ? { ...op, pins: flagged.pins, current: flagged.current } : op
+    })
 }
 
 /** The earlier of two end weeks; null is no end. */
@@ -616,7 +675,10 @@ export const useSyncStore = defineStore('sync', () => {
   let generation = 0
   /** The marks refused as too late in this flush, for one notice that names them. */
   let late: { name: string; day: string }[] = []
-  /** A refusal undid a change here: read the server's state once the flush is done. */
+  /**
+   * Read the server's state once the flush is done: a refusal undid a change here, or the
+   * server's pins for an edit weren't this device's (JOH-9).
+   */
   let reread = false
   /** Bumped on every local change, so a read that raced one is discarded. */
   let changes = 0
@@ -766,19 +828,31 @@ export const useSyncStore = defineStore('sync', () => {
   /**
    * Add operations, each replacing any queued one for the same plan, cell, details, settings or
    * tracker change. A details write that replaces a lifted one is lifted too: it still has the old
-   * note to replace.
+   * note to replace. One that replaces a write asking for pins asks for them too, the weeks of
+   * both (JOH-9): the server has yet to write them. It keeps the newer edit's `current` (K195).
    */
   function enqueue(ops: Op[]): void {
     const keys = new Set(ops.map(opKey))
     const outbox = readOutbox()
-    const lifted = new Set(
-      outbox.filter((op) => op.kind === 'details' && op.lifted).map((op) => opKey(op)),
-    )
-    const queued = ops.map((op) =>
-      op.kind === 'details' && lifted.has(opKey(op))
-        ? { ...op, lifted: true as const, id: newId() }
-        : { ...op, id: newId() },
-    )
+    const lifted = new Set<string>()
+    const pinned = new Map<string, { pins: string[]; current?: string }>()
+    for (const op of outbox) {
+      if (op.kind !== 'details') continue
+      if (op.lifted) lifted.add(opKey(op))
+      if (op.pins) pinned.set(opKey(op), { pins: op.pins, current: op.current })
+    }
+    const queued = ops.map((op): Queued => {
+      if (op.kind !== 'details') return { ...op, id: newId() }
+      const key = opKey(op)
+      const before = pinned.get(key)
+      return {
+        ...op,
+        ...(lifted.has(key) ? { lifted: true as const } : {}),
+        ...(before || op.pins ? { pins: union(before?.pins ?? [], op.pins ?? []) } : {}),
+        ...((op.current ?? before?.current) ? { current: op.current ?? before?.current } : {}),
+        id: newId(),
+      }
+    })
     writeOutbox([...outbox.filter((op) => !keys.has(opKey(op))), ...queued])
   }
 
@@ -838,12 +912,13 @@ export const useSyncStore = defineStore('sync', () => {
   /**
    * Queue whatever the stores hold that `base` does not. The watcher calls it after each change,
    * but a reply can land before Vue runs the watcher, so reads and other tabs' writes call it
-   * first too: comparing whole snapshots catches a change however it was made.
+   * first too: comparing whole snapshots catches a change however it was made. The details
+   * edits made since go with it, so their pins are asked of the server (`withPins`).
    */
   function capture(): void {
     if (!base || adopting) return
     const now = local()
-    const ops = diff(base, now)
+    const ops = withPins(diff(base, now), details.takeEdits())
     if (!ops.length) return
     changes++
     base = now
@@ -929,6 +1004,10 @@ export const useSyncStore = defineStore('sync', () => {
    * stays queued and is retried like a server failure, never dropped (D6). So an id the path
    * can't name (`isDetailsId`), which would 404 for good, is never sent: one queued by older code
    * is refused here, as the server would refuse it.
+   *
+   * An edit's write (`pins`) goes with `pin: true`, and the server writes the edit's pins from
+   * its own rows (JOH-9); `takePins` takes them. A conflict on it saves no pins, so the state is
+   * read once the outbox is empty, and this device's pins give way to the server's rows.
    */
   async function sendDetails(
     op: Extract<Queued, { kind: 'details' }>,
@@ -942,11 +1021,16 @@ export const useSyncStore = defineStore('sync', () => {
     const res = await call<{ rev: number }>(
       'PUT',
       `/details/${section}/${encodeURIComponent(item)}/${week}`,
-      { details: rows[week], rev },
+      {
+        details: rows[week],
+        rev,
+        ...(op.pins ? { pin: true, ...(op.current ? { current: op.current } : {}) } : {}),
+      },
     )
     if (gen !== generation) return 'stop'
     if (res.ok) {
       rowRevs(section, item)[week] = res.data.rev
+      if (op.pins) takePins(op, op.pins, res.data)
       return 'done'
     }
     const { error } = res
@@ -960,7 +1044,50 @@ export const useSyncStore = defineStore('sync', () => {
     if (op.lifted && error.body.rev === 1 && rev !== 1) return 'again'
     adoptTheirDetails(section, item, week, error.body.details)
     notice.value = DETAILS_CONFLICT_NOTICE
+    if (op.pins) reread = true
     return 'done'
+  }
+
+  /**
+   * Take the pins the server wrote with an edit (JOH-9): each one's row and revision, as this
+   * device's. A pinned week with a write of its own queued here takes only the revision, so that
+   * write replaces the pin rather than conflicting with it. When the server's pins aren't the ones
+   * this device made (`local`, the weeks the edit pinned here), this device's rows were stale, so
+   * the state is read once the outbox is empty: a pin the server never wrote goes, and a row
+   * written elsewhere comes in. A reply without `pins` comes from an API from before it wrote
+   * them (mid-deploy): the pins made here then go as writes of their own, as they did before.
+   */
+  function takePins(
+    op: Extract<Queued, { kind: 'details' }>,
+    local: readonly string[],
+    reply: unknown,
+  ): void {
+    const { section, item } = op
+    // A change the watcher hasn't queued yet is newer than any pin: queue it first, so it stays.
+    capture()
+    const queued = new Set(readOutbox().map((q) => opKey(q)))
+    if (!isRecord(reply) || !Object.hasOwn(reply, 'pins')) {
+      const own = local.filter((w) => !queued.has(detailsKey(section, item, w)))
+      enqueue(own.map((w) => ({ kind: 'details', section, item, week: w })))
+      return
+    }
+    const theirs = isRecord(reply.pins) ? Object.entries(reply.pins) : []
+    const mine = details.rowsOf(section, item)
+    let same = theirs.length === local.length
+    for (const [w, pin] of theirs) {
+      const rev = isRecord(pin) ? revOf(pin.rev) : null
+      if (!isMonday(w) || rev === null) {
+        same = false
+        continue
+      }
+      const doc = normaliseDetails((pin as Record<string, unknown>).details) ?? {}
+      if (!local.includes(w) || !Object.hasOwn(mine, w) || !sameDetails(mine[w]!, doc)) {
+        same = false
+      }
+      rowRevs(section, item)[w] = rev
+      if (!queued.has(detailsKey(section, item, w))) adoptTheirDetails(section, item, w, doc)
+    }
+    if (!same) reread = true
   }
 
   async function sendSettings(gen: number): Promise<Outcome | ApiError> {
@@ -1188,7 +1315,8 @@ export const useSyncStore = defineStore('sync', () => {
     })().finally(() => {
       flushing = null
       late = []
-      // A refusal undid a change here: the server's state shows what it kept.
+      // A refusal undid a change here, or this device's pins were stale: the server's state
+      // shows what it kept.
       if (reread && gen === generation) {
         reread = false
         void refresh()

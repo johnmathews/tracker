@@ -45,7 +45,7 @@ from .types import CARDIO, TYPES, TypeId
 from .validate import (
     MAX_NOTES,
     Details,
-    DetailsByWeek,
+    DetailsByItem,
     DetailsMap,
     Item,
     MarkKind,
@@ -456,7 +456,7 @@ def session_of(kind: TypeId, item: Item) -> Session:
     return out
 
 
-def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsMap) -> ItemWeek:
+def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsByItem) -> ItemWeek:
     """One item in one week: `week` is that week's log, and `details` the details it shows."""
     marks = [_kind(_mark(week, item["id"], i)) for i in range(7)]
     done = total_for(week, item["id"])
@@ -479,7 +479,7 @@ def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsMap) -> 
 def _summary(
     tracker: Tracker,
     tracked: Tracked,
-    rows: DetailsByWeek,
+    rows: DetailsMap,
     monday: date,
     today: date,
     target: int | None,
@@ -512,7 +512,7 @@ def _summary(
 
 def _load(
     conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str
-) -> tuple[Tracked, DetailsByWeek, int | None]:
+) -> tuple[Tracked, DetailsMap, int | None]:
     """The tracker's tracking with its details as `week` shows them, every week's details rows,
     and its daily target (None while Daily goal is off). `week` is the reader's, so the clock is
     never read."""

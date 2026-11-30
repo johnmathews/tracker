@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tracker_api.config import Config
-from tracker_api.data import stored_items
+from tracker_api.data import put_details, stored_items
 from tracker_api.db import connect
 from tracker_api.insights import details_source
 from tracker_api.validate import (
@@ -80,7 +80,7 @@ def test_a_note_belongs_to_its_week_and_later_weeks_without_a_row(
     assert shows(client, "pu", NEXT_WEEK) == {"notes": "Slow on the way down."}
     assert shows(client, "pu", LATER) == {"notes": "Faster now."}
     assert shows(client, "pu", "2026-11-30") == {"notes": "Faster now."}
-    # A week before every row reads the earliest (F3); the app pins it before such an edit (D5).
+    # A week before every row reads the earliest (F3); an app edit asks the server to pin it (D5).
     assert shows(client, "pu", EARLIER) == {"notes": "Slow on the way down."}
 
 
@@ -277,6 +277,194 @@ def test_a_stale_rev_for_missing_details_conflicts_with_none(
     assert (r.status_code, r.json()) == (409, {"error": "conflict", "details": None, "rev": 0})
 
 
+# --- JOH-9: the server writes an edit's pins ------------------------------------------------------
+
+#: Weeks before EARLIER, for rows older than the ones above.
+TWO_BACK = "2026-10-05"
+OLD = "2026-09-28"
+
+
+def put_pinned(client: TestClient, week: str, notes: str, rev: int = 0) -> Any:
+    """Write `notes` as the week's row, asking the server to pin its neighbours."""
+    return client.put(f"{PU}/{week}", json={"details": {"notes": notes}, "rev": rev, "pin": True})
+
+
+def test_a_pinned_first_note_pins_the_week_before_with_nothing(
+    client: TestClient, config: Config
+) -> None:
+    """K194: no row is earlier than the edit, so the week before keeps what it showed, which for
+    an item with no rows is nothing (`{}`). The reply names the pin and its revision."""
+    sign_up(client, config)
+    r = put_pinned(client, WEEK, "First.")
+    assert r.json() == {"rev": 1, "pins": {EARLIER: {"details": {}, "rev": 1}}}
+    assert by_week(client) == {"pu": {EARLIER: {}, WEEK: {"notes": "First."}}}
+    assert state(client)["detailRevsByWeek"]["exercise"] == {"pu": {EARLIER: 1, WEEK: 1}}
+    assert shows(client, "pu", TWO_BACK) == {}
+
+
+def test_a_pinned_edit_before_every_row_pins_what_the_week_before_showed(
+    client: TestClient, config: Config
+) -> None:
+    """The earliest-row fallback showed the later row on every earlier week: the pin keeps it
+    there."""
+    sign_up(client, config)
+    client.put(f"{PU}/{LATER}", json={"details": {"notes": "Later."}, "rev": 0})
+    r = put_pinned(client, WEEK, "Now.")
+    assert r.json() == {"rev": 1, "pins": {EARLIER: {"details": {"notes": "Later."}, "rev": 1}}}
+    assert shows(client, "pu", TWO_BACK) == {"notes": "Later."}
+    assert shows(client, "pu", NEXT_WEEK) == {"notes": "Now."}
+
+
+def test_a_pinned_edit_on_an_earlier_week_pins_the_week_after(
+    client: TestClient, config: Config
+) -> None:
+    """K194: an edit on a week before the server's current one changes only that week. The week
+    after it, with no row of its own, keeps what it showed; a row is earlier, so nothing before."""
+    sign_up(client, config)
+    client.put(f"{PU}/{TWO_BACK}", json={"details": {"notes": "Old."}, "rev": 0})
+    r = put_pinned(client, EARLIER, "Last week only.")
+    assert r.json() == {"rev": 1, "pins": {WEEK: {"details": {"notes": "Old."}, "rev": 1}}}
+    assert shows(client, "pu", TWO_BACK) == {"notes": "Old."}
+    assert shows(client, "pu", EARLIER) == {"notes": "Last week only."}
+    assert shows(client, "pu", WEEK) == shows(client, "pu", LATER) == {"notes": "Old."}
+
+
+def test_a_pinned_edit_on_the_current_or_a_later_week_pins_nothing_after(
+    client: TestClient, config: Config
+) -> None:
+    """On the server's current week and later, the weeks after follow the edit."""
+    sign_up(client, config)
+    client.put(f"{PU}/{TWO_BACK}", json={"details": {"notes": "Old."}, "rev": 0})
+    assert put_pinned(client, WEEK, "This week.").json() == {"rev": 1, "pins": {}}
+    assert put_pinned(client, LATER, "Later.").json() == {"rev": 1, "pins": {}}
+    assert shows(client, "pu", NEXT_WEEK) == {"notes": "This week."}
+    assert set(by_week(client)["pu"]) == {TWO_BACK, WEEK, LATER}
+
+
+def test_a_pinned_edit_pins_nothing_after_when_that_week_has_its_own_row(
+    client: TestClient, config: Config
+) -> None:
+    sign_up(client, config)
+    client.put(f"{PU}/{TWO_BACK}", json={"details": {"notes": "Old."}, "rev": 0})
+    client.put(PU_WEEK, json={"details": {"notes": "Mine."}, "rev": 0})
+    assert put_pinned(client, EARLIER, "Last week.").json() == {"rev": 1, "pins": {}}
+    assert shows(client, "pu", WEEK) == {"notes": "Mine."}
+
+
+def test_the_week_after_follows_the_servers_clock(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """JOH-10a: the server's week decides the pins, whatever week the device thinks it is. A week
+    on, the week that was current is an earlier one, so an edit there pins the week after."""
+    sign_up(client, config)
+    client.put(f"{PU}/{TWO_BACK}", json={"details": {"notes": "Old."}, "rev": 0})
+    clock.advance(7 * DAY)
+    r = put_pinned(client, WEEK, "That week only.")
+    assert r.json() == {"rev": 1, "pins": {NEXT_WEEK: {"details": {"notes": "Old."}, "rev": 1}}}
+
+
+def test_no_pins_on_a_conflict_a_write_already_stored_or_without_pin(
+    client: TestClient, config: Config
+) -> None:
+    """Pins go with a write that saves. A conflict and a stale write of the stored document save
+    nothing, so they pin nothing; and a write without `pin`, as an older tab sends it, pins
+    nothing either and replies as before."""
+    sign_up(client, config)
+    assert client.put(PU_WEEK, json={"details": {"notes": "A"}, "rev": 0}).json() == {"rev": 1}
+    assert by_week(client) == {"pu": {WEEK: {"notes": "A"}}}
+    assert put_pinned(client, WEEK, "A", rev=0).json() == {"rev": 1, "pins": {}}
+    r = put_pinned(client, WEEK, "B", rev=0)
+    assert (r.status_code, r.json()) == (
+        409,
+        {"error": "conflict", "details": {"notes": "A"}, "rev": 1},
+    )
+    body = {"details": {"notes": "C"}, "rev": 0, "pin": False}
+    assert client.put(f"{PU}/{EARLIER}", json=body).json() == {"rev": 1}
+    assert by_week(client) == {"pu": {EARLIER: {"notes": "C"}, WEEK: {"notes": "A"}}}
+
+
+def test_a_pin_counts_towards_the_quota_and_a_refused_one_saves_nothing(
+    client: TestClient, config: Config
+) -> None:
+    sign_up(client, config)
+    client.put(f"{PU}/{LATER}", json={"details": {"notes": "x" * 100}, "rev": 0})
+    room = usage(config) + 20
+    with other_client(replace(config, user_quota_bytes=room)) as c:
+        c.post("/api/auth/login", json={"username": "alice@example.com", "password": PASSWORD})
+        # The edit fits, but its pin (a copy of the 100-character note) does not.
+        r = c.put(PU_WEEK, json={"details": {"notes": "y"}, "rev": 0, "pin": True})
+        assert (r.status_code, r.json()) == (413, {"error": "quota"})
+    assert by_week(client) == {"pu": {LATER: {"notes": "x" * 100}}}
+
+
+def test_a_stale_device_cannot_hide_a_newer_note_joh_9(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """JOH-9. The server holds note A. Two weeks ago, another device wrote note B for its week. A
+    phone offline since before then knows only A, and edits last week. Its pins came from its
+    cache, so it pinned this week with A, and the server stored it: this week and later showed A,
+    hiding B, with no conflict. The server pins from its own rows now, so this week keeps B; and
+    the phone's old pin, sent as before, conflicts with B rather than replacing it."""
+    sign_up(client, config)
+    client.put(f"{PU}/{OLD}", json={"details": {"notes": "A"}, "rev": 0})
+    clock.advance(-14 * DAY)  # two weeks ago, the other device's current week was TWO_BACK
+    assert put_pinned(client, TWO_BACK, "B").json() == {"rev": 1, "pins": {}}
+    clock.advance(14 * DAY)
+    r = put_pinned(client, EARLIER, "A, edited")
+    assert r.json() == {"rev": 1, "pins": {WEEK: {"details": {"notes": "B"}, "rev": 1}}}
+    assert shows(client, "pu", OLD) == {"notes": "A"}
+    assert shows(client, "pu", TWO_BACK) == {"notes": "B"}
+    assert shows(client, "pu", EARLIER) == {"notes": "A, edited"}
+    assert shows(client, "pu", WEEK) == shows(client, "pu", LATER) == {"notes": "B"}
+    stale = client.put(PU_WEEK, json={"details": {"notes": "A"}, "rev": 0})
+    assert (stale.status_code, stale.json()) == (
+        409,
+        {"error": "conflict", "details": {"notes": "B"}, "rev": 1},
+    )
+
+
+def put_pinned_from(client: TestClient, week: str, notes: str, current: str) -> Any:
+    """`put_pinned` from a device whose current week was `current` when the edit was made."""
+    body = {"details": {"notes": notes}, "rev": 0, "pin": True, "current": current}
+    return client.put(f"{PU}/{week}", json=body)
+
+
+def test_an_edit_sent_after_the_week_changed_pins_by_the_week_it_was_made_in(
+    client: TestClient, config: Config
+) -> None:
+    """K195: an edit of a device's current week, sent once the server's week has moved on (a save
+    at Sunday midnight, an offline edit synced on Monday), still carries into the weeks after it,
+    as the screen said when it was made. The server's week alone would make it a past-week edit
+    and pin the week after with the old note."""
+    sign_up(client, config)
+    client.put(f"{PU}/{TWO_BACK}", json={"details": {"notes": "Old."}, "rev": 0})
+    r = put_pinned_from(client, EARLIER, "Sunday night.", current=EARLIER)
+    assert r.json() == {"rev": 1, "pins": {}}
+    assert shows(client, "pu", WEEK) == shows(client, "pu", LATER) == {"notes": "Sunday night."}
+
+
+def test_an_edit_of_a_past_week_by_the_device_pins_the_week_after_whatever_the_server_week(
+    client: TestClient, config: Config
+) -> None:
+    """A device whose week is ahead of the server's (east of Amsterdam, near midnight) edits what
+    it shows as last week: only that week changes, as its screen said."""
+    sign_up(client, config)
+    client.put(f"{PU}/{TWO_BACK}", json={"details": {"notes": "Old."}, "rev": 0})
+    r = put_pinned_from(client, WEEK, "Device's last week.", current=NEXT_WEEK)
+    assert r.json() == {"rev": 1, "pins": {NEXT_WEEK: {"details": {"notes": "Old."}, "rev": 1}}}
+    assert shows(client, "pu", NEXT_WEEK) == {"notes": "Old."}
+
+
+def test_put_details_needs_the_current_week_to_pin(config: Config) -> None:
+    """The week after is pinned by the server's week (`config.this_week()`), never a default."""
+    conn = connect(config.db_path)
+    try:
+        with pytest.raises(ValueError, match="current_week"):
+            put_details(conn, 1, "exercise", "pu", {}, 0, quota=1000, week=WEEK, pin=True)
+    finally:
+        conn.close()
+
+
 def test_an_empty_document_clears_but_keeps_the_revision(
     client: TestClient, config: Config
 ) -> None:
@@ -362,6 +550,12 @@ def test_unknown_field_keys_survive_a_round_trip(client: TestClient, config: Con
         (f"{PU}/20261019", {"details": {}, "rev": 0}),
         (f"{PU}/week", {"details": {}, "rev": 0}),
         (PU_WEEK, {"details": {}, "rev": -1}),
+        (PU_WEEK, {"details": {}, "rev": 0, "pin": 1}),
+        (PU_WEEK, {"details": {}, "rev": 0, "pin": "yes"}),
+        (PU_WEEK, {"details": {}, "rev": 0, "pin": None}),
+        (PU_WEEK, {"details": {}, "rev": 0, "pin": True, "current": "2026-10-20"}),
+        (PU_WEEK, {"details": {}, "rev": 0, "pin": True, "current": 20261019}),
+        (PU_WEEK, {"details": {}, "rev": 0, "pin": True, "current": None}),
     ],
 )
 def test_bad_details_writes_are_400(
