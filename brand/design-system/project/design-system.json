@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-11-30T20:11:00Z",
+    "at": "2026-11-30T21:58:05Z",
     "via": "Claude Code",
-    "note": "K198: DayMark counts sets. On a strength or mobility tracker, a press on an exercise with 2 or more sets counts one: empty, 1, 2 … its sets, then empty. A counted day is the solid fill in its pen in every mark set, amber below the sets and green at them, with the count in the serif at 700 in ink (on-ink in dark). Its name says \"1 of 2 sets\". Red is gone from those exercises. Foundations' marks section points to it."
+    "note": "K199: Recent weeks draws a counted day as the week does, the solid fill in its pen with the count on it, and at its 24px the count is three quarters of the drawing's height (DayMarkDrawing's small). The RecentWeeks preview shows an exercise of 3 sets with counted days."
   },
   "layout": "files",
   "libraries": [],
