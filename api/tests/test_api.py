@@ -1634,6 +1634,25 @@ def test_import_keeps_a_count_only_on_an_item_that_counts_sets(
     assert "counts" not in sections["diet"]
 
 
+def test_import_never_drops_a_count_the_account_holds(client: TestClient, config: Config) -> None:
+    """An import filters only the file's counts (K200): a count the account stored before its
+    plan cut the item's sets stays, even when the file's log touches the same row."""
+    sign_up(client, config)
+    plan_sets(client)
+    _ = None
+    client.put(f"/api/ticks/exercise/{WEEK}/pu/0", json={"mark": "great-solid", "sets": 3})
+    plan_sets(client, rev=1, pu=1)
+    file = counted_file(
+        {WEEK: {"pu": [_, "great-solid", _, _, _, _, _]}},
+        {WEEK: {"pu": [0, 2, 0, 0, 0, 0, 0]}},
+    )
+    assert post_import(client, file).json()["ticks"] == 1
+    section = client.get("/api/state").json()["sections"]["exercise"]
+    assert section["log"][WEEK]["pu"][:2] == ["great-solid", "great-solid"]
+    # The account's count stays; the file's, on an item now at 1 set, drops.
+    assert section["counts"] == {WEEK: {"pu": [3, 0, 0, 0, 0, 0, 0]}}
+
+
 def test_a_version_1_import_exports_as_version_7(client: TestClient, config: Config) -> None:
     sign_up(client, config)
     old = {

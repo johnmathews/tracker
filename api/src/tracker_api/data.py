@@ -3880,14 +3880,19 @@ def import_data(
                 "details": load_details(conn, user_id, section),
                 "counts": load_counts(conn, user_id, section),
             }
-            # A day's count goes with the mark it keeps (K198), and stays only on an item that
-            # counts sets in the plan its week shows once merged: the account's plan for a week
-            # it has, else the file's (JOH-15).
-            counts = keep_counted(
-                merge_counts(existing, incoming),
-                kinds[section],
-                {**incoming["plans"], **existing["plans"]},
-            )
+            # A day's count goes with the mark it keeps (K198). The file's counts stay only on an
+            # item that counts sets in the plan its week shows once merged: the account's plan
+            # for a week it has, else the file's (K200). The account's own counts are never
+            # filtered, so an import deletes nothing.
+            file_side: SectionData = {
+                **incoming,
+                "counts": keep_counted(
+                    incoming.get("counts", {}),
+                    kinds[section],
+                    {**incoming["plans"], **existing["plans"]},
+                ),
+            }
+            counts = merge_counts(existing, file_side)
             summary = merge_summary(existing, incoming)
             weeks += summary["weeks"]
             ticks += summary["ticks"]
