@@ -316,8 +316,9 @@ listed in [api.md](api.md) §10):
   first three trackers' order (Strength, Cardio, Food) and `isSection`.
 - `src/lib/__tests__/history.spec.ts`: an item's recent weeks (eight ending with the opened week,
   newest first, none before its first plan, goals from the plan each week shows, the default plan
-  when nothing is planned), the plan holding an item closest to a week (K196), a week's count and whether it met its
-  goal, and the line over the weeks in words.
+  when nothing is planned, a counted day's `counts` and `sets` from the week's plan, K199), the
+  plan holding an item closest to a week (K196), a week's count and whether it met its goal, and
+  the line over the weeks in words.
 - `src/lib/__tests__/routes.spec.ts`: the item page's address written and read back, addresses that
   name no section or no good id, the new item page's `#/new/<section>` (K104), the Settings tabs'
   `#/settings/<tab>` (K119: `#/settings` as the first, a tab Settings doesn't have read as none), the history mark for
@@ -624,7 +625,8 @@ listed in [api.md](api.md) §10):
   detail too long (focus on the field), and Cancel going back through history.
 - `src/components/__tests__/RecentWeeks.spec.ts`: the list labelled by its heading, newest first,
   "This week" and the dates read aloud, the marks as pictures hidden from a screen reader, each line
-  as one sentence, the count against the goal with a met week in pen and underlined, and the line
+  as one sentence, a counted day's number at three quarters of the box and "Monday (2 of 3 sets)"
+  aloud (K199), the count against the goal with a met week in pen and underlined, and the line
   over the list.
 - `src/components/__tests__/Email.spec.ts`: Forgot your password? (offered only when the planner
   sends email, the same words whatever the answer, a malformed email, one request however often

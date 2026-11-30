@@ -20,7 +20,7 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `db.py`            | connections, the schema and its migrations                                                                            |
 | `types.py`         | the tracker-kind registry, the port of `src/lib/trackerTypes.ts`: kinds, their fields, the first three trackers' ids  |
 | `item_sections.py` | the item pages' arrangement per type (K66), the port of `src/lib/itemSections.ts`                                     |
-| `validate.py`      | the port of `src/lib/storage.ts` and `src/lib/transfer.ts`, and the write checks REST and MCP share                   |
+| `validate.py`      | the port of `src/lib/storage.ts` and `src/lib/transfer.ts`, the write checks REST and MCP share, `plan_source` (re-exported by `insights.py`) and the count rules `counted_sets` and `keep_counted` (K200) |
 | `programme.py`     | the `tracker-programme/1` format: its check (every problem with its path), the parameters, each field's expansion, and the JSON Schema it writes to `programme.schema.json` ([programmes.md](programmes.md)) |
 | `programme_replay.py` | a run's change log and its replay into dated weeks: the clocks, each change type, hand-edits, the preview and its `rev`, and a sealed day's form (§3.4) |
 | `auth.py`          | password hashing, lockout, sessions, sign-up and its caps, invite, reset and confirmation tokens, personal API tokens, and the one helper that ends tokens and connections together |
@@ -501,8 +501,9 @@ marking different days never collide. `day` is 0 (Monday) to 6. The body is `{"m
 day). An optional `sets`, a whole number from 1 to 20, is the day's counted sets (K198). Sent
 beside a mark, it replaces the day's count. Left out or null, it clears the day's count, and so
 does a null mark. A `sets` beside a null mark, or one that is not a whole number from 1 to 20 (a
-boolean included), gets 400 `invalid`. The server stores any count with any mark; the client
-keeps counting to strength and mobility items with 2 or more sets. The response is
+boolean included), gets 400 `invalid`. The server keeps a count only on a strength or mobility item with 2 or more
+sets in the plan its week shows (K200): any other `sets` is dropped and the mark kept, with no
+error. The response is
 `{"days": [...], "counts": [...]}`: the item's seven marks and its seven counts, 0 for a day
 without one. The old `{"done": bool}` body, from a
 tab or a queued write from before marks had kinds, still works: true is `great`, false clears.
@@ -589,7 +590,9 @@ tracker id to its items' rows, `details[tracker][item][monday] = {notes?, fields
 revisions. The export writes every row. A week whose details were cleared is `{}`, and an item
 with no rows is left out. A section with counted sets (K198) also carries `counts`, in the shape
 `GET /state` sends. It took no new version: a reader from before it drops the key, and a section
-without one has no counts.
+without one has no counts. The import keeps the file's counts only on items that count sets in the
+plan each week shows after the merge, and never drops a count the account holds (K200, Counted
+sets above).
 Each log row is seven marks,
 drawings included, or nulls. Its settings carry `goals` and `limits`, which took no new version, as `foodPick` didn't: a
 reader from before them drops the keys, and a file without them reads as no goals and no limits. The API's export
@@ -1844,7 +1847,8 @@ Tests sit in `api/tests/`:
   the quota on plans, ticks and imports, every mark and the old `done` body, counted sets (stored
   beside the mark, cleared by a tick without them, every bad `sets` refused, exported and
   imported, a marked day keeping its count in a merge, and a count kept only on an item that
-  counts sets in the plan its week shows, by the tick write and the import), import and export
+  counts sets in the plan its week shows, by the tick write and the import, which never drops the
+  account's own), import and export
   (the sample round trip, version 1 files, existing marks winning), and the strength arrangement
   under its old key for a tab on older code.
 - `test_trackers.py`: the tracker endpoints (create, the client's id sent again, rename, move, the
@@ -1983,7 +1987,8 @@ Tests sit in `api/tests/`:
   empty, and an ended tracker's weeks from its end on refused while its earlier ones take
   changes.
 - `test_validate.py`: the write checks REST and MCP share: week keys, plan bodies, item ids, days,
-  marks, the stricter item shape for MCP writes, and cardio's normaliser.
+  marks, the stricter item shape for MCP writes, cardio's normaliser, `counted_sets` per kind and
+  item, and `keep_counted` reading each week's `plan_source` (K200).
 - `conftest.py` gives each test a temporary database, a controllable clock, a cheap hasher and a
   mailer that records instead of sending (`mail_client`), and puts the package logger back after
   each test;

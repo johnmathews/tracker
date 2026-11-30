@@ -66,7 +66,8 @@ App checks the tracker against the loaded trackers once sync has loaded. `NEW_TR
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have.
-`src/lib/history.ts` gives an item's recent weeks (`itemHistory`) and the plan closest to a week
+`src/lib/history.ts` gives an item's recent weeks (`itemHistory`, which takes the tracker's `counts`
+and gives a week with a counted day its `counts` and the item's `sets`, K199) and the plan closest to a week
 that holds it (`latestPlanWith`), from the log and the plans. `src/composables/itemSource.ts`
 reads a tracker's plans, log and goal action from the trackers store, for the page and for the route that
 checks the item exists.
@@ -181,7 +182,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   ├── PlanFields.vue  the plan's controls: an exercise's (a mobility item's without Weight), a
 │   │                   cardio item's or a food's, with Times a week
 │   ├── RecentWeeks.vue the RecentWeeks card: up to eight weeks, newest first, a met week's count
-│   │                   in pen
+│   │                   in pen, a counted day with its number (DayMarkDrawing small, K199)
 │   └── ItemProgramme.vue  a programme activity's plan row (§8, K145): the step chart, the
 │                       activity's work chart under it (K180), and the activity's controls, in
 │                       place of PlanFields
