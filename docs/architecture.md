@@ -87,7 +87,8 @@ and exports with the account.
 small counts as words: `numberWord` ("two", or "Two" to open a sentence, figures from 11 up) and
 `countOf` ("one change", "two changes"). `src/lib/plans.ts` decides which week's plan a week
 shows; `src/lib/dates.ts` holds the week maths (Monday of a week, `YYYY-MM-DD` keys and back,
-labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`. The planner's screens
+labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `src/lib/presses.ts`
+(`pressHandlers`, K201) tells a day box's press, long press and triple press apart, and its keys. The planner's screens
 (§6.6) use `src/lib/screens.ts` (a section's screen classes), `useScreenSprint`
 (`src/composables/screenSprint.ts`, never resting across two screens), `useBarReveal`
 (`src/composables/barReveal.ts`, the navbar out of sight) and `useFullscreen`
@@ -839,7 +840,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   name cell's widget, so Enter opens the page in one press, and F2 reaches the cell's other controls
   (§6.5).
 - **Config mode and normal mode.** Normal mode, the default on every load, only marks cells. A
-  long press, a mouse's double-click on empty space, the handle, E, or the keyboard's hidden "Edit
+  long press (anywhere but on a day box that presses, whose long press steps its day back, K201),
+  a mouse's double-click on empty space, the handle, E, or the keyboard's hidden "Edit
   plan" button (K80, K82, K91, K193) turns on config mode (Edit plan), where the bar is in view.
   Another long press or double-click, E, Esc or the hidden
   button (reading "Done") turns it off; the bar has no Done (K91). `useShortcuts`

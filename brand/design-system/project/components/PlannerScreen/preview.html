@@ -591,7 +591,8 @@
         color: var(--on-ink);
       }
 
-      /* Every way in: a long press anywhere (K79). A held press selects no text and opens no callout. */
+      /* Every way in: a long press anywhere but on a day box, whose long press is its own (K79, K201).
+         A held press selects no text and opens no callout. */
       .fs {
         -webkit-user-select: none;
         user-select: none;
@@ -1291,8 +1292,9 @@
             }
           })
           let pull
-          // A long press: held 500ms within 10px, the primary button. The click that ends it is
-          // swallowed, so the box held is not marked.
+          // A long press: held 500ms within 10px, the primary button, anywhere but on a day box,
+          // whose long press steps its own day back (K201). The click that ends it is swallowed,
+          // so a button held is not pressed.
           const endHold = () => {
             if (hold) clearTimeout(hold.timer)
             hold = null
@@ -1305,7 +1307,7 @@
               return
             }
             if (e.target.closest('.bar, .side')) return
-            if (e.button === 0 && e.isPrimary !== false) {
+            if (e.button === 0 && e.isPrimary !== false && !e.target.closest('.mark')) {
               hold = {
                 x: e.clientX,
                 y: e.clientY,

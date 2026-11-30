@@ -145,7 +145,9 @@ on the item page draws a counted day the same way, at 24px, with the count three
 drawing's height, not half, so it reads at that size (K199).
 
 **Presses** (K201). A press steps a day on. A long press steps it back: one set fewer, or the mark
-before. Three quick presses empty it. Each box turns and tilts its scribble its own way, by its row
+before. Three quick presses empty it. On the keyboard, Enter or Space steps it on, Backspace back
+and Delete empties it. A long press on a day's box is the box's own, so it never opens Edit plan;
+everywhere else it still does (K79, K80). Each box turns and tilts its scribble its own way, by its row
 and day, so a week of marks looks drawn by hand rather than stamped (K203).
 
 **Mark sets** (K20, K21). Settings' **Marks** chooses how marked days are drawn on this device:

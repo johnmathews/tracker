@@ -22,8 +22,9 @@
   yours to choose. **Marks** in Settings swaps the squiggles for a solid fill, ticks (a tick, a
   wave, a wave) or faces (happy, so-so, so-so), drawn in marker or stamped on a coloured box; a
   press then steps green, yellow, red and back to empty. On an exercise with 2 or more sets, a
-  press counts one set instead: 1, 2 … up to its sets, on a box filled yellow until the last set
-  and green at it, then back to empty. Each exercise has a weekly goal of 0–7 days, set
+  press counts one set instead: 1, 2 … up to its sets and on past them, up to 20, on a box filled
+  yellow until the last set and green from it. On any box, a long press steps the day back (one
+  set fewer, or the mark before) and three quick presses empty it. Each exercise has a weekly goal of 0–7 days, set
   on its page. A day whose marked exercises reach **Exercises a day** turns green: its
   name in the header goes green and is underlined. **Daily goal** in Settings turns this off,
   and the per-day counters with it, for every tracker; the numbers are kept.
@@ -45,8 +46,8 @@
 - **Normal mode and config mode.** The app opens in normal mode, where you only mark cells. The
   week stays fixed at the top centre as the page's title, and the trackers move under it,
   one screen at a time, each a step smaller under the week.
-  A long press anywhere, a double-click on empty space with a mouse, or the handle at the top
-  centre turns on config mode, **Edit plan**, for changing the plan, with the bar in view; another
+  A long press anywhere but on a day's box, a double-click on empty space with a mouse, or the
+  handle at the top centre turns on config mode, **Edit plan**, for changing the plan, with the bar in view; another
   long press or double-click, **E** or **Esc** goes back:
   - while **Daily goal** is on, a counter centred on the title line of each tracker with a daily
     target, reading "− 3 per day +", sets it (1–8): exercises a day, foods a day. Each tracker
@@ -93,7 +94,7 @@
   back and **L** forward, as the browser's buttons do. They do nothing while you type in a field or
   a dialog is open.
 - **One screen per tracker.** The week fills the screen, and the bar stays out of sight. A long press
-  anywhere (or the handle at the top centre) opens Edit plan, with the bar above the page. Scrolling brings
+  anywhere but on a day's box (or the handle at the top centre) opens Edit plan, with the bar above the page. Scrolling brings
   each tracker in turn, each taking the screen: a flick jumps straight to the next. An arrow at the
   foot of a screen leads to the next one, and an arrow at the top back to the one before. The
   screens wrap round: scrolling on past the last brings the first up from below, and scrolling up

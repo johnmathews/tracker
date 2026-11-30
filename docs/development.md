@@ -208,7 +208,9 @@ mark and details writes, so a later read returns what the app wrote.
   each tracker's Add, then Delete tracker, ends its title line (K113, K122); print gives each
   tracker the week shows a page of its own (K97); Edit plan's frame is 8px of `edit` round the
   window and a press on it lands on the page (K112); after Add the page rests on Strength, not
-  Cardio (K111); and Edit plan on and off keeps Cardio, then Food, just under the band (K115).
+  Cardio (K111); and Edit plan on and off keeps Cardio, then Food, just under the band (K115). A
+  long press opens Edit plan with the bar above the week, while one on an empty day's box is the
+  day's own and leaves Edit plan off (K80, K201).
 - `touch.spec.ts`: a phone held upright (390×844, `isMobile`, `hasTouch`), the browser snapping. Real
   flings through `Input.dispatchTouchEvent` (a touch start, ten moves a frame apart, and the lift
   while still moving; `Input.synthesizeScrollGesture` scrolls nothing in headless Linux): a fling up
@@ -227,7 +229,9 @@ mark and details writes, so a later read returns what the app wrote.
   made in the week before takes an item by hold time with no Weight field, is marked, carries
   into this week, and Delete tracker takes it off this week and the next while the week before
   keeps it with its mark. At 375px Add tracker sits on the folded bar's second line beside
-  Settings, and the new tracker page, its four kinds in view, scrolls nothing sideways.
+  Settings, and the new tracker page, its four kinds in view, scrolls nothing sideways. A press
+  on an exercise with 2 sets counts one, amber then green and on past the goal; a long press takes
+  one off and opens no Edit plan; a triple press empties it; each sends its tick (K198, K201).
 
 CI (`.github/workflows/ci.yml`) runs three jobs on every pull request and every push to `main`.
 `check` runs lint, format, types, unit tests with coverage, the build, the design gate and
@@ -326,6 +330,14 @@ listed in [api.md](api.md) §10):
   entry, a modified press left to the browser, and `webHost`.
 - `src/lib/__tests__/tracker.spec.ts`: the shared tick-per-day helpers (totals, day counts, goals
   met, toggling, ids), including that `toggleDay` changes a reactive log through its proxy.
+- `src/lib/__tests__/counts.spec.ts`: counted sets (K198, K201): which items count, `nextCount`
+  past the sets and stopping at 20, `fewerCount`, `prevMark`, `countDay` and `cycleDay` for each
+  press, the counts beside the log, and normalising stored counts.
+- `src/lib/__tests__/presses.spec.ts`: a day box's presses (K201), `pressHandlers` with fake timers:
+  a tap counted once as it lifts, a long press stepping back at 500ms, the third quick tap
+  emptying, taps further apart each counting, a scroll, a cancelled or dragged-off press and a
+  right click doing nothing, a click with no pointer press first counting, Backspace and Delete,
+  and the context menu kept back.
 - `src/lib/__tests__/api.spec.ts`: how every kind of reply becomes a typed result (success, 204,
   401 for an ended session versus a wrong password, a 409 `conflict` versus any other 409 (a
   refusal with its code), gateway errors and network failures as
@@ -461,7 +473,9 @@ listed in [api.md](api.md) §10):
   clearing. Per kind: the strength tracker's default exercises, marks, goals and plan fields; a
   mobility tracker by hold time or reps with no weight (K126); cardio (K90) with no default items,
   a time and a distance; food's default foods and eaten marks; weekly plans carried forward and kept
-  apart per tracker; and the keys from before accounts never being read or written.
+  apart per tracker; and the keys from before accounts never being read or written. Counted sets
+  (K198, K201): a press counts past the sets up to 20, a long press takes one off or steps a mark
+  back, a triple press empties, and red is never reached on an item with sets.
 - `src/lib/__tests__/trackerView.ts`: a test helper, not a spec. It reads a tracker's items, plans
   and marks from the trackers store in one shape for every kind.
 - `src/composables/__tests__/importSummary.spec.ts`: what an import adds (K123): trackers the account
@@ -476,6 +490,11 @@ listed in [api.md](api.md) §10):
   as the API would, fields beside the notes (unknown keys kept), and refusing a bad field key, notes
   over 20,000 characters or 32 KB, a field over 500 characters, a 33rd field and an id the API
   can't name.
+- `src/stores/__tests__/syncCounts.spec.ts`: counted sets through the sync store against the fake
+  API (K198, K201): each press's tick with its count (past the sets too, and an emptied day without
+  one), the count in the cache and on the server, the server's counts read into the week, a queued
+  tick's count, the `-v7` cache moved to `-v8`, counts in the export and the import, and which
+  changes send a count.
 - `src/stores/__tests__/syncDetails.spec.ts`: details through the sync store against the fake API:
   reading them and their revisions, sending with the revision last seen (a food's under `diet`, an
   id as a path segment), clearing as `{}`, waiting for the typing to pause while a tick goes at
@@ -602,7 +621,8 @@ listed in [api.md](api.md) §10):
   one (K43), a long note kept to one line in the row and whole in a panel that scrolls, and no
   Remove cell (K120).
 - `src/components/__tests__/TrackerGrid.spec.ts`: one grid on its own: the names and the seven days
-  with no Remove column or header (K120), and a day's press emitted as the item and the day.
+  with no Remove column or header (K120), and a day's press emitted as the item, the day and the
+  press: `add`, `back` (Backspace) or `empty` (Delete) (K201).
 - `src/components/__tests__/ItemPage.spec.ts`: the item page on its own: the head and focus on the
   name, layout A's rows in order, each labelled by its heading (K65), notes (markdown, Add or Edit notes, saving
   as you type, Done and Escape, the count from 19,000, over 20,000 and over 32 KB, the server's copy
@@ -646,7 +666,8 @@ listed in [api.md](api.md) §10):
   button, a field and a finger's double-tap alone (K193),
   a long press turning Edit plan on and a second one off (by mouse or finger; not when let go
   early, moved, cancelled, held with another button, or in a field, popover, dialog or the bar),
-  the held day cell or button left unpressed, a later click not swallowed, a finger's or pen's
+  a long press on a day cell left to the cell, which steps its day back with Edit plan off (K201),
+  a held button left unpressed, a later click not swallowed, a finger's or pen's
   context menu kept back, the handle's press and pull opening Edit plan, Escape taking focus out
   of the floating bar, and the four arrows between the three screens, named for where they go
   and each sprinting to its screen (K42, K90).
