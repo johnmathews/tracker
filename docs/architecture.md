@@ -309,7 +309,9 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
 - **Changing a week** (the visible week only): `toggle` (the kind's cycle in the device's mark set:
   great, partial and missed in each drawing for strength and cardio, eaten in each drawing for
   food; on a strength or mobility item with 2 or more sets it counts one set instead, empty → 1 →
-  … → its sets → empty, with `partial-solid` below the sets and `great-solid` at them, K198), `changeTarget` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
+  … → its sets and on up to 20, with `partial-solid` below the sets and `great-solid` at and past
+  them, K198, K201; its `press` argument is a press, `back` for a long press, the mark before or
+  one set fewer, or `empty` for a triple press), `changeTarget` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
   unless the input names one; the new id, or `null` for an empty name), `updateItem` (keeps the id,
   the history and, when the input names none, the goal; `false` for an empty name or an item not
   in the week) and `removeItem`. An exercise counts reps or time, never both: a duration stores reps
@@ -956,8 +958,14 @@ past the box. The device's mark set (`markSet` in the planner store, passed to D
 changes only the drawing (K20, K21): `markLook` gives the zigzag or hatch drawing (squiggles, which
 draw a stored solid fill as the zigzag), the solid drawing (Filled in, K141), or a tick or face
 symbol (`MARK_SYMBOLS`) stroked in the pen, or stamped: the solid drawing in the pen with the
-symbol in `canvas` (in print, the light canvas). A press emits `toggle`; the stores step the day
-with `cycleDay` and `nextMark` (`src/lib/tracker.ts`) over `cycleFor(type, markSet)`, which reads
+symbol in `canvas` (in print, the light canvas). In the week each drawing turns and tilts by
+its `seed`, the item's id and the date (`markVariation`, K203). The button's presses come from
+`pressHandlers` (`src/lib/presses.ts`, K201): a press is `add` as it comes up, a long press
+(500ms, within 10px) `back` as soon as it is long enough, and the third of three presses each
+within 400ms `empty`; the click a pointer press ends with is ignored, any other click is `add`,
+Backspace is `back` and Delete `empty`. It emits `toggle` with the press; the stores step the day
+with `cycleDay` (`nextMark`, `prevMark`) or `countDay` (`nextCount`, `fewerCount`)
+(`src/lib/tracker.ts`) over `cycleFor(type, markSet)`, which reads
 the type's `cycle` from the registry. The cycles live in `src/lib/trackerTypes.ts`, and `tracker.ts`
 re-exports them. In the squiggles `EXERCISE_CYCLE` is every zigzag and hatch mark, drawing first, and
 `FOOD_CYCLE` the two green ones; in Filled in the solid fill's kinds once
@@ -1117,7 +1125,8 @@ wide) and `short:` (landscape, 540px tall or less).
   each `TrackerRow` sets `--line-row` and `--box-row`, the two grid lines it takes. There is no
   band for today (K36).
 - **The navbar.** `useBarReveal` (`src/composables/barReveal.ts`) listens on the document for a
-  long press (K79: 500ms, within 10px, primary button). `AppNavbar` turns it into a toggle of
+  long press (K79: 500ms, within 10px, primary button), except on a day box that presses, whose
+  long press steps its day back (K201). `AppNavbar` turns it into a toggle of
   Edit plan, from the screens and from Edit plan alike, and the handle button (wherever a coarse
   pointer is present; out of the Tab order) into Edit plan on (K80). Edit plan's bar is sticky, so
   the page sits below it and it covers nothing. The only floating bar left is `focus-within`,

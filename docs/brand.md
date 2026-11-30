@@ -135,13 +135,18 @@ press steps an exercise's day drawing first: great, partial and missed in the zi
 hatch, then back to empty. A food has one kind, so it steps through great in each, then empty. The
 solid fill has a set of its own (K141). The box is drawn over the fill, and the ink runs a little past the box, as a quick hand does. Every mark counts towards the week and the day's count against the daily pick.
 
-**Counted sets** (K198). On a strength or mobility tracker, an item with 2 or more sets counts
-one set per press: empty → 1 → … → its sets → empty. A counted day is the solid fill in
-`pen-partial` below the sets and in `pen` at them, whatever the mark set. The count sits on the fill
-in the serif at weight 700, in `ink` in light and `on-ink` in dark: 9.0:1 on yellow and 3.2:1 on
-green in light. Its name says "1 of 2 sets". Red is not reachable on such an item. Recent weeks
+**Counted sets** (K198, K201). On a strength or mobility tracker, an item with 2 or more sets
+counts one set per press: empty → 1 → … → its sets, and on past them up to 20. A counted day is the
+solid fill in `pen-partial` below the sets and in `pen` at them and past them, whatever the mark
+set. The count sits on the fill in the serif at weight 700, in paper (`canvas`), as a stamped set
+draws its symbol (K202): 4.9:1 on green and 1.8:1 on yellow in light. Its name says "1 of 2 sets".
+Red is not reachable on such an item. Recent weeks
 on the item page draws a counted day the same way, at 24px, with the count three quarters of the
 drawing's height, not half, so it reads at that size (K199).
+
+**Presses** (K201). A press steps a day on. A long press steps it back: one set fewer, or the mark
+before. Three quick presses empty it. Each box turns and tilts its scribble its own way, by its row
+and day, so a week of marks looks drawn by hand rather than stamped (K203).
 
 **Mark sets** (K20, K21). Settings' **Marks** chooses how marked days are drawn on this device:
 Squiggles (the zigzag and the hatch, the default; a day saved with the solid fill shows as the
