@@ -21,12 +21,14 @@
   zigzag, then a hatch, and back to empty: the colour says how it went, and the marker drawing is
   yours to choose. **Marks** in Settings swaps the squiggles for a solid fill, ticks (a tick, a
   wave, a wave) or faces (happy, so-so, so-so), drawn in marker or stamped on a coloured box; a
-  press then steps green, yellow, red and back to empty. Each exercise has a weekly goal of 0–7 days, set
+  press then steps green, yellow, red and back to empty. On an exercise with 2 or more sets, a
+  press counts one set instead: 1, 2 … up to its sets, on a box filled yellow until the last set
+  and green at it, then back to empty. Each exercise has a weekly goal of 0–7 days, set
   on its page. A day whose marked exercises reach **Exercises a day** turns green: its
   name in the header goes green and is underlined. **Daily goal** in Settings turns this off,
   and the per-day counters with it, for every tracker; the numbers are kept.
 - **Mobility.** A Mobility tracker holds stretches and holds: sets, then reps or a hold time in
-  seconds, each side if you like, and no weight. Its days are marked as an exercise's, and it has
+  seconds, each side if you like, and no weight. Its days are marked as an exercise's, sets counted the same way, and it has
   a daily target of its own (default three). A new Mobility tracker starts empty.
 - **Cardio.** The Cardio screen holds cycling, running and the like. Each item has a
   time, a distance in km, both or neither, shown as chips ("30 min", "5 km"), and a weekly goal.

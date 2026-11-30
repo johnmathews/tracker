@@ -34,7 +34,8 @@ and `FIRST_NAMES` names them Strength, Cardio and Food. Each kind gives:
   "Add cardio", "Add food", and "Add exercise" again for mobility, K140);
 - the plan fields an item has (`plan`: an exercise's for strength and mobility, cardio's or a
   food's) and whether an exercise's plan has a weight (`weighted`: strength only);
-- the marks a press steps through in each mark set (§6.2);
+- the marks a press steps through in each mark set (§6.2), and the sets a press counts on a
+  strength or mobility item with 2 or more (`countedSets`, `nextCount`, K198);
 - the chips under a name (`exerciseDetails` lives here, and `planner.ts` re-exports it;
   `cardioDetails` gives a cardio item's time, then its distance: "30 min", "5 km");
 - the item page's fields, by key and label (strength and mobility: Equipment, Works, Link; cardio:
@@ -307,7 +308,8 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
   inflating the numbers.
 - **Changing a week** (the visible week only): `toggle` (the kind's cycle in the device's mark set:
   great, partial and missed in each drawing for strength and cardio, eaten in each drawing for
-  food), `changeTarget` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
+  food; on a strength or mobility item with 2 or more sets it counts one set instead, empty → 1 →
+  … → its sets → empty, with `partial-solid` below the sets and `great-solid` at them, K198), `changeTarget` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
   unless the input names one; the new id, or `null` for an empty name), `updateItem` (keeps the id,
   the history and, when the input names none, the goal; `false` for an empty name or an item not
   in the week) and `removeItem`. An exercise counts reps or time, never both: a duration stores reps
@@ -449,10 +451,11 @@ with storage blocked or full the app keeps working in memory.
 | Key                                            | Holds                                                                           | Written |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------- |
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
-| `tracker-cache-v7:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
-| `tracker-outbox-v7:<user>`                     | writes not yet sent (§7)                                                        | yes     |
+| `tracker-cache-v8:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
+| `tracker-outbox-v8:<user>`                     | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`       | both    |
+| `tracker-cache-v7:<user>`, `-outbox-v7:<user>` | the cache and outbox from before counted sets; moved at sign-in as they are     | never   |
 | `tracker-cache-v6:<user>`, `-outbox-v6:<user>` | the cache and outbox from before details had weeks; moved at sign-in (below)    | never   |
 | `tracker-cache-v5:<user>`, `-outbox-v5:<user>` | the cache and outbox from before trackers; moved at sign-in onto the first three | never   |
 | `tracker-cache-v4:<user>`, `-outbox-v4:<user>` | the cache and outbox from before Cardio; moved at sign-in as they are           | never   |
@@ -543,6 +546,12 @@ The moved cache then gets a row at that week for each such write, holding what t
 (`{}` for an item with none). That row is what the write sends, and it is the document the older
 code would have sent. Without it the current week would have no row of its own, the write would
 send nothing (§7), and the edit made offline would be lost.
+
+The names went to `-v8` on 2026-11-30, when a press came to count sets (K198). A `-v8` cache keeps
+the `-v7` shape and adds each section's `counts` when it has any: by week Monday and item id, the
+seven counted sets of a day, 0 for none, read against the log they sit beside (`normaliseCounts`).
+A `-v7` cache and outbox move as they are, since no day in them has a count. A tab still open on
+`-v7` code would write the cache back without its counts.
 
 **Migration.** Before weekly plans, one list served every week: `{ exercises, log }` under
 `tracker-v1` (the design prototype's shape, under its key renamed) and `{ foods, log }` under
@@ -1252,7 +1261,7 @@ in the outbox:
 
 - `plan`: a week's plan, sent as `PUT /api/plans/<section>/<week>` with the revision last seen;
 - `tick`: one day of one item and its mark (or `null`), `PUT /api/ticks/…` with `{ "mark": … }`,
-  so devices marking different days never collide. An outbox saved before marks had kinds holds
+  and `"sets"` beside it on a day with a count (K198), so devices marking different days never collide. An outbox saved before marks had kinds holds
   `done` instead; it is read as `"great"` or `null` on load;
 - `details`: one week's row of one item's details, sent as
   `PUT /api/details/<section>/<item>/<week>` with `{ details, rev }`. The revision is that week's

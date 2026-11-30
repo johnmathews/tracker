@@ -37,5 +37,31 @@ isn't green, then a green 2 once both sets are done. He settled the rules before
 
 - `PUT /ticks` and a file import accept a count on any marked day. The app sends counts only
   for items with 2 or more sets, and `mark_day` checks the item. Other clients could store a
-  count the app never makes.
+  count the app never makes. Filed as JOH-15.
 - Recent weeks on the item page draws a counted day as its plain mark, without the number.
+  Filed as JOH-14.
+
+## 4. Shipping
+
+- **Renumbered.** A parallel session took K195 to K197 on main while this was built, so the
+  decision became K198 before the push. Main had also renamed the details types
+  (`DetailsByItem`, `DetailsMap`) and made `load_tracked`'s week required; the rebase kept
+  main's names and added the counts. Main had no migration 21 of its own.
+- **Checks (confirmed).** On the rebased commit, every `ci.yml` step passed locally: web
+  (2391 tests), API (ruff, mypy, pytest, coverage 99%) and e2e (182 passed). Main's CI run
+  46492328838 then passed `check`, `api` and `e2e` on `198ca9a`.
+- **Deploy (confirmed).** Docker run 46493760815 published `tracker` and `tracker-api`. What's
+  Up Docker recreated both containers on the new images at 20:19 CET, the API logged a clean
+  startup, and the live site served a bundle with the `-v8` cache keys. The only errors were
+  502s on `/api/mcp` in the four seconds of the swap.
+- **Design system.** The DayMark card was republished as version 107, and `lastChange` was
+  committed to match (`1d29f2a`).
+- **Docs audit at /done.** An independent pass over the shipped code found eight stale or
+  missing notes the change had not touched: the cache keys in `architecture.md` still named
+  `-v7` as current, `toggle` and the tick write didn't mention counts, `development.md`'s
+  fixture list lacked the two new fixtures and called the `-v7` sample the current key,
+  `programmes.md` said any mark counts the whole session, and the README's press described only
+  the colours. All fixed, with K198's work-chart rule corrected to min(count, sets) ÷ sets and
+  a pointer in the design system's foundations (republished as version 108). The fixture notes'
+  old rule, that `App.spec.ts` fails unless the sample sits under `CACHE_PREFIX`, no longer
+  holds: the sample now stays under `-v7` and a test checks it moves.

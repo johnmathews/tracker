@@ -276,11 +276,16 @@ listed in [api.md](api.md) §10):
   case's `week` is the importing side's current week, which both runners pass to the parser.
 - `fixtures/transfer/parse/v7-details.json`: a version 7 file's rows by week: a real Monday and an
   object kept, a cleared week's `{}` kept, the rest dropped.
+- `fixtures/transfer/parse/v7-counts.json`: a version 7 file's counted sets (K198) beside its log:
+  a count kept only on a day the log marks; one out of range, not a whole number, or on an empty
+  day reads as 0, and a row or tracker left with none drops out.
+- `fixtures/transfer/merge/counts-follow-marks.json`: a day's count goes with its mark (K198). A
+  marked day keeps its own mark and count; an empty one takes the file's mark with its count.
 - `fixtures/transfer/merge/cleared-details-are-the-accounts.json`: F6. An item whose rows are all
   cleared keeps them, and the summary doesn't count an item the file brings only cleared rows for.
 - `fixtures/transfer/sample/`: three pairs of a realistic `localStorage` snapshot and the export it
-  makes. `storage-v7.json` is alice's cache under the current key, `tracker-cache-v7:alice`, as the
-  sync store keeps it, and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
+  makes. `storage-v7.json` is alice's cache under the `-v7` key, `tracker-cache-v7:alice`, which
+  moves to the current `-v8` key at sign-in as it is, since no day in it has a count (K198), and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
   version 7 export it must produce. It has the first three trackers and two of the account's own
   (Upper body, and Swimming, ended), each tracker's `plans`, `log`, `details`, `revs` and
   `detailRevs`, the details by item and week. Push-ups has a second row with other notes, and the
@@ -292,8 +297,8 @@ listed in [api.md](api.md) §10):
   before it forward; plans edited over time (sets, weights, Back extensions removed, Plank added),
   108 ticks, a diet with an added food, cardio (Cycling with a time, Running with a distance and a
   Route, K90), details for Push-ups (notes and two fields), Fish (one field) and Running, and
-  non-default settings. A new cache format needs a new snapshot: `App.spec.ts` fails when the key
-  isn't `CACHE_PREFIX`'s. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
+  non-default settings. A cache format that changes the shape needs a new snapshot pair; `-v8` only
+  added an optional `counts`, so the `-v7` pair stayed the sample. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
   `export-v7.json`. It also imports each export into an empty account and checks the cache and the
   (fake) server both end up holding the sample, with the theme left on the device. To see the app
   populated while developing, import `fixtures/transfer/sample/export-v7.json` from Settings →

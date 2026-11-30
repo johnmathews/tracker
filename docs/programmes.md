@@ -337,7 +337,8 @@ the work its marks say was done. The server computes it and sends it as the run'
 - A week plans its sessions × each session's amount. A value changed during the week counts from
   its day, and paused or ended days plan nothing.
 - Any mark counts a session's full planned amount, as any mark counts toward the goal. A mark past
-  the goal counts too, so done can pass planned.
+  the goal counts too, so done can pass planned. A day with counted sets (K198) counts
+  min(count, sets) ÷ sets of it: 1 of 2 sets is half the session.
 - The programme's total adds the weighted activities only, and names the ones it leaves out. A
   programme with no weighted activity has no total.
 
