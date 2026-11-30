@@ -543,7 +543,19 @@ MARK_HELP = (
     "difficult), each alone (the zigzag) or with `-solid` or `-hatch`, the drawings the app "
     "offers; null clears the day. Strength, cardio and mobility trackers take any of them. A "
     "food takes "
-    "only `great`, `great-solid` or `great-hatch`."
+    "only `great`, `great-solid` or `great-hatch`. Always give it. With `sets`, send null: the "
+    "count sets the mark."
+)
+#: What the readers say about counted sets (K198).
+COUNTS_HELP = (
+    "An item whose sets were counted has `counts`: the sets done each day, Monday first, 0 for a "
+    "day without a count."
+)
+SETS_HELP = (
+    "How many sets were done that day, 1 to 20 (K198). Only for a strength or mobility item "
+    "with 2 or more sets in that week's plan. It sets the mark: `great-solid` once the count "
+    "reaches the item's sets, `partial-solid` below them. A `mark` sent beside it must be that "
+    "mark. Left out, the day keeps no count."
 )
 DailyArg = Annotated[int | None, Field(description="1 to 8. Left as it is when not given.")]
 #: What the instructions and each tool say a tracker is.
@@ -832,7 +844,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="How one week of one tracker went: each item's marks against its "
         "times-a-week goal, which goals were met, and which days met the daily target, as the "
         "app shows that week. A cardio item also has its `seconds` and `distance_km` when it has "
-        f"them. {DAILY_GOAL_OFF} Call it to answer 'how is my training going this week'. A week "
+        f"them. {COUNTS_HELP} {DAILY_GOAL_OFF} Call it to answer 'how is my training going this "
+        "week'. A week "
         "with no plan of its own shows the plan it carries forward (`plan_week`), or the "
         "defaults (`plan_week` is null; only the first Strength and Food trackers have any). "
         f"{SHOWN_HELP} The result also has `this_week` and `today`, the account's current week "
@@ -908,7 +921,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="One item of one tracker over the last weeks: its goal and marks in each "
         "week that shows it, and whether the goal was met. Call it for 'how are my squats "
         "going'. Get `item_id` from `week_summary` or `goals`. Weeks that do not show the item, "
-        "or not the tracker, have `in_plan` false. `notes` is the item's whole note in the "
+        f"or not the tracker, have `in_plan` false. {COUNTS_HELP} `notes` is the item's whole "
+        "note in the "
         "current week, uncut (up to 20,000 characters), where the other reads cut it at 500: "
         "read it here before writing a note back.",
         annotations=READ_ONLY,
@@ -1198,7 +1212,10 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         "later edits to the earlier week no longer reach it; later weeks that carry it forward "
         "follow it. The result has the day's mark `before` and `after`. On a programme tracker "
         "only today and yesterday can be marked: an earlier day is locked, and yesterday's mark "
-        "is recorded as late (`late`, in the result only there). Needs a write token.",
+        "is recorded as late (`late`, in the result only there). On a strength or mobility "
+        "item with 2 or more sets that week, `sets` records how many sets were done; the mark "
+        "then follows from it, and the result's `counts` has the week's counted sets. Needs a "
+        "write token.",
         annotations=SETTING,
     )
     def mark_day(
@@ -1209,12 +1226,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             str | None, Field(description="The day, YYYY-MM-DD. Defaults to today.")
         ] = None,
         section: SectionArg = None,
+        sets: Annotated[int | None, Field(description=SETS_HELP)] = None,
     ) -> edits.MarkEdit:
         ref = _ref(tracker, section)
 
         def write(c: sqlite3.Connection, uid: int) -> edits.MarkEdit:
             day = config.today() if date is None else edits.parse_date(date)
-            return edits.mark_day(c, config, uid, ref, day, item_id, mark, source=who)
+            return edits.mark_day(c, config, uid, ref, day, item_id, mark, source=who, sets=sets)
 
         who = source()
 

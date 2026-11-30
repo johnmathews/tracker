@@ -25,13 +25,29 @@ const props = withDefaults(
     /** How the mark is drawn: the device's mark set (K20). The squiggles by default. */
     set?: MarkSet
     /**
+     * The sets counted on a marked day of an item with sets (K198): drawn on the solid fill in its
+     * pen, whatever the set, and said in the name; 0 for none, which draws the mark as the set does.
+     */
+    count?: number
+    /** The item's sets, which the name counts against: "1 of 2 sets". */
+    sets?: number
+    /**
      * Fills its cell on screen (K24): the cell must be a size container (WeekGrid's day cells
      * are). The button takes 86% of the cell's shorter side, up to 128px; paper keeps 64px.
      */
     fill?: boolean
     class?: HTMLAttributes['class']
   }>(),
-  { today: false, note: false, locked: false, set: 'squiggles', fill: false, class: undefined },
+  {
+    today: false,
+    note: false,
+    locked: false,
+    set: 'squiggles',
+    count: 0,
+    sets: 0,
+    fill: false,
+    class: undefined,
+  },
 )
 
 defineEmits<{ toggle: [] }>()
@@ -47,8 +63,9 @@ const label = computed(() => dayMarkLabel(props))
   solid fill (K141); a tick or face
   set strokes its symbol (tick, wave, wave; happy, so-so, so-so), or stamps it, the box filled
   solid with the symbol in paper. The ink runs a little past the box, and the box is drawn over it,
-  as a pen line shows through marker. The rest of the cell is quiet space, so the 2px focus ring at 2px
-  offset never touches a neighbour. With `fill`, on screen the whole thing scales to its cell
+  as a pen line shows through marker. A counted day (K198) is the solid fill in its pen in any set,
+  with the count on it in the serif at 700. The rest of the cell is quiet space, so the 2px focus
+  ring at 2px offset never touches a neighbour. With `fill`, on screen the whole thing scales to its cell
   (DayMark card, Filling a cell), the drawing at 94% of the button.
 -->
 <template>
@@ -75,7 +92,7 @@ const label = computed(() => dayMarkLabel(props))
       :aria-disabled="locked ? 'true' : undefined"
       @click="locked || $emit('toggle')"
     >
-      <DayMarkDrawing :mark="mark" :set="set" :class="fill && 'screen:size-[94%]'" />
+      <DayMarkDrawing :mark="mark" :set="set" :count="count" :class="fill && 'screen:size-[94%]'" />
     </button>
     <!-- NoteMark: a 10px folded corner in ink-secondary, flush in the cell's top-right corner. -->
     <span

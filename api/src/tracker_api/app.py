@@ -24,7 +24,6 @@ from .mail import Mailer, Message, ResendMailer, send_quietly
 from .mcp_server import MCP_PATH, build_mcp
 from .programme import SCHEMA_PATH, ProgrammeError, ProgrammeInvalid
 from .validate import (
-    Days,
     ExportError,
     Invalid,
     Tracker,
@@ -42,6 +41,7 @@ from .validate import (
     parse_export,
     parse_json,
     tick_mark,
+    tick_sets,
     week_key,
     week_monday,
 )
@@ -644,19 +644,22 @@ def create_app(
         body: Body,
         user: User,
         conn: Conn,
-    ) -> dict[str, Days]:
-        days = data.set_tick(
+    ) -> dict[str, list[Any]]:
+        """`{mark, done, sets?}` → the week's seven marks and seven counted sets (K198)."""
+        mark = tick_mark(body)
+        tick = data.set_tick(
             conn,
             user.id,
             section,
             week_key(week),
             check_item_id(item_id),
             check_day(day),
-            tick_mark(body),
+            mark,
             quota=config.user_quota_bytes,
             when=now(),
+            sets=tick_sets(body, mark),
         )
-        return {"days": days}
+        return {"days": tick.days, "counts": tick.counts}
 
     @app.put("/api/settings")
     def put_settings(body: Body, user: User, conn: Conn) -> dict[str, Any]:

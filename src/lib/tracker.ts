@@ -1,6 +1,6 @@
 import { DAY_NAMES } from '@/lib/dates'
-import { markKind, type Days, type Log, type Mark, type MarkSet } from '@/lib/storage'
-import { TRACKER_TYPES, type TrackerTypeId } from '@/lib/trackerTypes'
+import { markKind, type Counts, type Days, type Log, type Mark, type MarkSet } from '@/lib/storage'
+import { TRACKER_TYPES, type Item, type TrackerTypeId } from '@/lib/trackerTypes'
 
 /**
  * Anything tracked as a tick per day against a weekly goal: exercises and foods. Its notes are its
@@ -10,6 +10,9 @@ export type Tracked = { id: string; name: string; target: number }
 
 /** One week of a log: item id → its days Mon–Sun. */
 export type WeekLog = Record<string, Days>
+
+/** One week of counts (K198): item id → its seven counts, Mon–Sun; 0 is none. */
+export type WeekCounts = Record<string, number[]>
 
 export function markOf(week: WeekLog, id: string, day: number): Mark | null {
   return week[id]?.[day] ?? null
@@ -92,6 +95,88 @@ export function cycleDay(
   week[id] ??= Array<Mark | null>(7).fill(null)
   const days = week[id]!
   days[day] = nextMark(days[day] ?? null, cycle)
+}
+
+/**
+ * The sets a press counts on an item (K198): its sets, when it has 2 or more on a strength or
+ * mobility tracker; 0 otherwise, where a press steps the marks as it always has (cardio, a food,
+ * an exercise with no sets or one).
+ */
+export function countedSets(type: TrackerTypeId, item: Item | undefined): number {
+  if (TRACKER_TYPES[type].plan !== 'exercise' || !item) return 0
+  const sets = (item as { sets?: number }).sets ?? 0
+  return sets >= 2 ? sets : 0
+}
+
+/** A day of an item with sets: its mark, and the sets counted on it (0 for none). */
+export type CountedDay = { mark: Mark | null; count: number }
+
+/**
+ * The day after a press on an item with `sets` sets (K198): empty → 1 → … → `sets` → empty. The
+ * mark is the solid fill, partial below the item's sets and great at them, set at the press. A day
+ * marked without a count (before counting, or by another set's press) empties, so the next press
+ * counts 1. A count at or above the item's sets, which may have changed since, empties too.
+ */
+export function nextCount(day: CountedDay, sets: number): CountedDay {
+  if (day.mark !== null && (day.count <= 0 || day.count >= sets)) return { mark: null, count: 0 }
+  const count = day.mark === null ? 1 : day.count + 1
+  return { mark: count >= sets ? 'great-solid' : 'partial-solid', count }
+}
+
+/** A day's count, 0 for none. */
+export function countOf(week: WeekCounts | undefined, id: string, day: number): number {
+  return week?.[id]?.[day] ?? 0
+}
+
+/**
+ * Set one day's count in place: a count creates the week and the row on first use, and 0 clears
+ * it, dropping a row left with no count and a week left with no row.
+ */
+export function setCount(
+  counts: Counts,
+  weekKey: string,
+  id: string,
+  day: number,
+  count: number,
+): void {
+  if (count > 0) {
+    // Read each level back through `counts`, as `cycleDay` does through the log.
+    counts[weekKey] ??= {}
+    const week = counts[weekKey]!
+    week[id] ??= Array<number>(7).fill(0)
+    week[id]![day] = count
+    return
+  }
+  const week = counts[weekKey]
+  const row = week?.[id]
+  if (!week || !row || !row[day]) return
+  row[day] = 0
+  if (row.every((n) => n === 0)) delete week[id]
+  if (!Object.keys(week).length) delete counts[weekKey]
+}
+
+/**
+ * Count one more set on a day of an item with `sets` sets, in place (`nextCount`): its mark in
+ * the log and its count beside it.
+ */
+export function countDay(
+  log: Log,
+  counts: Counts,
+  weekKey: string,
+  id: string,
+  day: number,
+  sets: number,
+): void {
+  log[weekKey] ??= {}
+  const week = log[weekKey]!
+  week[id] ??= Array<Mark | null>(7).fill(null)
+  const days = week[id]!
+  const next = nextCount(
+    { mark: days[day] ?? null, count: countOf(counts[weekKey], id, day) },
+    sets,
+  )
+  days[day] = next.mark
+  setCount(counts, weekKey, id, day, next.count)
 }
 
 export function newId(): string {

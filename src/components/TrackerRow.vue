@@ -39,6 +39,10 @@ const props = defineProps<{
   days: Day[]
   /** Each day's mark, Monday first; `null` is an empty box. */
   marks: (Mark | null)[]
+  /** The sets counted on each day (K198), Monday first; 0 or none for a day without a count. */
+  counts?: number[]
+  /** The item's sets, which a counted day's name counts against: "1 of 2 sets". */
+  sets?: number
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   /** Which days are locked (a programme tracker's, programmes spec §8): they don't press. */
@@ -162,6 +166,8 @@ const lines = computed(() => ({
         :date="d.full"
         :today="d.isToday"
         :mark="marks[i] ?? null"
+        :count="counts?.[i] ?? 0"
+        :sets="sets ?? 0"
         :set="markSet"
         :locked="locked?.[i] ?? false"
         fill

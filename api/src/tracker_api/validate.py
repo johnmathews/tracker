@@ -11,7 +11,7 @@ import json
 import math
 import re
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Literal, NotRequired, TypedDict, TypeIs, cast
@@ -155,6 +155,17 @@ MARKS: tuple[Mark, ...] = (
 #: One item's week: a mark or None for each day, Monday first.
 type Days = list[Mark | None]
 type Log = dict[str, dict[str, Days]]
+#: The most sets a day can count (K198): an item's most sets.
+MAX_COUNT = MAX_SETS
+#: Bits a day's count takes in `ticks.counts`: day d holds bits 5d to 5d + 4.
+COUNT_BITS = 5
+_COUNT_MASK = (1 << COUNT_BITS) - 1
+#: One item's sets counted in a week (K198), Monday first: 0 for a day without a count. A count
+#: is only kept on a marked day, beside its mark.
+type Counts = list[int]
+#: Each week's counted items by item id; a row with no count is left out.
+type CountLog = dict[str, dict[str, Counts]]
+NO_COUNTS: Counts = [0] * 7
 
 
 class Details(TypedDict, total=False):
@@ -180,10 +191,12 @@ type DetailsMap = dict[str, WeekDetails]
 
 
 class Tracked(TypedDict):
-    """One tracker's plans and log, and its items' details as one week shows them."""
+    """One tracker's plans, log and counted sets, and its items' details as one week shows
+    them."""
 
     plans: Plans
     log: Log
+    counts: CountLog
     details: DetailsByItem
 
 
@@ -194,6 +207,8 @@ class SectionData(TypedDict):
     plans: Plans
     log: Log
     details: DetailsMap
+    #: The sets counted on marked days (K198); left out when no day has a count.
+    counts: NotRequired[CountLog]
 
 
 class TrackerInfo(TypedDict):
@@ -316,6 +331,8 @@ class MarkEventFile(TypedDict):
     enteredAt: int
     source: str
     late: bool
+    #: The day's counted sets (K198), 1 to 20; left out when the day has no count.
+    sets: NotRequired[int]
 
 
 class RunFile(TypedDict):
@@ -829,6 +846,19 @@ def tick_mark(body: dict[str, Any]) -> Mark | None:
     return "great" if done else None
 
 
+def tick_sets(body: dict[str, Any], mark: Mark | None) -> int:
+    """A tick's counted sets (K198): `sets` is 1 to MAX_COUNT beside a mark, or null or left
+    out for no count (0). A count with no mark to sit beside is refused."""
+    sets = body.get("sets")
+    if sets is None:
+        return 0
+    if type(sets) is not int or not 1 <= sets <= MAX_COUNT:
+        raise Invalid(f"sets must be a whole number from 1 to {MAX_COUNT}, or null")
+    if mark is None:
+        raise Invalid("sets needs a mark")
+    return sets
+
+
 @dataclass(frozen=True)
 class StrictItem:
     """`item` is the normalised item, or None with `problems` saying why in plain English."""
@@ -908,6 +938,51 @@ def normalise_log(v: object) -> Log:
             if isinstance(d, list) and i != "__proto__"
         }
     return log
+
+
+def normalise_count(v: object) -> int:
+    """One day's count: a whole number from 0 to MAX_COUNT, else 0 (no count)."""
+    n = as_number(v)
+    if n is None or not n.is_integer() or not 0 <= n <= MAX_COUNT:
+        return 0
+    return int(n)
+
+
+def normalise_counts(v: object, log: Log) -> CountLog:
+    """A file's counted sets (K198), `{week: {item: [seven counts]}}`. A count stays only on a
+    day `log` marks; any other day, or a value that is no count, reads as 0. A row left with no
+    count drops out, and so does a week left with no row."""
+    out: CountLog = {}
+    if not isinstance(v, dict):
+        return out
+    for week, entries in v.items():
+        if not is_week(week) or not isinstance(entries, dict):
+            continue
+        marks = log.get(week, {})
+        rows: dict[str, Counts] = {}
+        for item_id, raw in entries.items():
+            if not isinstance(raw, list) or item_id == "__proto__":
+                continue
+            days = marks.get(item_id, [None] * 7)
+            counts = [
+                normalise_count(raw[i]) if i < len(raw) and days[i] is not None else 0
+                for i in range(7)
+            ]
+            if any(counts):
+                rows[item_id] = counts
+        if rows:
+            out[week] = rows
+    return out
+
+
+def pack_counts(counts: Sequence[int]) -> int:
+    """Seven counts as `ticks.counts`: day d in bits 5d to 5d + 4."""
+    return sum((c & _COUNT_MASK) << (COUNT_BITS * d) for d, c in enumerate(counts[:7]))
+
+
+def unpack_counts(packed: int) -> Counts:
+    """`ticks.counts` as seven counts, Monday first."""
+    return [(packed >> (COUNT_BITS * d)) & _COUNT_MASK for d in range(7)]
 
 
 def normalise_kind_items(kind: TypeId, v: list[Any]) -> list[Item]:
@@ -1072,18 +1147,25 @@ def tracked(kind: TypeId, v: object, details: object, *, undated: str | None) ->
     """One tracker's data in a file of version 6 or 7: its section and its details, read apart.
     A version 7 file's details are rows by week (`undated` None). A version 6 file's are one
     document per item, which goes at the tracker's first week, or at `undated`, the importing
-    side's current week, with neither (D3)."""
+    side's current week, with neither (D3). The section's counted sets (K198) come along when
+    any day has one (`normalise_counts`)."""
     raw: dict[str, Any] = v if isinstance(v, dict) else {}
     plans = normalise_plans(kind, raw.get("plans"))
     log = normalise_log(raw.get("log"))
+    out: SectionData
     if undated is None:
-        return {"plans": plans, "log": log, "details": normalise_details_by_week(details)}
-    docs = normalise_details_map(details)
-    return {
-        "plans": plans,
-        "log": log,
-        "details": _at_week(docs, first_week(plans, log) or undated),
-    }
+        out = {"plans": plans, "log": log, "details": normalise_details_by_week(details)}
+    else:
+        docs = normalise_details_map(details)
+        out = {
+            "plans": plans,
+            "log": log,
+            "details": _at_week(docs, first_week(plans, log) or undated),
+        }
+    counts = normalise_counts(raw.get("counts"), log)
+    if counts:
+        out["counts"] = counts
+    return out
 
 
 def is_tracker_id(v: object) -> TypeIs[str]:
@@ -1247,7 +1329,7 @@ def _mark_event(v: object) -> MarkEventFile | None:
         return None
     if not isinstance(source, str) or not 1 <= len(source) <= MAX_SOURCE:
         return None
-    return {
+    event: MarkEventFile = {
         "date": v["date"],
         "item": v["item"],
         "mark": mark,
@@ -1255,6 +1337,12 @@ def _mark_event(v: object) -> MarkEventFile | None:
         "source": source,
         "late": late,
     }
+    # The day's counted sets (K198) are optional: a value that is no count, or a count beside no
+    # mark, reads as none rather than costing the run its evidence.
+    sets = normalise_count(v.get("sets"))
+    if sets and mark is not None:
+        event["sets"] = sets
+    return event
 
 
 def _all[T](raw: object, read: Callable[[object], T | None]) -> list[T] | None:
@@ -1386,7 +1474,8 @@ def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
     marked day keeps its mark while an empty one takes the file's. Details merge by item: an
     item with any rows keeps them all, and one with none takes all of the file's. A cleared row
     (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6).
-    Returns new objects."""
+    A day's counted sets (K198) go with its mark: a marked day keeps its count, and an empty one
+    takes the file's. `counts` is left out when no day has one. Returns new objects."""
     plans = copy.deepcopy(existing["plans"])
     for week, items in incoming["plans"].items():
         if week not in plans:
@@ -1406,7 +1495,31 @@ def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
             ]
             for i in {**mine, **theirs}
         }
-    return {"plans": plans, "log": log, "details": details}
+    out: SectionData = {"plans": plans, "log": log, "details": details}
+    counts = merge_counts(existing, incoming)
+    if counts:
+        out["counts"] = counts
+    return out
+
+
+def merge_counts(existing: SectionData, incoming: SectionData) -> CountLog:
+    """The counted sets a merge keeps (K198): each day's count comes from the side whose mark
+    the day keeps, the account's when it has one, else the file's. Rows with no count drop."""
+    mine_counts, theirs_counts = existing.get("counts", {}), incoming.get("counts", {})
+    out: CountLog = {}
+    for week in {**mine_counts, **theirs_counts}:
+        mine_log = existing["log"].get(week, {})
+        rows: dict[str, Counts] = {}
+        for item_id in {**mine_counts.get(week, {}), **theirs_counts.get(week, {})}:
+            marks = mine_log.get(item_id, NO_DAYS)
+            mine = mine_counts.get(week, {}).get(item_id, NO_COUNTS)
+            theirs = theirs_counts.get(week, {}).get(item_id, NO_COUNTS)
+            row = [mine[d] if marks[d] is not None else theirs[d] for d in range(7)]
+            if any(row):
+                rows[item_id] = row
+        if rows:
+            out[week] = rows
+    return out
 
 
 def merge_summary(existing: SectionData, incoming: SectionData) -> Summary:

@@ -12,11 +12,17 @@ const props = withDefaults(
     mark: Mark | null
     /** How the mark is drawn: the device's mark set (K20). The squiggles by default. */
     set?: MarkSet
+    /** The sets counted on the day (K198); 0 for none. */
+    count?: number
   }>(),
-  { set: 'squiggles' },
+  { set: 'squiggles', count: 0 },
 )
 
-const look = computed(() => (props.mark ? markLook(props.set, props.mark) : null))
+/** A counted day is the solid fill in its pen whatever the set, with the count on it (K198). */
+const counted = computed(() => props.mark !== null && props.count > 0)
+const look = computed(() =>
+  props.mark ? markLook(counted.value ? 'filled' : props.set, props.mark) : null,
+)
 </script>
 
 <!--
@@ -26,7 +32,9 @@ const look = computed(() => (props.mark ? markLook(props.set, props.mark) : null
   in with the solid fill (K141); a tick or face set strokes
   its symbol (tick, wave, wave; happy, so-so, so-so), or stamps it, the box filled solid with the
   symbol in paper. The ink runs a little past the box, and the box is drawn over it, as a pen line
-  shows through marker. Not pressable: DayMark puts it in its button, and the Marks setting shows
+  shows through marker. A counted day (K198) is the solid fill in its pen in any set, with the
+  count on it in the serif at 700, half the drawing's height, near-black: ink in the light theme,
+  on-ink in the dark one, and ink on paper. Being part of the drawing, it scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
   each set with it. An empty box darkens on hover of the enclosing `group`.
 -->
 <template>
@@ -94,5 +102,19 @@ const look = computed(() => (props.mark ? markLook(props.set, props.mark) : null
         )
       "
     />
+    <text
+      v-if="counted"
+      data-slot="day-mark-count"
+      x="18"
+      y="18"
+      text-anchor="middle"
+      dominant-baseline="central"
+      fill="currentColor"
+      stroke="none"
+      font-size="18"
+      class="font-serif font-bold text-ink [font-variant-numeric:lining-nums] dark:text-on-ink"
+    >
+      {{ count }}
+    </text>
   </svg>
 </template>

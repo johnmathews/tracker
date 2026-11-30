@@ -41,15 +41,25 @@ WEEK_TITLE_STEP = "ADD COLUMN week_title"
 PROGRAMMES_STEP = "CREATE TABLE IF NOT EXISTS programmes"
 SHARED_STEP = "CREATE TABLE shared_programmes"
 WEEK_DETAILS_STEP = "CREATE TABLE IF NOT EXISTS item_details_new"
+COUNTS_STEP = "ADD COLUMN counts"
+
+
+def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Migrate `c` up to and including the step holding `marker`, and no further."""
+    from tracker_api import db
+
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[: _step_of(marker) + 1])
+    db.migrate(c)
+    monkeypatch.undo()
 
 
 def test_steps_are_numbered_as_the_docs_say() -> None:
     """Schema 6 adds API tokens, 7 item details, 8 the item pages' arrangement, 9 My goals,
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
-    week title, 18 the programmes, 19 the shared library and 20 item details by week
-    (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 20
+    week title, 18 the programmes, 19 the shared library, 20 item details by week and 21 counted
+    sets (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 21
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -66,8 +76,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         PROGRAMMES_STEP,
         SHARED_STEP,
         WEEK_DETAILS_STEP,
+        COUNTS_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 21)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 22)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -102,8 +113,8 @@ def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
         }
 
     before = rows()
-    db.migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    migrate_through(c, SECTION_CHECK_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 14
     assert rows() == before
     c.execute("INSERT INTO plans VALUES (1, 'cardio', '2026-10-19', '[]', 1)")
     c.execute("INSERT INTO ticks VALUES (1, 'cardio', '2026-10-19', 'cy', 1, 0, 0, 0, 0)")
@@ -755,7 +766,7 @@ def test_deleting_a_user_cascades_to_their_rows(conn: sqlite3.Connection) -> Non
     )
     conn.execute("INSERT INTO settings (user_id, accent, daily_pick) VALUES (1, '#30d158', 3)")
     conn.execute("INSERT INTO plans VALUES (1, 'exercise', '2026-10-19', '[]', 1)")
-    conn.execute("INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 5, 0, 0, 0, 0)")
+    conn.execute("INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 5, 0, 0, 0, 0, 0)")
     conn.execute("INSERT INTO sessions VALUES ('t', 1, 0, 0, 0)")
     conn.execute("INSERT INTO confirmations VALUES ('c', 1, 0, 0, NULL)")
     conn.execute("INSERT INTO mail_log (user_id, kind, sent_at) VALUES (1, 'confirm', 0)")
@@ -778,13 +789,14 @@ def test_constraints_reject_bad_rows(conn: sqlite3.Connection) -> None:
         # Usernames are unique regardless of case.
         "INSERT INTO users (username, password_hash, created_at) VALUES ('ann', 'h', 0)",
         "INSERT INTO plans VALUES (1, 'exercise', '2026-10-19', '[]', 0)",
-        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 128, 0, 0, 0, 0)",
-        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 128, 0, 0, 0)",
-        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, -1, 0, 0)",
-        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, 0, 128, 0)",
-        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, 0, 0, -1)",
-        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 'x', 0, 0, 0)",  # STRICT
-        "INSERT INTO ticks VALUES (2, 'diet', '2026-10-19', 'veg', 1, 0, 0, 0, 0)",  # no such user
+        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 128, 0, 0, 0, 0, 0)",
+        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 128, 0, 0, 0, 0)",
+        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, -1, 0, 0, 0)",
+        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, 0, 128, 0, 0)",
+        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, 0, 0, -1, 0)",
+        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 'x', 0, 0, 0, 0)",  # STRICT
+        "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, 0, 0, 0, NULL)",
+        "INSERT INTO ticks VALUES (2, 'diet', '2026-10-19', 'veg', 1, 0, 0, 0, 0, 0)",  # no user
         # A reset link names its user; an invite does not.
         "INSERT INTO invites VALUES ('t', 'reset', 'Ann', NULL, 0, 0, NULL, 0)",
         "INSERT INTO invites VALUES ('t', 'invite', 'bob', 1, 0, 0, NULL, 0)",
@@ -820,7 +832,9 @@ def test_item_details_take_any_section(conn: sqlite3.Connection) -> None:
     conn.execute("INSERT INTO item_details VALUES (1, 'stretching', 'hip', '2026-10-19', '{}', 1)")
     assert conn.execute("SELECT section FROM item_details").fetchone()[0] == "stretching"
     conn.execute("INSERT INTO plans VALUES (1, 'stretching', '2026-10-19', '[]', 1)")
-    conn.execute("INSERT INTO ticks VALUES (1, 'stretching', '2026-10-19', 'hip', 1, 0, 0, 0, 0)")
+    conn.execute(
+        "INSERT INTO ticks VALUES (1, 'stretching', '2026-10-19', 'hip', 1, 0, 0, 0, 0, 0)"
+    )
 
 
 def test_transaction_commits_or_rolls_back(conn: sqlite3.Connection) -> None:
@@ -1285,6 +1299,7 @@ def test_programme_tables_have_the_specs_columns(conn: sqlite3.Connection) -> No
         ("entered_at", "INTEGER", 1),
         ("source", "TEXT", 1),
         ("late", "INTEGER", 1),
+        ("sets", "INTEGER", 0),
     ]
 
     def primary_key(table: str) -> list[str]:
@@ -1599,8 +1614,8 @@ def test_week_details_migration_puts_each_row_at_its_sections_first_week(
     others = [n for n in names if n != "item_details"]
     rows = table_rows(c, *others)
     schema = schema_but(c, "item_details")
-    migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 20
+    migrate_through(c, WEEK_DETAILS_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 20
     assert week_rows(c) == week_rows_wanted()
     assert table_rows(c, *others) == rows
     assert schema_but(c, "item_details") == schema
@@ -1672,7 +1687,7 @@ def test_week_details_migration_reruns_after_the_old_table_went(
     c = before_week_details(tmp_path / "f.db", monkeypatch)
     c.executescript(db.MIGRATIONS[_step_of(WEEK_DETAILS_STEP)])  # without the version bump
     c.execute("ALTER TABLE item_details RENAME TO item_details_new")
-    migrate(c)
+    migrate_through(c, WEEK_DETAILS_STEP, monkeypatch)
     assert c.execute("PRAGMA user_version").fetchone()[0] == 20
     assert week_rows(c) == week_rows_wanted()
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
@@ -1692,7 +1707,7 @@ def test_week_details_migration_reruns_after_a_finished_step(
     step = db.MIGRATIONS[_step_of(WEEK_DETAILS_STEP)]
     c.executescript(step)  # a first run, without the version bump
     schema = schema_but(c)
-    migrate(c)
+    migrate_through(c, WEEK_DETAILS_STEP, monkeypatch)
     assert c.execute("PRAGMA user_version").fetchone()[0] == 20
     assert week_rows(c) == week_rows_wanted()
     c.executescript(step)  # and once more changes nothing
@@ -1747,7 +1762,7 @@ def test_revert_week_details_gives_back_version_19(
         return [(*row[:3], " ".join(str(row[3]).split())) for row in schema_but(c)]
 
     at_19 = schema()
-    migrate(c)
+    migrate_through(c, WEEK_DETAILS_STEP, monkeypatch)
     later = "INSERT INTO item_details VALUES (1, ?, ?, ?, ?, ?)"
     c.execute(later, ("exercise", "pu", "2026-11-02", '{"notes":"B"}', 1))
     c.execute(later, ("diet", "veg", "2026-11-09", "{}", 5))
@@ -1762,7 +1777,56 @@ def test_revert_week_details_gives_back_version_19(
     assert after.pop("item_details") == sorted(details.values())
     assert after == before
     # And the step runs again from there.
-    migrate(c)
+    migrate_through(c, WEEK_DETAILS_STEP, monkeypatch)
     assert c.execute("PRAGMA user_version").fetchone()[0] == 20
     assert c.execute("SELECT count(*) FROM item_details").fetchone()[0] == 6
+    c.close()
+
+
+# --- step 21: counted sets ------------------------------------------------------------------------
+
+
+def test_counts_migration_reads_every_row_as_uncounted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 21 (K198) adds `ticks.counts`, 0 on every stored row, and `mark_events.sets`, NULL on
+    every stored event. Every other column, row, table and index stays, and the readers see the
+    same marks with no counts."""
+    from tracker_api import db
+    from tracker_api.data import load_counts, load_log
+
+    c = connect(tmp_path / "f.db")
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[: _step_of(COUNTS_STEP)])
+    db.migrate(c)
+    monkeypatch.undo()
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 20
+    c.executescript(
+        """
+        INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0);
+        INSERT INTO ticks (user_id, section, week, item_id, days, partial, missed, solid, hatch)
+            VALUES (1, 'exercise', '2026-11-23', 'pu', 7, 2, 4, 1, 2),
+            (1, 'diet', '2026-11-23', 'veg', 1, 0, 0, 0, 0);
+        INSERT INTO programme_runs VALUES (1, 'exercise', NULL, '{}', '{}', '2026-11-23',
+            'running', 1);
+        INSERT INTO mark_events (user_id, tracker_id, date, item_id, mark, entered_at, source,
+            late) VALUES (1, 'exercise', '2026-11-23', 'pu', 'great', 5, 'app', 0),
+            (1, 'exercise', '2026-11-24', 'pu', NULL, 6, 'Claude', 1);
+        """
+    )
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    before = table_rows(c, *names)
+    schema = schema_but(c, "ticks", "mark_events")
+    log = load_log(c, 1, "exercise")
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    after = table_rows(c, *names)
+    assert after.pop("ticks") == [(*r, 0) for r in before.pop("ticks")]
+    assert after.pop("mark_events") == [(*r, None) for r in before.pop("mark_events")]
+    assert after == before
+    assert schema_but(c, "ticks", "mark_events") == schema
+    assert ("counts", "INTEGER", 1) in columns_of(c, "ticks")
+    assert columns_of(c, "mark_events")[-1] == ("sets", "INTEGER", 0)
+    assert load_log(c, 1, "exercise") == log
+    assert load_counts(c, 1, "exercise") == {}
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     c.close()

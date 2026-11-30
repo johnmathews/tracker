@@ -12,6 +12,8 @@ calendar weeks, as the grid shows them, and its marks, and gives the run's `work
   session, on the days the activity runs (W2, W6). A day after the run's last adds nothing.
 - A week's **done** is the sum over its marked days of the day's amount for one session (W1, W3):
   any mark, on a day the activity runs or is paused. A week wholly after today has none (null).
+  A day with counted sets (K198) adds min(count, sets) / sets of that amount, by the day's own
+  sets; a day without a count adds the whole of it.
 - The **total** adds the `work` activities only (W5); it is null when none has weight, and
   `leftOut` names the others in the grid's order.
 
@@ -28,7 +30,7 @@ from typing import Any, Literal
 
 from .programme import Activity, Kind, PlanValues
 from .programme_replay import Replay, WeekPlan
-from .validate import Log
+from .validate import NO_COUNTS, CountLog, Log
 
 type Measure = Literal["work", "reps", "seconds", "distance", "time"]
 #: Each measure's unit, as the reply names it.
@@ -75,6 +77,15 @@ def session_amount(measure: Measure, values: PlanValues) -> Fraction:
     return reps * _exact(values.get("weight")) if measure == "work" else reps
 
 
+def done_share(count: int, values: PlanValues) -> Fraction:
+    """The share of a session a marked day did (K198): min(count, sets) / sets for a day with
+    counted sets, by the day's sets (none is one); the whole session for a day without a count."""
+    if count <= 0:
+        return Fraction(1)
+    sets = _exact(values.get("sets")) or Fraction(1)
+    return min(Fraction(count), sets) / sets
+
+
 @dataclass(frozen=True)
 class _Week:
     """One calendar week of one activity, exact: `done` is None for a week after today."""
@@ -89,6 +100,7 @@ def _activity_week(
     key: str,
     measure: Measure,
     marks: Sequence[object],
+    counts: Sequence[int],
     today: date,
     last_day: date | None,
 ) -> _Week | None:
@@ -97,7 +109,7 @@ def _activity_week(
     planned = Fraction(0)
     done = Fraction(0)
     present = False
-    for day, mark in zip(week.days, marks, strict=True):
+    for day, mark, count in zip(week.days, marks, counts, strict=True):
         act = day.activities.get(key)
         if act is None or (last_day is not None and day.date > last_day):
             continue
@@ -108,7 +120,7 @@ def _activity_week(
         if act.state == "running":
             planned += _exact(act.values.get("target")) / 7 * amount
         if mark is not None and act.state in ("running", "paused") and day.date <= today:
-            done += amount
+            done += amount * done_share(count, act.values)
     if not present:
         return None
     return _Week(week, planned, None if week.monday > today else done)
@@ -155,11 +167,13 @@ def work_json(
     today: date,
     log: Log,
     last_day: date | None,
+    counts: CountLog | None = None,
 ) -> dict[str, Any]:
     """The run's `work` (spec §3): `total`, or None with no weighted activity, and `activities`
     in the grid's order, each with its measure and unit. `weeks` are the grid's calendar weeks,
     so none after an open pause. The total has an entry for each; an activity, for each it has a
-    day in but ended ones (W6). A day after `last_day` (End programme's day on) adds nothing."""
+    day in but ended ones (W6). A day after `last_day` (End programme's day on) adds nothing.
+    `counts` holds the days' counted sets (K198), by week and activity key."""
     kind = rp.run.programme.kind
     activities: list[dict[str, Any]] = []
     weighted: list[list[_Week | None]] = []
@@ -170,7 +184,13 @@ def work_json(
         measure = measure_of(kind, activity.activity)
         amounts = [
             _activity_week(
-                week, activity.key, measure, _marks(log, week, activity.key), today, last_day
+                week,
+                activity.key,
+                measure,
+                _marks(log, week, activity.key),
+                (counts or {}).get(week.monday.isoformat(), {}).get(activity.key, NO_COUNTS),
+                today,
+                last_day,
             )
             for week in weeks
         ]

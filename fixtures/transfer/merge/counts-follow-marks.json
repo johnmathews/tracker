@@ -1,0 +1,38 @@
+{
+  "description": "A day's count goes with its mark (K198): a marked day keeps its own mark and count, even with no count where the file has one; an empty day takes the file's mark with its count. A count the merge leaves on no day drops its row and week.",
+  "existing": {
+    "plans": {},
+    "log": {
+      "2026-10-19": { "dp": ["partial-solid", "great", null, null, null, null, null] },
+      "2026-10-12": { "dp": ["great-solid", null, null, null, null, null, null] }
+    },
+    "counts": { "2026-10-19": { "dp": [1, 0, 0, 0, 0, 0, 0] } },
+    "details": {}
+  },
+  "incoming": {
+    "plans": {},
+    "log": {
+      "2026-10-19": {
+        "dp": ["great-solid", "great-solid", "great-solid", "partial", null, null, null]
+      },
+      "2026-10-12": { "dp": ["great-solid", null, null, null, null, null, null] }
+    },
+    "counts": {
+      "2026-10-19": { "dp": [2, 2, 2, 0, 0, 0, 0] },
+      "2026-10-12": { "dp": [2, 0, 0, 0, 0, 0, 0] }
+    },
+    "details": {}
+  },
+  "expected": {
+    "plans": {},
+    "log": {
+      "2026-10-19": {
+        "dp": ["partial-solid", "great", "great-solid", "partial", null, null, null]
+      },
+      "2026-10-12": { "dp": ["great-solid", null, null, null, null, null, null] }
+    },
+    "counts": { "2026-10-19": { "dp": [1, 0, 2, 0, 0, 0, 0] } },
+    "details": {}
+  },
+  "summary": { "weeks": 0, "ticks": 2, "details": 0 }
+}

@@ -576,7 +576,8 @@ def test_ticks_set_and_clear_single_days(client: TestClient, config: Config) -> 
     url = f"/api/ticks/exercise/{WEEK}/pu"
     _ = None
     assert client.put(f"{url}/0", json={"mark": "great"}).json() == {
-        "days": ["great", _, _, _, _, _, _]
+        "days": ["great", _, _, _, _, _, _],
+        "counts": [0] * 7,
     }
     # Another device marking a different day does not undo the first.
     assert client.put(f"{url}/4", json={"mark": "missed"}).json()["days"] == [
@@ -639,6 +640,76 @@ def test_ticks_read_mark_before_done(client: TestClient, config: Config) -> None
         "partial"
     )
     assert client.put(f"{url}/0", json={"mark": None, "done": False}).json()["days"][0] is None
+
+
+def counts_column(config: Config, item_id: str) -> int:
+    """The packed `counts` stored for one item in WEEK's exercise ticks."""
+    conn = connect(config.db_path)
+    try:
+        row = conn.execute(
+            "SELECT counts FROM ticks WHERE section = 'exercise' AND week = ? AND item_id = ?",
+            (WEEK, item_id),
+        ).fetchone()
+        return int(row["counts"])
+    finally:
+        conn.close()
+
+
+def test_ticks_count_sets_beside_the_mark(client: TestClient, config: Config) -> None:
+    """K198: `sets` stores the day's count beside its mark, five bits a day; a tick without it,
+    or a cleared day, clears the count, and other days keep theirs."""
+    sign_up(client, config)
+    url = f"/api/ticks/exercise/{WEEK}/pu"
+    _ = None
+    body = {"mark": "partial-solid", "done": True, "sets": 1}
+    assert client.put(f"{url}/0", json=body).json() == {
+        "days": ["partial-solid", _, _, _, _, _, _],
+        "counts": [1, 0, 0, 0, 0, 0, 0],
+    }
+    r = client.put(f"{url}/6", json={"mark": "great-solid", "sets": 20})
+    assert r.json()["counts"] == [1, 0, 0, 0, 0, 0, 20]
+    r = client.put(f"{url}/0", json={"mark": "partial-solid", "sets": 2})
+    assert r.json()["counts"] == [2, 0, 0, 0, 0, 0, 20]
+    assert counts_column(config, "pu") == 2 | 20 << 30
+    state = client.get("/api/state").json()
+    assert state["sections"]["exercise"]["counts"] == {WEEK: {"pu": [2, 0, 0, 0, 0, 0, 20]}}
+    assert state["sections"]["exercise"]["log"][WEEK]["pu"][6] == "great-solid"
+    assert "counts" not in state["sections"]["diet"]
+    # A mark sent without `sets`, or with null, keeps the mark and drops the count.
+    r = client.put(f"{url}/0", json={"mark": "great", "sets": None})
+    assert r.json() == {"days": ["great", _, _, _, _, _, "great-solid"], "counts": [0] * 6 + [20]}
+    r = client.put(f"{url}/6", json={"mark": "great-solid"})
+    assert r.json()["counts"] == [0] * 7
+    # Clearing the day clears its count.
+    client.put(f"{url}/3", json={"mark": "partial-solid", "sets": 4})
+    r = client.put(f"{url}/3", json={"mark": None})
+    assert r.json()["counts"] == [0] * 7
+    assert counts_column(config, "pu") == 0
+    assert "counts" not in client.get("/api/state").json()["sections"]["exercise"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"mark": "great-solid", "sets": 0},
+        {"mark": "great-solid", "sets": 21},
+        {"mark": "great-solid", "sets": -1},
+        {"mark": "great-solid", "sets": "3"},
+        {"mark": "great-solid", "sets": 2.5},
+        {"mark": "great-solid", "sets": 3.0},
+        {"mark": "great-solid", "sets": True},
+        {"mark": "great-solid", "sets": [3]},
+        {"mark": None, "sets": 3},
+        {"done": False, "sets": 3},
+    ],
+)
+def test_ticks_refuse_a_bad_count(client: TestClient, config: Config, body: Any) -> None:
+    sign_up(client, config)
+    url = f"/api/ticks/exercise/{WEEK}/pu"
+    client.put(f"{url}/0", json={"mark": "partial-solid", "sets": 2})
+    r = client.put(f"{url}/0", json=body)
+    assert (r.status_code, r.json()) == (400, {"error": "invalid"})
+    assert counts_column(config, "pu") == 2
 
 
 def ticks_row(config: Config, item_id: str, uid: int = 1) -> tuple[int, int, int]:
@@ -1407,6 +1478,73 @@ def test_import_keeps_existing_marks_and_fills_empty_days(
         "settings": False,
         "conversations": 0,
     }
+
+
+def counted_file(log: Any, counts: Any) -> dict[str, Any]:
+    """A version 7 file with the exercise tracker's log and counted sets (K198)."""
+    return {
+        "format": "tracker-export",
+        "version": 7,
+        "trackers": [],
+        "sections": {"exercise": {"plans": {}, "log": log, "counts": counts}},
+    }
+
+
+def test_counted_sets_export_and_import_into_an_empty_account(
+    client: TestClient, config: Config
+) -> None:
+    """K198: the export carries `counts` beside the log, only for a section with any, at the
+    same version; an empty account takes them back whole."""
+    sign_up(client, config)
+    url = f"/api/ticks/exercise/{WEEK}/pu"
+    client.put(f"{url}/0", json={"mark": "partial-solid", "sets": 1})
+    client.put(f"{url}/2", json={"mark": "great-solid", "sets": 3})
+    client.put(f"{url}/4", json={"mark": "great"})
+    exported = client.get("/api/export").json()
+    assert exported["version"] == 7
+    assert exported["sections"]["exercise"]["counts"] == {WEEK: {"pu": [1, 0, 3, 0, 0, 0, 0]}}
+    assert "counts" not in exported["sections"]["diet"]
+    sign_up(client, config, "bob@example.com")
+    assert post_import(client, exported).json()["ticks"] == 3
+    section = client.get("/api/state").json()["sections"]["exercise"]
+    assert section["counts"] == {WEEK: {"pu": [1, 0, 3, 0, 0, 0, 0]}}
+    assert section["log"][WEEK]["pu"][:3] == ["partial-solid", None, "great-solid"]
+    assert client.get("/api/export").json()["sections"]["exercise"] == {
+        **exported["sections"]["exercise"]
+    }
+
+
+def test_import_keeps_a_marked_days_count_and_fills_empty_days(
+    client: TestClient, config: Config
+) -> None:
+    """A day the account has marked keeps its mark and its count (or none); an empty day takes
+    the file's mark and count. A count on a day the file doesn't mark, or one that is no count,
+    drops."""
+    sign_up(client, config)
+    url = f"/api/ticks/exercise/{WEEK}/pu"
+    client.put(f"{url}/0", json={"mark": "great"})
+    client.put(f"{url}/1", json={"mark": "partial-solid", "sets": 2})
+    _ = None
+    log = {
+        WEEK: {
+            "pu": ["partial-solid", "great-solid", "great-solid", _, "partial-solid", _, _],
+            "sq": ["great-solid", _, _, _, _, _, _],
+        }
+    }
+    counts = {
+        WEEK: {"pu": [1, 3, 3, 5, "2", 0, 0], "sq": [21, 0, 0, 0, 0, 0, 0], "row": [1] * 7},
+        "not-a-week": {"pu": [1] * 7},
+    }
+    r = post_import(client, counted_file(log, counts))
+    assert r.json()["ticks"] == 3
+    section = client.get("/api/state").json()["sections"]["exercise"]
+    assert section["log"][WEEK]["pu"] == [
+        "great", "partial-solid", "great-solid", _, "partial-solid", _, _
+    ]  # fmt: skip
+    assert section["counts"] == {WEEK: {"pu": [0, 2, 3, 0, 0, 0, 0]}}
+    # The same file again changes nothing.
+    assert post_import(client, counted_file(log, counts)).json()["ticks"] == 0
+    assert client.get("/api/state").json()["sections"]["exercise"] == section
 
 
 def test_a_version_1_import_exports_as_version_7(client: TestClient, config: Config) -> None:

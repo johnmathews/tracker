@@ -119,6 +119,19 @@ const FORMATS: Record<string, Format> = {
     cachedItem: ['2026-10-19'],
     tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
   },
+  // Counted sets (K198): a section keeps the sets counted on its days beside its log, and a
+  // queued tick may carry `sets`.
+  'tracker-cache-v8:': {
+    marks: MARK_NAMES,
+    exercise: ['duration', 'id', 'name', 'perSide', 'reps', 'sets', 'target', 'weight'],
+    cardio: ['distance', 'duration', 'id', 'name', 'target'],
+    food: ['id', 'name', 'target'],
+    sections: ['sections', 'settings', 'trackers'],
+    section: ['counts', 'detailRevs', 'details', 'log', 'plans', 'revs'],
+    details: ['fields', 'notes'],
+    cachedItem: ['2026-10-19'],
+    tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
+  },
 }
 
 /** The fields a normaliser keeps from an item with every field set, and one it should drop. */
@@ -155,9 +168,12 @@ describe('the stored format (K14)', () => {
     const tracker = { id: 'exercise', name: 'Strength', kind: 'strength', rev: 1, probe: 'x' }
     // An item's details as a week's row and as one document: a format keeps one of the two.
     const item = { '2026-10-19': { notes: 'a week’s note' }, notes: 'a note' }
+    // A counted day, so a format that keeps counts shows its key.
+    const log = { '2026-10-19': { sq: ['great-solid', null, null, null, null, null, null] } }
+    const counts = { '2026-10-19': { sq: [2, 0, 0, 0, 0, 0, 0] } }
     const state = normaliseState({
       trackers: [tracker],
-      sections: { exercise: { details: { sq: item } } },
+      sections: { exercise: { log, counts, details: { sq: item } } },
       probe: 'not a key',
     })!
     const now = {

@@ -7,13 +7,16 @@ import {
   liftNotes,
   normaliseDetailsByWeek,
   normaliseDetailsMap,
+  normaliseCounts,
   normaliseLog,
   normalisePlans,
   normalisePortableSettings,
   parseJson,
+  withCounts,
   type AskStop,
   type AskTurn,
   type Conversation,
+  type Counts,
   type Days,
   type DetailRows,
   type DetailsByItem,
@@ -61,7 +64,9 @@ export const OLD_EXPORT_FORMATS: readonly unknown[] = [
  * Settings may carry My goals (`goals`) with no new version, as `foodPick` came: a reader from
  * before them drops the key, and a file without them reads as none. Ask's conversations
  * (`conversations`), which only the API's export writes, came the same way, and so did the
- * `cardio` section (K90): a file without one reads as no cardio.
+ * `cardio` section (K90): a file without one reads as no cardio. A tracker's `counts` (K198), the
+ * sets counted on its days beside its log, came likewise in version 7: a file without them reads as
+ * no counts, and a reader from before them drops the key, keeping the days' marks.
  */
 export const EXPORT_VERSION = 7
 /** The last version whose notes live in plan items. */
@@ -80,8 +85,14 @@ const READ_VERSIONS: readonly unknown[] = [
   EXPORT_VERSION,
 ]
 
-/** One tracker's data in a file: its plans and log, and its items' details by item and week. */
-export type SectionData<T = Item> = TrackedData<T> & { details: DetailsMap }
+/**
+ * One tracker's data in a file: its plans and log, its items' details by item and week, and the
+ * sets counted on its days (K198), left out when it has none.
+ */
+export type SectionData<T = Item> = TrackedData<T> & { details: DetailsMap; counts?: Counts }
+
+/** A tracker's section in a file: its plans and log, and its counts when it has any (K198). */
+export type FileSection<T = Item> = TrackedData<T> & { counts?: Counts }
 
 /** Ask's history, in characters (code points, as Python counts them). */
 export const MAX_TITLE = 80
@@ -121,7 +132,7 @@ export type ExportFile = {
   version: typeof EXPORT_VERSION
   exportedAt: string
   trackers: TrackerInfo[]
-  sections: Record<string, TrackedData<Item>>
+  sections: Record<string, FileSection>
   details: Record<string, DetailsMap>
   settings: PortableSettings
 }
@@ -156,11 +167,11 @@ export function buildExport(input: {
       endWeek,
     }),
   )
-  const sections: Record<string, TrackedData<Item>> = {}
+  const sections: Record<string, FileSection> = {}
   const details: Record<string, DetailsMap> = {}
   for (const { id } of trackers) {
     const data = Object.hasOwn(input.sections, id) ? input.sections[id]! : emptySection()
-    sections[id] = { plans: data.plans, log: data.log }
+    sections[id] = { plans: data.plans, log: data.log, ...withCounts(data.counts) }
     details[id] = data.details
   }
   return {
@@ -209,7 +220,8 @@ function fixedSection(
 /**
  * One tracker's data in a file of version 6 or 7: its section and its details, read apart. A
  * version 7 file's details are rows by week (`undated` null). A version 6 file's are one document
- * per item, which goes at the tracker's first week, or at `undated` with neither (D3).
+ * per item, which goes at the tracker's first week, or at `undated` with neither (D3). Its counts
+ * (K198) are kept only on days its log marks.
  */
 function trackerSection(
   kind: TrackerTypeId,
@@ -219,8 +231,9 @@ function trackerSection(
 ): SectionData {
   const plans = normalisePlans(own(v, 'plans'), TRACKER_TYPES[kind].normalise)
   const log = normaliseLog(own(v, 'log'))
-  if (undated === null) return { plans, log, details: normaliseDetailsByWeek(details) }
-  return dated(plans, log, normaliseDetailsMap(details), undated)
+  const counts = withCounts(normaliseCounts(own(v, 'counts'), log))
+  if (undated === null) return { plans, log, details: normaliseDetailsByWeek(details), ...counts }
+  return { ...dated(plans, log, normaliseDetailsMap(details), undated), ...counts }
 }
 
 /**
@@ -351,11 +364,13 @@ export function mergeConversations(
 }
 
 const NO_DAYS: readonly (Mark | null)[] = Array<Mark | null>(7).fill(null)
+const NO_COUNTS: readonly number[] = Array<number>(7).fill(0)
 
 /**
  * Merge without deleting: a week that has a plan keeps it (an empty plan included), a week without
  * one takes the incoming plan, and per week, item and day a marked day keeps its mark while an
- * empty one takes the file's. Details merge by item: an item with any rows keeps them all, and one
+ * empty one takes the file's. A day's count (K198) goes with its mark: a marked day keeps its
+ * own, and an empty one takes the file's with the file's mark. Details merge by item: an item with any rows keeps them all, and one
  * with none takes all of the file's. A cleared row (`{}`) is the account's own, so an item whose
  * rows are all cleared takes nothing (F6). Returns new objects; neither argument changes. As the
  * API's `merge_tracked`.
@@ -373,18 +388,28 @@ export function mergeTracked<T extends object>(
     if (!Object.hasOwn(details, id)) details[id] = JSON.parse(JSON.stringify(rows)) as DetailRows
   }
   const log: Log = {}
+  const counts: Counts = {}
   for (const week of new Set([...Object.keys(existing.log), ...Object.keys(incoming.log)])) {
     const mine = existing.log[week] ?? {}
     const theirs = incoming.log[week] ?? {}
     const out: Record<string, Days> = {}
+    const counted: Record<string, number[]> = {}
     for (const id of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
       const a = mine[id] ?? NO_DAYS
       const b = theirs[id] ?? NO_DAYS
+      const ac = existing.counts?.[week]?.[id] ?? NO_COUNTS
+      const bc = incoming.counts?.[week]?.[id] ?? NO_COUNTS
       out[id] = Array.from({ length: 7 }, (_, i) => a[i] ?? b[i] ?? null)
+      const row = Array.from({ length: 7 }, (_, i) => {
+        if ((a[i] ?? null) !== null) return ac[i] ?? 0
+        return (b[i] ?? null) !== null ? (bc[i] ?? 0) : 0
+      })
+      if (row.some((n) => n > 0)) counted[id] = row
     }
     log[week] = out
+    if (Object.keys(counted).length) counts[week] = counted
   }
-  return { plans, log, details }
+  return { plans, log, details, ...withCounts(counts) }
 }
 
 /**

@@ -1058,8 +1058,8 @@ def test_the_data_layer_refuses_a_mark_on_a_run_without_today(
             data.set_tick(
                 conn, uid, made["tracker"]["id"], THIS_WEEK, "squat", 4, "great", quota=10**9
             )
-        days = data.set_tick(conn, uid, "exercise", "2020-01-06", "pu", 0, "great", quota=10**9)
-        assert days[0] == "great"
+        tick = data.set_tick(conn, uid, "exercise", "2020-01-06", "pu", 0, "great", quota=10**9)
+        assert tick.days[0] == "great"
         # A connection names itself as the source.
         when = data.When(now=START, zone=config.timezone)
         data.set_tick(
@@ -1900,6 +1900,76 @@ def test_export_carries_the_library_and_the_runs(
             "late": True,
         }
     ]
+
+
+def squat_done(client: TestClient, tracker: str) -> int:
+    """The squat's work done in the run's first week."""
+    run = run_of(client, tracker)
+    [squat] = [a for a in run["work"]["activities"] if a["key"] == "squat"]
+    done: int = squat["weeks"][0]["done"]
+    return done
+
+
+def test_a_counted_mark_records_its_sets_and_counts_its_share_of_the_work(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """K198: each mark event records the day's count in `sets` (NULL for none), the export
+    carries it on the event only when there is one, and the work chart counts min(count, sets)
+    / sets of the day's session."""
+    made = alices_run(client, config, clock)
+    tracker = made["tracker"]["id"]
+    url = f"/api/ticks/{tracker}/{NEXT_MONDAY}/squat/2"
+    without = squat_done(client, tracker)
+    assert client.put(url, json={"mark": "great-solid"}).status_code == 200
+    whole = squat_done(client, tracker)
+    r = client.put(url, json={"mark": "partial-solid", "sets": 2})
+    assert r.json()["counts"] == [0, 0, 2, 0, 0, 0, 0]
+    # The beginner programme's squat is 5 sets: 2 of them is 2/5 of the session.
+    assert squat_done(client, tracker) - without == (whole - without) * 2 // 5 > 0
+    # A count past the sets counts the whole session.
+    client.put(url, json={"mark": "great-solid", "sets": 7})
+    assert squat_done(client, tracker) == whole
+    client.put(url, json={"mark": "partial-solid", "sets": 2})
+    assert rows(config, "SELECT item_id, mark, sets FROM mark_events ORDER BY id") == [
+        ("squat", "great", None),
+        ("squat", "great-solid", None),
+        ("squat", "partial-solid", 2),
+        ("squat", "great-solid", 7),
+        ("squat", "partial-solid", 2),
+    ]
+    exported = client.get("/api/export").json()
+    marks = exported["runs"][0]["marks"]
+    assert [m.get("sets") for m in marks] == [None, None, 2, 7, 2]
+    assert "sets" not in marks[0]
+    assert marks[2] == {
+        "date": "2026-10-28",
+        "item": "squat",
+        "mark": "partial-solid",
+        "enteredAt": clock.now,
+        "source": "app",
+        "late": False,
+        "sets": 2,
+    }
+    # A count that is no count, or beside no mark, reads as none; the run still comes in.
+    changed = copy.deepcopy(exported)
+    changed["runs"][0]["marks"][1]["sets"] = "3"
+    changed["runs"][0]["marks"][3]["sets"] = 21
+    changed["runs"][0]["marks"].append({**marks[2], "mark": None, "sets": 2})
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        r = post_import(bob, changed)
+        assert r.json()["runs"] == 1
+        assert rows(config, "SELECT mark, sets FROM mark_events WHERE user_id = 2 ORDER BY id") == [
+            ("great", None),
+            ("great-solid", None),
+            ("partial-solid", 2),
+            ("great-solid", None),
+            ("partial-solid", 2),
+            (None, None),
+        ]
+        section = bob.get("/api/state").json()["sections"][tracker]
+        assert section["counts"] == {NEXT_MONDAY: {"squat": [0, 0, 2, 0, 0, 0, 0]}}
+        assert squat_done(bob, tracker) == squat_done(client, tracker)
 
 
 def test_an_account_without_programmes_exports_as_before(

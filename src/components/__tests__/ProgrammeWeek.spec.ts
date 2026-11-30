@@ -190,7 +190,9 @@ describe('locked days (spec §8)', () => {
     expect(wednesday!.attributes('aria-disabled')).toBeUndefined()
     await wednesday!.trigger('click')
     await settle()
-    expect(useTrackersStore().markOf('t1', 'squat', 2)).toBe('great')
+    // The squat has sets, so the press counts the first (K198).
+    expect(useTrackersStore().markOf('t1', 'squat', 2)).toBe('partial-solid')
+    expect(useTrackersStore().countOf('t1', 'squat', 2)).toBe(1)
   })
 
   it('follows the server’s today, not the device’s clock', async () => {

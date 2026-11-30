@@ -116,13 +116,24 @@ export interface DayMarkDay {
   /** A programme tracker's day before yesterday (programmes spec §8): its marks are evidence. */
   locked?: boolean
   mark?: Mark | null
+  /** The sets counted on a marked day (K198); 0 or absent for none. */
+  count?: number
+  /** The item's sets now, which the name counts against: "1 of 2 sets". */
+  sets?: number
+}
+
+/** A counted day's words (K198): "1 of 2 sets", or "2 sets" against an item now without sets. */
+export function countWords(count: number, sets = 0): string {
+  if (sets >= 2) return `${count} of ${sets} sets`
+  return `${count} ${count === 1 ? 'set' : 'sets'}`
 }
 
 /**
  * The mark's accessible name (brand/design-system/project/components/DayMark): which row and
  * which day, then "today", "locked" and "has a note" when they apply. Whether the day is marked is
  * aria-pressed's to say; the name adds only a partial or missed day's kind:
- * "Squats, Thursday 22 October, today, partly done".
+ * "Squats, Thursday 22 October, today, partly done". A counted day (K198) says its count in the
+ * kind's place: "Push-ups, Thursday 22 October, today, 1 of 2 sets".
  */
 export function dayMarkLabel({
   name,
@@ -131,13 +142,15 @@ export function dayMarkLabel({
   note = false,
   locked = false,
   mark = null,
+  count = 0,
+  sets = 0,
 }: DayMarkDay): string {
   return [
     `${name}, ${date}`,
     today && 'today',
     locked && 'locked',
     note && 'has a note',
-    mark && MARK_WORDS[markKind(mark)],
+    mark && (count > 0 ? countWords(count, sets) : MARK_WORDS[markKind(mark)]),
   ]
     .filter(Boolean)
     .join(', ')

@@ -8,16 +8,20 @@ import {
   isMonday,
   isRecord,
   liftNotes,
+  MAX_SETS,
   normaliseDetails,
   normaliseDetailsByWeek,
   normaliseDetailsMap,
+  normaliseCounts,
   normaliseLog,
   normalisePlans,
   normalisePortableSettings,
   parseJson,
+  withCounts,
   readKey,
   removeKey,
   writeKey,
+  type Counts,
   type DetailsMap,
   type KnownSettings,
   type Log,
@@ -59,8 +63,8 @@ import { useTrackersStore } from '@/stores/trackers'
  * is waiting to go out, so a refresh can never undo an edit that hasn't reached the server yet.
  */
 
-export const CACHE_PREFIX = 'tracker-cache-v7:'
-export const OUTBOX_PREFIX = 'tracker-outbox-v7:'
+export const CACHE_PREFIX = 'tracker-cache-v8:'
+export const OUTBOX_PREFIX = 'tracker-outbox-v8:'
 /**
  * The server's today and the runs, as `/api/state` last gave them (programmes spec §8): kept
  * apart from the cache, so its format stays as it is, and read at start so a device offline still
@@ -69,7 +73,8 @@ export const OUTBOX_PREFIX = 'tracker-outbox-v7:'
  */
 export const RUNS_PREFIX = 'tracker-runs-v1:'
 /**
- * The names of earlier formats, newest first (K14): `-v6` from before details belonged to weeks,
+ * The names of earlier formats, newest first (K14): `-v7` from before a day counted sets (K198),
+ * whose ticks carry no count; `-v6` from before details belonged to weeks,
  * which holds one document per item; `-v5` from before trackers were the account's own (K123),
  * whose sections are the first three trackers' ids; `-v4` from before Cardio (K90), which holds
  * item details already; `-v3` from before item details (its plan items carry
@@ -82,6 +87,7 @@ export const RUNS_PREFIX = 'tracker-runs-v1:'
  * (`migrateKeyPrefix`), so the earlier versions are found under the new prefix.
  */
 export const OLD_CACHE_PREFIXES = [
+  'tracker-cache-v7:',
   'tracker-cache-v6:',
   'tracker-cache-v5:',
   'tracker-cache-v4:',
@@ -90,6 +96,7 @@ export const OLD_CACHE_PREFIXES = [
   'tracker-cache-v1:',
 ] as const
 export const OLD_OUTBOX_PREFIXES = [
+  'tracker-outbox-v7:',
   'tracker-outbox-v6:',
   'tracker-outbox-v5:',
   'tracker-outbox-v4:',
@@ -97,6 +104,8 @@ export const OLD_OUTBOX_PREFIXES = [
   'tracker-outbox-v2:',
   'tracker-outbox-v1:',
 ] as const
+/** The cache from before counted sets (K198): the current format without counts. */
+const V7_CACHE = 'tracker-cache-v7:'
 /** The cache from before details belonged to weeks: it holds the trackers already (K123). */
 const V6_CACHE = 'tracker-cache-v6:'
 /**
@@ -104,6 +113,8 @@ const V6_CACHE = 'tracker-cache-v6:'
  * documents have no week, so each moves to its tracker's first week (D3).
  */
 const WITH_DETAILS: readonly string[] = [
+  'tracker-cache-v7:',
+  'tracker-outbox-v7:',
   'tracker-cache-v6:',
   'tracker-outbox-v6:',
   'tracker-cache-v5:',
@@ -118,7 +129,16 @@ const WITH_DETAILS: readonly string[] = [
  */
 export type Op =
   | { kind: 'plan'; section: string; week: string }
-  | { kind: 'tick'; section: string; week: string; item: string; day: number; mark: Mark | null }
+  /** One day's mark, and with `sets` the sets counted on it (K198); without, the day has none. */
+  | {
+      kind: 'tick'
+      section: string
+      week: string
+      item: string
+      day: number
+      mark: Mark | null
+      sets?: number
+    }
   /**
    * One week's row of an item's details (D4): `week` is its Monday. `lifted`: queued by
    * `moveOldKeys` from a `-v3` cache whose plan writes were still queued. The server's rev 1 is
@@ -152,19 +172,23 @@ export type Op =
  */
 type Queued = Op & { id: string }
 
-/** One tracker's data as the diff compares it: its items' details by item id, then by week. */
-type Tracked = { plans: Plans<unknown>; log: Log; details: DetailsMap }
+/**
+ * One tracker's data as the diff compares it: its plans, log and counts (K198; none when absent),
+ * and its items' details by item id, then by week.
+ */
+type Tracked = { plans: Plans<unknown>; log: Log; counts?: Counts; details: DetailsMap }
 type Revs = Record<string, Record<string, number>>
 /** One tracker's items' details' revisions, by item id, then by week Monday. */
 type DetailRevs = Record<string, Record<string, number>>
 /**
- * One tracker's part of the cache: its plans, log and items' details by week, the plans'
- * revisions by week, and each details row's by item and week. A cleared week is a row of `{}`,
- * kept with its revision.
+ * One tracker's part of the cache: its plans, log, counts (K198, left out while it has none) and
+ * items' details by week, the plans' revisions by week, and each details row's by item and week. A
+ * cleared week is a row of `{}`, kept with its revision.
  */
 type SectionState = {
   plans: Plans<Item>
   log: Log
+  counts?: Counts
   details: DetailsMap
   revs: Record<string, number>
   detailRevs: DetailRevs
@@ -296,7 +320,8 @@ function datedQueued(v: unknown, weekOf: (op: Record<string, unknown>) => string
 
 /**
  * An outbox entry this version can send; a damaged or foreign one is skipped, not stuck on. A tick
- * queued before marks had kinds carries `done` instead of `mark`; `upgradeQueued` reads it.
+ * queued before marks had kinds carries `done` instead of `mark`; `upgradeQueued` reads it. A
+ * tick's `sets` (K198), when there, is a count from 1 to MAX_SETS on a marked day.
  */
 function isQueued(v: unknown): v is Queued {
   if (!isRecord(v) || typeof v.id !== 'string') return false
@@ -325,6 +350,11 @@ function isQueued(v: unknown): v is Queued {
     weekOk &&
     typeof v.item === 'string' &&
     (v.mark === null || isMark(v.mark)) &&
+    (v.sets === undefined ||
+      (v.mark !== null &&
+        Number.isInteger(v.sets) &&
+        (v.sets as number) >= 1 &&
+        (v.sets as number) <= MAX_SETS)) &&
     Number.isInteger(v.day) &&
     (v.day as number) >= 0 &&
     (v.day as number) <= 6
@@ -413,10 +443,12 @@ function sectionState(
   const rawPlans = own(v, 'plans')
   const plans = normalisePlans(rawPlans, normalise)
   const log = normaliseLog(own(v, 'log'))
+  const counts = withCounts(normaliseCounts(own(v, 'counts'), log))
   const revs = revsOf(own(v, 'revs'))
   if (!undated) {
     const details = normaliseDetailsByWeek(own(v, 'details'))
-    return { plans, log, details, revs, detailRevs: detailRevsOf(own(v, 'detailRevs')) }
+    const detailRevs = detailRevsOf(own(v, 'detailRevs'))
+    return { plans, log, ...counts, details, revs, detailRevs }
   }
   const docs = undated.itemNotes
     ? liftNotes(rawPlans, normalise)
@@ -426,7 +458,7 @@ function sectionState(
   for (const [id, rev] of Object.entries(revsOf(own(v, 'detailRevs')))) {
     if (isItemId(id)) detailRevs[id] = { [week]: rev }
   }
-  return { plans, log, details: detailsAtWeek(docs, week), revs, detailRevs }
+  return { plans, log, ...counts, details: detailsAtWeek(docs, week), revs, detailRevs }
 }
 
 /** A state of `{ trackers, sections, settings }`, each tracker's data read by its kind. */
@@ -469,6 +501,7 @@ export function stateFromApi(v: unknown, currentWeek: string): SyncState | null 
       sections[id] = {
         plans: own(own(v.sections, id), 'plans'),
         log: own(own(v.sections, id), 'log'),
+        counts: own(own(v.sections, id), 'counts'),
         revs: own(own(v.sections, id), 'revs'),
         details: own(byWeek ? v.detailsByWeek : v.details, id),
         detailRevs: own(byWeek ? v.detailRevsByWeek : v.detailRevs, id),
@@ -542,14 +575,24 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
         ops.push({ kind: 'plan', section, week })
       }
     }
-    for (const week of new Set([...Object.keys(b.log), ...Object.keys(l.log)])) {
+    // A day's mark and its count (K198) go out together: a change to either sends both.
+    const bCounts = b.counts ?? {}
+    const lCounts = l.counts ?? {}
+    const weeks = [b.log, l.log, bCounts, lCounts].flatMap((m) => Object.keys(m))
+    for (const week of new Set(weeks)) {
       const bw = b.log[week] ?? {}
       const lw = l.log[week] ?? {}
-      for (const item of new Set([...Object.keys(bw), ...Object.keys(lw)])) {
+      const bc = bCounts[week] ?? {}
+      const lc = lCounts[week] ?? {}
+      const items = [bw, lw, bc, lc].flatMap((m) => Object.keys(m))
+      for (const item of new Set(items)) {
         for (let day = 0; day < 7; day++) {
           const mark = lw[item]?.[day] ?? null
-          if (mark !== (bw[item]?.[day] ?? null)) {
-            ops.push({ kind: 'tick', section, week, item, day, mark })
+          const sets = mark === null ? 0 : (lc[item]?.[day] ?? 0)
+          const before = bw[item]?.[day] ?? null
+          const counted = before === null ? 0 : (bc[item]?.[day] ?? 0)
+          if (mark !== before || sets !== counted) {
+            ops.push({ kind: 'tick', section, week, item, day, mark, ...(sets ? { sets } : {}) })
           }
         }
       }
@@ -797,6 +840,7 @@ export const useSyncStore = defineStore('sync', () => {
       sections[id] = {
         plans: trackers.plansOf(id),
         log: trackers.logOf(id),
+        ...withCounts(trackers.countsOf(id)),
         details: Object.hasOwn(details.docs, id) ? details.docs[id]! : {},
       }
     }
@@ -888,12 +932,12 @@ export const useSyncStore = defineStore('sync', () => {
     detailRevs = {}
     trackerRevs = {}
     for (const t of state.trackers) if (t.rev > 0) trackerRevs[t.id] = t.rev
-    const data: Record<string, { plans: Plans<Item>; log: Log }> = {}
+    const data: Record<string, { plans: Plans<Item>; log: Log; counts?: Counts }> = {}
     const docs: Record<string, DetailsMap> = {}
     for (const [id, section] of Object.entries(state.sections)) {
       revs[id] = { ...section.revs }
       detailRevs[id] = clone(section.detailRevs)
-      data[id] = { plans: section.plans, log: section.log }
+      data[id] = { plans: section.plans, log: section.log, ...withCounts(section.counts) }
       docs[id] = section.details
     }
     adopting = true
@@ -987,11 +1031,17 @@ export const useSyncStore = defineStore('sync', () => {
     op: Extract<Queued, { kind: 'tick' }>,
     gen: number,
   ): Promise<Outcome | ApiError> {
-    const { section, week, item, day, mark } = op
+    const { section, week, item, day, mark, sets } = op
     const path = `/ticks/${section}/${week}/${encodeURIComponent(item)}/${day}`
     // `done` too, for an API from before marks had kinds (mid-deploy): it saves the day as done,
-    // and a current API reads `mark` and ignores it.
-    const res = await call('PUT', path, { mark, done: mark !== null })
+    // and a current API reads `mark` and ignores it. `sets` only on a counted day (K198): without
+    // it the API clears the day's count. The reply (`{days, counts}`, or `{days}` from an API
+    // before counts) isn't read: the stores already hold the day.
+    const res = await call('PUT', path, {
+      mark,
+      done: mark !== null,
+      ...(sets !== undefined && mark !== null ? { sets } : {}),
+    })
     if (gen !== generation) return 'stop'
     return res.ok ? 'done' : res.error
   }
@@ -1383,10 +1433,14 @@ export const useSyncStore = defineStore('sync', () => {
     if (readOutbox().length) {
       return { ok: false, code: status.value === 'offline' ? 'offline' : 'server' }
     }
-    const sections: Record<string, { plans: Plans<Item>; log: Log }> = {}
+    const sections: Record<string, { plans: Plans<Item>; log: Log; counts?: Counts }> = {}
     const rows: Record<string, DetailsMap> = {}
     for (const [id, section] of Object.entries(data.sections)) {
-      sections[id] = { plans: section.plans, log: section.log }
+      sections[id] = {
+        plans: section.plans,
+        log: section.log,
+        ...withCounts(section.counts),
+      }
       rows[id] = section.details
     }
     const file = {
@@ -1458,7 +1512,13 @@ export const useSyncStore = defineStore('sync', () => {
       if (oldCache === null) continue
       const lift = !WITH_DETAILS.includes(prefix)
       const raw = parseJson(oldCache)
-      const state = prefix === V6_CACHE ? readState(raw, { week }) : legacyState(raw, week, lift)
+      // `-v7` is this format without counts, which reads as none; `-v6` has no weeks on details.
+      const state =
+        prefix === V7_CACHE
+          ? readState(raw)
+          : prefix === V6_CACHE
+            ? readState(raw, { week })
+            : legacyState(raw, week, lift)
       if (state && readKey(cacheKey()) === null) {
         writeKey(cacheKey(), state)
         if (lift) old = state
@@ -1658,8 +1718,8 @@ export const useSyncStore = defineStore('sync', () => {
     const { sections, settings } = local()
     // Version 7 holds every row the details store has, by week, cleared ones too.
     const data: Record<string, SectionData> = {}
-    for (const [id, { plans, log, details: rows }] of Object.entries(sections)) {
-      data[id] = { plans: plans as Plans<Item>, log, details: rows }
+    for (const [id, { plans, log, counts, details: rows }] of Object.entries(sections)) {
+      data[id] = { plans: plans as Plans<Item>, log, ...withCounts(counts), details: rows }
     }
     return buildExport({
       trackers: trackers.list,

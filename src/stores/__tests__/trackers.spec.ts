@@ -482,12 +482,99 @@ describe('weekly plans', () => {
     expect(t.itemsOf(id)).toEqual([
       { id: added, name: 'Dips', sets: 3, reps: 8, perSide: false, target: 3 },
     ])
+    // Dips have three sets, so the press counts the first (K198).
     t.toggle(id, added, 1)
-    expect(t.markOf(id, added, 1)).toBe('great')
+    expect(t.markOf(id, added, 1)).toBe('partial-solid')
+    expect(t.countOf(id, added, 1)).toBe(1)
     expect(t.markOf(EX, added, 1)).toBeNull()
     expect(items(EX)).toHaveLength(5)
     usePlannerStore().nextWeek()
     expect(t.itemsOf(id).map((it) => it.name)).toEqual(['Dips'])
+  })
+})
+
+describe('counting sets (K198)', () => {
+  /** A strength tracker this week holding Dips with `sets` sets, and its item id. */
+  function dips(sets?: number) {
+    const t = store()
+    const id = t.addItem(EX, { name: 'Dips', sets, reps: 8, perSide: false })!
+    return { t, id }
+  }
+  const state = (t: ReturnType<typeof store>, id: string, day = 0) => [
+    t.markOf(EX, id, day),
+    t.countOf(EX, id, day),
+  ]
+
+  it('counts one set a press on 2 sets: amber, green, then empty, in any mark set', () => {
+    for (const set of ['squiggles', 'ticks', 'stamped-faces'] as const) {
+      setActivePinia(createPinia())
+      usePlannerStore().markSet = set
+      const { t, id } = dips(2)
+      expect(t.setsOf(EX, id)).toBe(2)
+      t.toggle(EX, id, 0)
+      expect(state(t, id)).toEqual(['partial-solid', 1])
+      t.toggle(EX, id, 0)
+      expect(state(t, id)).toEqual(['great-solid', 2])
+      t.toggle(EX, id, 0)
+      expect(state(t, id)).toEqual([null, 0])
+      expect(t.countsOf(EX)).toEqual({})
+    }
+  })
+
+  it('never reaches red on an item with sets', () => {
+    const { t, id } = dips(3)
+    const seen = new Set<string | null>()
+    for (let i = 0; i < 12; i++) {
+      t.toggle(EX, id, 0)
+      seen.add(t.markOf(EX, id, 0))
+    }
+    expect([...seen].sort()).toEqual(['great-solid', 'partial-solid', null].sort())
+  })
+
+  it('empties a day marked before counting, then counts from 1', () => {
+    const { t, id } = dips(2)
+    t.data[EX]!.log[WEEK] = { [id]: ['great', null, null, null, null, null, null] }
+    t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual([null, 0])
+    t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual(['partial-solid', 1])
+  })
+
+  it('follows a change to the item’s sets', () => {
+    const { t, id } = dips(3)
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual(['partial-solid', 2])
+    t.updateItem(EX, id, { name: 'Dips', sets: 2, reps: 8, perSide: false })
+    t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual([null, 0])
+  })
+
+  it('keeps the ordinary cycle for 0 or 1 set, and clears a count left from more', () => {
+    for (const sets of [undefined, 1]) {
+      setActivePinia(createPinia())
+      const { t, id } = dips(sets)
+      expect(t.setsOf(EX, id)).toBe(0)
+      t.toggle(EX, id, 0)
+      expect(state(t, id)).toEqual(['great', 0])
+    }
+    const { t, id } = dips(2)
+    t.toggle(EX, id, 1)
+    t.toggle(EX, id, 1)
+    t.updateItem(EX, id, { name: 'Dips', reps: 8, perSide: false })
+    t.toggle(EX, id, 1)
+    // great-solid steps on in the squiggles as the zigzag's next kind, and the count goes.
+    expect(state(t, id, 1)).toEqual(['partial', 0])
+  })
+
+  it('leaves foods and cardio to their cycles', () => {
+    const t = store()
+    t.toggle('diet', 'veg', 0)
+    expect(t.markOf('diet', 'veg', 0)).toBe('great')
+    const run = t.addItem('cardio', { name: 'Run', distance: 5, sets: 3 })!
+    t.toggle('cardio', run, 0)
+    expect(t.markOf('cardio', run, 0)).toBe('great')
+    expect(t.countOf('cardio', run, 0)).toBe(0)
   })
 })
 
@@ -516,10 +603,16 @@ describe('a mobility tracker (W8)', () => {
       perSide: false,
       target: 3,
     })
-    // A press marks it as an exercise: great, then partial.
+    // A press counts a set, as on a strength tracker (K198): two of the hold's two is great.
     t.toggle(id, hold, 0)
     t.toggle(id, hold, 0)
-    expect(t.markOf(id, hold, 0)).toBe('partial')
+    expect(t.markOf(id, hold, 0)).toBe('great-solid')
+    expect(t.countOf(id, hold, 0)).toBe(2)
+    // Cat-cow has no sets now, so a press marks it as an exercise: great, then partial.
+    t.toggle(id, reps, 0)
+    t.toggle(id, reps, 0)
+    expect(t.markOf(id, reps, 0)).toBe('partial')
+    expect(t.countOf(id, reps, 0)).toBe(0)
   })
 })
 
@@ -712,7 +805,9 @@ describe('a programme tracker (programmes spec §11.1)', () => {
   it('marks a day without giving the week a plan of its own', () => {
     const t = withProgramme()
     t.toggle('t1', 'squat', 0)
-    expect(t.markOf('t1', 'squat', 0)).toBe('great')
+    // The squat's five sets: the press counts one (K198).
+    expect(t.markOf('t1', 'squat', 0)).toBe('partial-solid')
+    expect(t.countOf('t1', 'squat', 0)).toBe(1)
     expect(Object.keys(t.plansOf('t1'))).toEqual(['2026-10-12'])
   })
 

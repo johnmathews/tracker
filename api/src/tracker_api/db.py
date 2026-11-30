@@ -544,6 +544,15 @@ MIGRATIONS = [
     DROP TABLE item_details;
     ALTER TABLE item_details_new RENAME TO item_details;
     """,
+    # Counted sets (K198): a strength or mobility item with 2 or more sets counts one set a
+    # press. The day keeps its mark, so every reader goes on reading the masks; the count sits
+    # beside it in `counts`, seven 5-bit counts, day d in bits 5d to 5d + 4. Each mark event
+    # records the day's count in `sets`, NULL for none. Both only add a column, so every stored
+    # row reads as having no count, and older code reads the tables unchanged.
+    """
+    ALTER TABLE ticks ADD COLUMN counts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE mark_events ADD COLUMN sets INTEGER;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

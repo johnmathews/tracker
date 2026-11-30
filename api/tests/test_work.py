@@ -13,8 +13,8 @@ from fastapi.testclient import TestClient
 from tracker_api.config import Config
 from tracker_api.programme import parse_programme
 from tracker_api.programme_replay import Change, Replay, replay, start_run
-from tracker_api.validate import Days, Log
-from tracker_api.work import UNITS, measure_of, session_amount, work_json
+from tracker_api.validate import CountLog, Days, Log
+from tracker_api.work import UNITS, done_share, measure_of, session_amount, work_json
 
 from .test_runs_api import TODAY, apply, run_of, started, tick
 
@@ -80,9 +80,13 @@ def marks(**days: str) -> Days:
 
 
 def work(
-    rp: Replay, log: Log | None = None, today: date = WED_2, last_day: date | None = None
+    rp: Replay,
+    log: Log | None = None,
+    today: date = WED_2,
+    last_day: date | None = None,
+    counts: CountLog | None = None,
 ) -> dict[str, Any]:
-    return work_json(rp, rp.weeks, today=today, log=log or {}, last_day=last_day)
+    return work_json(rp, rp.weeks, today=today, log=log or {}, last_day=last_day, counts=counts)
 
 
 def activity(out: Mapping[str, Any], key: str) -> dict[str, Any]:
@@ -186,6 +190,58 @@ def test_any_mark_counts_a_full_session_and_marks_past_the_goal_count() -> None:
     assert amounts(activity(out, "squat")["weeks"]) == [(7500, 10000), (8250, 2750), (9000, None)]
     assert amounts(activity(out, "push-up")["weeks"]) == [(60, 30), (60, 0), (60, None)]
     assert amounts(out["total"]["weeks"]) == [(7500, 10000), (8250, 2750), (9000, None)]
+
+
+@pytest.mark.parametrize(
+    ("count", "values", "share"),
+    [
+        (0, {"sets": 5}, Fraction(1)),
+        (2, {"sets": 5}, Fraction(2, 5)),
+        (5, {"sets": 5}, Fraction(1)),
+        (9, {"sets": 5}, Fraction(1)),
+        (1, {}, Fraction(1)),
+        (3, {"sets": 1}, Fraction(1)),
+    ],
+)
+def test_a_counted_days_share_of_its_session(
+    count: int, values: dict[str, Any], share: Fraction
+) -> None:
+    """K198: min(count, sets) / sets by the day's sets, none counting one; no count is all."""
+    assert done_share(count, values) == share
+
+
+def test_a_counted_day_counts_its_share_of_the_session() -> None:
+    """K198: a marked day with counted sets adds min(count, sets) / sets of its session; a day
+    without a count adds the whole session, and a count with no mark adds nothing. Planned is
+    unchanged."""
+    deadlift = {"key": "dl", "name": "Deadlift", "target": 1, "reps": 5, "weight": 100}
+    rp = run_of_doc(document("strength", SQUAT, PUSH_UP, deadlift))
+    log: Log = {
+        WEEK_1: {
+            "squat": marks(mon="great", wed="partial-solid", fri="great-solid", sun="great-solid"),
+            "push-up": marks(tue="partial-solid"),
+            "dl": marks(thu="great-solid"),
+        },
+    }
+    counts: CountLog = {
+        WEEK_1: {
+            # Monday has no count; Wednesday 2 of 5; Friday 5 of 5; Sunday 9, past the 5;
+            # Saturday a count with no mark.
+            "squat": [0, 0, 2, 0, 5, 3, 9],
+            "push-up": [0, 1, 0, 0, 0, 0, 0],
+            # The deadlift has no sets, which count one: 3 of them is the whole session.
+            "dl": [0, 0, 0, 3, 0, 0, 0],
+        },
+    }
+    plain = work(rp, log)
+    out = work(rp, log, counts=counts)
+    assert activity(out, "squat")["weeks"][0] == {
+        **activity(plain, "squat")["weeks"][0],
+        "done": 2500 + 1000 + 2500 + 2500,
+    }
+    assert activity(out, "push-up")["weeks"][0]["done"] == 10
+    assert activity(out, "dl")["weeks"][0]["done"] == 500
+    assert out["total"]["weeks"][0]["done"] == 8500 + 500
 
 
 def test_a_value_changed_mid_week_counts_from_its_day() -> None:

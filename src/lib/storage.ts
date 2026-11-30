@@ -119,6 +119,13 @@ export type Days = (Mark | null)[]
 /** Week Monday `YYYY-MM-DD` → item id → its days Mon–Sun. */
 export type Log = Record<string, Record<string, Days>>
 
+/**
+ * The sets counted on each day of an item with sets (K198), beside its marks: week Monday → item
+ * id → seven counts, Monday first. A count is 1 to MAX_SETS, only on a marked day; 0 is none. A
+ * row with no count at all is left out, and so is a week with no row.
+ */
+export type Counts = Record<string, Record<string, number[]>>
+
 export type PlannerData = { plans: Plans<Exercise>; log: Log }
 
 export type DietData = { plans: Plans<Food>; log: Log }
@@ -572,6 +579,40 @@ export function normaliseLog(v: unknown): Log {
     log[week] = out
   }
   return log
+}
+
+/** `{ counts }` when there are any, else nothing: a section leaves the key out while it has none. */
+export function withCounts(counts: Counts | undefined): { counts?: Counts } {
+  return counts && Object.keys(counts).length ? { counts } : {}
+}
+
+/** One stored count (K198): a whole number from 0 to MAX_SETS, else 0 (none). */
+export function normaliseCount(v: unknown): number {
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_SETS ? (v as number) : 0
+}
+
+/**
+ * Stored counts, read against the log they sit beside (K198): seven counts per row, each a whole
+ * number from 0 to MAX_SETS, and kept only on a day `log` marks. A row left with no count is
+ * dropped, and so is a week left with no row. As the API's `normalise_counts`.
+ */
+export function normaliseCounts(v: unknown, log: Log): Counts {
+  const counts: Counts = {}
+  if (!isRecord(v)) return counts
+  for (const [week, entries] of Object.entries(v)) {
+    if (!Object.hasOwn(log, week) || !isRecord(entries)) continue
+    const out: Record<string, number[]> = {}
+    for (const [id, days] of Object.entries(entries)) {
+      const marks = log[week]![id]
+      if (!Array.isArray(days) || !marks) continue
+      const row = Array.from({ length: 7 }, (_, i) =>
+        (marks[i] ?? null) === null ? 0 : normaliseCount(days[i]),
+      )
+      if (row.some((n) => n > 0)) out[id] = row
+    }
+    if (Object.keys(out).length) counts[week] = out
+  }
+  return counts
 }
 
 export function normalisePlans<T>(v: unknown, normalise: (item: unknown) => T | null): Plans<T> {

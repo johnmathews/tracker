@@ -48,6 +48,8 @@ type Tracker = {
 type Section = {
   plans: Record<string, Record<string, unknown>[]>
   log: Record<string, Record<string, (string | null)[]>>
+  /** The sets counted on each day (K198), by week and item; absent while there are none. */
+  counts?: Record<string, Record<string, number[]>>
   details: Record<string, Record<string, unknown>>
   revs: Record<string, number>
   detailRevs: Record<string, Record<string, number>>
@@ -158,7 +160,12 @@ function stateReply(s: MockState) {
     Object.fromEntries(s.trackers.map((t) => [t.id, pick(sectionOf(s, t.id))]))
   return {
     trackers: s.trackers,
-    sections: by((d) => ({ plans: d.plans, log: d.log, revs: d.revs })),
+    sections: by((d) => ({
+      plans: d.plans,
+      log: d.log,
+      ...(d.counts ? { counts: d.counts } : {}),
+      revs: d.revs,
+    })),
     detailsByWeek: by((d) => d.details),
     detailRevsByWeek: by((d) => d.detailRevs),
     settings: s.settings,
@@ -227,9 +234,15 @@ function trackerReply(s: MockState, method: string, path: string, body: unknown)
   if (method === 'PUT' && tick) {
     const d = sectionOf(s, decodeURIComponent(tick[1]!))
     const week = (d.log[tick[2]!] ??= {})
-    const days = (week[decodeURIComponent(tick[3]!)] ??= Array<string | null>(7).fill(null))
-    days[Number(tick[4])] = (b.mark as string | null | undefined) ?? null
-    return {}
+    const item = decodeURIComponent(tick[3]!)
+    const days = (week[item] ??= Array<string | null>(7).fill(null))
+    const day = Number(tick[4])
+    days[day] = (b.mark as string | null | undefined) ?? null
+    // A count with a mark (K198); a write without `sets` clears it.
+    const counts = ((d.counts ??= {})[tick[2]!] ??= {})
+    const row = (counts[item] ??= Array<number>(7).fill(0))
+    row[day] = days[day] !== null && typeof b.sets === 'number' ? b.sets : 0
+    return { days, counts: row }
   }
   return null
 }
@@ -312,6 +325,7 @@ export async function openApp(
     moreFoods = 0,
     noCardio = false,
     ask = false,
+    exercises = [],
   }: {
     theme?: Theme
     /** The account's email is not confirmed yet, so the confirm banner shows. */
@@ -326,6 +340,8 @@ export async function openApp(
     noCardio?: boolean
     /** Ask is on (an Anthropic key on the server). */
     ask?: boolean
+    /** Exercises added after the mocked five, as the plan writes them. */
+    exercises?: Record<string, unknown>[]
   } = {},
 ): Promise<{ settings: Settings | null }> {
   await page.clock.setFixedTime(TODAY)
@@ -333,6 +349,8 @@ export async function openApp(
   for (let i = 1; i <= moreExercises; i++) {
     s.exercise.plans[MONDAY]!.push({ id: `x${i}`, name: `Exercise ${i}`, reps: 10, target: 2 })
   }
+  const plan = s.exercise.plans[MONDAY]!
+  plan.push(...(exercises as typeof plan))
   for (let i = 1; i <= moreCardio; i++) {
     s.cardio.plans[MONDAY]!.push({ id: `c${i}`, name: `Cardio ${i}`, duration: 600, target: 1 })
   }
@@ -390,7 +408,7 @@ export async function openApp(
       if (sessionStorage.getItem('e2e-seeded')) return
       sessionStorage.setItem('e2e-seeded', '1')
       localStorage.setItem('tracker-session-v1', JSON.stringify({ user: 'alice' }))
-      localStorage.setItem('tracker-cache-v7:alice', JSON.stringify(st))
+      localStorage.setItem('tracker-cache-v8:alice', JSON.stringify(st))
       localStorage.setItem('tracker-settings-v1', JSON.stringify({ theme }))
     },
     [cacheOf(s), theme] as const,
@@ -401,7 +419,7 @@ export async function openApp(
   return s
 }
 
-/** The app's cache as it writes it (`tracker-cache-v7`): the state with each tracker's data whole. */
+/** The app's cache as it writes it (`tracker-cache-v8`): the state with each tracker's data whole. */
 function cacheOf(s: MockState) {
   return {
     trackers: s.trackers,

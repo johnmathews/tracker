@@ -14,6 +14,7 @@ import {
   normaliseLimits,
   isWeekTitle,
   normalisePortableSettings,
+  withCounts,
   type Conversation,
   type Days,
   type ItemDetails,
@@ -65,6 +66,8 @@ export type Account = {
   /** The marked days drawn solid, and those hatched, as the API's `solid` and `hatch`. */
   solid: ByTracker<Record<string, Record<string, number>>>
   hatch: ByTracker<Record<string, Record<string, number>>>
+  /** Week → item → the sets counted on each day (K198), as the API's `day_sets`; 0 for none. */
+  counts: ByTracker<Record<string, Record<string, number[]>>>
   settings: Settings | null
   /** Ask's history, the one updated last first, as `GET /api/ask/conversations` lists it. */
   conversations: Conversation[]
@@ -151,6 +154,7 @@ function emptyAccount(password: string): Account {
     missed: { exercise: {}, cardio: {}, diet: {} },
     solid: { exercise: {}, cardio: {}, diet: {} },
     hatch: { exercise: {}, cardio: {}, diet: {} },
+    counts: { exercise: {}, cardio: {}, diet: {} },
     settings: null,
     conversations: [],
     tokens: [],
@@ -188,6 +192,21 @@ function setMark(a: Account, s: string, week: string, id: string, day: number, m
   setBit(mapOf(a.missed, s), week, id, bit, m.startsWith('missed'))
   setBit(mapOf(a.solid, s), week, id, bit, m.endsWith('-solid'))
   setBit(mapOf(a.hatch, s), week, id, bit, m.endsWith('-hatch'))
+}
+
+/**
+ * Set an item's day's count (K198), as the API stores `sets`: a whole number from 1 to 20 on a
+ * marked day; anything else, or no mark, clears it.
+ */
+function setCount(a: Account, s: string, week: string, id: string, day: number, sets: unknown) {
+  const ok = Number.isInteger(sets) && (sets as number) >= 1 && (sets as number) <= 20
+  const n = ok && bitOf(a.ticks[s]?.[week]?.[id], day) ? (sets as number) : 0
+  const weeks = mapOf(a.counts, s)
+  const row = (weeks[week] ??= {})[id] ?? Array<number>(7).fill(0)
+  row[day] = n
+  if (row.some((c) => c > 0)) weeks[week]![id] = row
+  else delete weeks[week]![id]
+  if (!Object.keys(weeks[week]!).length) delete weeks[week]
 }
 
 /** Whether `v` is a real Monday as `YYYY-MM-DD`, as the API's `monday_key` checks a week. */
@@ -424,6 +443,8 @@ export class FakeApi {
           return doc && Object.keys(doc).length ? [[id, doc]] : []
         }),
       ),
+      // As the API: the counts only when there are any (K198).
+      ...withCounts(structuredClone(a.counts[s] ?? {})),
       revs: Object.fromEntries(Object.entries(a.plans[s] ?? {}).map(([w, p]) => [w, p.rev])),
       detailRevs: Object.fromEntries(rows.map(([id, byWeek]) => [id, byWeek[week]?.rev ?? 0])),
       detailsByWeek: Object.fromEntries(
@@ -457,7 +478,10 @@ export class FakeApi {
     return {
       trackers,
       sections: Object.fromEntries(
-        Object.entries(each).map(([id, { plans, log, revs }]) => [id, { plans, log, revs }]),
+        Object.entries(each).map(([id, { plans, log, counts, revs }]) => [
+          id,
+          { plans, log, ...withCounts(counts), revs },
+        ]),
       ),
       detailsByWeek: by('detailsByWeek'),
       detailRevsByWeek: by('detailRevsByWeek'),
@@ -704,7 +728,10 @@ export class FakeApi {
       // `done` is the body from before marks had kinds, which the API still takes.
       const mark = 'mark' in body ? body.mark : body.done ? 'great' : null
       setMark(a, s, week, id, Number(m[4]), mark)
-      return Response.json({ days: marksOf(a, s, week, id) })
+      // A count with a mark (K198); a body without `sets` clears it.
+      setCount(a, s, week, id, Number(m[4]), body.sets)
+      const counts = a.counts[s]?.[week]?.[id] ?? Array<number>(7).fill(0)
+      return Response.json({ days: marksOf(a, s, week, id), counts })
     }
     return error(404, 'not-found')
   }
@@ -968,8 +995,8 @@ export class FakeApi {
       trackers: trackers.map(infoOf),
       sections: Object.fromEntries(
         trackers.map((t) => {
-          const { plans, log } = this.section(a, t.id)
-          return [t.id, { plans, log }]
+          const { plans, log, counts } = this.section(a, t.id)
+          return [t.id, { plans, log, ...withCounts(counts) }]
         }),
       ),
       // Version 7: every row by week, cleared ones too.
@@ -1014,9 +1041,14 @@ export class FakeApi {
       }
       for (const [week, entries] of Object.entries(incoming.log)) {
         for (const [id, days] of Object.entries(entries)) {
-          // A marked day keeps its mark; an empty one takes the file's.
+          // A marked day keeps its mark and count; an empty one takes the file's (K198).
           const before = marksOf(a, section, week, id)
-          days.forEach((mark, i) => setMark(a, section, week, id, i, before[i] ?? mark))
+          const counted = a.counts[section]?.[week]?.[id] ?? []
+          const theirs = incoming.counts?.[week]?.[id] ?? []
+          days.forEach((mark, i) => {
+            setMark(a, section, week, id, i, before[i] ?? mark)
+            setCount(a, section, week, id, i, before[i] ? counted[i] : theirs[i])
+          })
         }
       }
       // As the API: an item with any rows keeps them all, a cleared one too (F6); one with none

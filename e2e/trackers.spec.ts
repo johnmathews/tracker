@@ -133,6 +133,58 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
   )
 })
 
+test('a press on an exercise with 2 sets counts one: amber 1, green 2, then empty (K198)', async ({
+  page,
+}) => {
+  const dips = { id: 'dp', name: 'Dips', sets: 2, reps: 8, target: 3 }
+  await openApp(page, { exercises: [dips] })
+  const grid = page.getByTestId('exercise-grid')
+  await expect(grid.getByTestId('item-detail').filter({ hasText: '2 × 8' })).toBeVisible()
+  // Today, Wednesday: its name grows the count, so it is found by the start of it.
+  const box = grid.getByRole('button', { name: 'Dips, Wednesday 21 October, today' })
+  await expect(box).toHaveAttribute('aria-pressed', 'false')
+  const fill = box.locator('[data-slot="day-mark-stroke"]')
+  const count = box.locator('[data-slot="day-mark-count"]')
+
+  /** Press the box, and give the tick it sends. */
+  async function press(): Promise<Record<string, unknown>> {
+    const sent = page.waitForRequest(
+      (r) => r.method() === 'PUT' && r.url().includes('/api/ticks/exercise/2026-10-19/dp/2'),
+    )
+    await box.click()
+    return (await sent).postDataJSON() as Record<string, unknown>
+  }
+
+  expect(await press()).toEqual({ mark: 'partial-solid', done: true, sets: 1 })
+  await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today, 1 of 2 sets')
+  await expect(box).toHaveAttribute('aria-pressed', 'true')
+  await expect(fill).toHaveAttribute('data-drawing', 'solid')
+  await expect(fill).toHaveClass(/text-pen-partial/)
+  await expect(count).toHaveText('1')
+
+  expect(await press()).toEqual({ mark: 'great-solid', done: true, sets: 2 })
+  await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today, 2 of 2 sets')
+  await expect(fill).toHaveClass(/(^|\s)text-pen(\s|$)/)
+  await expect(count).toHaveText('2')
+  // The count is about half the drawing's height, on the fill.
+  const svg = (await box.locator('[data-slot="day-mark-box"]').boundingBox())!
+  const text = (await count.boundingBox())!
+  expect(text.height / svg.height).toBeGreaterThan(0.35)
+  expect(text.height / svg.height).toBeLessThan(0.75)
+  expect(Math.abs(text.x + text.width / 2 - (svg.x + svg.width / 2))).toBeLessThan(3)
+
+  // Read back from the server after a reload, the count is still there.
+  await page.reload()
+  await page.waitForSelector('[data-testid="exercise-grid"]')
+  await settle(page)
+  await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today, 2 of 2 sets')
+
+  expect(await press()).toEqual({ mark: null, done: false })
+  await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today')
+  await expect(box).toHaveAttribute('aria-pressed', 'false')
+  await expect(count).toHaveCount(0)
+})
+
 test.describe('at phone width', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 

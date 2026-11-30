@@ -1222,8 +1222,9 @@ describe('export and import', () => {
 describe('export and import with the sample data', () => {
   // Four weeks of edited plans, ticks and diet over a five-week span, items' details, two trackers
   // of the account's own (one ended), plus non-default settings (fixtures/transfer/sample/).
-  // `storage-v7.json` is alice's cache under the current key, its details by item and week, and
-  // `export-v7.json` the file it exports. The `-v6` pair is from before details had weeks, one
+  // `storage-v7.json` is alice's `-v7` cache, its details by item and week, which moves to the
+  // current key at sign-in as it is (no day there has a count, K198), and `export-v7.json` the file
+  // it exports. The `-v6` pair is from before details had weeks, one
   // document per item: the cache moves to the current key at sign-in and the file imports, each
   // document at its tracker's first week (D3). `storage.json` and `export.json` are the version 5
   // pair: the file still imports, onto the first three trackers.
@@ -1238,7 +1239,10 @@ describe('export and import with the sample data', () => {
   type Section = { plans: unknown; log: unknown; details: unknown }
   type Cache = { trackers: { id: string }[]; sections: Record<string, Section> }
   const cache = storage[V6_KEY] as Cache
-  const v7Cache = v7Storage[CACHE_PREFIX + USER] as Cache
+  // The version 7 sample is a `-v7` cache, from before counted sets (K198): it moves to the
+  // current key at sign-in as it is.
+  const V7_KEY = OLD_CACHE_PREFIXES.find((p) => p.endsWith('-v7:'))! + USER
+  const v7Cache = v7Storage[V7_KEY] as Cache
   const v5Cache = v5Storage['tracker-cache-v5:alice'] as Record<string, Section>
   const strip = ({ plans, log, details }: Section) => ({ plans, log, details })
   /** A section from before details had weeks, each document at its tracker's first week (D3). */
@@ -1265,17 +1269,29 @@ describe('export and import with the sample data', () => {
     return fake
   }
 
-  /** A browser signed in as alice whose cache is the version 7 sample, under the current key. */
+  /** A browser signed in as alice whose cache is the version 7 sample, under its `-v7` key. */
   function signedInWithV7Sample(): FakeApi {
     const fake = signedIn()
-    localStorage.setItem(CACHE_PREFIX + USER, JSON.stringify(v7Cache))
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    localStorage.setItem(V7_KEY, JSON.stringify(v7Cache))
     return fake
   }
 
-  it('holds the caches under the -v6 key and the current key', () => {
+  it('holds the caches under the -v6 key and the -v7 key', () => {
     expect(cache, `fixtures/transfer/sample/storage-v6.json needs ${V6_KEY}`).toBeDefined()
-    const key = CACHE_PREFIX + USER
-    expect(v7Cache, `fixtures/transfer/sample/storage-v7.json needs ${key}`).toBeDefined()
+    expect(v7Cache, `fixtures/transfer/sample/storage-v7.json needs ${V7_KEY}`).toBeDefined()
+  })
+
+  it('moves the -v7 sample cache to the current key as it is (K198)', () => {
+    api = signedInWithV7Sample()
+    api.stall('GET', '/state')
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    expect(localStorage.getItem(V7_KEY)).toBeNull()
+    for (const t of v7Cache.trackers) {
+      expect(strip(cached().sections[t.id]!)).toEqual(strip(v7Cache.sections[t.id]!))
+    }
   })
 
   it('moves the sample cache to the current key, each document at its tracker’s first week', () => {

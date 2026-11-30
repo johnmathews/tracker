@@ -12,6 +12,7 @@ import {
   clamp,
   normaliseDistance,
   normaliseWeight,
+  type Counts,
   type Exercise,
   type Log,
   type Mark,
@@ -36,8 +37,11 @@ import {
   type TrackerInfo,
 } from '@/lib/trackers'
 
-/** One tracker's plans and log, as the sync store fills and saves them. */
-export type TrackerData = { plans: Plans<Item>; log: Log }
+/**
+ * One tracker's plans and log, as the sync store fills and saves them, and the sets counted on its
+ * days (K198), absent while it has none.
+ */
+export type TrackerData = { plans: Plans<Item>; log: Log; counts?: Counts }
 
 /**
  * What an Add or Edit form gives, for an item of any kind: a name and a weekly goal, and the
@@ -119,6 +123,7 @@ function buildItem(kind: TrackerTypeId, id: string, input: NewItem, goal: number
 
 const NO_PLANS: Readonly<Plans<Item>> = Object.freeze({})
 const NO_LOG: Readonly<Log> = Object.freeze({})
+const NO_COUNTS: Readonly<Counts> = Object.freeze({})
 
 /**
  * The account's trackers (K123) and, per tracker, its plans and log, keyed by tracker id. The
@@ -192,6 +197,27 @@ export const useTrackersStore = defineStore('trackers', () => {
     return logOf(id)[planner.weekKey] ?? {}
   }
 
+  /** The sets counted on the tracker's days (K198), by week and item. */
+  function countsOf(id: string): Counts {
+    return data.value[id]?.counts ?? NO_COUNTS
+  }
+
+  /** The sets counted on a day of the visible week (K198); 0 for none. */
+  function countOf(id: string, item: string, day: number): number {
+    return tracker.countOf(countsOf(id)[planner.weekKey], item, day)
+  }
+
+  /**
+   * The sets a press counts on an item of the visible week (K198): its sets when it has 2 or more
+   * on a strength or mobility tracker, else 0.
+   */
+  function setsOf(id: string, item: string): number {
+    return tracker.countedSets(
+      kindOf(id),
+      itemsOf(id).find((it) => it.id === item),
+    )
+  }
+
   /**
    * The visible week's items: its own plan, the one it carries forward, or, with no plan at all,
    * the default items (on the `exercise` and `diet` trackers only, spec §4).
@@ -254,13 +280,24 @@ export const useTrackersStore = defineStore('trackers', () => {
   /**
    * Steps the day to its next mark in the kind's cycle: great, partial and missed in each drawing
    * for strength and cardio, eaten in each drawing for food, then empty; in a tick or face set,
-   * the kinds once (K21).
+   * the kinds once (K21). On an item with 2 sets or more on a strength or mobility tracker, a press
+   * counts one set instead (K198): empty → 1 → … → its sets → empty.
    */
   function toggle(id: string, item: string, day: number): void {
     // A programme's week is written by the server already, and is never this device's to copy.
     if (!isProgramme(id)) own(id)
+    const sets = setsOf(id, item)
+    const section = ensure(id)
+    const week = planner.weekKey
+    if (sets) {
+      section.counts ??= {}
+      tracker.countDay(section.log, section.counts, week, item, day, sets)
+      return
+    }
     const cycle = tracker.cycleFor(kindOf(id), planner.markSet)
-    tracker.cycleDay(ensure(id).log, planner.weekKey, item, day, cycle)
+    tracker.cycleDay(section.log, week, item, day, cycle)
+    // A count left from when the item had sets goes with the press that steps its mark.
+    if (section.counts) tracker.setCount(section.counts, week, item, day, 0)
   }
 
   function changeTarget(id: string, item: string, delta: number): void {
@@ -405,6 +442,9 @@ export const useTrackersStore = defineStore('trackers', () => {
     typeOf,
     plansOf,
     logOf,
+    countsOf,
+    countOf,
+    setsOf,
     itemsOf,
     markOf,
     isDone,

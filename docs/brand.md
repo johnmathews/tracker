@@ -135,6 +135,12 @@ press steps an exercise's day drawing first: great, partial and missed in the zi
 hatch, then back to empty. A food has one kind, so it steps through great in each, then empty. The
 solid fill has a set of its own (K141). The box is drawn over the fill, and the ink runs a little past the box, as a quick hand does. Every mark counts towards the week and the day's count against the daily pick.
 
+**Counted sets** (K198). On a strength or mobility tracker, an item with 2 or more sets counts
+one set per press: empty → 1 → … → its sets → empty. A counted day is the solid fill in
+`pen-partial` below the sets and in `pen` at them, whatever the mark set. The count sits on the fill
+in the serif at weight 700, in `ink` in light and `on-ink` in dark: 9.0:1 on yellow and 3.2:1 on
+green in light. Its name says "1 of 2 sets". Red is not reachable on such an item.
+
 **Mark sets** (K20, K21). Settings' **Marks** chooses how marked days are drawn on this device:
 Squiggles (the zigzag and the hatch, the default; a day saved with the solid fill shows as the
 zigzag), Filled in (the solid fill alone, K141), Ticks (a tick, then a wave in yellow or red), Stamped ticks,

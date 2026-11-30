@@ -72,6 +72,16 @@ function marksFor(item: string): (Mark | null)[] {
   return planner.days.map((_, i) => trackers.markOf(id.value, item, i))
 }
 
+/** The sets counted on each day of an item (K198), Monday first; 0 for none. */
+function countsFor(item: string): number[] {
+  return planner.days.map((_, i) => trackers.countOf(id.value, item, i))
+}
+
+/** An item's sets, which a counted day's name counts against: "1 of 2 sets" (K198). */
+function setsFor(item: Tracked): number {
+  return (item as { sets?: number }).sets ?? 0
+}
+
 function toggle(item: string, day: number): void {
   trackers.toggle(id.value, item, day)
 }
@@ -410,6 +420,8 @@ async function remove(ev: MouseEvent): Promise<void> {
         :items="trackers.itemsOf(tracker.id)"
         :days="planner.days"
         :marks-for="marksFor"
+        :counts-for="countsFor"
+        :sets-for="setsFor"
         :details-for="type.details"
         :note-for="noteFor"
         :met-days="metDays"

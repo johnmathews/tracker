@@ -194,6 +194,50 @@ def test_an_existing_account_keeps_its_password_and_its_own_marks(
     assert log[week]["pu"][0] == "missed"
 
 
+def test_counts_this_weeks_squat_sets(local: Config, conn: sqlite3.Connection) -> None:
+    """K198: this week's squats (3 sets) count 1 of 3 and 3 of 3 beside the marks the counts
+    set; the earlier weeks have none, and a second run adds none."""
+    seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    uid = user_id(conn, seed.DEMO_EMAIL)
+    section = tracked(conn, local, uid, "exercise")
+    week = max(section["log"])
+    assert today(local).weekday() >= 4  # the test clock's Friday, so every counted day is past
+    assert section["counts"] == {week: {"sq": [1, 3, 0, 0, 3, 0, 0]}}
+    assert section["log"][week]["sq"][:5] == [
+        "partial-solid",
+        "great-solid",
+        "missed",
+        None,
+        "great-solid",
+    ]
+    seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    assert tracked(conn, local, uid, "exercise")["counts"] == section["counts"]
+
+
+def test_counts_only_the_days_an_account_left_empty(
+    local: Config, conn: sqlite3.Connection
+) -> None:
+    """An account seeded before K198 marked this week's Tuesday squats without a count: that day
+    keeps its mark and stays uncounted, and the empty Monday takes the demo's mark and count."""
+    uid = auth.signup(conn, local, "alice@example.com", "her own password")
+    monday = today(local) - timedelta(days=today(local).weekday())
+    week = monday.isoformat()
+    set_tick(conn, uid, "exercise", week, "sq", 1, "great", quota=local.user_quota_bytes)
+    seed.seed(conn, local, "alice@example.com", None)
+    section = tracked(conn, local, uid, "exercise")
+    assert section["log"][week]["sq"][:2] == ["partial-solid", "great"]
+    assert section["counts"] == {week: {"sq": [1, 0, 0, 0, 3, 0, 0]}}
+
+
+def test_a_counted_day_after_today_stays_empty() -> None:
+    """The demo file blanks a count after today with its mark, so Monday's file counts only
+    Monday."""
+    monday = date(2026, 11, 30)
+    file = json.loads(seed.demo_file(monday))
+    counts = file["sections"]["exercise"]["counts"]
+    assert counts == {monday.isoformat(): {"sq": [1, 0, 0, 0, 0, 0, 0]}}
+
+
 def test_cli_prints_the_login_and_what_it_added(
     local: Config, capsys: pytest.CaptureFixture[str]
 ) -> None:

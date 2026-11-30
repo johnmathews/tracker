@@ -227,4 +227,98 @@ describe('DayMark', () => {
       dayMarkLabel({ name: 'Fish', date: 'Monday 19 October', today: true, locked: true }),
     ).toBe('Fish, Monday 19 October, today, locked')
   })
+
+  describe('a counted day (K198)', () => {
+    const counted = {
+      ...PROPS,
+      name: 'Push-ups',
+      mark: 'partial-solid' as const,
+      count: 1,
+      sets: 2,
+    }
+
+    it('fills the box solid in its pen in every mark set, with the count on it', () => {
+      for (const set of MARK_SETS) {
+        for (const [mark, count, pen] of [
+          ['partial-solid', 1, MARK_PENS.partial],
+          ['great-solid', 2, MARK_PENS.great],
+        ] as const) {
+          const wrapper = mount(DayMark, { props: { ...counted, set, mark, count } })
+          const fill = wrapper.get('[data-slot="day-mark-stroke"]')
+          expect(fill.attributes('data-drawing')).toBe('solid')
+          expect(fill.attributes('d')).toBe(MARK_DRAWINGS.solid)
+          expect(fill.classes()).toContain(pen)
+          expect(wrapper.find('[data-slot="day-mark-symbol"]').exists()).toBe(false)
+          const text = wrapper.get('[data-slot="day-mark-count"]')
+          expect(text.text()).toBe(String(count))
+        }
+      }
+    })
+
+    it('draws the count in the serif at 700, half the drawing high, near-black in each theme', () => {
+      const text = mount(DayMark, { props: counted }).get('[data-slot="day-mark-count"]')
+      // 18 units of the drawing's 36: half its height, so it scales with the drawing.
+      expect(text.attributes('font-size')).toBe('18')
+      expect(text.attributes('text-anchor')).toBe('middle')
+      expect(text.classes()).toEqual(
+        expect.arrayContaining(['font-serif', 'font-bold', 'text-ink', 'dark:text-on-ink']),
+      )
+      // The count is drawn after the box, so its line never crosses the number.
+      const order = mount(DayMark, { props: counted })
+        .findAll('svg > *')
+        .map((n) => n.attributes('data-slot'))
+      expect(order.slice(-2)).toEqual(['day-mark-outline', 'day-mark-count'])
+    })
+
+    it('scales with its cell when it fills one, as the drawing does', () => {
+      const wrapper = mount(DayMark, { props: { ...counted, fill: true } })
+      expect(wrapper.get('[data-slot="day-mark-box"]').classes()).toContain('screen:size-[94%]')
+      expect(wrapper.get('[data-slot="day-mark-box"]').attributes('viewBox')).toBe('0 0 36 36')
+    })
+
+    it('says its count against the item’s sets in place of the kind, and is pressed', () => {
+      const button = mount(DayMark, { props: { ...counted, today: true } }).get('button')
+      expect(button.attributes('aria-label')).toBe(
+        'Push-ups, Thursday 22 October, today, 1 of 2 sets',
+      )
+      expect(button.attributes('aria-pressed')).toBe('true')
+      expect(
+        dayMarkLabel({
+          name: 'Squats',
+          date: 'Monday 19 October',
+          mark: 'great-solid',
+          count: 3,
+          sets: 3,
+          note: true,
+        }),
+      ).toBe('Squats, Monday 19 October, has a note, 3 of 3 sets')
+      // An item that has no sets now still says what was counted.
+      expect(
+        dayMarkLabel({ name: 'Dips', date: 'Monday 19 October', mark: 'great-solid', count: 1 }),
+      ).toBe('Dips, Monday 19 October, 1 set')
+      expect(
+        dayMarkLabel({
+          name: 'Dips',
+          date: 'Monday 19 October',
+          mark: 'great-solid',
+          count: 2,
+          sets: 1,
+        }),
+      ).toBe('Dips, Monday 19 October, 2 sets')
+    })
+
+    it('draws a day without a count exactly as before, and never a count on an empty day', () => {
+      const plain = mount(DayMark, {
+        props: { ...PROPS, mark: 'partial-solid', set: 'ticks', sets: 2 },
+      })
+      expect(plain.find('[data-slot="day-mark-count"]').exists()).toBe(false)
+      expect(plain.find('[data-slot="day-mark-symbol"]').exists()).toBe(true)
+      expect(plain.get('button').attributes('aria-label')).toBe(
+        'Squats, Thursday 22 October, partly done',
+      )
+      const empty = mount(DayMark, { props: { ...PROPS, count: 2, sets: 2 } })
+      expect(empty.find('[data-slot="day-mark-count"]').exists()).toBe(false)
+      expect(empty.get('button').attributes('aria-pressed')).toBe('false')
+    })
+  })
 })

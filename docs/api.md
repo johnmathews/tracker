@@ -89,9 +89,9 @@ The readers each return a dict:
 | Reader                                                        | Returns                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trackers(conn, user_id, today)`                              | every tracker, ended ones too, in the week's order: `id`, `name`, `kind`, `daily_target`, `start_week`, `end_week`, `shows_this_week`; and `daily_goal`                                                                                                             |
-| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`); the `items` (`id`, `name`, `target`, `notes`, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`); `goals_met`, `days_met` |
+| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`); the `items` (`id`, `name`, `target`, `notes`, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` |
 | `weeks(conn, user_id, tracker, start, end, today)`            | `tracker` (its id), `start`, `end`, and `week_summary` for each week from `start` to `end` that shows the tracker, oldest first, at most 26                                                                                                                         |
-| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, and per week `in_plan`, `target`, the marks and their counts. A week that doesn't show the item reads as empty, as on screen                                |
+| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, and per week `in_plan`, `target`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
 | `goals(conn, user_id, today)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
 | `consistency(conn, user_id, tracker, weeks, today)`           | over the last `weeks` weeks that show the tracker: the days up to today, how many met the daily target and the rate; the goals of the finished weeks, how many were met and the rate; the current runs of met days and of weeks with every goal met                 |
 
@@ -129,7 +129,7 @@ Every reader keeps these rules:
 | `oauth_access`      | `token_hash`                        | `grant_id`, `created_at`, `expires_at`: an access token                                                                                                                                                                                                                                                                                                        |
 | `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `limits` (the limits note, `''` for none)                                                                                                                                                                                                   |
 | `plans`             | `(user_id, section, week)`          | `items_json`, `rev`                                                                                                                                                                                                                                                                                                                                            |
-| `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); see below                                                                                                                                                                                                                                                                        |
+| `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); `counts`: seven 5-bit counted sets (K198); see below                                                                                                                                                                                                                             |
 | `ask_log`           | `id`                                | `user_id`, `asked_at`: one row per question claimed (a failed answer still counts), for Ask's caps. It holds nothing of the question or the answer                                                                                                                                                                                                             |
 | `ask_conversations` | `(user_id, id)`                     | `title` (the first question, trimmed and cut to 80 characters), `created_at`, `updated_at`: Ask's history (§3.2). The id is the account's own                                                                                                                                                                                                                  |
 | `ask_turns`         | `(user_id, conversation_id, seq)`   | `question`, `answer`, `stop` (`end_turn`, `max_tokens`, `refused`, `error` or `cancelled`), `asked_at`: one question and its answer, text only. Only `end_turn` and `max_tokens` keep an answer; any other is `''`                                                                                                                                             |
@@ -139,7 +139,7 @@ Every reader keeps these rules:
 | `programme_runs`    | `(user_id, tracker_id)`             | `programme_id` (the library programme it started from, which may be gone), `doc_json` (the run's own copy), `params_json`, `start_date`, `status` (`upcoming`, `running`, `paused` or `ended`, as at the last write or seal), `rev`: one per programme tracker                                                                                                 |
 | `run_changes`       | `(user_id, tracker_id, seq)`        | `made_at`, `from_date`, `change_json`, `reason` (`''` for none), `source` (`app`, or a connection's name), `undone_by` (the undo's `seq`, above `seq`): a run's log                                                                                                                                                                                            |
 | `programme_days`    | `(user_id, tracker_id, date)`       | `programme_week` (NULL before the start), `items_json` (the day's plan as sealed, with its activity weeks), `sealed_at`: a run's sealed days                                                                                                                                                                                                                   |
-| `mark_events`       | `id`                                | `user_id`, `tracker_id`, `date`, `item_id`, `mark` (NULL for a cleared day), `entered_at`, `source`, `late` (0 or 1): every mark on a programme tracker, indexed by user, tracker and date                                                                                                                                                                     |
+| `mark_events`       | `id`                                | `user_id`, `tracker_id`, `date`, `item_id`, `mark` (NULL for a cleared day), `entered_at`, `source`, `late` (0 or 1), `sets` (the day's counted sets, NULL for none): every mark on a programme tracker, indexed by user, tracker and date                                                                                                                      |
 | `shared_programmes` | `id`                                | `name` (the document's), `doc_json` (the snapshot), `rev` (bumped by each publish), `published_by` (the admin's user id, `ON DELETE SET NULL`), `source_id` (the admin's library programme), `published_at` (first publish), `updated_at` (last publish): the shared library (§3.5). `(published_by, source_id)` is unique, and an index lists by `updated_at` |
 
 `section` in `plans`, `ticks` and `item_details` holds a tracker id: `exercise`, `cardio` or
@@ -153,6 +153,12 @@ working cookie or link. Times are Unix seconds. The theme is not stored: it belo
 theirs: `great-solid`, `missed-hatch` (K17). `days` has a bit for every marked day, so it alone
 says which days count. `partial` and `missed` are disjoint subsets of it, and a day in neither is
 `great`; `solid` and `hatch` are disjoint subsets too, and a day in neither is the zigzag.
+
+**Counted sets** (K198). On a strength or mobility tracker, a press on an item with 2 or more
+sets counts one set. The day keeps an ordinary mark: `partial-solid` below the item's sets,
+`great-solid` at them. The count, 1 to 20, sits beside the mark in `counts`: day d holds bits 5d
+to 5d + 4, and 0 means no count. A count is stored only on a marked day. Every reader of marks
+reads the masks alone, so the count changes nothing they see.
 
 The schema version lives in `PRAGMA user_version`, and `db.migrate` applies each step in order at
 startup inside a transaction. Version 1 is the first six tables; version 2 adds `partial` and
@@ -245,6 +251,12 @@ renamed into place. To roll back, run `db.REVERT_WEEK_DETAILS` in one transactio
 the older API. It keeps each item's latest week's row, puts the old key back and sets the version
 to 19. Edits made since to an item's earlier weeks are lost.
 
+Version 21 adds counted sets (K198): `ticks.counts` (default 0) and `mark_events.sets`
+(nullable). Every stored row reads as having no count, and every stored event as recording none.
+It only adds two columns, as versions 2 and 4 do, so it needs no revert script: older code reads
+both tables unchanged and leaves the columns unused. Step 14's rebuild of `ticks` runs before it,
+so that rebuild never meets the column.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -291,7 +303,7 @@ but the same `Content-Type` header.
 | `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?}` → the tracker; 409 `conflict` with the server copy                                                          |
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev}` → `{rev}`; 409 `conflict` with the server copy. `section` is a tracker id; 409 `programme-tracker` for a programme tracker           |
-| `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark}` → `{days}`, the week's seven marks for that item; 409 `locked-day` for a programme tracker's day before yesterday                          |
+| `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; 409 `locked-day` for a programme tracker's day before yesterday |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
 | `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
@@ -347,9 +359,11 @@ account while mail is off, has no such key.
 settings, today, runs}`, plus the keys of the version 5 state, below:
 
 - `trackers` is the account's trackers, ended ones included, in the week's order (§3, Trackers).
-- `sections` maps each tracker id to `{plans, log, revs}`. `plans` and `log` have the same shape
-  as in the app's cache (a log row is seven marks or nulls). Plan items never carry `notes`.
-  `revs` maps each planned week to its revision.
+- `sections` maps each tracker id to `{plans, log, revs, counts?}`. `plans` and `log` have the
+  same shape as in the app's cache (a log row is seven marks or nulls). Plan items never carry
+  `notes`. `revs` maps each planned week to its revision. `counts` maps each week, then item id,
+  to its seven counted sets (K198), 0 for a day without one. Only rows with a count are in it,
+  and a tracker with none has no `counts` key.
 - `detailsByWeek` maps each tracker id to its items' details: each item id, then each Monday with
   a row, to its `{notes?, fields?}`. A cleared week holds `{}`.
 - `detailRevsByWeek` has the same keys, and holds each row's revision.
@@ -482,14 +496,20 @@ tracker's plans are its run's: any write to one gets 409 `programme-tracker`, at
 **Ticks** set or clear one day for one item (an item id of 1 to 128 characters), so two devices
 marking different days never collide. `day` is 0 (Monday) to 6. The body is `{"mark": m}`, where
 `m` is one of the nine marks (`great`, `partial-solid`, `missed-hatch` …) or null (clear the
-day). The old `{"done": bool}` body, from a
+day). An optional `sets`, a whole number from 1 to 20, is the day's counted sets (K198). Sent
+beside a mark, it replaces the day's count. Left out or null, it clears the day's count, and so
+does a null mark. A `sets` beside a null mark, or one that is not a whole number from 1 to 20 (a
+boolean included), gets 400 `invalid`. The server stores any count with any mark; the client
+keeps counting to strength and mobility items with 2 or more sets. The response is
+`{"days": [...], "counts": [...]}`: the item's seven marks and its seven counts, 0 for a day
+without one. The old `{"done": bool}` body, from a
 tab or a queued write from before marks had kinds, still works: true is `great`, false clears.
 A `mark` key is read first; any other value of it, or a `done` that is not a boolean, gets 400
 `invalid`. The app sends both keys (`{"mark": m, "done": m !== null}`), so an API from
 before marks had kinds, still running during a deploy, saves the day as done rather than refusing it. The server stores any mark in either section; only the client keeps foods to `great`.
 On a programme tracker the lock applies (§3.4): a day before yesterday gets 409
 `{"error": "locked-day", "date": "2026-11-16"}`, yesterday's mark is recorded as late, and each
-mark also goes into `mark_events`.
+mark also goes into `mark_events`, with the day's count in `sets` (NULL for none).
 
 **Item details** belong to weeks. A row is one item's document for one week, keyed by section,
 item id (1 to 128 characters) and the week's Monday. A week reads its own row. With none, it reads
@@ -565,7 +585,9 @@ details, settings, conversations}`. `trackers` is the account's trackers, ended 
 without revisions. `sections` maps each tracker id to its `{plans, log}`. `details` maps each
 tracker id to its items' rows, `details[tracker][item][monday] = {notes?, fields?}`, without
 revisions. The export writes every row. A week whose details were cleared is `{}`, and an item
-with no rows is left out.
+with no rows is left out. A section with counted sets (K198) also carries `counts`, in the shape
+`GET /state` sends. It took no new version: a reader from before it drops the key, and a section
+without one has no counts.
 Each log row is seven marks,
 drawings included, or nulls. Its settings carry `goals` and `limits`, which took no new version, as `foodPick` didn't: a
 reader from before them drops the keys, and a file without them reads as no goals and no limits. The API's export
@@ -578,7 +600,8 @@ When the account has any, the export also carries `programmes`, the library, eac
 changes, days, marks}`: the run's copy and parameters, its log as
 `{seq, madeAt, from, change, reason, source, undoneBy}`, its sealed days as
 `{date, programmeWeek, plan, sealedAt}` and its mark events as
-`{date, item, mark, enteredAt, source, late}`. They took no new version either: a reader from
+`{date, item, mark, enteredAt, source, late, sets?}`. `sets` is there only for an event that
+recorded a count. They took no new version either: a reader from
 before them drops the keys, and a run's tracker then reads as an ordinary one, with its plans and
 marks. `GET /export` seals every run up to yesterday first.
 Version 6 had the same keys, with one document per item in `details` instead of rows by week.
@@ -604,6 +627,12 @@ Import reads:
 
 Any other version gets `version`. A file's details document over 32 KB drops out.
 
+A version 6 or 7 section's `counts` (K198) is read against its log. Each row is seven whole
+numbers from 0 to 20. A count stays only on a day the file's log marks; a count on any other day,
+or a value that is not a count, reads as 0. A row left with no count drops out, and so does a
+week left with no row. A mark event's `sets` that is not a whole number from 1 to 20, or one
+beside a null mark, reads as none, and the run still comes in.
+
 A file of version 6 or older holds one document per item. Reading it puts each document at one
 week of its tracker (D3), so every week shows it. That week is the Monday of the tracker's
 earliest plan or log week in the file, keys that aren't real dates aside
@@ -615,7 +644,8 @@ file's order, each with its name, kind, daily target and weeks, up to the cap. I
 tracker the account has, and never ends one. Data for a tracker the account lacks, or has with
 another kind, is passed over. Each tracker's data then merges by id under the rule from
 `architecture.md` §4: existing weeks keep their plan; per
-week, item and day a marked day keeps its mark and an empty one takes the file's; an item with
+week, item and day a marked day keeps its mark and its count (or none) and an empty one takes the
+file's mark and count; an item with
 any rows keeps them all, and one with none takes all of the file's rows; and settings apply only when the account has
 none, except that the file's My goals fill the account's when those are empty and never replace
 goals already saved, and the limits note does the same. A cleared row (`{}`) is the account's
@@ -736,7 +766,7 @@ endpoints and limits are unchanged.
 | `add_item`          | `name`, `tracker` (`exercise`), `week` (this week), the item fields below                              | not idempotent    |
 | `update_item`       | `item_id`, `tracker` (`exercise`), `week` (this week), the fields to change                            | `idempotentHint`  |
 | `remove_item`       | `item_id`, `tracker` (`exercise`), `week` (this week)                                                  | `destructiveHint` |
-| `mark_day`          | `item_id`, `mark`, `tracker` (`exercise`), `date` (today)                                              | `idempotentHint`  |
+| `mark_day`          | `item_id`, `mark` (null), `tracker` (`exercise`), `date` (today), `sets`                               | `idempotentHint`  |
 | `set_daily_targets` | `tracker` with `daily_target`; or `exercises_a_day`, `foods_a_day` (each left as it is when not given) | `idempotentHint`  |
 
 Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remove_item` has
@@ -780,6 +810,11 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   seconds, not both: giving `seconds` to an exercise with reps sets its reps to 0, and giving
   `reps` drops its seconds. Names are trimmed, may not be empty, and are capped at 80 characters.
   A new exercise's `times_a_week` is 3, as is a new cardio item's and a new food's.
+- **`mark_day` counts sets** (K198). `sets`, 1 to 20, is for a strength or mobility item with 2
+  or more sets in that week's plan; any other item refuses it by name. The count sets the mark:
+  `great-solid` once it reaches the item's sets, `partial-solid` below them. `mark` may then be
+  null, but it is still required. A `mark` sent beside the count must be that mark, or the call
+  is refused with both named. Without `sets` the day keeps no count, so a mark alone clears one.
 - **Ids are made by the server**, in the app's shape: `x`, the time in milliseconds in base 36, and
   four random base-36 characters. An id already used in the tracker is never reused.
 - **`mark_day`** marks one item on one date. The week is that date's Monday and the day its
@@ -813,7 +848,7 @@ table):
 | Tool                 | Returns                                                                                                                                                                 |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the three item tools | `tracker`, `week`, `item` (the item added, updated or removed), `before` and `after` (the week's items, in the app's words, each with its current week's `note`), `rev`, `copied_from` |
-| `mark_day`           | `tracker`, `date`, `week`, `day` (0 is Monday), `item_id`, `before` and `after` (the day's mark or null), `days` (the item's seven marks), `rev`, `copied_from`; on a programme tracker also `late` |
+| `mark_day`           | `tracker`, `date`, `week`, `day` (0 is Monday), `item_id`, `before` and `after` (the day's mark or null), `days` (the item's seven marks), `rev`, `copied_from`; `counts` (the item's seven counted sets) when a day has one; on a programme tracker also `late` |
 | `set_daily_targets`  | `targets`, each `{tracker, name, before, after}` in the order given, and `daily_goal`                                                                                   |
 
 `remove_item` leaves the item's marks in the log, uncounted, as the app does. Adding the item back
@@ -1277,7 +1312,9 @@ computes every amount (P4):
   days, ended days and the days after the run's last plan nothing.
 - `done` adds one session's amount at the day's values for each marked day, whatever the mark. A
   day the activity is paused counts too. Done can pass planned. A week after today has `done`
-  null; this week counts its marks so far.
+  null; this week counts its marks so far. A day with counted sets (K198) adds min(count, sets)
+  ÷ sets of that session, by the day's own sets (none counts as one). A day without a count adds
+  the whole session (`work.done_share`).
 - `total` adds up the `work` activities week by week, with a week for each grid week:
   `{unit: "kg", leftOut, weeks}`. `leftOut` names the other activities, in the grid's order.
   `total` is null when no activity has a weight.
@@ -1585,8 +1622,10 @@ ending today, on the first three trackers, through the same merge as Settings �
 the account has none, fills only empty days and gives details only to items with no rows (a
 cleared row counts as the account's own), so a second run adds nothing, and an existing account keeps its password and every mark and note it
 has. The demo uses the default plan's ids, and shows every kind in every drawing, met and unmet
-goals, and a day over the pick. Push-ups, Running and Fish get details, so the item page has
-something to show.
+goals, and a day over the pick. This week's squats (3 sets) count sets (K198): 1 of 3 on Monday
+and 3 of 3 on Tuesday and Friday, each beside the mark the count sets. A day after today has no
+mark and no count, and a day the account has marked keeps its mark with no count. Push-ups,
+Running and Fish get details, so the item page has something to show.
 
 It also adds a running programme, so the local stack shows one ([programmes.md](programmes.md)).
 The library gains the beginner programme of `fixtures/programmes/valid/beginner-5x5.json` under
@@ -1800,7 +1839,9 @@ Tests sit in `api/tests/`:
   name refused, `trackers`, and an ended tracker absent from its end week on.
 - `test_api.py`: the HTTP layer: the write guard, error shapes, body limits (chunked too), every
   data endpoint, user isolation, `X-Expected-User`, sign-up and its refusals (closed included),
-  the quota on plans, ticks and imports, every mark and the old `done` body, import and export
+  the quota on plans, ticks and imports, every mark and the old `done` body, counted sets (stored
+  beside the mark, cleared by a tick without them, every bad `sets` refused, exported and
+  imported, a marked day keeping its count in a merge), import and export
   (the sample round trip, version 1 files, existing marks winning), and the strength arrangement
   under its old key for a tab on older code.
 - `test_trackers.py`: the tracker endpoints (create, the client's id sent again, rename, move, the
@@ -1895,7 +1936,8 @@ Tests sit in `api/tests/`:
   the shared rows kept with `published_by` NULL when the admin's account goes, and step 20's
   week on `item_details`: each row at its section's first plan or tick week or the current week,
   the Monday CHECK, a rerun from a leftover copy, from a dropped old table and from a finished step,
-  and `REVERT_WEEK_DETAILS` giving back version 19), configuration from the environment (`TIMEZONE`, and the
+  and `REVERT_WEEK_DETAILS` giving back version 19, and step 21's counted sets: every tick row
+  reading 0 and every mark event NULL, every other row and table kept), configuration from the environment (`TIMEZONE`, and the
   week turning over at local midnight), daily copies, `tracker-admin` (`admin` and `admin --off`
   with `users` showing the flag included).
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,

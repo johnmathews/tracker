@@ -65,6 +65,17 @@ Ask does in the app.
 `set_daily_targets` takes `tracker` and `daily_target`, 1 to 8. Its older form still works:
 `exercises_a_day` sets the `exercise` tracker's target and `foods_a_day` the `diet` tracker's.
 
+`mark_day` can count sets (K198), as a press does in the app. Give `sets`, 1 to 20, for an item on
+a strength or mobility tracker with 2 or more sets in that week's plan. The count sets the mark:
+`great-solid` once it reaches the item's sets, and `partial-solid` below them, so `mark` can be
+null. `mark` is still required: a call without it is refused. A `mark` given beside the count
+must be that mark, or the call is refused with a sentence naming both. Any other item refuses
+`sets`. A mark without `sets` keeps no count for the day, so it clears one the day had.
+
+`week_summary`, `weeks` and `item_history` give an item's `counts` when any day of the week has
+counted sets: seven numbers, Monday first, 0 for a day without a count. The marks and every
+other number read as before, and a counted day counts as one marked day.
+
 An item's note belongs to weeks, as its plan does. It is the note the item's row and its page show
 in the app for that week. A `note` sent to `add_item` or `update_item` goes to the current week,
 whatever week the call names. The weeks after it show the new note too, unless they have a note of
@@ -228,7 +239,7 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
 - `mark_day` follows the lock. Days before today are a record: today's and yesterday's marks can
   be set or cleared, and an earlier day's can't (`date: 2026-11-16 is locked. …`). A mark for
   yesterday is recorded as late, and the result has `late`. A later day can be marked, as on any
-  tracker.
+  tracker. A counted day's sets go into the record beside its mark.
 - Every mark and change an agent makes records the connection as its source: the token's name, or
   the app's name for an OAuth connection ("Claude"). The run's log keeps it with each change.
 - The read tools (`week_summary`, `weeks`, `item_history`, `goals`, `consistency`) read a programme

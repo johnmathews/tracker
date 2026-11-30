@@ -133,12 +133,16 @@ EXERCISE_WEEKS: list[Week] = [
     },
     {
         "pu": [G, E, G, P, GS, E, E],
-        "sq": [E, G, M, E, G, E, E],
+        "sq": [PS, GS, M, E, GS, E, E],
         "plank": [G, PH, E, G, E, G, E],
         "kh": [E, E, GS, E, E, E, E],
         "pl": [M, G, E, E, P, E, E],
     },
 ]
+#: Counted sets (K198) by week, as EXERCISE_WEEKS: this week's squats (3 sets) count 1 of 3 on
+#: Monday and 3 of 3 on Tuesday and Friday, each beside the mark the count sets. Wednesday's
+#: mark is from before counting, so it has none.
+EXERCISE_COUNTS: list[dict[str, list[int]]] = [{}, {}, {"sq": [1, 3, 0, 0, 3, 0, 0]}]
 # Cardio takes every kind, as an exercise does; its goals are met in the first and last weeks.
 CARDIO_WEEKS: list[Week] = [
     {"cy": [E, G, E, E, E, GS, E], "ru": [G, E, E, P, E, E, E]},
@@ -355,9 +359,14 @@ def demo_file(today: date) -> str:
     def rows(docs: dict[str, dict[str, object]]) -> dict[str, object]:
         return {item: {weeks[0].isoformat(): doc} for item, doc in docs.items()}
 
-    def section(items: list[dict[str, object]], marks: list[Week]) -> dict[str, object]:
+    def section(
+        items: list[dict[str, object]],
+        marks: list[Week],
+        counted: list[dict[str, list[int]]] | None = None,
+    ) -> dict[str, object]:
         log: dict[str, Week] = {}
-        for start, days_by_item in zip(weeks, marks, strict=True):
+        counts: dict[str, dict[str, list[int]]] = {}
+        for w, (start, days_by_item) in enumerate(zip(weeks, marks, strict=True)):
             week = start.isoformat()
             log[week] = {
                 item: [
@@ -365,14 +374,21 @@ def demo_file(today: date) -> str:
                 ]
                 for item, days in days_by_item.items()
             }
-        return {"plans": {w.isoformat(): items for w in weeks}, "log": log}
+            for item, days in (counted or [{}] * len(weeks))[w].items():
+                counts.setdefault(week, {})[item] = [
+                    c if start + timedelta(days=i) <= today else 0 for i, c in enumerate(days)
+                ]
+        out: dict[str, object] = {"plans": {w.isoformat(): items for w in weeks}, "log": log}
+        if counts:
+            out["counts"] = counts
+        return out
 
     return json.dumps(
         {
             "format": EXPORT_FORMAT,
             "version": EXPORT_VERSION,
             "sections": {
-                "exercise": section(EXERCISES, EXERCISE_WEEKS),
+                "exercise": section(EXERCISES, EXERCISE_WEEKS, EXERCISE_COUNTS),
                 "cardio": section(CARDIO, CARDIO_WEEKS),
                 "diet": section(FOODS, FOOD_WEEKS),
             },

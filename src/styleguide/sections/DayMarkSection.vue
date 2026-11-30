@@ -2,7 +2,7 @@
 import { reactive } from 'vue'
 import { DayMark } from '@/components/ui/day-mark'
 import { MARKS, MARK_KINDS, markDrawing, markKind, type Mark, type MarkSet } from '@/lib/storage'
-import { EXERCISE_CYCLE, nextMark } from '@/lib/tracker'
+import { EXERCISE_CYCLE, nextCount, nextMark, type CountedDay } from '@/lib/tracker'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -30,6 +30,20 @@ const KIND_NAMES = { great: 'great', partial: 'partial', missed: 'missed' }
 
 function step(key: string): void {
   marks[key] = nextMark(marks[key] ?? null, EXERCISE_CYCLE)
+}
+
+// Counted sets (K198): an exercise with sets counts one a press, its mark the solid fill, amber
+// below its sets and green at them, with the count on it, in every mark set.
+const ALL_SETS: [MarkSet, string][] = [['squiggles', 'Squiggles'], ['filled', 'Filled in'], ...SETS]
+const COUNTED: { state: string; mark: Mark; count: number; sets: number }[] = [
+  { state: '1 of 2 sets', mark: 'partial-solid', count: 1, sets: 2 },
+  { state: '2 of 2 sets', mark: 'great-solid', count: 2, sets: 2 },
+  { state: '2 of 3 sets', mark: 'partial-solid', count: 2, sets: 3 },
+]
+/** A specimen that counts as the week does: empty → 1 → 2 → 3 → empty on three sets. */
+const counting = reactive<CountedDay>({ mark: null, count: 0 })
+function count(): void {
+  Object.assign(counting, nextCount(counting, 3))
 }
 </script>
 
@@ -133,6 +147,39 @@ function step(key: string): void {
             @toggle="step('focus')"
           />
         </div>
+      </StateExample>
+    </ExampleGroup>
+
+    <ExampleGroup title="Counted sets: a press counts one (K198)">
+      <StateExample state="Squats, 3 sets: press to count">
+        <DayMark
+          id="sg-day-mark-counting"
+          name="Squats"
+          date="Monday 19 October"
+          :mark="counting.mark"
+          :count="counting.count"
+          :sets="3"
+          @toggle="count"
+        />
+      </StateExample>
+    </ExampleGroup>
+
+    <ExampleGroup
+      v-for="[set, title] in ALL_SETS"
+      :key="`counted-${set}`"
+      :title="`Counted sets: ${title}`"
+    >
+      <StateExample v-for="c in COUNTED" :key="c.state" :state="`${title}, ${c.state}`">
+        <DayMark
+          :id="`sg-day-mark-counted-${set}-${c.count}-of-${c.sets}`"
+          name="Push-ups"
+          date="Monday 19 October"
+          :mark="c.mark"
+          :count="c.count"
+          :sets="c.sets"
+          :set="set"
+          @toggle="() => {}"
+        />
       </StateExample>
     </ExampleGroup>
 

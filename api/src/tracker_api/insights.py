@@ -30,7 +30,7 @@ import copy
 import sqlite3
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
-from typing import NotRequired, TypedDict, cast
+from typing import Any, NotRequired, TypedDict, cast
 
 from .data import (
     details_in,
@@ -44,6 +44,7 @@ from .data import (
 from .types import CARDIO, TYPES, TypeId
 from .validate import (
     MAX_NOTES,
+    Counts,
     Details,
     DetailsByItem,
     DetailsMap,
@@ -200,6 +201,9 @@ class ItemWeek(TypedDict):
     partial: int
     missed: int
     goal_met: bool
+    #: The sets counted each day (K198), Monday first, 0 for a day without a count; only when a
+    #: day has one.
+    counts: NotRequired[Counts]
 
 
 class WeekSummary(TypedDict):
@@ -237,6 +241,8 @@ class HistoryWeek(TypedDict):
     partial: int
     missed: int
     goal_met: bool
+    #: The sets counted each day (K198), as in `ItemWeek`; only when a day has one.
+    counts: NotRequired[Counts]
 
 
 class ItemHistory(TypedDict):
@@ -456,11 +462,19 @@ def session_of(kind: TypeId, item: Item) -> Session:
     return out
 
 
-def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsByItem) -> ItemWeek:
-    """One item in one week: `week` is that week's log, and `details` the details it shows."""
+def _item_week(
+    kind: TypeId,
+    item: Item,
+    week: WeekLog,
+    details: DetailsByItem,
+    counts: Mapping[str, Counts],
+) -> ItemWeek:
+    """One item in one week: `week` is that week's log, `details` the details it shows, and
+    `counts` its counted sets by item id (K198)."""
     marks = [_kind(_mark(week, item["id"], i)) for i in range(7)]
     done = total_for(week, item["id"])
-    return {
+    # Built as a plain dict: mypy can't spread `Session` into a TypedDict with a key it lacks.
+    out: dict[str, Any] = {
         "id": item["id"],
         "name": _cut(item["name"], MAX_NAME),
         "target": item["target"],
@@ -474,6 +488,10 @@ def _item_week(kind: TypeId, item: Item, week: WeekLog, details: DetailsByItem) 
         "missed": marks.count("missed"),
         "goal_met": goal_met(done, item["target"]),
     }
+    counted = counts.get(item["id"])
+    if counted is not None and any(counted):
+        out["counts"] = list(counted)
+    return cast(ItemWeek, out)
 
 
 def _summary(
@@ -504,7 +522,10 @@ def _summary(
             {"date": d.isoformat(), "count": counts[i], "met": met[i], "future": d > today}
             for i, d in enumerate(dates)
         ],
-        "items": [_item_week(tracker["kind"], it, log, details) for it in items],
+        "items": [
+            _item_week(tracker["kind"], it, log, details, tracked["counts"].get(week, {}))
+            for it in items
+        ],
         "goals_met": goals_met(items, log),
         "days_met": None if target is None else sum(1 for m in met if m),
     }
@@ -623,22 +644,27 @@ def item_history(
             )
             continue
         shown = _item_week(
-            found["kind"], item, tracked["log"].get(week, {}), details_in(details_rows, week)
+            found["kind"],
+            item,
+            tracked["log"].get(week, {}),
+            details_in(details_rows, week),
+            tracked["counts"].get(week, {}),
         )
         name = shown["name"]
-        rows.append(
-            {
-                "week": week,
-                "in_plan": True,
-                "target": shown["target"],
-                "marks": shown["marks"],
-                "done": shown["done"],
-                "great": shown["great"],
-                "partial": shown["partial"],
-                "missed": shown["missed"],
-                "goal_met": shown["goal_met"],
-            }
-        )
+        row: HistoryWeek = {
+            "week": week,
+            "in_plan": True,
+            "target": shown["target"],
+            "marks": shown["marks"],
+            "done": shown["done"],
+            "great": shown["great"],
+            "partial": shown["partial"],
+            "missed": shown["missed"],
+            "goal_met": shown["goal_met"],
+        }
+        if "counts" in shown:
+            row["counts"] = shown["counts"]
+        rows.append(row)
     return {
         "tracker": found["id"],
         "item_id": item_id,

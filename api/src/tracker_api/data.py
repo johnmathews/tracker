@@ -12,7 +12,7 @@ from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
-from typing import Any, Literal, NotRequired, TypedDict, cast
+from typing import Any, Literal, NamedTuple, NotRequired, TypedDict, cast
 from zoneinfo import ZoneInfo
 
 from .config import DEFAULT_TIMEZONE
@@ -51,6 +51,7 @@ from .programme_replay import (
 from .types import SECTION_TYPES, TYPES, PickKey, TypeId
 from .validate import (
     BLANK,
+    COUNT_BITS,
     DEFAULT_WEEK_TITLE,
     EXPORT_FORMAT,
     EXPORT_VERSION,
@@ -59,6 +60,8 @@ from .validate import (
     MAX_TRACKERS,
     SECTIONS,
     Conversation,
+    CountLog,
+    Counts,
     Days,
     Details,
     DetailsByItem,
@@ -88,13 +91,16 @@ from .validate import (
     is_week_title,
     masks_to_days,
     merge_conversations,
+    merge_counts,
     merge_settings,
     merge_summary,
     normalise_details,
     normalise_kind_items,
     normalise_portable,
     normalise_reason,
+    pack_counts,
     parse_json,
+    unpack_counts,
 )
 from .work import work_json
 
@@ -601,12 +607,13 @@ def _load_plans(conn: sqlite3.Connection, user_id: int, section: str) -> Plans:
 
 
 def load_tracked(conn: sqlite3.Connection, user_id: int, section: str, week: str) -> Tracked:
-    """A tracker's plans, log and item details, by its id (the stored `section`). The details are
-    as `week` shows them (`details_in`), the caller's week, such as `config.this_week()`;
-    `load_details` has every week's rows."""
+    """A tracker's plans, log, counted sets and item details, by its id (the stored `section`). The
+    details are as `week` shows them (`details_in`), the caller's week, such as
+    `config.this_week()`; `load_details` has every week's rows."""
     return {
         "plans": _load_plans(conn, user_id, section),
         "log": load_log(conn, user_id, section),
+        "counts": load_counts(conn, user_id, section),
         "details": details_in(load_details(conn, user_id, section), week),
     }
 
@@ -658,7 +665,8 @@ def _revs(
 
 def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> dict[str, Any]:
     """Everything the client renders: the trackers, ended ones included; per tracker id its plans,
-    log and plan revisions by week (`sections`), its item details by item id and week
+    log and plan revisions by week (`sections`, with `counts` when a day has counted sets,
+    K198), its item details by item id and week
     (`detailsByWeek`, cleared weeks included) and their revisions (`detailRevsByWeek`); settings;
     `today` in the server's time zone, which the app locks past days by (programmes spec §8); and
     each programme run's summary by its tracker's id (`runs`, `run_summaries`), every run sealed
@@ -692,6 +700,9 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
             "log": load_log(conn, user_id, tracker_id),
             "revs": revs,
         }
+        counts = load_counts(conn, user_id, tracker_id)
+        if counts:
+            out["sections"][tracker_id]["counts"] = counts
         out["detailsByWeek"][tracker_id] = rows
         out["detailRevsByWeek"][tracker_id] = detail_revs
         out["details"][tracker_id] = details_in(rows, week)
@@ -973,6 +984,13 @@ def _write_details(
     return current + 1
 
 
+class Tick(NamedTuple):
+    """One item's week after a tick: its seven marks and its seven counted sets (K198)."""
+
+    days: Days
+    counts: Counts
+
+
 def set_tick(
     conn: sqlite3.Connection,
     user_id: int,
@@ -985,8 +1003,13 @@ def set_tick(
     quota: int,
     when: When | None = None,
     source: str = APP,
-) -> Days:
-    """Set or clear one day's mark for one item in one upsert; returns the item's seven marks.
+    sets: int = 0,
+) -> Tick:
+    """Set or clear one day's mark for one item in one upsert; returns the item's seven marks
+    and seven counts.
+
+    `sets` is the day's counted sets (K198), 1 to 20 beside a mark, or 0 for none. It replaces
+    the day's count, so a tick without one clears it, and clearing the mark clears it too.
 
     Only a tick that adds a row can exceed the quota, so only that case pays for the check.
     NoTracker when the user has no tracker `section`.
@@ -1001,6 +1024,8 @@ def set_tick(
     days, partial, missed, solid, hatch = days_to_masks(
         [mark if i == day else None for i in range(7)]
     )
+    count = sets if mark is not None else 0
+    counts = pack_counts([count if i == day else 0 for i in range(7)])
     key = (user_id, section, week, item_id)
     with transaction(conn):
         tracker_kind(conn, user_id, section)
@@ -1012,18 +1037,21 @@ def set_tick(
         if exists is None:
             before = usage(conn, user_id)
             _check_growth(before, before + TICK_BYTES, quota)
-        # The day's bit is cleared in every mask, then set in the ones its new mark belongs to.
+        # The day's bit is cleared in every mask, then set in the ones its new mark belongs to;
+        # its five bits of `counts` likewise.
         row = conn.execute(
             "INSERT INTO ticks"
-            " (user_id, section, week, item_id, days, partial, missed, solid, hatch)"
-            " VALUES (:user, :section, :week, :item, :days, :partial, :missed, :solid, :hatch)"
+            " (user_id, section, week, item_id, days, partial, missed, solid, hatch, counts)"
+            " VALUES (:user, :section, :week, :item, :days, :partial, :missed, :solid, :hatch,"
+            " :counts)"
             " ON CONFLICT (user_id, section, week, item_id) DO UPDATE SET"
             " days = (days & ~:bit) | excluded.days,"
             " partial = (partial & ~:bit) | excluded.partial,"
             " missed = (missed & ~:bit) | excluded.missed,"
             " solid = (solid & ~:bit) | excluded.solid,"
-            " hatch = (hatch & ~:bit) | excluded.hatch"
-            " RETURNING days, partial, missed, solid, hatch",
+            " hatch = (hatch & ~:bit) | excluded.hatch,"
+            " counts = (counts & ~:count_bits) | excluded.counts"
+            " RETURNING days, partial, missed, solid, hatch, counts",
             {
                 "user": user_id,
                 "section": section,
@@ -1035,32 +1063,33 @@ def set_tick(
                 "solid": solid,
                 "hatch": hatch,
                 "bit": bit,
+                "counts": counts,
+                "count_bits": ((1 << COUNT_BITS) - 1) << (COUNT_BITS * day),
             },
         ).fetchone()
         if on is not None:
             assert when is not None  # checked by the lock
             late = on == when.today - timedelta(days=1)
-            _insert_mark_events(
-                conn,
-                user_id,
-                section,
-                [
-                    {
-                        "date": on.isoformat(),
-                        "item": item_id,
-                        "mark": mark,
-                        "enteredAt": when.now,
-                        "source": source,
-                        "late": late,
-                    }
-                ],
-            )
-    return masks_to_days(
-        int(row["days"]),
-        int(row["partial"]),
-        int(row["missed"]),
-        int(row["solid"]),
-        int(row["hatch"]),
+            event: MarkEventFile = {
+                "date": on.isoformat(),
+                "item": item_id,
+                "mark": mark,
+                "enteredAt": when.now,
+                "source": source,
+                "late": late,
+            }
+            if count:
+                event["sets"] = count
+            _insert_mark_events(conn, user_id, section, [event])
+    return Tick(
+        masks_to_days(
+            int(row["days"]),
+            int(row["partial"]),
+            int(row["missed"]),
+            int(row["solid"]),
+            int(row["hatch"]),
+        ),
+        unpack_counts(int(row["counts"])),
     )
 
 
@@ -2223,6 +2252,18 @@ def load_log(conn: sqlite3.Connection, user_id: int, section: str) -> Log:
     return log
 
 
+def load_counts(conn: sqlite3.Connection, user_id: int, section: str) -> CountLog:
+    """A tracker's counted sets (K198) by week and item id: only rows with a count."""
+    counts: CountLog = {}
+    for r in conn.execute(
+        "SELECT week, item_id, counts FROM ticks"
+        " WHERE user_id = ? AND section = ? AND counts != 0 ORDER BY week",
+        (user_id, section),
+    ):
+        counts.setdefault(r["week"], {})[r["item_id"]] = unpack_counts(r["counts"])
+    return counts
+
+
 def _run_json(
     conn: sqlite3.Connection, user_id: int, loaded: _Loaded, rp: Replay, when: When
 ) -> dict[str, Any]:
@@ -2273,7 +2314,14 @@ def _run_json(
         "clock": _clock_json(day),
         "log": [_change_json(loaded, c, rp, today) for c in reversed(loaded.changes)],
         "grid": _grid_json(rp, today, log, last),
-        "work": work_json(rp, _grid_weeks(rp, last), today=today, log=log, last_day=last),
+        "work": work_json(
+            rp,
+            _grid_weeks(rp, last),
+            today=today,
+            log=log,
+            last_day=last,
+            counts=load_counts(conn, user_id, loaded.tracker_id),
+        ),
     }
 
 
@@ -3313,6 +3361,21 @@ def _export_programmes(conn: sqlite3.Connection, user_id: int) -> list[dict[str,
     ]
 
 
+def _event_json(r: sqlite3.Row) -> MarkEventFile:
+    """One mark event as a file carries it; `sets` only when the day had a count (K198)."""
+    event: MarkEventFile = {
+        "date": r["date"],
+        "item": r["item_id"],
+        "mark": r["mark"],
+        "enteredAt": r["entered_at"],
+        "source": r["source"],
+        "late": bool(r["late"]),
+    }
+    if r["sets"]:
+        event["sets"] = r["sets"]
+    return event
+
+
 def _export_runs(conn: sqlite3.Connection, user_id: int) -> list[RunFile]:
     runs: list[RunFile] = []
     for row in conn.execute(
@@ -3358,17 +3421,10 @@ def _export_runs(conn: sqlite3.Connection, user_id: int) -> list[RunFile]:
                     )
                 ],
                 "marks": [
-                    {
-                        "date": r["date"],
-                        "item": r["item_id"],
-                        "mark": r["mark"],
-                        "enteredAt": r["entered_at"],
-                        "source": r["source"],
-                        "late": bool(r["late"]),
-                    }
+                    _event_json(r)
                     for r in conn.execute(
-                        "SELECT date, item_id, mark, entered_at, source, late FROM mark_events"
-                        " WHERE user_id = ? AND tracker_id = ? ORDER BY id",
+                        "SELECT date, item_id, mark, entered_at, source, late, sets"
+                        " FROM mark_events WHERE user_id = ? AND tracker_id = ? ORDER BY id",
                         key,
                     )
                 ],
@@ -3487,8 +3543,8 @@ def _insert_mark_events(
 ) -> None:
     conn.executemany(
         "INSERT INTO mark_events"
-        " (user_id, tracker_id, date, item_id, mark, entered_at, source, late)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        " (user_id, tracker_id, date, item_id, mark, entered_at, source, late, sets)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 user_id,
@@ -3499,6 +3555,7 @@ def _insert_mark_events(
                 m["enteredAt"],
                 m["source"],
                 int(m["late"]),
+                m.get("sets"),
             )
             for m in marks
         ],
@@ -3712,6 +3769,10 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
             "plans": _load_plans(conn, user_id, t["id"]),
             "log": load_log(conn, user_id, t["id"]),
         }
+        # Counted sets (K198) take no new version: only a section with any carries them.
+        counts = load_counts(conn, user_id, t["id"])
+        if counts:
+            sections[t["id"]]["counts"] = counts
         details[t["id"]] = load_details(conn, user_id, t["id"])
     file: dict[str, Any] = {
         "format": EXPORT_FORMAT,
@@ -3790,7 +3851,10 @@ def import_data(
                 "plans": _load_plans(conn, user_id, section),
                 "log": load_log(conn, user_id, section),
                 "details": load_details(conn, user_id, section),
+                "counts": load_counts(conn, user_id, section),
             }
+            # A day's count goes with the mark it keeps (K198).
+            counts = merge_counts(existing, incoming)
             summary = merge_summary(existing, incoming)
             weeks += summary["weeks"]
             ticks += summary["ticks"]
@@ -3806,18 +3870,28 @@ def import_data(
                 for item_id, days in entries.items():
                     # An all-empty row is kept too, so an export of the result matches the file.
                     # A marked day keeps its mark: SET reads the old row, so `~days` masks off
-                    # the days already marked before the file's are OR-ed in.
+                    # the days already marked before the file's are OR-ed in. The counts are
+                    # merged above, the row's own on its marked days and the file's elsewhere.
+                    row_counts = counts.get(log_week, {}).get(item_id, [])
                     conn.execute(
-                        "INSERT INTO ticks"
-                        " (user_id, section, week, item_id, days, partial, missed, solid, hatch)"
-                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        "INSERT INTO ticks (user_id, section, week, item_id,"
+                        " days, partial, missed, solid, hatch, counts)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                         " ON CONFLICT (user_id, section, week, item_id) DO UPDATE SET"
                         " days = days | excluded.days,"
                         " partial = partial | (excluded.partial & ~days),"
                         " missed = missed | (excluded.missed & ~days),"
                         " solid = solid | (excluded.solid & ~days),"
-                        " hatch = hatch | (excluded.hatch & ~days)",
-                        (user_id, section, log_week, item_id, *days_to_masks(days)),
+                        " hatch = hatch | (excluded.hatch & ~days),"
+                        " counts = excluded.counts",
+                        (
+                            user_id,
+                            section,
+                            log_week,
+                            item_id,
+                            *days_to_masks(days),
+                            pack_counts(row_counts),
+                        ),
                     )
             # An item with any rows keeps them all, a cleared one too (F6); one with none takes
             # every row of the file's, as `merge_tracked` does.

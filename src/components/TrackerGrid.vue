@@ -18,6 +18,10 @@ defineProps<{
   items: Tracked[]
   days: Day[]
   marksFor: (id: string) => (Mark | null)[]
+  /** The sets counted on each day of an item (K198), Monday first; none when not given. */
+  countsFor?: (id: string) => number[]
+  /** An item's sets, which a counted day's name counts against (K198). */
+  setsFor?: (item: Tracked) => number
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   detailsFor?: (item: Tracked) => string[]
@@ -152,6 +156,8 @@ useGridNav(table, {
         :note="noteFor?.(it)"
         :days="days"
         :marks="marksFor(it.id)"
+        :counts="countsFor?.(it.id)"
+        :sets="setsFor?.(it)"
         :mark-set="markSet"
         :locked="lockedDays"
         :paused="pausedFor?.(it) ?? null"

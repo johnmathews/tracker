@@ -76,6 +76,7 @@ from .types import CARDIO, FOOD, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     BLANK,
     MAX_CARDIO_DURATION,
+    MAX_COUNT,
     MAX_DAILY_PICK,
     MAX_DETAILS_NOTES,
     MAX_DISTANCE,
@@ -86,6 +87,7 @@ from .validate import (
     MAX_WEIGHT,
     MIN_DAILY_PICK,
     MIN_TARGET,
+    Counts,
     Days,
     Item,
     Mark,
@@ -139,6 +141,8 @@ WHOLE: dict[str, tuple[int, int]] = {
 }
 #: A food is eaten or not: the app marks one only `great`, in each drawing (src/lib/tracker.ts).
 FOOD_MARKS: tuple[Mark, ...] = ("great", "great-solid", "great-hatch")
+#: The kinds whose items count sets a day (K198), on an item with 2 or more sets.
+COUNTED_KINDS: tuple[TypeId, ...] = (STRENGTH.id, MOBILITY.id)
 #: How many times a plan edit runs before a run of conflicts makes it give up.
 MAX_TRIES = 3
 _BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -193,6 +197,9 @@ class MarkEdit(TypedDict):
     copied_from: str | None
     #: A programme tracker's mark only: whether it was entered the day after the day it marks.
     late: NotRequired[bool]
+    #: The item's sets counted each day of the week (K198), Monday first, 0 for none; only when
+    #: a day has a count.
+    counts: NotRequired[Counts]
 
 
 class TargetChange(TypedDict):
@@ -623,10 +630,16 @@ def mark_day(
     mark: Mark | None,
     *,
     source: str = APP,
+    sets: int | None = None,
 ) -> MarkEdit:
     """Set one item's mark on one date, or clear it with None: the stores' `toggle`, landing on
     a chosen mark. The week is the date's Monday, and must show the tracker. It is owned first,
     as a tick on the device is, and an item the week does not show is refused.
+
+    `sets` counts the sets done that day (K198), on a strength or mobility item whose plan that
+    week has 2 or more sets. The mark then follows from it (`counted_mark`), and `mark` may be
+    None. Without `sets` the day keeps no count, as a press on such an item in the app before
+    K198 left none.
 
     On a programme tracker the lock decides (spec §8): a day before yesterday is refused, naming
     the date; yesterday's mark is stored as late. The week is the engine's, so it is never owned
@@ -644,7 +657,10 @@ def mark_day(
     week = _shown_week(found, monday_of(day).isoformat(), "date")
     weekday = day.weekday()
     tracked = load_tracked(conn, user_id, tracker_id, week)
-    _find(week_items(tracker_id, tracked["plans"], week), item_id, week)
+    items = week_items(tracker_id, tracked["plans"], week)
+    item = items[_find(items, item_id, week)]
+    if sets is not None:
+        mark = counted_mark(found, item, sets, mark)
     programme = has_run(conn, user_id, tracker_id)
     owned = (
         _shown(conn, user_id, found, week, week)[0]
@@ -654,7 +670,7 @@ def mark_day(
     before = tracked["log"].get(week, {}).get(item_id, [None] * 7)[weekday]
     when = When(config.clock(), config.timezone)
     try:
-        days = data.set_tick(
+        days, counts = data.set_tick(
             conn,
             user_id,
             tracker_id,
@@ -665,6 +681,7 @@ def mark_day(
             quota=config.user_quota_bytes,
             when=when,
             source=source,
+            sets=sets or 0,
         )
     except QuotaExceeded:
         raise EditError("quota", "the account is full, so nothing was changed") from None
@@ -686,9 +703,38 @@ def mark_day(
         "rev": owned["rev"],
         "copied_from": owned["copied_from"],
     }
+    if any(counts):
+        edit["counts"] = counts
     if programme:
         edit["late"] = day == when.today - timedelta(days=1)
     return edit
+
+
+def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) -> Mark:
+    """The mark a day with `sets` counted takes (K198): `great-solid` once the count reaches the
+    item's sets, `partial-solid` below them. Only a strength or mobility item with 2 or more sets
+    counts sets. A `mark` sent beside the count must be that mark."""
+    if type(sets) is not int or not 1 <= sets <= MAX_COUNT:
+        raise EditError("sets", f"must be a whole number from 1 to {MAX_COUNT}")
+    if tracker["kind"] not in COUNTED_KINDS:
+        raise EditError(
+            "sets", "only a strength or mobility tracker counts sets; send `mark` alone"
+        )
+    planned = int(item.get("sets", 0))
+    if planned < 2:
+        raise EditError(
+            "sets",
+            f"{item['name']} has {planned or 'no'} sets planned that week, and only an item "
+            "with 2 or more counts them; send `mark` alone",
+        )
+    counted: Mark = "great-solid" if sets >= planned else "partial-solid"
+    if mark is not None and mark != counted:
+        raise EditError(
+            "mark",
+            f"{sets} of {planned} sets is marked {counted}, not {mark}. Send `mark` as null and "
+            "the count sets it",
+        )
+    return counted
 
 
 def _daily(name: str, value: object) -> int:

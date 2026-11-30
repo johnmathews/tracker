@@ -7,16 +7,24 @@ import pytest
 
 from tracker_api.validate import (
     Invalid,
+    SectionData,
     check_day,
     check_item_id,
     check_plan_body,
     merge_settings,
+    merge_summary,
+    merge_tracked,
     normalise_cardio,
+    normalise_count,
+    normalise_counts,
     normalise_distance,
     normalise_portable,
+    pack_counts,
     parse_export,
     strict_item,
     tick_mark,
+    tick_sets,
+    unpack_counts,
     week_key,
 )
 
@@ -246,3 +254,120 @@ def test_the_limits_note_normalises_and_merges_like_my_goals() -> None:
     assert merge_settings(blank, both) == {**blank, "goals": "Theirs."}
     # A file read without its limits has none to give.
     assert merge_settings(empty, normalise_portable({"goals": "", "limits": ""})) == empty
+
+
+# --- counted sets (K198) -------------------------------------------------------------------------
+
+
+def test_tick_sets_is_a_count_beside_a_mark_or_none() -> None:
+    assert tick_sets({"mark": "great-solid"}, "great-solid") == 0
+    assert tick_sets({"mark": "great-solid", "sets": None}, "great-solid") == 0
+    assert tick_sets({"mark": None}, None) == 0
+    assert tick_sets({"sets": 1}, "partial-solid") == 1
+    assert tick_sets({"sets": 20}, "great-solid") == 20
+    for bad in (0, 21, -3, 2.0, "2", True, False, [2], {"n": 2}):
+        with pytest.raises(Invalid):
+            tick_sets({"sets": bad}, "great-solid")
+    with pytest.raises(Invalid, match="needs a mark"):
+        tick_sets({"sets": 2}, None)
+
+
+def test_counts_pack_five_bits_a_day() -> None:
+    counts = [1, 0, 20, 3, 0, 0, 31]
+    assert pack_counts(counts) == 1 | 20 << 10 | 3 << 15 | 31 << 30
+    assert unpack_counts(pack_counts(counts)) == counts
+    assert pack_counts([0] * 7) == 0
+    assert unpack_counts(0) == [0] * 7
+    # Seven days at most: an eighth never reaches the column.
+    assert pack_counts([1] * 9) == pack_counts([1] * 7)
+
+
+@pytest.mark.parametrize(
+    ("raw", "count"),
+    [
+        (0, 0),
+        (1, 1),
+        (20, 20),
+        (3.0, 3),
+        (21, 0),
+        (-1, 0),
+        (2.5, 0),
+        ("2", 0),
+        (True, 0),
+        (None, 0),
+    ],
+)
+def test_normalise_count(raw: object, count: int) -> None:
+    assert normalise_count(raw) == count
+
+
+def test_normalise_counts_keeps_a_count_only_on_a_marked_day() -> None:
+    _ = None
+    week = "2026-10-19"
+    log: Any = {week: {"pu": ["great-solid", _, "partial-solid", _, _, _, _], "sq": [_] * 7}}
+    raw = {
+        week: {"pu": [3, 2, "1", 4], "sq": [1] * 7, "row": [1] * 7, "__proto__": [1] * 7},
+        "2026-10-26": {"pu": [1] * 7},
+        "not-a-week": {"pu": [1] * 7},
+        "2026-11-02": "not rows",
+    }
+    assert normalise_counts(raw, log) == {week: {"pu": [3, 0, 0, 0, 0, 0, 0]}}
+    assert normalise_counts([1, 2], log) == {}
+    assert normalise_counts({week: {"pu": "no list"}}, log) == {}
+
+
+def test_a_files_counts_parse_beside_its_log() -> None:
+    """A version 7 section's `counts` normalise against its log; a section without any has no
+    key, so a file from before K198 reads as it did."""
+    _ = None
+    week = "2026-10-19"
+    file = {
+        "format": "tracker-export",
+        "version": 7,
+        "trackers": [],
+        "sections": {
+            "exercise": {
+                "log": {week: {"pu": ["partial-solid", _, _, _, _, _, _]}},
+                "counts": {week: {"pu": [1, 5, 0, 0, 0, 0, 0]}},
+            },
+            "diet": {"log": {}, "counts": {week: {"veg": [1] * 7}}},
+        },
+    }
+    data = parse_export(json.dumps(file))
+    assert data["sections"]["exercise"]["counts"] == {week: {"pu": [1, 0, 0, 0, 0, 0, 0]}}
+    assert "counts" not in data["sections"]["diet"]
+    assert "counts" not in data["sections"]["cardio"]
+
+
+def test_a_merge_takes_each_days_count_with_its_mark() -> None:
+    """A marked day keeps its own count, or none; an empty day takes the file's mark and count.
+    The summary still counts the days that gained a mark."""
+    _ = None
+    week = "2026-10-19"
+    mine: SectionData = {
+        "plans": {},
+        "log": {week: {"pu": ["great", "partial-solid", _, _, _, _, _]}},
+        "details": {},
+        "counts": {week: {"pu": [0, 2, 0, 0, 0, 0, 0]}},
+    }
+    theirs: SectionData = {
+        "plans": {},
+        "log": {
+            week: {
+                "pu": ["partial-solid", "great-solid", "great-solid", _, _, _, _],
+                "sq": ["great-solid", _, _, _, _, _, _],
+            }
+        },
+        "details": {},
+        "counts": {week: {"pu": [1, 3, 3, 0, 0, 0, 0], "sq": [3, 0, 0, 0, 0, 0, 0]}},
+    }
+    merged = merge_tracked(mine, theirs)
+    assert merged["log"][week]["pu"][:3] == ["great", "partial-solid", "great-solid"]
+    assert merged["counts"] == {week: {"pu": [0, 2, 3, 0, 0, 0, 0], "sq": [3, 0, 0, 0, 0, 0, 0]}}
+    assert merge_summary(mine, theirs)["ticks"] == 2
+    # Nothing counted on either side: no key.
+    plain: SectionData = {"plans": {}, "log": mine["log"], "details": {}}
+    assert "counts" not in merge_tracked(plain, plain)
+    # A row whose counts all sit under the account's own uncounted marks drops.
+    under: SectionData = {**theirs, "counts": {week: {"pu": [1, 0, 0, 0, 0, 0, 0]}}}
+    assert "counts" not in merge_tracked(plain, under)

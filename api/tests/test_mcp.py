@@ -773,6 +773,12 @@ def test_tools_list_shows_the_write_tools_annotations(agent: TestClient, token: 
     assert "Monday" in props["week"]["description"]
     assert tools["add_item"]["inputSchema"]["required"] == ["name"]
     assert "great" in tools["mark_day"]["inputSchema"]["properties"]["mark"]["description"]
+    # K198: `sets` is optional, and `mark` stays required, so a forgotten mark never clears a day.
+    schema = tools["mark_day"]["inputSchema"]
+    assert "1 to 20" in schema["properties"]["sets"]["description"]
+    assert schema["required"] == ["item_id", "mark"]
+    for name in ("week_summary", "item_history"):
+        assert "`counts`" in tools[name]["description"], name
 
 
 @pytest.mark.parametrize("name", WRITE_TOOLS)
@@ -932,6 +938,92 @@ def test_mark_day_defaults_to_today(agent: TestClient, uid: int, writer: str) ->
     assert [it["marks"][4] for it in summary["items"] if it["id"] == "sq"] == ["partial"]
     out = tool(agent, writer, "mark_day", item_id="sq", mark=None, date="2026-10-23")
     assert (out["before"], out["after"]) == ("partial", None)
+
+
+def test_mark_day_counts_sets_and_the_count_sets_the_mark(
+    agent: TestClient, client: TestClient, uid: int, writer: str
+) -> None:
+    """K198: `sets` on an item with 2 or more sets stores the day's count, and the mark follows
+    from it; a mark without `sets` drops the day's count. The readers report `counts`."""
+    rows_id = write(agent, writer, "add_item", {"name": "Rows", "sets": 3, "reps": 8})["item"]["id"]
+    out = tool(agent, writer, "mark_day", item_id=rows_id, sets=1, mark=None)
+    assert (out["day"], out["before"], out["after"]) == (4, None, "partial-solid")
+    assert out["counts"] == [0, 0, 0, 0, 1, 0, 0]
+    out = tool(agent, writer, "mark_day", item_id=rows_id, sets=3, date=THIS_WEEK, mark=None)
+    assert (out["after"], out["counts"]) == ("great-solid", [3, 0, 0, 0, 1, 0, 0])
+    # A count past the item's sets is still the whole; a matching mark beside it is taken.
+    out = tool(agent, writer, "mark_day", item_id=rows_id, sets=5, mark="great-solid")
+    assert (out["after"], out["counts"]) == ("great-solid", [3, 0, 0, 0, 5, 0, 0])
+    summary = tool(agent, writer, "week_summary")
+    (rows,) = [it for it in summary["items"] if it["id"] == rows_id]
+    assert (rows["counts"], rows["great"]) == ([3, 0, 0, 0, 5, 0, 0], 2)
+    assert all("counts" not in it for it in summary["items"] if it["id"] != rows_id)
+    history = tool(agent, writer, "item_history", item_id=rows_id, weeks=2)
+    assert "counts" not in history["weeks"][0]
+    assert history["weeks"][1]["counts"] == [3, 0, 0, 0, 5, 0, 0]
+    login = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
+    assert login.status_code == 200
+    counts = client.get("/api/state").json()["sections"]["exercise"]["counts"]
+    assert counts == {THIS_WEEK: {rows_id: [3, 0, 0, 0, 5, 0, 0]}}
+    # A mark alone keeps no count; a null mark clears the day.
+    out = tool(agent, writer, "mark_day", item_id=rows_id, mark="great")
+    assert (out["after"], out["counts"]) == ("great", [3, 0, 0, 0, 0, 0, 0])
+    out = tool(agent, writer, "mark_day", item_id=rows_id, date=THIS_WEEK, mark=None)
+    assert (out["after"], "counts" in out) == (None, False)
+
+
+def test_mark_day_with_sets_on_a_mobility_tracker(
+    agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str
+) -> None:
+    create_tracker(conn, uid, "xmob1", "Mobility", "mobility", THIS_WEEK)
+    item = write(agent, writer, "add_item", {"tracker": "xmob1", "name": "Hold", "sets": 2})
+    out = tool(
+        agent, writer, "mark_day", tracker="xmob1", item_id=item["item"]["id"], sets=2, mark=None
+    )
+    assert (out["after"], out["counts"]) == ("great-solid", [0, 0, 0, 0, 2, 0, 0])
+
+
+@pytest.mark.parametrize(
+    ("arguments", "words"),
+    [
+        ({"item_id": "rows", "sets": 0, "mark": None}, "sets: must be a whole number from 1 to 20"),
+        (
+            {"item_id": "rows", "sets": 21, "mark": None},
+            "sets: must be a whole number from 1 to 20",
+        ),
+        ({"item_id": "rows", "sets": 3, "mark": "partial-solid"}, "not partial-solid"),
+        ({"item_id": "rows", "sets": 1, "mark": "great"}, "Send `mark` as null"),
+        ({"item_id": "one", "sets": 1, "mark": None}, "One set has 1 sets planned"),
+        ({"item_id": "pu", "sets": 1, "mark": None}, "Push-ups has no sets planned"),
+        (
+            {"item_id": "veg", "sets": 1, "section": "diet", "mark": None},
+            "only a strength or mobility",
+        ),
+    ],
+)
+def test_mark_day_refuses_a_count_it_cannot_keep(
+    agent: TestClient,
+    conn: sqlite3.Connection,
+    uid: int,
+    writer: str,
+    arguments: dict[str, Any],
+    words: str,
+) -> None:
+    items = [
+        {"id": "rows", "name": "Rows", "sets": 3, "reps": 8, "target": 3},
+        {"id": "one", "name": "One set", "sets": 1, "reps": 8, "target": 3},
+        {"id": "pu", "name": "Push-ups", "reps": 10, "target": 4},
+    ]
+    data.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)
+    before = conn.execute("SELECT count(*) FROM ticks").fetchone()[0]
+    assert words in write_error(agent, writer, "mark_day", arguments)
+    assert conn.execute("SELECT count(*) FROM ticks").fetchone()[0] == before
+
+
+def test_mark_day_refuses_sets_on_a_cardio_item(agent: TestClient, uid: int, writer: str) -> None:
+    cycling = write(agent, writer, "add_item", {"section": "cardio", "name": "Cycling"})["item"]
+    arguments = {"section": "cardio", "item_id": cycling["id"], "sets": 2, "mark": None}
+    assert "sets: only a strength or mobility" in write_error(agent, writer, "mark_day", arguments)
 
 
 def test_set_daily_targets_through_the_tool(agent: TestClient, uid: int, writer: str) -> None:
@@ -1871,6 +1963,22 @@ def test_mark_day_on_a_programme_tracker_follows_the_lock(
     assert out["after"] == "great"
     assert "late" not in out
     assert len(mark_events(conn)) == 2
+
+
+def test_mark_day_with_sets_on_a_programme_tracker_records_them(
+    agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str, clock: Clock
+) -> None:
+    """K198: the week's plan is the run's (the squat's 5 sets), and the count goes into the mark
+    event beside the mark it sets."""
+    go_to(clock, THIS_WEEK)
+    tracker = running(agent, writer)["tracker"]["id"]
+    go_to(clock, TODAY)
+    out = tool(agent, writer, "mark_day", tracker=tracker, item_id="squat", sets=4, mark=None)
+    assert (out["after"], out["counts"]) == ("partial-solid", [0, 0, 0, 0, 4, 0, 0])
+    out = tool(agent, writer, "mark_day", tracker=tracker, item_id="squat", sets=5, mark=None)
+    assert out["after"] == "great-solid"
+    sets = [r[0] for r in conn.execute("SELECT sets FROM mark_events ORDER BY rowid")]
+    assert sets == [4, 5]
 
 
 def test_an_oauth_connection_is_the_source_by_its_apps_name(
