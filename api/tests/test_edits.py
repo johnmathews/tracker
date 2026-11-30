@@ -568,12 +568,14 @@ def test_a_note_goes_to_todays_week_whatever_week_the_call_names(
 def test_a_note_alone_on_a_carried_week_copies_nothing(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
-    """No plan is copied, and the note is today's week's row: the details row has a week."""
+    """No plan is copied, and the note is today's week's row: the details row has a week. The
+    item's first note pins the week before with what it showed, nothing, so earlier weeks keep
+    showing none (K194)."""
     plan(conn, uid, SOURCE, [SQUATS])
     out = edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "Slow."})
     assert (out["rev"], out["copied_from"]) == (0, None)
     assert set(plans(conn, uid)) == {SOURCE}
-    assert detail_weeks(conn, uid, "sq") == {WEEK: ({"notes": "Slow."}, 1)}
+    assert detail_weeks(conn, uid, "sq") == {SOURCE: ({}, 1), WEEK: ({"notes": "Slow."}, 1)}
 
 
 def test_a_note_keeps_the_items_fields_and_clears_alone(
@@ -591,14 +593,20 @@ def test_a_note_keeps_the_items_fields_and_clears_alone(
         week=WEEK,
     )
     edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "new"})
-    assert details_row(conn, uid, "sq") == ({"notes": "new", "fields": {"equipment": "Rack"}}, 2)
+    old = ({"notes": "old", "fields": {"equipment": "Rack"}}, 1)
+    # The week was the earliest row, so the week before keeps the old note (K194).
+    assert detail_weeks(conn, uid, "sq") == {
+        SOURCE: old,
+        WEEK: ({"notes": "new", "fields": {"equipment": "Rack"}}, 2),
+    }
     out = edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": ""})
     assert "note" not in out["item"]
     assert out["before"] == [{**SQUATS_WORDS, "note": "new"}]
-    assert details_row(conn, uid, "sq") == ({"fields": {"equipment": "Rack"}}, 3)
+    cleared = {SOURCE: old, WEEK: ({"fields": {"equipment": "Rack"}}, 3)}
+    assert detail_weeks(conn, uid, "sq") == cleared
     # The same note again writes nothing, so the revision holds.
     edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": ""})
-    assert details_row(conn, uid, "sq") == ({"fields": {"equipment": "Rack"}}, 3)
+    assert detail_weeks(conn, uid, "sq") == cleared
 
 
 def test_a_device_holding_the_old_notes_conflicts(

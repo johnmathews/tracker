@@ -38,8 +38,9 @@ function trimmedLength(text: string): number {
 /**
  * Each item's details (D2), its notes and its kind's fields, by week, per tracker id (K123). A week
  * reads its own row, else the latest earlier one, else the earliest (`detailsSource`). An edit
- * writes the week on screen and, on a week before the current one, pins its neighbours so that
- * only that week changes (`editWeek`, D5). A row of `{}` is a week cleared on purpose, and is kept.
+ * writes the week on screen and pins the week before it when no row is earlier, so earlier weeks
+ * never change; on a week before the current one it pins the week after too, so only that week
+ * changes (`editWeek`, D5). A row of `{}` is a week cleared on purpose, and is kept.
  * The sync store fills it through `adopt` and saves it, as it does the plans: a change here is
  * queued as a `details` operation and sent with the revision last seen (docs/architecture.md §7).
  *
@@ -154,8 +155,9 @@ export const useDetailsStore = defineStore('details', () => {
   }
 
   /**
-   * A new item's notes and fields, in one write at `week`, the week on screen: it has no rows, so
-   * nothing is pinned. False, and nothing changes, on any check `setNotes` or `setField` makes.
+   * A new item's notes and fields, in one write at `week`, the week on screen: no plan before it
+   * holds the item, so nothing is pinned. False, and nothing changes, on any check `setNotes` or
+   * `setField` makes.
    */
   function add(section: string, id: string, week: string, next: ItemDetails): boolean {
     const fields = Object.entries(next.fields ?? {})
@@ -168,7 +170,7 @@ export const useDetailsStore = defineStore('details', () => {
     if (fields.some(([key, text]) => trimmedLength(text) > 0 && doc.fields?.[key] === undefined)) {
       return false
     }
-    edit(section, id, week, doc)
+    if (doc.notes !== undefined || doc.fields !== undefined) put(section, id, { [week]: doc })
     return true
   }
 

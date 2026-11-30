@@ -18,6 +18,16 @@ describe('editWeek (D4, D5)', () => {
     expect(editWeek(rows, '2026-11-02', B, NOW)).toEqual({ '2026-11-02': B })
   })
 
+  it('pins the week before an edit on this week that is the earliest row, so past weeks keep theirs', () => {
+    const rows: DetailRows = { [NOW]: A, '2026-11-02': { notes: 'C' } }
+    expect(editWeek(rows, NOW, B, NOW)).toEqual({ '2026-10-12': A, [NOW]: B })
+  })
+
+  it('pins the week before an edit on a later week before every row', () => {
+    const rows: DetailRows = { '2026-11-02': A }
+    expect(editWeek(rows, '2026-10-26', B, NOW)).toEqual({ '2026-10-19': A, '2026-10-26': B })
+  })
+
   it('pins the next week with what it showed, for an edit on an earlier week', () => {
     const rows: DetailRows = { '2026-09-28': A }
     expect(editWeek(rows, '2026-10-05', B, NOW)).toEqual({ '2026-10-05': B, '2026-10-12': A })
@@ -59,9 +69,23 @@ describe('editWeek (D4, D5)', () => {
     })
   })
 
-  it('pins nothing for an item with no rows: there is nothing to keep', () => {
-    expect(editWeek({}, '2026-10-05', B, NOW)).toEqual({ '2026-10-05': B })
-    expect(editWeek({}, NOW, B, NOW)).toEqual({ [NOW]: B })
+  it('pins a cleared week before an item’s first note, so earlier weeks keep showing none', () => {
+    expect(editWeek({}, NOW, B, NOW)).toEqual({ '2026-10-12': {}, [NOW]: B })
+  })
+
+  it('pins cleared weeks on both sides of a first note on an earlier week: only that week shows it', () => {
+    expect(editWeek({}, '2026-10-05', B, NOW)).toEqual({
+      '2026-09-28': {},
+      '2026-10-05': B,
+      '2026-10-12': {},
+    })
+  })
+
+  it('pins nothing more once the week before has its row: a note typed in pauses', () => {
+    const first = editWeek({}, NOW, { notes: 'Elb' }, NOW)
+    expect(editWeek(first, NOW, { notes: 'Elbows in' }, NOW)).toEqual({
+      [NOW]: { notes: 'Elbows in' },
+    })
   })
 
   it('writes `{}` to clear a week, pinning as any edit does', () => {

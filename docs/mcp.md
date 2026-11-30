@@ -68,8 +68,8 @@ Ask does in the app.
 An item's note belongs to weeks, as its plan does. It is the note the item's row and its page show
 in the app for that week. A `note` sent to `add_item` or `update_item` goes to the current week,
 whatever week the call names. The weeks after it show the new note too, unless they have a note of
-their own. Earlier weeks keep the note they had, and an item's first note shows in the weeks before
-it too, as a first plan does. Changing a note changes no week's plan. A note runs to 20,000
+their own. Earlier weeks keep the note they had, none included: an item's first note doesn't
+reach the weeks before it. A new item's note from `add_item` is its first week's. Changing a note changes no week's plan. A note runs to 20,000
 characters. `week_summary`, `weeks` and `goals` give each week's own note, the first 500 characters
 of it, and a longer note ends in "…" there. `item_history` gives the current week's whole note. A
 `note` replaces the whole note, so read it with `item_history` before writing it back.

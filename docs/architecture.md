@@ -359,17 +359,18 @@ first plan shows the earliest plan. An item with no rows has no source. The API'
 in step.
 
 **What an edit writes** is `editWeek` (`src/lib/weekDetails.ts`), a pure function that returns the
-rows to write. The edited week gets its own row, and the later weeks with no row of their own
-follow it. That is the whole rule for the current week and the weeks after it. An edit on an
-earlier week changes only that week, so it also pins its neighbours with what they showed before
-the edit:
+rows to write. The edited week gets its own row, and on the current week or a later one the
+later weeks with no row of their own follow it. Earlier weeks never change, so an edit also pins
+its neighbours with what they showed before the edit:
 
-- the week after it, when that week has no row of its own;
-- the week before it, when the edited week is earlier than every row the item has. The
-  earliest-row fallback would otherwise carry the edit back to every earlier week.
+- the week before it, on any week, when no row the item has is earlier. The earliest-row fallback
+  would otherwise carry the edit back to every earlier week. An item with no rows showed `{}`, so
+  its first note pins a cleared week before it;
+- the week after it, on a week before the current one, when that week has no row of its own, so
+  the edit changes only that week.
 
-An item with no rows pins nothing: there is nothing to keep. An edit that leaves the week's
-document as it was writes nothing.
+Once the week before has its row, later edits of the same week pin nothing more, so a note typed
+in pauses writes one pin. An edit that leaves the week's document as it was writes nothing.
 
 The store offers:
 
@@ -382,7 +383,7 @@ The store offers:
   current week. They return `false`, changing nothing, over a limit (§4), over 32 KB, for a bad
   field key, a 33rd field or an id the API can't name;
 - `add(section, id, week, doc)`, a new item's notes and fields in one write at the week on screen,
-  with the same checks. The item has no rows yet, so nothing is pinned;
+  with the same checks. No plan before the week holds a new item, so nothing is pinned;
 - `adopt` (every tracker), `adoptItem(section, id, week, doc)` (one week's row, from a conflict;
   `null` removes the row, `{}` keeps it cleared) and `clear`.
 
@@ -1247,8 +1248,8 @@ in the outbox:
 - `details`: one week's row of one item's details, sent as
   `PUT /api/details/<section>/<item>/<week>` with `{ details, rev }`. The revision is that week's
   own row's, last seen (`detailRevs`, by item and week), and 0 when the week has no row yet.
-  Clearing them sends `{}`. An edit on a past week also writes the rows `editWeek` pins (§3), and
-  each pinned row is a `details` write of its own, so a past-week edit queues two or three. A row
+  Clearing them sends `{}`. An edit also writes the rows `editWeek` pins (§3), and each pinned
+  row is a `details` write of its own, so an edit queues one to three. A row
   gone from the store sends nothing: the API has no route that removes one. An item whose id
   holds `/`, or is `.` or `..`, can't be named in that path, so it has no details (`isDetailsId`,
   below);

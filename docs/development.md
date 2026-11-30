@@ -143,7 +143,7 @@ icon and favicon with `python3 scripts/app_icon.py` and commit what it writes in
 `npm run test:e2e` runs the Playwright suite in `e2e/` against its own dev server (port 5179, with
 `PLAYWRIGHT=1`, which turns the Vue DevTools overlay off). `/api` is mocked with `page.route` and the
 clock is fixed to Wednesday 21 October 2026, so every run sees the same week. The mock
-(`e2e/support.ts`) answers `GET /api/state` as a version 6 state and keeps the tracker, plan,
+(`e2e/support.ts`) answers `GET /api/state` with details by item and week (`detailsByWeek`, K194) and keeps the tracker, plan,
 mark and details writes, so a later read returns what the app wrote.
 
 - `a11y.spec.ts`: axe (WCAG 2.0–2.2 A and AA plus best practice) on the style guide in both themes,
@@ -461,8 +461,9 @@ listed in [api.md](api.md) §10):
   API does), a file from before version 6 read onto the first three trackers, and details counted
   by item: an item with rows in any week, a cleared one too, is the account's, and an item the file
   brings only cleared rows for gains nothing.
-- `src/stores/__tests__/details.spec.ts`: the details store: a note edited on one week showing on
-  every week (owned plans included), readers updating when an item's first details arrive, storing
+- `src/stores/__tests__/details.spec.ts`: the details store: a note edited this week showing on
+  the weeks after it and not before (owned plans included), an edit on an earlier week changing
+  only that week by pinning its neighbours (K194), a cleared week kept, readers updating when an item's first details arrive, storing
   as the API would, fields beside the notes (unknown keys kept), and refusing a bad field key, notes
   over 20,000 characters or 32 KB, a field over 500 characters, a 33rd field and an id the API
   can't name.
@@ -581,7 +582,7 @@ listed in [api.md](api.md) §10):
   (K33), Edit plan's rows (the week's columns: only the name in the
   name cell, K104, and no Remove, K120; stable row height), the keyboard (one tab stop per grid,
   arrows, the skip link, the arrows between the screens, the name as its cell's one control in Edit plan), an
-  item's note on its own line, parked behind its cell and the same on every week (K43), and headings
+  item's note on its own line, parked behind its cell and, from a row at the first week, the same on every week (K43, K194), and headings
   and print attributes. The layouts themselves (filling, folding, the out-of-sight navbar) depend on media
   queries jsdom doesn't apply, so the e2e suite covers them.
 - `src/components/__tests__/TrackerRow.spec.ts`: one row on its own: a note's popover opening with

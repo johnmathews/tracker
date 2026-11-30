@@ -827,11 +827,16 @@ def set_notes_locked(
     *,
     week: str,
     quota: int,
+    pin: bool = True,
 ) -> NotesSet:
     """Set an item's notes for `week`, or clear them with blank text, keeping the fields that week
     shows: the details store's `setNotes` (src/stores/details.ts), for a caller already inside
     `transaction`. The week's own row is written; a week without one starts from the row it
-    reads (`insights.details_source`), so the weeks after it that have no row follow it.
+    reads (`insights.details_source`), so the weeks after it that have no row follow it. Earlier
+    weeks never change: when no row is earlier than `week`, the week before it is written with
+    what it showed (a pin, as the app's `editWeek` in src/lib/weekDetails.ts), or the
+    earliest-row fallback would carry the note to every earlier week. A new item's note passes
+    `pin` false, as the details store's `add`: no plan before it holds the item.
 
     The document is validated as `put_details` validates it, at the week's stored revision, so
     the write never conflicts; it moves that revision on, so a device holding the older copy gets
@@ -854,6 +859,10 @@ def set_notes_locked(
         return NotesSet(before, after, current)
     if not details_fit(details):
         raise DetailsTooLarge
+    if pin and all(w >= week for w in rows):  # none earlier, or none at all: it showed {}
+        prior = (date.fromisoformat(week) - timedelta(weeks=1)).isoformat()
+        shown = details_in({item_id: rows}, prior).get(item_id, {})
+        _write_details(conn, user_id, section, item_id, prior, shown, None, quota)
     return NotesSet(
         before, after, _write_details(conn, user_id, section, item_id, week, details, row, quota)
     )

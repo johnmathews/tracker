@@ -105,7 +105,8 @@ describe('details store', () => {
     expect(details.setNotes('exercise', 'sq', W, '  **Slow** down \n')).toBe(true)
     expect(details.get('exercise', 'sq', W)).toEqual({ notes: '**Slow** down' })
     expect(details.setNotes('exercise', 'sq', W, ' \n ')).toBe(true)
-    expect(details.docs.exercise).toEqual({ sq: { [W]: {} } })
+    // The first note pinned the week before with what it showed: nothing (K194).
+    expect(details.docs.exercise).toEqual({ sq: { '2026-10-12': {}, [W]: {} } })
   })
 
   it('writes nothing for a change that normalises to what the week shows', () => {
@@ -130,7 +131,7 @@ describe('details store', () => {
     details.setField('exercise', 'sq', W, 'tempo', ' ')
     expect(details.get('exercise', 'sq', W)).toEqual({ notes: 'Knees out' })
     details.setNotes('exercise', 'sq', W, '')
-    expect(details.docs.exercise).toEqual({ sq: { [W]: {} } })
+    expect(details.docs.exercise).toEqual({ sq: { '2026-10-12': {}, [W]: {} } })
   })
 
   it('refuses a field key the API would drop, and changes nothing', () => {

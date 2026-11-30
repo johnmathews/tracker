@@ -40,16 +40,18 @@ function sameDetails(a: ItemDetails, b: ItemDetails): boolean {
 
 /**
  * The rows an edit writes (D4, D5): `doc` at `week`, the week on screen. The later weeks with no
- * row of their own follow it; that is the whole rule for `currentWeek` and later. An edit on an
- * earlier week changes only that week, so it also pins its neighbours with what they showed:
+ * row of their own follow it, on `currentWeek` and later. Earlier weeks never change, so an edit
+ * pins its neighbours with what they showed:
  *
- * - the week after, when it has no row of its own;
- * - the week before, when no row is earlier than `week`: the earliest-row fallback (`detailsSource`)
- *   would otherwise carry the edit to every earlier week.
+ * - the week before, on any week, when no row is earlier than `week`: the earliest-row fallback
+ *   (`detailsSource`) would otherwise carry the edit to every earlier week;
+ * - the week after, on a week before `currentWeek`, when it has no row of its own, so the edit
+ *   changes only that week.
  *
- * An item with no rows pins nothing: there is nothing to keep. An edit that leaves the week's
- * document as it shows writes nothing. Pure: `rows` doesn't change, and the rows returned share no
- * object with it.
+ * An item with no rows shows `{}` on every week, so its first edit pins `{}` (a cleared week) before
+ * it, and after it on an earlier week. An edit that leaves the week's document as it shows writes
+ * nothing. Pure: `rows` doesn't change, and the rows returned share no
+ * object with it. The API's `data.set_notes_locked` pins the week before the same way.
  */
 export function editWeek(
   rows: Readonly<DetailRows>,
@@ -59,14 +61,12 @@ export function editWeek(
 ): DetailRows {
   if (sameDetails(shownIn(rows, week), doc)) return {}
   const out: DetailRows = { [week]: copyOf(doc) }
-  const weeks = Object.keys(rows)
-  if (weeks.length === 0 || week >= currentWeek) return out
-  const after = weeksFrom(week, 1)
-  if (!(after in rows)) out[after] = copyOf(shownIn(rows, after))
-  if (weeks.every((w) => w >= week)) {
+  if (Object.keys(rows).every((w) => w >= week)) {
     const before = weeksFrom(week, -1)
     out[before] = copyOf(shownIn(rows, before))
   }
+  const after = weeksFrom(week, 1)
+  if (week < currentWeek && !(after in rows)) out[after] = copyOf(shownIn(rows, after))
   return out
 }
 

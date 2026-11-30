@@ -500,8 +500,10 @@ MIGRATIONS = [
     # It runs again from whatever a run outside its transaction could leave. While the old table
     # is there, a leftover copy is emptied and filled again, since older code may have written the
     # old table since. Once the old table is gone, the copy holds every row: an empty stand-in
-    # lets the copy statement run, and is dropped. A finished step copies its rows onto
-    # themselves. REVERT_WEEK_DETAILS undoes it.
+    # lets the copy statement run, and is dropped. A finished step is not run again: it commits
+    # with the version bump. Run over its own result, it would copy each row onto itself while
+    # every item has one row, and fail on its key, changing nothing, once an item has rows in two
+    # weeks. REVERT_WEEK_DETAILS undoes it.
     """
     CREATE TABLE IF NOT EXISTS item_details_new (
         user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,

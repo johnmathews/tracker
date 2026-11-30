@@ -828,15 +828,18 @@ def test_a_note_through_the_tool_shows_in_the_apps_state(
 ) -> None:
     """The app reads an item's note from its details, so an agent's note lands there, as the
     current week's row, and a note alone copies no week. A later week without a row of its own
-    shows it."""
+    shows it; the week before is pinned with what it showed, nothing, so earlier weeks show none
+    (K194)."""
     out = tool(agent, writer, "update_item", item_id="sq", note="Knees out.")
     assert out["item"]["note"] == "Knees out."
     assert (out["copied_from"], out["rev"]) == (None, 0)
     login = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
     assert login.status_code == 200
     whole = client.get("/api/state").json()
-    assert whole["detailsByWeek"]["exercise"] == {"sq": {THIS_WEEK: {"notes": "Knees out."}}}
-    assert whole["detailRevsByWeek"]["exercise"] == {"sq": {THIS_WEEK: 1}}
+    assert whole["detailsByWeek"]["exercise"] == {
+        "sq": {"2026-10-12": {}, THIS_WEEK: {"notes": "Knees out."}}
+    }
+    assert whole["detailRevsByWeek"]["exercise"] == {"sq": {"2026-10-12": 1, THIS_WEEK: 1}}
     state = whole["exercise"]
     assert state["details"] == {"sq": {"notes": "Knees out."}}
     assert state["detailRevs"] == {"sq": 1}
@@ -844,6 +847,8 @@ def test_a_note_through_the_tool_shows_in_the_apps_state(
     assert tool(agent, writer, "week_summary", week="2026-11-02")["items"][2]["notes"] == (
         "Knees out."
     )
+    earlier = tool(agent, writer, "week_summary", week="2026-10-05")["items"]
+    assert earlier[2]["notes"] == ""
 
 
 def test_a_note_in_november_leaves_octobers_note(

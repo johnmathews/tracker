@@ -460,6 +460,7 @@ def _edit_plan(
     *,
     note: str | None = None,
     plan_changes: bool = True,
+    new_item: bool = False,
 ) -> PlanEdit:
     """Run `change` on the week's items and store the result in one write, replaying it on a
     conflict. `change` takes the items and the tracker's tracking, and returns the new items and
@@ -472,7 +473,8 @@ def _edit_plan(
     `note`, when given, becomes the acted-on item's notes in its details for today's week, the
     asker's, and the weeks after it, in the same transaction. The result's notes are today's
     week's. With `plan_changes` false (a note alone) the plan is not written at all: the week
-    keeps its rev and, without a plan of its own, follows its source still."""
+    keeps its rev and, without a plan of its own, follows its source still. A `new_item`'s note
+    pins no earlier week: no plan before it holds the item."""
     week = _shown_week(tracker, week)
     tracker_id = tracker["id"]
     # The week a note is written to and the result's notes are read from.
@@ -503,6 +505,7 @@ def _edit_plan(
                         note,
                         week=notes_week,
                         quota=config.user_quota_bytes,
+                        pin=not new_item,
                     ).after
         except QuotaExceeded:
             raise EditError("quota", "the account is full, so nothing was changed") from None
@@ -555,7 +558,7 @@ def add_item(
         item = _strict(kind, {**changes, "id": new_id(taken)})
         return [*items, item], item
 
-    return _edit_plan(conn, config, user_id, found, week, add, note=note)
+    return _edit_plan(conn, config, user_id, found, week, add, note=note, new_item=True)
 
 
 def update_item(

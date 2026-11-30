@@ -1684,7 +1684,8 @@ def test_week_details_migration_reruns_after_a_finished_step(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The step runs inside the version bump's transaction; if it ever finished without one, it
-    runs again over the new table and changes nothing."""
+    runs again over the new table and changes nothing, while each item has one row (a later
+    edit's second row would make the re-run fail on its key, inside a transaction)."""
     from tracker_api import db
 
     c = before_week_details(tmp_path / "f.db", monkeypatch)

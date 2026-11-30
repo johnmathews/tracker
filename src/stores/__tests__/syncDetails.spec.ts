@@ -51,6 +51,15 @@ function detailsPuts(): { path: string; body: unknown }[] {
     .map(({ path, body }) => ({ path, body }))
 }
 
+/**
+ * Give the fake account an earlier row for `sq`, so an edit on WEEK pins nothing: any edit with no
+ * row before its week also writes the week before it (`editWeek`).
+ */
+function seedEarlier(item = 'sq'): void {
+  const rows = (api.accounts.get(USER)!.details.exercise[item] ??= {})
+  rows[EARLY] = { doc: { notes: 'Earlier' }, rev: 1 }
+}
+
 /** The fake account's rows of one item, by week: `{doc, rev}` each. */
 function rowsOn(section: 'exercise' | 'cardio' | 'diet', item: string) {
   return api.accounts.get(USER)!.details[section][item]
@@ -145,16 +154,19 @@ describe('sync of item details', () => {
     const { details } = await start(emptyState())
     details.setNotes('exercise', 'sq', WEEK, '  Knees **out** ')
     await settle()
+    // No row is earlier than this week, so the week before is pinned as it showed: cleared.
     expect(detailsPuts()).toEqual([
+      { path: `/details/exercise/sq/${LAST}`, body: { details: {}, rev: 0 } },
       {
         path: `/details/exercise/sq/${WEEK}`,
         body: { details: { notes: 'Knees **out**' }, rev: 0 },
       },
     ])
     expect(rowsOn('exercise', 'sq')).toEqual({
+      [LAST]: { doc: {}, rev: 1 },
       [WEEK]: { doc: { notes: 'Knees **out**' }, rev: 1 },
     })
-    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [WEEK]: 1 } })
+    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [LAST]: 1, [WEEK]: 1 } })
     details.setField('exercise', 'sq', WEEK, 'equipment', 'Kettlebell')
     await settle()
     expect(detailsPuts().at(-1)!.body).toEqual({
@@ -168,7 +180,11 @@ describe('sync of item details', () => {
     const { details } = await start(emptyState())
     details.setField('diet', 'a b?#', WEEK, 'serving', 'A handful')
     await settle()
-    expect(detailsPuts().map((c) => c.path)).toEqual([`/details/diet/a%20b%3F%23/${WEEK}`])
+    // The first edit also pins the week before; both paths carry the id as one encoded segment.
+    expect(detailsPuts().map((c) => c.path)).toEqual([
+      `/details/diet/a%20b%3F%23/${LAST}`,
+      `/details/diet/a%20b%3F%23/${WEEK}`,
+    ])
   })
 
   it('drops a queued details write for an id the path can’t name, and sends the rest', async () => {
@@ -195,17 +211,21 @@ describe('sync of item details', () => {
 
   it('clears a week’s details by sending an empty document, which stays a row', async () => {
     api.accounts.get(USER)!.details.exercise.sq = { [WEEK]: { doc: { notes: 'Old' }, rev: 1 } }
+    seedEarlier()
     const { details } = await start()
     details.setNotes('exercise', 'sq', WEEK, '')
     await settle()
     expect(detailsPuts()).toEqual([
       { path: `/details/exercise/sq/${WEEK}`, body: { details: {}, rev: 1 } },
     ])
-    expect(cached().sections.exercise.details).toEqual({ sq: { [WEEK]: {} } })
-    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [WEEK]: 2 } })
+    expect(cached().sections.exercise.details).toEqual({
+      sq: { [EARLY]: { notes: 'Earlier' }, [WEEK]: {} },
+    })
+    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [EARLY]: 1, [WEEK]: 2 } })
   })
 
   it('waits for typing to pause, then sends the latest text once', async () => {
+    seedEarlier()
     const { details } = await start(emptyState())
     for (const text of ['K', 'Kn', 'Kne', 'Knee', 'Knees']) {
       details.setNotes('exercise', 'sq', WEEK, text)
@@ -263,6 +283,7 @@ describe('sync of item details', () => {
   })
 
   it('keeps an edit made offline through a reload, and sends it once back', async () => {
+    seedEarlier()
     const { sync, details } = await start(emptyState())
     api.offline = true
     details.setNotes('exercise', 'sq', WEEK, 'Written offline')
@@ -321,6 +342,7 @@ describe('sync of item details', () => {
   })
 
   it('sends two weeks of one item queued at once, neither replacing the other', async () => {
+    seedEarlier()
     const { sync, details } = await start(emptyState())
     api.offline = true
     details.setNotes('exercise', 'sq', WEEK, 'This week')
@@ -339,6 +361,7 @@ describe('sync of item details', () => {
         .map((c) => c.path),
     ).toEqual([`/details/exercise/sq/${WEEK}`, `/details/exercise/sq/${NEXT}`])
     expect(rowsOn('exercise', 'sq')).toEqual({
+      [EARLY]: { doc: { notes: 'Earlier' }, rev: 1 },
       [WEEK]: { doc: { notes: 'This week' }, rev: 1 },
       [NEXT]: { doc: { notes: 'Next week' }, rev: 1 },
     })
@@ -347,17 +370,22 @@ describe('sync of item details', () => {
 
   it('takes the server’s copy of a week’s details changed elsewhere, and says so', async () => {
     api.accounts.get(USER)!.details.exercise.sq = { [WEEK]: { doc: { notes: 'Theirs' }, rev: 2 } }
+    seedEarlier() // an earlier row, so the edit pins nothing
     api.stall('GET', '/state')
     const cache = emptyState()
-    cache.sections.exercise.details = { sq: { [WEEK]: { notes: 'Mine' } } }
-    cache.sections.exercise.detailRevs = { sq: { [WEEK]: 1 } }
+    cache.sections.exercise.details = {
+      sq: { [EARLY]: { notes: 'Earlier' }, [WEEK]: { notes: 'Mine' } },
+    }
+    cache.sections.exercise.detailRevs = { sq: { [EARLY]: 1, [WEEK]: 1 } }
     const { sync, details } = await start(cache)
     details.setNotes('exercise', 'sq', WEEK, 'Mine, edited')
     await settle()
     expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Theirs')
     expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
-    expect(cached().sections.exercise.details).toEqual({ sq: { [WEEK]: { notes: 'Theirs' } } })
-    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [WEEK]: 2 } })
+    expect(cached().sections.exercise.details).toEqual({
+      sq: { [EARLY]: { notes: 'Earlier' }, [WEEK]: { notes: 'Theirs' } },
+    })
+    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [EARLY]: 1, [WEEK]: 2 } })
     await settle()
     expect(detailsPuts()).toHaveLength(1) // adopting their copy queues nothing
   })
@@ -398,14 +426,19 @@ describe('sync of item details', () => {
     const a = api.accounts.get(USER)!
     const swim = { ...a.trackers[1]!, id: 'xswim', name: 'Swim', position: 3, rev: 1 }
     a.trackers.push(swim)
-    a.details.xswim = { le: { [WEEK]: { doc: { notes: 'Theirs' }, rev: 2 } } }
+    a.details.xswim = {
+      le: {
+        [EARLY]: { doc: { notes: 'Earlier' }, rev: 1 }, // an earlier row, so the edit pins nothing
+        [WEEK]: { doc: { notes: 'Theirs' }, rev: 2 },
+      },
+    }
     api.stall('GET', '/state')
     const cache = emptyState()
     cache.trackers.push(swim)
     cache.sections.xswim = {
       ...emptySection(),
-      details: { le: { [WEEK]: { notes: 'Mine' } } },
-      detailRevs: { le: { [WEEK]: 1 } },
+      details: { le: { [EARLY]: { notes: 'Earlier' }, [WEEK]: { notes: 'Mine' } } },
+      detailRevs: { le: { [EARLY]: 1, [WEEK]: 1 } },
     }
     const { sync, details } = await start(cache)
     const release = api.hold()
@@ -439,17 +472,20 @@ describe('sync of item details', () => {
   it('reads a server copy that is not an object as no details', async () => {
     api.stall('GET', '/state')
     const cache = emptyState()
-    cache.sections.exercise.details = { sq: { [WEEK]: { notes: 'Mine' } } }
-    cache.sections.exercise.detailRevs = { sq: { [WEEK]: 1 } }
+    cache.sections.exercise.details = {
+      sq: { [EARLY]: { notes: 'Earlier' }, [WEEK]: { notes: 'Mine' } },
+    }
+    cache.sections.exercise.detailRevs = { sq: { [EARLY]: 1, [WEEK]: 1 } }
     const { details } = await start(cache)
     api.failNext('PUT', '/details', 409, { error: 'conflict', details: 'damaged', rev: 2 })
     details.setNotes('exercise', 'sq', WEEK, 'Mine, edited')
     await settle()
     expect(details.get('exercise', 'sq', WEEK)).toEqual({})
-    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [WEEK]: 2 } })
+    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [EARLY]: 1, [WEEK]: 2 } })
   })
 
   it('lets the reply to a details write that lands after sign-out touch nothing', async () => {
+    seedEarlier()
     const { sync, details } = await start(emptyState())
     const release = api.hold()
     details.setNotes('exercise', 'sq', WEEK, 'Sent, then signed out')
@@ -485,15 +521,20 @@ describe('sync of item details', () => {
 
   it('raises no notice when the server already holds the same details', async () => {
     api.accounts.get(USER)!.details.exercise.sq = { [WEEK]: { doc: { notes: 'Same' }, rev: 5 } }
+    seedEarlier() // an earlier row, so the edit pins nothing
     api.stall('GET', '/state')
-    const { sync, details } = await start(emptyState())
+    const cache = emptyState()
+    cache.sections.exercise.details = { sq: { [EARLY]: { notes: 'Earlier' } } }
+    cache.sections.exercise.detailRevs = { sq: { [EARLY]: 1 } }
+    const { sync, details } = await start(cache)
     details.setNotes('exercise', 'sq', WEEK, 'Same')
     await settle()
     expect(sync.notice).toBeNull()
-    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [WEEK]: 5 } })
+    expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [EARLY]: 1, [WEEK]: 5 } })
   })
 
   it('keeps a details write on a 404, as an API without its route answers, and retries', async () => {
+    seedEarlier()
     const { sync, details } = await start(emptyState())
     api.failNext('PUT', '/details', 404, { detail: 'Not Found' })
     details.setNotes('exercise', 'sq', WEEK, 'Kept')
@@ -786,6 +827,7 @@ describe('moving a -v3 cache and outbox', () => {
     expect(outbox()).toMatchObject([
       { kind: 'plan' },
       { kind: 'details', item: 'kh', week: WEEK, lifted: true },
+      { kind: 'details', item: 'sq', week: LAST }, // the edit's pin: no row is earlier
       { kind: 'details', item: 'sq', week: WEEK, lifted: true },
     ])
     api.offline = false
