@@ -948,6 +948,48 @@ def normalise_count(v: object) -> int:
     return int(n)
 
 
+def plan_source(plans: Mapping[str, object], week: str) -> str | None:
+    """The week whose plan `week` shows: its own; else the latest earlier planned week (carry
+    forward); else, for weeks before the first plan, the earliest one. None when nothing is
+    planned yet. An empty plan is a plan."""
+    if week in plans:
+        return week
+    # `YYYY-MM-DD` keys sort chronologically as strings.
+    keys = sorted(plans)
+    earlier = [k for k in keys if k < week]
+    if earlier:
+        return earlier[-1]
+    return keys[0] if keys else None
+
+
+#: The tracker kinds whose items count sets (K198).
+COUNTED_KINDS: tuple[TypeId, ...] = (STRENGTH.id, MOBILITY.id)
+
+
+def counted_sets(kind: str, item: Mapping[str, object] | None) -> int:
+    """The sets a day of `item` counts against (K198): its sets when it has 2 or more on a
+    strength or mobility tracker, else 0, as the app's `countedSets`. 0 means the item never
+    keeps a count."""
+    if kind not in COUNTED_KINDS or item is None:
+        return 0
+    sets = item.get("sets", 0)
+    return sets if type(sets) is int and sets >= 2 else 0
+
+
+def keep_counted(counts: CountLog, kind: str, plans: Plans) -> CountLog:
+    """`counts` left only on items that count sets (`counted_sets`) in the plan each week shows
+    (`plan_source`), as a tick write keeps them (JOH-15). A week with no plan shows the defaults,
+    which have no sets, so it keeps none. A row or week left with nothing drops out."""
+    out: CountLog = {}
+    for week, rows in counts.items():
+        source = plan_source(plans, week)
+        items = {it["id"]: it for it in plans[source]} if source is not None else {}
+        kept = {i: row for i, row in rows.items() if counted_sets(kind, items.get(i))}
+        if kept:
+            out[week] = kept
+    return out
+
+
 def normalise_counts(v: object, log: Log) -> CountLog:
     """A file's counted sets (K198), `{week: {item: [seven counts]}}`. A count stays only on a
     day `log` marks; any other day, or a value that is no count, reads as 0. A row left with no

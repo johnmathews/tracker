@@ -55,6 +55,7 @@ from .validate import (
     Tracker,
     is_week,
 )
+from .validate import plan_source as plan_source
 
 #: An item's name in a reader's output, in characters. Names are stored uncapped.
 MAX_NAME = 100
@@ -83,20 +84,6 @@ def default_items(tracker_id: str) -> list[Item]:
             {"id": "nuts", "name": "Nuts", "target": 3},
         ]
     return []
-
-
-def plan_source(plans: Mapping[str, object], week: str) -> str | None:
-    """The week whose plan `week` shows: its own; else the latest earlier planned week (carry
-    forward); else, for weeks before the first plan, the earliest one. None when nothing is
-    planned yet. An empty plan is a plan."""
-    if week in plans:
-        return week
-    # `YYYY-MM-DD` keys sort chronologically as strings.
-    keys = sorted(plans)
-    earlier = [k for k in keys if k < week]
-    if earlier:
-        return earlier[-1]
-    return keys[0] if keys else None
 
 
 def details_source(rows: Mapping[str, Details], week: str) -> str | None:

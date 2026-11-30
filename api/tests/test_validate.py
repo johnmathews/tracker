@@ -11,6 +11,8 @@ from tracker_api.validate import (
     check_day,
     check_item_id,
     check_plan_body,
+    counted_sets,
+    keep_counted,
     merge_settings,
     merge_summary,
     merge_tracked,
@@ -314,6 +316,46 @@ def test_normalise_counts_keeps_a_count_only_on_a_marked_day() -> None:
     assert normalise_counts(raw, log) == {week: {"pu": [3, 0, 0, 0, 0, 0, 0]}}
     assert normalise_counts([1, 2], log) == {}
     assert normalise_counts({week: {"pu": "no list"}}, log) == {}
+
+
+@pytest.mark.parametrize(
+    ("kind", "item", "sets"),
+    [
+        ("strength", {"id": "pu", "sets": 3}, 3),
+        ("mobility", {"id": "hh", "sets": 2}, 2),
+        ("strength", {"id": "pu", "sets": 1}, 0),
+        ("strength", {"id": "pu"}, 0),
+        ("strength", {"id": "pu", "sets": True}, 0),
+        ("strength", None, 0),
+        ("food", {"id": "veg", "sets": 3}, 0),
+        ("cardio", {"id": "run", "sets": 3}, 0),
+    ],
+)
+def test_counted_sets(kind: str, item: Any, sets: int) -> None:
+    """K198: only a strength or mobility item with 2 or more sets counts them."""
+    assert counted_sets(kind, item) == sets
+
+
+def test_keep_counted_reads_each_weeks_plan_source() -> None:
+    """JOH-15: a count stays on an item that counts sets in the plan its week shows: its own,
+    else the latest earlier one, else the earliest. Rows and weeks left empty drop out."""
+    row = [2, 0, 0, 0, 0, 0, 0]
+    plans: Any = {
+        "2026-10-12": [{"id": "pu", "sets": 3}, {"id": "sq", "sets": 1}],
+        "2026-10-26": [{"id": "sq", "sets": 3}],
+    }
+    counts: Any = {
+        "2026-10-05": {"pu": row},  # before every plan: the earliest one
+        "2026-10-19": {"pu": row, "sq": row},  # carries 12 October forward
+        "2026-10-26": {"pu": row, "sq": row},  # its own plan
+    }
+    assert keep_counted(counts, "strength", plans) == {
+        "2026-10-05": {"pu": row},
+        "2026-10-19": {"pu": row},
+        "2026-10-26": {"sq": row},
+    }
+    assert keep_counted(counts, "food", plans) == {}
+    assert keep_counted(counts, "strength", {}) == {}
 
 
 def test_a_files_counts_parse_beside_its_log() -> None:

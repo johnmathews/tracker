@@ -75,6 +75,7 @@ from .insights import (
 from .types import CARDIO, FOOD, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     BLANK,
+    COUNTED_KINDS,
     MAX_CARDIO_DURATION,
     MAX_COUNT,
     MAX_DAILY_PICK,
@@ -142,7 +143,6 @@ WHOLE: dict[str, tuple[int, int]] = {
 #: A food is eaten or not: the app marks one only `great`, in each drawing (src/lib/tracker.ts).
 FOOD_MARKS: tuple[Mark, ...] = ("great", "great-solid", "great-hatch")
 #: The kinds whose items count sets a day (K198), on an item with 2 or more sets.
-COUNTED_KINDS: tuple[TypeId, ...] = (STRENGTH.id, MOBILITY.id)
 #: How many times a plan edit runs before a run of conflicts makes it give up.
 MAX_TRIES = 3
 _BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"

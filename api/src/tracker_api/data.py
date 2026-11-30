@@ -84,11 +84,13 @@ from .validate import (
     TrackerInfo,
     Turn,
     WeekDetails,
+    counted_sets,
     days_to_masks,
     details_fit,
     encode_details,
     is_date,
     is_week_title,
+    keep_counted,
     masks_to_days,
     merge_conversations,
     merge_counts,
@@ -991,6 +993,27 @@ class Tick(NamedTuple):
     counts: Counts
 
 
+def _week_item(
+    conn: sqlite3.Connection, user_id: int, section: str, week: str, item_id: str
+) -> Item | None:
+    """The item as the plan `week` shows has it (`plan_source`'s rule, read in SQL), or None
+    when that plan lacks it or nothing is planned (the defaults have no sets)."""
+    row = (
+        conn.execute(
+            "SELECT items_json FROM plans WHERE user_id = ? AND section = ? AND week <= ?"
+            " ORDER BY week DESC LIMIT 1",
+            (user_id, section, week),
+        ).fetchone()
+        or conn.execute(
+            "SELECT items_json FROM plans WHERE user_id = ? AND section = ? ORDER BY week LIMIT 1",
+            (user_id, section),
+        ).fetchone()
+    )
+    if row is None:
+        return None
+    return next((it for it in stored_items(row["items_json"]) if it["id"] == item_id), None)
+
+
 def set_tick(
     conn: sqlite3.Connection,
     user_id: int,
@@ -1009,7 +1032,9 @@ def set_tick(
     and seven counts.
 
     `sets` is the day's counted sets (K198), 1 to 20 beside a mark, or 0 for none. It replaces
-    the day's count, so a tick without one clears it, and clearing the mark clears it too.
+    the day's count, so a tick without one clears it, and clearing the mark clears it too. It is
+    kept only on an item that counts sets in the plan the week shows (`counted_sets`): on any
+    other item the mark is saved and the count dropped (JOH-15).
 
     Only a tick that adds a row can exceed the quota, so only that case pays for the check.
     NoTracker when the user has no tracker `section`.
@@ -1024,11 +1049,13 @@ def set_tick(
     days, partial, missed, solid, hatch = days_to_masks(
         [mark if i == day else None for i in range(7)]
     )
-    count = sets if mark is not None else 0
-    counts = pack_counts([count if i == day else 0 for i in range(7)])
     key = (user_id, section, week, item_id)
     with transaction(conn):
-        tracker_kind(conn, user_id, section)
+        kind = tracker_kind(conn, user_id, section)
+        count = sets if mark is not None else 0
+        if count and not counted_sets(kind, _week_item(conn, user_id, section, week, item_id)):
+            count = 0
+        counts = pack_counts([count if i == day else 0 for i in range(7)])
         on = _locked_day_check(conn, user_id, section, week, day, when)
         exists = conn.execute(
             "SELECT 1 FROM ticks WHERE user_id = ? AND section = ? AND week = ? AND item_id = ?",
@@ -3853,8 +3880,14 @@ def import_data(
                 "details": load_details(conn, user_id, section),
                 "counts": load_counts(conn, user_id, section),
             }
-            # A day's count goes with the mark it keeps (K198).
-            counts = merge_counts(existing, incoming)
+            # A day's count goes with the mark it keeps (K198), and stays only on an item that
+            # counts sets in the plan its week shows once merged: the account's plan for a week
+            # it has, else the file's (JOH-15).
+            counts = keep_counted(
+                merge_counts(existing, incoming),
+                kinds[section],
+                {**incoming["plans"], **existing["plans"]},
+            )
             summary = merge_summary(existing, incoming)
             weeks += summary["weeks"]
             ticks += summary["ticks"]
