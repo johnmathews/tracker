@@ -1,5 +1,5 @@
 import { useTrackersStore } from '@/stores/trackers'
-import type { Log } from '@/lib/storage'
+import type { Counts, Log } from '@/lib/storage'
 import type { Plans } from '@/lib/plans'
 import type { Tracked } from '@/lib/tracker'
 import { defaultItems } from '@/lib/trackerTypes'
@@ -10,6 +10,8 @@ export type ItemSource = {
   /** The visible week's items: its own plan, the one it carries forward, or the defaults. */
   items: Tracked[]
   log: Log
+  /** The sets counted on its days (K198), by week and item. */
+  counts: Counts
   /** The items a week shows while nothing is planned. */
   fallback: Tracked[]
   /** The Edit dialog's goal action, for the visible week. */
@@ -23,6 +25,7 @@ export function useItemSource(): (section: string) => ItemSource {
     plans: trackers.plansOf(section),
     items: trackers.itemsOf(section),
     log: trackers.logOf(section),
+    counts: trackers.countsOf(section),
     fallback: defaultItems(section),
     changeTarget: (id, delta) => trackers.changeTarget(section, id, delta),
   })

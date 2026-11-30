@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=820 subtitle="An item's last eight weeks, newest first: the marks and the count against the goal, a met week's count in pen" -->
+<!-- @dsCard group="Planner" height=1080 subtitle="An item's last eight weeks, newest first: the marks and the count against the goal, a met week's count in pen" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -40,6 +40,10 @@
   .mk[data-mark="great"] { color: var(--pen); }
   .mk[data-mark="partial"] { color: var(--pen-partial); }
   .mk[data-mark="missed"] { color: var(--pen-missed); }
+  /* A counted day (K198): the solid fill in its pen with the count on it in the serif at 700,
+     three quarters of the drawing's height at this size (K199). ink in light, on-ink in dark. */
+  .mk .n { font-family: var(--font-serif); font-weight: 700; font-size: 27px; fill: var(--ink); font-variant-numeric: lining-nums; }
+  [data-theme="dark"] .mk .n { fill: var(--on-ink); }
 
   /* Folded: the page's phone sizes. */
   @media (max-width: 639px) {
@@ -67,6 +71,13 @@
   <div id="food"></div>
 </section>
 
+<div class="gap"></div>
+<p class="variant label">Push-ups, an exercise of 3 sets: each counted day shows its count</p>
+<section class="col" aria-labelledby="h-sets">
+  <h2 id="h-sets">Recent weeks</h2>
+  <div id="sets"></div>
+</section>
+
 <script>
 (() => {
   // The app's drawings (day-mark/index.ts): the box, the solid drawing, and the tick set's symbols.
@@ -77,15 +88,25 @@
     partial: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
     missed: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
   }
-  const mark = (kind) => `<span class="mk"${kind ? ` data-mark="${kind}"` : ''}><svg viewBox="0 0 36 36" fill="none" stroke-linecap="round" stroke-linejoin="round">${kind ? `<path class="ink" d="${STAMP}" fill-rule="evenodd"/><path class="sym" d="${TICKS[kind]}" stroke-width="3.25"/>` : ''}<path class="bx" d="${BOX}" stroke-width="1.75"/></svg></span>`
+  // A day: null, a mark, or [mark, count] for a counted day (K198), drawn with its number.
+  const mark = (day) => {
+    const [kind, n] = Array.isArray(day) ? day : [day, 0]
+    const inner = !kind ? '' : n
+      ? `<path class="ink" d="${STAMP}" fill-rule="evenodd"/>`
+      : `<path class="ink" d="${STAMP}" fill-rule="evenodd"/><path class="sym" d="${TICKS[kind]}" stroke-width="3.25"/>`
+    const num = n ? `<text class="n" x="18" y="18" text-anchor="middle" dominant-baseline="central">${n}</text>` : ''
+    return `<span class="mk"${kind ? ` data-mark="${kind}"` : ''}><svg viewBox="0 0 36 36" fill="none" stroke-linecap="round" stroke-linejoin="round">${inner}<path class="bx" d="${BOX}" stroke-width="1.75"/>${num}</svg></span>`
+  }
 
   const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const KIND = { great: '', partial: ' (partly done)', missed: " (too difficult)" }
+  // What a day says aloud: its kind, or a counted day's count against the sets.
+  const spoken = (day, sets) => (Array.isArray(day) ? ` (${day[1]} of ${sets} sets)` : KIND[day])
   const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
-  // weeks: [short date, full date, goal (null: not planned), seven marks], newest first; the first is this week.
-  function draw(el, labelId, weeks) {
+  // weeks: [short date, full date, goal (null: not planned), seven days], newest first; the first is this week.
+  function draw(el, labelId, weeks, sets = 0) {
     const done = (w) => w[3].filter(Boolean).length
     const isMet = (w) => w[2] > 0 && done(w) >= w[2]
     const met = weeks.filter(isMet).length
@@ -96,7 +117,7 @@
       const n = done(w)
       const ok = isMet(w)
       const count = w[2] === null ? 'Not planned' : w[2] === 0 ? `${n} ${n === 1 ? 'day' : 'days'}` : `${n} of ${w[2]}`
-      const marked = w[3].map((k, d) => (k ? DAYS[d] + KIND[k] : null)).filter(Boolean)
+      const marked = w[3].map((k, d) => (k ? DAYS[d] + spoken(k, sets) : null)).filter(Boolean)
       const said = marked.length ? `Marked ${list(marked)}.` : 'Nothing marked.'
       const when = i === 0
         ? `<span class="wk-when">This week<span class="vh">.</span></span>`
@@ -122,6 +143,12 @@
     ['19 Oct', '19 October', 2, [g, _, g, _, g, _, _]],
     ['12 Oct', '12 October', 0, [_, g, _, _, _, _, _]],
   ])
+  // Partly done below the sets, done at them; 12 October was marked before counting.
+  draw(document.getElementById('sets'), 'h-sets', [
+    ['26 Oct', '26 October', 3, [[p, 2], _, [g, 3], _, _, _, _]],
+    ['19 Oct', '19 October', 3, [[g, 3], _, [g, 3], _, [p, 1], _, [g, 3]]],
+    ['12 Oct', '12 October', 3, [g, _, g, _, g, _, _]],
+  ], 3)
 })()
 </script>
 </body>

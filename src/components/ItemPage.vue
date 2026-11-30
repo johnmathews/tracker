@@ -332,6 +332,7 @@ const weeks = computed(() =>
   itemHistory({
     plans: src.value.plans,
     log: src.value.log,
+    counts: src.value.counts,
     id: props.itemId,
     week: planner.weekKey,
     currentWeek: planner.currentWeekKey,

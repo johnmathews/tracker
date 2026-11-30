@@ -31,19 +31,34 @@ const WEEKS: RecentWeek[] = [
   week(2026, 8, 14, 0, [G, _, G, _, _, _, _]),
   week(2026, 8, 7, 3, [_, P, _, _, G, _, _]),
 ]
-const SETS: { set: MarkSet; state: string }[] = [
-  { set: 'stamped-ticks', state: 'Eight weeks, in the Stamped ticks set' },
-  { set: 'squiggles', state: 'The same weeks in the squiggles' },
+// An exercise of 3 sets (K198): each counted day is the solid fill with its number, amber below
+// the sets and green at them. Last week's Thursday was marked before counting, without a number.
+const COUNTED: RecentWeek[] = [
+  {
+    ...week(2026, 9, 26, 3, ['partial-solid', _, 'great-solid', _, _, _, _]),
+    counts: [2, 0, 3, 0, 0, 0, 0],
+    sets: 3,
+  },
+  {
+    ...week(2026, 9, 19, 3, ['great-solid', _, 'great-solid', G, _, _, _]),
+    counts: [3, 0, 3, 0, 0, 0, 0],
+    sets: 3,
+  },
+]
+const SETS: { set: MarkSet; state: string; weeks: RecentWeek[] }[] = [
+  { set: 'stamped-ticks', state: 'Eight weeks, in the Stamped ticks set', weeks: WEEKS },
+  { set: 'squiggles', state: 'The same weeks in the squiggles', weeks: WEEKS },
+  { set: 'squiggles', state: 'Counted sets, an exercise of 3 sets', weeks: COUNTED },
 ]
 </script>
 
-<!-- The card's weeks drawn by the app's own RecentWeeks, in two of the mark sets. -->
+<!-- The card's weeks drawn by the app's own RecentWeeks, in two of the mark sets, then counted sets. -->
 <template>
   <ExampleGroup>
-    <StateExample v-for="{ set, state } in SETS" :key="set" :state="state" class="w-full">
-      <div :id="`sg-recent-weeks-${set}`" class="flex w-full max-w-142 flex-col gap-3">
-        <h3 :id="`sg-recent-weeks-${set}-title`" class="title-2">Recent weeks</h3>
-        <RecentWeeks :weeks="WEEKS" :mark-set="set" :labelledby="`sg-recent-weeks-${set}-title`" />
+    <StateExample v-for="({ set, state, weeks }, i) in SETS" :key="i" :state="state" class="w-full">
+      <div :id="`sg-recent-weeks-${i}`" class="flex w-full max-w-142 flex-col gap-3">
+        <h3 :id="`sg-recent-weeks-${i}-title`" class="title-2">Recent weeks</h3>
+        <RecentWeeks :weeks="weeks" :mark-set="set" :labelledby="`sg-recent-weeks-${i}-title`" />
       </div>
     </StateExample>
   </ExampleGroup>

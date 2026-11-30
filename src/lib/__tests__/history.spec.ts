@@ -124,6 +124,37 @@ describe('itemHistory', () => {
     expect(weeks[5]!.marks).toEqual([_, _, _, _, _, _, _])
   })
 
+  it('carries a week’s counted sets and the sets they read against, from its plan (K198)', () => {
+    const plans: Plans<Tracked> = {
+      '2026-10-12': [{ ...PU, sets: 2 } as Tracked],
+      '2026-10-19': [{ ...PU, sets: 3 } as Tracked],
+    }
+    const log: Log = {
+      '2026-10-26': { pu: ['great-solid', _, _, _, _, _, _] },
+      '2026-10-19': { pu: ['partial-solid', _, 'great', _, _, _, _] },
+      '2026-10-12': { pu: [G, _, _, _, _, _, _] },
+    }
+    const weeks = itemHistory({
+      plans,
+      log,
+      // A count on an empty day (Tuesday) is not drawn.
+      counts: {
+        '2026-10-26': { pu: [3, 0, 0, 0, 0, 0, 0] },
+        '2026-10-19': { pu: [2, 1, 0, 0, 0, 0, 0], ks: [1, 0, 0, 0, 0, 0, 0] },
+      },
+      id: 'pu',
+      week: '2026-10-26',
+      currentWeek: '2026-10-26',
+      fallback: [],
+    })
+    // 26 October carries 19 October's plan forward, so its count reads against 3 sets.
+    expect(weeks[0]).toMatchObject({ counts: [3, 0, 0, 0, 0, 0, 0], sets: 3 })
+    expect(weeks[1]).toMatchObject({ counts: [2, 0, 0, 0, 0, 0, 0], sets: 3 })
+    // A week with no count carries neither.
+    expect(weeks[2]).not.toHaveProperty('counts')
+    expect(weeks[2]).not.toHaveProperty('sets')
+  })
+
   it('shows a week with no log as seven empty boxes', () => {
     const weeks = itemHistory({
       plans: PLANS,

@@ -83,6 +83,37 @@ describe('RecentWeeks', () => {
     expect(said(4)).toBe('Week of 28 September. Nothing marked.')
   })
 
+  it('draws a counted day with its number, and says the count aloud (K198)', () => {
+    const counted: RecentWeek = {
+      ...week(19, 3, ['partial-solid', _, 'great-solid', 'great', _, _, _]),
+      counts: [2, 0, 3, 0, 0, 0, 0],
+      sets: 3,
+    }
+    mountWeeks([counted], 'squiggles')
+    const marks = lines()[0]!.get('[data-testid="recent-week-marks"]')
+    const numbers = marks.findAll('[data-slot="day-mark-count"]')
+    expect(numbers.map((t) => t.text())).toEqual(['2', '3'])
+    // Three quarters of the drawing's height, so it reads at 24px (K199).
+    expect(numbers.map((t) => t.attributes('font-size'))).toEqual(['27', '27'])
+    // A counted day is the solid fill in any set; the uncounted mark keeps the set's drawing.
+    expect(
+      marks.findAll('[data-slot="day-mark-stroke"]').map((s) => s.attributes('data-drawing')),
+    ).toEqual(['solid', 'solid', 'zigzag'])
+    expect(lines()[0]!.findAll('.sr-only').at(-2)!.text().trim()).toBe(
+      'Marked Monday (2 of 3 sets), Wednesday (3 of 3 sets) and Thursday.',
+    )
+  })
+
+  it('reads a count against a week without sets as a number of sets', () => {
+    const counted: RecentWeek = {
+      ...week(19, 3, ['great-solid', _, _, _, _, _, _]),
+      counts: [1, 0, 0, 0, 0, 0, 0],
+      sets: 0,
+    }
+    mountWeeks([counted])
+    expect(lines()[0]!.text()).toContain('Marked Monday (1 set).')
+  })
+
   it('counts the days against the goal, a met week in pen and underlined', () => {
     mountWeeks()
     const counts = wrapper!.findAll('[data-testid="recent-week-count"]')

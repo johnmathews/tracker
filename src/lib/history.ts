@@ -1,7 +1,7 @@
 import { addDays, dateKey } from '@/lib/dates'
 import { planSource, type Plans } from '@/lib/plans'
-import type { Log, Mark } from '@/lib/storage'
-import { goalMet, markOf, type Tracked } from '@/lib/tracker'
+import type { Counts, Log, Mark } from '@/lib/storage'
+import { countOf, goalMet, markOf, type Tracked } from '@/lib/tracker'
 import { numberWord } from '@/lib/words'
 
 /**
@@ -23,6 +23,10 @@ export type RecentWeek = {
   marks: (Mark | null)[]
   /** That week's goal, from the plan it shows; null when that plan didn't hold the item. */
   goal: number | null
+  /** The sets counted on each day, Monday first (K198); absent when no day has a count. */
+  counts?: number[]
+  /** The item's sets in that week's plan, which a count reads against; absent with `counts`. */
+  sets?: number
 }
 
 /** A week key as its local Monday at midnight. */
@@ -62,6 +66,8 @@ export function latestPlanWith<T extends Tracked>(
  * The item's weeks, newest first: up to RECENT_WEEKS ending with `week`, and none before the first
  * plan that holds it (a newer item shows only the weeks since it appeared). Each week's goal comes
  * from the plan it shows (`planSource`), or `fallback` (the default items) when nothing is planned.
+ * A week with a counted day (K198) carries its counts and the sets they read against, from the
+ * same plan, so the page draws the number as the week does.
  */
 export function itemHistory<T extends Tracked>({
   plans,
@@ -70,9 +76,12 @@ export function itemHistory<T extends Tracked>({
   week,
   currentWeek,
   fallback,
+  counts = {},
 }: {
   plans: Plans<T>
   log: Log
+  /** The tracker's counted sets (K198), by week and item. */
+  counts?: Counts
   id: string
   week: string
   currentWeek: string
@@ -90,12 +99,17 @@ export function itemHistory<T extends Tracked>({
     const source = planSource(plans, key)
     const item = (source ? plans[source]! : fallback).find((it) => it.id === id)
     const days = log[key] ?? {}
+    const marks = Array.from({ length: 7 }, (_, d) => (item ? markOf(days, id, d) : null))
+    const counted = marks.map((m, d) => (m === null ? 0 : countOf(counts[key], id, d)))
     weeks.push({
       week: key,
       monday,
       current: key === currentWeek,
-      marks: Array.from({ length: 7 }, (_, d) => (item ? markOf(days, id, d) : null)),
+      marks,
       goal: item ? item.target : null,
+      ...(counted.some((n) => n > 0)
+        ? { counts: counted, sets: (item as { sets?: number } | undefined)?.sets ?? 0 }
+        : {}),
     })
   }
   return weeks

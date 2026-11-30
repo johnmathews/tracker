@@ -1,0 +1,190 @@
+<title>A counted day in Recent weeks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* The candidates: the number's size, in 36ths of the drawing (the week draws 18), and whether
+     it shows at all. The number's colour stays the week's: ink in light, on-ink in dark. */
+  #a, #a [data-theme] { --candidate-count-size: 18px; --candidate-count-show: inline; }
+  #b, #b [data-theme] { --candidate-count-size: 27px; --candidate-count-show: inline; }
+  #c, #c [data-theme] { --candidate-count-size: 18px; --candidate-count-show: none; }
+
+  /* ---- The stage: the RecentWeeks card (components/RecentWeeks/preview.html) as it stands. ---- */
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .col { max-width: 470px; display: flex; flex-direction: column; gap: 18px; font-variant-numeric: tabular-nums; }
+  .col h3 { margin: 0; font: 600 27px/34px var(--font-sans); }
+  .lede { margin: 0; color: var(--ink-secondary); font-size: 19px; line-height: 28px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  .weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 14px; }
+  .wk { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 19px; line-height: 28px; }
+  .wk:last-child { border-bottom: 1px solid var(--line); }
+  .wk-when { white-space: nowrap; }
+  .wk[aria-current] .wk-when { font-weight: 600; }
+  .wk-marks { display: flex; gap: 6px; }
+  .wk-count { color: var(--ink-secondary); white-space: nowrap; }
+  .wk-count[data-met] { color: var(--pen); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+  .mk { width: 24px; height: 24px; display: grid; place-items: center; flex: none; }
+  .mk svg { width: 100%; height: 100%; overflow: visible; }
+  .mk .bx { stroke: var(--control-border); }
+  .mk .ink { fill: currentColor; }
+  .mk .sym { stroke: var(--canvas); }
+  .mk[data-mark="great"] { color: var(--pen); }
+  .mk[data-mark="partial"] { color: var(--pen-partial); }
+  /* A counted day (K198): the solid fill in its pen, the number on it in the serif at 700. */
+  .mk .n { display: var(--candidate-count-show); font-family: var(--font-serif); font-weight: 700; font-size: var(--candidate-count-size); fill: var(--ink); font-variant-numeric: lining-nums; }
+  [data-theme="dark"] .mk .n { fill: var(--on-ink); }
+  @media (max-width: 639px) {
+    .col h3 { font-size: 22px; line-height: 28px; }
+    .lede, .wk { font-size: 18px; line-height: 26px; }
+    .weeks { column-gap: 10px; }
+    .wk-marks { gap: 3px; }
+    .mk { width: min(24px, 5.4vw); height: min(24px, 5.4vw); }
+  }
+</style>
+
+<!--
+  A mockup (design-system skill, references/mockups.md). The question: how big a counted day's
+  number (K198) is in Recent weeks on the item page, where a mark is 24px, not the week's 60px.
+  What stays: the fill (amber below the sets, green at them), the number's colour (another session
+  is mocking that up for the week), the list's layout and every other mark.
+-->
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-11-30 · Tracker · JOH-14</p>
+    <h1 class="title-1">A counted day in Recent weeks</h1>
+    <p class="body">Push-ups, 3 sets of 10, with a goal of three days a week. How big is a counted day’s number in Recent weeks, where a box is 24px? The fill, the number’s colour and the rest of the list stay as they are. The number’s colour on the fill is being mocked up for the week in another session. Whatever John picks there applies here too.</p>
+    <p class="caption mockup-meta">The number is ink in the light theme and on-ink in the dark one, so read each row’s figure for its own theme.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink)" data-bg="var(--pen)">ink on green (light)</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--pen)">on-ink on green (dark)</li>
+      <li data-fg="var(--ink)" data-bg="var(--pen-partial)">ink on amber (light)</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--pen-partial)">on-ink on amber (dark)</li>
+    </ul>
+  </header>
+  <section class="option" id="a" aria-labelledby="a-h">
+    <div class="option-head">
+      <h2 class="title-2" id="a-h">A. The week’s share of the box</h2>
+      <span class="label option-tag">Option A</span>
+    </div>
+    <p class="body">The number is half the drawing’s height, as in the week: 12px type in a 24px box, digits about 8px tall.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><section class="col" aria-label="Recent weeks, light"><h3>Recent weeks</h3><div class="stage"></div></section></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><section class="col" aria-label="Recent weeks, dark"><h3>Recent weeks</h3><div class="stage"></div></section></div>
+    </div>
+  </section>
+  <section class="option" id="b" data-recommended aria-labelledby="b-h">
+    <div class="option-head">
+      <h2 class="title-2" id="b-h">B. A bigger number</h2>
+      <span class="label option-tag">Option B</span>
+    </div>
+    <p class="body">The number is three quarters of the drawing’s height: 18px type in a 24px box, digits about 13px tall. It fills the box, so it reads at a glance.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><section class="col" aria-label="Recent weeks, light"><h3>Recent weeks</h3><div class="stage"></div></section></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><section class="col" aria-label="Recent weeks, dark"><h3>Recent weeks</h3><div class="stage"></div></section></div>
+    </div>
+  </section>
+  <section class="option" id="c" aria-labelledby="c-h">
+    <div class="option-head">
+      <h2 class="title-2" id="c-h">C. No number in Recent weeks</h2>
+      <span class="label option-tag">Option C</span>
+    </div>
+    <p class="body">A counted day is the fill alone, amber or green, as Recent weeks draws it today. The count stays in the week, and a screen reader still hears “2 of 3 sets”.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><section class="col" aria-label="Recent weeks, light"><h3>Recent weeks</h3><div class="stage"></div></section></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><section class="col" aria-label="Recent weeks, dark"><h3>Recent weeks</h3><div class="stage"></div></section></div>
+    </div>
+  </section>
+</main>
+<script>
+  // Draws the stage into every pane: four weeks of Push-ups, newest first.
+  (() => {
+    const BOX = 'M6.5 4.8C12.5 4.3 23.5 4.6 30.2 4.9C31.4 5 31.6 6.1 31.5 7.2C31.2 13.5 31.4 22.5 31.2 29.4C31.2 30.6 30.3 31.3 29.1 31.3C22.5 31.6 13 31.2 6.6 31.4C5.4 31.4 4.7 30.6 4.7 29.4C4.6 22.8 4.9 13 4.6 6.8C4.6 5.6 5.4 4.9 6.5 4.8Z'
+    const STAMP = 'M5.8 33.2C5.2 33 4.9 32.7 4.9 32.4C4.9 31.9 4.6 31.8 3.3 31.7C2 31.6 1.9 31.6 1.6 31.1C1.4 30.8 1.3 30.2 1.3 29.7C1.2 29.4 1.6 29.1 2.2 29C2.5 29 2.7 29 2.8 28.9C2.9 28.8 3.1 28.7 3.2 28.7C3.6 28.7 3.7 28.5 3.5 27.6C3.4 26.8 3.5 23.7 3.6 23.3C3.6 23.3 3.7 23 3.7 22.7C3.8 22.2 3.8 22 3.9 21.3C4 20.8 4.1 20.7 4.3 20.6C4.4 20.5 4.5 20.4 4.5 20.1C4.5 19.8 4.5 19.7 4.8 19.6C5.2 19.4 5.2 17.9 4.8 17.3C4.7 17.1 4.6 16.2 4.6 16C4.7 15.9 4.7 15.8 4.6 15.7C4.6 15.5 4.6 15.2 4.6 14C4.6 12.5 4.5 12.3 4.3 12.3C4 12.3 3.4 9.5 3.5 8.4C3.5 8.2 3.5 7.9 3.4 7.2C3.3 6.3 3.3 6 3.5 5.6C3.7 5 4.1 4.8 4.5 5C4.8 5.3 6 5.3 6.2 5C6.4 4.9 6.4 4.9 6.7 4.8C6.9 4.8 7 4.8 7.2 4.7C7.4 4.6 7.4 4.6 7.9 4.6C8.2 4.6 9 4.7 9.7 4.7C10.3 4.7 11 4.7 11.2 4.7C11.4 4.7 11.9 4.8 12.3 4.8C12.7 4.8 13.3 4.8 13.6 4.8C14 4.9 14.4 4.9 14.9 4.9C15.6 4.8 16.1 4.9 16.3 5.1C16.4 5.1 16.6 5.2 16.7 5.2C16.9 5.2 17 5.3 17.1 5.3C17.4 5.5 18.1 5.5 18.3 5.3C18.6 5.1 18.8 5.1 19.1 5.3C19.4 5.5 21.7 5.5 23.8 5.2C25.2 5.1 25.5 5.1 26.9 5.1C27.8 5.1 28.9 5.1 29.5 5.1C30.5 5.1 30.5 5.1 30.8 5.2C30.9 5.3 31.1 5.4 31.2 5.4C31.2 5.3 31.4 5.4 31.5 5.5C31.6 5.6 31.7 5.8 31.8 5.8C32.1 6 32.2 6.9 32.1 7.6C31.9 8.1 31.9 8.3 32 8.6C32.1 8.6 32.2 8.9 32.3 9.1C32.7 9.9 33.2 12.2 33.1 13.3C33.1 13.8 33 14.8 33 15.4C32.9 16.1 32.9 16.7 32.9 16.9C32.8 17 32.8 17.6 32.7 18.1C32.6 18.7 32.6 19.2 32.5 19.3C32.5 19.4 32.4 20.2 32.3 21C32.2 21.9 32.1 22.6 32.1 22.7C32.1 22.8 32 23.3 32 23.8C32 24.2 31.9 24.7 31.9 24.8C31.8 25 31.7 25.5 31.7 26.1C31.6 26.5 31.6 26.8 31.5 27C31.2 27.7 31.2 27.7 31 27.8C30.6 27.9 30.5 28.6 30.7 29.1C31.1 29.8 31 31.1 30.5 31.1C30.4 31.1 30.3 31.3 30.2 31.5C30.2 31.6 30 32.1 29.9 32.2C29.4 32.5 27.6 32.4 26.2 32.1C25.9 32 25.6 32 25.4 31.9C24.5 31.8 24.3 31.8 23.8 31.8C23.4 31.7 23 31.7 22.9 31.7C22.7 31.6 22.3 31.6 22 31.6C21.6 31.6 21.2 31.5 21.1 31.5C20.9 31.4 20.8 31.4 20.3 31.5C19.9 31.5 19.7 31.5 19.4 31.5C18.9 31.3 18.7 31.3 18.1 31.4C17.3 31.5 17.2 31.5 16.8 31.3C16.5 31.2 16.5 31.2 15.6 31.2C14.4 31.3 14.4 31.3 14.2 31.1C14 31 12.6 30.9 11.6 31.1C11.3 31.1 10.7 31.1 10.3 31.2C9.3 31.2 8.9 31.2 8.6 31.4C8.5 31.4 8.3 31.5 8.2 31.5C8 31.5 8 31.5 7.7 31.8C7.7 31.9 7.6 31.9 7.6 32C7.6 32 7.5 32.1 7.5 32.2C7.4 32.6 7.1 33 6.7 33.2C6.3 33.4 6.3 33.4 5.8 33.2Z'
+    const TICKS = {
+    great: 'M8.6 18.2C10.6 19.9 12.6 22.4 14.6 25.9C15 26.6 15.6 26.6 16 25.9C19.4 19.2 24.6 11.6 31.6 5.2',
+    partial: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
+    missed: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
+  }
+    // A day: null for empty, or [kind, count]; a count of 0 is a plain mark from before counting.
+    const mark = (d) => {
+      if (!d) return `<span class="mk"><svg viewBox="0 0 36 36" fill="none"><path class="bx" d="${BOX}" stroke-width="1.75"/></svg></span>`
+      const [kind, n] = d
+      const num = n ? `<text class="n" x="18" y="18" text-anchor="middle" dominant-baseline="central">${n}</text>` : ''
+      const sym = n ? '' : `<path class="sym" d="${TICKS[kind]}" stroke-width="3.25"/>`
+      return `<span class="mk" data-mark="${kind}"><svg viewBox="0 0 36 36" fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="ink" d="${STAMP}" fill-rule="evenodd"/>${sym}<path class="bx" d="${BOX}" stroke-width="1.75"/>${num}</svg></span>`
+    }
+    const G = (n) => ['great', n], P = (n) => ['partial', n], _ = null
+    const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    const weeks = [
+      ['This week', 'This week', 3, [P(2), _, G(3), _, _, _, _]],
+      ['23 Nov', '23 November', 3, [G(3), _, G(3), _, P(1), _, G(3)]],
+      ['16 Nov', '16 November', 3, [G(3), _, P(2), _, _, _, _]],
+      ['9 Nov', '9 November', 3, [G(0), _, G(0), _, G(0), _, _]],
+    ]
+    const rows = weeks.map((w, i) => {
+      const n = w[3].filter(Boolean).length
+      const met = n >= w[2]
+      const said = w[3].map((d, k) => (d ? DAYS[k] + (d[1] ? ` (${d[1]} of 3 sets)` : '') : null)).filter(Boolean)
+      const when = i === 0
+        ? `<span class="wk-when">This week<span class="vh">.</span></span>`
+        : `<span class="wk-when"><span aria-hidden="true">${w[0]}</span><span class="vh">Week of ${w[1]}.</span></span>`
+      return `<li class="wk"${i === 0 ? ' aria-current="date"' : ''}>${when}<span class="wk-marks" aria-hidden="true">${w[3].map(mark).join('')}</span><span class="vh"> Marked ${said.join(', ')}. </span><span class="wk-count"${met ? ' data-met' : ''}>${n} of ${w[2]}</span></li>`
+    }).join('')
+    for (const el of document.querySelectorAll('.stage'))
+      el.innerHTML = `<p class="lede">You met the goal in <strong>three of the last four weeks</strong>.</p><ol class="weeks">${rows}</ol>`
+  })()
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

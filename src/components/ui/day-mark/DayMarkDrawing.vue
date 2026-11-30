@@ -14,8 +14,13 @@ const props = withDefaults(
     set?: MarkSet
     /** The sets counted on the day (K198); 0 for none. */
     count?: number
+    /**
+     * Drawn small, as Recent weeks draws it (24px): the count is three quarters of the drawing's
+     * height, not half, so it still reads (K199).
+     */
+    small?: boolean
   }>(),
-  { set: 'squiggles', count: 0 },
+  { set: 'squiggles', count: 0, small: false },
 )
 
 /** A counted day is the solid fill in its pen whatever the set, with the count on it (K198). */
@@ -34,7 +39,8 @@ const look = computed(() =>
   symbol in paper. The ink runs a little past the box, and the box is drawn over it, as a pen line
   shows through marker. A counted day (K198) is the solid fill in its pen in any set, with the
   count on it in the serif at 700, half the drawing's height, near-black: ink in the light theme,
-  on-ink in the dark one, and ink on paper. Being part of the drawing, it scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
+  on-ink in the dark one, and ink on paper. Being part of the drawing, it scales with it. Drawn
+  small (Recent weeks), the count is three quarters of the drawing's height (K199). Not pressable: DayMark puts it in its button, and the Marks setting shows
   each set with it. An empty box darkens on hover of the enclosing `group`.
 -->
 <template>
@@ -111,7 +117,7 @@ const look = computed(() =>
       dominant-baseline="central"
       fill="currentColor"
       stroke="none"
-      font-size="18"
+      :font-size="small ? 27 : 18"
       class="font-serif font-bold text-ink [font-variant-numeric:lining-nums] dark:text-on-ink"
     >
       {{ count }}

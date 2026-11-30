@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { addDays, dayMonth } from '@/lib/dates'
 import { metPhrase, weekCount, weekMet, type RecentWeek } from '@/lib/history'
 import { markKind, type MarkSet } from '@/lib/storage'
-import { DayMarkDrawing, MARK_WORDS } from '@/components/ui/day-mark'
+import { DayMarkDrawing, MARK_WORDS, countWords } from '@/components/ui/day-mark'
 
 const props = defineProps<{
   /** Up to eight weeks, newest first (`itemHistory`). */
@@ -26,12 +26,16 @@ function shortDate(d: Date): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
-/** What the drawings show, for a screen reader: "Marked Monday, Wednesday (partly done)…". */
+/**
+ * What the drawings show, for a screen reader: "Marked Monday, Wednesday (partly done)…". A
+ * counted day (K198) says its count in the kind's place: "Monday (2 of 3 sets)".
+ */
 function marked(week: RecentWeek): string {
   const days = week.marks.flatMap((mark, d) => {
     if (!mark) return []
     const day = addDays(week.monday, d).toLocaleDateString('en-GB', { weekday: 'long' })
-    const kind = MARK_WORDS[markKind(mark)]
+    const count = week.counts?.[d] ?? 0
+    const kind = count > 0 ? countWords(count, week.sets) : MARK_WORDS[markKind(mark)]
     return [kind ? `${day} (${kind})` : day]
   })
   return days.length ? `Marked ${listed(days)}.` : 'Nothing marked.'
@@ -48,7 +52,8 @@ function count(week: RecentWeek): string {
 <!--
   An item's recent weeks (brand/design-system/project/components/RecentWeeks): one line a week,
   newest first: when, its seven marks as pictures, and the count against that week's goal, a met
-  week's count in pen, underlined like a met day's name (K60). The line above says how many weeks
+  week's count in pen, underlined like a met day's name (K60). A counted day (K198) is drawn with
+  its number, three quarters of the box high so it reads at this size (K199). The line above says how many weeks
   met their goal, in words. Each line reads as one sentence to a screen reader.
 -->
 <template>
@@ -89,7 +94,7 @@ function count(week: RecentWeek): string {
             :key="d"
             class="grid size-[max(20px,calc(var(--u)*24))] shrink-0 place-items-center folded:size-[min(calc(var(--n)*24),5.4vw)] [&_svg]:size-full"
           >
-            <DayMarkDrawing :mark="mark" :set="markSet" />
+            <DayMarkDrawing :mark="mark" :set="markSet" :count="week.counts?.[d] ?? 0" small />
           </span>
         </span>
         <span class="sr-only">{{ ` ${marked(week)} ` }}</span>
