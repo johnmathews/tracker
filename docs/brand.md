@@ -139,7 +139,9 @@ solid fill has a set of its own (K141). The box is drawn over the fill, and the 
 one set per press: empty → 1 → … → its sets → empty. A counted day is the solid fill in
 `pen-partial` below the sets and in `pen` at them, whatever the mark set. The count sits on the fill
 in the serif at weight 700, in `ink` in light and `on-ink` in dark: 9.0:1 on yellow and 3.2:1 on
-green in light. Its name says "1 of 2 sets". Red is not reachable on such an item.
+green in light. Its name says "1 of 2 sets". Red is not reachable on such an item. Recent weeks
+on the item page draws a counted day the same way, at 24px, with the count three quarters of the
+drawing's height, not half, so it reads at that size (K199).
 
 **Mark sets** (K20, K21). Settings' **Marks** chooses how marked days are drawn on this device:
 Squiggles (the zigzag and the hatch, the default; a day saved with the solid fill shows as the

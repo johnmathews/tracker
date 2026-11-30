@@ -772,6 +772,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
     youtube.com in a new tab";
   - Recent weeks (`RecentWeeks.vue`), up to eight weeks ending with the opened week, never before
     the item's first plan. Every mark counts toward a week's count, missed included (K9, K65).
+    A counted day shows its count, read against the sets in that week's plan (K198, K199).
 
   Folded, one column in the same order, each heading over its content.
 
@@ -1193,7 +1194,8 @@ its real source, in each state. `src/main.ts` mounts it instead of the app at `/
 Each section is one entry in `src/styleguide/sections.ts`. Coverage excludes the folder, and the
 browser checks run against it.
 
-The RecentWeeks section draws the card's eight weeks in two mark sets. The ItemPage section renders
+The RecentWeeks section draws the card's eight weeks in two mark sets, then two weeks of an
+exercise with counted sets. The ItemPage section renders
 the app's own `ItemPage` with `example` set, so it doesn't take focus as it arrives. ItemPage reads
 the stores, so the section sets up a Pinia of its own with the card's items, and edits there save
 nowhere. It shows one state at a time, chosen with a SegmentedControl, because two pages on one

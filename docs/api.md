@@ -157,8 +157,10 @@ says which days count. `partial` and `missed` are disjoint subsets of it, and a 
 **Counted sets** (K198). On a strength or mobility tracker, a press on an item with 2 or more
 sets counts one set. The day keeps an ordinary mark: `partial-solid` below the item's sets,
 `great-solid` at them. The count, 1 to 20, sits beside the mark in `counts`: day d holds bits 5d
-to 5d + 4, and 0 means no count. A count is stored only on a marked day. Every reader of marks
-reads the masks alone, so the count changes nothing they see.
+to 5d + 4, and 0 means no count. A count is stored only on a marked day, and only on an item
+that counts sets in the plan its week shows: a strength or mobility item with 2 or more sets
+(`validate.counted_sets`, K200). The tick write and the import drop any other count and keep the
+mark. Every reader of marks reads the masks alone, so the count changes nothing they see.
 
 The schema version lives in `PRAGMA user_version`, and `db.migrate` applies each step in order at
 startup inside a transaction. Version 1 is the first six tables; version 2 adds `partial` and
@@ -303,7 +305,7 @@ but the same `Content-Type` header.
 | `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?}` → the tracker; 409 `conflict` with the server copy                                                          |
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev}` → `{rev}`; 409 `conflict` with the server copy. `section` is a tracker id; 409 `programme-tracker` for a programme tracker           |
-| `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; 409 `locked-day` for a programme tracker's day before yesterday |
+| `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; `sets` on an item that doesn't count sets is dropped, the mark kept (K200); 409 `locked-day` for a programme tracker's day before yesterday |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
 | `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
@@ -1841,7 +1843,8 @@ Tests sit in `api/tests/`:
   data endpoint, user isolation, `X-Expected-User`, sign-up and its refusals (closed included),
   the quota on plans, ticks and imports, every mark and the old `done` body, counted sets (stored
   beside the mark, cleared by a tick without them, every bad `sets` refused, exported and
-  imported, a marked day keeping its count in a merge), import and export
+  imported, a marked day keeping its count in a merge, and a count kept only on an item that
+  counts sets in the plan its week shows, by the tick write and the import), import and export
   (the sample round trip, version 1 files, existing marks winning), and the strength arrangement
   under its old key for a tab on older code.
 - `test_trackers.py`: the tracker endpoints (create, the client's id sent again, rename, move, the
