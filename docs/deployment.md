@@ -155,6 +155,23 @@ first, then the web.
   `no-cache`, so the next load does), a tab still open on the old code shows no notes, and a note
   edited there is dropped, because the new API keeps no notes on plan items.
 
+### 3.2 Notes and details by week: the API first (2026-11-30)
+
+The release that gives Notes and Details their week (K194 in [decisions.md](decisions.md)) needs
+`tracker-api` updated before `tracker`, as in §3.1.
+
+- **Why the API first.** The new app saves with `PUT /api/details/{section}/{item}/{week}`, which
+  an older API answers 404. The app keeps that write queued and retries it, so nothing is lost, but
+  syncing stalls until the API is updated.
+- **Migration 20 runs when the API starts.** It rebuilds `item_details` with a `week` in its key
+  and puts each item's document at its tracker's first plan or tick week, so every week shows what
+  it showed before ([api.md](api.md) §2).
+- **Tabs on the old app keep working.** `GET /state` still sends `details` and `detailRevs` as each
+  item's current-week document, and the old `PUT /api/details/{section}/{item}` writes the current
+  week.
+- **Rolling back** needs `db.REVERT_WEEK_DETAILS` run in one transaction before the older API
+  starts. It keeps each item's latest week's row, so edits made to earlier weeks since are lost.
+
 ## 4. Data and hosting
 
 Each user's data lives in the API's SQLite database (`api.md` §2), backed up daily with

@@ -63,7 +63,7 @@
     it records, and when it starts ("This week, empty.");
   - pressing a name opens that item's page, where everything about it changes, in either mode:
     its pen renames it, and **Remove** at the foot takes it off the week after a confirmation (its
-    marks stay stored). A note is markdown and is the same on every week; it shows under the
+    marks stay stored). A note is markdown and belongs to its week, as the plan does; it shows under the
     item's name, and pressing it opens the whole note with its links. New items start with a goal
     of 3.
 - **An item's own page.** Pressing an item's name, in either mode, opens its page.
@@ -72,8 +72,9 @@
   you type. Then the details: equipment, what it works and a link for an exercise or a mobility
   item, a route and a
   link for cardio, and a serving and examples for a food. Last come its last eight weeks, with how many days were marked
-  against the goal; every mark counts, missed included. Notes and details are one copy for every
-  week. **Arrange sections** chooses which of these every exercise page shows, and in what order,
+  against the goal; every mark counts, missed included. Notes and details belong to weeks, as the plan does: an edit
+  on this week carries on into the weeks after it, an edit on an earlier week changes only that
+  week, and a line under the name says which. **Arrange sections** chooses which of these every exercise page shows, and in what order,
   and the same for every cardio, food and mobility page; the choice is saved with your account. **Back to the
   week** returns to the name you pressed.
 - **Weekly plans.** Each week has its own plan, so reps, sets, weights and goals can change from week
@@ -129,8 +130,8 @@
   copy and keeps working offline, sending changes once the connection is back.
 - **Export and import.** Settings → **Export** downloads your plans, marks, notes, details, daily
   targets, goals and Ask conversations as a JSON file; **Import…** merges such a file into your
-  account. An import only adds: weeks you already have keep their plan, an item's notes and
-  details stay as they are, no mark is ever cleared or changed, goals fill yours only when they
+  account. An import only adds: weeks you already have keep their plan, an item with notes or
+  details on any week keeps all of them, no mark is ever cleared or changed, goals fill yours only when they
   are empty, and a conversation you already have stays as it is. The export is your own copy of
   your data.
 - **Moving a log from before accounts.** A browser that kept a log before accounts existed offers
