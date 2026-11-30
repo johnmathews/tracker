@@ -2,6 +2,8 @@
 import { computed, type HTMLAttributes } from 'vue'
 import { cn } from '@/lib/utils'
 import type { Mark, MarkSet } from '@/lib/storage'
+import { pressHandlers } from '@/lib/presses'
+import type { Press } from '@/lib/tracker'
 import { dayMarkLabel } from '.'
 import DayMarkDrawing from './DayMarkDrawing.vue'
 
@@ -32,6 +34,11 @@ const props = withDefaults(
     /** The item's sets, which the name counts against: "1 of 2 sets". */
     sets?: number
     /**
+     * What the marker drawing's turn and tilt follow (K203): the row and the day, such as
+     * "<item id>|<date>", so a box keeps its scribble. None draws it upright, as the card does.
+     */
+    seed?: string
+    /**
      * Fills its cell on screen (K24): the cell must be a size container (WeekGrid's day cells
      * are). The button takes 86% of the cell's shorter side, up to 128px; paper keeps 64px.
      */
@@ -45,14 +52,20 @@ const props = withDefaults(
     set: 'squiggles',
     count: 0,
     sets: 0,
+    seed: undefined,
     fill: false,
     class: undefined,
   },
 )
 
-defineEmits<{ toggle: [] }>()
+const emit = defineEmits<{ toggle: [press: Press] }>()
 
 const label = computed(() => dayMarkLabel(props))
+
+// A press, a long press and a triple press (K201); a locked day takes none.
+const on = pressHandlers((press) => {
+  if (!props.locked) emit('toggle', press)
+})
 </script>
 
 <!--
@@ -63,8 +76,10 @@ const label = computed(() => dayMarkLabel(props))
   solid fill (K141); a tick or face
   set strokes its symbol (tick, wave, wave; happy, so-so, so-so), or stamps it, the box filled
   solid with the symbol in paper. The ink runs a little past the box, and the box is drawn over it,
-  as a pen line shows through marker. A counted day (K198) is the solid fill in its pen in any set,
-  with the count on it in the serif at 700. The rest of the cell is quiet space, so the 2px focus
+  as a pen line shows through marker, and each box turns and tilts its drawing by its `seed` (K203).
+  A counted day (K198) is the solid fill in its pen in any set, with the count on it in paper at 700
+  (K202). A press steps the day on, a long press steps it back and a triple press empties it; on
+  the keyboard Enter or Space, Backspace and Delete (K201). The rest of the cell is quiet space, so the 2px focus
   ring at 2px offset never touches a neighbour. With `fill`, on screen the whole thing scales to its cell
   (DayMark card, Filling a cell), the drawing at 94% of the button.
 -->
@@ -84,15 +99,29 @@ const label = computed(() => dayMarkLabel(props))
     <button
       type="button"
       data-slot="day-mark-button"
-      class="grid size-16 place-items-center rounded-md"
+      class="grid size-16 touch-manipulation place-items-center rounded-md select-none [-webkit-touch-callout:none]"
       :class="[fill && 'screen:size-[min(86cqw,86cqh,128px)]', locked ? 'cursor-default' : 'group']"
       :aria-pressed="mark !== null"
       :aria-label="label"
       :aria-current="today ? 'date' : undefined"
       :aria-disabled="locked ? 'true' : undefined"
-      @click="locked || $emit('toggle')"
+      :aria-keyshortcuts="locked ? undefined : 'Backspace Delete'"
+      @pointerdown="on.pointerdown"
+      @pointermove="on.pointermove"
+      @pointerup="on.pointerup"
+      @pointercancel="on.pointercancel"
+      @pointerleave="on.pointerleave"
+      @click="on.click"
+      @keydown="on.keydown"
+      @contextmenu="on.contextmenu"
     >
-      <DayMarkDrawing :mark="mark" :set="set" :count="count" :class="fill && 'screen:size-[94%]'" />
+      <DayMarkDrawing
+        :mark="mark"
+        :set="set"
+        :count="count"
+        :seed="seed"
+        :class="fill && 'screen:size-[94%]'"
+      />
     </button>
     <!-- NoteMark: a 10px folded corner in ink-secondary, flush in the cell's top-right corner. -->
     <span

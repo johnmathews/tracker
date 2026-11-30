@@ -1,0 +1,237 @@
+<title>Count look and presses</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Three questions about a counted day
+  (K198): 1. the number's colour on the fill, 2. how each box's marker drawing varies, 3. the new
+  presses, live (a press adds a set past the goal, a long press takes one off, a triple press
+  empties the box). The box, the pens, the fill drawing and the grid stay as they are.
+  The stages are drawn by proto.js from the DayMark's own paths (paths.js).
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2, .question h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p, .question > p { margin: 0; }
+  .mockup-head ol, .question ul { margin: 0; padding-left: 1.2em; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .question { display: grid; gap: var(--space-8, 32px); border-top: 1px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > header { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); max-width: 860px; }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- Candidates: the count's colour on each pen. ---- */
+  #n-a, #n-a [data-theme] { --candidate-count-great: var(--ink); --candidate-count-partial: var(--ink); }
+  #n-a [data-theme="dark"] { --candidate-count-great: var(--on-ink); --candidate-count-partial: var(--on-ink); }
+  #n-b, #n-b [data-theme] { --candidate-count-great: var(--canvas); --candidate-count-partial: var(--ink); }
+  #n-b [data-theme="dark"] { --candidate-count-partial: var(--on-ink); }
+  #n-c, #n-c [data-theme] { --candidate-count-great: var(--canvas); --candidate-count-partial: var(--canvas); }
+  /* The other questions show the recommended colour (B). */
+  .question:not(#q-number), .question:not(#q-number) [data-theme] { --candidate-count-great: var(--canvas); --candidate-count-partial: var(--ink); }
+  .question:not(#q-number) [data-theme="dark"] { --candidate-count-partial: var(--on-ink); }
+
+  /* ---- The stage: WeekGrid's rows and DayMark, as their cards draw them. ---- */
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .grid { color: inherit; font: inherit; width: 100%; min-width: 728px; border-collapse: collapse; table-layout: fixed; }
+  .c-name { width: 200px; }
+  th, td { padding: 0; font-weight: inherit; }
+  thead tr { border-bottom: 1px solid var(--ink); }
+  thead th.d { padding: var(--space-2) 0; text-align: center; font-size: 18px; line-height: 26px; font-weight: 600; }
+  tbody tr { border-bottom: 1px solid var(--line); }
+  th[scope="row"] { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; vertical-align: middle; }
+  .nl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .name { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .chip { background: var(--tile); color: var(--ink-secondary); border-radius: var(--radius-sm); padding: 0 var(--space-2); white-space: nowrap; font-size: 18px; line-height: 26px; }
+  .day { width: 76px; height: 76px; margin: 0 auto; display: grid; place-items: center; }
+  .mark { width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent;
+          display: grid; place-items: center; color: inherit; cursor: pointer; }
+  .mark svg { width: 60px; height: 60px; overflow: visible; }
+  .mark .outline { stroke: var(--control-border); }
+  .mark:not([data-mark]):hover .outline { stroke: var(--ink); }
+  .mark [data-pen="great"] { fill: var(--pen); }
+  .mark [data-pen="partial"] { fill: var(--pen-partial); }
+  .mark [data-pen="missed"] { fill: var(--pen-missed); }
+  .mark .count { font-family: var(--font-serif); font-weight: 700; font-variant-numeric: lining-nums; }
+  .mark .count[data-pen="great"] { fill: var(--candidate-count-great); }
+  .mark .count[data-pen="partial"] { fill: var(--candidate-count-partial); }
+  /* The live stage: no callout, no selection and no double-tap zoom on a long or triple press. */
+  .live .mark { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  @media (max-width: 639px) {
+    .c-name { width: 112px; }
+    .grid { min-width: 644px; }
+    .name { font-size: 17px; line-height: 24px; }
+    .chip { font-size: 15px; line-height: 22px; }
+    th[scope="row"], thead th:first-child { position: sticky; left: 0; z-index: 3; background: var(--canvas); }
+  }
+  .log { margin: var(--space-3) 0 0; color: var(--ink-secondary); min-height: 1.5em; font-variant-numeric: tabular-nums; }
+  .rules { display: grid; gap: var(--space-1); }
+  kbd { font-family: var(--font-sans); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 4px; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-11-30 · Tracker</p>
+    <h1 class="title-1">Count look and presses</h1>
+    <p class="body">Three questions about a day that counts sets (K198). The box, the pens, the fill drawing and the week grid stay as they are.</p>
+    <ol class="body">
+      <li>The number's colour on the fill.</li>
+      <li>How each box's marker drawing varies.</li>
+      <li>The new presses. Try them in the live row: a press adds a set, past the goal too; a long press takes one off; a triple press empties the box.</li>
+    </ol>
+  </header>
+
+  <!-- ===================== 1. The number's colour ===================== -->
+  <section class="question" id="q-number" aria-labelledby="q-number-h">
+    <header>
+      <h2 class="title-1" id="q-number-h">1. The number's colour</h2>
+      <p class="body">The count sits on the solid fill in the serif at 700. The drawings here vary as in 2D, the recommended answer to question 2.</p>
+    </header>
+
+    <section class="option" id="n-a" aria-labelledby="n-a-h">
+      <div class="option-head"><h2 class="title-2" id="n-a-h">A. Near-black on both, as now</h2><span class="label option-tag">Option A</span></div>
+      <p class="body"><code>ink</code> on green and yellow in light, <code>on-ink</code> in dark. The number on green is 3.2:1 in light, the look in your screenshot.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="both"></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage" data-vary="both"></div></div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--candidate-count-great)" data-bg="var(--pen)" data-min="3">Number on green</li>
+        <li data-fg="var(--candidate-count-partial)" data-bg="var(--pen-partial)" data-min="3">Number on yellow</li>
+      </ul>
+    </section>
+
+    <section class="option" id="n-b" data-recommended aria-labelledby="n-b-h">
+      <div class="option-head"><h2 class="title-2" id="n-b-h">B. Paper on green, near-black on yellow</h2><span class="label option-tag">Option B</span></div>
+      <p class="body">On green the number is paper (<code>canvas</code>), as the stamped ticks and the app icon draw their symbol. Yellow keeps the near-black number, since paper on yellow is 1.8:1. Dark looks the same as now: paper in dark is the near-black page. Recommended: the number is lighter on green and reads better there, 4.9:1 instead of 3.2:1.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="both"></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage" data-vary="both"></div></div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--candidate-count-great)" data-bg="var(--pen)" data-min="3">Number on green</li>
+        <li data-fg="var(--candidate-count-partial)" data-bg="var(--pen-partial)" data-min="3">Number on yellow</li>
+      </ul>
+    </section>
+
+    <section class="option" id="n-c" aria-labelledby="n-c-h">
+      <div class="option-head"><h2 class="title-2" id="n-c-h">C. Paper on both</h2><span class="label option-tag">Option C</span></div>
+      <p class="body">Paper on green and on yellow, one rule like the stamped sets. On yellow the number is 1.8:1 in light, the same ratio the stamped sets' symbol has there (K23).</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="both"></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage" data-vary="both"></div></div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--candidate-count-great)" data-bg="var(--pen)" data-min="3">Number on green</li>
+        <li data-fg="var(--candidate-count-partial)" data-bg="var(--pen-partial)" data-min="3">Number on yellow</li>
+      </ul>
+    </section>
+  </section>
+
+  <!-- ===================== 2. The drawing's variation ===================== -->
+  <section class="question" id="q-vary" aria-labelledby="q-vary-h">
+    <header>
+      <h2 class="title-1" id="q-vary-h">2. A different scribble in each box</h2>
+      <p class="body">Each box takes its variation from its row and its date, so a box keeps the same scribble on every load, on every device, and as its count goes up. The same variation applies to every marker drawing: the zigzag and the hatch as well as the solid fill (the Plank row). The number never turns. The numbers here are in 1B.</p>
+    </header>
+
+    <section class="option" id="v-a" aria-labelledby="v-a-h">
+      <div class="option-head"><h2 class="title-2" id="v-a-h">A. One drawing, as now</h2><span class="label option-tag">Option A</span></div>
+      <p class="body">Every box shows the same tracing in the same place.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="none"></div></div>
+      </div>
+    </section>
+
+    <section class="option" id="v-b" aria-labelledby="v-b-h">
+      <div class="option-head"><h2 class="title-2" id="v-b-h">B. Turned</h2><span class="label option-tag">Option B</span></div>
+      <p class="body">Each box turns the drawing a quarter, a half or three quarters, or flips it: eight ways in all. The ink still runs past the box, but on a different side each time.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="turn"></div></div>
+      </div>
+    </section>
+
+    <section class="option" id="v-c" aria-labelledby="v-c-h">
+      <div class="option-head"><h2 class="title-2" id="v-c-h">C. Tilted</h2><span class="label option-tag">Option C</span></div>
+      <p class="body">Each box tilts the drawing by up to 7°, shifts it by up to 1 unit of 36, and scales it between 95% and 105%. The ink stays on the same sides.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="tilt"></div></div>
+      </div>
+    </section>
+
+    <section class="option" id="v-d" data-recommended aria-labelledby="v-d-h">
+      <div class="option-head"><h2 class="title-2" id="v-d-h">D. Turned and tilted</h2><span class="label option-tag">Option D</span></div>
+      <p class="body">B and C together. Recommended: no two neighbouring boxes look stamped from one die, and each still reads as one quick pass of the marker.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="both"></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage" data-vary="both"></div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ===================== 3. The presses, live ===================== -->
+  <section class="question" id="q-press" aria-labelledby="q-press-h">
+    <header>
+      <h2 class="title-1" id="q-press-h">3. The presses: try them</h2>
+      <p class="body">These boxes press. Open this page on your phone and try the timing there too.</p>
+      <ul class="body rules">
+        <li><strong>Press:</strong> one more set. The box turns green at the goal and keeps counting past it, up to 20.</li>
+        <li><strong>Long press</strong> (half a second): one set fewer. One set fewer than 1 empties the box.</li>
+        <li><strong>Triple press</strong> (three presses, each within 0.4 s of the last): empties the box. The first two presses count as they land, so a quick 2 → 3 → 4 → empty is what you see.</li>
+        <li><strong>Keyboard:</strong> <kbd>Enter</kbd> or <kbd>Space</kbd> adds a set, <kbd>Backspace</kbd> takes one off, <kbd>Delete</kbd> empties the box.</li>
+      </ul>
+      <p class="body">Plank has no sets: its presses step the marks as now. A long press steps back one mark, and a triple press empties it.</p>
+    </header>
+    <div class="panes live">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-vary="both" data-live></div><p class="caption log" aria-live="polite"></p></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage" data-vary="both" data-live></div><p class="caption log" aria-live="polite"></p></div>
+    </div>
+  </section>
+</main>
+
+<script src="paths.js"></script>
+<script src="proto.js"></script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

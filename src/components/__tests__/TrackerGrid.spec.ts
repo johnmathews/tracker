@@ -54,10 +54,17 @@ describe('TrackerGrid (K120)', () => {
     for (const row of table.findAll('tbody tr')) expect(row.findAll('td')).toHaveLength(7)
   })
 
-  it('passes a day’s press up as the item and the day, and emits nothing else', async () => {
+  it('passes a day’s press up as the item, the day and the press, and emits nothing else', async () => {
     mountGrid()
-    await wrapper!.findAll('[data-slot="day-mark-button"]')[8]!.trigger('click')
-    expect(wrapper!.emitted('toggle')).toEqual([['sq', 1]])
+    const cell = wrapper!.findAll('[data-slot="day-mark-button"]')[8]!
+    await cell.trigger('click')
+    await cell.trigger('keydown', { key: 'Backspace' })
+    await cell.trigger('keydown', { key: 'Delete' })
+    expect(wrapper!.emitted('toggle')).toEqual([
+      ['sq', 1, 'add'],
+      ['sq', 1, 'back'],
+      ['sq', 1, 'empty'],
+    ])
     expect(Object.keys(wrapper!.emitted())).not.toContain('remove')
   })
 })

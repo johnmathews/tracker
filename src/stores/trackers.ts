@@ -281,9 +281,11 @@ export const useTrackersStore = defineStore('trackers', () => {
    * Steps the day to its next mark in the kind's cycle: great, partial and missed in each drawing
    * for strength and cardio, eaten in each drawing for food, then empty; in a tick or face set,
    * the kinds once (K21). On an item with 2 sets or more on a strength or mobility tracker, a press
-   * counts one set instead (K198): empty → 1 → … → its sets → empty.
+   * counts one set instead (K198): empty → 1 → … → its sets and on past them, up to 20. `press`
+   * says which press it was (K201): a press (`add`), a long press (`back`: the mark before, or
+   * one set fewer) or a triple press (`empty`).
    */
-  function toggle(id: string, item: string, day: number): void {
+  function toggle(id: string, item: string, day: number, press: tracker.Press = 'add'): void {
     // A programme's week is written by the server already, and is never this device's to copy.
     if (!isProgramme(id)) own(id)
     const sets = setsOf(id, item)
@@ -291,11 +293,11 @@ export const useTrackersStore = defineStore('trackers', () => {
     const week = planner.weekKey
     if (sets) {
       section.counts ??= {}
-      tracker.countDay(section.log, section.counts, week, item, day, sets)
+      tracker.countDay(section.log, section.counts, week, item, day, sets, press)
       return
     }
     const cycle = tracker.cycleFor(kindOf(id), planner.markSet)
-    tracker.cycleDay(section.log, week, item, day, cycle)
+    tracker.cycleDay(section.log, week, item, day, cycle, press)
     // A count left from when the item had sets goes with the press that steps its mark.
     if (section.counts) tracker.setCount(section.counts, week, item, day, 0)
   }

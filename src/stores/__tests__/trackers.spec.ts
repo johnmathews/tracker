@@ -505,7 +505,7 @@ describe('counting sets (K198)', () => {
     t.countOf(EX, id, day),
   ]
 
-  it('counts one set a press on 2 sets: amber, green, then empty, in any mark set', () => {
+  it('counts one set a press on 2 sets, amber then green, and on past them, in any mark set (K201)', () => {
     for (const set of ['squiggles', 'ticks', 'stamped-faces'] as const) {
       setActivePinia(createPinia())
       usePlannerStore().markSet = set
@@ -516,16 +516,47 @@ describe('counting sets (K198)', () => {
       t.toggle(EX, id, 0)
       expect(state(t, id)).toEqual(['great-solid', 2])
       t.toggle(EX, id, 0)
-      expect(state(t, id)).toEqual([null, 0])
-      expect(t.countsOf(EX)).toEqual({})
+      expect(state(t, id)).toEqual(['great-solid', 3])
     }
+  })
+
+  it('takes one set off with a long press and empties the day with a triple press (K201)', () => {
+    const { t, id } = dips(2)
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, id)).toEqual(['partial-solid', 1])
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, id)).toEqual([null, 0])
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, id)).toEqual([null, 0])
+    for (let i = 0; i < 4; i++) t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0, 'empty')
+    expect(state(t, id)).toEqual([null, 0])
+    expect(t.countsOf(EX)).toEqual({})
+  })
+
+  it('stops counting at 20 sets', () => {
+    const { t, id } = dips(3)
+    for (let i = 0; i < 25; i++) t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual(['great-solid', 20])
   })
 
   it('never reaches red on an item with sets', () => {
     const { t, id } = dips(3)
     const seen = new Set<string | null>()
-    for (let i = 0; i < 12; i++) {
-      t.toggle(EX, id, 0)
+    for (const press of [
+      'add',
+      'add',
+      'add',
+      'add',
+      'back',
+      'back',
+      'back',
+      'back',
+      'empty',
+    ] as const) {
+      t.toggle(EX, id, 0, press)
       seen.add(t.markOf(EX, id, 0))
     }
     expect([...seen].sort()).toEqual(['great-solid', 'partial-solid', null].sort())
@@ -547,6 +578,25 @@ describe('counting sets (K198)', () => {
     expect(state(t, id)).toEqual(['partial-solid', 2])
     t.updateItem(EX, id, { name: 'Dips', sets: 2, reps: 8, perSide: false })
     t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual(['great-solid', 3])
+    t.updateItem(EX, id, { name: 'Dips', sets: 5, reps: 8, perSide: false })
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, id)).toEqual(['partial-solid', 2])
+  })
+
+  it('steps an item without sets back a mark with a long press, and empties it with a triple press (K201)', () => {
+    const { t, id } = dips()
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual(['partial', 0])
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, id)).toEqual(['great', 0])
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, id)).toEqual([null, 0])
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, id)).toEqual([null, 0])
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0, 'empty')
     expect(state(t, id)).toEqual([null, 0])
   })
 

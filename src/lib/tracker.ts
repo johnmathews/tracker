@@ -1,5 +1,13 @@
 import { DAY_NAMES } from '@/lib/dates'
-import { markKind, type Counts, type Days, type Log, type Mark, type MarkSet } from '@/lib/storage'
+import {
+  MAX_SETS,
+  markKind,
+  type Counts,
+  type Days,
+  type Log,
+  type Mark,
+  type MarkSet,
+} from '@/lib/storage'
 import { TRACKER_TYPES, type Item, type TrackerTypeId } from '@/lib/trackerTypes'
 
 /**
@@ -80,13 +88,35 @@ export function nextMark(mark: Mark | null, cycle: readonly Mark[]): Mark | null
   return i >= 0 && i < cycle.length - 1 ? cycle[i + 1]! : null
 }
 
-/** Step one day to its next mark in place, creating the week and the item's days on first use. */
+/**
+ * The mark before `mark` in `cycle`: a long press (K201). The first mark steps back to empty, and
+ * empty stays empty. A mark the cycle doesn't hold steps back from the first of its kind there,
+ * as `nextMark` steps on from it; one whose kind isn't there either goes to empty.
+ */
+export function prevMark(mark: Mark | null, cycle: readonly Mark[]): Mark | null {
+  if (mark === null) return null
+  const at = cycle.indexOf(mark)
+  const i = at >= 0 ? at : cycle.findIndex((m) => markKind(m) === markKind(mark))
+  return i > 0 ? cycle[i - 1]! : null
+}
+
+/**
+ * What a press on a day does (K201): `add` is a press (the next mark, or one set more), `back` a
+ * long press (the mark before, or one set fewer) and `empty` a triple press.
+ */
+export type Press = 'add' | 'back' | 'empty'
+
+/**
+ * Step one day's mark in place, as `press` says (K201): to the next mark, the one before, or
+ * empty. Creates the week and the item's days on first use.
+ */
 export function cycleDay(
   log: Log,
   weekKey: string,
   id: string,
   day: number,
   cycle: readonly Mark[],
+  press: Press = 'add',
 ): void {
   // Read each level back through `log` rather than keeping the `??=` result: on a reactive log
   // that result is the raw object, and a change made to it would notify no watcher.
@@ -94,7 +124,9 @@ export function cycleDay(
   const week = log[weekKey]!
   week[id] ??= Array<Mark | null>(7).fill(null)
   const days = week[id]!
-  days[day] = nextMark(days[day] ?? null, cycle)
+  const mark = days[day] ?? null
+  days[day] =
+    press === 'add' ? nextMark(mark, cycle) : press === 'back' ? prevMark(mark, cycle) : null
 }
 
 /**
@@ -111,16 +143,36 @@ export function countedSets(type: TrackerTypeId, item: Item | undefined): number
 /** A day of an item with sets: its mark, and the sets counted on it (0 for none). */
 export type CountedDay = { mark: Mark | null; count: number }
 
+const EMPTY_DAY: CountedDay = { mark: null, count: 0 }
+
 /**
- * The day after a press on an item with `sets` sets (K198): empty → 1 → … → `sets` → empty. The
- * mark is the solid fill, partial below the item's sets and great at them, set at the press. A day
- * marked without a count (before counting, or by another set's press) empties, so the next press
- * counts 1. A count at or above the item's sets, which may have changed since, empties too.
+ * A counted day's mark (K198): the solid fill, partial below the item's sets and great at them
+ * and past them.
+ */
+function counted(count: number, sets: number): CountedDay {
+  if (count <= 0) return EMPTY_DAY
+  return { mark: count >= sets ? 'great-solid' : 'partial-solid', count }
+}
+
+/**
+ * The day after a press on an item with `sets` sets (K198, K201): empty → 1 → … → `sets` and on
+ * past them, up to `MAX_SETS`, where a press changes nothing. The mark is set at the press, from
+ * the item's sets as they are now. A day marked without a count (before counting, or by another
+ * set's press) empties, so the next press counts 1.
  */
 export function nextCount(day: CountedDay, sets: number): CountedDay {
-  if (day.mark !== null && (day.count <= 0 || day.count >= sets)) return { mark: null, count: 0 }
-  const count = day.mark === null ? 1 : day.count + 1
-  return { mark: count >= sets ? 'great-solid' : 'partial-solid', count }
+  if (day.mark === null) return counted(1, sets)
+  if (day.count <= 0) return EMPTY_DAY
+  return counted(Math.min(day.count + 1, MAX_SETS), sets)
+}
+
+/**
+ * The day after a long press on an item with `sets` sets (K201): one set fewer, and empty below
+ * 1. A day marked without a count empties; an empty day stays empty.
+ */
+export function fewerCount(day: CountedDay, sets: number): CountedDay {
+  if (day.mark === null || day.count <= 0) return EMPTY_DAY
+  return counted(day.count - 1, sets)
 }
 
 /** A day's count, 0 for none. */
@@ -156,8 +208,9 @@ export function setCount(
 }
 
 /**
- * Count one more set on a day of an item with `sets` sets, in place (`nextCount`): its mark in
- * the log and its count beside it.
+ * Change the sets counted on a day of an item with `sets` sets in place, as `press` says (K201):
+ * one more (`nextCount`), one fewer (`fewerCount`) or none. Its mark goes in the log and its count
+ * beside it.
  */
 export function countDay(
   log: Log,
@@ -166,15 +219,15 @@ export function countDay(
   id: string,
   day: number,
   sets: number,
+  press: Press = 'add',
 ): void {
   log[weekKey] ??= {}
   const week = log[weekKey]!
   week[id] ??= Array<Mark | null>(7).fill(null)
   const days = week[id]!
-  const next = nextCount(
-    { mark: days[day] ?? null, count: countOf(counts[weekKey], id, day) },
-    sets,
-  )
+  const now: CountedDay = { mark: days[day] ?? null, count: countOf(counts[weekKey], id, day) }
+  const next =
+    press === 'add' ? nextCount(now, sets) : press === 'back' ? fewerCount(now, sets) : EMPTY_DAY
   days[day] = next.mark
   setCount(counts, weekKey, id, day, next.count)
 }

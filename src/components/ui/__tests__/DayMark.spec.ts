@@ -198,6 +198,35 @@ describe('DayMark', () => {
     }
   })
 
+  it('turns and tilts its drawing by its seed, the same each time, and draws it as traced without one (K203)', () => {
+    const drawing = (seed?: string) =>
+      mount(DayMark, { props: { ...PROPS, mark: 'great', seed } })
+        .get('[data-slot="day-mark-stroke"]')
+        .attributes('transform')
+    expect(drawing()).toBeUndefined()
+    expect(drawing('sq|2026-10-19')).toMatch(
+      /^translate\(.+\) rotate\(.+\) scale\(.+\) translate\(-18 -18\) rotate\((0|90|180|270) 18 18\)/,
+    )
+    expect(drawing('sq|2026-10-19')).toBe(drawing('sq|2026-10-19'))
+    expect(drawing('sq|2026-10-20')).not.toBe(drawing('sq|2026-10-19'))
+    // The count and the box stay upright.
+    const counted = mount(DayMark, {
+      props: { ...PROPS, mark: 'great-solid', count: 2, sets: 2, seed: 'sq|2026-10-19' },
+    })
+    expect(counted.get('[data-slot="day-mark-count"]').attributes('transform')).toBeUndefined()
+    expect(counted.get('[data-slot="day-mark-outline"]').attributes('transform')).toBeUndefined()
+  })
+
+  it('tells Backspace and Delete apart, and names them as its shortcuts (K201)', async () => {
+    const wrapper = mount(DayMark, { props: PROPS })
+    const button = wrapper.get('button')
+    expect(button.attributes('aria-keyshortcuts')).toBe('Backspace Delete')
+    await button.trigger('keydown', { key: 'Backspace' })
+    await button.trigger('keydown', { key: 'Delete' })
+    await button.trigger('keydown', { key: 'a' })
+    expect(wrapper.emitted('toggle')).toEqual([['back'], ['empty']])
+  })
+
   it('emits toggle on click', async () => {
     const wrapper = mount(DayMark, { props: PROPS })
     await wrapper.get('button').trigger('click')
@@ -255,14 +284,15 @@ describe('DayMark', () => {
       }
     })
 
-    it('draws the count in the serif at 700, half the drawing high, near-black in each theme', () => {
+    it('draws the count in the serif at 700, half the drawing high, in paper on either pen (K202)', () => {
       const text = mount(DayMark, { props: counted }).get('[data-slot="day-mark-count"]')
       // 18 units of the drawing's 36: half its height, so it scales with the drawing.
       expect(text.attributes('font-size')).toBe('18')
       expect(text.attributes('text-anchor')).toBe('middle')
       expect(text.classes()).toEqual(
-        expect.arrayContaining(['font-serif', 'font-bold', 'text-ink', 'dark:text-on-ink']),
+        expect.arrayContaining(['font-serif', 'font-bold', 'text-canvas']),
       )
+      expect(text.classes().join(' ')).not.toMatch(/text-ink|on-ink/)
       // The count is drawn after the box, so its line never crosses the number.
       const order = mount(DayMark, { props: counted })
         .findAll('svg > *')

@@ -23,6 +23,7 @@ import type { Mark, MarkSet } from '@/lib/storage'
 import type { Tracked } from '@/lib/tracker'
 import { Chip } from '@/components/ui/chip'
 import { DayMark } from '@/components/ui/day-mark'
+import type { Press } from '@/lib/tracker'
 import { Popover } from '@/components/ui/popover'
 import { renderNote, renderNoteLine } from '@/lib/markdown'
 
@@ -51,7 +52,8 @@ const props = defineProps<{
   paused?: PausedLine | null
 }>()
 const emit = defineEmits<{
-  toggle: [day: number]
+  /** A press on a day (K201): a press, a long press or a triple press. */
+  toggle: [day: number, press: Press]
 }>()
 
 /**
@@ -170,8 +172,9 @@ const lines = computed(() => ({
         :sets="sets ?? 0"
         :set="markSet"
         :locked="locked?.[i] ?? false"
+        :seed="`${item.id}|${d.key}`"
         fill
-        @toggle="emit('toggle', i)"
+        @toggle="emit('toggle', i, $event)"
       />
     </td>
   </tr>

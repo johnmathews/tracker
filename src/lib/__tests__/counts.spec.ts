@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { reactive, watch } from 'vue'
-import { countDay, countOf, countedSets, nextCount, setCount, type CountedDay } from '@/lib/tracker'
+import {
+  countDay,
+  countOf,
+  countedSets,
+  cycleDay,
+  fewerCount,
+  nextCount,
+  prevMark,
+  setCount,
+  type CountedDay,
+} from '@/lib/tracker'
 import {
   normaliseCount,
   normaliseCounts,
@@ -34,24 +44,34 @@ describe('countedSets', () => {
 describe('nextCount', () => {
   const empty: CountedDay = { mark: null, count: 0 }
 
-  it('goes empty → 1 → 2 → empty on 2 sets: amber below them, green at them', () => {
+  it('goes empty → 1 → 2 → 3 on 2 sets: amber below them, green at them and past them (K201)', () => {
     const one = nextCount(empty, 2)
     expect(one).toEqual({ mark: 'partial-solid', count: 1 })
     const two = nextCount(one, 2)
     expect(two).toEqual({ mark: 'great-solid', count: 2 })
-    expect(nextCount(two, 2)).toEqual(empty)
+    expect(nextCount(two, 2)).toEqual({ mark: 'great-solid', count: 3 })
   })
 
   it('counts every set of 3 before green', () => {
     let day = empty
     const seen: CountedDay[] = []
-    for (let i = 0; i < 4; i++) seen.push((day = nextCount(day, 3)))
+    for (let i = 0; i < 3; i++) seen.push((day = nextCount(day, 3)))
     expect(seen).toEqual([
       { mark: 'partial-solid', count: 1 },
       { mark: 'partial-solid', count: 2 },
       { mark: 'great-solid', count: 3 },
-      empty,
     ])
+  })
+
+  it('stops at 20, where a press changes nothing', () => {
+    expect(nextCount({ mark: 'great-solid', count: 19 }, 3)).toEqual({
+      mark: 'great-solid',
+      count: 20,
+    })
+    expect(nextCount({ mark: 'great-solid', count: 20 }, 3)).toEqual({
+      mark: 'great-solid',
+      count: 20,
+    })
   })
 
   it('empties a day marked without a count, whatever its mark', () => {
@@ -61,14 +81,54 @@ describe('nextCount', () => {
   })
 
   it('follows the item’s sets as they are now', () => {
-    // Fewer sets since: a count at or above them empties.
-    expect(nextCount({ mark: 'partial-solid', count: 2 }, 2)).toEqual(empty)
-    expect(nextCount({ mark: 'great-solid', count: 3 }, 2)).toEqual(empty)
+    // Fewer sets since: the count goes on, green.
+    expect(nextCount({ mark: 'partial-solid', count: 2 }, 2)).toEqual({
+      mark: 'great-solid',
+      count: 3,
+    })
     // More sets since: a full count goes on, below the new goal.
     expect(nextCount({ mark: 'great-solid', count: 2 }, 4)).toEqual({
       mark: 'partial-solid',
       count: 3,
     })
+  })
+})
+
+describe('fewerCount', () => {
+  const empty: CountedDay = { mark: null, count: 0 }
+
+  it('takes one set off, back to amber below the sets, and empties below 1 (K201)', () => {
+    expect(fewerCount({ mark: 'great-solid', count: 3 }, 2)).toEqual({
+      mark: 'great-solid',
+      count: 2,
+    })
+    expect(fewerCount({ mark: 'great-solid', count: 2 }, 2)).toEqual({
+      mark: 'partial-solid',
+      count: 1,
+    })
+    expect(fewerCount({ mark: 'partial-solid', count: 1 }, 2)).toEqual(empty)
+    expect(fewerCount(empty, 2)).toEqual(empty)
+  })
+
+  it('empties a day marked without a count', () => {
+    expect(fewerCount({ mark: 'great', count: 0 }, 2)).toEqual(empty)
+  })
+})
+
+describe('prevMark', () => {
+  const cycle: Mark[] = ['great', 'partial', 'missed', 'great-hatch']
+
+  it('steps back one mark, and from the first to empty (K201)', () => {
+    expect(prevMark('partial', cycle)).toBe('great')
+    expect(prevMark('great-hatch', cycle)).toBe('missed')
+    expect(prevMark('great', cycle)).toBeNull()
+    expect(prevMark(null, cycle)).toBeNull()
+  })
+
+  it('steps back from the first of its kind for a mark the cycle doesn’t hold', () => {
+    expect(prevMark('missed-solid', cycle)).toBe('partial')
+    expect(prevMark('great-solid', ['partial', 'great'])).toBe('partial')
+    expect(prevMark('missed-solid', ['great', 'partial'])).toBeNull()
   })
 })
 
@@ -82,9 +142,30 @@ describe('setCount and countDay', () => {
     countDay(log, c, WEEK, 'dp', 3, 2)
     expect(log[WEEK]!.dp![3]).toBe('great-solid')
     expect(countOf(c[WEEK], 'dp', 3)).toBe(2)
-    countDay(log, c, WEEK, 'dp', 3, 2)
+    countDay(log, c, WEEK, 'dp', 3, 2, 'back')
+    expect(log[WEEK]!.dp![3]).toBe('partial-solid')
+    expect(countOf(c[WEEK], 'dp', 3)).toBe(1)
+    countDay(log, c, WEEK, 'dp', 3, 2, 'back')
     expect(log[WEEK]!.dp![3]).toBeNull()
     expect(c).toEqual({})
+    countDay(log, c, WEEK, 'dp', 3, 2)
+    countDay(log, c, WEEK, 'dp', 3, 2)
+    countDay(log, c, WEEK, 'dp', 3, 2)
+    countDay(log, c, WEEK, 'dp', 3, 2, 'empty')
+    expect(log[WEEK]!.dp![3]).toBeNull()
+    expect(c).toEqual({})
+  })
+
+  it('steps a mark on, back or to empty with cycleDay (K201)', () => {
+    const log: Log = {}
+    const cycle: Mark[] = ['great', 'partial', 'missed']
+    cycleDay(log, WEEK, 'pl', 0, cycle)
+    cycleDay(log, WEEK, 'pl', 0, cycle)
+    expect(log[WEEK]!.pl![0]).toBe('partial')
+    cycleDay(log, WEEK, 'pl', 0, cycle, 'back')
+    expect(log[WEEK]!.pl![0]).toBe('great')
+    cycleDay(log, WEEK, 'pl', 0, cycle, 'empty')
+    expect(log[WEEK]!.pl![0]).toBeNull()
   })
 
   it('keeps a row while another day has a count, and does nothing for one without', () => {

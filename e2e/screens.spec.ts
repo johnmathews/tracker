@@ -142,7 +142,7 @@ test('a fling sprints to Cardio while it is still moving, not after (K45)', asyn
   ).toBeLessThan(endedAt)
 })
 
-test('a long press opens Edit plan with the bar above the week, and marks no day (K80)', async ({
+test('a long press opens Edit plan with the bar above the week; one on a day is the day’s (K80, K201)', async ({
   page,
 }) => {
   await openApp(page)
@@ -158,7 +158,15 @@ test('a long press opens Edit plan with the bar above the week, and marks no day
   const cell = cells.nth(free)
   await expect(cell).toHaveAttribute('aria-pressed', 'false')
   const box = (await cell.boundingBox())!
+  // Held on the empty day: the day's own long press, which leaves it empty and Edit plan off.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(800)
+  await page.mouse.up()
+  await expect(done).toHaveCount(0)
+  await expect(cell).toHaveAttribute('aria-pressed', 'false')
+  // Held in the margin: Edit plan.
+  await page.mouse.move(4, 400)
   await page.mouse.down()
   await expect(done).toHaveCount(1)
   await page.mouse.up()

@@ -609,18 +609,20 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(editing()).toBe(true)
   })
 
-  it('never marks the day cell that was held, and the next tap marks it', async () => {
+  it('leaves a long press on a day cell to the cell, which steps its day back (K201)', async () => {
     mountApp()
-    expect(dayCell().attributes('aria-pressed')).toBe('false')
-    await hold(dayCell().element, HOLD_MS)
-    expect(editing()).toBe(true)
-    await release(dayCell().element)
-    // Back to the week, by the Edit plan button, to tap the cell.
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    expect(dayCell().attributes('aria-pressed')).toBe('false')
     pointer(dayCell().element, 'pointerdown')
     await release(dayCell().element)
+    pointer(dayCell().element, 'pointerdown')
+    await release(dayCell().element)
+    expect(dayCell().attributes('aria-label')).toContain('partly done')
+    // Held: the cell steps back to great, and Edit plan stays off.
+    await hold(dayCell().element, HOLD_MS)
+    expect(editing()).toBe(false)
+    await release(dayCell().element)
     expect(dayCell().attributes('aria-pressed')).toBe('true')
+    expect(dayCell().attributes('aria-label')).not.toContain('partly done')
+    expect(editing()).toBe(false)
   })
 
   it('never presses the button held in Edit plan to leave it', async () => {
@@ -643,8 +645,8 @@ describe('the planner’s screens (K24–K27)', () => {
   it('swallows only the click that ends the long press, not a later one', async () => {
     mountApp()
     // A finger's long press may end with no click at all.
-    await hold(dayCell().element, HOLD_MS, finger)
-    pointer(dayCell().element, 'pointerup', finger)
+    await hold(document.body, HOLD_MS, finger)
+    pointer(document.body, 'pointerup', finger)
     vi.advanceTimersByTime(1000)
     await flushPromises()
     // A click with no press first, as Enter on a focused button sends, still goes through.
@@ -679,7 +681,7 @@ describe('the planner’s screens (K24–K27)', () => {
   it('swallows no click once the window has lost the press, or a key was pressed', async () => {
     mountApp()
     // The window loses focus mid-hold, after the hold came: no pointerup arrives.
-    await hold(dayCell().element, HOLD_MS)
+    await hold(document.body, HOLD_MS)
     window.dispatchEvent(new Event('blur'))
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     expect(editing()).toBe(false)

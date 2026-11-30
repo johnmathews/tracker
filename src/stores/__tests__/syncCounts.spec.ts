@@ -80,14 +80,17 @@ afterEach(() => {
 })
 
 describe('counted sets in sync (K198)', () => {
-  it('sends each press with its count, and the empty day without one', async () => {
+  it('sends each press with its count, past the sets too, and the empty day without one', async () => {
     const { trackers } = await start(withDips())
-    for (let i = 0; i < 3; i++) {
-      trackers.toggle('exercise', 'dp', 2)
+    // Three presses, a long press and a triple press's last (K201).
+    for (const press of ['add', 'add', 'add', 'back', 'empty'] as const) {
+      trackers.toggle('exercise', 'dp', 2, press)
       await settle()
     }
     expect(tickBodies()).toEqual([
       { mark: 'partial-solid', done: true, sets: 1 },
+      { mark: 'great-solid', done: true, sets: 2 },
+      { mark: 'great-solid', done: true, sets: 3 },
       { mark: 'great-solid', done: true, sets: 2 },
       { mark: null, done: false },
     ])

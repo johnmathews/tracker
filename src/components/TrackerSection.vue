@@ -16,7 +16,7 @@ import { TRACKER_TYPES } from '@/lib/trackerTypes'
 import { SCREEN, SCREEN_GRID } from '@/lib/screens'
 import { newItemHref, programmeHref } from '@/lib/routes'
 import { dayText, reasonText, weekName, weekOf } from '@/lib/programmes'
-import type { Tracked } from '@/lib/tracker'
+import type { Press, Tracked } from '@/lib/tracker'
 import { SectionHeader } from '@/components/ui/section-header'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
@@ -82,8 +82,8 @@ function setsFor(item: Tracked): number {
   return (item as { sets?: number }).sets ?? 0
 }
 
-function toggle(item: string, day: number): void {
-  trackers.toggle(id.value, item, day)
+function toggle(item: string, day: number, press: Press = 'add'): void {
+  trackers.toggle(id.value, item, day, press)
 }
 
 /** An item's notes, from its details for the week on screen (D2). */

@@ -133,7 +133,7 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
   )
 })
 
-test('a press on an exercise with 2 sets counts one: amber 1, green 2, then empty (K198)', async ({
+test('a press on an exercise with 2 sets counts one, past the goal too; a long press takes one off, a triple press empties (K198, K201)', async ({
   page,
 }) => {
   const dips = { id: 'dp', name: 'Dips', sets: 2, reps: 8, target: 3 }
@@ -146,12 +146,23 @@ test('a press on an exercise with 2 sets counts one: amber 1, green 2, then empt
   const fill = box.locator('[data-slot="day-mark-stroke"]')
   const count = box.locator('[data-slot="day-mark-count"]')
 
-  /** Press the box, and give the tick it sends. */
-  async function press(): Promise<Record<string, unknown>> {
+  /** Press the box (or hold it, or press it three times quickly), and give the tick it sends. */
+  async function press(how: 'add' | 'back' | 'empty' = 'add'): Promise<Record<string, unknown>> {
     const sent = page.waitForRequest(
-      (r) => r.method() === 'PUT' && r.url().includes('/api/ticks/exercise/2026-10-19/dp/2'),
+      (r) =>
+        r.method() === 'PUT' &&
+        r.url().includes('/api/ticks/exercise/2026-10-19/dp/2') &&
+        // A triple press's first two presses may go first, or fold into its last.
+        (how !== 'empty' || (r.postDataJSON() as { mark: unknown }).mark === null),
     )
-    await box.click()
+    if (how === 'add') await box.click()
+    else if (how === 'empty') await box.click({ clickCount: 3, delay: 20 })
+    else {
+      await box.hover()
+      await page.mouse.down()
+      await expect(count).toHaveText('2')
+      await page.mouse.up()
+    }
     return (await sent).postDataJSON() as Record<string, unknown>
   }
 
@@ -179,7 +190,18 @@ test('a press on an exercise with 2 sets counts one: amber 1, green 2, then empt
   await settle(page)
   await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today, 2 of 2 sets')
 
-  expect(await press()).toEqual({ mark: null, done: false })
+  // Past the goal: still green, and counting.
+  expect(await press()).toEqual({ mark: 'great-solid', done: true, sets: 3 })
+  await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today, 3 of 2 sets')
+  await expect(count).toHaveText('3')
+  await expect(fill).toHaveClass(/(^|\s)text-pen(\s|$)/)
+
+  // A long press takes one off, and opens no Edit plan.
+  expect(await press('back')).toEqual({ mark: 'great-solid', done: true, sets: 2 })
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(0)
+
+  // A triple press empties it.
+  expect(await press('empty')).toEqual({ mark: null, done: false })
   await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today')
   await expect(box).toHaveAttribute('aria-pressed', 'false')
   await expect(count).toHaveCount(0)

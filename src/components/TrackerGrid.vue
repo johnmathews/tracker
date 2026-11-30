@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Day } from '@/stores/planner'
 import type { Mark, MarkSet } from '@/lib/storage'
-import type { Tracked } from '@/lib/tracker'
+import type { Press, Tracked } from '@/lib/tracker'
 import { useGridNav } from '@/composables/gridNav'
 import { ref } from 'vue'
 import { Lock } from '@lucide/vue'
@@ -42,7 +42,7 @@ defineProps<{
 }>()
 
 defineEmits<{
-  toggle: [id: string, day: number]
+  toggle: [id: string, day: number, press: Press]
 }>()
 
 defineSlots<{
@@ -161,7 +161,7 @@ useGridNav(table, {
         :mark-set="markSet"
         :locked="lockedDays"
         :paused="pausedFor?.(it) ?? null"
-        @toggle="$emit('toggle', it.id, $event)"
+        @toggle="(day: number, press: Press) => $emit('toggle', it.id, day, press)"
       />
     </tbody>
   </table>

@@ -2,7 +2,15 @@
 import { reactive } from 'vue'
 import { DayMark } from '@/components/ui/day-mark'
 import { MARKS, MARK_KINDS, markDrawing, markKind, type Mark, type MarkSet } from '@/lib/storage'
-import { EXERCISE_CYCLE, nextCount, nextMark, type CountedDay } from '@/lib/tracker'
+import {
+  EXERCISE_CYCLE,
+  fewerCount,
+  nextCount,
+  nextMark,
+  prevMark,
+  type CountedDay,
+  type Press,
+} from '@/lib/tracker'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -28,8 +36,15 @@ const SETS: [MarkSet, string][] = [
 ]
 const KIND_NAMES = { great: 'great', partial: 'partial', missed: 'missed' }
 
-function step(key: string): void {
-  marks[key] = nextMark(marks[key] ?? null, EXERCISE_CYCLE)
+/** A press, a long press or a triple press (K201): the next mark, the one before, or empty. */
+function step(key: string, press: Press = 'add'): void {
+  const mark = marks[key] ?? null
+  marks[key] =
+    press === 'add'
+      ? nextMark(mark, EXERCISE_CYCLE)
+      : press === 'back'
+        ? prevMark(mark, EXERCISE_CYCLE)
+        : null
 }
 
 // Counted sets (K198): an exercise with sets counts one a press, its mark the solid fill, amber
@@ -39,12 +54,30 @@ const COUNTED: { state: string; mark: Mark; count: number; sets: number }[] = [
   { state: '1 of 2 sets', mark: 'partial-solid', count: 1, sets: 2 },
   { state: '2 of 2 sets', mark: 'great-solid', count: 2, sets: 2 },
   { state: '2 of 3 sets', mark: 'partial-solid', count: 2, sets: 3 },
+  { state: '3 of 2 sets', mark: 'great-solid', count: 3, sets: 2 },
 ]
-/** A specimen that counts as the week does: empty → 1 → 2 → 3 → empty on three sets. */
+/**
+ * A specimen that counts as the week does (K201): a press adds a set, past three too; a long press
+ * takes one off; a triple press empties it.
+ */
 const counting = reactive<CountedDay>({ mark: null, count: 0 })
-function count(): void {
-  Object.assign(counting, nextCount(counting, 3))
+function count(press: Press): void {
+  const next =
+    press === 'add'
+      ? nextCount(counting, 3)
+      : press === 'back'
+        ? fewerCount(counting, 3)
+        : { mark: null, count: 0 }
+  Object.assign(counting, next)
 }
+/** Rows and days for the scribbles specimen (K203): each box turns and tilts by its seed. */
+const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
+  { day: '2026-10-19', date: 'Monday 19 October', mark: 'great-solid', count: 2 },
+  { day: '2026-10-20', date: 'Tuesday 20 October', mark: 'partial-solid', count: 1 },
+  { day: '2026-10-21', date: 'Wednesday 21 October', mark: 'great-solid', count: 3 },
+  { day: '2026-10-22', date: 'Thursday 22 October', mark: 'great', count: 0 },
+  { day: '2026-10-23', date: 'Friday 23 October', mark: 'partial-hatch', count: 0 },
+]
 </script>
 
 <!-- The card's states (components/DayMark/preview.html), in its copy. The band is the grid cell's,
@@ -59,7 +92,7 @@ function count(): void {
           name="Push-ups"
           date="Tuesday 20 October"
           :mark="marks.empty!"
-          @toggle="step('empty')"
+          @toggle="(p: Press) => step('empty', p)"
         />
       </StateExample>
       <StateExample state="Great">
@@ -68,7 +101,7 @@ function count(): void {
           name="Push-ups"
           date="Monday 19 October"
           :mark="marks.great!"
-          @toggle="step('great')"
+          @toggle="(p: Press) => step('great', p)"
         />
       </StateExample>
       <StateExample state="Partial">
@@ -77,7 +110,7 @@ function count(): void {
           name="Push-ups"
           date="Wednesday 21 October"
           :mark="marks.partial!"
-          @toggle="step('partial')"
+          @toggle="(p: Press) => step('partial', p)"
         />
       </StateExample>
       <StateExample state="Missed">
@@ -86,7 +119,7 @@ function count(): void {
           name="Push-ups"
           date="Thursday 22 October"
           :mark="marks.missed!"
-          @toggle="step('missed')"
+          @toggle="(p: Press) => step('missed', p)"
         />
       </StateExample>
     </ExampleGroup>
@@ -119,7 +152,7 @@ function count(): void {
             date="Thursday 22 October"
             today
             :mark="marks[key!] ?? null"
-            @toggle="step(key!)"
+            @toggle="(p: Press) => step(key!, p)"
           />
         </div>
       </StateExample>
@@ -132,7 +165,7 @@ function count(): void {
             today
             note
             :mark="marks.note!"
-            @toggle="step('note')"
+            @toggle="(p: Press) => step('note', p)"
           />
         </div>
       </StateExample>
@@ -144,14 +177,35 @@ function count(): void {
             date="Thursday 22 October"
             today
             :mark="marks.focus!"
-            @toggle="step('focus')"
+            @toggle="(p: Press) => step('focus', p)"
           />
         </div>
       </StateExample>
     </ExampleGroup>
 
-    <ExampleGroup title="Counted sets: a press counts one (K198)">
-      <StateExample state="Squats, 3 sets: press to count">
+    <ExampleGroup title="Each box its own scribble (K203)">
+      <StateExample
+        v-for="s in SCRIBBLES"
+        :key="s.day"
+        :state="`${s.date}${s.count ? `, ${s.count} of 2 sets` : ''}`"
+      >
+        <DayMark
+          :id="`sg-day-mark-scribble-${s.day}`"
+          name="Push-ups"
+          :date="s.date"
+          :mark="s.mark"
+          :count="s.count"
+          :sets="s.count ? 2 : 0"
+          :seed="`dp|${s.day}`"
+          @toggle="() => {}"
+        />
+      </StateExample>
+    </ExampleGroup>
+
+    <ExampleGroup title="Counted sets: a press counts one (K198, K201)">
+      <StateExample
+        state="Squats, 3 sets: press to add, hold to take one off, press three times quickly to empty"
+      >
         <DayMark
           id="sg-day-mark-counting"
           name="Squats"

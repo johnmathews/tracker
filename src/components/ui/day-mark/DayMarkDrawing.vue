@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
 import { markKind, type Mark, type MarkSet } from '@/lib/storage'
-import { BOX_PATH, FACE_EYES, MARK_DRAWINGS, MARK_PENS, markLook } from '.'
+import { BOX_PATH, FACE_EYES, MARK_DRAWINGS, MARK_PENS, markLook, markVariation } from '.'
 
 const STAMP_PATH = MARK_DRAWINGS.solid
 
@@ -19,9 +19,14 @@ const props = withDefaults(
      * height, not half, so it still reads (K199).
      */
     small?: boolean
+    /** What the drawing's turn and tilt follow (K203): the row and the day. None draws it upright. */
+    seed?: string
   }>(),
-  { set: 'squiggles', count: 0, small: false },
+  { set: 'squiggles', count: 0, small: false, seed: undefined },
 )
+
+/** The marker drawing's turn and tilt (K203); a tick or face symbol stays upright. */
+const turned = computed(() => markVariation(props.seed))
 
 /** A counted day is the solid fill in its pen whatever the set, with the count on it (K198). */
 const counted = computed(() => props.mark !== null && props.count > 0)
@@ -38,9 +43,11 @@ const look = computed(() =>
   its symbol (tick, wave, wave; happy, so-so, so-so), or stamps it, the box filled solid with the
   symbol in paper. The ink runs a little past the box, and the box is drawn over it, as a pen line
   shows through marker. A counted day (K198) is the solid fill in its pen in any set, with the
-  count on it in the serif at 700, half the drawing's height, near-black: ink in the light theme,
-  on-ink in the dark one, and ink on paper. Being part of the drawing, it scales with it. Drawn
-  small (Recent weeks), the count is three quarters of the drawing's height (K199). Not pressable: DayMark puts it in its button, and the Marks setting shows
+  count on it in the serif at 700, half the drawing's height, in paper (canvas) on either pen, as
+  a stamped set draws its symbol (K202). Drawn small (Recent weeks), the count is three quarters
+  of the drawing's height (K199). With a `seed`, the marker drawing turns and tilts as that box's
+  own (K203); the box, the count and a tick or face stay upright. Being part of the drawing, it
+  scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
   each set with it. An empty box darkens on hover of the enclosing `group`.
 -->
 <template>
@@ -60,6 +67,7 @@ const look = computed(() =>
         :d="look.path"
         data-slot="day-mark-stroke"
         :data-drawing="look.drawing"
+        :transform="turned"
         fill="currentColor"
         fill-rule="evenodd"
         stroke="none"
@@ -71,6 +79,7 @@ const look = computed(() =>
           :d="STAMP_PATH"
           data-slot="day-mark-stroke"
           data-drawing="solid"
+          :transform="turned"
           fill="currentColor"
           fill-rule="evenodd"
           stroke="none"
@@ -118,7 +127,7 @@ const look = computed(() =>
       fill="currentColor"
       stroke="none"
       :font-size="small ? 27 : 18"
-      class="font-serif font-bold text-ink [font-variant-numeric:lining-nums] dark:text-on-ink"
+      class="font-serif font-bold text-canvas [font-variant-numeric:lining-nums]"
     >
       {{ count }}
     </text>
