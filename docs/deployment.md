@@ -171,6 +171,9 @@ The release that gives Notes and Details their week (K194 in [decisions.md](deci
   week.
 - **Rolling back** needs `db.REVERT_WEEK_DETAILS` run in one transaction before the older API
   starts. It keeps each item's latest week's row, so edits made to earlier weeks since are lost.
+- **Server pins (K195) need no order.** An older API ignores `pin` and answers `{rev}`, and the
+  app then sends its own pins as before. A tab on the older app sends no `pin`, and the new API
+  stores only the week it is sent.
 
 ## 4. Data and hosting
 

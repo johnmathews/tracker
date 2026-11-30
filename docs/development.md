@@ -311,7 +311,7 @@ listed in [api.md](api.md) §10):
   first three trackers' order (Strength, Cardio, Food) and `isSection`.
 - `src/lib/__tests__/history.spec.ts`: an item's recent weeks (eight ending with the opened week,
   newest first, none before its first plan, goals from the plan each week shows, the default plan
-  when nothing is planned), the latest plan holding an item, a week's count and whether it met its
+  when nothing is planned), the plan holding an item closest to a week (K196), a week's count and whether it met its
   goal, and the line over the weeks in words.
 - `src/lib/__tests__/routes.spec.ts`: the item page's address written and read back, addresses that
   name no section or no good id, the new item page's `#/new/<section>` (K104), the Settings tabs'
@@ -332,7 +332,9 @@ listed in [api.md](api.md) §10):
   keeps plan and details revisions and 409s, identical writes on a stale revision, a cleared
   details document keeping its revision, single-day marks (in the API's three masks,
   and the old `done` body), settings, sessions,
-  sign-up (`email`, `password` and `exists` refusals) and invite links. Controls let a test go offline, fail the next matching request, `hold()` every
+  sign-up (`email`, `password` and `exists` refusals) and invite links. A details write with
+  `pin` writes the pins as the API does (`pinNeighbours`) and answers `{rev, pins}`;
+  `serverPins = false` makes it answer as an API from before K195. Controls let a test go offline, fail the next matching request, `hold()` every
   reply, `holdNext()` one, or `stall()` one forever. `signedIn.ts` sets up a browser already signed
   in as alice: the fake API, the remembered session, and an empty or given cache.
 - `src/lib/__tests__/theme.spec.ts`: theme names and how System, Light and Dark resolve.
@@ -463,7 +465,8 @@ listed in [api.md](api.md) §10):
   brings only cleared rows for gains nothing.
 - `src/stores/__tests__/details.spec.ts`: the details store: a note edited this week showing on
   the weeks after it and not before (owned plans included), an edit on an earlier week changing
-  only that week by pinning its neighbours (K194), a cleared week kept, readers updating when an item's first details arrive, storing
+  only that week by pinning its neighbours (K194), each edit's week and pins recorded for the sync
+  store (`takeEdits`, K195), a cleared week kept, readers updating when an item's first details arrive, storing
   as the API would, fields beside the notes (unknown keys kept), and refusing a bad field key, notes
   over 20,000 characters or 32 KB, a field over 500 characters, a 33rd field and an id the API
   can't name.
@@ -476,7 +479,10 @@ listed in [api.md](api.md) §10):
   held details first and the file's rows by week, export writing every row at version 7, and
   sign-out. Also moving a `-v3` cache and outbox (notes lifted with the
   latest week winning, lifted notes sent only for a section with queued plan writes, an old tab
-  ignored), and details in `diff` and `normaliseState`.
+  ignored), and details in `diff` and `normaliseState`. The server's pins (K195): pin rows never
+  sent on their own, `pin: true` on the edit kept through a replacement and a reload, the reply's
+  pins taken, a read when they differ or a pinned edit conflicts, an older API's reply sending the
+  device's pins, and JOH-9's stale device keeping the newer note.
 - `src/stores/__tests__/sync.spec.ts`: the sync store against the fake API:
   - the cache shown at once, then the server's state; no cache, or a broken one;
   - a first tick creating the week's plan before the tick, and revisions carried forward;
@@ -562,7 +568,7 @@ listed in [api.md](api.md) §10):
   synced), and no Copy plan button (K58). Also an item's page: each name a link in both grids and
   Edit plan, the page with no bar and focus on its name, Back through history or replacing an
   address with focus on the name again, an address naming no item, an old address showing the
-  latest plan, waiting for the data, signing out on the page, another tab removing the item, and a
+  closest plan holding the item (K196: the closest earlier, else the earliest later), waiting for the data, signing out on the page, another tab removing the item, and a
   note, a field or a plan change typed there showing on the week, and a food's goal set lower
   there. Tests that
   edit the plan mount with `mountConfig()`, which turns config mode on. Queries that would also
@@ -597,7 +603,7 @@ listed in [api.md](api.md) §10):
   arriving while editing), details (the type's fields, the 500 limit, the Link's "Open … in a new
   tab", printing filled fields), this week's plan (each change applied at once, a number that isn't
   valid, another week, a food's goal, a cardio item's Minutes and Distance in km with their limits,
-  K90, a mobility item's fields without Weight, K126), an item not in the week (its latest plan, read-only), the name's pen and Remove
+  K90, a mobility item's fields without Weight, K126), an item not in the week (its closest plan, read-only), the name's pen and Remove
   (K120, K121: the same title, pen and chips with Edit plan on and off; the pen turning the title
   into a field in its type with the name selected, saving on Enter and on Done for every type,
   Escape putting the old name back, "Enter a name." for an empty name, a rename from elsewhere, and

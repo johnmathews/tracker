@@ -65,9 +65,9 @@ App checks the tracker against the loaded trackers once sync has loaded. `NEW_TR
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have.
-`src/lib/history.ts` gives an item's recent weeks (`itemHistory`) and its latest plan
-(`latestPlanWith`), from the log and the plans. `src/composables/itemSource.ts` reads a
-tracker's plans, log and goal action from the trackers store, for the page and for the route that
+`src/lib/history.ts` gives an item's recent weeks (`itemHistory`) and the plan closest to a week
+that holds it (`latestPlanWith`), from the log and the plans. `src/composables/itemSource.ts`
+reads a tracker's plans, log and goal action from the trackers store, for the page and for the route that
 checks the item exists.
 
 **The item page's sections** (K66, P29). `src/lib/itemSections.ts` holds which of the page's
@@ -371,6 +371,13 @@ its neighbours with what they showed before the edit:
 
 Once the week before has its row, later edits of the same week pin nothing more, so a note typed
 in pauses writes one pin. An edit that leaves the week's document as it was writes nothing.
+
+These pins are for the screen until the server answers. A device's rows can be stale, so the
+server writes an edit's pins itself, by the same rule, from its own rows (K195, `data.put_details`
+with `pin`). It decides them by the current week the device showed when the edit was made, which
+the write carries, so a write sent after the week changed still does what the screen said. Its
+pins replace the device's (§7). The store records each edit's week, the weeks it pinned here and
+that current week (`takeEdits`) for the sync store.
 
 The store offers:
 
@@ -775,7 +782,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   (`updateItem`, `changeTarget`), so a change shows in that week's row and in the weeks after it with no plan of
   their own, and the page says so. Its heading is "This week's plan", or "Plan for the week of 19
   October" for another week. An item not in that week (an old address, or an item since removed)
-  shows "Latest plan", read-only, from the latest week whose own plan holds it.
+  shows "Latest plan", read-only, from the closest week whose own plan holds it: the latest at
+  or before the week opened, else the earliest after it (K196). Its notes and details are read
+  from that plan's week, not the week opened.
 
   **The name and Remove** (K120, K121) are the same in Edit plan and outside it, for an item in the
   week the page shows: the page is the one place an item changes. The `<h1>` (`title-1` at
@@ -1248,8 +1257,15 @@ in the outbox:
 - `details`: one week's row of one item's details, sent as
   `PUT /api/details/<section>/<item>/<week>` with `{ details, rev }`. The revision is that week's
   own row's, last seen (`detailRevs`, by item and week), and 0 when the week has no row yet.
-  Clearing them sends `{}`. An edit also writes the rows `editWeek` pins (§3), and each pinned
-  row is a `details` write of its own, so an edit queues one to three. A row
+  Clearing them sends `{}`. An edit's write carries `pins`, the weeks `editWeek` pinned here
+  (§3), and `current`, the current week when the edit was made; it goes with `"pin": true` and
+  that `current`; the pinned rows are not writes of their own (`withPins`, in
+  `capture`). A write that replaces one with `pins` keeps both lists and the newer `current`. The server writes the pins
+  from its own rows and returns them; the device takes each one's row and revision (`takePins`),
+  keeping a queued write of its own for that week. When the server's pins aren't the device's, or
+  a pinned edit gets a 409, the state is read once the outbox is empty, so a stale pin gives way
+  to the server's rows (K195). A reply without `pins` comes from an API from before K195: the
+  device's pins then go as writes of their own, as they did before. A row
   gone from the store sends nothing: the API has no route that removes one. An item whose id
   holds `/`, or is `.` or `..`, can't be named in that path, so it has no details (`isDetailsId`,
   below);

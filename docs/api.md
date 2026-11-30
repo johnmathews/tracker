@@ -292,7 +292,7 @@ but the same `Content-Type` header.
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev}` → `{rev}`; 409 `conflict` with the server copy. `section` is a tracker id; 409 `programme-tracker` for a programme tracker           |
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark}` → `{days}`, the week's seven marks for that item; 409 `locked-day` for a programme tracker's day before yesterday                          |
-| `PUT /details/{section}/{item}/{week}`     | session | `{details, rev}` → `{rev}`, the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below)                          |
+| `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
 | `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
@@ -497,8 +497,21 @@ the latest earlier row, and with none of those, the earliest (`insights.details_
 `plan_source` follows for plans). A row holding `{}` is the week's own: a week cleared on purpose
 shows no details. The body of `PUT /details/{section}/{item}/{week}` is
 `{"details": {...}, "rev": n}`, where `rev` is the revision of that week's row the client last
-saw, 0 for a week it has never seen with a row. The server stores only the week it is sent. A
-client that must keep another week as it was writes that week too. `PUT /details/{section}/{item}`
+saw, 0 for a week it has never seen with a row. Without `pin` the server stores only the week it
+is sent, as a tab on older code expects. With `"pin": true` (the app's edits, K195) a write that
+saves also writes, in the same transaction, the pins that keep the other weeks as they showed,
+each from the server's rows before the edit:
+
+- the week before, when no row of the item is earlier than the week; with `{}` when it had none;
+- the week after, when the week is before the current week and the week after has no row of its
+  own.
+
+The current week is the body's `"current"`, the Monday the device showed as this week when the
+edit was made, so an edit that reaches the server after the week has changed still pins as its
+screen said. Without it, the server's (the Monday of today in `TIMEZONE`). The reply is then
+`{"rev": n, "pins": {week: {"details": d, "rev": r}}}`, `{}` for none. A conflict, or a stale
+write equal to the stored copy, pins nothing. A `pin` that isn't a boolean, or a `current` that
+isn't a Monday `YYYY-MM-DD`, is a 400. `PUT /details/{section}/{item}`
 writes the current week's row (the Monday of today in `TIMEZONE`), so a tab on older code still
 saves. The rules follow plans:
 
@@ -1816,7 +1829,13 @@ Tests sit in `api/tests/`:
   32 KB cap as stored), revisions and conflicts, an empty document keeping its revision, sections
   and users kept apart, 400s, the quota, export version 7 with every row, import keeping an item's
   rows (a cleared one too) and adding an item's whole set, a version 6 file landing at its first
-  week, and a version 4 file's notes lifting into details.
+  week, and a version 4 file's notes lifting into details. The server's pins (K195): the week
+  before and the week after, by the edit's `current` week or else the server's (an edit sent
+  after the week changed, a device ahead of the server), none on the current week or a conflict
+  or without `pin`, a `pin` that isn't a boolean or a `current` that isn't a Monday
+  (`check_details_body`), `put_details` refusing to pin
+  without the current week, the quota counting them, and JOH-9's stale device keeping the newer
+  note.
 - `test_types.py`: the registry against `fixtures/types/registry.json`, the `Section` literal,
   `validate.py` reading it, the `strength` kind, cardio having no daily pick or target, and
   mobility as strength without weight (a hold and reps, the weight dropped, reps or seconds not
