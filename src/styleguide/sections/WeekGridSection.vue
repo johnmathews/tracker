@@ -52,6 +52,8 @@ const KEYS: [string, string][] = [
   ['Home, End', 'First and last cell in the row.'],
   ['Ctrl+Home, Ctrl+End', 'First and last cell of the grid.'],
   ['Space, Enter', 'Step a day’s mark: great, partial, missed in each drawing, then empty.'],
+  ['Backspace', 'Step a day’s mark back, or take one set off (K201).'],
+  ['Delete', 'Empty a day (K201).'],
   ['Enter on a name', 'Opens the item’s own page, in one press.'],
   ['F2, Escape', 'Into a cell’s other controls: a note’s button. Escape back.'],
 ]

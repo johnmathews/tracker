@@ -46,4 +46,18 @@ describe('print', () => {
       expect([role, roles.get(role)]).toEqual([role, 'transparent'])
     }
   })
+
+  it('prints paper on a pen in the light canvas: a stamped symbol and a count (K202)', () => {
+    const block = css.slice(css.indexOf('@media print {'))
+    for (const selector of [
+      "[data-slot='day-mark-symbol'][data-stamped='true']",
+      "[data-slot='day-mark-count']",
+    ]) {
+      const rule = block.slice(block.indexOf(selector), block.indexOf('}', block.indexOf(selector)))
+      expect([selector, rule.match(/color:\s*([^;]+);/)?.[1]]).toEqual([
+        selector,
+        light.get('canvas'),
+      ])
+    }
+  })
 })

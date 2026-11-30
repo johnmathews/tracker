@@ -969,10 +969,10 @@
     color: #faf8f3;
   }
 
-  /* A counted day's count is near-black on the pen (DayMark card, K198): ink, as in the light
-     theme, from either theme, where the dark theme's on-ink would print light. */
+  /* A counted day's count is paper on the pen (DayMark card, K202): the light canvas, as the
+     stamped symbol takes it, since the canvas itself is transparent on paper. */
   [data-slot='day-mark-count'] {
-    color: var(--ink);
+    color: #faf8f3;
   }
 
   /* No shadows, and no colour transition caught halfway when the print colours switch in. */

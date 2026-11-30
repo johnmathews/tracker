@@ -207,8 +207,8 @@ function skipToToday(): void {
   the focus ring.
 
   With `overlay` (the planner's screens) the bar is fixed above the top edge (Header card, Out of
-  sight). A long press anywhere, a mouse's double-click on empty space (K193), or the handle at the
-  top centre wherever a finger may be, opens Edit plan (K80), where the bar is sticky and the page
+  sight). A long press anywhere but on a day box that presses (its own, K201), a mouse's
+  double-click on empty space (K193), or the handle at the top centre wherever a finger may be, opens Edit plan (K80), where the bar is sticky and the page
   sits below it, so it covers nothing; a long press or double-click there, E or Esc closes it
   again. Focus inside the bar slides it down over the screen,
   so it stays reachable by Tab: it is moved out of view, never hidden.

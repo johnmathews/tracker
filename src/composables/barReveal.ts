@@ -74,7 +74,7 @@ interface BarRevealOptions {
  * Edit plan is where the bar is in view: sticky at the top, so the page sits below it and it
  * covers nothing (K27). So every way to the bar but the keyboard goes there.
  *
- * - **Long press, anywhere:** a press held HOLD_MS without moving more than HOLD_SLOP_PX calls
+ * - **Long press, anywhere but a day box that presses:** a press held HOLD_MS without moving more than HOLD_SLOP_PX calls
  *   `onLongPress`, by mouse, pen or finger, on the screens and in Edit plan alike. The click that
  *   ends it is swallowed, so a held button or locked day cell is never pressed, and a finger's or
  *   pen's hold opens no context menu. A press in a field, a popover, a dialog or the bar is never
