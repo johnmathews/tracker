@@ -112,7 +112,7 @@ const PAGES = [
   {
     id: 'sg-item-page-exercise-not-in-week',
     label: 'Not in the week',
-    state: 'Not in this week’s plan: the latest plan, read-only',
+    state: 'Not in this week’s plan: the closest plan, read-only',
     section: 'exercise',
     item: 'tg',
   },

@@ -739,6 +739,26 @@ describe('an item not in the week', () => {
     ])
   })
 
+  it('names the closest earlier plan, not a later one, when both hold it', () => {
+    // Plank is in the 5 October and 19 October plans, not 12 October's, the week opened.
+    trackerView('exercise').plans['2026-10-19']!.push({ ...PL })
+    usePlannerStore().prevWeek()
+    mountPage('exercise', 'pl')
+    expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
+      'Plank isn’t in the plan for the week of 12 October. Its plan, notes and details are from the week of 5 October.',
+    )
+  })
+
+  it('names the earliest later plan when none before the week holds it', () => {
+    trackerView('exercise').plans['2026-10-19']!.push({ ...PL })
+    trackerView('exercise').plans['2026-10-05'] = [PU]
+    usePlannerStore().prevWeek()
+    mountPage('exercise', 'pl')
+    expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
+      'Plank isn’t in the plan for the week of 12 October. Its plan, notes and details are from the week of 19 October.',
+    )
+  })
+
   it('leaves out an exercise’s missing amount, and has only the goal for a food', () => {
     trackerView('exercise').plans['2026-10-12']!.push({
       id: 'st',

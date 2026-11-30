@@ -97,9 +97,9 @@ const inWeek = computed(() =>
 )
 /** The item in the week, a programme's too: its name and chips. */
 const ownItem = computed(() => src.value.items.find((it) => it.id === props.itemId) ?? null)
-/** Its latest plan, shown read-only when it isn't in the week (an old address, or an item since
- * removed). */
-const latest = computed(() => latestPlanWith(src.value.plans, props.itemId))
+/** Its plan closest to the week opened (the latest before it, else the earliest after), shown
+ * read-only when it isn't in the week (an old address, or an item since removed). */
+const latest = computed(() => latestPlanWith(src.value.plans, props.itemId, planner.weekKey))
 /**
  * The item as the page shows it: its name and chips. Null once no plan holds it (another tab
  * removed it): App goes back to the week then, and until it does the page shows nothing.
@@ -123,7 +123,8 @@ const planHeading = computed(() => {
 })
 /**
  * The item isn't in the week opened (an old address, or an item since removed): its plan, notes
- * and details show read-only, from the latest week whose plan holds it (F4).
+ * and details show read-only, from the closest earlier week whose plan holds it, else the
+ * earliest later one (F4, K196).
  */
 const absent = computed(() => !ownItem.value && latest.value !== null)
 /**
@@ -207,7 +208,7 @@ function onTarget(value: number): void {
   planSeen = planJson()
 }
 
-/** The latest plan as words, for an item not in the week: each label over its value. */
+/** The closest plan as words, for an item not in the week: each label over its value. */
 const latestRows = computed<[string, string][]>(() => {
   const item = latest.value!.item
   const rows: [string, string][] = []
@@ -342,7 +343,8 @@ const weeks = computed(() =>
 
 /**
  * The week whose notes and details the page reads and writes: the one it was opened from, or for
- * an item not in it, the latest week whose plan holds it (read-only then).
+ * an item not in it, the closest earlier week whose plan holds it, else the earliest later one
+ * (read-only then).
  */
 const detailsWeek = computed(() => (absent.value ? latest.value!.week : planner.weekKey))
 const storedNotes = computed(() => details.notesOf(props.section, props.itemId, detailsWeek.value))
@@ -762,7 +764,7 @@ const filled = computed(() =>
       >
         <h2 :id="ids.details" :class="H2">Details</h2>
         <div v-if="absent" :class="BODY">
-          <!-- Read-only, from the latest plan's week: each label over its value. -->
+          <!-- Read-only, from the closest plan's week: each label over its value. -->
           <dl v-if="filled.length" :class="FIELDS" data-testid="item-latest-details">
             <div v-for="f in filled" :key="f.key" class="flex min-w-0 flex-col gap-1">
               <dt class="label text-(length:--set-label) leading-snug text-ink">{{ f.label }}</dt>

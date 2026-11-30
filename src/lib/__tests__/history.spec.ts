@@ -59,15 +59,31 @@ describe('weekMonday', () => {
 })
 
 describe('latestPlanWith', () => {
-  it('finds the latest week whose own plan holds the item, and that plan’s copy', () => {
-    expect(latestPlanWith(PLANS, 'ks')).toEqual({ week: '2026-10-19', item: KS })
+  it('finds the plan of the week itself when it holds the item', () => {
+    expect(latestPlanWith(PLANS, 'ks', '2026-09-28')).toEqual({
+      week: '2026-09-28',
+      item: { ...KS, target: 2 },
+    })
+    expect(latestPlanWith(PLANS, 'ks', '2026-10-19')).toEqual({ week: '2026-10-19', item: KS })
+  })
+
+  it('finds the closest earlier plan holding the item, with earlier and later ones both there', () => {
+    // 21 September's plan lacks it; 7 September is the closest before, 28 September is after.
+    expect(latestPlanWith(PLANS, 'ks', '2026-09-21')).toEqual({ week: '2026-09-07', item: KS })
+    // A week after the last plan: the latest plan before it.
     const removed = { ...PLANS, '2026-10-26': [PU] }
-    expect(latestPlanWith(removed, 'ks')).toEqual({ week: '2026-10-19', item: KS })
+    expect(latestPlanWith(removed, 'ks', '2026-10-26')).toEqual({ week: '2026-10-19', item: KS })
+  })
+
+  it('finds the earliest later plan when none at or before the week holds the item', () => {
+    expect(latestPlanWith(PLANS, 'ks', '2026-08-31')).toEqual({ week: '2026-09-07', item: KS })
+    const late = { '2026-10-05': [PU], '2026-10-12': [KS], '2026-10-19': [KS] }
+    expect(latestPlanWith(late, 'ks', '2026-09-28')).toEqual({ week: '2026-10-12', item: KS })
   })
 
   it('is null for an item no plan holds', () => {
-    expect(latestPlanWith(PLANS, 'nope')).toBeNull()
-    expect(latestPlanWith({}, 'ks')).toBeNull()
+    expect(latestPlanWith(PLANS, 'nope', '2026-10-26')).toBeNull()
+    expect(latestPlanWith({}, 'ks', '2026-10-26')).toBeNull()
   })
 })
 

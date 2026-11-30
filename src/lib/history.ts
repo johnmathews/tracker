@@ -32,17 +32,28 @@ export function weekMonday(key: string): Date {
 }
 
 /**
- * The latest week whose own plan holds the item, and the item as that plan has it: what the item
- * page shows, read-only, for an item not in the week it was opened from. Null when no plan does.
+ * The plan closest to `week` that holds the item, and the item as that plan has it: what the item
+ * page shows, read-only, for an item not in the week it was opened from. That is the latest plan
+ * at or before `week`; when none is, the earliest plan after it. Null when no plan holds it.
  */
 export function latestPlanWith<T extends Tracked>(
   plans: Plans<T>,
   id: string,
+  week: string,
 ): { week: string; item: T } | null {
   // `YYYY-MM-DD` keys sort chronologically as strings.
-  for (const week of Object.keys(plans).sort().reverse()) {
-    const item = plans[week]!.find((it) => it.id === id)
-    if (item) return { week, item }
+  const weeks = Object.keys(plans).sort()
+  const holding = (w: string): { week: string; item: T } | null => {
+    const item = plans[w]!.find((it) => it.id === id)
+    return item ? { week: w, item } : null
+  }
+  for (const w of weeks.filter((w) => w <= week).reverse()) {
+    const found = holding(w)
+    if (found) return found
+  }
+  for (const w of weeks.filter((w) => w > week)) {
+    const found = holding(w)
+    if (found) return found
   }
   return null
 }
