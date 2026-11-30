@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import {
   BOX_PATH,
@@ -9,6 +9,7 @@ import {
   dayMarkLabel,
 } from '@/components/ui/day-mark'
 import { MARKS, MARK_SETS, markDrawing, markKind } from '@/lib/storage'
+import { LONG_PRESS_MS, MOVE_PX } from '@/lib/presses'
 
 const PROPS = { name: 'Squats', date: 'Thursday 22 October', mark: null }
 
@@ -225,6 +226,42 @@ describe('DayMark', () => {
     await button.trigger('keydown', { key: 'Delete' })
     await button.trigger('keydown', { key: 'a' })
     expect(wrapper.emitted('toggle')).toEqual([['back'], ['empty']])
+  })
+
+  it('takes a tap, a long press and a scroll from the pointer, and keeps back the menu (K201)', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(DayMark, { props: PROPS })
+      const button = wrapper.get('button')
+      // jsdom has no PointerEvent: a MouseEvent stands in, with the pointer where it says.
+      const fire = (type: string, y = 0) =>
+        button.element.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, clientX: 0, clientY: y }),
+        )
+      // A tap: counted as it lifts, and its click not again.
+      fire('pointerdown')
+      fire('pointerup')
+      await button.trigger('click')
+      // A long press: back as soon as it is long enough.
+      fire('pointerdown')
+      vi.advanceTimersByTime(LONG_PRESS_MS)
+      fire('pointerup')
+      // A press that becomes a scroll, one the browser cancels and one dragged off: nothing.
+      fire('pointerdown')
+      fire('pointermove', MOVE_PX + 1)
+      fire('pointerup')
+      fire('pointerdown')
+      fire('pointercancel')
+      fire('pointerdown')
+      fire('pointerleave')
+      vi.advanceTimersByTime(LONG_PRESS_MS)
+      expect(wrapper.emitted('toggle')).toEqual([['add'], ['back']])
+      const menu = new Event('contextmenu', { cancelable: true })
+      button.element.dispatchEvent(menu)
+      expect(menu.defaultPrevented).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('emits toggle on click', async () => {

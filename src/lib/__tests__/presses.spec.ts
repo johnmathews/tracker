@@ -6,8 +6,9 @@ import type { Press } from '@/lib/tracker'
 
 /** A pointer event stand-in: jsdom has no PointerEvent. */
 const ptr = (x = 0, y = 0, button = 0) => ({ clientX: x, clientY: y, button }) as PointerEvent
-const click = () => ({ preventDefault: vi.fn() }) as unknown as MouseEvent
-const key = (k: string) => ({ key: k, preventDefault: vi.fn() }) as unknown as KeyboardEvent
+const click = () => ({ preventDefault: vi.fn<() => void>() }) as unknown as MouseEvent
+const key = (k: string) =>
+  ({ key: k, preventDefault: vi.fn<() => void>() }) as unknown as KeyboardEvent
 
 let pressed: Press[]
 let on: ReturnType<typeof pressHandlers>
@@ -122,7 +123,7 @@ describe('pressHandlers', () => {
   })
 
   it('keeps back the context menu a long press would open', () => {
-    const e = { preventDefault: vi.fn() } as unknown as Event
+    const e = { preventDefault: vi.fn<() => void>() } as unknown as Event
     on.contextmenu(e)
     expect(e.preventDefault).toHaveBeenCalled()
   })
