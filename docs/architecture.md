@@ -88,7 +88,9 @@ small counts as words: `numberWord` ("two", or "Two" to open a sentence, figures
 `countOf` ("one change", "two changes"). `src/lib/plans.ts` decides which week's plan a week
 shows; `src/lib/dates.ts` holds the week maths (Monday of a week, `YYYY-MM-DD` keys and back,
 labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `src/lib/presses.ts`
-(`pressHandlers`, K201) tells a day box's press, long press and triple press apart, and its keys. The planner's screens
+(`pressHandlers`, K201) tells a day box's press, long press and triple press apart, and its keys;
+`src/lib/pressAnimation.ts` holds the press animations, when a press plays one
+(`animationPen`) and Random's pick (K204). The planner's screens
 (§6.6) use `src/lib/screens.ts` (a section's screen classes), `useScreenSprint`
 (`src/composables/screenSprint.ts`, never resting across two screens), `useBarReveal`
 (`src/composables/barReveal.ts`, the navbar out of sight) and `useFullscreen`
@@ -162,7 +164,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       Connect; then leaves for Claude's callback
 ├── SettingsPage.vue    the SettingsPage card, at #/settings: Back to the week, then a tab per
 │   │                   section (K119, the Tabs primitive), each at #/settings/<tab>:
-│   │                   Appearance (Week title, Marks, then Theme, K136), Daily goal (K85),
+│   │                   Appearance (Week title, Marks, Press animation, then Theme, K136,
+│   │                   K205), Daily goal (K85),
 │   │                   Your data (Export and Import…, see §4) and Connections
 │   └── ConnectionsSection.vue   the Connections row (K74): the MCP address with Copy and how to
 │                       connect Claude, the Apps connected by OAuth, and the personal Tokens
@@ -270,6 +273,7 @@ the settings.
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
+| `pressAnimation`              | `tracker-settings-v1` (the device)        | written once picked (K205): `pop`, `wiggle`, `stardust`, `explosion`, `fireworks`, `whirlpool`, `stamp`, `splat`, `ripple`, `random` or `none`; unpicked, Pop, or None under reduced motion |
 | `configMode`                  | no                                        | `false` (normal mode) on every load                                         |
 | `weekOffset`                  | no                                        | `0` is the current week                                                     |
 | `now`                         | no                                        | a ref so "today" can move; see §5                                           |
@@ -458,7 +462,7 @@ with storage blocked or full the app keeps working in memory.
 | `tracker-cache-v8:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
 | `tracker-outbox-v8:<user>`                     | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
-| `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`       | both    |
+| `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, `markSet` and `pressAnimation` | both    |
 | `tracker-cache-v7:<user>`, `-outbox-v7:<user>` | the cache and outbox from before counted sets; moved at sign-in as they are     | never   |
 | `tracker-cache-v6:<user>`, `-outbox-v6:<user>` | the cache and outbox from before details had weeks; moved at sign-in (below)    | never   |
 | `tracker-cache-v5:<user>`, `-outbox-v5:<user>` | the cache and outbox from before trackers; moved at sign-in onto the first three | never   |
@@ -760,7 +764,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   the Profile page or from the Menu) drops any page's hash, so the next sign-in opens on the week. The marks' pens are fixed, so
   there is no Ink setting (K10). The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
-  its set's three marks with `DayMarkDrawing`, the mark without its button (K20).
+  its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
+  is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
+  chosen animation on a pick or a press (K205).
 - **An item's own page** (K64, K65, the ItemPage card). The handoff has nowhere to keep more about
   an exercise or a food than its row. `ItemPage.vue`, at `#/item/<section>/<id>`, is one of
   Settings' family: no Header, Settings' sizes, in the page's centred column (K176). Its layout is
@@ -966,7 +972,10 @@ its `seed`, the item's id and the date (`markVariation`, K203). The button's pre
 `pressHandlers` (`src/lib/presses.ts`, K201): a press is `add` as it comes up, a long press
 (500ms, within 10px) `back` as soon as it is long enough, and the third of three presses each
 within 400ms `empty`; the click a pointer press ends with is ignored, any other click is `add`,
-Backspace is `back` and Delete `empty`. It emits `toggle` with the press; the stores step the day
+Backspace is `back` and Delete `empty`. It emits `toggle` with the press, then, for an `add`, waits
+for the update and plays the device's press animation over the button when the box gained a set or
+landed on great (`animationPen`, `playPressAnimation`, K204). The planner store's `pressAnimation`
+is the pick, or Pop unpicked and None when App's `useMediaQuery` reports reduced motion (K205); the stores step the day
 with `cycleDay` (`nextMark`, `prevMark`) or `countDay` (`nextCount`, `fewerCount`)
 (`src/lib/tracker.ts`) over `cycleFor(type, markSet)`, which reads
 the type's `cycle` from the registry. The cycles live in `src/lib/trackerTypes.ts`, and `tracker.ts`

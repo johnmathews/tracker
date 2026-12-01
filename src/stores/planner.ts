@@ -23,7 +23,9 @@ import {
   type KnownSettings,
   type MarkSet,
   type WeekTitle,
+  parsePressAnimation,
 } from '@/lib/storage'
+import { effectivePressAnimation, type PressAnimation } from '@/lib/pressAnimation'
 import type { Theme } from '@/lib/theme'
 import {
   arrangementOf,
@@ -95,6 +97,17 @@ export const usePlannerStore = defineStore('planner', () => {
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
   const markSet = ref<MarkSet>(parseSettings(readKey(SETTINGS_KEY)).markSet)
+  /** The press animation the person picked on this device (K205), or null for the default. */
+  const pressAnimationPick = ref<PressAnimation | null>(parsePressAnimation(readKey(SETTINGS_KEY)))
+  /** Whether the device asks for reduced motion; App keeps it current (useMediaQuery). */
+  const reducedMotion = ref(false)
+  /** What a press plays (K205): the pick, else Pop, or None under reduced motion. */
+  const pressAnimation = computed<PressAnimation>(() =>
+    effectivePressAnimation(pressAnimationPick.value, reducedMotion.value),
+  )
+  function setPressAnimation(next: PressAnimation): void {
+    pressAnimationPick.value = next
+  }
   /** Whether the user has settings of their own (from the server, a change, or an import). */
   const settingsSaved = ref(false)
   /** Config mode shows the plan-editing controls; normal mode only ticks cells. Not persisted. */
@@ -281,9 +294,18 @@ export const usePlannerStore = defineStore('planner', () => {
     const stored = parseJson(readKey(SETTINGS_KEY))
     writeKey(SETTINGS_KEY, { ...(isRecord(stored) ? stored : {}), markSet: next })
   })
+  watch(pressAnimationPick, (next) => {
+    if (!next) return
+    const stored = parseJson(readKey(SETTINGS_KEY))
+    writeKey(SETTINGS_KEY, { ...(isRecord(stored) ? stored : {}), pressAnimation: next })
+  })
 
   return {
     markSet,
+    pressAnimation,
+    pressAnimationPick,
+    reducedMotion,
+    setPressAnimation,
     weekOffset,
     accent,
     goals,

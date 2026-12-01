@@ -130,4 +130,22 @@ describe('RadioCard', () => {
     expect(row.classes()).not.toContain('items-start')
     wrapper.unmount()
   })
+
+  it('lays short rows out in columns, two to a row on a phone, each at least 44px (K205)', () => {
+    const wrapper = mount(RadioCard, {
+      props: { label: 'Press animation', options: marks, modelValue: 'ticks', columns: true },
+    })
+    expect(wrapper.attributes('data-columns')).toBe('')
+    const group = wrapper.get('[role="radiogroup"]')
+    expect(group.classes()).toEqual(expect.arrayContaining(['grid', 'max-sm:grid-cols-2']))
+    const row = wrapper.findAll('[role="radio"]')[0]!
+    expect(row.classes()).toEqual(expect.arrayContaining(['min-h-11', 'max-sm:flex-nowrap']))
+    expect(row.classes()).not.toContain('min-h-19')
+    // Without columns, the list and its rows are as they were.
+    const list = mountCard('ticks', false)
+    expect(list.attributes('data-columns')).toBeUndefined()
+    expect(list.get('[role="radiogroup"]').classes()).toContain('flex-col')
+    wrapper.unmount()
+    list.unmount()
+  })
 })

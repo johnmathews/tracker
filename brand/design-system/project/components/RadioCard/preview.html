@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=1140 subtitle="A row per choice with a picture of it, or a line saying what it means: the Marks setting and an app’s access; hover and focus" -->
+<!-- @dsCard group="Forms" height=1420 subtitle="A row per choice with a picture of it, a line saying what it means, or short rows in columns: the Marks setting, an app’s access and Press animation; hover and focus" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -37,6 +37,14 @@
     .choice[aria-checked="true"] { padding-block: calc(var(--space-2) - 1px); }
     .choice .picture { width: 100%; padding-left: calc(20px + var(--space-3)); }
   }
+  /* Short rows in columns (K205): a word each, as many to a row as fit at 150px, two on a phone. */
+  .choices.columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+  .choice.short { min-height: 44px; }
+  .choice.short[aria-checked="true"] { padding-block: calc(var(--space-1) - 1px); }
+  @media (max-width: 639px) {
+    .choices.columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .choice.short { flex-wrap: nowrap; }
+  }
   /* Mark sets (K20): the app's DayMark paths as inline SVG. A squiggle fills its drawing; a tick or
      face set strokes its symbol in the pen at 4.5 units; a stamped set fills the box solid in the
      pen with the symbol in paper at 3.25 units. The box is drawn last, over the ink. */
@@ -58,6 +66,9 @@
 </div>
 <div class="cell"><p class="caption state">With a line each: an app’s access on the connect screen, Read only chosen</p>
   <div class="field"><span class="label" id="l3">What Claude can do</span><div class="choices" role="radiogroup" aria-labelledby="l3" style="max-width:336px"><button type="button" role="radio" class="choice has-hint" aria-checked="true" tabindex="0" aria-labelledby="n3a" aria-describedby="h3a"><span class="dot" aria-hidden="true"></span><span class="what"><span class="body" id="n3a">Read only</span><span class="caption" id="h3a">See your plans, marks and notes.</span></span></button><button type="button" role="radio" class="choice has-hint" aria-checked="false" tabindex="-1" aria-labelledby="n3b" aria-describedby="h3b"><span class="dot" aria-hidden="true"></span><span class="what"><span class="body" id="n3b">Read and change</span><span class="caption" id="h3b">Also mark days, and add and edit items.</span></span></button></div></div>
+</div>
+<div class="cell"><p class="caption state">Short rows in columns: Press animation in Settings, Pop chosen (K205)</p>
+  <div class="field"><span class="label" id="l4">Press animation</span><div class="choices columns" role="radiogroup" aria-labelledby="l4"><button type="button" role="radio" class="choice short" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span class="body name">Pop</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Wiggle</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Stardust</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Explosion</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Fireworks</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Whirlpool</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Stamp</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Splat</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Ripple</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Random</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">None</span></button></div></div>
 </div>
 <script>
 (() => {

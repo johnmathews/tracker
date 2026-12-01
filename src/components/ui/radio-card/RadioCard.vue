@@ -12,6 +12,11 @@ const props = defineProps<{
   label: string
   /** The choices, in sentence case, each short enough for one line. */
   options: Option[]
+  /**
+   * Short rows in columns (K205): for many choices that are a word each, with no picture and no
+   * line ("Press animation"). Two to a row on a phone, as many as fit at 150px elsewhere.
+   */
+  columns?: boolean
   /** Classes for the wrapper, for layout. */
   class?: HTMLAttributes['class']
 }>()
@@ -40,13 +45,21 @@ function onValue(value: unknown): void {
   reaches the chosen row and the arrow keys move between rows and choose them.
 -->
 <template>
-  <div data-slot="radio-card" :class="cn('flex flex-col gap-2', props.class)">
+  <div
+    data-slot="radio-card"
+    :data-columns="columns ? '' : undefined"
+    :class="cn('flex flex-col gap-2', props.class)"
+  >
     <span :id="labelId" data-slot="radio-card-label" class="label text-ink">{{ label }}</span>
     <RadioGroupRoot
       :model-value="model"
       :aria-labelledby="labelId"
       orientation="vertical"
-      class="flex flex-col gap-2"
+      :class="
+        columns
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,150px),1fr))] gap-2 max-sm:grid-cols-2'
+          : 'flex flex-col gap-2'
+      "
       @update:model-value="onValue"
     >
       <RadioGroupItem
@@ -54,7 +67,7 @@ function onValue(value: unknown): void {
         :key="option.value"
         :value="option.value"
         data-slot="radio-card-option"
-        :class="radioCardVariants({ hint: !!option.hint })"
+        :class="radioCardVariants({ hint: !!option.hint, short: !!columns && !option.hint })"
         :aria-labelledby="option.hint ? `${labelId}-${option.value}` : undefined"
         :aria-describedby="option.hint ? `${labelId}-${option.value}-hint` : undefined"
       >

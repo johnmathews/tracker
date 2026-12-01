@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
-import type { PortableSettings } from '@/lib/storage'
+import { SETTINGS_KEY, type PortableSettings } from '@/lib/storage'
 import type { SettingsTab } from '@/lib/routes'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
@@ -290,6 +290,70 @@ describe('Daily goal in Settings (K85)', () => {
       goals: 'Run 5 km.',
       limits: '',
     })
+  })
+})
+
+describe('Press animation in Settings (K205)', () => {
+  const control = () => wrapper.get('[data-testid="press-animation-control"]')
+  const row = (name: string) =>
+    control()
+      .findAll('[role="radio"]')
+      .find((r) => r.text() === name)!
+  const sample = () => wrapper.get('[data-slot="press-animation-sample"]')
+
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate
+  })
+
+  it('sits between Marks and Theme: the nine, Random and None in columns, Pop unpicked', async () => {
+    await openSettings({ tab: 'appearance' })
+    const text = control().element.closest('section')!.textContent!
+    const at = (label: string): number => text.indexOf(label)
+    expect(at('Marks')).toBeLessThan(at('Press animation'))
+    expect(at('Press animation')).toBeLessThan(at('Theme'))
+    expect(control().attributes('data-columns')).toBe('')
+    expect(
+      control()
+        .findAll('[role="radio"]')
+        .map((r) => r.text()),
+    ).toEqual([
+      'Pop',
+      'Wiggle',
+      'Stardust',
+      'Explosion',
+      'Fireworks',
+      'Whirlpool',
+      'Stamp',
+      'Splat',
+      'Ripple',
+      'Random',
+      'None',
+    ])
+    expect(row('Pop').attributes('aria-checked')).toBe('true')
+    // Its name is its caption; the drawing, with its count, is hidden from screen readers.
+    expect(sample().get('.caption').text()).toBe('Press to try it')
+    expect(sample().get('[aria-hidden="true"]').find('svg').exists()).toBe(true)
+    expect(sample().attributes('aria-label')).toBeUndefined()
+  })
+
+  it('picked, keeps the pick on the device and plays it on the box; a press there plays it again', async () => {
+    let plays = 0
+    Element.prototype.animate = function () {
+      plays++
+      return { onfinish: null } as unknown as Animation
+    }
+    await openSettings({ tab: 'appearance' })
+    await row('Wiggle').trigger('click')
+    await settle()
+    expect(row('Wiggle').attributes('aria-checked')).toBe('true')
+    expect(usePlannerStore().pressAnimation).toBe('wiggle')
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).pressAnimation).toBe('wiggle')
+    expect(plays).toBe(1)
+    await sample().trigger('click')
+    expect(plays).toBe(2)
+    await row('None').trigger('click')
+    await sample().trigger('click')
+    expect(plays).toBe(2)
   })
 })
 

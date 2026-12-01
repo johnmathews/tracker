@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { computed, type HTMLAttributes } from 'vue'
+import { computed, nextTick, ref, type HTMLAttributes } from 'vue'
 import { cn } from '@/lib/utils'
 import type { Mark, MarkSet } from '@/lib/storage'
 import { pressHandlers } from '@/lib/presses'
+import {
+  animationPen,
+  nextPressAnimation,
+  playPressAnimation,
+  type BoxState,
+  type PressAnimation,
+} from '@/lib/pressAnimation'
 import type { Press } from '@/lib/tracker'
 import { dayMarkLabel } from '.'
 import DayMarkDrawing from './DayMarkDrawing.vue'
@@ -43,6 +50,11 @@ const props = withDefaults(
      * are). The button takes 86% of the cell's shorter side, up to 128px; paper keeps 64px.
      */
     fill?: boolean
+    /**
+     * What a press that adds a set plays (K204): the device's press animation, from Settings.
+     * None by default, so a box outside the week (the card, the style guide) stays still.
+     */
+    animation?: PressAnimation
     class?: HTMLAttributes['class']
   }>(),
   {
@@ -54,6 +66,7 @@ const props = withDefaults(
     sets: 0,
     seed: undefined,
     fill: false,
+    animation: 'none',
     class: undefined,
   },
 )
@@ -62,9 +75,28 @@ const emit = defineEmits<{ toggle: [press: Press] }>()
 
 const label = computed(() => dayMarkLabel(props))
 
+const button = ref<HTMLButtonElement | null>(null)
+
+/**
+ * After this box's own press has changed it, the press animation (K204): only for a press that
+ * adds, and only when the box shows the change once Vue has applied it, so a press that changed
+ * nothing, a step back and a change from another device play nothing. `before` is read before the
+ * press is emitted; the emit queues the update that `nextTick` then waits for.
+ */
+async function animate(before: BoxState): Promise<void> {
+  await nextTick()
+  const pen = animationPen(before, { mark: props.mark, count: props.count }, props.sets)
+  if (!pen || !button.value) return
+  const kind = nextPressAnimation(props.animation)
+  if (kind) playPressAnimation(button.value, kind, pen)
+}
+
 // A press, a long press and a triple press (K201); a locked day takes none.
 const on = pressHandlers((press) => {
-  if (!props.locked) emit('toggle', press)
+  if (props.locked) return
+  const before = { mark: props.mark, count: props.count }
+  emit('toggle', press)
+  if (press === 'add' && props.animation !== 'none') void animate(before)
 })
 </script>
 
@@ -79,7 +111,8 @@ const on = pressHandlers((press) => {
   as a pen line shows through marker, and each box turns and tilts its drawing by its `seed` (K203).
   A counted day (K198) is the solid fill in its pen in any set, with the count on it in paper at 700
   (K202). A press steps the day on, a long press steps it back and a triple press empties it; on
-  the keyboard Enter or Space, Backspace and Delete (K201). The rest of the cell is quiet space, so the 2px focus
+  the keyboard Enter or Space, Backspace and Delete (K201). A press that adds plays the device's
+  press animation over the box, in its pen (K204). The rest of the cell is quiet space, so the 2px focus
   ring at 2px offset never touches a neighbour. With `fill`, on screen the whole thing scales to its cell
   (DayMark card, Filling a cell), the drawing at 94% of the button.
 -->
@@ -97,9 +130,10 @@ const on = pressHandlers((press) => {
     "
   >
     <button
+      ref="button"
       type="button"
       data-slot="day-mark-button"
-      class="grid size-16 touch-manipulation place-items-center rounded-md select-none [-webkit-touch-callout:none]"
+      class="relative grid size-16 touch-manipulation place-items-center rounded-md select-none [-webkit-touch-callout:none]"
       :class="[fill && 'screen:size-[min(86cqw,86cqh,128px)]', locked ? 'cursor-default' : 'group']"
       :aria-pressed="mark !== null"
       :aria-label="label"

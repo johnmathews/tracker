@@ -18,6 +18,7 @@ import {
   parseDietData,
   parsePlannerData,
   parseSettings,
+  parsePressAnimation,
   normalisePortableSettings,
   readKey,
   writeKey,
@@ -290,6 +291,17 @@ describe('normalisePortableSettings', () => {
     })
     expect(normalisePortableSettings({ ...base, itemSections: 'none' })).toEqual(base)
     expect(normalisePortableSettings({ ...base, itemSections: {} })).toEqual(base)
+  })
+})
+
+describe('parsePressAnimation (K205)', () => {
+  it('reads a pick, and null for none, a bad value or an unreadable key', () => {
+    expect(parsePressAnimation(JSON.stringify({ pressAnimation: 'splat' }))).toBe('splat')
+    expect(parsePressAnimation(JSON.stringify({ pressAnimation: 'none' }))).toBe('none')
+    expect(parsePressAnimation(JSON.stringify({ theme: 'dark' }))).toBeNull()
+    expect(parsePressAnimation(JSON.stringify({ pressAnimation: 'confetti' }))).toBeNull()
+    expect(parsePressAnimation('{not json')).toBeNull()
+    expect(parsePressAnimation(null)).toBeNull()
   })
 })
 

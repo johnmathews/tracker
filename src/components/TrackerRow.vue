@@ -20,6 +20,7 @@ import { computed } from 'vue'
 import { Pause } from '@lucide/vue'
 import type { Day } from '@/stores/planner'
 import type { Mark, MarkSet } from '@/lib/storage'
+import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Tracked } from '@/lib/tracker'
 import { Chip } from '@/components/ui/chip'
 import { DayMark } from '@/components/ui/day-mark'
@@ -46,6 +47,8 @@ const props = defineProps<{
   sets?: number
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
+  /** What a press that adds a set plays (K204): the device's press animation. None when not given. */
+  animation?: PressAnimation
   /** Which days are locked (a programme tracker's, programmes spec §8): they don't press. */
   locked?: boolean[]
   /** A paused activity's sentence (spec §9.5), read in place of its seven boxes. */
@@ -171,6 +174,7 @@ const lines = computed(() => ({
         :count="counts?.[i] ?? 0"
         :sets="sets ?? 0"
         :set="markSet"
+        :animation="animation"
         :locked="locked?.[i] ?? false"
         :seed="`${item.id}|${d.key}`"
         fill

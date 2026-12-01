@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Day } from '@/stores/planner'
 import type { Mark, MarkSet } from '@/lib/storage'
+import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Press, Tracked } from '@/lib/tracker'
 import { useGridNav } from '@/composables/gridNav'
 import { ref } from 'vue'
@@ -24,6 +25,8 @@ defineProps<{
   setsFor?: (item: Tracked) => number
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
+  /** What a press that adds a set plays (K204): the device's press animation. None when not given. */
+  animation?: PressAnimation
   detailsFor?: (item: Tracked) => string[]
   /** Each item's notes, from its details (the same on every week); none when not given. */
   noteFor?: (item: Tracked) => string
@@ -159,6 +162,7 @@ useGridNav(table, {
         :counts="countsFor?.(it.id)"
         :sets="setsFor?.(it)"
         :mark-set="markSet"
+        :animation="animation"
         :locked="lockedDays"
         :paused="pausedFor?.(it) ?? null"
         @toggle="(day: number, press: Press) => $emit('toggle', it.id, day, press)"

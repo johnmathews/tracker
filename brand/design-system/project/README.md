@@ -15,7 +15,7 @@ Tracker is a weekly plan for exercise and diet: one row per exercise or food, on
 - **Simple and durable.** A tool for years of ordinary weeks. Nothing in it wears out or goes out of fashion: hairline rules, two typefaces, almost no shadow.
 - **Rooted in now.** This week fills the screen. Nothing archival competes with it. This is what the whiteboard lends.
 - **Quiet record.** Months and years sit below, small and dense. A week off shows as empty rings, plainly, without comment. This is what Apple Notes and the Moleskine lend: restraint and quality, not their look.
-- **A mark per session.** The marker stroke is the whole reward: green for a day done well, yellow for part of one, red for a day that was too difficult, all of them counted. No streaks, badges, confetti or slogans, and no guilt for a red one.
+- **A mark per session.** The marker stroke is the whole reward: green for a day done well, yellow for part of one, red for a day that was too difficult, all of them counted. No streaks, badges, confetti or slogans, and no guilt for a red one. A press that adds a set may answer with a small animation in the box's own pen, the device's pick (K204).
 
 ## Two layers, one system
 
@@ -34,7 +34,7 @@ Tracker is a weekly plan for exercise and diet: one row per exercise or food, on
 ## Never
 
 - Fake paper texture, handwriting fonts, leather, binding or any skeuomorphism.
-- Confetti, streak flames, badges, points, motivational slogans, exclamation marks.
-- The `pen` colours on anything but their marks (and `pen` on a met day's underlined name, K60, on a met week's underlined count in RecentWeeks, K64, and as the app icon's ground, K139; on a programme, the underline of a met week's count in the ProgrammeGrid, K143, a met week's dot in the ProgrammeChart, K145, and the work done filling a WorkChart's columns, K180).
+- Confetti, streak flames, badges, points, motivational slogans, exclamation marks. The press animation (K204) is the one motion a press may make: on its own box, in its own pen, chosen per device.
+- The `pen` colours on anything but their marks (and `pen` on a met day's underlined name, K60, on a met week's underlined count in RecentWeeks, K64, and as the app icon's ground, K139; on a programme, the underline of a met week's count in the ProgrammeGrid, K143, a met week's dot in the ProgrammeChart, K145, and the work done filling a WorkChart's columns, K180; and the press animation's ink around a box just pressed, K204).
 - `pen-missed` standing in for `error-ink`: a missed day is a record, never an error.
 - Uppercase letter-spaced labels, monospace numbers, gradients, glows, emoji.

@@ -1,0 +1,265 @@
+<title>Press animation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Two questions about a small animation
+  when a press adds a set: 1. which animations the app offers, 2. how Settings, Appearance offers
+  them. The box, the pens, the count, the presses (K201) and the week grid stay as they are.
+  Everything moving is drawn by proto.js, with the DayMark's own paths (paths.js).
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2, .question h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p, .question > header p { margin: 0; }
+  .mockup-head ul, .question ul { margin: 0; padding-left: 1.2em; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .question { display: grid; gap: var(--space-8, 32px); border-top: 1px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > header { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .panes.wide { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .pane:has(.gallery) { overflow: visible; }
+  .note { border-left: 3px solid var(--ink); padding: var(--space-2) var(--space-3); background: var(--tile); border-radius: var(--radius-sm); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- The DayMark, as its card draws it (K198, K202, K203). ---- */
+  .mark { position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent;
+          display: grid; place-items: center; color: inherit; cursor: pointer;
+          -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  .mark svg { width: 60px; height: 60px; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+  .mark .outline { stroke: var(--control-border); }
+  .mark [data-pen="great"] { fill: var(--pen); }
+  .mark [data-pen="partial"] { fill: var(--pen-partial); }
+  .mark [data-pen="missed"] { fill: var(--pen-missed); }
+  .mark .count { fill: var(--canvas); font-family: var(--font-serif); font-weight: 700; font-variant-numeric: lining-nums; }
+
+  /* ---- The animation layer: over the box, wider than it, never in the pointer's way. ---- */
+  .fx-layer { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+  .fx-dot { position: absolute; left: 0; top: 0; border-radius: 50%; background: currentColor; will-change: transform, opacity; }
+  .fx-dot.star { border-radius: 0; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+  .fx-dot.streak { border-radius: 2px; }
+  .fx-ring { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; box-sizing: border-box;
+             border: 2.5px solid currentColor; border-radius: 30%; }
+
+  /* ---- 1. The gallery ---- */
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+  .fx-card { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-4) var(--space-2) var(--space-3);
+             border: 1px solid var(--line); border-radius: var(--radius-md); text-align: center; }
+  .fx-card .stage-box { width: 76px; height: 76px; display: grid; place-items: center; margin-bottom: var(--space-2); }
+  .fx-card .fx-name { font-weight: 600; }
+  .fx-card .fx-what { color: var(--ink-secondary); }
+  .fx-card[data-suggested] .fx-name::after { content: " · new"; font-weight: 400; color: var(--ink-secondary); }
+  .group-label { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
+
+  /* ---- 2. The week (WeekGrid, as its card draws it) ---- */
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .grid { color: inherit; font: inherit; width: 100%; min-width: 728px; border-collapse: collapse; table-layout: fixed; }
+  .c-name { width: 200px; }
+  .grid th, .grid td { padding: 0; font-weight: inherit; }
+  .grid thead tr { border-bottom: 1px solid var(--ink); }
+  .grid thead th.d { padding: var(--space-2) 0; text-align: center; font-size: 18px; line-height: 26px; font-weight: 600; }
+  .grid tbody tr { border-bottom: 1px solid var(--line); }
+  .grid th[scope="row"] { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; vertical-align: middle; }
+  .nl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .grid .name { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .chip { background: var(--tile); color: var(--ink-secondary); border-radius: var(--radius-sm); padding: 0 var(--space-2); white-space: nowrap; font-size: 18px; line-height: 26px; }
+  .day { width: 76px; height: 76px; margin: 0 auto; display: grid; place-items: center; }
+  @media (max-width: 639px) {
+    .c-name { width: 112px; }
+    .grid { min-width: 644px; }
+    .grid .name { font-size: 17px; line-height: 24px; }
+    .chip { font-size: 15px; line-height: 22px; }
+    .grid th[scope="row"], .grid thead th:first-child { position: sticky; left: 0; z-index: 3; background: var(--canvas); }
+  }
+  .log { margin: var(--space-3) 0 0; color: var(--ink-secondary); min-height: 1.5em; font-variant-numeric: tabular-nums; }
+  /* The page's own picker, in SegmentedControl's look. */
+  .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+  .seg button { height: 42px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 14px/20px var(--font-sans); cursor: pointer; }
+  .seg button:hover { background: var(--tile); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .field { display: flex; flex-direction: column; gap: var(--space-2); }
+
+  /* ---- 3. Settings (SettingsPage's Appearance, RadioCard as its card draws it) ---- */
+  .settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: start; gap: var(--space-4); }
+  .settings h3 { margin: 0; }
+  .settings .controls { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+  @media (max-width: 639px) { .settings { grid-template-columns: minmax(0, 1fr); } }
+  .choices { display: flex; flex-direction: column; gap: var(--space-2); max-width: 576px; }
+  .choice { display: flex; align-items: center; gap: var(--space-3); min-height: 76px; padding: var(--space-1) var(--space-3);
+            border: 1px solid var(--control-border); border-radius: var(--radius-md); background: transparent; color: var(--ink);
+            font: inherit; text-align: left; cursor: pointer; }
+  .choice:hover { background: var(--tile); }
+  .choice[aria-checked="true"] { border: 2px solid var(--ink); padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px); }
+  .choice .cname { flex: 1; min-width: 0; }
+  .choice .picture { display: flex; gap: var(--space-3); }
+  .dot { flex: none; width: 20px; height: 20px; border: 1px solid var(--control-border); border-radius: var(--radius-full); display: grid; place-items: center; }
+  .choice[aria-checked="true"] .dot { border: 2px solid var(--ink); }
+  .choice[aria-checked="true"] .dot::after { content: ""; width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--ink); }
+  .choice.has-hint { align-items: flex-start; min-height: 0; padding: var(--space-3); }
+  .choice.has-hint[aria-checked="true"] { padding: calc(var(--space-3) - 1px); }
+  .choice.has-hint .dot { margin-top: 3px; }
+  .choice .what { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .choice .what .body { font-weight: 600; }
+  .choice .what .caption { color: var(--ink-secondary); }
+  .choice .picture .mark { pointer-events: none; }
+  .choices.two-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); max-width: 576px; }
+  .fx-sample { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-secondary); }
+  .seg-static { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); align-self: flex-start; }
+  .seg-static span { height: 42px; padding: 0 var(--space-4); display: grid; place-items: center; font: 600 14px/20px var(--font-sans); border-radius: var(--radius-sm); }
+  .seg-static span.on { background: var(--ink); color: var(--on-ink); }
+  .muted { color: var(--ink-secondary); }
+  .anyway { margin-left: var(--space-2); height: 36px; padding: 0 var(--space-3); border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--ink); color: var(--on-ink); font: 600 14px/20px var(--font-sans); cursor: pointer; }
+  @media (prefers-reduced-motion: no-preference) { .choice { transition: background-color 120ms ease-out; } }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-01 · Tracker</p>
+    <h1 class="title-1">Press animation</h1>
+    <p class="body">A small animation plays when a press adds a set, on top of the count going up. Settings, Appearance lets each device pick one, or Random, or None. The box, the pens, the count and the presses (K201) stay as they are.</p>
+    <p class="body note">The design system says “Nothing celebrates” and “no confetti” today. This changes that rule. To keep it calm: every animation draws only in the box’s own pen (green, or yellow before the goal), it lasts under a second, and nothing plays when the device asks for reduced motion.</p>
+    <p class="body note reduced-note" hidden><strong>This device asks for reduced motion, so nothing on this page moves.</strong> <button type="button" class="anyway" data-motion-anyway>Play them anyway on this page</button></p>
+    <ul class="body">
+      <li>1. Which animations to offer. Press each box to try it.</li>
+      <li>2. How Settings offers them (decided: B).</li>
+    </ul>
+  </header>
+
+  <!-- ===================== 1. The animations ===================== -->
+  <section class="question" id="q-kinds" aria-labelledby="q-kinds-h">
+    <header>
+      <h2 class="title-1" id="q-kinds-h">1. The animations: press each box</h2>
+      <p class="body">Each press adds a set to Push Ups (2 × 10) and plays the animation. The box turns green at 2 and counts on, as now. Keep any you like; drop the rest.</p>
+    </header>
+    <div class="panes">
+      <div class="pane" data-theme="light">
+        <p class="label pane-label">Light</p>
+        <p class="caption group-label">Your six</p>
+        <div class="gallery">
+          <div class="fx-card" data-fx="pop"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Pop</span><span class="caption fx-what">The mark swells and settles</span></div>
+          <div class="fx-card" data-fx="wiggle"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Wiggle</span><span class="caption fx-what">The box shakes its head</span></div>
+          <div class="fx-card" data-fx="stardust"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Stardust</span><span class="caption fx-what">Tiny stars rise and fade</span></div>
+          <div class="fx-card" data-fx="explosion"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Explosion</span><span class="caption fx-what">Dots and streaks burst out</span></div>
+          <div class="fx-card" data-fx="fireworks"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Fireworks</span><span class="caption fx-what">Two sparks climb and burst</span></div>
+          <div class="fx-card" data-fx="whirlpool"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Whirlpool</span><span class="caption fx-what">Dots spiral into the box</span></div>
+        </div>
+        <p class="caption group-label" style="margin-top: var(--space-4)">Three more, in the notebook’s own terms</p>
+        <div class="gallery">
+          <div class="fx-card" data-fx="stamp" data-suggested><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Stamp</span><span class="caption fx-what">The mark lands like a rubber stamp</span></div>
+          <div class="fx-card" data-fx="splat" data-suggested><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Splat</span><span class="caption fx-what">Marker ink flicks past the box</span></div>
+          <div class="fx-card" data-fx="ripple" data-suggested><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Ripple</span><span class="caption fx-what">A ring spreads out and fades</span></div>
+        </div>
+      </div>
+      <div class="pane" data-theme="dark">
+        <p class="label pane-label">Dark</p>
+        <p class="caption group-label">Your six</p>
+        <div class="gallery">
+          <div class="fx-card" data-fx="pop"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Pop</span><span class="caption fx-what">The mark swells and settles</span></div>
+          <div class="fx-card" data-fx="wiggle"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Wiggle</span><span class="caption fx-what">The box shakes its head</span></div>
+          <div class="fx-card" data-fx="stardust"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Stardust</span><span class="caption fx-what">Tiny stars rise and fade</span></div>
+          <div class="fx-card" data-fx="explosion"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Explosion</span><span class="caption fx-what">Dots and streaks burst out</span></div>
+          <div class="fx-card" data-fx="fireworks"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Fireworks</span><span class="caption fx-what">Two sparks climb and burst</span></div>
+          <div class="fx-card" data-fx="whirlpool"><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Whirlpool</span><span class="caption fx-what">Dots spiral into the box</span></div>
+        </div>
+        <p class="caption group-label" style="margin-top: var(--space-4)">Three more, in the notebook’s own terms</p>
+        <div class="gallery">
+          <div class="fx-card" data-fx="stamp" data-suggested><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Stamp</span><span class="caption fx-what">The mark lands like a rubber stamp</span></div>
+          <div class="fx-card" data-fx="splat" data-suggested><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Splat</span><span class="caption fx-what">Marker ink flicks past the box</span></div>
+          <div class="fx-card" data-fx="ripple" data-suggested><div class="stage-box"><button type="button" class="mark"></button></div><span class="body fx-name">Ripple</span><span class="caption fx-what">A ring spreads out and fades</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="option" id="in-week">
+      <div class="option-head"><h2 class="title-2">In the week</h2><span class="label option-tag">Try them in place</span></div>
+      <p class="body">The real presses, with the animation picked here. A press that adds a set plays it. A day without sets (Plank) plays it only when a press lands on done (green). A long press, a triple press, a yellow or a red step plays nothing.</p>
+      <div class="field">
+        <span class="label" id="pick-l">Animation</span>
+        <div class="seg" role="group" aria-labelledby="pick-l" data-fx-pick>
+          <button type="button" data-fx="random" aria-pressed="true">Random</button>
+          <button type="button" data-fx="pop" aria-pressed="false">Pop</button>
+          <button type="button" data-fx="wiggle" aria-pressed="false">Wiggle</button>
+          <button type="button" data-fx="stardust" aria-pressed="false">Stardust</button>
+          <button type="button" data-fx="explosion" aria-pressed="false">Explosion</button>
+          <button type="button" data-fx="fireworks" aria-pressed="false">Fireworks</button>
+          <button type="button" data-fx="whirlpool" aria-pressed="false">Whirlpool</button>
+          <button type="button" data-fx="stamp" aria-pressed="false">Stamp</button>
+          <button type="button" data-fx="splat" aria-pressed="false">Splat</button>
+          <button type="button" data-fx="ripple" aria-pressed="false">Ripple</button>
+          <button type="button" data-fx="none" aria-pressed="false">None</button>
+        </div>
+      </div>
+      <div class="panes wide">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"></div><p class="caption log" aria-live="polite"></p></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"></div><p class="caption log" aria-live="polite"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 2. Settings ===================== -->
+  <section class="question" id="q-settings" aria-labelledby="q-settings-h">
+    <header>
+      <h2 class="title-1" id="q-settings-h">2. Settings, Appearance (decided: B)</h2>
+      <p class="body">A new setting, “Press animation”, between Marks and Theme. It is the device’s choice, like Marks (K20). Picking a row plays it once. Random picks a different one at each press.</p>
+    </header>
+
+    <section class="option" id="s-b" aria-labelledby="s-b-h">
+      <div class="option-head"><h2 class="title-2" id="s-b-h">B. Short rows in two columns, one box to try</h2><span class="label option-tag">Option B · your pick</span></div>
+      <p class="body">The same choices in half the height: a line each in two columns, and one box under them that plays the chosen animation, on a pick or a press.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="settings"><h3 class="title-2">Appearance</h3><div class="controls">
+            <p class="caption muted">… Week title, Marks …</p>
+            <div class="field"><span class="label" id="sb1">Press animation</span><div class="choices two-col" role="radiogroup" aria-labelledby="sb1" data-fx-group data-variant="short"></div>
+              <div class="fx-sample caption"><button type="button" class="mark" aria-label="Play the chosen animation"></button><span>Press to try it</span></div></div>
+            <div class="field"><span class="label">Theme</span><div class="seg-static"><span>Light</span><span>Dark</span><span class="on">Device</span></div></div>
+          </div></div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="settings"><h3 class="title-2">Appearance</h3><div class="controls">
+            <p class="caption muted">… Week title, Marks …</p>
+            <div class="field"><span class="label" id="sb2">Press animation</span><div class="choices two-col" role="radiogroup" aria-labelledby="sb2" data-fx-group data-variant="short"></div>
+              <div class="fx-sample caption"><button type="button" class="mark" aria-label="Play the chosen animation"></button><span>Press to try it</span></div></div>
+            <div class="field"><span class="label">Theme</span><div class="seg-static"><span>Light</span><span>Dark</span><span class="on">Device</span></div></div>
+          </div></div>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<script>
+  // The Settings rows, from one list. Picture rows carry their own box; short rows share the sample.
+  (() => {
+    const OPTIONS = [
+      ['pop', 'Pop'], ['wiggle', 'Wiggle'], ['stardust', 'Stardust'], ['explosion', 'Explosion'],
+      ['fireworks', 'Fireworks'], ['whirlpool', 'Whirlpool'], ['stamp', 'Stamp'], ['splat', 'Splat'],
+      ['ripple', 'Ripple'], ['random', 'Random'], ['none', 'None'],
+    ]
+    const CHOSEN = 'pop'
+    for (const group of document.querySelectorAll('[data-fx-group]')) {
+      const picture = group.dataset.variant === 'picture'
+      group.innerHTML = OPTIONS.map(([v, label]) => {
+        const on = v === CHOSEN
+        const pic = picture ? `<span class="picture"><span class="mark" aria-hidden="true"></span></span>` : ''
+        return `<button type="button" role="radio" class="choice${picture ? '' : ' has-hint'}" data-fx="${v}" aria-checked="${on}" tabindex="${on ? 0 : -1}">` +
+          `<span class="dot" aria-hidden="true"></span><span class="body cname">${label}</span>${pic}</button>`
+      }).join('')
+    }
+  })()
+</script>
+<script src="paths.js"></script>
+<script src="proto.js"></script>

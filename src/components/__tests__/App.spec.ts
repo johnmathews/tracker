@@ -750,7 +750,7 @@ describe('the Settings page', () => {
         .get(PANEL)
         .findAll('[data-slot="radio-card-label"], [data-slot="segmented-control-label"]')
         .map((l) => l.text()),
-    ).toEqual(['Week title', 'Marks', 'Theme'])
+    ).toEqual(['Week title', 'Marks', 'Press animation', 'Theme'])
     expect(wrapper.get(PANEL).find('[data-slot="stepper"]').exists()).toBe(false)
     // The week is off screen, and the bar holds only the wordmark.
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
@@ -1469,6 +1469,16 @@ describe('theme', () => {
     wrapper?.unmount()
     vi.unstubAllGlobals()
     document.documentElement.classList.remove('dark')
+  })
+
+  it('tells the store when the device asks for reduced motion, so Pop unpicked plays nothing (K205)', async () => {
+    fakeColorScheme(true)
+    mountApp()
+    expect(usePlannerStore().reducedMotion).toBe(true)
+    expect(usePlannerStore().pressAnimation).toBe('none')
+    listeners.forEach((fn) => fn({ matches: false } as MediaQueryListEvent))
+    await wrapper.vm.$nextTick()
+    expect(usePlannerStore().pressAnimation).toBe('pop')
   })
 
   it('follows the OS setting by default, including later changes', async () => {

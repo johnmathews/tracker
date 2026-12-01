@@ -124,6 +124,33 @@ describe('planner store', () => {
     expect(usePlannerStore().markSet).toBe('stamped-ticks')
   })
 
+  it('plays Pop unpicked, and keeps a picked press animation on the device (K205)', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ theme: 'dark' }))
+    setActivePinia(createPinia())
+    const s = usePlannerStore()
+    expect(s.pressAnimationPick).toBeNull()
+    expect(s.pressAnimation).toBe('pop')
+    await nextTick()
+    // Unpicked, nothing is written.
+    expect(stored(SETTINGS_KEY)).toEqual({ theme: 'dark' })
+    s.setPressAnimation('fireworks')
+    await nextTick()
+    expect(stored(SETTINGS_KEY)).toEqual({ theme: 'dark', pressAnimation: 'fireworks' })
+    setActivePinia(createPinia())
+    expect(usePlannerStore().pressAnimation).toBe('fireworks')
+  })
+
+  it('plays nothing unpicked when the device asks for reduced motion; a pick plays anyway', () => {
+    const s = usePlannerStore()
+    s.reducedMotion = true
+    expect(s.pressAnimation).toBe('none')
+    s.reducedMotion = false
+    expect(s.pressAnimation).toBe('pop')
+    s.reducedMotion = true
+    s.setPressAnimation('wiggle')
+    expect(s.pressAnimation).toBe('wiggle')
+  })
+
   it('writes a settings key holding only the theme when there was none', async () => {
     const s = usePlannerStore()
     s.setTheme('light')

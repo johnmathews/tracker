@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import {
   BOX_PATH,
   DayMark,
@@ -387,5 +388,91 @@ describe('DayMark', () => {
       expect(empty.find('[data-slot="day-mark-count"]').exists()).toBe(false)
       expect(empty.get('button').attributes('aria-pressed')).toBe('false')
     })
+  })
+})
+
+describe('DayMark press animation (K204)', () => {
+  const played: Element[] = []
+  const stub = (): void => {
+    played.length = 0
+    Element.prototype.animate = function (this: Element) {
+      played.push(this)
+      return { onfinish: null } as unknown as Animation
+    }
+  }
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate
+  })
+  const COUNTED = { ...PROPS, mark: 'partial-solid' as const, count: 1, sets: 3 }
+
+  /**
+   * A box whose presses change it as the store does, in the same tick as the emit: each toggle
+   * applies the next of `changes` (or nothing, as a press that changes nothing).
+   */
+  function mountBox(props: Record<string, unknown>, changes: Record<string, unknown>[] = []) {
+    const wrapper: VueWrapper = mount(DayMark, {
+      props: {
+        ...PROPS,
+        ...props,
+        onToggle: () => {
+          const next = changes.shift()
+          if (next) void wrapper.setProps(next)
+        },
+      },
+    })
+    return wrapper
+  }
+  async function press(wrapper: VueWrapper, key?: string): Promise<void> {
+    const button = wrapper.get('button')
+    if (key) await button.trigger('keydown', { key })
+    else await button.trigger('click')
+    await nextTick()
+  }
+
+  it('plays the chosen animation when a press adds a set, over the box, in its pen', async () => {
+    stub()
+    const wrapper = mountBox({ ...COUNTED, animation: 'ripple' }, [
+      { count: 2 },
+      { count: 3, mark: 'great-solid' },
+    ])
+    const button = wrapper.get('button')
+    await press(wrapper)
+    expect(wrapper.emitted('toggle')![0]).toEqual(['add'])
+    const layer = () => button.findAll('[data-slot="press-animation"]')
+    expect(layer()).toHaveLength(1)
+    expect((layer()[0]!.element as HTMLElement).style.color).toBe('var(--pen-partial)')
+    expect(button.classes()).toContain('relative')
+    await press(wrapper)
+    expect((layer()[1]!.element as HTMLElement).style.color).toBe('var(--pen)')
+  })
+
+  it('plays nothing for None, the default, or a press that changed nothing', async () => {
+    stub()
+    await press(mountBox(COUNTED, [{ count: 2 }]))
+    expect(played).toHaveLength(0)
+    await press(mountBox({ ...COUNTED, count: 20, mark: 'great-solid', animation: 'pop' }))
+    expect(played).toHaveLength(0)
+  })
+
+  it('plays nothing for a step back or an empty, nor for a locked day', async () => {
+    stub()
+    const wrapper = mountBox({ ...COUNTED, count: 2, animation: 'pop' }, [
+      { count: 1 },
+      { count: 0, mark: null },
+    ])
+    await press(wrapper, 'Backspace')
+    await press(wrapper, 'Delete')
+    expect(played).toHaveLength(0)
+    await press(mountBox({ ...COUNTED, animation: 'pop', locked: true }, [{ count: 2 }]))
+    expect(played).toHaveLength(0)
+  })
+
+  it('on a day without sets, plays when a press lands on great, not on a partial step', async () => {
+    stub()
+    const wrapper = mountBox({ animation: 'pop' }, [{ mark: 'great' }, { mark: 'partial' }])
+    await press(wrapper)
+    expect(played).toEqual([wrapper.get('svg').element])
+    await press(wrapper)
+    expect(played).toHaveLength(1)
   })
 })

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
 import { RadioCard } from '@/components/ui/radio-card'
 import { MARK_KINDS, type MarkSet } from '@/lib/storage'
+import { PRESS_ANIMATION_CHOICES, PRESS_ANIMATION_NAMES } from '@/lib/pressAnimation'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -21,7 +22,14 @@ const ACCESS = [
   { value: 'write', label: 'Read and change', hint: 'Also mark days, and add and edit items.' },
 ]
 
+// Settings' Press animation (K205): short rows in columns.
+const ANIMATIONS = PRESS_ANIMATION_CHOICES.map((a) => ({
+  value: a,
+  label: PRESS_ANIMATION_NAMES[a],
+}))
+
 const chosen = ref('ticks')
+const animation = ref('pop')
 const focus = ref('squiggles')
 const access = ref('read')
 </script>
@@ -54,6 +62,16 @@ const access = ref('read')
         label="What Claude can do"
         :options="ACCESS"
         class="max-w-sm"
+      />
+    </StateExample>
+    <StateExample state="Short rows in columns: Press animation in Settings (K205)">
+      <RadioCard
+        id="sg-radio-card-columns"
+        v-model="animation"
+        label="Press animation"
+        :options="ANIMATIONS"
+        columns
+        class="max-w-xl"
       />
     </StateExample>
   </ExampleGroup>

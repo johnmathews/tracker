@@ -9,6 +9,14 @@ import { request } from '@/lib/api'
 import { useImportSummary } from '@/composables/importSummary'
 import { MARK_KINDS, MARK_SETS, isMarkSet, isWeekTitle, type MarkSet } from '@/lib/storage'
 import { THEMES, type Theme } from '@/lib/theme'
+import {
+  PRESS_ANIMATION_CHOICES,
+  PRESS_ANIMATION_NAMES,
+  isPressAnimation,
+  nextPressAnimation,
+  playPressAnimation,
+  type PressAnimation,
+} from '@/lib/pressAnimation'
 import { APP_NAME } from '@/lib/app'
 import { SETTINGS_TABS, settingsHref, type SettingsTab } from '@/lib/routes'
 import { downloadExport, parseExport, type ExportData, type ParseError } from '@/lib/transfer'
@@ -41,6 +49,11 @@ const MARK_SET_NAMES: Record<MarkSet, string> = {
   'stamped-faces': 'Stamped faces',
 }
 const MARK_SET_OPTIONS = MARK_SETS.map((m) => ({ value: m, label: MARK_SET_NAMES[m] }))
+/** Press animation (K204, K205): the nine, then Random and None, as short rows in columns. */
+const PRESS_ANIMATION_OPTIONS = PRESS_ANIMATION_CHOICES.map((a) => ({
+  value: a,
+  label: PRESS_ANIMATION_NAMES[a],
+}))
 
 const IMPORT_ERRORS: Record<ParseError | 'read', string> = {
   json: `That file isn’t a ${APP_NAME} export.`,
@@ -126,6 +139,20 @@ const markSet = computed({
     if (isMarkSet(value)) store.markSet = value
   },
 })
+/** The box under Press animation: a pick or a press plays the chosen animation on it. */
+const animationSample = useTemplateRef<HTMLButtonElement>('animationSample')
+function playSample(choice: PressAnimation = store.pressAnimation): void {
+  const kind = nextPressAnimation(choice)
+  if (kind && animationSample.value) playPressAnimation(animationSample.value, kind, 'great')
+}
+const pressAnimation = computed({
+  get: () => store.pressAnimation,
+  set: (value: string) => {
+    if (!isPressAnimation(value)) return
+    store.setPressAnimation(value)
+    playSample(value)
+  },
+})
 
 /**
  * The plans, marks, item details and settings as this device has them, unsynced changes included, plus Ask's
@@ -195,7 +222,7 @@ async function confirmImport(data: ExportData): Promise<void> {
 <!--
   The Settings page (brand/design-system/project/components/SettingsPage), at #/settings, with no
   Header (K52): a link back to the week, the heading, then a tab per section (K119, the Tabs card):
-  Appearance (Week title, Marks, then Theme, K136), Daily goal (K85), Your data and Connections
+  Appearance (Week title, Marks, Press animation (K205), then Theme, K136), Daily goal (K85), Your data and Connections
   (ConnectionsSection), each at #/settings/<tab>. My goals, Your limits and the account are on the
   Profile page (K106, K107). The daily targets are set in Edit plan (K56). Full width in rows like
   the week (K51): the open section's heading in the week's name column, its settings beside it,
@@ -263,6 +290,30 @@ async function confirmImport(data: ExportData): Promise<void> {
                 </span>
               </template>
             </RadioCard>
+            <div class="flex flex-col gap-3">
+              <RadioCard
+                v-model="pressAnimation"
+                label="Press animation"
+                :options="PRESS_ANIMATION_OPTIONS"
+                columns
+                data-testid="press-animation-control"
+              />
+              <button
+                ref="animationSample"
+                type="button"
+                data-slot="press-animation-sample"
+                class="relative flex items-center gap-3 self-start rounded-md pr-2 text-ink-secondary"
+                @click="playSample()"
+              >
+                <span
+                  aria-hidden="true"
+                  class="grid size-(--set-mark) shrink-0 place-items-center [&_svg]:size-[94%]"
+                >
+                  <DayMarkDrawing mark="great-solid" :count="2" />
+                </span>
+                <span class="caption">Press to try it</span>
+              </button>
+            </div>
             <SegmentedControl v-model="theme" label="Theme" :options="THEME_OPTIONS" />
           </div>
         </section>

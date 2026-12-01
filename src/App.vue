@@ -372,6 +372,11 @@ const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
 watchEffect(() =>
   document.documentElement.classList.toggle('dark', isDark(store.theme, systemDark.value)),
 )
+// Whether the device asks for reduced motion: unpicked, the press animation is None then (K205).
+const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+watchEffect(() => {
+  store.reducedMotion = reducedMotion.value
+})
 
 // An open question (useConfirm) was about the signed-in user's data. When another tab signs in as
 // someone else, or out, the stores change under it, so it closes unanswered rather than letting

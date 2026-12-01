@@ -162,6 +162,13 @@ an exercise great, partial, missed, then empty, and a food great, then empty. Gr
 in both. Partial and too difficult share the wave or the so-so face and differ by pen alone, by
 the owner's choice (K135, K137).
 
+**Press animation** (K204, K205). A press that adds a set plays a short animation on its box, in
+its pen after the press: Pop, Wiggle, Stardust, Explosion, Fireworks, Whirlpool, Stamp, Splat or
+Ripple, each under 1.3s, or Random (never the same twice running) or None. On a day without sets it
+plays only when a press lands on great. Settings, Appearance chooses it per device; unpicked it is
+Pop, or None when the device asks for reduced motion. The mockup is
+`brand/design-system/mockups/261201-press-animation`.
+
 **The app icon** (K139) is a stamped tick: the icon in `pen` green, the box and tick in paper.
 It is the favicon (which follows the browser's light or dark theme), the iPhone home-screen icon and
 the manifest's icons. `scripts/app_icon.py` draws them all from the DayMark's paths and the tokens,
@@ -170,7 +177,8 @@ day done well. `assets/AppIcon` in the system has the README.
 
 Print is the light theme on white paper, from either theme (K16): words, boxes and marks keep their
 light colours, the surfaces go transparent and chips are outlined. Icons are Lucide outline at 1.5px stroke, never Unicode glyphs or emoji. Colour transitions
-last 120ms at most and stop under `prefers-reduced-motion`. Nothing celebrates.
+last 120ms at most and stop under `prefers-reduced-motion`. Nothing celebrates, except that a press
+that adds a set may play the device's press animation on its box, in its own pen (K204, K205).
 
 ## 7. Voice
 

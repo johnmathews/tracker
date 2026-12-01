@@ -1,6 +1,7 @@
 import { isTheme, type Theme } from '@/lib/theme'
 import type { Plans } from '@/lib/plans'
 import { normaliseItemSections, type ItemSections } from '@/lib/itemSections'
+import { isPressAnimation, type PressAnimation } from '@/lib/pressAnimation'
 
 export type Exercise = {
   id: string
@@ -750,6 +751,16 @@ export function parseSettings(raw: string | null): Settings {
     theme,
     markSet,
   }
+}
+
+/**
+ * The device's press animation (K205), or null when the person has not picked one, so the default
+ * can follow the device's reduced-motion setting (`effectivePressAnimation`).
+ */
+export function parsePressAnimation(raw: string | null): PressAnimation | null {
+  const parsed = parseJson(raw)
+  if (!isRecord(parsed)) return null
+  return isPressAnimation(parsed.pressAnimation) ? parsed.pressAnimation : null
 }
 
 /** `localStorage` can throw (private mode, blocked site data); the app must still run. */

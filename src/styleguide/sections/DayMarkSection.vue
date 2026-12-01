@@ -11,6 +11,11 @@ import {
   type CountedDay,
   type Press,
 } from '@/lib/tracker'
+import {
+  PRESS_ANIMATIONS,
+  PRESS_ANIMATION_NAMES,
+  type PressAnimationKind,
+} from '@/lib/pressAnimation'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -69,6 +74,23 @@ function count(press: Press): void {
         ? fewerCount(counting, 3)
         : { mark: null, count: 0 }
   Object.assign(counting, next)
+}
+/** One counting specimen per press animation (K204): a press adds a set and plays it. */
+const animated = reactive(
+  Object.fromEntries(
+    PRESS_ANIMATIONS.map((k) => [k, { mark: 'partial-solid', count: 1 }]),
+  ) as Record<PressAnimationKind, CountedDay>,
+)
+function countAnimated(kind: PressAnimationKind, press: Press): void {
+  const day = animated[kind]
+  Object.assign(
+    day,
+    press === 'add'
+      ? nextCount(day, 3)
+      : press === 'back'
+        ? fewerCount(day, 3)
+        : { mark: null, count: 0 },
+  )
 }
 /** Rows and days for the scribbles specimen (K203): each box turns and tilts by its seed. */
 const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
@@ -233,6 +255,25 @@ const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
           :sets="c.sets"
           :set="set"
           @toggle="() => {}"
+        />
+      </StateExample>
+    </ExampleGroup>
+
+    <ExampleGroup title="Press animation (K204): press to add a set">
+      <StateExample
+        v-for="kind in PRESS_ANIMATIONS"
+        :key="kind"
+        :state="PRESS_ANIMATION_NAMES[kind]"
+      >
+        <DayMark
+          :id="`sg-day-mark-animation-${kind}`"
+          name="Push-ups"
+          date="Monday 19 October"
+          :mark="animated[kind].mark"
+          :count="animated[kind].count"
+          :sets="3"
+          :animation="kind"
+          @toggle="(p: Press) => countAnimated(kind, p)"
         />
       </StateExample>
     </ExampleGroup>

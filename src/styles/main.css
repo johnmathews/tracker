@@ -670,6 +670,12 @@
   gap: calc(var(--u) * 10);
   padding-left: calc(var(--set-icon) * 0.9 + var(--u) * 14);
 }
+/* Short rows in columns (RadioCard's `columns`, K205): as many as fit at 150u, two when folded. */
+:is([data-slot='settings-page'], [data-slot='dialog'])
+  [data-slot='radio-card'][data-columns]
+  [role='radiogroup'] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 150)), 1fr));
+}
 /* Folded: one set to a row, its marks beside its name. */
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
   :is(
@@ -717,6 +723,11 @@
     gap: 6px;
     padding-left: 0;
   }
+  :is([data-slot='settings-page'], [data-slot='dialog'])
+    [data-slot='radio-card'][data-columns]
+    [role='radiogroup'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* The Ask page's question box is taller than a Settings field (the mockup's 120u), and its start
@@ -739,6 +750,40 @@
 @layer components {
   .note {
     font-style: italic;
+  }
+
+  /* The press animation (DayMark card, K204): a zero-size layer at the box's centre, over its
+     neighbours, that never takes the pointer. Its particles are drawn in the box's pen
+     (currentColor) and moved by src/lib/pressAnimation.ts. */
+  [data-slot='press-animation'] {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  [data-slot='press-animation'] > [data-fx] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    background: currentColor;
+    will-change: transform, opacity;
+  }
+  [data-slot='press-animation'] > [data-fx='star'] {
+    border-radius: 0;
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  }
+  [data-slot='press-animation'] > [data-fx='streak'] {
+    border-radius: 2px;
+  }
+  [data-slot='press-animation'] > [data-fx='ring'] {
+    box-sizing: border-box;
+    border: 2.5px solid currentColor;
+    border-radius: 30%;
+    background: transparent;
   }
 
   /* An item's note (WeekGrid card, K43), rendered from markdown: inside the italic, emphasis
@@ -959,7 +1004,8 @@
     print-color-adjust: exact;
   }
 
-  [data-noprint] {
+  [data-noprint],
+  [data-slot='press-animation'] {
     display: none !important;
   }
 

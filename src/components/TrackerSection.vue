@@ -415,6 +415,7 @@ async function remove(ev: MouseEvent): Promise<void> {
         :class="SCREEN_GRID"
         :label="type.itemLabel"
         :mark-set="planner.markSet"
+        :animation="planner.pressAnimation"
         :section="tracker.id"
         :table-label="`${tracker.name}, week of ${dayMonth(planner.monday)}`"
         :items="trackers.itemsOf(tracker.id)"

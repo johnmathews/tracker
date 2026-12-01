@@ -7,12 +7,13 @@ export { default as RadioCard } from './RadioCard.vue'
  * 1px control-border outline and radius-md, the dot, the name and the option's picture space-3
  * apart. The chosen row's outline is 2px ink, its padding a pixel less so nothing moves; an
  * unchosen row takes a tile on hover. Below 640px the picture wraps under the name. A row with a
- * line saying what it means (`hint`) is padded space-3 all round, its dot beside the name. The
- * focus outline is the global solid 2px.
+ * line saying what it means (`hint`) is padded space-3 all round, its dot beside the name. A
+ * short row (`columns`, K205) is a word with no picture: at least 44px tall, padded space-2 by
+ * space-3. The focus outline is the global solid 2px.
  */
 export const radioCardVariants = cva(
   [
-    'group flex min-h-19 w-full gap-3 rounded-md border border-control-border',
+    'group flex w-full gap-3 rounded-md border border-control-border',
     'bg-transparent px-3 text-left text-ink',
     'aria-checked:border-2 aria-checked:border-ink aria-checked:px-[11px]',
     'hover:not-aria-checked:bg-tile',
@@ -25,8 +26,12 @@ export const radioCardVariants = cva(
         false: 'items-center py-1 aria-checked:py-[3px] max-sm:py-2 max-sm:aria-checked:py-[7px]',
         true: 'items-start py-3 aria-checked:py-[11px]',
       },
+      short: {
+        false: 'min-h-19',
+        true: 'min-h-11 max-sm:flex-nowrap',
+      },
     },
-    defaultVariants: { hint: false },
+    defaultVariants: { hint: false, short: false },
   },
 )
 
