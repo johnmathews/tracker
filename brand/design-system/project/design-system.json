@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-01T20:33:40Z",
+    "at": "2026-12-02T15:51:43Z",
     "via": "Claude Code",
-    "note": "K204, K205, K206: a press that adds a set may play the account's press animation on its box, in its own pen (an exception to Nothing celebrates); Settings, Appearance offers Press animation as RadioCard short rows in columns with a box to try it. Foundations, README, DayMark, RadioCard and SettingsPage cards."
+    "note": "K206-K210: the press animation is the account's (K206); an exercise with 1 or more sets counts sets (K207); Random deals from a shuffled deck (K208); Ripple is a wave of ink, then two 4px rings (K209); the Edit plan bar eases in and out, and the edit frame fades with it (K210). README, Foundations, DayMark, Header, PlannerScreen, RecentWeeks, SettingsPage and WeekGrid cards."
   },
   "layout": "files",
   "libraries": [],
