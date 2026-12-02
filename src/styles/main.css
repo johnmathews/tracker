@@ -781,9 +781,13 @@
   }
   [data-slot='press-animation'] > [data-fx='ring'] {
     box-sizing: border-box;
-    border: 2.5px solid currentColor;
+    border: 4px solid currentColor;
     border-radius: 30%;
     background: transparent;
+  }
+  /* Ripple's wave of ink (K209): the box's shape, filled in the pen, faded by its animation. */
+  [data-slot='press-animation'] > [data-fx='wave'] {
+    border-radius: 30%;
   }
 
   /* An item's note (WeekGrid card, K43), rendered from markdown: inside the italic, emphasis

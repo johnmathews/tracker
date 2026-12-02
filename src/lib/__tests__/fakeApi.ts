@@ -29,6 +29,7 @@ import {
   parseExport,
 } from '@/lib/transfer'
 import { addDays, dateKey, mondayOf } from '@/lib/dates'
+import { isPressAnimation } from '@/lib/pressAnimation'
 import { detailsSource } from '@/lib/plans'
 import { TRACKER_TYPES, isTrackerKind, type Section } from '@/lib/trackerTypes'
 import {
@@ -650,6 +651,10 @@ export class FakeApi {
         dailyGoal: typeof body.dailyGoal === 'boolean' ? body.dailyGoal : a.settings?.dailyGoal,
         // The week title the same way (K132).
         weekTitle: isWeekTitle(body.weekTitle) ? body.weekTitle : a.settings?.weekTitle,
+        // The press animation the same way, with no default: unpicked stays unpicked (K206).
+        pressAnimation: isPressAnimation(body.pressAnimation)
+          ? body.pressAnimation
+          : a.settings?.pressAnimation,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

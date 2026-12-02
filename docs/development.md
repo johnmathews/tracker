@@ -314,6 +314,10 @@ listed in [api.md](api.md) §10):
 - `fixtures/item-sections/normalise.json`: the item pages' arrangement (K66, P29), inputs and their
   normal form. `src/lib/__tests__/itemSections.spec.ts` and the API's `test_item_sections.py` both
   run every case, and the web spec also covers showing, hiding and moving a section.
+- `fixtures/counted-sets.json`: which items count sets (K198, K207): a strength or mobility item
+  with 1 set or more, and none with 0 sets, a non-number, cardio, a food or no item.
+  `src/lib/__tests__/counts.spec.ts` (`countedSets`) and the API's `test_parity.py`
+  (`counted_sets`) both run every case.
 - `src/lib/__tests__/trackerTypes.spec.ts`: also each type's cycle, which `cycleFor` reads, its
   labels, an exercise's chips, cardio's time and distance and a food's none, cardio's missing daily
   target, mobility (its words, an exercise's plan without weight, its marks and daily target), the
@@ -330,7 +334,8 @@ listed in [api.md](api.md) §10):
   entry, a modified press left to the browser, and `webHost`.
 - `src/lib/__tests__/tracker.spec.ts`: the shared tick-per-day helpers (totals, day counts, goals
   met, toggling, ids), including that `toggleDay` changes a reactive log through its proxy.
-- `src/lib/__tests__/counts.spec.ts`: counted sets (K198, K201): which items count, `nextCount`
+- `src/lib/__tests__/counts.spec.ts`: counted sets (K198, K201, K207): which items count (the
+  cases in `fixtures/counted-sets.json`), `nextCount`
   past the sets and stopping at 20, `fewerCount`, `prevMark`, `countDay` and `cycleDay` for each
   press, the counts beside the log, and normalising stored counts.
 - `src/lib/__tests__/presses.spec.ts`: a day box's presses (K201), `pressHandlers` with fake timers:
@@ -365,6 +370,9 @@ listed in [api.md](api.md) §10):
   question answered false when the component that asked goes away or `dismissConfirm()` runs.
 - `src/composables/__tests__/useMediaQuery.spec.ts`: the media query's match, its updates, the
   listener removed with the scope, and a browser without `matchMedia`.
+- `src/lib/__tests__/editBarMotion.spec.ts`: the Edit plan bar's motion (K210): the bar from above
+  and the page from where it was, 300ms in and 200ms out, a fade and nothing moving under reduced
+  motion, and nothing where the Web Animations API is missing.
 - `src/composables/__tests__/screenSprint.spec.ts`: where a scroll goes (`sprintTarget`: nowhere
   inside a screen, on in the direction of travel across a line, to the larger screen with no
   direction, and only past a step when given one) and the composable: a moving scroll sprinting at
@@ -385,8 +393,9 @@ listed in [api.md](api.md) §10):
   `GLIDE_MS`, and a jump when motion is reduced; `restOn` (a screen's top, its foot or the
   element in the middle, never across two) and `focusOnScreen` resting the page before focusing
   with `preventScroll`; `screenInView` and `restOnScreen`; `tallAbove`, and a touch from a screen's
-  top freeing a tall screen above until the page rests (K38, K40, K45, K88, K89, K98, K99, K100,
-  K101, K102, K103, K108, K111, K115, K118).
+  top freeing a tall screen above until the page rests, and the sprint waiting while the page
+  eases under the Edit plan bar (`pageEasing`) (K38, K40, K45, K88, K89, K98, K99, K100, K101,
+  K102, K103, K108, K111, K115, K118, K210).
 - `src/composables/__tests__/fullscreen.spec.ts`: full screen unsupported (an iPhone), entering and
   leaving it, and a refusal leaving the page as it is (K34).
 - `src/styles/__tests__/print.spec.ts`: the print block's literal colours match `tokens.json`'s light

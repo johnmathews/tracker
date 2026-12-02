@@ -208,8 +208,8 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
-   * The sets a press counts on an item of the visible week (K198): its sets when it has 2 or more
-   * on a strength or mobility tracker, else 0.
+   * The sets a press counts on an item of the visible week (K198, K207): its sets when it has 1 or
+   * more on a strength or mobility tracker, else 0.
    */
   function setsOf(id: string, item: string): number {
     return tracker.countedSets(
@@ -280,8 +280,8 @@ export const useTrackersStore = defineStore('trackers', () => {
   /**
    * Steps the day to its next mark in the kind's cycle: great, partial and missed in each drawing
    * for strength and cardio, eaten in each drawing for food, then empty; in a tick or face set,
-   * the kinds once (K21). On an item with 2 sets or more on a strength or mobility tracker, a press
-   * counts one set instead (K198): empty → 1 → … → its sets and on past them, up to 20. `press`
+   * the kinds once (K21). On an item with 1 set or more on a strength or mobility tracker, a press
+   * counts one set instead (K198, K207): empty → 1 → … → its sets and on past them, up to 20. `press`
    * says which press it was (K201): a press (`add`), a long press (`back`: the mark before, or
    * one set fewer) or a triple press (`empty`).
    */

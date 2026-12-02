@@ -42,7 +42,8 @@ OLD_EXPORT_FORMATS = ("fitness-planner-export", "exercise-planner-export")
 #: as `foodPick` came: a reader from before them drops the key, and a file without them reads as
 #: none. Ask's conversations (`conversations`) came the same way, and so did Daily goal
 #: (`dailyGoal`, K85): a file without it reads as on, Cardio (`cardio`, K90): a file without it
-#: has none, and the week title (`weekTitle`, K131): a file without it reads as dates. The
+#: has none, the week title (`weekTitle`, K131): a file without it reads as dates, and the press
+#: animation (`pressAnimation`, K206): a file without it has none picked. The
 #: programme library (`programmes`) and the programme runs (`runs`: each with its log, sealed days
 #: and mark events) came the same way: a reader from before them drops the keys, and the runs'
 #: trackers then read as ordinary ones, with their plans and marks.
@@ -238,6 +239,35 @@ type WeekTitle = Literal["dates", "number"]
 WEEK_TITLES: tuple[WeekTitle, ...] = ("dates", "number")
 DEFAULT_WEEK_TITLE: WeekTitle = "dates"
 
+#: What a press plays on a day box (K204): one of nine animations, Random or None. Saved with the
+#: account (K206), with no default: unpicked, each device plays Pop, or None under reduced motion.
+type PressAnimation = Literal[
+    "pop",
+    "wiggle",
+    "stardust",
+    "explosion",
+    "fireworks",
+    "whirlpool",
+    "stamp",
+    "splat",
+    "ripple",
+    "random",
+    "none",
+]
+PRESS_ANIMATIONS: tuple[PressAnimation, ...] = (
+    "pop",
+    "wiggle",
+    "stardust",
+    "explosion",
+    "fireworks",
+    "whirlpool",
+    "stamp",
+    "splat",
+    "ripple",
+    "random",
+    "none",
+)
+
 
 class Portable(TypedDict):
     """The settings that belong to the person rather than the device: everything but the theme."""
@@ -258,6 +288,9 @@ class Portable(TypedDict):
     #: number ("Week 46"). Saved with the account (K132). Left out where it isn't known (a file or
     #: a tab from before it), which reads as dates; settings the API has saved always have it.
     weekTitle: NotRequired[WeekTitle]
+    #: The press animation (K204), saved with the account (K206). Left out while it is unpicked,
+    #: even in settings the API has saved: unpicked lets each device choose by reduced motion.
+    pressAnimation: NotRequired[PressAnimation]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -967,13 +1000,14 @@ COUNTED_KINDS: tuple[TypeId, ...] = (STRENGTH.id, MOBILITY.id)
 
 
 def counted_sets(kind: str, item: Mapping[str, object] | None) -> int:
-    """The sets a day of `item` counts against (K198): its sets when it has 2 or more on a
-    strength or mobility tracker, else 0, as the app's `countedSets`. 0 means the item never
-    keeps a count."""
+    """The sets a day of `item` counts against (K198, K207): its sets when it has 1 or more on a
+    strength or mobility tracker, timed or by reps, else 0, as the app's `countedSets`
+    (`fixtures/counted-sets.json` holds both to the same cases). 0 means the item never keeps a
+    count."""
     if kind not in COUNTED_KINDS or item is None:
         return 0
     sets = item.get("sets", 0)
-    return sets if type(sets) is int and sets >= 2 else 0
+    return sets if type(sets) is int and sets >= 1 else 0
 
 
 def keep_counted(counts: CountLog, kind: str, plans: Plans) -> CountLog:
@@ -1047,6 +1081,10 @@ def is_week_title(v: object) -> TypeIs[WeekTitle]:
     return v in WEEK_TITLES
 
 
+def is_press_animation(v: object) -> TypeIs[PressAnimation]:
+    return isinstance(v, str) and v in PRESS_ANIMATIONS
+
+
 def normalise_portable(v: dict[str, Any]) -> Portable:
     accent = v.get("accent")
     out: Portable = {
@@ -1070,6 +1108,10 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     week_title = v.get("weekTitle")
     if is_week_title(week_title):
         out["weekTitle"] = week_title
+    # Kept only when it is one of the eleven choices: anything else is not picked.
+    press_animation = v.get("pressAnimation")
+    if is_press_animation(press_animation):
+        out["pressAnimation"] = press_animation
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections

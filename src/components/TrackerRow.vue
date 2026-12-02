@@ -47,7 +47,7 @@ const props = defineProps<{
   sets?: number
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
-  /** What a press that adds a set plays (K204): the device's press animation. None when not given. */
+  /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
   animation?: PressAnimation
   /** Which days are locked (a programme tracker's, programmes spec §8): they don't press. */
   locked?: boolean[]

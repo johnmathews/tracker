@@ -1,5 +1,7 @@
-"""The shared fixtures through the Python port: what src/lib/__tests__/transfer.spec.ts runs, and
-the details source rule's cases in fixtures/insights/details-source/, shared with the web app."""
+"""The shared fixtures through the Python port: what src/lib/__tests__/transfer.spec.ts runs, the
+details source rule's cases in fixtures/insights/details-source/, and which items count sets
+(fixtures/counted-sets.json, run by src/lib/__tests__/counts.spec.ts too), all shared with the
+web app."""
 
 import json
 from pathlib import Path
@@ -12,6 +14,7 @@ from tracker_api.validate import (
     MARKS,
     Days,
     ExportError,
+    counted_sets,
     days_to_masks,
     first_week,
     masks_to_days,
@@ -36,6 +39,11 @@ DETAILS_SOURCE: list[tuple[str, Any]] = [
     (p.name, json.loads(p.read_text(encoding="utf-8")))
     for p in sorted(DETAILS_SOURCE_DIR.glob("*.json"))
 ]
+COUNTED_SETS: list[dict[str, Any]] = json.loads(
+    (Path(__file__).resolve().parents[2] / "fixtures" / "counted-sets.json").read_text(
+        encoding="utf-8"
+    )
+)["cases"]
 
 
 def run_parse(text: str, week: str | None = None) -> dict[str, Any]:
@@ -57,6 +65,7 @@ def test_finds_the_fixture_files() -> None:
     assert "cleared-details-are-the-accounts.json" in [n for n, _ in MERGE]
     assert len([c for c in SETTINGS if "limits" in c["description"]]) >= 4
     assert len(DETAILS_SOURCE) >= 5
+    assert len(COUNTED_SETS) >= 10
 
 
 @pytest.mark.parametrize(("name", "case"), PARSE, ids=[n for n, _ in PARSE])
@@ -74,6 +83,12 @@ def test_details_source(name: str, case: dict[str, Any]) -> None:
     source = details_source(rows, case["week"])
     assert source == case["expected"]["source"]
     assert (None if source is None else rows[source]) == case["expected"]["details"]
+
+
+@pytest.mark.parametrize("case", COUNTED_SETS, ids=[c["name"] for c in COUNTED_SETS])
+def test_counted_sets(case: dict[str, Any]) -> None:
+    """K198, K207: a strength or mobility item with 1 or more sets counts them, as `countedSets`."""
+    assert counted_sets(case["kind"], case["item"]) == case["sets"]
 
 
 @pytest.mark.parametrize(("name", "case"), MERGE, ids=[n for n, _ in MERGE])

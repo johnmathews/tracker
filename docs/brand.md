@@ -135,11 +135,11 @@ press steps an exercise's day drawing first: great, partial and missed in the zi
 hatch, then back to empty. A food has one kind, so it steps through great in each, then empty. The
 solid fill has a set of its own (K141). The box is drawn over the fill, and the ink runs a little past the box, as a quick hand does. Every mark counts towards the week and the day's count against the daily pick.
 
-**Counted sets** (K198, K201). On a strength or mobility tracker, an item with 2 or more sets
-counts one set per press: empty → 1 → … → its sets, and on past them up to 20. A counted day is the
+**Counted sets** (K198, K201, K207). On a strength or mobility tracker, an item with 1 or more
+sets counts one set per press: empty → 1 → … → its sets, and on past them up to 20. A counted day is the
 solid fill in `pen-partial` below the sets and in `pen` at them and past them, whatever the mark
 set. The count sits on the fill in the serif at weight 700, in paper (`canvas`), as a stamped set
-draws its symbol (K202): 4.9:1 on green and 1.8:1 on yellow in light. Its name says "1 of 2 sets".
+draws its symbol (K202): 4.9:1 on green and 1.8:1 on yellow in light. Its name says "1 of 2 sets", or "1 of 1 set".
 Red is not reachable on such an item. Recent weeks
 on the item page draws a counted day the same way, at 24px, with the count three quarters of the
 drawing's height, not half, so it reads at that size (K199).
@@ -164,10 +164,15 @@ the owner's choice (K135, K137).
 
 **Press animation** (K204, K205). A press that adds a set plays a short animation on its box, in
 its pen after the press: Pop, Wiggle, Stardust, Explosion, Fireworks, Whirlpool, Stamp, Splat or
-Ripple, each under 1.3s, or Random (never the same twice running) or None. On a day without sets it
-plays only when a press lands on great. Settings, Appearance chooses it per device; unpicked it is
-Pop, or None when the device asks for reduced motion. The mockup is
-`brand/design-system/mockups/261201-press-animation`.
+Ripple, each under 1.3s, or Random (a shuffled deck: all nine once in every nine presses, never the same twice running, K208) or None. On a day without sets it
+plays only when a press lands on great. Settings, Appearance chooses it, saved with the account (K206); unpicked it is
+Pop, or None when the device asks for reduced motion. Ripple is a soft wave of ink then two 4px
+rings (K209). The mockups are `brand/design-system/mockups/261201-press-animation` and, for
+Ripple and the Edit plan bar, `261202-ripple-and-edit-bar`.
+
+**The Edit plan bar eases in** (K210): opening Edit plan, the bar slides down from above while the
+page eases down under it, 300ms; closing, both go back up, 200ms. Under reduced motion the bar
+fades, 150ms, and nothing moves.
 
 **The app icon** (K139) is a stamped tick: the icon in `pen` green, the box and tick in paper.
 It is the favicon (which follows the browser's light or dark theme), the iPhone home-screen icon and
@@ -178,7 +183,7 @@ day done well. `assets/AppIcon` in the system has the README.
 Print is the light theme on white paper, from either theme (K16): words, boxes and marks keep their
 light colours, the surfaces go transparent and chips are outlined. Icons are Lucide outline at 1.5px stroke, never Unicode glyphs or emoji. Colour transitions
 last 120ms at most and stop under `prefers-reduced-motion`. Nothing celebrates, except that a press
-that adds a set may play the device's press animation on its box, in its own pen (K204, K205).
+that adds a set may play the press animation picked for the account on its box, in its own pen (K204, K205, K206).
 
 ## 7. Voice
 

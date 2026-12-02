@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { reactive, watch } from 'vue'
 import {
@@ -19,22 +21,36 @@ import {
   type Log,
   type Mark,
 } from '@/lib/storage'
+import type { Item, TrackerTypeId } from '@/lib/trackerTypes'
 
-/** Counted sets (K198): the cycle on an item with sets, and the counts beside the log. */
+/** Counted sets (K198, K207): the cycle on an item with sets, and the counts beside the log. */
 
 const WEEK = '2026-10-19'
 const days = (...marks: (Mark | null)[]) => [...marks, ...Array(7 - marks.length).fill(null)]
 const counts = (...n: number[]) => [...n, ...Array(7 - n.length).fill(0)]
 
+/** The cases the API's `counted_sets` must agree on: api/tests/test_parity.py reads the file too. */
+type CountedSetsCase = { name: string; kind: TrackerTypeId; item: Item | null; sets: number }
+const COUNTED_SETS: { cases: CountedSetsCase[] } = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../../fixtures/counted-sets.json'), 'utf8'),
+)
+
 describe('countedSets', () => {
-  it('counts an exercise with 2 sets or more on strength and mobility', () => {
-    expect(countedSets('strength', { id: 'a', name: 'Dips', sets: 2, reps: 8, target: 3 })).toBe(2)
-    expect(countedSets('mobility', { id: 'a', name: 'Hold', sets: 4, reps: 0, target: 3 })).toBe(4)
+  it.each(COUNTED_SETS.cases.map((c) => [c.name, c] as const))('%s (K207)', (_, c) => {
+    expect(countedSets(c.kind, c.item ?? undefined)).toBe(c.sets)
   })
 
-  it('leaves 0 and 1 set, cardio, food and a missing item to the ordinary cycle', () => {
+  it('counts an exercise with 1 set or more on strength and mobility, timed too (K207)', () => {
+    expect(countedSets('strength', { id: 'a', name: 'Dips', sets: 2, reps: 8, target: 3 })).toBe(2)
+    expect(countedSets('mobility', { id: 'a', name: 'Hold', sets: 4, reps: 0, target: 3 })).toBe(4)
+    expect(countedSets('strength', { id: 'a', name: 'Dips', sets: 1, reps: 8, target: 3 })).toBe(1)
+    const deepSquats = { id: 'a', name: 'Deep Squats', sets: 1, reps: 0, duration: 120, target: 3 }
+    expect(countedSets('strength', deepSquats)).toBe(1)
+  })
+
+  it('leaves 0 sets, cardio, food and a missing item to the ordinary cycle', () => {
     expect(countedSets('strength', { id: 'a', name: 'Plank', reps: 0, target: 3 })).toBe(0)
-    expect(countedSets('strength', { id: 'a', name: 'Dips', sets: 1, reps: 8, target: 3 })).toBe(0)
+    expect(countedSets('strength', { id: 'a', name: 'Plank', sets: 0, reps: 0, target: 3 })).toBe(0)
     expect(countedSets('cardio', { id: 'a', name: 'Run', target: 3 })).toBe(0)
     expect(countedSets('food', { id: 'a', name: 'Fish', target: 3 })).toBe(0)
     expect(countedSets('strength', undefined)).toBe(0)

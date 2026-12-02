@@ -21,7 +21,7 @@
   zigzag, then a hatch, and back to empty: the colour says how it went, and the marker drawing is
   yours to choose. **Marks** in Settings swaps the squiggles for a solid fill, ticks (a tick, a
   wave, a wave) or faces (happy, so-so, so-so), drawn in marker or stamped on a coloured box; a
-  press then steps green, yellow, red and back to empty. On an exercise with 2 or more sets, a
+  press then steps green, yellow, red and back to empty. On an exercise with 1 or more sets, a
   press counts one set instead: 1, 2 … up to its sets and on past them, up to 20, on a box filled
   yellow until the last set and green from it. On any box, a long press steps the day back (one
   set fewer, or the mark before) and three quick presses empty it. Each exercise has a weekly goal of 0–7 days, set

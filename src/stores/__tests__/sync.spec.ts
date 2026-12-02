@@ -22,7 +22,7 @@ import {
   useSyncStore,
   type SyncState,
 } from '@/stores/sync'
-import { DATA_KEY, DIET_KEY, LEGACY_DATA_KEY, defaultExercises } from '@/lib/storage'
+import { DATA_KEY, DIET_KEY, LEGACY_DATA_KEY, SETTINGS_KEY, defaultExercises } from '@/lib/storage'
 import type { Arrangement, ItemSections } from '@/lib/itemSections'
 import type { DetailsMap, Log } from '@/lib/storage'
 import type { Plans } from '@/lib/plans'
@@ -691,6 +691,89 @@ describe('sync', () => {
       expect('limits' in (put.body as object)).toBe(false)
       expect(api.accounts.get(USER)!.settings).toMatchObject({ limits: 'Vegetarian.' })
       expect(planner.limits).toBe('Vegetarian.')
+    })
+  })
+
+  describe('the press animation (K206)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+    const PUT = (c: { method: string; path: string }) =>
+      c.method === 'PUT' && c.path === '/settings'
+    function devicePick(pick: string): void {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ theme: 'dark', pressAnimation: pick }))
+    }
+
+    it('sends a pick in one settings write, and caches it', async () => {
+      const { planner } = await start(emptyState())
+      planner.setPressAnimation('ripple')
+      await settle()
+      expect(api.paths('PUT')).toEqual(['PUT /settings'])
+      expect(api.calls.at(-1)!.body).toEqual({
+        ...PICKS,
+        pressAnimation: 'ripple',
+        itemSections: {},
+      })
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ pressAnimation: 'ripple' })
+      expect(cached().settings).toEqual({ ...PICKS, pressAnimation: 'ripple' })
+    })
+
+    it('sends this device’s pick from before K206 once, to an account whose settings have none', async () => {
+      devicePick('fireworks')
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: 'Run 5 km.', limits: '' }
+      const { sync, planner } = await start()
+      await settle()
+      expect(api.calls.filter(PUT).map((c) => c.body)).toEqual([
+        { ...PICKS, pressAnimation: 'fireworks', goals: 'Run 5 km.', limits: '', itemSections: {} },
+      ])
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ pressAnimation: 'fireworks' })
+      expect(planner.pressAnimation).toBe('fireworks')
+      await sync.refresh()
+      await settle()
+      expect(api.calls.filter(PUT)).toHaveLength(1)
+    })
+
+    it('takes the account’s pick over this device’s, and sends nothing', async () => {
+      devicePick('fireworks')
+      api.accounts.get(USER)!.settings = {
+        ...PICKS,
+        goals: '',
+        limits: '',
+        pressAnimation: 'stamp',
+      }
+      const { planner } = await start()
+      await settle()
+      expect(planner.pressAnimation).toBe('stamp')
+      expect(api.calls.filter(PUT)).toEqual([])
+    })
+
+    it('never sends the device’s pick on a cache alone: the account may have one', async () => {
+      devicePick('fireworks')
+      api.accounts.get(USER)!.settings = {
+        ...PICKS,
+        goals: '',
+        limits: '',
+        pressAnimation: 'stamp',
+      }
+      api.offline = true
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      await settle()
+      expect(outbox()).toEqual([])
+      api.offline = false
+      await sync.refresh()
+      await settle()
+      expect(planner.pressAnimation).toBe('stamp')
+      expect(api.calls.filter(PUT)).toEqual([])
+    })
+
+    it('keeps the device’s pick to itself while the account has no settings', async () => {
+      // So the first-login prompt still offers a log's settings to it (P9).
+      devicePick('fireworks')
+      const { planner } = await start(emptyState())
+      await settle()
+      expect(api.calls.filter(PUT)).toEqual([])
+      expect(planner.savedSettings()).toBeNull()
+      expect(planner.pressAnimation).toBe('fireworks')
     })
   })
 
@@ -1781,6 +1864,16 @@ describe('diff', () => {
     const target = empty()
     target.trackers.diet!.dailyTarget = 5
     expect(diff(empty(), target)).toEqual([{ kind: 'tracker-patch', section: 'diet' }])
+  })
+
+  it('finds a changed press animation, and a first pick (K206)', () => {
+    const local = empty()
+    local.settings.pressAnimation = 'ripple'
+    expect(diff(empty(), local)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.pressAnimation = 'pop'
+    expect(diff(base, local)).toEqual([{ kind: 'settings' }])
+    expect(diff(local, structuredClone(local))).toEqual([])
   })
 
   it('finds a changed item-page arrangement, and none when it is the same', () => {

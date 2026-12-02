@@ -8,6 +8,7 @@ import {
   focusOnScreen,
   pageEnd,
   restOn,
+  pageEasing,
   restOnScreen,
   screenInView,
   tallAbove,
@@ -28,6 +29,15 @@ import {
   turnTarget,
   useScreenSprint,
 } from '@/composables/screenSprint'
+
+/** A <main> whose own animation runs until `stop()` (K210): the page easing under the bar. */
+function easingPage(): { stop: () => void } {
+  const main =
+    document.querySelector('main') ?? document.body.appendChild(document.createElement('main'))
+  let state: AnimationPlayState = 'running'
+  main.getAnimations = () => [{ playState: state } as Animation]
+  return { stop: () => (state = 'finished') }
+}
 
 describe('sprintTarget (K38)', () => {
   // Two screens: Exercises 0–1300 (taller than the 800px window), Food from 1300.
@@ -442,6 +452,18 @@ describe('useScreenSprint', () => {
     wrapper.unmount()
   })
 
+  it('waits for the page to finish easing under the bar before it sprints at rest (K210)', () => {
+    const page = easingPage()
+    const wrapper = holder()
+    scrollToY(600)
+    vi.advanceTimersByTime(REST_MS + SPRINT_MS + 50)
+    expect(scrollTo).not.toHaveBeenCalled()
+    page.stop()
+    vi.advanceTimersByTime(REST_MS)
+    expect(landed()).toBe(1300)
+    wrapper.unmount()
+  })
+
   it("sprints at once in a fling's momentum after the finger lifts", () => {
     const wrapper = holder()
     window.dispatchEvent(new Event('touchstart'))
@@ -583,6 +605,19 @@ describe('useScreenSprint', () => {
         expect(copy.querySelector('[id]')).toBeNull()
       }
       expect(document.documentElement.style.scrollSnapType).toBe('') // snapping back on
+    })
+
+    it('waits for the page to finish easing before it steps off a copy (K210)', async () => {
+      holder()
+      await frame()
+      const page = easingPage()
+      const before = scrollTo.mock.calls.length
+      restAt(0)
+      vi.advanceTimersByTime(3 * REST_MS)
+      expect(scrollTo.mock.calls.length).toBe(before)
+      page.stop()
+      vi.advanceTimersByTime(REST_MS)
+      expect(at_()).toBe(3 * 800)
     })
 
     it('rests on the real screen after a swipe onto a copy, at either end', async () => {
@@ -1571,5 +1606,20 @@ describe('useScreenSprint', () => {
       expect(landed()).toBe(1300)
       wrapper.unmount()
     })
+  })
+})
+
+describe('the page easing after Edit plan opens or closes (K210)', () => {
+  afterEach(() => document.querySelector('main')?.remove())
+
+  it('counts only while the page’s own animation runs, so the sprint waits for it', () => {
+    expect(pageEasing()).toBe(false)
+    const main = document.createElement('main')
+    document.body.append(main)
+    let state: AnimationPlayState = 'running'
+    main.getAnimations = () => [{ playState: state } as Animation]
+    expect(pageEasing()).toBe(true)
+    state = 'finished'
+    expect(pageEasing()).toBe(false)
   })
 })

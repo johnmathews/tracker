@@ -89,6 +89,7 @@ from .validate import (
     details_fit,
     encode_details,
     is_date,
+    is_press_animation,
     is_week_title,
     keep_counted,
     masks_to_days,
@@ -623,7 +624,7 @@ def load_tracked(conn: sqlite3.Connection, user_id: int, section: str, week: str
 def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     row = conn.execute(
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " item_sections FROM settings WHERE user_id = ?",
+        " press_animation, item_sections FROM settings WHERE user_id = ?",
         (user_id,),
     ).fetchone()
     if row is None:
@@ -637,6 +638,9 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         "dailyGoal": bool(row["daily_goal"]),
         "weekTitle": row["week_title"],
     }
+    # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
+    if is_press_animation(row["press_animation"]):
+        settings["pressAnimation"] = row["press_animation"]
     # Normalised on the way out too, so a type this version's registry lacks drops (P29).
     stored = row["item_sections"]
     item_sections = normalise_item_sections(parse_json(stored) if stored is not None else None)
@@ -1147,7 +1151,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # that aren't a string count as not sent, and a tab never sends a note it hasn't read (F1); a
     # dailyGoal that isn't a boolean likewise (F2), and a weekTitle that isn't "dates" or
     # "number". The result always has dailyGoal, on when nothing gave one, and weekTitle, dates
-    # when nothing gave one.
+    # when nothing gave one. A pressAnimation (K206) that isn't one of the choices keeps the saved
+    # one too, but nothing gives it a default: unpicked stays unpicked (NULL).
     saved = load_settings(conn, user_id)
     if saved is not None:
         if "foodPick" not in raw:
@@ -1156,6 +1161,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "dailyGoal": saved["dailyGoal"]}
         if not is_week_title(raw.get("weekTitle")):
             raw = {**raw, "weekTitle": saved["weekTitle"]}
+        if not is_press_animation(raw.get("pressAnimation")):
+            raw = {**raw, "pressAnimation": saved.get("pressAnimation")}
         if "itemSections" not in raw:
             raw = {**raw, "itemSections": saved.get("itemSections", {})}
         if not isinstance(raw.get("goals"), str):
@@ -1169,11 +1176,12 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     conn.execute(
         "INSERT INTO settings"
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " item_sections) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " press_animation, item_sections) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
-        " week_title = excluded.week_title, item_sections = excluded.item_sections",
+        " week_title = excluded.week_title, press_animation = excluded.press_animation,"
+        " item_sections = excluded.item_sections",
         (
             user_id,
             settings["accent"],
@@ -1183,6 +1191,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             settings["limits"],
             int(settings["dailyGoal"]),
             settings["weekTitle"],
+            settings.get("pressAnimation"),
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
         ),
     )

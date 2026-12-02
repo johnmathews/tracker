@@ -1,0 +1,282 @@
+<title>Ripple and Edit bar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="bar.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- The options' own styles. Every value proposed is in fx.js and bar.js; the boxes are the
+     DayMark's own paths and pens (K198, K202). ---- */
+  .question { display: grid; gap: var(--space-8, 32px); border-top: 1px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > header { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .question h2.title-1 { margin: 0; }
+  .question > header p { margin: 0; }
+  .mark { position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent;
+          display: grid; place-items: center; color: inherit; cursor: pointer; touch-action: manipulation; }
+  .mark svg { width: 60px; height: 60px; overflow: visible; }
+  .mark .outline { stroke: var(--control-border); }
+  .mark [data-pen="great"] { fill: var(--pen); }
+  .mark [data-pen="partial"] { fill: var(--pen-partial); }
+  .mark .count { fill: var(--canvas); font-family: var(--font-serif); font-weight: 700; }
+  .fx-layer { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+  .fx-ring { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 0 solid currentColor; background: transparent; will-change: transform, opacity; }
+  .fx-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6, 24px) 40px; padding: var(--space-6, 24px) var(--space-2, 8px); }
+  .fx-cell { width: 76px; height: 76px; display: grid; place-items: center; }
+  .fx-sample { display: flex; align-items: center; gap: 12px; }
+  .fx-sample .mark { width: 40px; height: 40px; }
+  .fx-sample .mark svg { width: 38px; height: 38px; }
+  .btn { font: inherit; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid var(--control-border);
+         border-radius: var(--radius-md); padding: 10px 16px; min-height: 44px; cursor: pointer; }
+  .btn:hover { border-color: var(--ink); }
+  .bar-stage { display: grid; gap: var(--space-3, 12px); }
+  .bar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); }
+  .switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  .switch input { width: 20px; height: 20px; accent-color: var(--ink); }
+  .note { border-left: 3px solid var(--ink); padding: var(--space-2) var(--space-3); background: var(--tile); border-radius: var(--radius-sm); margin: 0; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-02 · Tracker</p>
+    <h1 class="title-1">A thicker ripple, and the Edit plan bar easing in</h1>
+    <p class="body">Two questions. 1. How Ripple should look: thicker and more ripply than now. 2. How the bar comes in when Edit plan opens, and goes when it closes. The other animations, the presses, the bar’s contents and Edit plan itself stay as they are.</p>
+    <p class="note body">Your Chrome asks for reduced motion. These play anyway, as a picked animation does in the app (K205). Question 2 has a switch to preview the fade you chose for reduced motion.</p>
+  </header>
+
+  <section class="question" id="q-ripple" aria-labelledby="q-ripple-h">
+    <header>
+      <h2 class="title-1" id="q-ripple-h">1. Ripple (decided: C)</h2>
+      <p class="body">Each plays in the box’s own pen: yellow below the sets, green at them. Every option stays under 1.3s and never takes the pointer (K204).</p>
+    </header>
+    <section class="option" id="r-now" aria-labelledby="r-now-h">
+      <div class="option-head"><h2 class="title-2" id="r-now-h">Now</h2><span class="label option-tag">As built</span></div>
+      <p class="body">Two rings, 2.5px, in the box’s shape, 560ms, the second 140ms after the first. For comparison.</p>
+      <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="fx-row" data-ripple="now">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="fx-row" data-ripple="now">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      </div>
+    </section>
+    <section class="option" id="r-a" aria-labelledby="r-a-h">
+      <div class="option-head"><h2 class="title-2" id="r-a-h">A. Three thick rings</h2><span class="label option-tag">Option A</span></div>
+      <p class="body">Three 5px rings in the box’s shape, 120ms apart, each spreading less far than the one before. About 0.9s.</p>
+      <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="fx-row" data-ripple="a">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="fx-row" data-ripple="a">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      </div>
+    </section>
+    <section class="option" id="r-b" data-recommended aria-labelledby="r-b-h">
+      <div class="option-head"><h2 class="title-2" id="r-b-h">B. Water rings</h2><span class="label option-tag">Option B</span></div>
+      <p class="body">Four round rings, 110ms apart. Each starts 7px thick and thins to 1.5px as it spreads, the way a wave flattens. About 1.1s. The most ripply.</p>
+      <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="fx-row" data-ripple="b">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="fx-row" data-ripple="b">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      </div>
+    </section>
+    <section class="option" id="r-c" aria-labelledby="r-c-h">
+      <div class="option-head"><h2 class="title-2" id="r-c-h">C. A wave, then rings</h2><span class="label option-tag">Option C</span></div>
+      <p class="body">A soft wash of ink swells out of the box, then two 4px rings follow it. About 0.9s.</p>
+      <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="fx-row" data-ripple="c">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="fx-row" data-ripple="c">
+          <div class="fx-cell"><button type="button" class="mark" data-pen="partial" data-count="1" aria-label="Push Ups, 1 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Push Ups, 2 of 2 sets: press to play"></button></div>
+          <div class="fx-cell"><button type="button" class="mark" data-pen="great" data-count="3" aria-label="Back extensions, 3 of 3 sets: press to play"></button></div>
+          <span class="fx-sample"><button type="button" class="mark" data-pen="great" data-count="2" aria-label="Settings sample: press to play"></button><span class="caption">Press to try it (Settings size)</span></span>
+          <button type="button" class="btn play">Play all</button>
+        </div>
+      </div>
+      </div>
+    </section>
+    <ul class="measures caption">
+      <li data-fg="var(--pen)" data-bg="var(--canvas)" data-min="3">Green ring on the page</li>
+      <li data-fg="var(--pen-partial)" data-bg="var(--canvas)" data-min="1.5">Yellow ring on the page (stamped sets’ floor, K23)</li>
+    </ul>
+  </section>
+
+  <section class="question" id="q-bar" aria-labelledby="q-bar-h">
+    <header>
+      <h2 class="title-1" id="q-bar-h">2. The bar (decided: A, slower)</h2>
+      <p class="body">Today the bar and the page below it jump 73px in one frame. Each option moves both, from where they were to where they end, so the page never jumps. Leaving plays it backwards, a little quicker.</p>
+      <label class="switch body"><input type="checkbox" id="reduce"> Preview reduced motion (the bar and the frame fade, nothing moves)</label>
+    </header>
+    <section class="option" id="e-a" data-recommended aria-labelledby="e-a-h">
+      <div class="option-head"><h2 class="title-2" id="e-a-h">A. Slide together</h2><span class="label option-tag">Option A</span></div>
+      <p class="body">The bar slides down and the page eases down with it, as one: 300ms in, 200ms out (John’s timing).</p>
+      <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="bar-stage"><div class="ebp" data-option="a"></div>
+          <div class="bar-controls"><button type="button" class="btn edit-toggle">Edit plan</button><a class="caption" href="try.html?o=a&amp;t=light">Open full size</a></div></div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="bar-stage"><div class="ebp" data-option="a"></div>
+          <div class="bar-controls"><button type="button" class="btn edit-toggle">Edit plan</button><a class="caption" href="try.html?o=a&amp;t=dark">Open full size</a></div></div>
+      </div>
+      </div>
+    </section>
+    <section class="option" id="e-b" aria-labelledby="e-b-h">
+      <div class="option-head"><h2 class="title-2" id="e-b-h">B. Slide over, then settle</h2><span class="label option-tag">Option B</span></div>
+      <p class="body">The bar slides down over the page in 220ms, then the page eases down under it: 300ms in all. Softer, a touch slower.</p>
+      <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="bar-stage"><div class="ebp" data-option="b"></div>
+          <div class="bar-controls"><button type="button" class="btn edit-toggle">Edit plan</button><a class="caption" href="try.html?o=b&amp;t=light">Open full size</a></div></div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="bar-stage"><div class="ebp" data-option="b"></div>
+          <div class="bar-controls"><button type="button" class="btn edit-toggle">Edit plan</button><a class="caption" href="try.html?o=b&amp;t=dark">Open full size</a></div></div>
+      </div>
+      </div>
+    </section>
+    <section class="option" id="e-c" aria-labelledby="e-c-h">
+      <div class="option-head"><h2 class="title-2" id="e-c-h">C. Drop and fade</h2><span class="label option-tag">Option C</span></div>
+      <p class="body">The bar fades in from 16px up while the page eases down: 160ms in, 140ms out. The quickest.</p>
+      <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="bar-stage"><div class="ebp" data-option="c"></div>
+          <div class="bar-controls"><button type="button" class="btn edit-toggle">Edit plan</button><a class="caption" href="try.html?o=c&amp;t=light">Open full size</a></div></div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="bar-stage"><div class="ebp" data-option="c"></div>
+          <div class="bar-controls"><button type="button" class="btn edit-toggle">Edit plan</button><a class="caption" href="try.html?o=c&amp;t=dark">Open full size</a></div></div>
+      </div>
+      </div>
+    </section>
+  </section>
+</main>
+<script src="paths.js"></script>
+<script src="fx.js"></script>
+<script src="bar.js"></script>
+<script>
+  // Question 2's frames: each pane's Edit plan button toggles its own frame.
+  for (const stage of document.querySelectorAll('.bar-stage')) {
+    const el = stage.querySelector('.ebp')
+    const btn = stage.querySelector('.edit-toggle')
+    const { toggle } = EB.mount(el, { option: el.dataset.option })
+    btn.addEventListener('click', () => { btn.textContent = toggle() ? 'Done' : 'Edit plan' })
+  }
+  const reduce = document.getElementById('reduce')
+  EB.reduce = false
+  reduce.addEventListener('change', () => { EB.reduce = reduce.checked })
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

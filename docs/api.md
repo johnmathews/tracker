@@ -154,12 +154,12 @@ theirs: `great-solid`, `missed-hatch` (K17). `days` has a bit for every marked d
 says which days count. `partial` and `missed` are disjoint subsets of it, and a day in neither is
 `great`; `solid` and `hatch` are disjoint subsets too, and a day in neither is the zigzag.
 
-**Counted sets** (K198). On a strength or mobility tracker, a press on an item with 2 or more
-sets counts one set. The day keeps an ordinary mark: `partial-solid` below the item's sets,
+**Counted sets** (K198, K207). On a strength or mobility tracker, a press on an item with 1 or
+more sets counts one set. The day keeps an ordinary mark: `partial-solid` below the item's sets,
 `great-solid` at them. The count, 1 to 20, sits beside the mark in `counts`: day d holds bits 5d
 to 5d + 4, and 0 means no count. A count is stored only on a marked day, and only on an item
-that counts sets in the plan its week shows: a strength or mobility item with 2 or more sets
-(`validate.counted_sets`, K200). The tick write and the import drop any other count and keep the
+that counts sets in the plan its week shows: a strength or mobility item with 1 or more sets
+(`validate.counted_sets`, K200, K207). The tick write and the import drop any other count and keep the
 mark. Every reader of marks reads the masks alone, so the count changes nothing they see.
 
 The schema version lives in `PRAGMA user_version`, and `db.migrate` applies each step in order at
@@ -259,6 +259,11 @@ It only adds two columns, as versions 2 and 4 do, so it needs no revert script: 
 both tables unchanged and leaves the columns unused. Step 14's rebuild of `ticks` runs before it,
 so that rebuild never meets the column.
 
+Version 22 adds the press animation (K206): `settings.press_animation`, nullable, with a CHECK
+that it is one of the eleven choices (`pop`, `wiggle`, `stardust`, `explosion`, `fireworks`,
+`whirlpool`, `stamp`, `splat`, `ripple`, `random`, `none`). NULL is unpicked, so every saved
+settings row reads as unpicked. It only adds a column, so rolling the code back leaves it unused.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -308,7 +313,7 @@ but the same `Content-Type` header.
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; `sets` on an item that doesn't count sets is dropped, the mark kept (K200); 409 `locked-day` for a programme tracker's day before yesterday |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
-| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
+| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
 | `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `programmes` and `runs` for a file with them   |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
@@ -396,7 +401,7 @@ keys. Plan items differ by kind:
   weight is. Each is left out when not set, and an exercise's fields drop;
 - a food is `{id, name, target}`.
 
-`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, goals, limits, itemSections?}`, or null before any are saved.
+`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
@@ -461,6 +466,13 @@ state and the export always carry it; a file without it reads as on.
 A body without `weekTitle`, or with any other value, keeps the saved one. The state and the export
 always carry it. A file without it reads as dates, and an import applies a file's only where no
 settings are saved.
+`pressAnimation` is what a press plays on a day box (K204): `"pop"`, `"wiggle"`, `"stardust"`,
+`"explosion"`, `"fireworks"`, `"whirlpool"`, `"stamp"`, `"splat"`, `"ripple"`, `"random"` or
+`"none"`. It is saved with the account (K206), so every device plays the same one. It has no
+default: until it is picked the state and the export leave the key out, and each device plays Pop,
+or nothing when it asks for reduced motion. A body without `pressAnimation`, or with any other
+value, keeps the saved one, unpicked included. Only the app reads it. An import applies a file's
+only where no settings are saved.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
 `food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "notes", "details", "plan"], "hidden": ["details"]}}`.
 The key `exercise`, the kind's name before K123, reads as `strength`, and a `strength` key wins
@@ -501,8 +513,8 @@ marking different days never collide. `day` is 0 (Monday) to 6. The body is `{"m
 day). An optional `sets`, a whole number from 1 to 20, is the day's counted sets (K198). Sent
 beside a mark, it replaces the day's count. Left out or null, it clears the day's count, and so
 does a null mark. A `sets` beside a null mark, or one that is not a whole number from 1 to 20 (a
-boolean included), gets 400 `invalid`. The server keeps a count only on a strength or mobility item with 2 or more
-sets in the plan its week shows (K200): any other `sets` is dropped and the mark kept, with no
+boolean included), gets 400 `invalid`. The server keeps a count only on a strength or mobility item with 1 or more
+sets in the plan its week shows (K200, K207): any other `sets` is dropped and the mark kept, with no
 error. The response is
 `{"days": [...], "counts": [...]}`: the item's seven marks and its seven counts, 0 for a day
 without one. The old `{"done": bool}` body, from a
@@ -815,8 +827,8 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   seconds, not both: giving `seconds` to an exercise with reps sets its reps to 0, and giving
   `reps` drops its seconds. Names are trimmed, may not be empty, and are capped at 80 characters.
   A new exercise's `times_a_week` is 3, as is a new cardio item's and a new food's.
-- **`mark_day` counts sets** (K198). `sets`, 1 to 20, is for a strength or mobility item with 2
-  or more sets in that week's plan; any other item refuses it by name. The count sets the mark:
+- **`mark_day` counts sets** (K198, K207). `sets`, 1 to 20, is for a strength or mobility item
+  with 1 or more sets in that week's plan; any other item refuses it by name. The count sets the mark:
   `great-solid` once it reaches the item's sets, `partial-solid` below them. `mark` may then be
   null, but it is still required. A `mark` sent beside the count must be that mark, or the call
   is refused with both named. Without `sets` the day keeps no count, so a mark alone clears one.
@@ -1786,8 +1798,9 @@ runs. A rule changed on one side without the other fails one of the two suites. 
 and an exercise's fields dropped. The
 `parse/goals*.json` and `parse/limits*.json` cases hold My goals and the limits note to one
 normaliser each, and `merge-settings.json` holds the import's settings rule, goals and limits
-filling only empty ones included. The `parse/daily-goal*.json` and `parse/week-title*.json` cases
-keep Daily goal only as a boolean and the week title only as `"dates"` or `"number"`. The `parse/conversations*.json`
+filling only empty ones included. The `parse/daily-goal*.json`, `parse/week-title*.json` and
+`parse/press-animation*.json` cases keep Daily goal only as a boolean, the week title only as
+`"dates"` or `"number"`, and the press animation only as one of its eleven choices. The `parse/conversations*.json`
 cases hold Ask's conversations to one normaliser (`normalise_conversations`,
 `normaliseConversations`): the id rule, the cuts at 80, 2,000 and 64,000 code points, the times
 as whole numbers from 0 to 2^53 − 1, the five stops, no answer kept without `end_turn` or

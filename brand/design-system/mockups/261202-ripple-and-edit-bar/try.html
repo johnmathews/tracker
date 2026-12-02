@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit plan bar, full size</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="bar.css">
+<!-- Question 2 at full size (mockup 261202-ripple-and-edit-bar): the window is the app's window.
+     E or the button opens and closes Edit plan. The switch at the bottom picks the option, the
+     theme and the reduced-motion preview. -->
+<style>
+  html, body { margin: 0; height: 100%; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  body { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+  .controls select, .controls button { font: inherit; min-height: 44px; padding: 0 12px; color: var(--ink); background: var(--canvas);
+    border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+  .controls button { font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="ebp full" id="frame"></div>
+  <div class="controls">
+    <button type="button" id="toggle">Edit plan</button>
+    <label>Option <select id="opt"><option value="a">A. Slide together</option><option value="b">B. Slide over, then settle</option><option value="c">C. Drop and fade</option></select></label>
+    <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <label><input type="checkbox" id="reduce"> Reduced motion</label>
+  </div>
+<script src="bar.js"></script>
+<script>
+  const q = new URLSearchParams(location.search)
+  const frame = document.getElementById('frame')
+  const opt = document.getElementById('opt')
+  const theme = document.getElementById('theme')
+  const btn = document.getElementById('toggle')
+  opt.value = q.get('o') || 'a'
+  theme.value = q.get('t') || 'light'
+  const apply = () => { frame.dataset.option = opt.value; document.documentElement.dataset.theme = theme.value }
+  apply()
+  opt.addEventListener('change', apply)
+  theme.addEventListener('change', apply)
+  EB.reduce = false
+  document.getElementById('reduce').addEventListener('change', (e) => { EB.reduce = e.target.checked })
+  const { toggle } = EB.mount(frame, { option: opt.value })
+  const flip = () => { btn.textContent = toggle() ? 'Done' : 'Edit plan' }
+  btn.addEventListener('click', flip)
+  addEventListener('keydown', (e) => { if ((e.key === 'e' || e.key === 'Escape') && !e.target.closest('select')) flip() })
+</script>
+</body>
+</html>

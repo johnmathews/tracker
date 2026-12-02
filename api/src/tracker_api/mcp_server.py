@@ -553,7 +553,7 @@ COUNTS_HELP = (
 )
 SETS_HELP = (
     "How many sets were done that day, 1 to 20 (K198). Only for a strength or mobility item "
-    "with 2 or more sets in that week's plan. It sets the mark: `great-solid` once the count "
+    "with 1 or more sets in that week's plan. It sets the mark: `great-solid` once the count "
     "reaches the item's sets, `partial-solid` below them. A `mark` sent beside it must be that "
     "mark. Left out, the day keeps no count."
 )
@@ -1213,7 +1213,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         "follow it. The result has the day's mark `before` and `after`. On a programme tracker "
         "only today and yesterday can be marked: an earlier day is locked, and yesterday's mark "
         "is recorded as late (`late`, in the result only there). On a strength or mobility "
-        "item with 2 or more sets that week, `sets` records how many sets were done; the mark "
+        "item with 1 or more sets that week, `sets` records how many sets were done; the mark "
         "then follows from it, and the result's `counts` has the week's counted sets. Needs a "
         "write token.",
         annotations=SETTING,

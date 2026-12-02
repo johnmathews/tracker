@@ -615,6 +615,7 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.accent !== ls.accent ||
     bs.dailyGoal !== ls.dailyGoal ||
     bs.weekTitle !== ls.weekTitle ||
+    bs.pressAnimation !== ls.pressAnimation ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
     // No key and `{}` are both every page as it comes (K66).
@@ -823,6 +824,13 @@ export const useSyncStore = defineStore('sync', () => {
     return { dailyPick: trackers.dailyTarget('exercise')!, foodPick: trackers.dailyTarget('diet')! }
   }
 
+  /** The press animation to send and compare, once known and picked (K206). */
+  function pressAnimation(): Pick<KnownSettings, 'pressAnimation'> {
+    return planner.pressAnimationKnown && planner.pressAnimationPick
+      ? { pressAnimation: planner.pressAnimationPick }
+      : {}
+  }
+
   /** The settings to cache, or null while the user has none of their own. */
   function savedSettings(): KnownSettings | null {
     const settings = planner.savedSettings()
@@ -851,6 +859,7 @@ export const useSyncStore = defineStore('sync', () => {
         accent: planner.accent,
         ...(planner.dailyGoalKnown ? { dailyGoal: planner.dailyGoal } : {}),
         ...(planner.weekTitleKnown ? { weekTitle: planner.weekTitle } : {}),
+        ...pressAnimation(),
         goals: planner.goals,
         limits: planner.limits,
         itemSections: planner.itemSections,
@@ -1144,7 +1153,8 @@ export const useSyncStore = defineStore('sync', () => {
     // The arrangement always goes, `{}` for the default: the API keeps the saved one when the
     // key is missing (an older tab), so leaving it out could never reset it. Goals go only once
     // this tab has read them or the person set them: an absent key keeps the saved ones (F1).
-    // Your limits (K107), Daily goal (K85) and the week title (K132) the same way. The daily picks are the `exercise`
+    // Your limits (K107), Daily goal (K85), the week title (K132) and the press animation (K206)
+    // the same way. The daily picks are the `exercise`
     // and `diet` trackers' targets, which the API keeps in step with them (K123): a missing
     // `dailyPick` would reset the target.
     const res = await call('PUT', '/settings', {
@@ -1153,6 +1163,7 @@ export const useSyncStore = defineStore('sync', () => {
       itemSections: planner.itemSections,
       ...(planner.dailyGoalKnown ? { dailyGoal: planner.dailyGoal } : {}),
       ...(planner.weekTitleKnown ? { weekTitle: planner.weekTitle } : {}),
+      ...pressAnimation(),
       ...(planner.goalsKnown ? { goals: planner.goals } : {}),
       ...(planner.limitsKnown ? { limits: planner.limits } : {}),
     })
@@ -1407,6 +1418,15 @@ export const useSyncStore = defineStore('sync', () => {
       capture()
       if (changes !== before || readOutbox().length) return
       if (state) adopt(state)
+      // The account's settings, read now, have no press animation: this device's pick from
+      // before K206 goes up once (K206). Only after a read: a cache can't say the account has none.
+      if (
+        state?.settings &&
+        !state.settings.pressAnimation &&
+        planner.offerDevicePressAnimation()
+      ) {
+        capture()
+      }
     })().finally(() => {
       refreshing = null
     })
@@ -1634,6 +1654,8 @@ export const useSyncStore = defineStore('sync', () => {
         planner.accent,
         planner.dailyGoal,
         planner.weekTitle,
+        planner.pressAnimationPick,
+        planner.pressAnimationKnown,
         planner.goals,
         planner.limits,
         planner.itemSections,

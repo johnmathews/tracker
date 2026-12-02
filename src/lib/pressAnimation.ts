@@ -80,30 +80,49 @@ export function animationPen(before: BoxState, after: BoxState, sets: number): A
 }
 
 /**
- * The animation a press plays: the choice itself, or for Random one of the nine picked by `rand`
- * (0 ≤ r < 1), never `last` again. None plays nothing.
+ * Random's deck (K208): the nine in a shuffled order (Fisher-Yates, by `rand`, 0 ≤ r < 1), dealt
+ * one a press, so every nine presses play all nine. A new deck never starts with `last`, the one
+ * dealt before it.
  */
-export function pickAnimation(
-  choice: PressAnimation,
+export function shuffledDeck(
   last: PressAnimationKind | null,
   rand: () => number = Math.random,
-): PressAnimationKind | null {
-  if (choice === 'none') return null
-  if (choice !== 'random') return choice
-  const pool = PRESS_ANIMATIONS.filter((k) => k !== last)
-  return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))] ?? null
+): PressAnimationKind[] {
+  const deck: PressAnimationKind[] = [...PRESS_ANIMATIONS]
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(rand() * (i + 1)))
+    ;[deck[i], deck[j]] = [deck[j]!, deck[i]!]
+  }
+  if (deck[0] === last) [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1]!, deck[0]!]
+  return deck
 }
 
+let deck: PressAnimationKind[] = []
 let lastPlayed: PressAnimationKind | null = null
 
-/** `pickAnimation` for the next press on any box: Random never repeats the one before. */
+/**
+ * The animation the next press on any box plays (K204, K208): the choice itself, nothing for None,
+ * or for Random the next from its deck. Never the one played just before, even when a pick played
+ * in between (the Settings sample): that one goes to the back of the deck.
+ */
 export function nextPressAnimation(
   choice: PressAnimation,
   rand: () => number = Math.random,
 ): PressAnimationKind | null {
-  const kind = pickAnimation(choice, lastPlayed, rand)
-  if (kind) lastPlayed = kind
-  return kind
+  if (choice === 'none') return null
+  if (choice !== 'random') return (lastPlayed = choice)
+  // A deck down to the one just played by a pick starts afresh, so it never plays again next.
+  if (!deck.length || (deck.length === 1 && deck[0] === lastPlayed)) {
+    deck = shuffledDeck(lastPlayed, rand)
+  }
+  if (deck[0] === lastPlayed) deck.push(deck.shift()!)
+  return (lastPlayed = deck.shift()!)
+}
+
+/** Starts Random afresh: a new deck and nothing played. For tests. */
+export function resetRandomDeck(): void {
+  deck = []
+  lastPlayed = null
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -125,7 +144,7 @@ interface Stage {
   /** The drawing, for the animations that move the mark. */
   art: Element | null
   /** Makes a particle in the layer, `size` px across, with extra classes. */
-  dot: (size: number, kind?: 'star' | 'streak' | 'blot' | 'ring') => HTMLElement
+  dot: (size: number, kind?: 'star' | 'streak' | 'blot' | 'ring' | 'wave') => HTMLElement
   /** Removes the layer after `ms`. */
   done: (ms: number) => void
 }
@@ -329,20 +348,32 @@ const PLAYERS: Record<PressAnimationKind, Player> = {
     )
     done(640)
   },
+  // K209 (mockup 261202-ripple-and-edit-bar, C): a soft wave of ink swells out of the box, then
+  // two 4px rings follow it.
   ripple({ dot, done }) {
+    dot(60, 'wave').animate(
+      [
+        { transform: 'scale(0.9)', opacity: 0.45 },
+        { transform: 'scale(1.6)', opacity: 0 },
+      ],
+      // Held at its last frame (faded out) until the layer goes, not back to a solid square.
+      { duration: 520, easing: 'ease-out', fill: 'forwards' },
+    )
     for (const [delay, to] of [
-      [0, 1.75],
-      [140, 1.45],
+      [160, 1.85],
+      [300, 1.55],
     ] as const) {
-      dot(60, 'ring').animate(
+      const ring = dot(60, 'ring')
+      ring.style.borderWidth = '4px'
+      ring.animate(
         [
-          { transform: 'scale(0.9)', opacity: 0.9 },
+          { transform: 'scale(0.95)', opacity: 1 },
           { transform: `scale(${to})`, opacity: 0 },
         ],
-        { duration: 560, delay, easing: 'ease-out', fill: 'backwards' },
+        { duration: 620, delay, easing: 'ease-out', fill: 'both' },
       )
     }
-    done(700)
+    done(300 + 620)
   },
 }
 

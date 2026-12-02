@@ -42,7 +42,7 @@ The type is set for the gym, not the desk: big enough to read at arm's length fr
 
 - **Empty:** the box, drawn by hand in `control-border`. On screen it fills 86% of its cell, up to 128px (K24); on paper it is about 45px across in a 76px cell.
 - **Great, partial, missed:** the box filled in `pen`, `pen-partial` or `pen-missed` with one of three marker drawings traced from the owner's own ink (an open zigzag, a solid fill, a dense hatch). The box is drawn over the fill. The ink runs a little past the box, as a quick hand does, and every kind counts towards the week.
-- **A press** chooses both, drawing first (K17): in the squiggles an exercise's day goes great, partial and missed in the zigzag, then in the hatch, then back to empty; a food goes great in each, then empty. The drawing is saved with the day. On a strength or mobility item with 2 or more sets a press counts one set instead, the count on the solid fill (DayMark, K198).
+- **A press** chooses both, drawing first (K17): in the squiggles an exercise's day goes great, partial and missed in the zigzag, then in the hatch, then back to empty; a food goes great in each, then empty. The drawing is saved with the day. On a strength or mobility item with 1 or more sets a press counts one set instead, the count on the solid fill (DayMark, K198, K207).
 - **Mark sets:** Settings' **Marks** chooses how a marked day is drawn on this device (K20): **Squiggles** (the zigzag and the hatch; a solid fill saved earlier shows as the zigzag), **Filled in** (the solid fill alone, K141), **Ticks** (a tick, then a wave in yellow or red), **Faces** (happy, then so-so in yellow or red), or either **Stamped**, the box coloured in solid with the symbol in paper. Ticks and faces are a marker stroke in the pen, the box drawn over it. A set changes only the look; in Filled in, a tick or a face set a press steps great, partial, missed, then empty (K21, K141).
 - **Today:** "today" in the accessible name; nothing on screen (K36).
 - **Note:** a small `ink-secondary` mark in the cell's top-right corner; "has a note" in the accessible name.
@@ -54,7 +54,7 @@ Hairline `line` rules, almost no shadow. Radius `radius-sm` 4px (fields, tiles, 
 
 ## Focus and motion
 
-Every interactive element shows a solid 2px `focus` outline at 2px offset, never clipped. Colour transitions last 120ms at most and stop under `prefers-reduced-motion`. Nothing celebrates, with one exception: a press that adds a set may play the device's press animation on its box (K204), under 1.3s, in the box's own pen only, in a layer that never takes the pointer. Unpicked it is Pop, and None under `prefers-reduced-motion`; one the person picks in Settings plays (K205).
+Every interactive element shows a solid 2px `focus` outline at 2px offset, never clipped. Colour transitions last 120ms at most and stop under `prefers-reduced-motion`. Nothing celebrates, with one exception: a press that adds a set may play the account's press animation on its box (K204, K206), under 1.3s, in the box's own pen only, in a layer that never takes the pointer. Unpicked it is Pop, and None under `prefers-reduced-motion`; one the person picks in Settings plays (K205).
 
 ## Icons
 

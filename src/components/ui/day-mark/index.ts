@@ -167,9 +167,12 @@ export interface DayMarkDay {
   sets?: number
 }
 
-/** A counted day's words (K198): "1 of 2 sets", or "2 sets" against an item now without sets. */
+/**
+ * A counted day's words (K198, K207): "1 of 2 sets", "1 of 1 set" and past it "2 of 1 set" (the
+ * noun follows the item's sets), or "2 sets" against an item now without sets.
+ */
 export function countWords(count: number, sets = 0): string {
-  if (sets >= 2) return `${count} of ${sets} sets`
+  if (sets >= 1) return `${count} of ${sets} ${sets === 1 ? 'set' : 'sets'}`
   return `${count} ${count === 1 ? 'set' : 'sets'}`
 }
 

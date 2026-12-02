@@ -943,7 +943,7 @@ def test_mark_day_defaults_to_today(agent: TestClient, uid: int, writer: str) ->
 def test_mark_day_counts_sets_and_the_count_sets_the_mark(
     agent: TestClient, client: TestClient, uid: int, writer: str
 ) -> None:
-    """K198: `sets` on an item with 2 or more sets stores the day's count, and the mark follows
+    """K198: `sets` on an item with sets stores the day's count, and the mark follows
     from it; a mark without `sets` drops the day's count. The readers report `counts`."""
     rows_id = write(agent, writer, "add_item", {"name": "Rows", "sets": 3, "reps": 8})["item"]["id"]
     out = tool(agent, writer, "mark_day", item_id=rows_id, sets=1, mark=None)
@@ -972,6 +972,18 @@ def test_mark_day_counts_sets_and_the_count_sets_the_mark(
     assert (out["after"], "counts" in out) == (None, False)
 
 
+def test_mark_day_counts_sets_on_an_item_of_one_set(
+    agent: TestClient, uid: int, writer: str
+) -> None:
+    """K207: a timed item of 1 set counts its sets: 1 of 1 is `great-solid`, and on past it."""
+    squats = write(agent, writer, "add_item", {"name": "Deep Squats", "sets": 1, "seconds": 120})
+    item_id = squats["item"]["id"]
+    out = tool(agent, writer, "mark_day", item_id=item_id, sets=1, mark=None)
+    assert (out["after"], out["counts"]) == ("great-solid", [0, 0, 0, 0, 1, 0, 0])
+    out = tool(agent, writer, "mark_day", item_id=item_id, sets=2, mark="great-solid")
+    assert (out["after"], out["counts"]) == ("great-solid", [0, 0, 0, 0, 2, 0, 0])
+
+
 def test_mark_day_with_sets_on_a_mobility_tracker(
     agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str
 ) -> None:
@@ -993,7 +1005,7 @@ def test_mark_day_with_sets_on_a_mobility_tracker(
         ),
         ({"item_id": "rows", "sets": 3, "mark": "partial-solid"}, "not partial-solid"),
         ({"item_id": "rows", "sets": 1, "mark": "great"}, "Send `mark` as null"),
-        ({"item_id": "one", "sets": 1, "mark": None}, "One set has 1 sets planned"),
+        ({"item_id": "zero", "sets": 1, "mark": None}, "No sets has no sets planned"),
         ({"item_id": "pu", "sets": 1, "mark": None}, "Push-ups has no sets planned"),
         (
             {"item_id": "veg", "sets": 1, "section": "diet", "mark": None},
@@ -1011,7 +1023,7 @@ def test_mark_day_refuses_a_count_it_cannot_keep(
 ) -> None:
     items = [
         {"id": "rows", "name": "Rows", "sets": 3, "reps": 8, "target": 3},
-        {"id": "one", "name": "One set", "sets": 1, "reps": 8, "target": 3},
+        {"id": "zero", "name": "No sets", "sets": 0, "reps": 8, "target": 3},
         {"id": "pu", "name": "Push-ups", "reps": 10, "target": 4},
     ]
     data.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)

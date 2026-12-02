@@ -25,7 +25,7 @@ defineProps<{
   setsFor?: (item: Tracked) => number
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
-  /** What a press that adds a set plays (K204): the device's press animation. None when not given. */
+  /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
   animation?: PressAnimation
   detailsFor?: (item: Tracked) => string[]
   /** Each item's notes, from its details (the same on every week); none when not given. */

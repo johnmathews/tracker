@@ -35,7 +35,8 @@ and `FIRST_NAMES` names them Strength, Cardio and Food. Each kind gives:
 - the plan fields an item has (`plan`: an exercise's for strength and mobility, cardio's or a
   food's) and whether an exercise's plan has a weight (`weighted`: strength only);
 - the marks a press steps through in each mark set (§6.2), and the sets a press counts on a
-  strength or mobility item with 2 or more (`countedSets`, `nextCount`, K198);
+  strength or mobility item with 1 or more (`countedSets`, `nextCount`, K198, K207; the API's
+  `counted_sets` is held to the same cases by `fixtures/counted-sets.json`);
 - the chips under a name (`exerciseDetails` lives here, and `planner.ts` re-exports it;
   `cardioDetails` gives a cardio item's time, then its distance: "30 min", "5 km");
 - the item page's fields, by key and label (strength and mobility: Equipment, Works, Link; cardio:
@@ -90,7 +91,7 @@ shows; `src/lib/dates.ts` holds the week maths (Monday of a week, `YYYY-MM-DD` k
 labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `src/lib/presses.ts`
 (`pressHandlers`, K201) tells a day box's press, long press and triple press apart, and its keys;
 `src/lib/pressAnimation.ts` holds the press animations, when a press plays one
-(`animationPen`) and Random's pick (K204). The planner's screens
+(`animationPen`) and Random's shuffled deck (`shuffledDeck`, `nextPressAnimation`, and `resetRandomDeck` for tests; K204, K208). `src/lib/editBarMotion.ts` (`playEditBarMotion`, K210) eases the bar and the page in and out as Edit plan opens and closes; App.vue plays it once the new layout is in, and `useScreenSprint` waits for it (`pageEasing`). The planner's screens
 (§6.6) use `src/lib/screens.ts` (a section's screen classes), `useScreenSprint`
 (`src/composables/screenSprint.ts`, never resting across two screens), `useBarReveal`
 (`src/composables/barReveal.ts`, the navbar out of sight) and `useFullscreen`
@@ -270,10 +271,10 @@ the settings.
 | `limits`, `limitsKnown`       | the sync store: server and per-user cache | Your limits (K107), `''` by default; read and sent like `goals`             |
 | `dailyGoal`, `dailyGoalKnown` | the sync store: server and per-user cache | Daily goal (K85), `true` by default; sent only once known, like `goals`     |
 | `weekTitle`, `weekTitleKnown` | the sync store: server and per-user cache | Week title (K131, K132), `dates` by default or `number`; sent once known    |
+| `pressAnimationPick`, `pressAnimationKnown` | the sync store: server and per-user cache | the press animation picked (K205, K206): `pop`, `wiggle`, `stardust`, `explosion`, `fireworks`, `whirlpool`, `stamp`, `splat`, `ripple`, `random` or `none`, or null unpicked; sent once known. Before the account's is known it is this device's pick from before K206 (`tracker-settings-v1`), sent once to an account whose settings have none. `pressAnimation` is what plays: the pick, else Pop, or None under reduced motion |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
-| `pressAnimation`              | `tracker-settings-v1` (the device)        | written once picked (K205): `pop`, `wiggle`, `stardust`, `explosion`, `fireworks`, `whirlpool`, `stamp`, `splat`, `ripple`, `random` or `none`; unpicked, Pop, or None under reduced motion |
 | `configMode`                  | no                                        | `false` (normal mode) on every load                                         |
 | `weekOffset`                  | no                                        | `0` is the current week                                                     |
 | `now`                         | no                                        | a ref so "today" can move; see §5                                           |
@@ -290,8 +291,8 @@ still to come).
 
 **Actions:** `setConfigMode`, `prevWeek`, `nextWeek`, `thisWeek`, `refreshNow`, `setGoals` and
 `setLimits` (normalised as the API stores them; the same text again changes nothing),
-`setDailyGoal`, `setWeekTitle`, `setTheme`, `arrangementFor` and `setArrangement` (by kind), `portableSettings`
-(the accent and, once known, Daily goal, the goals and the limits, and the arrangement),
+`setDailyGoal`, `setWeekTitle`, `setPressAnimation`, `offerDevicePressAnimation` (the one-time upload, K206), `setTheme`, `arrangementFor` and `setArrangement` (by kind), `portableSettings`
+(the accent and, once known, Daily goal, the week title, the press animation, the goals and the limits, and the arrangement),
 `savedSettings` (the same, or null while the user has none of their own), `adopt` (replace the
 settings wholesale) and `clear` (forget the user on sign-out, the details store included, keeping
 the theme). The daily picks are not the planner's: they are the trackers' daily targets (K123), and
@@ -314,9 +315,9 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
   inflating the numbers.
 - **Changing a week** (the visible week only): `toggle` (the kind's cycle in the device's mark set:
   great, partial and missed in each drawing for strength and cardio, eaten in each drawing for
-  food; on a strength or mobility item with 2 or more sets it counts one set instead, empty → 1 →
+  food; on a strength or mobility item with 1 or more sets it counts one set instead, empty → 1 →
   … → its sets and on up to 20, with `partial-solid` below the sets and `great-solid` at and past
-  them, K198, K201; its `press` argument is a press, `back` for a long press, the mark before or
+  them, K198, K201, K207; its `press` argument is a press, `back` for a long press, the mark before or
   one set fewer, or `empty` for a triple press), `changeTarget` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
   unless the input names one; the new id, or `null` for an empty name), `updateItem` (keeps the id,
   the history and, when the input names none, the goal; `false` for an empty name or an item not
@@ -462,7 +463,7 @@ with storage blocked or full the app keeps working in memory.
 | `tracker-cache-v8:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
 | `tracker-outbox-v8:<user>`                     | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
-| `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, `markSet` and `pressAnimation` | both    |
+| `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`; a `pressAnimation` written before K206 is read once, for the account (§3) | both    |
 | `tracker-cache-v7:<user>`, `-outbox-v7:<user>` | the cache and outbox from before counted sets; moved at sign-in as they are     | never   |
 | `tracker-cache-v6:<user>`, `-outbox-v6:<user>` | the cache and outbox from before details had weeks; moved at sign-in (below)    | never   |
 | `tracker-cache-v5:<user>`, `-outbox-v5:<user>` | the cache and outbox from before trackers; moved at sign-in onto the first three | never   |
@@ -766,7 +767,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
-  chosen animation on a pick or a press (K205).
+  chosen animation on a pick or a press (K205), centred on its mark, not the button with its caption. The pick is the account's (K206).
 - **An item's own page** (K64, K65, the ItemPage card). The handoff has nowhere to keep more about
   an exercise or a food than its row. `ItemPage.vue`, at `#/item/<section>/<id>`, is one of
   Settings' family: no Header, Settings' sizes, in the page's centred column (K176). Its layout is
@@ -931,7 +932,7 @@ have no `<style>` blocks. Everything global is in `src/styles/main.css`.
   `caution-ink`, `paused-ink`, `edit` and `scrim`. `paused-ink` draws only a pause: the programme grid's
   "Paused until …" line (K166), and the lead of the week view's paused row and of the item page's
   lede (K169). `edit` draws only Edit plan's frame (K112): App.vue's
-  `data-slot="edit-frame"`, fixed round the window, `--edit-frame` wide (8px; on a phone a 4px line along the top only, K117, K162).
+  `data-slot="edit-frame"`, fixed round the window, `--edit-frame` wide (8px; on a phone a 4px line along the top only, K117, K162), fading in 300ms and out 200ms with the bar (150ms under reduced motion, K210).
 - **No palette.** `--color-*: initial` switches Tailwind's default colours off, keeping only
   `transparent` and `current`, so a palette class such as `bg-red-500` or `text-white` generates
   nothing. Every colour on screen comes from a role.
@@ -973,7 +974,7 @@ its `seed`, the item's id and the date (`markVariation`, K203). The button's pre
 (500ms, within 10px) `back` as soon as it is long enough, and the third of three presses each
 within 400ms `empty`; the click a pointer press ends with is ignored, any other click is `add`,
 Backspace is `back` and Delete `empty`. It emits `toggle` with the press, then, for an `add`, waits
-for the update and plays the device's press animation over the button when the box gained a set or
+for the update and plays the account's press animation over the button when the box gained a set or
 landed on great (`animationPen`, `playPressAnimation`, K204). The planner store's `pressAnimation`
 is the pick, or Pop unpicked and None when App's `useMediaQuery` reports reduced motion (K205); the stores step the day
 with `cycleDay` (`nextMark`, `prevMark`) or `countDay` (`nextCount`, `fewerCount`)
@@ -1310,9 +1311,12 @@ in the outbox:
 - `tracker-end`: Delete tracker (K122), `POST /api/trackers/<id>/end` with the `week` that was on
   screen. The server keeps an earlier end, and so does the device;
 - `settings`: the accent, both daily picks (the `exercise` and `diet` trackers' targets, which the
-  API keeps in step with them: a missing `dailyPick` would reset one), My goals, Your limits and
-  the item pages' arrangement, `PUT /api/settings`. The goals go only when `goalsKnown` and the limits only when
-  `limitsKnown`; a body without either keeps the saved one on the server.
+  API keeps in step with them: a missing `dailyPick` would reset one), My goals, Your limits,
+  Daily goal, the week title, the press animation and the item pages' arrangement,
+  `PUT /api/settings`. The goals go only when `goalsKnown`, the limits only when `limitsKnown`,
+  and Daily goal, the week title and the press animation each once known; a body without one keeps
+  the saved one on the server. After a read whose settings have no press animation, a pick this
+  device kept before K206 is marked known and so goes up once (`offerDevicePressAnimation`).
   `itemSections` always goes, `{}` for the default: the API keeps the saved arrangement when the
   key is missing (a tab on older code), so leaving it out could never reset one.
 

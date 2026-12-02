@@ -293,7 +293,7 @@ describe('Daily goal in Settings (K85)', () => {
   })
 })
 
-describe('Press animation in Settings (K205)', () => {
+describe('Press animation in Settings (K205, K206)', () => {
   const control = () => wrapper.get('[data-testid="press-animation-control"]')
   const row = (name: string) =>
     control()
@@ -336,24 +336,60 @@ describe('Press animation in Settings (K205)', () => {
     expect(sample().attributes('aria-label')).toBeUndefined()
   })
 
-  it('picked, keeps the pick on the device and plays it on the box; a press there plays it again', async () => {
+  it('picked, saves the pick with the account and plays it on the box; a press there plays it again', async () => {
     let plays = 0
     Element.prototype.animate = function () {
       plays++
       return { onfinish: null } as unknown as Animation
     }
     await openSettings({ tab: 'appearance' })
+    expect(puts()).toEqual([])
     await row('Wiggle').trigger('click')
     await settle()
     expect(row('Wiggle').attributes('aria-checked')).toBe('true')
     expect(usePlannerStore().pressAnimation).toBe('wiggle')
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).pressAnimation).toBe('wiggle')
+    expect(puts()).toEqual([{ ...SENT, pressAnimation: 'wiggle', goals: 'Ten pull-ups by March.' }])
+    expect(api.accounts.get(USER)!.settings!.pressAnimation).toBe('wiggle')
+    // The account's now, not the device's (K206).
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}').pressAnimation).toBeUndefined()
     expect(plays).toBe(1)
     await sample().trigger('click')
     expect(plays).toBe(2)
     await row('None').trigger('click')
     await sample().trigger('click')
     expect(plays).toBe(2)
+  })
+
+  it('plays on its mark, not the middle of the button with its caption (F3)', async () => {
+    Element.prototype.animate = function () {
+      return { onfinish: null } as unknown as Animation
+    }
+    await openSettings({ tab: 'appearance' })
+    await row('Stardust').trigger('click')
+    const layer = sample().element.querySelector('[data-slot="press-animation"]')!
+    const mark = sample().get('[aria-hidden="true"]').element as HTMLElement
+    expect(layer.parentElement).toBe(mark)
+    expect(mark.className).toContain('relative')
+  })
+
+  it('reads the pick from the account, over this device’s from before K206', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ pressAnimation: 'fireworks' }))
+    await openSettings({
+      saved: { ...PICKS, pressAnimation: 'ripple', goals: '', limits: '' },
+      tab: 'appearance',
+    })
+    expect(row('Ripple').attributes('aria-checked')).toBe('true')
+    expect(puts()).toEqual([])
+  })
+
+  it('sends this device’s pick from before K206 once to an account without one', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ pressAnimation: 'fireworks' }))
+    await openSettings({ tab: 'appearance' })
+    expect(row('Fireworks').attributes('aria-checked')).toBe('true')
+    expect(puts()).toEqual([
+      { ...SENT, pressAnimation: 'fireworks', goals: 'Ten pull-ups by March.' },
+    ])
+    expect(api.accounts.get(USER)!.settings!.pressAnimation).toBe('fireworks')
   })
 })
 

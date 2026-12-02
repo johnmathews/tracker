@@ -230,6 +230,47 @@ def test_an_export_carries_the_week_title_and_saved_settings_keep_theirs() -> No
     assert merge_settings(saved, number) == saved
 
 
+def test_the_press_animation_is_kept_only_as_one_of_its_eleven_choices() -> None:
+    """K206: the nine animations, Random and None are kept; anything else, or nothing, leaves the
+    key out (unpicked), which plays Pop, or None under reduced motion. No default is written."""
+    from tracker_api.validate import PRESS_ANIMATIONS, is_press_animation
+
+    assert PRESS_ANIMATIONS == (
+        "pop",
+        "wiggle",
+        "stardust",
+        "explosion",
+        "fireworks",
+        "whirlpool",
+        "stamp",
+        "splat",
+        "ripple",
+        "random",
+        "none",
+    )
+    for choice in PRESS_ANIMATIONS:
+        assert is_press_animation(choice)
+        assert normalise_portable({"pressAnimation": choice})["pressAnimation"] == choice
+    assert "pressAnimation" not in normalise_portable({})
+    others: list[Any] = [None, "confetti", "Pop", " pop", "", 1, True, [], {}]
+    for other in others:
+        assert not is_press_animation(other), other
+        assert "pressAnimation" not in normalise_portable({"pressAnimation": other}), other
+
+
+def test_an_export_carries_the_press_animation_and_saved_settings_keep_theirs() -> None:
+    """K206: a file's pick reads as it was, and one from before it has none. An import keeps the
+    account's saved settings, an unpicked animation included."""
+    file = {"format": "tracker-export", "version": 7, "settings": {"pressAnimation": "ripple"}}
+    picked = parse_export(json.dumps(file))["settings"]
+    assert picked is not None and picked["pressAnimation"] == "ripple"
+    older = parse_export(json.dumps({**file, "settings": {"dailyPick": 4}}))["settings"]
+    assert older is not None and "pressAnimation" not in older
+    assert merge_settings(None, picked) == picked
+    saved = normalise_portable({"dailyPick": 4})
+    assert merge_settings(saved, picked) == saved
+
+
 def test_the_limits_note_normalises_and_merges_like_my_goals() -> None:
     """K107: up to 1,000 code points, trimmed, "" for blank or anything that isn't a string. A file
     from before it reads as none. An import fills a saved empty note and never replaces one."""
@@ -323,7 +364,9 @@ def test_normalise_counts_keeps_a_count_only_on_a_marked_day() -> None:
     [
         ("strength", {"id": "pu", "sets": 3}, 3),
         ("mobility", {"id": "hh", "sets": 2}, 2),
-        ("strength", {"id": "pu", "sets": 1}, 0),
+        ("strength", {"id": "pu", "sets": 1}, 1),
+        ("mobility", {"id": "hh", "sets": 1, "reps": 0, "duration": 60}, 1),
+        ("strength", {"id": "pu", "sets": 0}, 0),
         ("strength", {"id": "pu"}, 0),
         ("strength", {"id": "pu", "sets": True}, 0),
         ("strength", None, 0),
@@ -332,7 +375,7 @@ def test_normalise_counts_keeps_a_count_only_on_a_marked_day() -> None:
     ],
 )
 def test_counted_sets(kind: str, item: Any, sets: int) -> None:
-    """K198: only a strength or mobility item with 2 or more sets counts them."""
+    """K198, K207: only a strength or mobility item with 1 or more sets counts them."""
     assert counted_sets(kind, item) == sets
 
 
@@ -341,7 +384,7 @@ def test_keep_counted_reads_each_weeks_plan_source() -> None:
     else the latest earlier one, else the earliest. Rows and weeks left empty drop out."""
     row = [2, 0, 0, 0, 0, 0, 0]
     plans: Any = {
-        "2026-10-12": [{"id": "pu", "sets": 3}, {"id": "sq", "sets": 1}],
+        "2026-10-12": [{"id": "pu", "sets": 3}, {"id": "sq", "sets": 0}],
         "2026-10-26": [{"id": "sq", "sets": 3}],
     }
     counts: Any = {

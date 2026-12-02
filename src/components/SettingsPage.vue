@@ -139,8 +139,11 @@ const markSet = computed({
     if (isMarkSet(value)) store.markSet = value
   },
 })
-/** The box under Press animation: a pick or a press plays the chosen animation on it. */
-const animationSample = useTemplateRef<HTMLButtonElement>('animationSample')
+/**
+ * The box under Press animation: a pick or a press plays the chosen animation on it. It plays on
+ * the mark itself, so it centres there, not on the button that holds the mark and its caption.
+ */
+const animationSample = useTemplateRef<HTMLSpanElement>('animationSample')
 function playSample(choice: PressAnimation = store.pressAnimation): void {
   const kind = nextPressAnimation(choice)
   if (kind && animationSample.value) playPressAnimation(animationSample.value, kind, 'great')
@@ -299,15 +302,15 @@ async function confirmImport(data: ExportData): Promise<void> {
                 data-testid="press-animation-control"
               />
               <button
-                ref="animationSample"
                 type="button"
                 data-slot="press-animation-sample"
-                class="relative flex items-center gap-3 self-start rounded-md pr-2 text-ink-secondary"
+                class="flex items-center gap-3 self-start rounded-md pr-2 text-ink-secondary"
                 @click="playSample()"
               >
                 <span
+                  ref="animationSample"
                   aria-hidden="true"
-                  class="grid size-(--set-mark) shrink-0 place-items-center [&_svg]:size-[94%]"
+                  class="relative grid size-(--set-mark) shrink-0 place-items-center [&_svg]:size-[94%]"
                 >
                   <DayMarkDrawing mark="great-solid" :count="2" />
                 </span>

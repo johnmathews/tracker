@@ -7,8 +7,9 @@ import {
   effectivePressAnimation,
   isPressAnimation,
   nextPressAnimation,
-  pickAnimation,
   playPressAnimation,
+  resetRandomDeck,
+  shuffledDeck,
 } from '@/lib/pressAnimation'
 
 describe('press animation choices (K204, K205)', () => {
@@ -91,27 +92,47 @@ describe('when a press plays (K204)', () => {
 })
 
 describe('picking one', () => {
+  beforeEach(() => resetRandomDeck())
+
   it('plays the choice itself, and nothing for None', () => {
-    expect(pickAnimation('wiggle', null)).toBe('wiggle')
-    expect(pickAnimation('none', 'pop')).toBeNull()
+    expect(nextPressAnimation('wiggle')).toBe('wiggle')
+    expect(nextPressAnimation('none')).toBeNull()
   })
 
-  it('picks Random from the nine, never the last one again', () => {
-    expect(pickAnimation('random', null, () => 0)).toBe('pop')
-    expect(pickAnimation('random', 'pop', () => 0)).toBe('wiggle')
-    expect(pickAnimation('random', 'ripple', () => 0.9999)).toBe('splat')
-    for (let i = 0; i < 50; i++) {
-      const last = PRESS_ANIMATIONS[i % 9]!
-      expect(pickAnimation('random', last)).not.toBe(last)
+  it('shuffles all nine into a deck, never starting with the last one dealt (K208)', () => {
+    for (const last of PRESS_ANIMATIONS) {
+      for (const r of [0, 0.5, 0.9999]) {
+        const deck = shuffledDeck(last, () => r)
+        expect([...deck].sort()).toEqual([...PRESS_ANIMATIONS].sort())
+        expect(deck[0]).not.toBe(last)
+      }
     }
   })
 
-  it('remembers the last one across boxes, so Random never repeats press to press', () => {
-    expect(nextPressAnimation('pop')).toBe('pop')
-    expect(nextPressAnimation('random', () => 0)).toBe('wiggle')
-    expect(nextPressAnimation('random', () => 0)).toBe('pop')
-    expect(nextPressAnimation('none')).toBeNull()
-    expect(nextPressAnimation('random', () => 0)).toBe('wiggle')
+  it('deals Random so every nine presses play all nine, and never the same twice running', () => {
+    let seed = 7
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+    const dealt = Array.from({ length: 900 }, () => nextPressAnimation('random', rand)!)
+    for (let i = 0; i < 900; i += 9) {
+      expect(new Set(dealt.slice(i, i + 9)).size).toBe(9)
+    }
+    for (let i = 1; i < dealt.length; i++) expect(dealt[i]).not.toBe(dealt[i - 1])
+  })
+
+  it('never repeats a pick played with one card left in the deck (K208)', () => {
+    const dealt = Array.from({ length: 8 }, () => nextPressAnimation('random', () => 0)!)
+    const left = PRESS_ANIMATIONS.find((k) => !dealt.includes(k))!
+    expect(nextPressAnimation(left)).toBe(left)
+    expect(nextPressAnimation('random', () => 0)).not.toBe(left)
+  })
+
+  it('never repeats the one before, even one a pick played between Random presses', () => {
+    expect(nextPressAnimation('random', () => 0)).toBeTruthy()
+    for (let i = 0; i < 40; i++) {
+      const picked = PRESS_ANIMATIONS[i % 9]!
+      expect(nextPressAnimation(picked)).toBe(picked)
+      expect(nextPressAnimation('random')).not.toBe(picked)
+    }
   })
 })
 
@@ -203,6 +224,20 @@ describe('playing one', () => {
     expect(spark.el.isConnected).toBe(false)
     vi.advanceTimersByTime(1400)
     expect(layer()).toBeNull()
+  })
+
+  it('ripple: a wave of ink swells out, then two 4px rings follow it, all within 1.3s (K209)', () => {
+    playPressAnimation(host, 'ripple', 'great')
+    const l = layer()!
+    const wave = l.querySelectorAll<HTMLElement>('[data-fx="wave"]')
+    const rings = [...l.querySelectorAll<HTMLElement>('[data-fx="ring"]')]
+    expect(wave).toHaveLength(1)
+    expect(rings).toHaveLength(2)
+    expect(rings.every((r) => r.style.borderWidth === '4px')).toBe(true)
+    const ends = calls.map((c) => Number(c.options.delay ?? 0) + Number(c.options.duration))
+    expect(Math.max(...ends)).toBeLessThan(1300)
+    const ringStarts = calls.filter((c) => c.el !== wave[0]).map((c) => c.options.delay)
+    expect(ringStarts.every((d) => Number(d) > 0)).toBe(true)
   })
 
   it('explosion and whirlpool move the drawing as well as the particles', () => {

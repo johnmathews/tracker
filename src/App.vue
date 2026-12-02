@@ -31,6 +31,7 @@ import {
 } from '@/composables/screenSprint'
 import { useShortcuts } from '@/composables/shortcuts'
 import { isDark } from '@/lib/theme'
+import { playEditBarMotion } from '@/lib/editBarMotion'
 import { useAskStore } from '@/stores/ask'
 import {
   isItemHash,
@@ -130,6 +131,8 @@ function dropHash(): void {
 // An item address naming no section or no good id opens the week (ItemPage card).
 if (isItemHash(location.hash) && !parseItemHash(location.hash)) dropHash()
 const page = ref<Page>(pageFor())
+/** The page under the bar, which eases down with it as Edit plan opens (K210). */
+const mainEl = ref<HTMLElement | null>(null)
 const item = ref<ItemRoute | null>(parseItemHash(location.hash))
 /** The section the new item page adds to. */
 const newSection = ref(parseNewHash(location.hash))
@@ -310,20 +313,42 @@ watch(
 // noted the moment the mode flips, before anything re-renders, and the page rests on its top once
 // the new layout is in.
 let onShow: HTMLElement | null = null
+// Where the tracker on show (or the page) sat on screen before the switch, for the bar's motion.
+let shownTop: number | null = null
+/** What the eye follows through the switch: the tracker on show's heading, or the page. */
+function shownMark(): HTMLElement | null {
+  const screen = onShow?.isConnected ? onShow : null
+  return screen?.querySelector<HTMLElement>('h2') ?? screen ?? mainEl.value
+}
 watch(
   () => store.configMode,
   () => {
     onShow = document.documentElement.matches('.planner-screens, .edit-screens')
       ? screenInView()
       : null
+    shownTop = shownMark()?.getBoundingClientRect().top ?? null
   },
   { flush: 'sync' },
 )
 watch(
   () => store.configMode,
-  () => {
+  (entering) => {
     if (onShow?.isConnected && screens.value !== editScreens.value) restOnScreen(onShow)
+    // The bar eases in and out instead of jumping, and the page with it (K210): both play from
+    // where they were before the switch to where the new layout and the rest above put them.
+    const bar = document.querySelector<HTMLElement>('[data-slot="bar"]')
+    const shown = shownMark()
+    if (bar && mainEl.value && shown && shownTop !== null) {
+      playEditBarMotion({
+        bar,
+        page: mainEl.value,
+        entering,
+        moved: shownTop - shown.getBoundingClientRect().top,
+        reduced: reducedMotion.value,
+      })
+    }
     onShow = null
+    shownTop = null
   },
   { flush: 'post' },
 )
@@ -467,6 +492,7 @@ onBeforeUnmount(() => {
          plan is the week, full width on its margins (K54). Ask fills the screen beside its side
          panel and sets its own margins. -->
     <main
+      ref="mainEl"
       class="print:max-w-none print:p-0 full:max-w-none full:p-0 edit:pb-0"
       :class="
         shown === 'ask'
@@ -565,12 +591,19 @@ onBeforeUnmount(() => {
   <!-- Edit plan's frame (PlannerScreen card, K112): `--edit-frame` of `edit` round the window (8px);
        on a phone, a 4px line along the top only (K117, K162). Over the bar and under a dialog's
        scrim, so it is plain that Edit plan is on. Every press goes through. -->
-  <div
-    v-if="editScreens"
-    aria-hidden="true"
-    class="pointer-events-none fixed inset-0 z-40 border-x-(length:--edit-frame-sides) border-t-(length:--edit-frame) border-b-(length:--edit-frame-sides) border-edit print:hidden"
-    data-slot="edit-frame"
-  />
+  <Transition
+    enter-from-class="opacity-0"
+    enter-active-class="transition-opacity duration-300 motion-reduce:duration-150"
+    leave-active-class="transition-opacity duration-200 motion-reduce:duration-150"
+    leave-to-class="opacity-0"
+  >
+    <div
+      v-if="editScreens"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 z-40 border-x-(length:--edit-frame-sides) border-t-(length:--edit-frame) border-b-(length:--edit-frame-sides) border-edit print:hidden"
+      data-slot="edit-frame"
+    />
+  </Transition>
   <!-- The one host for useConfirm(): removing a row and copying over next week's plan ask here. -->
   <ConfirmHost />
 </template>

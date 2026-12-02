@@ -42,6 +42,7 @@ PROGRAMMES_STEP = "CREATE TABLE IF NOT EXISTS programmes"
 SHARED_STEP = "CREATE TABLE shared_programmes"
 WEEK_DETAILS_STEP = "CREATE TABLE IF NOT EXISTS item_details_new"
 COUNTS_STEP = "ADD COLUMN counts"
+PRESS_ANIMATION_STEP = "ADD COLUMN press_animation"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -57,9 +58,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     """Schema 6 adds API tokens, 7 item details, 8 the item pages' arrangement, 9 My goals,
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
-    week title, 18 the programmes, 19 the shared library, 20 item details by week and 21 counted
-    sets (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 21
+    week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
+    sets and 22 the press animation (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 22
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -77,8 +78,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         SHARED_STEP,
         WEEK_DETAILS_STEP,
         COUNTS_STEP,
+        PRESS_ANIMATION_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 22)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 23)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -1817,8 +1819,9 @@ def test_counts_migration_reads_every_row_as_uncounted(
     before = table_rows(c, *names)
     schema = schema_but(c, "ticks", "mark_events")
     log = load_log(c, 1, "exercise")
-    migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    # Up to step 21 alone: a later step may change other tables.
+    migrate_through(c, COUNTS_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 21
     after = table_rows(c, *names)
     assert after.pop("ticks") == [(*r, 0) for r in before.pop("ticks")]
     assert after.pop("mark_events") == [(*r, None) for r in before.pop("mark_events")]
@@ -1829,4 +1832,50 @@ def test_counts_migration_reads_every_row_as_uncounted(
     assert load_log(c, 1, "exercise") == log
     assert load_counts(c, 1, "exercise") == {}
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    c.close()
+
+
+# --- step 22: the press animation -----------------------------------------------------------------
+
+
+def test_press_animation_migration_leaves_saved_settings_unpicked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 22 (K206) adds `settings.press_animation`, NULL on every saved row: unpicked, so each
+    device still plays Pop, or None under reduced motion. Every other value stays, the reader
+    leaves the key out, and the CHECK takes the eleven choices and NULL only."""
+    from tracker_api import db
+    from tracker_api.data import load_settings
+
+    c = connect(tmp_path / "f.db")
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[: _step_of(PRESS_ANIMATION_STEP)])
+    db.migrate(c)
+    monkeypatch.undo()
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 21
+    c.execute("INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)")
+    c.execute(
+        "INSERT INTO settings (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal,"
+        " week_title) VALUES (1, '#bf5af2', 6, 5, 'Run 5 km.', 'Knees.', 0, 'number')"
+    )
+    db.migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert c.execute("SELECT press_animation FROM settings").fetchone()[0] is None
+    assert load_settings(c, 1) == {
+        "accent": "#bf5af2",
+        "dailyPick": 6,
+        "foodPick": 5,
+        "goals": "Run 5 km.",
+        "limits": "Knees.",
+        "dailyGoal": False,
+        "weekTitle": "number",
+    }
+    assert ("press_animation", "TEXT", 0) in columns_of(c, "settings")
+    for choice in ("pop", "ripple", "random", "none"):
+        c.execute("UPDATE settings SET press_animation = ?", (choice,))
+        picked = load_settings(c, 1)
+        assert picked is not None and picked["pressAnimation"] == choice
+    c.execute("UPDATE settings SET press_animation = NULL")
+    for bad in ("'confetti'", "'Pop'", "''", "1"):
+        with pytest.raises(sqlite3.IntegrityError):
+            c.execute(f"UPDATE settings SET press_animation = {bad}")  # noqa: S608
     c.close()

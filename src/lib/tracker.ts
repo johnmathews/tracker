@@ -130,14 +130,15 @@ export function cycleDay(
 }
 
 /**
- * The sets a press counts on an item (K198): its sets, when it has 2 or more on a strength or
- * mobility tracker; 0 otherwise, where a press steps the marks as it always has (cardio, a food,
- * an exercise with no sets or one).
+ * The sets a press counts on an item (K198, K207): its sets, when it has 1 or more on a strength
+ * or mobility tracker, timed or by reps; 0 otherwise, where a press steps the marks as it always
+ * has (cardio, a food, an exercise with no sets). `fixtures/counted-sets.json` holds the API's
+ * `counted_sets` to the same cases.
  */
 export function countedSets(type: TrackerTypeId, item: Item | undefined): number {
   if (TRACKER_TYPES[type].plan !== 'exercise' || !item) return 0
-  const sets = (item as { sets?: number }).sets ?? 0
-  return sets >= 2 ? sets : 0
+  const sets: unknown = (item as { sets?: unknown }).sets
+  return typeof sets === 'number' && Number.isInteger(sets) && sets >= 1 ? sets : 0
 }
 
 /** A day of an item with sets: its mark, and the sets counted on it (0 for none). */

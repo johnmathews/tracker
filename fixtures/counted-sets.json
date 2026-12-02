@@ -1,0 +1,91 @@
+{
+  "about": "Which items count sets (K198, K207): on a strength or mobility tracker, an item with 1 set or more counts its sets, timed or by reps; any other item counts none (0), and a press steps its marks. src/lib/tracker.ts `countedSets` and api/src/tracker_api/validate.py `counted_sets` both give each case's `sets`.",
+  "cases": [
+    {
+      "name": "strength, 3 sets",
+      "kind": "strength",
+      "item": { "id": "pu", "name": "Push-ups", "sets": 3, "reps": 10, "target": 3 },
+      "sets": 3
+    },
+    {
+      "name": "mobility, 2 sets",
+      "kind": "mobility",
+      "item": { "id": "hh", "name": "Hip hold", "sets": 2, "reps": 0, "duration": 45, "target": 3 },
+      "sets": 2
+    },
+    {
+      "name": "strength, 1 set by reps",
+      "kind": "strength",
+      "item": { "id": "dp", "name": "Dips", "sets": 1, "reps": 8, "target": 3 },
+      "sets": 1
+    },
+    {
+      "name": "strength, 1 set timed (Deep Squats)",
+      "kind": "strength",
+      "item": {
+        "id": "ds",
+        "name": "Deep Squats",
+        "sets": 1,
+        "reps": 0,
+        "duration": 120,
+        "target": 3
+      },
+      "sets": 1
+    },
+    {
+      "name": "mobility, 1 set timed",
+      "kind": "mobility",
+      "item": {
+        "id": "fh",
+        "name": "Frog hold",
+        "sets": 1,
+        "reps": 0,
+        "duration": 60,
+        "target": 3
+      },
+      "sets": 1
+    },
+    {
+      "name": "strength, the most sets",
+      "kind": "strength",
+      "item": { "id": "sq", "name": "Squats", "sets": 20, "reps": 5, "target": 3 },
+      "sets": 20
+    },
+    {
+      "name": "strength, 0 sets",
+      "kind": "strength",
+      "item": { "id": "pl", "name": "Plank", "sets": 0, "reps": 0, "duration": 60, "target": 3 },
+      "sets": 0
+    },
+    {
+      "name": "strength, sets left out",
+      "kind": "strength",
+      "item": { "id": "pl", "name": "Plank", "reps": 0, "duration": 60, "target": 3 },
+      "sets": 0
+    },
+    {
+      "name": "strength, sets not a number",
+      "kind": "strength",
+      "item": { "id": "pu", "name": "Push-ups", "sets": true, "reps": 10, "target": 3 },
+      "sets": 0
+    },
+    {
+      "name": "strength, no item",
+      "kind": "strength",
+      "item": null,
+      "sets": 0
+    },
+    {
+      "name": "cardio, with sets",
+      "kind": "cardio",
+      "item": { "id": "run", "name": "Run", "sets": 3, "target": 3 },
+      "sets": 0
+    },
+    {
+      "name": "food, with 1 set",
+      "kind": "food",
+      "item": { "id": "veg", "name": "Vegetables", "sets": 1, "target": 3 },
+      "sets": 0
+    }
+  ]
+}

@@ -238,6 +238,16 @@ export function screenInView(): HTMLElement | null {
   return best?.screen ?? null
 }
 
+/**
+ * Whether the page is still easing into place after Edit plan opened or closed (K210). Its screens
+ * read through the page's transform until then, so the page would look as if it rested across two
+ * and the sprint would move it on: the sprint waits instead.
+ */
+export function pageEasing(): boolean {
+  const page = document.querySelector('main')
+  return page?.getAnimations?.().some((a) => a.playState === 'running') ?? false
+}
+
 /** Rest the page with `screen`'s top just under the band (K115), at once. */
 export function restOnScreen(screen: HTMLElement): void {
   const top = screen.getBoundingClientRect().top + window.scrollY - bandHeight()
@@ -512,6 +522,13 @@ export function useScreenSprint(enabled: Ref<boolean>) {
    * screen covering the window is a snap position too, so a swipe up stopped at its foot.
    */
   function place(swiped = false): void {
+    // The screens read through the page's transform while it eases under the bar (K210): place
+    // the page once it has finished.
+    if (pageEasing()) {
+      clearTimeout(restTimer)
+      restTimer = setTimeout(() => place(swiped), REST_MS)
+      return
+    }
     // At rest, a screen freed for a touch snaps as usual again (K118).
     for (const el of document.querySelectorAll('[data-snap-free]'))
       el.removeAttribute('data-snap-free')
@@ -771,6 +788,10 @@ export function useScreenSprint(enabled: Ref<boolean>) {
 
   /** At rest. A finger still on the screen is holding the page where it is; its lifting decides. */
   function settle(): void {
+    if (pageEasing()) {
+      timer = setTimeout(settle, REST_MS)
+      return
+    }
     if (enabled.value && !finger && !sprinting() && !touchSnaps()) go(1)
   }
 

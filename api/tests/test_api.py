@@ -724,8 +724,8 @@ def test_ticks_refuse_a_bad_count(client: TestClient, config: Config, body: Any)
 def test_ticks_keep_a_count_only_on_an_item_that_counts_sets(
     client: TestClient, config: Config
 ) -> None:
-    """JOH-15: a count stays only on a strength or mobility item with 2 or more sets in the plan
-    its week shows. On any other item the mark is saved and the count dropped, so a tick queued
+    """JOH-15, K207: a count stays only on a strength or mobility item with 1 or more sets in the
+    plan its week shows. On any other item the mark is saved and the count dropped, so a tick queued
     before another device cut the item's sets keeps its mark."""
     sign_up(client, config)
     _ = None
@@ -734,9 +734,11 @@ def test_ticks_keep_a_count_only_on_an_item_that_counts_sets(
     # No plan yet: the default items have no sets.
     r = client.put(f"{tick}/pu/0", json=body)
     assert r.json() == {"days": ["great-solid", _, _, _, _, _, _], "counts": [0] * 7}
-    plan_sets(client, pu=3, sq=1)
-    # One set, and an item the week's plan lacks: the mark stays, the count drops.
-    assert client.put(f"{tick}/sq/0", json=body).json()["counts"] == [0] * 7
+    plan_sets(client, pu=3, sq=1, ze=0)
+    # One set counts (K207).
+    assert client.put(f"{tick}/sq/0", json=body).json()["counts"] == [2, 0, 0, 0, 0, 0, 0]
+    # No sets, and an item the week's plan lacks: the mark stays, the count drops.
+    assert client.put(f"{tick}/ze/0", json=body).json()["counts"] == [0] * 7
     assert client.put(f"{tick}/be/0", json=body).json()["counts"] == [0] * 7
     assert client.put(f"{tick}/be/0", json=body).json()["days"][0] == "great-solid"
     # Three sets: counted.
@@ -747,7 +749,8 @@ def test_ticks_keep_a_count_only_on_an_item_that_counts_sets(
     # A food never counts.
     r = client.put(f"/api/ticks/diet/{WEEK}/veg/0", json={"mark": "great", "sets": 2})
     assert r.json() == {"days": ["great", _, _, _, _, _, _], "counts": [0] * 7}
-    assert counts_column(config, "sq") == counts_column(config, "be") == 0
+    assert counts_column(config, "ze") == counts_column(config, "be") == 0
+    assert counts_column(config, "sq") == 2
 
 
 def ticks_row(config: Config, item_id: str, uid: int = 1) -> tuple[int, int, int]:
@@ -987,6 +990,79 @@ def test_the_week_title_exports_and_imports_into_unsaved_settings_only(
     client.put("/api/settings", json={"weekTitle": "dates"})
     assert post_import(client, file).json()["settings"] is False
     assert client.get("/api/state").json()["settings"]["weekTitle"] == "dates"
+
+
+def test_settings_store_the_press_animation_and_leave_it_unpicked_until_then(
+    client: TestClient, config: Config
+) -> None:
+    """K206: the press animation is saved with the account. Until it is picked the API writes no
+    default: the settings, the state and the export leave the key out, so each device can still
+    play None under reduced motion."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    assert "pressAnimation" not in client.put("/api/settings", json=mine).json()
+    assert "pressAnimation" not in client.get("/api/state").json()["settings"]
+    assert "pressAnimation" not in client.get("/api/export").json()["settings"]
+    assert client.put("/api/settings", json={**mine, "pressAnimation": "ripple"}).json() == {
+        **mine,
+        "dailyGoal": True,
+        "weekTitle": "dates",
+        "pressAnimation": "ripple",
+    }
+    assert client.get("/api/state").json()["settings"]["pressAnimation"] == "ripple"
+    for choice in ("pop", "random", "none"):
+        put = client.put("/api/settings", json={**mine, "pressAnimation": choice})
+        assert put.json()["pressAnimation"] == choice
+        assert client.get("/api/state").json()["settings"]["pressAnimation"] == choice
+
+
+def test_settings_without_a_press_animation_keep_the_saved_one(
+    client: TestClient, config: Config
+) -> None:
+    """A tab from before K206 sends none, and nor does one that hasn't read it: saving their
+    settings keeps the saved pick, and keeps an unpicked one unpicked. A value that isn't one of
+    the eleven choices counts as not sent."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    client.put("/api/settings", json=old_tab)
+    for other in (None, "confetti", "Pop", 3, True, ""):
+        put = client.put("/api/settings", json={**old_tab, "pressAnimation": other})
+        assert "pressAnimation" not in put.json(), other
+    client.put("/api/settings", json={**old_tab, "pressAnimation": "fireworks"})
+    assert client.put("/api/settings", json=old_tab).json()["pressAnimation"] == "fireworks"
+    for other in (None, "confetti", "Pop", 3, True, ""):
+        put = client.put("/api/settings", json={**old_tab, "pressAnimation": other})
+        assert put.json()["pressAnimation"] == "fireworks", other
+    assert client.get("/api/state").json()["settings"]["pressAnimation"] == "fireworks"
+    assert client.get("/api/export").json()["settings"]["pressAnimation"] == "fireworks"
+
+
+def test_the_press_animation_exports_and_imports_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries a picked press animation; an import applies it only where no settings are
+    saved (saved settings win, K206), and a file without one leaves it unpicked."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"pressAnimation": "splat"})
+    file = client.get("/api/export").json()
+    assert file["settings"]["pressAnimation"] == "splat"
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["pressAnimation"] == "splat"
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        assert "pressAnimation" not in carol.get("/api/state").json()["settings"]
+    with other_client(config) as dave:
+        sign_up(dave, config, "dave@example.com")
+        dave.put("/api/settings", json={"dailyPick": 2})
+        assert post_import(dave, file).json()["settings"] is False
+        assert "pressAnimation" not in dave.get("/api/state").json()["settings"]
+    client.put("/api/settings", json={"pressAnimation": "pop"})
+    assert post_import(client, file).json()["settings"] is False
+    assert client.get("/api/state").json()["settings"]["pressAnimation"] == "pop"
 
 
 def test_settings_without_goals_keep_the_saved_ones(client: TestClient, config: Config) -> None:
@@ -1591,11 +1667,11 @@ def test_import_keeps_a_count_only_on_an_item_that_counts_sets(
     client: TestClient, config: Config
 ) -> None:
     """JOH-15: an imported count stays only on an item that counts sets in the plan its week
-    shows once merged: the account's plan for a week it has, else the file's. The marks all
-    come in."""
+    shows once merged: the account's plan for a week it has, else the file's. A 1-set item
+    counts (K207). The marks all come in."""
     sign_up(client, config)
-    # The account's plan for WEEK has Push-ups at 1 set, so the file's 3 sets don't count there.
-    plan_sets(client, pu=1)
+    # The account's plan for WEEK has Push-ups at no sets, so the file's 3 sets don't count there.
+    plan_sets(client, pu=0)
     _ = None
     later = "2026-10-26"
     done = ["great-solid", _, _, _, _, _, _]
@@ -1628,7 +1704,9 @@ def test_import_keeps_a_count_only_on_an_item_that_counts_sets(
     }
     assert post_import(client, file).json()["ticks"] == 5
     sections = client.get("/api/state").json()["sections"]
-    assert sections["exercise"]["counts"] == {later: {"pu": [3, 0, 0, 0, 0, 0, 0]}}
+    assert sections["exercise"]["counts"] == {
+        later: {"pu": [3, 0, 0, 0, 0, 0, 0], "sq": [2, 0, 0, 0, 0, 0, 0]}
+    }
     assert sections["exercise"]["log"][WEEK]["pu"] == done
     assert sections["exercise"]["log"][later]["sq"] == done
     assert "counts" not in sections["diet"]
@@ -1641,7 +1719,7 @@ def test_import_never_drops_a_count_the_account_holds(client: TestClient, config
     plan_sets(client)
     _ = None
     client.put(f"/api/ticks/exercise/{WEEK}/pu/0", json={"mark": "great-solid", "sets": 3})
-    plan_sets(client, rev=1, pu=1)
+    plan_sets(client, rev=1, pu=0)
     file = counted_file(
         {WEEK: {"pu": [_, "great-solid", _, _, _, _, _]}},
         {WEEK: {"pu": [0, 2, 0, 0, 0, 0, 0]}},

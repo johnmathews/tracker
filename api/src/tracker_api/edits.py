@@ -142,7 +142,6 @@ WHOLE: dict[str, tuple[int, int]] = {
 }
 #: A food is eaten or not: the app marks one only `great`, in each drawing (src/lib/tracker.ts).
 FOOD_MARKS: tuple[Mark, ...] = ("great", "great-solid", "great-hatch")
-#: The kinds whose items count sets a day (K198), on an item with 2 or more sets.
 #: How many times a plan edit runs before a run of conflicts makes it give up.
 MAX_TRIES = 3
 _BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -636,8 +635,8 @@ def mark_day(
     a chosen mark. The week is the date's Monday, and must show the tracker. It is owned first,
     as a tick on the device is, and an item the week does not show is refused.
 
-    `sets` counts the sets done that day (K198), on a strength or mobility item whose plan that
-    week has 2 or more sets. The mark then follows from it (`counted_mark`), and `mark` may be
+    `sets` counts the sets done that day (K198, K207), on a strength or mobility item whose plan
+    that week has 1 or more sets. The mark then follows from it (`counted_mark`), and `mark` may be
     None. Without `sets` the day keeps no count, as a press on such an item in the app before
     K198 left none.
 
@@ -712,8 +711,8 @@ def mark_day(
 
 def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) -> Mark:
     """The mark a day with `sets` counted takes (K198): `great-solid` once the count reaches the
-    item's sets, `partial-solid` below them. Only a strength or mobility item with 2 or more sets
-    counts sets. A `mark` sent beside the count must be that mark."""
+    item's sets, `partial-solid` below them. Only a strength or mobility item with 1 or more sets
+    counts sets (K207). A `mark` sent beside the count must be that mark."""
     if type(sets) is not int or not 1 <= sets <= MAX_COUNT:
         raise EditError("sets", f"must be a whole number from 1 to {MAX_COUNT}")
     if tracker["kind"] not in COUNTED_KINDS:
@@ -721,17 +720,18 @@ def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) 
             "sets", "only a strength or mobility tracker counts sets; send `mark` alone"
         )
     planned = int(item.get("sets", 0))
-    if planned < 2:
+    if planned < 1:
         raise EditError(
             "sets",
-            f"{item['name']} has {planned or 'no'} sets planned that week, and only an item "
-            "with 2 or more counts them; send `mark` alone",
+            f"{item['name']} has no sets planned that week, and only an item with sets counts "
+            "them; send `mark` alone",
         )
     counted: Mark = "great-solid" if sets >= planned else "partial-solid"
     if mark is not None and mark != counted:
+        noun = "set" if planned == 1 else "sets"
         raise EditError(
             "mark",
-            f"{sets} of {planned} sets is marked {counted}, not {mark}. Send `mark` as null and "
+            f"{sets} of {planned} {noun} is marked {counted}, not {mark}. Send `mark` as null and "
             "the count sets it",
         )
     return counted

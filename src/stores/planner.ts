@@ -97,16 +97,45 @@ export const usePlannerStore = defineStore('planner', () => {
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
   const markSet = ref<MarkSet>(parseSettings(readKey(SETTINGS_KEY)).markSet)
-  /** The press animation the person picked on this device (K205), or null for the default. */
+  /**
+   * The press animation picked (K205), the account's (K206), or null while unpicked. Until the
+   * account's is known it is the pick this device kept before K206, if any.
+   */
   const pressAnimationPick = ref<PressAnimation | null>(parsePressAnimation(readKey(SETTINGS_KEY)))
+  /** Whether `pressAnimationPick` came from the server, a cache that carried it, or the person. */
+  const pressAnimationKnown = ref(false)
   /** Whether the device asks for reduced motion; App keeps it current (useMediaQuery). */
   const reducedMotion = ref(false)
   /** What a press plays (K205): the pick, else Pop, or None under reduced motion. */
   const pressAnimation = computed<PressAnimation>(() =>
     effectivePressAnimation(pressAnimationPick.value, reducedMotion.value),
   )
+  /** A pick from Settings: it is the account's and syncs (K206). */
   function setPressAnimation(next: PressAnimation): void {
+    if (pressAnimationKnown.value && next === pressAnimationPick.value) return
     pressAnimationPick.value = next
+    pressAnimationKnown.value = true
+    settingsSaved.value = true
+  }
+  /**
+   * The one-time upload (K206): after a read of an account whose saved settings carry no press
+   * animation, the pick this device kept before K206 becomes known, so the next settings write
+   * sends it. Returns whether it did. An account without settings is left alone, so the
+   * first-login import prompt still offers it a log's settings (P9).
+   */
+  function offerDevicePressAnimation(): boolean {
+    const device = parsePressAnimation(readKey(SETTINGS_KEY))
+    if (pressAnimationKnown.value || !settingsSaved.value || !device) return false
+    pressAnimationPick.value = device
+    pressAnimationKnown.value = true
+    // Sent once: the next account to sign in on this device doesn't receive it too. The sync
+    // store's outbox and cache keep the pick until the server has it.
+    const stored = parseJson(readKey(SETTINGS_KEY))
+    if (isRecord(stored)) {
+      const { pressAnimation: _sent, ...rest } = stored
+      writeKey(SETTINGS_KEY, rest)
+    }
+    return true
   }
   /** Whether the user has settings of their own (from the server, a change, or an import). */
   const settingsSaved = ref(false)
@@ -189,6 +218,10 @@ export const usePlannerStore = defineStore('planner', () => {
       weekTitle.value = settings.weekTitle
       weekTitleKnown.value = true
     }
+    if (settings?.pressAnimation !== undefined) {
+      pressAnimationPick.value = settings.pressAnimation
+      pressAnimationKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -208,6 +241,8 @@ export const usePlannerStore = defineStore('planner', () => {
     dailyGoalKnown.value = false
     weekTitle.value = DEFAULT_SETTINGS.weekTitle
     weekTitleKnown.value = false
+    pressAnimationPick.value = parsePressAnimation(readKey(SETTINGS_KEY))
+    pressAnimationKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -270,6 +305,9 @@ export const usePlannerStore = defineStore('planner', () => {
       accent: accent.value,
       ...(dailyGoalKnown.value ? { dailyGoal: dailyGoal.value } : {}),
       ...(weekTitleKnown.value ? { weekTitle: weekTitle.value } : {}),
+      ...(pressAnimationKnown.value && pressAnimationPick.value
+        ? { pressAnimation: pressAnimationPick.value }
+        : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -294,18 +332,17 @@ export const usePlannerStore = defineStore('planner', () => {
     const stored = parseJson(readKey(SETTINGS_KEY))
     writeKey(SETTINGS_KEY, { ...(isRecord(stored) ? stored : {}), markSet: next })
   })
-  watch(pressAnimationPick, (next) => {
-    if (!next) return
-    const stored = parseJson(readKey(SETTINGS_KEY))
-    writeKey(SETTINGS_KEY, { ...(isRecord(stored) ? stored : {}), pressAnimation: next })
-  })
+  // The press animation is the account's (K206): the sync store saves it. A pick this device
+  // kept before then stays in the key until `offerDevicePressAnimation` sends it, once.
 
   return {
     markSet,
     pressAnimation,
     pressAnimationPick,
+    pressAnimationKnown,
     reducedMotion,
     setPressAnimation,
+    offerDevicePressAnimation,
     weekOffset,
     accent,
     goals,

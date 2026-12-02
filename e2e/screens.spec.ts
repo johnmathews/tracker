@@ -624,6 +624,12 @@ test('Edit plan is one tracker per screen too, each resting under the sticky bar
   await openApp(page)
   await page.keyboard.press('e')
   await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
+  // Measure once the bar and the page have eased into place (K210).
+  await page.waitForFunction(
+    () =>
+      document.querySelector('main')!.getAnimations().length === 0 &&
+      document.querySelector('[data-slot="bar"]')!.getAnimations().length === 0,
+  )
   const place = () =>
     page.evaluate(() => {
       const bar = document.querySelector('[data-slot="bar"]')!.getBoundingClientRect().bottom
@@ -661,4 +667,57 @@ test('Edit plan is one tracker per screen too, each resting under the sticky bar
   await page.waitForTimeout(700)
   const food = await place()
   expect(Math.abs(food.tops[2]! - food.bar)).toBeLessThanOrEqual(1)
+})
+
+test('Edit plan: the bar slides in and the page eases down with it, and back out; a fade under reduced motion (K210)', async ({
+  page,
+}) => {
+  await openApp(page)
+  // Each frame after E: the bar's top, the first tracker's heading and the bar's opacity.
+  const frames = () =>
+    page.evaluate(async () => {
+      const bar = document.querySelector<HTMLElement>('[data-slot="bar"]')!
+      const heading = () => document.querySelector('main h2')!.getBoundingClientRect().top
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }))
+      const out: { bar: number; heading: number; opacity: number }[] = []
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => requestAnimationFrame(r))
+        out.push({
+          bar: Math.round(bar.getBoundingClientRect().top),
+          heading: Math.round(heading()),
+          opacity: Number(getComputedStyle(bar).opacity),
+        })
+      }
+      return out
+    })
+  const steps = (xs: number[]) => new Set(xs).size
+  // Every motion done, the page's and the bar's, and the sprint's scroll with them.
+  const still = () =>
+    page.waitForFunction(
+      () =>
+        document.querySelector('main')!.getAnimations().length === 0 &&
+        document.querySelector('[data-slot="bar"]')!.getAnimations().length === 0,
+    )
+
+  const opening = await frames()
+  const headings = opening.map((f) => f.heading)
+  // It moves over several frames, down only, and comes to rest with the bar at the top.
+  expect(steps(headings)).toBeGreaterThanOrEqual(5)
+  expect(headings.every((h, i) => i === 0 || h >= headings[i - 1]!)).toBe(true)
+  expect(opening.at(-1)!.bar).toBe(0)
+  await still()
+  await page.waitForTimeout(400)
+
+  const closing = await frames()
+  expect(steps(closing.map((f) => f.heading))).toBeGreaterThanOrEqual(4)
+  expect(steps(closing.map((f) => f.bar))).toBeGreaterThanOrEqual(4)
+  await still()
+  await page.waitForTimeout(400)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const reduced = await frames()
+  // Nothing moves once the layout is in; the bar fades in instead.
+  expect(steps(reduced.map((f) => f.heading))).toBe(1)
+  expect(reduced[0]!.opacity).toBeLessThan(0.5)
+  expect(reduced.at(-1)!.opacity).toBe(1)
 })

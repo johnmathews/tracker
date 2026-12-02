@@ -688,6 +688,12 @@ export type PortableSettings = Pick<
   dailyGoal?: boolean
   /** The week's title (K131), left out where it isn't known, as `dailyGoal`: it reads as dates. */
   weekTitle?: WeekTitle
+  /**
+   * The press animation (K204), saved with the account (K206). Left out while unpicked or not
+   * known: it then plays Pop, or None under reduced motion, and a body without it keeps the
+   * account's.
+   */
+  pressAnimation?: PressAnimation
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -706,7 +712,7 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
 /**
  * Any `#rrggbb` accent, daily picks for exercises and foods clamped to 1–8, each falling back to
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
- * WEEK_TITLES, My goals and Your limits as `normaliseGoals` and
+ * WEEK_TITLES, the press animation only when it is one of its choices (K206), My goals and Your limits as `normaliseGoals` and
  * `normaliseLimits` read them, and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
@@ -732,6 +738,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     foodPick,
     ...(typeof v.dailyGoal === 'boolean' ? { dailyGoal: v.dailyGoal } : {}),
     ...(isWeekTitle(v.weekTitle) ? { weekTitle: v.weekTitle } : {}),
+    ...(isPressAnimation(v.pressAnimation) ? { pressAnimation: v.pressAnimation } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),
@@ -754,8 +761,8 @@ export function parseSettings(raw: string | null): Settings {
 }
 
 /**
- * The device's press animation (K205), or null when the person has not picked one, so the default
- * can follow the device's reduced-motion setting (`effectivePressAnimation`).
+ * The press animation this device kept before it moved to the account (K205, K206), or null when
+ * it has none. It is read only to send it once to an account that has no pick of its own.
  */
 export function parsePressAnimation(raw: string | null): PressAnimation | null {
   const parsed = parseJson(raw)

@@ -124,20 +124,66 @@ describe('planner store', () => {
     expect(usePlannerStore().markSet).toBe('stamped-ticks')
   })
 
-  it('plays Pop unpicked, and keeps a picked press animation on the device (K205)', async () => {
+  it('plays Pop unpicked; a pick is the account’s, sent once known, and not the device’s (K206)', async () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ theme: 'dark' }))
     setActivePinia(createPinia())
     const s = usePlannerStore()
     expect(s.pressAnimationPick).toBeNull()
     expect(s.pressAnimation).toBe('pop')
-    await nextTick()
-    // Unpicked, nothing is written.
-    expect(stored(SETTINGS_KEY)).toEqual({ theme: 'dark' })
+    expect('pressAnimation' in s.portableSettings()).toBe(false)
     s.setPressAnimation('fireworks')
     await nextTick()
-    expect(stored(SETTINGS_KEY)).toEqual({ theme: 'dark', pressAnimation: 'fireworks' })
+    expect(s.pressAnimationKnown).toBe(true)
+    expect(s.savedSettings()).toMatchObject({ pressAnimation: 'fireworks' })
+    // The device key no longer holds it.
+    expect(stored(SETTINGS_KEY)).toEqual({ theme: 'dark' })
+  })
+
+  it('takes the account’s pick on adopt, and keeps the device’s unsent until offered (K206)', () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ pressAnimation: 'splat' }))
     setActivePinia(createPinia())
-    expect(usePlannerStore().pressAnimation).toBe('fireworks')
+    const s = usePlannerStore()
+    const saved = { accent: '#30d158', goals: '', limits: '' }
+    // An account without a pick: the device's plays, but isn't sent yet.
+    s.adopt(saved)
+    expect(s.pressAnimation).toBe('splat')
+    expect(s.pressAnimationKnown).toBe(false)
+    expect('pressAnimation' in s.portableSettings()).toBe(false)
+    // Offered after a read of the account: now it is sent, and only once.
+    expect(s.offerDevicePressAnimation()).toBe(true)
+    expect(s.portableSettings().pressAnimation).toBe('splat')
+    expect(s.offerDevicePressAnimation()).toBe(false)
+    // Sent once per device: the next account on this device gets nothing from it.
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({})
+    // The account's own pick wins over the device's, and is never offered over.
+    s.clear()
+    s.adopt({ ...saved, pressAnimation: 'stamp' })
+    expect([s.pressAnimation, s.pressAnimationKnown]).toEqual(['stamp', true])
+    expect(s.offerDevicePressAnimation()).toBe(false)
+    expect(s.pressAnimation).toBe('stamp')
+    // Signed out, nothing is known; the device's pick went with its one upload.
+    s.clear()
+    expect([s.pressAnimationPick, s.pressAnimationKnown]).toEqual([null, false])
+  })
+
+  it('offers nothing to an account with no settings, nor from a device with no pick (K206)', () => {
+    const s = usePlannerStore()
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect(s.offerDevicePressAnimation()).toBe(false)
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ pressAnimation: 'splat' }))
+    s.clear()
+    s.adopt(null)
+    expect(s.offerDevicePressAnimation()).toBe(false)
+    expect(s.savedSettings()).toBeNull()
+  })
+
+  it('plays None for an account with no pick when the device asks for reduced motion (K206)', () => {
+    const s = usePlannerStore()
+    s.reducedMotion = true
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect(s.pressAnimation).toBe('none')
+    s.adopt({ accent: '#30d158', goals: '', limits: '', pressAnimation: 'pop' })
+    expect(s.pressAnimation).toBe('pop')
   })
 
   it('plays nothing unpicked when the device asks for reduced motion; a pick plays anyway', () => {

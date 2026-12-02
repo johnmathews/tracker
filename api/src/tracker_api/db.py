@@ -553,6 +553,14 @@ MIGRATIONS = [
     ALTER TABLE ticks ADD COLUMN counts INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE mark_events ADD COLUMN sets INTEGER;
     """,
+    # The press animation (K206), saved with the account. NULL is unpicked, and every saved row
+    # reads so: each device then plays Pop, or None under reduced motion (K205). It only adds a
+    # column, so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN press_animation TEXT
+        CHECK (press_animation IN ('pop', 'wiggle', 'stardust', 'explosion', 'fireworks',
+            'whirlpool', 'stamp', 'splat', 'ripple', 'random', 'none'));
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

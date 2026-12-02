@@ -51,7 +51,7 @@ const props = withDefaults(
      */
     fill?: boolean
     /**
-     * What a press that adds a set plays (K204): the device's press animation, from Settings.
+     * What a press that adds a set plays (K204): the account's press animation (K206), from Settings.
      * None by default, so a box outside the week (the card, the style guide) stays still.
      */
     animation?: PressAnimation

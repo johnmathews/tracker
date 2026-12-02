@@ -1,0 +1,52 @@
+/*
+  Question 2: the week as one frame (.ebp), sized from its own box like the app (u is 1 on a
+  1280×800 window), so the same code draws a scaled frame on the page and the whole window in
+  try.html. Out of Edit plan the bar waits above the top edge (Header card, Out of sight); in
+  Edit plan it sits in the flow at the top and the page starts under it, inside the edit frame
+  (K112). Sizes are main.css's, scaled; nothing here is a new value except the motion in bar.js.
+*/
+.ebp { position: relative; overflow: hidden; box-sizing: border-box; container: ebp / size; aspect-ratio: 16 / 10;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ebp.full { aspect-ratio: auto; height: 100%; border: 0; border-radius: 0; }
+.ebp *, .ebp *::before, .ebp *::after { box-sizing: border-box; }
+.ebp svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ebp-view { position: absolute; inset: 0; overflow: hidden;
+  --u: min(calc(100cqw / 1280), calc(100cqh / 800));
+  --pad-x: calc(var(--u) * 48); --bar: calc(var(--u) * 108); }
+
+.ebp-bar { position: absolute; inset: 0 0 auto; z-index: 2; height: var(--bar); display: flex; align-items: center;
+  justify-content: space-between; padding: 0 var(--pad-x); background: var(--canvas); border-bottom: 1px solid var(--line);
+  transform: translateY(-110%); }
+.ebp.is-edit .ebp-bar { position: relative; transform: none; }
+.ebp-week { display: flex; align-items: center; gap: calc(var(--u) * 24); font: 600 calc(var(--u) * 40) / 1.1 var(--font-serif); white-space: nowrap; }
+.ebp-week i { display: inline-flex; font-size: calc(var(--u) * 32); }
+.ebp-actions { display: flex; gap: calc(var(--u) * 28); }
+.ebp-actions span { display: grid; justify-items: center; gap: calc(var(--u) * 6); font: 500 calc(var(--u) * 17) / 1 var(--font-sans); }
+.ebp-actions svg { font-size: calc(var(--u) * 32); }
+
+.ebp-page { padding: calc(var(--u) * 40) var(--pad-x) 0; }
+.ebp.is-edit .ebp-page { padding-top: calc(var(--u) * 20); }
+.ebp-title { display: flex; align-items: center; gap: calc(var(--u) * 16); margin: 0 0 calc(var(--u) * 12);
+  font: 600 calc(var(--u) * 32) / 1.12 var(--font-serif); }
+.ebp-grid { display: grid; grid-template-columns: calc(var(--u) * 400) repeat(7, minmax(0, 1fr)); grid-auto-rows: calc(var(--u) * 100); }
+.ebp-head { align-self: end; padding-bottom: calc(var(--u) * 12); border-bottom: 1px solid var(--ink); text-align: center;
+  font: 600 calc(var(--u) * 27) / 1.2 var(--font-sans); }
+.ebp-corner { border-bottom: 1px solid var(--ink); }
+.ebp-name { display: flex; align-items: center; gap: calc(var(--u) * 12); border-bottom: 1px solid var(--line);
+  font: 600 calc(var(--u) * 26) / 1.2 var(--font-sans); min-width: 0; white-space: nowrap; }
+.ebp-chip { padding: 1px calc(var(--u) * 8); border-radius: var(--radius-sm); background: var(--tile); color: var(--ink-secondary); font-size: 0.68em; }
+.ebp-pencil { display: none; font-size: calc(var(--u) * 26); }
+.ebp.is-edit .ebp-pencil { display: inline-flex; }
+.ebp-cell { display: grid; place-items: center; border-bottom: 1px solid var(--line); }
+.ebp-box { width: calc(var(--u) * 64); height: calc(var(--u) * 64); border: calc(var(--u) * 4) solid var(--control-border); border-radius: calc(var(--u) * 6); }
+.ebp-box.on { background: var(--pen); border-color: var(--pen); }
+.ebp-box.part { background: var(--pen-partial); border-color: var(--pen-partial); }
+.ebp-add { display: none; margin-top: calc(var(--u) * 20); height: calc(var(--u) * 60); align-items: center; padding: 0 calc(var(--u) * 24);
+  width: max-content; border: 1px solid var(--control-border); border-radius: var(--radius-md); font: 600 calc(var(--u) * 19) / 1 var(--font-sans); }
+.ebp.is-edit .ebp-add { display: inline-flex; }
+
+/* Edit plan's frame (K112): 8px of `edit` round the window, over the bar, never in the way. */
+.ebp-frame { position: absolute; inset: 0; z-index: 3; pointer-events: none; border: calc(var(--u) * 8) solid var(--edit); display: none; }
+.ebp.is-edit .ebp-frame { display: block; }
+.ebp.is-leaving .ebp-frame { display: block; }

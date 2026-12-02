@@ -292,6 +292,19 @@ describe('normalisePortableSettings', () => {
     expect(normalisePortableSettings({ ...base, itemSections: 'none' })).toEqual(base)
     expect(normalisePortableSettings({ ...base, itemSections: {} })).toEqual(base)
   })
+
+  it('keeps a press animation only as one of its eleven choices, else leaves it unpicked (K206)', () => {
+    const base = { accent: '#bf5af2', dailyPick: 4, foodPick: 5, goals: '', limits: '' }
+    for (const choice of ['pop', 'ripple', 'random', 'none'] as const) {
+      expect(normalisePortableSettings({ ...base, pressAnimation: choice })).toEqual({
+        ...base,
+        pressAnimation: choice,
+      })
+    }
+    for (const other of [undefined, null, 'confetti', 'Pop', '', 1, true, {}]) {
+      expect(normalisePortableSettings({ ...base, pressAnimation: other })).toEqual(base)
+    }
+  })
 })
 
 describe('parsePressAnimation (K205)', () => {

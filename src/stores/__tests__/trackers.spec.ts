@@ -493,7 +493,7 @@ describe('weekly plans', () => {
   })
 })
 
-describe('counting sets (K198)', () => {
+describe('counting sets (K198, K207)', () => {
   /** A strength tracker this week holding Dips with `sets` sets, and its item id. */
   function dips(sets?: number) {
     const t = store()
@@ -600,8 +600,32 @@ describe('counting sets (K198)', () => {
     expect(state(t, id)).toEqual([null, 0])
   })
 
-  it('keeps the ordinary cycle for 0 or 1 set, and clears a count left from more', () => {
-    for (const sets of [undefined, 1]) {
+  it('counts an exercise of 1 set, timed too: green from the first press, and on past it (K207)', () => {
+    const { t, id } = dips(1)
+    const squats = t.addItem(EX, { name: 'Deep Squats', sets: 1, reps: 0, duration: 120 })!
+    for (const item of [id, squats]) {
+      expect(t.setsOf(EX, item)).toBe(1)
+      t.toggle(EX, item, 0)
+      expect(state(t, item)).toEqual(['great-solid', 1])
+      t.toggle(EX, item, 0)
+      expect(state(t, item)).toEqual(['great-solid', 2])
+      t.toggle(EX, item, 0, 'back')
+      t.toggle(EX, item, 0, 'back')
+      expect(state(t, item)).toEqual([null, 0])
+    }
+  })
+
+  it('empties a 1-set day marked before K207, then counts from 1', () => {
+    const { t, id } = dips(1)
+    t.data[EX]!.log[WEEK] = { [id]: ['great', null, null, null, null, null, null] }
+    t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual([null, 0])
+    t.toggle(EX, id, 0)
+    expect(state(t, id)).toEqual(['great-solid', 1])
+  })
+
+  it('keeps the ordinary cycle for 0 sets, and clears a count left from more', () => {
+    for (const sets of [undefined, 0]) {
       setActivePinia(createPinia())
       const { t, id } = dips(sets)
       expect(t.setsOf(EX, id)).toBe(0)

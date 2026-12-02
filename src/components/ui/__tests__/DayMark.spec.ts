@@ -370,9 +370,26 @@ describe('DayMark', () => {
           date: 'Monday 19 October',
           mark: 'great-solid',
           count: 2,
-          sets: 1,
+          sets: 0,
         }),
       ).toBe('Dips, Monday 19 October, 2 sets')
+    })
+
+    it('counts against 1 set in the singular, at it and past it (K207)', () => {
+      const day = { name: 'Deep Squats', date: 'Monday 19 October', mark: 'great-solid' as const }
+      expect(dayMarkLabel({ ...day, count: 1, sets: 1 })).toBe(
+        'Deep Squats, Monday 19 October, 1 of 1 set',
+      )
+      expect(dayMarkLabel({ ...day, count: 2, sets: 1 })).toBe(
+        'Deep Squats, Monday 19 October, 2 of 1 set',
+      )
+      // More sets keep their words.
+      expect(dayMarkLabel({ ...day, count: 1, sets: 2 })).toBe(
+        'Deep Squats, Monday 19 October, 1 of 2 sets',
+      )
+      expect(dayMarkLabel({ ...day, count: 3, sets: 2 })).toBe(
+        'Deep Squats, Monday 19 October, 3 of 2 sets',
+      )
     })
 
     it('draws a day without a count exactly as before, and never a count on an empty day', () => {
