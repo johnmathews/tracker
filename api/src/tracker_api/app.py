@@ -469,8 +469,12 @@ def create_app(
             raise refused(e) from None
 
     @app.get("/api/auth/options")
-    def options() -> dict[str, bool]:
-        return {"mail": mailer is not None, "ask": ask_client is not None}
+    def options(request: Request, conn: Conn) -> dict[str, bool]:
+        """`ask` is true only when Ask is on and the request's session may use it (§3.2), so
+        the app shows Ask to those accounts alone; signed out, it is false."""
+        token = request.cookies.get(config.cookie_name)
+        may_ask = token is not None and auth.session_may_ask(conn, config, token)
+        return {"mail": mailer is not None, "ask": ask_client is not None and may_ask}
 
     @app.post("/api/auth/forgot", status_code=202)
     def forgot(body: Body, background: BackgroundTasks, conn: Conn) -> dict[str, str]:
@@ -1020,20 +1024,24 @@ def create_app(
         if not data.unpublish(conn, shared_id):
             raise ApiError(404, "not-found")
 
-    def need_ask() -> AsyncAnthropic:
+    def need_ask(user: auth.SessionUser) -> AsyncAnthropic:
+        """Ask's client, for an account `tracker-admin ask` let in (§3.2). Off for everyone is
+        503; off for this account alone is 403."""
         if ask_client is None:
             raise ApiError(503, "ask-off")
+        if not user.ask:
+            raise ApiError(403, "ask-not-allowed")
         return ask_client
 
     @app.get("/api/ask")
     def ask_left(user: User, conn: Conn) -> dict[str, int]:
-        need_ask()
+        need_ask(user)
         return {"remaining": ask.remaining(conn, config, user.id), "limit": config.ask_per_day}
 
     @app.post("/api/ask")
     def ask_question(body: Body, user: User, conn: Conn) -> ask.EventStream:
         """Refusals come before the stream as JSON; after it starts, as an `error` event."""
-        client = need_ask()
+        client = need_ask(user)
         try:
             question = ask.parse(body, config.today())
         except ask.AskInvalid:

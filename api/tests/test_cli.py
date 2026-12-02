@@ -127,6 +127,33 @@ def test_admin_sets_and_clears_the_flag_and_users_shows_it(
     assert "no user named 'nobody@example.com'" in err
 
 
+def test_ask_lets_an_account_ask_and_users_shows_it(
+    env: dict[str, str],
+    config: Config,
+    conn: sqlite3.Connection,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`ask <email>` lets the account use Ask, `ask --off <email>` stops it; a new account may
+    not ask, and the session reads the flag on its next request."""
+    uid = auth.signup(conn, config, "alice@example.com", PASSWORD)
+    auth.signup(conn, config, "bob@example.com", PASSWORD)
+    token = auth.create_session(conn, config, uid)
+    assert not auth.session_user(conn, config, token).ask  # type: ignore[union-attr]
+    code, out, _ = run(env, capsys, "ask", "Alice@example.com")
+    assert (code, out) == (0, "Alice@example.com may now use Ask.\n")
+    assert auth.session_user(conn, config, token).ask  # type: ignore[union-attr]
+    users = run(env, capsys, "users")[1].splitlines()
+    assert re.match(r"alice@example\.com +active +user +ask +since ", users[0]), users
+    assert re.match(r"bob@example\.com +active +user +since ", users[1]), users
+    code, out, _ = run(env, capsys, "ask", "--off", "alice@example.com")
+    assert (code, out) == (0, "alice@example.com may no longer use Ask.\n")
+    assert not auth.session_user(conn, config, token).ask  # type: ignore[union-attr]
+    assert " ask " not in run(env, capsys, "users")[1]
+    code, out, err = run(env, capsys, "ask", "nobody@example.com")
+    assert (code, out) == (1, "")
+    assert "no user named 'nobody@example.com'" in err
+
+
 def test_no_users_yet(env: dict[str, str], capsys: pytest.CaptureFixture[str]) -> None:
     assert run(env, capsys, "users")[1].strip() == "No users yet."
 

@@ -80,8 +80,9 @@ export const useSessionStore = defineStore('session', () => {
   /** Whether this planner sends email, so the sign-in screen can offer a reset by email. */
   const mail = ref(false)
   /**
-   * Whether this planner answers questions (Ask, docs/api.md §3.2): null until the server has
-   * said, so the bar's Ask button neither flashes on nor off while it loads.
+   * Whether this planner answers this account's questions (Ask, docs/api.md §3.2): on only for
+   * an account the server lets ask. Null until the server has said, so the bar's Ask button
+   * neither flashes on nor off while it loads.
    */
   const ask = ref<boolean | null>(null)
   /**
@@ -99,7 +100,11 @@ export const useSessionStore = defineStore('session', () => {
       planner.clear()
       trackers.clear()
     }
-    if (user.value !== name) admin.value = false
+    if (user.value !== name) {
+      admin.value = false
+      // Ask is per account: another account's answer must not show until the options reload.
+      ask.value = null
+    }
     user.value = name
     status.value = 'signed-in'
     expired.value = false
@@ -179,7 +184,10 @@ export const useSessionStore = defineStore('session', () => {
     if (res.ok) ask.value = res.data.ask === true
   }
 
-  /** The API said Ask is off (503 `ask-off`): the key was unset since the options were read. */
+  /**
+   * The API refused a question since the options were read: Ask is off (503 `ask-off`), or this
+   * account may no longer ask (403 `ask-not-allowed`).
+   */
   function askOff(): void {
     ask.value = false
   }

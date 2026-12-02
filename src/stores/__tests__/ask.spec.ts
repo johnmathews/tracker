@@ -258,6 +258,18 @@ describe('the ask store', () => {
     expect(session.ask).toBe(false)
   })
 
+  it('stops offering Ask when this account may not ask (403 ask-not-allowed)', async () => {
+    const { ask, session } = await start()
+    expect(session.ask).toBe(true)
+    api.failNext('POST', '/ask', 403, { error: 'ask-not-allowed' })
+    ask.draft = 'Q'
+    await ask.ask()
+    expect(session.ask).toBe(false)
+    expect(ask.turns).toEqual([])
+    expect(ask.draft).toBe('Q')
+    expect(ask.notice).toBeNull()
+  })
+
   it('drops a conversation that was deleted elsewhere and starts a new one (404)', async () => {
     const { ask } = await start()
     api.addConversation(USER, { id: 'gone', title: 'Gone', turns: [{ ...turn, askedAt: 1 }] })

@@ -561,6 +561,14 @@ MIGRATIONS = [
         CHECK (press_animation IN ('pop', 'wiggle', 'stardust', 'explosion', 'fireworks',
             'whirlpool', 'stamp', 'splat', 'ripple', 'random', 'none'));
     """,
+    # Who may ask (docs/api.md §3.2). Sign-up is open and Ask is paid for, so an account asks
+    # only once `tracker-admin ask` lets it. Every account there before this step keeps Ask, as
+    # it had it; every account made after it starts without. It only adds a column, so older
+    # code reads the table unchanged.
+    """
+    ALTER TABLE users ADD COLUMN ask INTEGER NOT NULL DEFAULT 0 CHECK (ask IN (0, 1));
+    UPDATE users SET ask = 1;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

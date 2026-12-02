@@ -228,8 +228,12 @@ def ask_client(ask_config: Config, upstream: Upstream) -> Iterator[TestClient]:
         yield c
 
 
-def sign_up(client: TestClient, config: Config, email: str = "alice@example.com") -> int:
-    """A fresh account, signed in on `client` (any earlier session's cookie is dropped)."""
+def sign_up(
+    client: TestClient, config: Config, email: str = "alice@example.com", *, may_ask: bool = True
+) -> int:
+    """A fresh account, signed in on `client` (any earlier session's cookie is dropped). A new
+    account may not ask; with `may_ask`, the default here, it is let in as `tracker-admin ask`
+    does."""
     conn = connect(config.db_path)
     try:
         token = auth.mint_link(conn, config, "invite", email)
@@ -240,6 +244,8 @@ def sign_up(client: TestClient, config: Config, email: str = "alice@example.com"
     assert r.status_code == 200, r.text
     conn = connect(config.db_path)
     try:
+        if may_ask:
+            auth.set_ask(conn, email, True)
         return int(conn.execute("SELECT id FROM users WHERE username = ?", (email,)).fetchone()[0])
     finally:
         conn.close()
@@ -1078,8 +1084,68 @@ def test_with_no_key_ask_is_off(client: TestClient, config: Config) -> None:
     assert (r.status_code, r.json()) == (503, {"error": "ask-off"})
 
 
-def test_with_a_key_options_say_ask_is_on(ask_client: TestClient) -> None:
+def test_with_a_key_options_say_ask_is_on_for_an_account_that_may_ask(
+    ask_client: TestClient, ask_config: Config
+) -> None:
+    sign_up(ask_client, ask_config)
     assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": True}
+
+
+def test_options_say_ask_is_off_signed_out_and_for_an_account_that_may_not(
+    ask_client: TestClient, ask_config: Config
+) -> None:
+    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": False}
+    sign_up(ask_client, ask_config, may_ask=False)
+    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": False}
+    # A cookie that names no session reads as signed out, and is not an error here.
+    ask_client.cookies.clear()
+    ask_client.cookies.set(ask_config.cookie_name, "not-a-session")
+    r = ask_client.get("/api/auth/options")
+    assert (r.status_code, r.json()) == (200, {"mail": False, "ask": False})
+
+
+def test_a_new_account_may_not_ask_and_it_costs_nothing(
+    ask_client: TestClient, ask_config: Config, upstream: Upstream
+) -> None:
+    """Sign-up is open, so Ask is for the accounts `tracker-admin ask` lets in (a new one is
+    not): the question never reaches Claude and is not counted."""
+    uid = sign_up(ask_client, ask_config, may_ask=False)
+    r = ask_client.post("/api/ask", json=body())
+    assert (r.status_code, r.json()) == (403, {"error": "ask-not-allowed"})
+    r = ask_client.get("/api/ask")
+    assert (r.status_code, r.json()) == (403, {"error": "ask-not-allowed"})
+    assert upstream.requests == []
+    conn = connect(ask_config.db_path)
+    try:
+        logged = conn.execute("SELECT COUNT(*) FROM ask_log WHERE user_id = ?", (uid,))
+        assert logged.fetchone()[0] == 0
+    finally:
+        conn.close()
+
+
+def test_letting_an_account_ask_takes_effect_on_its_next_request(
+    ask_client: TestClient, ask_config: Config
+) -> None:
+    sign_up(ask_client, ask_config, may_ask=False)
+    conn = connect(ask_config.db_path)
+    try:
+        auth.set_ask(conn, "alice@example.com", True)
+        assert ask_client.get("/api/ask").status_code == 200
+        assert ask_client.get("/api/auth/options").json()["ask"] is True
+        auth.set_ask(conn, "alice@example.com", False)
+        assert ask_client.get("/api/ask").status_code == 403
+        assert ask_client.get("/api/auth/options").json()["ask"] is False
+    finally:
+        conn.close()
+
+
+def test_the_history_routes_work_for_an_account_that_may_not_ask(
+    ask_client: TestClient, ask_config: Config
+) -> None:
+    # As with Ask off (§3.2), a person can always read and delete what was kept.
+    sign_up(ask_client, ask_config, may_ask=False)
+    assert ask_client.get("/api/ask/conversations").status_code == 200
+    assert ask_client.delete("/api/ask/conversations", headers=JSON_TYPE).status_code == 204
 
 
 def test_with_a_key_the_app_builds_its_own_client(ask_config: Config) -> None:

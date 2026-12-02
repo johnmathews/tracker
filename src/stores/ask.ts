@@ -48,12 +48,22 @@ export const useAskStore = defineStore('ask', () => {
 
   const headers = () => ({ 'X-Expected-User': session.user ?? '' })
 
+  /**
+   * Off for everyone (503 `ask-off`) or for this account alone (403 `ask-not-allowed`,
+   * docs/api.md §3.2): either way the page stops offering Ask.
+   */
+  function askRefused(error: ApiError): boolean {
+    return (
+      error.kind === 'refused' && (error.code === 'ask-off' || error.code === 'ask-not-allowed')
+    )
+  }
+
   /** A failed call's side effects: offline, the session gone, or Ask turned off. */
   function failed(error: ApiError): void {
     if (error.kind === 'offline') offline.value = true
     // Reading the state hears the 401 too, and signs out as every other ended session does.
     else if (error.kind === 'auth') void sync.refresh()
-    else if (error.kind === 'refused' && error.code === 'ask-off') session.askOff()
+    else if (askRefused(error)) session.askOff()
   }
 
   /** The page shows a new, empty conversation; an answer still streaming stops. */
@@ -243,7 +253,7 @@ export const useAskStore = defineStore('ask', () => {
         reset()
         if (text === undefined) draft.value = question
         notice.value = ASK_COPY.gone
-      } else if (error.kind === 'refused' && error.code !== 'ask-off') {
+      } else if (error.kind === 'refused' && !askRefused(error)) {
         settle('', 'error', ASK_COPY.rejected)
       } else {
         // Offline, signed out or Ask off: the question never reached Claude.

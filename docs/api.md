@@ -264,6 +264,11 @@ that it is one of the eleven choices (`pop`, `wiggle`, `stardust`, `explosion`, 
 `whirlpool`, `stamp`, `splat`, `ripple`, `random`, `none`). NULL is unpicked, so every saved
 settings row reads as unpicked. It only adds a column, so rolling the code back leaves it unused.
 
+Version 23 adds who may ask (§3.2): `users.ask`, 0 or 1, default 0, so an account made after it
+may not ask until `tracker-admin ask` lets it. The step sets it to 1 for every account already
+there, which keeps Ask as it was for them. It only adds a column, so rolling the code back leaves
+it unused, and every account asks again.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -298,7 +303,7 @@ but the same `Content-Type` header.
 | `POST /auth/signup`                        | no      | `{email, password}` creates an account → the account and the cookie                                                                                 |
 | `POST /auth/logout`                        | session | ends this session and clears the cookie; 204                                                                                                        |
 | `GET /auth/me`                             | session | the account: `{username}`, plus `admin` and `confirmed` (below)                                                                                     |
-| `GET /auth/options`                        | no      | `{mail, ask}`: whether this API sends email (§4.1) and answers questions (§3.2)                                                                     |
+| `GET /auth/options`                        | no      | `{mail, ask}`: whether this API sends email (§4.1), and whether it answers this session's account's questions (§3.2); `ask` is false signed out |
 | `POST /auth/forgot`                        | no      | `{email}` → 202 `{}` for any well-formed email; a reset link goes to a matching account (§4.1)                                                      |
 | `POST /auth/confirm`                       | no      | `{token}` confirms the email → the account; 410 `gone` otherwise                                                                                    |
 | `POST /auth/confirm/resend`                | session | a new confirm link → 202 `{}`; refusals in §4.1                                                                                                     |
@@ -918,6 +923,14 @@ Ask answers a person's questions about their own tracking with Claude. It is on 
 `ANTHROPIC_API_KEY` is set (§6). With no key, `GET /auth/options` says `"ask": false`, and `GET` and
 `POST /ask` get 503 `ask-off`. Unsetting the key turns Ask off with no deploy. The history routes
 (below) work with Ask off, so a person can always read and delete what was kept.
+
+**Who may ask.** Sign-up is open and every question is paid for, so Ask is for the accounts
+`tracker-admin ask <email>` lets in (§5); `tracker-admin ask --off <email>` stops one. A new
+account may not ask. For any other account `GET` and `POST /ask` get 403 `ask-not-allowed`, before
+the question is read or counted, and `GET /auth/options` says `"ask": false` to its session, so
+the app offers no Ask page or shortcut. The flag is read with the session on every request, so a
+change needs no new sign-in; an app that meets the 403 stops offering Ask at once. The history
+routes still work, as they do with Ask off.
 
 **The question.** `POST /ask` is a write, so it passes the same Origin and Content-Type checks as
 every other write, and it needs a session. The body is `{question, conversation?, today}`:
@@ -1613,9 +1626,11 @@ resets are `tracker-admin`'s, as before.
 ```sh
 docker compose exec fitness-api tracker-admin invite alice@example.com   # prints the invite link
 docker compose exec fitness-api tracker-admin reset alice@example.com    # prints a reset link
-docker compose exec fitness-api tracker-admin users            # email, active or disabled, admin or user, created, sessions, tokens
+docker compose exec fitness-api tracker-admin users            # email, active or disabled, admin or user, ask, created, sessions, tokens
 docker compose exec fitness-api tracker-admin admin alice@example.com        # may publish to the shared library
 docker compose exec fitness-api tracker-admin admin --off alice@example.com  # may no longer
+docker compose exec fitness-api tracker-admin ask alice@example.com          # may use Ask (a new account may not, §3.2)
+docker compose exec fitness-api tracker-admin ask --off alice@example.com    # may no longer
 docker compose exec fitness-api tracker-admin disable alice@example.com  # blocks login, ends sessions, tokens and connections
 docker compose exec fitness-api tracker-admin enable alice@example.com
 docker compose exec fitness-api tracker-admin revoke-sessions alice@example.com  # ends sessions, tokens and connections

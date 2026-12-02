@@ -65,6 +65,8 @@ class SessionUser:
     refreshed: bool
     #: The account's admin flag, read with the session on every request (shared library §3).
     admin: bool
+    #: Whether the account may use Ask (`tracker-admin ask`), read the same way (docs/api.md §3.2).
+    ask: bool = False
 
 
 @dataclass(frozen=True)
@@ -244,7 +246,7 @@ def session_user(conn: sqlite3.Connection, config: Config, token: str) -> Sessio
     now = config.clock()
     th = token_hash(token)
     row = conn.execute(
-        "SELECT s.user_id, s.last_seen, s.expires_at, u.username, u.disabled, u.admin"
+        "SELECT s.user_id, s.last_seen, s.expires_at, u.username, u.disabled, u.admin, u.ask"
         " FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
         (th,),
     ).fetchone()
@@ -259,7 +261,22 @@ def session_user(conn: sqlite3.Connection, config: Config, token: str) -> Sessio
             "UPDATE sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?",
             (now, now + config.session_days * DAY, th),
         )
-    return SessionUser(int(row["user_id"]), row["username"], refreshed, bool(row["admin"]))
+    return SessionUser(
+        int(row["user_id"]), row["username"], refreshed, bool(row["admin"]), bool(row["ask"])
+    )
+
+
+def session_may_ask(conn: sqlite3.Connection, config: Config, token: str) -> bool:
+    """Whether the session is live and its account may use Ask. Only reads: it neither slides
+    the expiry nor ends a stale session, so `GET /auth/options` changes nothing."""
+    row = conn.execute(
+        "SELECT s.expires_at, u.disabled, u.ask FROM sessions s JOIN users u ON u.id = s.user_id"
+        " WHERE s.token_hash = ?",
+        (token_hash(token),),
+    ).fetchone()
+    if row is None or row["disabled"]:
+        return False
+    return row["expires_at"] > config.clock() and bool(row["ask"])
 
 
 def end_session(conn: sqlite3.Connection, token: str) -> None:
@@ -307,6 +324,13 @@ def set_admin(conn: sqlite3.Connection, username: str, admin: bool) -> None:
     account's next request: every session reads it afresh."""
     uid = _user_id(conn, username)
     conn.execute("UPDATE users SET admin = ? WHERE id = ?", (int(admin), uid))
+
+
+def set_ask(conn: sqlite3.Connection, username: str, allowed: bool) -> None:
+    """Let the account use Ask, or stop it (`tracker-admin ask`). It takes effect on the account's
+    next request: every session reads it afresh."""
+    uid = _user_id(conn, username)
+    conn.execute("UPDATE users SET ask = ? WHERE id = ?", (int(allowed), uid))
 
 
 def create_token(

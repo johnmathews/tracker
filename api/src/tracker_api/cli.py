@@ -1,5 +1,5 @@
-"""`tracker-admin`: invites, resets, account switches, the admin flag and API tokens, run in the API
-container, and demo data for a local stack (docs/api.md §5)."""
+"""`tracker-admin`: invites, resets, account switches, the admin and Ask flags and API tokens,
+run in the API container, and demo data for a local stack (docs/api.md §5)."""
 
 import argparse
 import os
@@ -68,6 +68,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     admin.add_argument("username", metavar="email")
     admin.add_argument("--off", action="store_true", help="clear the admin flag")
+    may_ask = commands.add_parser(
+        "ask", help="let an account use Ask (a new account may not), or with --off stop it"
+    )
+    may_ask.add_argument("username", metavar="email")
+    may_ask.add_argument("--off", action="store_true", help="stop the account using Ask")
     commands.add_parser("users", help="list users")
     token = commands.add_parser("token", help="personal API tokens, for the MCP endpoint")
     tokens = token.add_subparsers(dest="token_command", required=True)
@@ -154,6 +159,9 @@ def _run(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -> 
                 print(f"{args.username} is no longer an admin.")
             else:
                 print(f"{args.username} is now an admin: it can publish to the shared library.")
+        case "ask":
+            auth.set_ask(conn, args.username, not args.off)
+            print(f"{args.username} may {'no longer' if args.off else 'now'} use Ask.")
         case "seed-demo":
             result = seed.seed(conn, config, args.username, args.password)
             if result["created"]:
@@ -196,7 +204,7 @@ def _run(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -> 
             _token(args, config, conn)
         case _:  # users
             rows = conn.execute(
-                "SELECT u.username, u.created_at, u.disabled, u.admin,"
+                "SELECT u.username, u.created_at, u.disabled, u.admin, u.ask,"
                 " (SELECT count(*) FROM sessions s WHERE s.user_id = u.id) AS sessions,"
                 " (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id) AS tokens"
                 " FROM users u ORDER BY u.username"
@@ -206,8 +214,10 @@ def _run(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -> 
             for r in rows:
                 state = "disabled" if r["disabled"] else "active"
                 role = "admin" if r["admin"] else "user"
+                ask = "ask" if r["ask"] else ""
                 print(
-                    f"{r['username']:<32} {state:<8} {role:<5} since {_when(r['created_at'])},"
+                    f"{r['username']:<32} {state:<8} {role:<5} {ask:<3}"
+                    f" since {_when(r['created_at'])},"
                     f" {_plural(r['sessions'], 'session')}, {_plural(r['tokens'], 'token')}"
                 )
     return 0

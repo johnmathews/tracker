@@ -43,6 +43,7 @@ SHARED_STEP = "CREATE TABLE shared_programmes"
 WEEK_DETAILS_STEP = "CREATE TABLE IF NOT EXISTS item_details_new"
 COUNTS_STEP = "ADD COLUMN counts"
 PRESS_ANIMATION_STEP = "ADD COLUMN press_animation"
+ASK_ACCESS_STEP = "ADD COLUMN ask INTEGER"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -59,8 +60,8 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
     week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
-    sets and 22 the press animation (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 22
+    sets, 22 the press animation and 23 who may ask (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 23
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -79,8 +80,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         WEEK_DETAILS_STEP,
         COUNTS_STEP,
         PRESS_ANIMATION_STEP,
+        ASK_ACCESS_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 23)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 24)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -1468,7 +1470,7 @@ def test_shared_migration_keeps_every_row_and_makes_nobody_an_admin(
 
 
 def test_shared_table_has_the_specs_columns(conn: sqlite3.Connection) -> None:
-    assert columns_of(conn, "users")[-1] == ("admin", "INTEGER", 1)
+    assert columns_of(conn, "users")[-2:] == [("admin", "INTEGER", 1), ("ask", "INTEGER", 1)]
     assert columns_of(conn, "shared_programmes") == [
         # A STRICT table's primary key is NOT NULL.
         ("id", "TEXT", 1),
@@ -1878,4 +1880,29 @@ def test_press_animation_migration_leaves_saved_settings_unpicked(
     for bad in ("'confetti'", "'Pop'", "''", "1"):
         with pytest.raises(sqlite3.IntegrityError):
             c.execute(f"UPDATE settings SET press_animation = {bad}")  # noqa: S608
+    c.close()
+
+
+def test_ask_access_migration_lets_every_existing_account_ask_and_no_new_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 23: the accounts there before it keep Ask; one made after it may not ask until
+    `tracker-admin ask` lets it in. The flag is 0 or 1."""
+    c = connect(tmp_path / "f.db")
+    migrate_through(c, PRESS_ANIMATION_STEP, monkeypatch)
+    c.executescript(
+        """
+        INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0);
+        INSERT INTO users (id, username, password_hash, created_at, disabled)
+            VALUES (2, 'b', 'h', 0, 1);
+        """
+    )
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    rows = [tuple(r) for r in c.execute("SELECT id, ask FROM users ORDER BY id")]
+    assert rows == [(1, 1), (2, 1)]
+    c.execute("INSERT INTO users (id, username, password_hash, created_at) VALUES (3, 'c', 'h', 0)")
+    assert c.execute("SELECT ask FROM users WHERE id = 3").fetchone()[0] == 0
+    with pytest.raises(sqlite3.IntegrityError):
+        c.execute("UPDATE users SET ask = 2 WHERE id = 3")
     c.close()
