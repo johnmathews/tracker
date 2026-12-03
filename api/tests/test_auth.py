@@ -1,19 +1,26 @@
+import ipaddress
+import logging
 import re
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import fields, replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 from argon2 import PasswordHasher, profiles
+from fastapi.testclient import TestClient
 
 from tracker_api import auth
+from tracker_api.app import create_app
 from tracker_api.auth import AuthError
 from tracker_api.config import Config
-from tracker_api.db import connect
+from tracker_api.db import connect, migrate
 
-from .conftest import Clock
+from .conftest import ORIGIN, Clock
 
 PASSWORD = "correct horse battery"
 DAY = 86_400
@@ -311,25 +318,28 @@ def test_two_redemptions_race_and_only_one_wins(conn: sqlite3.Connection, config
 
 
 def test_a_lock_set_while_hashing_wins_over_a_correct_password(
-    conn: sqlite3.Connection, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Requests already waiting for the hasher when a lock lands must not slip past or clear it."""
     make_user(conn, config)
     real = auth.verify_password
+    locked = False
 
     def lock_meanwhile(password_hash: str, password: str) -> bool:
-        conn.execute("UPDATE users SET locked_until = ?", (clock() + 900,))
+        nonlocal locked
+        if not locked:
+            locked = True  # five failures from this client finish while this request hashes
+            for _ in range(5):
+                with pytest.raises(AuthError, match="invalid"):
+                    auth.login(conn, config, "alice@example.com", "wrong password!")
         return real(password_hash, password)
 
     monkeypatch.setattr(auth, "verify_password", lock_meanwhile)
     with pytest.raises(AuthError) as e:
         auth.login(conn, config, "alice@example.com", PASSWORD)
-    assert e.value.code == "locked"
+    assert (e.value.code, e.value.retry_after) == ("locked", 15 * 60)
     with pytest.raises(AuthError, match="locked"):
         auth.login(conn, config, "alice@example.com", "wrong password!")
-    # Neither attempt cleared the lock or counted towards a new one.
-    row = conn.execute("SELECT failed_logins, locked_until FROM users").fetchone()
-    assert (row[0], row[1]) == (0, clock() + 900)
 
 
 def test_logins_beyond_the_queue_are_turned_away(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -352,6 +362,483 @@ def test_a_login_that_waits_too_long_for_the_hasher_is_turned_away(
         auth.verify_password("h", "pw")
     assert auth._WAITING.acquire(blocking=False)  # the queue slot was given back
     auth._WAITING.release()
+
+
+# --- per-client lockout and hasher queue ------------------------------------------------------
+
+
+@contextmanager
+def from_client(key: str, vouched: bool = False) -> Iterator[None]:
+    """Run as one client, the way app.py's middleware sets it for a request."""
+    token = auth.CLIENT.set(auth.Client(key, vouched))
+    try:
+        yield
+    finally:
+        auth.CLIENT.reset(token)
+
+
+def fail_five(conn: sqlite3.Connection, config: Config) -> None:
+    for _ in range(5):
+        with pytest.raises(AuthError, match="invalid"):
+            auth.login(conn, config, "alice@example.com", "wrong password!")
+
+
+def test_failures_from_one_client_leave_the_account_usable_from_another(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    uid = make_user(conn, config)
+    with from_client("203.0.113.7"):
+        fail_five(conn, config)
+        with pytest.raises(AuthError, match="locked"):
+            auth.login(conn, config, "alice@example.com", PASSWORD)
+    with from_client("198.51.100.4"):
+        assert auth.login(conn, config, "alice@example.com", PASSWORD) == uid
+    with from_client("203.0.113.7"), pytest.raises(AuthError, match="locked"):
+        auth.login(conn, config, "alice@example.com", PASSWORD)  # still locked there
+
+
+def test_a_success_clears_only_its_own_client(conn: sqlite3.Connection, config: Config) -> None:
+    make_user(conn, config)
+    with from_client("a"):
+        for _ in range(4):
+            with pytest.raises(AuthError, match="invalid"):
+                auth.login(conn, config, "alice@example.com", "wrong password!")
+    with from_client("b"):
+        assert auth.login(conn, config, "alice@example.com", PASSWORD)
+    with from_client("a"):
+        with pytest.raises(AuthError, match="invalid"):
+            auth.login(conn, config, "alice@example.com", "wrong password!")
+        with pytest.raises(AuthError, match="locked"):
+            auth.login(conn, config, "alice@example.com", PASSWORD)
+
+
+def test_a_reset_unlocks_every_client(conn: sqlite3.Connection, config: Config) -> None:
+    uid = make_user(conn, config)
+    for name in ("a", "b"):
+        with from_client(name):
+            fail_five(conn, config)
+    token = auth.mint_link(conn, config, "reset", "alice@example.com")
+    auth.redeem(conn, config, token, "a brand new password")
+    for name in ("a", "b"):
+        with from_client(name):
+            assert auth.login(conn, config, "alice@example.com", "a brand new password") == uid
+
+
+def test_two_databases_keep_separate_lockouts(
+    conn: sqlite3.Connection, config: Config, tmp_path: Path
+) -> None:
+    make_user(conn, config)
+    fail_five(conn, config)
+    other = replace(config, data_dir=tmp_path / "other")
+    other.data_dir.mkdir()
+    second = connect(other.db_path)
+    migrate(second)
+    make_user(second, other)
+    assert auth.login(second, other, "alice@example.com", PASSWORD)
+    second.close()
+
+
+def test_the_failure_table_stays_bounded(
+    conn: sqlite3.Connection, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth, "_FAILURES", {})  # the table is the process's, shared by tests
+    monkeypatch.setattr(auth, "MAX_TRACKED", 3)
+    make_user(conn, config)
+    with from_client("old"):
+        fail_five(conn, config)  # a lock that will have run out
+    clock.advance(15 * 60 + 1)
+    for name in ("a", "b", "c", "d"):
+        with from_client(name), pytest.raises(AuthError, match="invalid"):
+            auth.login(conn, config, "alice@example.com", "wrong password!")
+    tracked = [key[2] for key in auth._FAILURES if key[0] == str(config.db_path)]
+    assert len(tracked) <= 3
+    assert "old" not in tracked
+    assert "d" in tracked  # the newest failure is always kept
+
+
+class Blocking:
+    """A hasher whose verify waits until the test lets it go."""
+
+    def __init__(self) -> None:
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def verify(self, password_hash: str, password: str) -> bool:
+        self.entered.set()
+        assert self.release.wait(5)
+        return False
+
+    def hash(self, password: str) -> str:
+        return "h"
+
+
+def hold_the_hasher(
+    monkeypatch: pytest.MonkeyPatch, client: auth.Client
+) -> tuple[Blocking, threading.Thread]:
+    blocking = Blocking()
+    monkeypatch.setattr(auth, "HASHER", blocking)
+
+    def run() -> None:
+        auth.CLIENT.set(client)
+        auth.verify_password("h", "pw")
+
+    holder = threading.Thread(target=run)
+    holder.start()
+    assert blocking.entered.wait(5)
+    return blocking, holder
+
+
+def test_a_vouched_client_holds_one_place_in_the_hasher_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    blocking, holder = hold_the_hasher(monkeypatch, auth.Client("203.0.113.7", vouched=True))
+    try:
+        with from_client("203.0.113.7", vouched=True), pytest.raises(AuthError) as e:
+            auth.verify_password("h", "pw")
+        assert (e.value.code, e.value.retry_after) == ("busy", 1)
+        # Another client still queues, and gets its turn once the first is done.
+        threading.Timer(0.05, blocking.release.set).start()
+        with from_client("198.51.100.4", vouched=True):
+            assert auth.verify_password("h", "pw") is False
+    finally:
+        blocking.release.set()
+        holder.join()
+    with from_client("203.0.113.7", vouched=True):  # its place was given back
+        assert auth.verify_password("h", "pw") is False
+
+
+def test_clients_known_only_by_the_peer_share_the_queue(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Behind a proxy with no client header, every request looks like the proxy: refusing a
+    second one from it would let only one person sign in at a time."""
+    blocking, holder = hold_the_hasher(monkeypatch, auth.Client("172.18.0.5", vouched=False))
+    try:
+        threading.Timer(0.05, blocking.release.set).start()
+        with from_client("172.18.0.5"):
+            assert auth.verify_password("h", "pw") is False
+    finally:
+        blocking.release.set()
+        holder.join()
+
+
+PROXY = (ipaddress.ip_network("172.18.0.0/16"),)
+CF = {"cf-connecting-ip": "203.0.113.7"}
+
+
+@pytest.mark.parametrize(
+    ("peer", "headers", "header", "trusted", "expected"),
+    [
+        ("172.18.0.5", {}, None, PROXY, auth.Client("172.18.0.5", False)),
+        ("172.18.0.5", CF, None, PROXY, auth.Client("172.18.0.5", False)),
+        ("172.18.0.5", CF, "CF-Connecting-IP", PROXY, auth.Client("203.0.113.7", True)),
+        (
+            "172.18.0.5",
+            {"cf-connecting-ip": "2001:db8:1:2:3:4:5:6"},
+            "CF-Connecting-IP",
+            PROXY,
+            auth.Client("2001:db8:1:2::/64", True),
+        ),
+        (
+            "172.18.0.5",
+            {"cf-connecting-ip": "::ffff:203.0.113.7"},
+            "CF-Connecting-IP",
+            PROXY,
+            auth.Client("203.0.113.7", True),
+        ),
+        (
+            "172.18.0.5",
+            {"cf-connecting-ip": "nonsense"},
+            "CF-Connecting-IP",
+            PROXY,
+            auth.Client("172.18.0.5", False),
+        ),
+        ("172.18.0.5", {}, "CF-Connecting-IP", PROXY, auth.Client("172.18.0.5", False)),
+        # A peer outside the trusted proxies: anyone can send the header, so it counts as itself.
+        ("192.168.2.50", CF, "CF-Connecting-IP", PROXY, auth.Client("192.168.2.50", False)),
+        # An IPv4 peer written as IPv6 (a dual-stack socket) is still that IPv4 address.
+        ("::ffff:172.18.0.5", CF, "CF-Connecting-IP", PROXY, auth.Client("203.0.113.7", True)),
+        # No trusted proxies: the header is never honoured.
+        ("172.18.0.5", CF, "CF-Connecting-IP", (), auth.Client("172.18.0.5", False)),
+        ("testclient", CF, "CF-Connecting-IP", PROXY, auth.Client("testclient", False)),
+        (None, {}, None, PROXY, auth.Client("unknown", False)),
+    ],
+)
+def test_client_of(
+    peer: str | None,
+    headers: dict[str, str],
+    header: str | None,
+    trusted: tuple[ipaddress.IPv4Network, ...],
+    expected: auth.Client,
+) -> None:
+    assert auth.client_of(peer, headers, header, trusted) == expected
+
+
+def test_a_trusted_peer_without_the_header_is_logged_once(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth, "_WARNED_NO_HEADER", False)
+    with caplog.at_level(logging.WARNING, logger="tracker_api"):
+        for _ in range(3):
+            auth.client_of("172.18.0.5", {}, "CF-Connecting-IP", PROXY)
+    warnings = [r for r in caplog.records if "CF-Connecting-IP" in r.getMessage()]
+    assert len(warnings) == 1
+
+
+def test_the_client_header_comes_from_the_environment() -> None:
+    env = {"PUBLIC_ORIGIN": "https://tracker.example"}
+    assert Config.from_env(env).client_ip_header is None
+    assert Config.from_env({**env, "CLIENT_IP_HEADER": ""}).client_ip_header is None
+    assert (
+        Config.from_env({**env, "CLIENT_IP_HEADER": "CF-Connecting-IP"}).client_ip_header
+        == "CF-Connecting-IP"
+    )
+    with pytest.raises(ValueError, match="CLIENT_IP_HEADER"):
+        Config.from_env({**env, "CLIENT_IP_HEADER": "X Bad: header"})
+    assert Config.from_env(env).trusted_proxies == ()
+    assert Config.from_env(
+        {**env, "TRUSTED_PROXIES": " 172.18.0.0/16 , 10.0.0.1 "}
+    ).trusted_proxies == (
+        ipaddress.ip_network("172.18.0.0/16"),
+        ipaddress.ip_network("10.0.0.1/32"),
+    )
+    with pytest.raises(ValueError, match="TRUSTED_PROXIES"):
+        Config.from_env({**env, "TRUSTED_PROXIES": "not-a-network"})
+    assert Config.from_env(env).lockout_account_per_hour == 50
+    assert Config.from_env({**env, "LOCKOUT_ACCOUNT_PER_HOUR": "80"}).lockout_account_per_hour == 80
+    with pytest.raises(ValueError, match="LOCKOUT_ACCOUNT_PER_HOUR"):
+        Config.from_env({**env, "LOCKOUT_ACCOUNT_PER_HOUR": "0"})
+
+
+def test_http_lockout_follows_the_client_header(config: Config) -> None:
+    trusting = replace(
+        config,
+        client_ip_header="CF-Connecting-IP",
+        trusted_proxies=(ipaddress.ip_network("172.18.0.0/16"),),
+    )
+    app = create_app(trusting, run_backups=False)
+    with TestClient(
+        app, base_url=ORIGIN, headers={"Origin": ORIGIN}, client=("172.18.0.5", 50000)
+    ) as http:
+        sign_up = {"email": "alice@example.com", "password": PASSWORD}
+        assert http.post("/api/auth/signup", json=sign_up).status_code == 200
+        http.cookies.clear()
+        wrong = {"username": "alice@example.com", "password": "wrong password!"}
+        right = {"username": "alice@example.com", "password": PASSWORD}
+        a = {"CF-Connecting-IP": "203.0.113.7"}
+        for _ in range(5):
+            assert http.post("/api/auth/login", json=wrong, headers=a).status_code == 401
+        assert http.post("/api/auth/login", json=right, headers=a).status_code == 423
+        b = {"CF-Connecting-IP": "198.51.100.4"}
+        assert http.post("/api/auth/login", json=right, headers=b).status_code == 200
+
+
+def test_http_ignores_the_header_from_an_untrusted_peer(config: Config) -> None:
+    trusting = replace(
+        config,
+        client_ip_header="CF-Connecting-IP",
+        trusted_proxies=(ipaddress.ip_network("172.18.0.0/16"),),
+    )
+    app = create_app(trusting, run_backups=False)
+    with TestClient(
+        app, base_url=ORIGIN, headers={"Origin": ORIGIN}, client=("192.168.2.50", 50000)
+    ) as http:
+        sign_up = {"email": "alice@example.com", "password": PASSWORD}
+        assert http.post("/api/auth/signup", json=sign_up).status_code == 200
+        http.cookies.clear()
+        wrong = {"username": "alice@example.com", "password": "wrong password!"}
+        for n in range(5):
+            # A new claimed address every time still counts as the one peer.
+            spoof = {"CF-Connecting-IP": f"203.0.113.{n}"}
+            assert http.post("/api/auth/login", json=wrong, headers=spoof).status_code == 401
+        right = {"username": "alice@example.com", "password": PASSWORD}
+        spoof = {"CF-Connecting-IP": "198.51.100.4"}
+        assert http.post("/api/auth/login", json=right, headers=spoof).status_code == 423
+
+
+# --- a full table, and the account-wide budget ------------------------------------------------
+
+
+def test_a_full_table_never_forgets_a_live_lock(
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth, "_FAILURES", {})  # the table is the process's, shared by tests
+    monkeypatch.setattr(auth, "MAX_TRACKED", 3)
+    make_user(conn, config)
+    with from_client("locked"):
+        fail_five(conn, config)
+    for name in ("b", "c", "d", "e"):  # each new failing client needs a place
+        with from_client(name), pytest.raises(AuthError, match="invalid"):
+            auth.login(conn, config, "alice@example.com", "wrong password!")
+    with from_client("locked"), pytest.raises(AuthError, match="locked"):
+        auth.login(conn, config, "alice@example.com", PASSWORD)
+
+
+def test_a_table_full_of_live_locks_turns_new_clients_away_before_hashing(
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth, "_FAILURES", {})  # the table is the process's, shared by tests
+    monkeypatch.setattr(auth, "MAX_TRACKED", 2)
+    uid = make_user(conn, config)
+    for name in ("a", "b"):
+        with from_client(name):
+            fail_five(conn, config)
+    hashed: list[str] = []
+    real = auth.verify_password
+
+    def counting(password_hash: str, password: str) -> bool:
+        hashed.append(password)
+        return real(password_hash, password)
+
+    monkeypatch.setattr(auth, "verify_password", counting)
+    with from_client("c"), pytest.raises(AuthError) as e:
+        auth.login(conn, config, "alice@example.com", "wrong password!")
+    assert e.value.code == "busy"
+    assert hashed == []
+    # A client already in the table still gets its answer, and one that has signed in before
+    # is never refused room for its own count.
+    with from_client("a"), pytest.raises(AuthError, match="locked"):
+        auth.login(conn, config, "alice@example.com", PASSWORD)
+    assert uid
+
+
+def test_a_known_client_still_counts_against_the_budget_when_the_table_is_full(
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budget = replace(config, lockout_account_per_hour=6)
+    make_user(conn, budget)
+    with from_client("owner"):
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD)
+    monkeypatch.setattr(auth, "_FAILURES", {})  # the table is the process's, shared by tests
+    monkeypatch.setattr(auth, "MAX_TRACKED", 1)
+    with from_client("a"):
+        fail_five(conn, budget)  # the table's one place is a live lock
+    # The owner's failure finds no place of its own, but still spends the sixth of the budget.
+    with from_client("owner"), pytest.raises(AuthError, match="invalid"):
+        auth.login(conn, budget, "alice@example.com", "wrong password!")
+    assert "owner" not in {key[2] for key in auth._FAILURES}
+    with from_client("b"), pytest.raises(AuthError, match="locked"):
+        auth.login(conn, budget, "alice@example.com", PASSWORD)  # the budget is spent
+
+
+def test_known_clients_stay_bounded(
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth, "_KNOWN", {})
+    monkeypatch.setattr(auth, "_FAILURES", {})
+    monkeypatch.setattr(auth, "MAX_TRACKED", 2)
+    make_user(conn, config)
+    for name in ("a", "b", "c", "a"):
+        with from_client(name):
+            assert auth.login(conn, config, "alice@example.com", PASSWORD)
+    assert [key[2] for key in auth._KNOWN] == ["c", "a"]  # most recent last, oldest dropped
+
+
+@pytest.fixture
+def budget(config: Config) -> Config:
+    return replace(config, lockout_account_per_hour=6)
+
+
+def spend_budget(conn: sqlite3.Connection, config: Config) -> None:
+    """Six failures from two clients, neither locked: the account's hour is spent."""
+    for name, times in (("x1", 4), ("x2", 2)):
+        with from_client(name):
+            for _ in range(times):
+                with pytest.raises(AuthError, match="invalid"):
+                    auth.login(conn, config, "alice@example.com", "wrong password!")
+
+
+def test_past_the_account_budget_a_new_client_is_refused(
+    conn: sqlite3.Connection, budget: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make_user(conn, budget)
+    clock.advance(600)
+    spend_budget(conn, budget)
+    hashed: list[str] = []
+    real = auth.verify_password
+
+    def counting(password_hash: str, password: str) -> bool:
+        hashed.append(password)
+        return real(password_hash, password)
+
+    monkeypatch.setattr(auth, "verify_password", counting)
+    with from_client("x3"), pytest.raises(AuthError) as e:
+        auth.login(conn, budget, "alice@example.com", PASSWORD)  # even the right password
+    assert (e.value.code, e.value.retry_after) == ("locked", 3600)
+    assert hashed == []  # refused before the hash
+    clock.advance(3600)
+    with from_client("x3"):
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD)
+
+
+def test_past_the_budget_a_client_that_signed_in_before_still_can(
+    conn: sqlite3.Connection, budget: Config
+) -> None:
+    uid = make_user(conn, budget)
+    with from_client("owner"):
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+    spend_budget(conn, budget)
+    with from_client("owner"):
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+        # It keeps its own per-client limit.
+        fail_five(conn, budget)
+        with pytest.raises(AuthError, match="locked"):
+            auth.login(conn, budget, "alice@example.com", PASSWORD)
+
+
+def test_past_the_budget_a_browser_signed_in_to_the_account_still_can(
+    conn: sqlite3.Connection, budget: Config
+) -> None:
+    """A restart forgets which clients signed in, but not the sessions: a browser that holds one
+    for this account (the OAuth consent screen, signed in) is still let through."""
+    uid = make_user(conn, budget)
+    session = auth.create_session(conn, budget, uid)
+    other = make_user(conn, budget, "bob@example.com")
+    others = auth.create_session(conn, budget, other)
+    spend_budget(conn, budget)
+    with from_client("new"), with_session(others), pytest.raises(AuthError, match="locked"):
+        auth.login(conn, budget, "alice@example.com", PASSWORD)
+    with from_client("new"), with_session(session):
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+
+
+def test_a_reset_restores_the_budget(conn: sqlite3.Connection, budget: Config) -> None:
+    uid = make_user(conn, budget)
+    spend_budget(conn, budget)
+    auth.redeem(conn, budget, auth.mint_link(conn, budget, "reset", "alice@example.com"), PASSWORD)
+    with from_client("x3"):
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+
+
+def test_a_reset_forgets_which_clients_signed_in(conn: sqlite3.Connection, budget: Config) -> None:
+    """A client that signed in with a stolen password must not keep its way past the budget."""
+    make_user(conn, budget)
+    with from_client("thief"):
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD)
+    auth.redeem(
+        conn,
+        budget,
+        auth.mint_link(conn, budget, "reset", "alice@example.com"),
+        "a brand new password",
+    )
+    spend_budget(conn, budget)
+    with from_client("thief"), pytest.raises(AuthError, match="locked"):
+        auth.login(conn, budget, "alice@example.com", "a brand new password")
+
+
+def test_the_budget_is_per_account(conn: sqlite3.Connection, budget: Config) -> None:
+    make_user(conn, budget)
+    bob = make_user(conn, budget, "bob@example.com")
+    spend_budget(conn, budget)
+    with from_client("x3"):
+        assert auth.login(conn, budget, "bob@example.com", PASSWORD) == bob
+
+
+@contextmanager
+def with_session(token: str) -> Iterator[None]:
+    reset = auth.SESSION.set(token)
+    try:
+        yield
+    finally:
+        auth.SESSION.reset(reset)
 
 
 # --- sign-up ------------------------------------------------------------------------------------

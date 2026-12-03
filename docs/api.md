@@ -116,7 +116,7 @@ Every reader keeps these rules:
 
 | Table               | Key                                 | Columns                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`             | `id`                                | `username` (unique, case-insensitive; the lower-cased email for a signed-up account), `password_hash`, `disabled`, lockout counters, `created_at`, `email_confirmed_at`, `admin` (0 or 1: may publish to the shared library, §3.5)                                                                                                                             |
+| `users`             | `id`                                | `username` (unique, case-insensitive; the lower-cased email for a signed-up account), `password_hash`, `disabled`, the old lockout columns (unused, §4), `created_at`, `email_confirmed_at`, `admin` (0 or 1: may publish to the shared library, §3.5)                                                                                                                             |
 | `sessions`          | `token_hash`                        | `user_id`, `created_at`, `last_seen`, `expires_at`                                                                                                                                                                                                                                                                                                             |
 | `invites`           | `token_hash`                        | `kind` (`invite` or `reset`), `username`, `user_id` (resets), `expires_at`, `used_at`, `mailed` (a reset sent by email)                                                                                                                                                                                                                                        |
 | `confirmations`     | `token_hash`                        | `user_id`, `created_at`, `expires_at`, `used_at`: confirm-your-email links                                                                                                                                                                                                                                                                                     |
@@ -1551,13 +1551,32 @@ out, an admin's export included, and import never writes it.
   parallelism 4). One hash runs at a time (a process-wide semaphore), so concurrent logins queue
   instead of multiplying memory. At most eight requests hold a place (one hashing, seven waiting,
   logins, sign-ups and invite redemptions alike), each waiting at most five seconds. The rest get 503
-  `busy` with `Retry-After: 1`, so a flood of logins cannot occupy every worker thread.
-- **Lockout.** Five wrong passwords within 15 minutes lock the account for 15 minutes. While
-  locked, every login gets 423 `locked`, even with the right password. A success resets the count.
-  The lock is read again after the hash, under the write lock, so a burst of parallel guesses
-  cannot get past it or clear it. An unknown email costs the same hash as a known one and gets
-  the same 401 `invalid`. So does a disabled user with the right password, and that attempt counts
-  towards the lockout. Traefik's rate limit sits in front of all of it.
+  `busy` with `Retry-After: 1`, so a flood of logins cannot occupy every worker thread. With
+  `CLIENT_IP_HEADER` set (§6), one client holds at most one of the eight places: a second request
+  from it while the first is queued or hashing gets 503 `busy` at once. Without the header, every
+  request through the proxy looks like the proxy, so this rule stays off.
+- **Lockout** is per account and client. Five wrong passwords for one account from one client
+  within 15 minutes lock that client out of that account for 15 minutes; every other client can
+  still sign in to it. While locked, that client's logins get 423 `locked`, even with the right
+  password. A success resets that client's count. A client is the address in `CLIENT_IP_HEADER`
+  (§6) when the request comes from one of `TRUSTED_PROXIES`, an IPv6 address counted by its /64;
+  otherwise the peer address. The counts live in the API process (one uvicorn process), so a
+  restart, which every redeploy is, clears every count and lock. At most 10,000 are kept: expired
+  ones go first, then the oldest that hold no lock. A live lock is never dropped; when every entry
+  is one, a client with no entry gets 503 `busy` before its password is hashed. The lock is read
+  again after the hash, so a burst of parallel guesses cannot get past it or clear it.
+- **Account budget.** Past `LOCKOUT_ACCOUNT_PER_HOUR` failures (default 50) on one account in an
+  hour, from all clients together, the account admits only clients that have signed in to it
+  since the process started, or that send a live session cookie for it (a signed-in browser
+  approving a connection). Any other client gets 423 `locked` until the hour is over, even with
+  the right password, and before any hash. A client let through keeps its own five-failure limit,
+  and its failures still count towards the budget. A reset renews the budget and forgets which
+  clients signed in (one may have used the old password); a restart clears both. `tracker-admin`
+  runs in its own process, so `revoke-sessions` and `disable` cannot clear them: reset the password. An unknown email costs the
+  same hash as a known one and gets the same 401 `invalid`. So does a disabled user with the right
+  password, and that attempt counts towards the lockout. A reset clears the account's locks for
+  every client. Traefik's rate limit sits in front of all of it. The `users` columns
+  `failed_logins`, `failed_since` and `locked_until` are no longer read or written.
 - **Sessions** are 32 random bytes in an `HttpOnly; Secure; SameSite=Lax; Path=/` cookie named
   `__Host-session`. They last 90 days from the last use: a request more than a day after the last
   refresh moves the expiry forward and re-sends the cookie. Logout ends one session.
@@ -1704,6 +1723,9 @@ shared library with any programme in it is left as it is.
 | `ASK_PER_DAY`       | `30`                  | questions per account in any rolling 24 hours; 1 or more                  |
 | `ASK_PER_DAY_TOTAL` | `300`                 | questions across all accounts in any rolling 24 hours; 1 or more          |
 | `OAUTH_CLIENT_HOSTS` | `claude.ai,claude.com,chatgpt.com` | the hosts whose client metadata documents may name an OAuth client (§3.3): host names separated by commas, matched exactly. A bad value stops the API at startup |
+| `CLIENT_IP_HEADER`  | (unset)               | the header the proxy in front puts the client's address in, such as `CF-Connecting-IP`. Lockout and the hasher queue count clients by it (§4), only on requests from `TRUSTED_PROXIES`. A value that is not a header name stops the API at startup |
+| `TRUSTED_PROXIES`   | (unset)               | addresses or CIDR networks, separated by commas, whose `CLIENT_IP_HEADER` is believed: the socket peer must be in one. Empty, the header is never believed. The first request from a trusted proxy without a usable header logs one warning. A bad value stops the API at startup |
+| `LOCKOUT_ACCOUNT_PER_HOUR` | `50`           | failed sign-ins one account takes in an hour from all clients before it admits only clients known to it (§4); 1 or more |
 
 **Logging.** The API's own lines go to stderr at info and above (`docker logs fitness-api`), once
 each, as `INFO:  tracker_api.<module> …`. They don't also go on to the root logger, which the MCP
@@ -1752,11 +1774,14 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
   and each stranger's data is bounded by the quota. `tracker-admin users` shows who signed up and
   `disable` blocks one, but a disabled account still counts towards `MAX_USERS`, so only raising
   it reopens sign-up.
-- **Lockout reveals and can block an account.** Five wrong passwords lock a real account, but an
-  unknown email never locks, so guessing shows which emails have accounts. Emails are easier to
-  guess than the invite usernames accounts once had. The same five guesses every 15
-  minutes keep someone out. The lock is per account because the LAN port means no client IP can
-  be trusted. `tracker-admin reset` clears it.
+- **Lockout reveals which emails have accounts.** Five wrong passwords lock a real account for
+  that client, but an unknown email never locks, so guessing shows which emails have accounts.
+  Emails are easier to guess than the invite usernames accounts once had. Because the lock is
+  per client (§4), it keeps out only the client that guessed. Guesses spread over many addresses
+  stop at the account budget, 50 an hour. Past it, a stranger can keep a new device of the
+  account's owner out for the rest of the hour, until that device signs in with a session it
+  already has or the owner signs in from a device that signed in since the last restart.
+  `tracker-admin reset` clears every lock and renews the budget.
 - **Sessions have no absolute lifetime.** A session used at least every 90 days lasts
   indefinitely. Logout, `revoke-sessions`, a reset and `disable` all end it.
 - **Personal API tokens have no lifetime at all.** A token works until something revokes it:

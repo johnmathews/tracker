@@ -695,6 +695,12 @@ def test_write_defaults_to_read(browser: TestClient, claude: TestClient, uid: in
     assert redeem(claude, code, verifier).json()["scope"] == "read"
 
 
+def failures(config: Config, uid: int) -> int:
+    """Failed sign-ins counted for this account, over every client (auth's per-client table)."""
+    db = str(config.db_path)
+    return sum(f.count for k, f in auth._FAILURES.items() if k[0] == db and k[1] == uid)
+
+
 def test_a_wrong_password_keeps_the_lockout_count(
     browser: TestClient, conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
@@ -702,8 +708,7 @@ def test_a_wrong_password_keeps_the_lockout_count(
     for n in range(1, config.lockout_attempts):
         r = approve(browser, rid, password="wrong password!")
         assert (r.status_code, r.json()) == (401, {"error": "invalid"})
-        row = conn.execute("SELECT failed_logins FROM users WHERE id = ?", (uid,)).fetchone()
-        assert row[0] == n
+        assert failures(config, uid) == n
     # The last guess locks the account for approve and for sign-in alike.
     assert approve(browser, rid, password="wrong password!").status_code == 401
     r = approve(browser, rid)
@@ -724,13 +729,14 @@ def test_approve_shares_the_lockout_with_sign_in(
     assert approve(browser, rid).status_code == 423
 
 
-def test_a_dead_request_costs_no_guess(
-    browser: TestClient, conn: sqlite3.Connection, uid: int
-) -> None:
+def test_a_dead_request_costs_no_guess(browser: TestClient, config: Config, uid: int) -> None:
     r = approve(browser, "nope", password="wrong password!")
     assert (r.status_code, r.json()) == (404, {"error": "no-request"})
-    row = conn.execute("SELECT failed_logins FROM users WHERE id = ?", (uid,)).fetchone()
-    assert row[0] == 0
+    assert failures(config, uid) == 0
+    # The same guess on a live request does count, so the 0 above is not vacuous.
+    rid = request_id(authorize(browser, pkce()[1]))
+    assert approve(browser, rid, password="wrong password!").status_code == 401
+    assert failures(config, uid) == 1
 
 
 def test_an_unknown_email_is_invalid(browser: TestClient, uid: int) -> None:

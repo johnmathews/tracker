@@ -198,6 +198,13 @@ def create_app(
             refusal = rest_refusal(request)
         if refusal is not None:
             return refusal
+        # Set before call_next, so the endpoint (run on a worker thread with a copy of this
+        # context) sees it: lockout and the hasher queue count by it (auth.CLIENT).
+        peer = request.client.host if request.client else None
+        auth.CLIENT.set(
+            auth.client_of(peer, request.headers, config.client_ip_header, config.trusted_proxies)
+        )
+        auth.SESSION.set(request.cookies.get(config.cookie_name))
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response

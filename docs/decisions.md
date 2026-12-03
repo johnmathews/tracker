@@ -468,12 +468,21 @@ should also show one tracker per screen. Currently it doesn't." Mockup
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | K99 | Edit plan shows one tracker per screen, under its sticky bar. Each tracker is at least the window's height less the bar's, starts at the top with Edit plan's own rows (max(76px, 100u), K54), and leaves any space over empty at its foot. The page moves between them as the week's screens do: the sprint with a mouse or trackpad (K38, K45, K94–K96), the browser's snap on a touch screen (K98), wrapping round (K92), and the arrows (K42), the way on centred on Add's line. The bar stays sticky and in view (K80). Supersedes K27's free scrolling for Edit plan; Settings is unchanged. Option B of two | John chose B, "Rows should keep todays fixed edit plan size and start at the top of each screen. any space left over stays expty at the foot", over A, the week's rows grown to fill the screen |
 
+### 4.38 Lockout per client (2026-12-03)
+
+The production host is a public demo, so sign-in has to stay open to its owner whatever a
+stranger does to an account.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K211 | Lockout counts failures per account and client: five wrong passwords from one client lock that client out of that account for 15 minutes, and every other client still signs in. A client is the address in `CLIENT_IP_HEADER` (Cloudflare's `CF-Connecting-IP` in production) on requests from `TRUSTED_PROXIES`, an IPv6 address by its /64, else the peer. The counts live in the API process and a restart clears them; the `users` lockout columns go unused. A live lock is never dropped to make room. Past 50 failures an hour on one account (`LOCKOUT_ACCOUNT_PER_HOUR`), only clients that signed in to it since start, or carry its session, may try. With the header, one client holds at most one place in the hasher queue (api.md §4). Supersedes the per-account lock | A per-account lock lets anyone who knows an address keep its owner out. Per client alone, many addresses would each get their own guesses: the budget caps the account, and the clients it still admits are the owner's. A header from any peer could be forged, so only the listed proxies are believed. In memory needs no migration and the API is one process; a restart only lifts locks early. Without the header every request looks like the web container, so the queue rule would let one person sign in at a time: it waits for the header |
+
 ## 5. Accepted risks
 
 Each is described where it applies:
 
-- the lockout and sign-up reveal which emails have accounts; the lockout can block
-  one; sessions have no absolute lifetime; anyone can claim an email that is not theirs until it is
+- the lockout and sign-up reveal which emails have accounts; the lockout can block one
+  client from an account, and a spent account budget a new device (K211); sessions have no absolute lifetime; anyone can claim an email that is not theirs until it is
   confirmed; whoever holds an account's inbox can reset its password; Resend sees the addresses and
   links; strangers can fill the account cap or the hourly limit, or the 1,000 pending connection
   requests, and a pending request's id shows in access logs ([api.md](api.md) §8);

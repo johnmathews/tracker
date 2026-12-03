@@ -66,6 +66,18 @@ Sign-up is open by default: anyone who can reach the app can create an account u
 (default 50) exist. Set `MAX_USERS: '0'` on the API to keep it to invites ([api.md](api.md) §4 and
 §6).
 
+Behind Cloudflare, set `CLIENT_IP_HEADER: CF-Connecting-IP` and `TRUSTED_PROXIES` (the web
+container's Docker network, which is the API's only peer) on the API, so lockout and the hasher
+queue tell visitors apart ([api.md](api.md) §4 and §6). Without them, every request reaches the API
+from the web container's address and counts as one client. Set them only when Cloudflare is the
+only way in: the host's own port for the web container should admit only the reverse proxy, and
+every route the reverse proxy has to the app should come from Cloudflare.
+
+**The production host is a public demo.** `https://tracker.itsa-pizza.com` is open to anyone:
+a visitor can sign up and use the tracker with their own account, which sees only its own data.
+Ask is on only for accounts `tracker-admin ask` lets in ([api.md](api.md) §3.2), so a new account
+does not get it.
+
 ## 2. nginx
 
 `nginx.conf` serves `dist/` and proxies the API:

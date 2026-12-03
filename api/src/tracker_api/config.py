@@ -1,5 +1,6 @@
 """Runtime configuration, read from the environment (docs/api.md §6)."""
 
+import ipaddress
 import os
 import re
 import time
@@ -62,6 +63,36 @@ def _count(env: Mapping[str, str], name: str, default: int, least: int = 0) -> i
     return int(raw)
 
 
+_HEADER_RE = re.compile(r"[A-Za-z0-9-]+")
+
+
+def _networks(
+    env: Mapping[str, str], name: str
+) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """Addresses or CIDR networks separated by commas; empty when unset."""
+    found = []
+    for part in env.get(name, "").split(","):
+        if not part.strip():
+            continue
+        try:
+            found.append(ipaddress.ip_network(part.strip(), strict=False))
+        except ValueError:
+            raise ValueError(
+                f"{name} must list addresses or networks, not {part.strip()!r}"
+            ) from None
+    return tuple(found)
+
+
+def _header(env: Mapping[str, str], name: str) -> str | None:
+    """A header name from the environment, or None when unset or empty."""
+    raw = env.get(name, "").strip()
+    if not raw:
+        return None
+    if not _HEADER_RE.fullmatch(raw):
+        raise ValueError(f"{name} must be a header name such as CF-Connecting-IP, not {raw!r}")
+    return raw
+
+
 @dataclass(frozen=True)
 class Config:
     data_dir: Path
@@ -74,6 +105,9 @@ class Config:
     reset_hours: int = 24
     lockout_attempts: int = 5
     lockout_minutes: int = 15
+    #: Failed sign-ins one account takes in an hour, from all clients, before it admits only
+    #: clients that signed in to it since start or carry its session (docs/api.md §4).
+    lockout_account_per_hour: int = 50
     #: Sign-up closes once this many accounts exist (invited ones count too); 0 turns it off.
     max_users: int = 50
     signups_per_hour: int = 10
@@ -98,6 +132,13 @@ class Config:
     timezone: ZoneInfo = field(default_factory=lambda: ZoneInfo(DEFAULT_TIMEZONE))
     #: Where an OAuth client's metadata document may live; exact host names.
     oauth_client_hosts: tuple[str, ...] = DEFAULT_OAUTH_CLIENT_HOSTS
+    #: The header the proxy in front puts the client's address in (Cloudflare's
+    #: CF-Connecting-IP). Lockout and the hasher queue count clients by it; unset, by the peer
+    #: address. Set it only when nothing but that proxy can reach the API (docs/api.md §4).
+    client_ip_header: str | None = None
+    #: The proxies whose `client_ip_header` counts: the socket peer must be in one of these
+    #: networks. Empty, the header is never honoured.
+    trusted_proxies: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = ()
     #: Unix seconds; injectable so tests can move time.
     clock: Callable[[], int] = field(default=_now)
 
@@ -160,4 +201,8 @@ class Config:
             ask_per_day_total=_count(env, "ASK_PER_DAY_TOTAL", 300, least=1),
             timezone=_zone(env),
             oauth_client_hosts=_hosts(env),
+            client_ip_header=_header(env, "CLIENT_IP_HEADER"),
+            trusted_proxies=_networks(env, "TRUSTED_PROXIES"),
+            # At least one: 0 would refuse every client that has not signed in already.
+            lockout_account_per_hour=_count(env, "LOCKOUT_ACCOUNT_PER_HOUR", 50, least=1),
         )

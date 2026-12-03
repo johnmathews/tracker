@@ -2,12 +2,15 @@
 (docs/api.md §4)."""
 
 import hashlib
+import ipaddress
+import logging
 import re
 import secrets
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Literal
 
@@ -27,6 +30,85 @@ _HASHING = threading.Semaphore(1)
 MAX_WAITING = 8
 HASH_WAIT = 5.0
 _WAITING = threading.BoundedSemaphore(MAX_WAITING)
+
+
+@dataclass(frozen=True)
+class Client:
+    """Who a request comes from, as lockout and the hasher queue count it (docs/api.md §4)."""
+
+    #: An IPv4 address, an IPv6 /64, or the peer as the server saw it when it is not an address.
+    key: str
+    #: True when the key came from the proxy's client header (`CLIENT_IP_HEADER`). Without it,
+    #: every request through the proxy looks like the proxy, so the queue does not limit it.
+    vouched: bool
+
+
+#: The client of the request being served. app.py's middleware sets it; endpoints and the OAuth
+#: approval read it through `login` and the hasher. None outside a request, as in `tracker-admin`.
+CLIENT: ContextVar[Client | None] = ContextVar("tracker_client", default=None)
+#: The request's session cookie, if any, set by the same middleware. `login` reads it only when an
+#: account's failure budget is spent, to let a browser signed in to that account through.
+SESSION: ContextVar[str | None] = ContextVar("tracker_session", default=None)
+
+log = logging.getLogger("tracker_api")
+_WARNED_NO_HEADER = False
+
+
+def _client_key(address: str) -> str | None:
+    """The address as one client: IPv4 as is, IPv6 by its /64 (one subscriber usually holds a
+    whole /64). None when it is not an address."""
+    try:
+        ip = ipaddress.ip_address(address.strip())
+    except ValueError:
+        return None
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
+def _trusted(peer: str | None, trusted: tuple[Network, ...]) -> bool:
+    if peer is None or not trusted:
+        return False
+    try:
+        ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return any(ip in network for network in trusted)
+
+
+def client_of(
+    peer: str | None, headers: Mapping[str, str], header: str | None, trusted: tuple[Network, ...]
+) -> Client:
+    """The client of a request from `peer`. `header` names the client-address header that the
+    proxy in front sets (Cloudflare's CF-Connecting-IP). It is honoured only when `peer` is one
+    of the `trusted` proxies, since any other caller could send it too. A missing or bad header
+    falls back to the peer."""
+    global _WARNED_NO_HEADER
+    if header is not None and _trusted(peer, trusted):
+        key = _client_key(headers.get(header.lower(), ""))
+        if key is not None:
+            return Client(key, vouched=True)
+        if not _WARNED_NO_HEADER:
+            _WARNED_NO_HEADER = True
+            log.warning(
+                "a trusted proxy sent no usable %s header; counting it as one client", header
+            )
+    if peer is None:
+        return Client("unknown", vouched=False)
+    return Client(_client_key(peer) or peer, vouched=False)
+
+
+# Clients that hold a place in the hasher queue now. A vouched client holds at most one, so one
+# address cannot fill the queue and turn everyone else's sign-in away.
+_QUEUED: set[str] = set()
+_QUEUED_LOCK = threading.Lock()
 
 DAY = 86_400
 MIN_PASSWORD, MAX_PASSWORD = 10, 256
@@ -91,19 +173,38 @@ class TokenInfo:
 
 
 @contextmanager
-def _hashing() -> Iterator[None]:
-    """Hold the hasher, or raise AuthError `busy` when the queue is full or the wait too long."""
-    if not _WAITING.acquire(blocking=False):
-        raise AuthError("busy", retry_after=1)
+def _one_place(client: Client | None) -> Iterator[None]:
+    """Hold the vouched client's one place in the queue, or raise AuthError `busy`."""
+    if client is None or not client.vouched:
+        yield
+        return
+    with _QUEUED_LOCK:
+        if client.key in _QUEUED:
+            raise AuthError("busy", retry_after=1)
+        _QUEUED.add(client.key)
     try:
-        if not _HASHING.acquire(timeout=HASH_WAIT):
+        yield
+    finally:
+        with _QUEUED_LOCK:
+            _QUEUED.discard(client.key)
+
+
+@contextmanager
+def _hashing() -> Iterator[None]:
+    """Hold the hasher, or raise AuthError `busy` when the client already has a place in the
+    queue, the queue is full or the wait too long."""
+    with _one_place(CLIENT.get()):
+        if not _WAITING.acquire(blocking=False):
             raise AuthError("busy", retry_after=1)
         try:
-            yield
+            if not _HASHING.acquire(timeout=HASH_WAIT):
+                raise AuthError("busy", retry_after=1)
+            try:
+                yield
+            finally:
+                _HASHING.release()
         finally:
-            _HASHING.release()
-    finally:
-        _WAITING.release()
+            _WAITING.release()
 
 
 def hash_password(password: str) -> str:
@@ -134,51 +235,166 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+@dataclass
+class _Failures:
+    count: int
+    since: int
+    locked_until: int | None = None
+
+
+# Failed sign-ins per database, account and client, in this process: the API runs as one uvicorn
+# process, and a restart forgets them, which only lifts locks early. Keyed by client so a stranger
+# who fails five times locks only themselves out of that account, never its owner (docs/api.md §4).
+Key = tuple[str, int, str]
+_FAILURES: dict[Key, _Failures] = {}
+# Failures per database and account in the current hour, across all clients: the budget.
+_BUDGET: dict[tuple[str, int], _Failures] = {}
+# Clients that have signed in to an account since the process started, oldest first. Past the
+# budget they may still try, so they hold the account's current password: a reset through the API
+# forgets them (`_forget_failures`). `tracker-admin` runs in its own process and cannot reach this,
+# so revoke-sessions and disable leave it; a disabled account cannot sign in anyway.
+_KNOWN: dict[Key, None] = {}
+_FAILURES_LOCK = threading.Lock()
+#: Entries kept at most, in the failure table and in the known clients. The failure table drops
+#: entries whose window and lock have run out, then the oldest that hold no lock; a live lock is
+#: never dropped, so a new client is turned away (`busy`) when every entry is one.
+MAX_TRACKED = 10_000
+BUDGET_WINDOW = 3600
+
+
+def _lock_left(key: Key, now: int) -> int | None:
+    found = _FAILURES.get(key)
+    if found is None or found.locked_until is None or found.locked_until <= now:
+        return None
+    return found.locked_until - now
+
+
+def _live_lock(f: _Failures, now: int) -> bool:
+    return f.locked_until is not None and f.locked_until > now
+
+
+def _has_room(key: Key, now: int, window: int) -> bool:
+    """Whether `key` has, or can be given, an entry, without dropping a live lock."""
+    if key in _FAILURES or len(_FAILURES) < MAX_TRACKED:
+        return True
+    for k, f in list(_FAILURES.items()):
+        if now - f.since >= window and not _live_lock(f, now):
+            del _FAILURES[k]
+    if len(_FAILURES) < MAX_TRACKED:
+        return True
+    unlocked = sorted(
+        (k for k, f in _FAILURES.items() if not _live_lock(f, now)),
+        key=lambda k: _FAILURES[k].since,
+    )
+    for k in unlocked[: len(_FAILURES) - MAX_TRACKED + 1]:
+        del _FAILURES[k]
+    return len(_FAILURES) < MAX_TRACKED
+
+
+def _record_failure(key: Key, config: Config, now: int) -> None:
+    account = (key[0], key[1])
+    spent = _BUDGET.get(account)
+    if spent is None or now - spent.since >= BUDGET_WINDOW:
+        spent = _BUDGET[account] = _Failures(count=0, since=now)
+    spent.count += 1
+    window = config.lockout_minutes * 60
+    found = _FAILURES.get(key)
+    if found is None or now - found.since >= window:
+        if not _has_room(key, now, window):
+            # Every entry is a live lock: only the budget counts this one. Only a known client gets
+            # this far without room (login turns others away first), and it holds the password.
+            return
+        found = _FAILURES[key] = _Failures(count=0, since=now)
+    found.count += 1
+    if found.count >= config.lockout_attempts:
+        found.count, found.since, found.locked_until = 0, now, now + window
+
+
+def _budget_left(key: Key, config: Config, now: int) -> int | None:
+    """Seconds until the account's budget renews, when this hour's is spent; else None."""
+    spent = _BUDGET.get((key[0], key[1]))
+    if spent is None or now - spent.since >= BUDGET_WINDOW:
+        return None
+    if spent.count < config.lockout_account_per_hour:
+        return None
+    return spent.since + BUDGET_WINDOW - now
+
+
+def _signed_in_here(conn: sqlite3.Connection, config: Config, user_id: int) -> bool:
+    """Whether the request carries a live session cookie for this account. Read only: the
+    session's expiry is not moved."""
+    token = SESSION.get()
+    if not token:
+        return False
+    row = conn.execute(
+        "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = ? AND expires_at > ?",
+        (token_hash(token), user_id, config.clock()),
+    ).fetchone()
+    return row is not None
+
+
+def _remember(key: Key) -> None:
+    _KNOWN.pop(key, None)
+    _KNOWN[key] = None
+    while len(_KNOWN) > MAX_TRACKED:
+        del _KNOWN[next(iter(_KNOWN))]
+
+
+def _forget_failures(config: Config, user_id: int) -> None:
+    """A reset unlocks the account for every client, renews its budget and forgets which
+    clients signed in, since one may have used the password the reset replaces."""
+    db = str(config.db_path)
+    with _FAILURES_LOCK:
+        for key in [k for k in _FAILURES if k[0] == db and k[1] == user_id]:
+            del _FAILURES[key]
+        for key in [k for k in _KNOWN if k[0] == db and k[1] == user_id]:
+            del _KNOWN[key]
+        _BUDGET.pop((db, user_id), None)
+
+
 def login(conn: sqlite3.Connection, config: Config, username: str, password: str) -> int:
-    """The user's id, or AuthError `invalid` or `locked`."""
+    """The user's id, or AuthError `invalid`, `locked` or `busy` (docs/api.md §4).
+
+    - Five failures from one client (`CLIENT`) in `lockout_minutes` lock that client out of the
+      account.
+    - Past `lockout_account_per_hour` failures on the account from all clients, only clients that
+      signed in to it since the process started, or that carry a session for it, may try.
+    """
     now = config.clock()
     row = conn.execute(
-        "SELECT id, password_hash, locked_until FROM users WHERE username = ?",
-        (username,),
+        "SELECT id, password_hash FROM users WHERE username = ?", (username,)
     ).fetchone()
     if row is None:
         verify_password(_dummy(), password)
         raise AuthError("invalid")
-    if row["locked_until"] is not None and row["locked_until"] > now:
-        raise AuthError("locked", retry_after=row["locked_until"] - now)
-    # Verify outside any transaction: a hash takes long enough that holding the lock would block.
-    ok = verify_password(row["password_hash"], password)
+    uid = int(row["id"])
+    client = CLIENT.get()
+    key = (str(config.db_path), uid, client.key if client else "")
     window = config.lockout_minutes * 60
-    with transaction(conn):
-        # Read again under the write lock: a lock set by requests that finished while this one
-        # waited for the hasher must hold, or a burst of parallel guesses would get around it.
-        fresh = conn.execute(
-            "SELECT disabled, failed_logins, failed_since, locked_until FROM users WHERE id = ?",
-            (row["id"],),
-        ).fetchone()
-        if fresh["locked_until"] is not None and fresh["locked_until"] > now:
-            raise AuthError("locked", retry_after=fresh["locked_until"] - now)
-        if ok and not fresh["disabled"]:
-            conn.execute(
-                "UPDATE users SET failed_logins = 0, failed_since = NULL, locked_until = NULL"
-                " WHERE id = ?",
-                (row["id"],),
-            )
-            return int(row["id"])
-        stale = fresh["failed_since"] is None or now - fresh["failed_since"] >= window
-        failures = 1 if stale else fresh["failed_logins"] + 1
-        since = now if stale else fresh["failed_since"]
-        if failures >= config.lockout_attempts:
-            conn.execute(
-                "UPDATE users SET failed_logins = 0, failed_since = NULL, locked_until = ?"
-                " WHERE id = ?",
-                (now + window, row["id"]),
-            )
-        else:
-            conn.execute(
-                "UPDATE users SET failed_logins = ?, failed_since = ? WHERE id = ?",
-                (failures, since, row["id"]),
-            )
+    with _FAILURES_LOCK:
+        left = _lock_left(key, now)
+        spent = _budget_left(key, config, now)
+        known = key in _KNOWN
+        room = _has_room(key, now, window)
+    if left is not None:
+        raise AuthError("locked", retry_after=left)
+    if spent is not None and not known and not _signed_in_here(conn, config, uid):
+        raise AuthError("locked", retry_after=spent)
+    if not room and not known:
+        raise AuthError("busy", retry_after=60)
+    ok = verify_password(row["password_hash"], password)
+    disabled = conn.execute("SELECT disabled FROM users WHERE id = ?", (uid,)).fetchone()
+    with _FAILURES_LOCK:
+        # Checked again: a lock set by requests that finished while this one waited for the
+        # hasher must hold, or a burst of parallel guesses would get around it.
+        left = _lock_left(key, now)
+        if left is not None:
+            raise AuthError("locked", retry_after=left)
+        if ok and not disabled["disabled"]:
+            _FAILURES.pop(key, None)
+            _remember(key)
+            return uid
+        _record_failure(key, config, now)
     raise AuthError("invalid")
 
 
@@ -532,11 +748,7 @@ def redeem(conn: sqlite3.Connection, config: Config, token: str, password: str) 
                 raise AuthError("exists") from None
             return int(cur.lastrowid or 0)
         uid = int(row["user_id"])
-        conn.execute(
-            "UPDATE users SET password_hash = ?, failed_logins = 0, failed_since = NULL,"
-            " locked_until = NULL WHERE id = ?",
-            (password_hash, uid),
-        )
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, uid))
         if row["mailed"]:
             conn.execute(
                 "UPDATE users SET email_confirmed_at = coalesce(email_confirmed_at, ?)"
@@ -546,6 +758,7 @@ def redeem(conn: sqlite3.Connection, config: Config, token: str, password: str) 
         # A reset is how an owner takes a stolen account back, so it ends every credential.
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
         end_credentials(conn, uid)
+        _forget_failures(config, uid)
         return uid
 
 
