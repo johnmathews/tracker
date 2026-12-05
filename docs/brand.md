@@ -19,7 +19,7 @@ are in the [brand design](specs/2026-10-24-brand-design.md), and the rulings in
 
 The design system is a claude.ai Design System artifact:
 <https://claude.ai/artifact/9pkE17ugXFGGyBirapyCgH>. It holds the brand book, the tokens in a light
-and a dark theme, 54 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
+and a dark theme, 56 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
 Feedback, Screens, Ask), the cover and the assets. The artifact is private to its owner until it is shared, so
 other readers work from the source below. Agents designing for Tracker read its README
 first.
@@ -50,7 +50,7 @@ never a control border), `control-border` (inputs, outlined buttons, the day's b
 goals, hints), `error-ink` (form errors) and `focus` (the focus ring). `scrim` dims the page behind a
 dialog.
 
-Six project roles each mean one thing, and nothing else may use them:
+Eight project roles each mean one thing, and nothing else may use them:
 
 | Role          | Means                                                                                                                                                                                                                                                                                                                 | Never                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -60,10 +60,17 @@ Six project roles each mean one thing, and nothing else may use them:
 | `caution-ink` | A caution, always with words; nothing on the planner uses it (K28). The consent screen's warning does (K73)                                                                                                                                                                                                           | Errors                      |
 | `paused-ink`  | A pause, at weight 600: "Paused until …" in the programme overview's grid (K166), and the lead of the week view's paused row and of the item page's lede, "Paused until Mon 28 Dec." or "Paused." (K169). It has `error-ink`'s values but not its meaning: a pause is a plan, not a fault                             | Errors, a too-difficult day |
 | `edit`        | Edit plan is on: the frame round the window, 8px; on a phone a 4px line along the top only (K112, K117, K162). A brighter blue than `focus`, so the two never read as one thing                                                                                                                                       | Text, buttons, decoration   |
+| `rest-<colour>` | A rest day: its name in the week's heading and "rest" under it, and a Rest day colour swatch's words (K218). One of `rest-green` (the default), `rest-blue`, `rest-violet` and `rest-sand`, by the account's Rest day colour | A met day, links, buttons, decoration |
+| `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, when Rest days is Band (K218, K224), and the swatch. Paired with its `rest-<colour>` | Surfaces, hover, marking today, paper |
 
 The primary action is `ink`, not a brand colour (K8): one colour for "act", the pens for "done".
+The rest colours are the one colour a person picks, in Settings › Appearance › **Rest day colour**:
+four measured pairs, never a free picker (K218). Each ink reaches 4.5:1 on `canvas` and on its band;
+on the band the box, `pen` and `pen-missed` reach 3:1 and `pen-partial` is held to 1.5:1, in both
+themes, and the gate measures all 24 pairs (K225). The app maps the chosen pair to `--rest` and
+`--rest-band` through `data-rest-colour` on the root, since `npm run tokens` writes only the themes.
 Outside the day's mark, no meaning rests on colour alone: a met day's name and a met week's count
-are underlined as well as green (K60, K64), a programme's met week is a count underlined in `pen` or a filled dot beside an empty ring (K143, K145), and today adds "today" to the name. The day's mark is the one exception, by the
+are underlined as well as green (K60, K64), a rest day says "rest" under its name (K218), a programme's met week is a count underlined in `pen` or a filled dot beside an empty ring (K143, K145), and today adds "today" to the name. The day's mark is the one exception, by the
 owner's choice (K15): its pen alone tells great, partial and missed apart on screen, and the
 accessible name says "partly done" or "too difficult".
 
@@ -84,7 +91,7 @@ pair. `pen-partial` is a sunny marker yellow by the owner's choice (K18): 1.5–
 grounds, below the 3:1 a mark should reach, and above 7:1 in dark. The dark pens are vivid, a grass
 green, a sunflower yellow and a tomato red (K22). The gate holds it to 1.5:1 so it
 can't fade further, and the box drawn over every mark keeps a yellow day findable. Today has no band
-(K36); `control-border` (`#888175`) keeps the box at 3:1 on every ground.
+for being today (K36), though a rest day's band shows on today as on any day (K218); `control-border` (`#888175`) keeps the box at 3:1 on every ground.
 `pen-missed` is not `error-ink`: a missed day is a record, not a fault, and `pen-partial` is not
 `caution-ink`.
 
@@ -126,6 +133,7 @@ Labels are sentence case, never uppercase with letter-spacing.
 | Missed  | The box filled in `pen-missed`                            | `aria-pressed="true"`, "too difficult"    |
 | Empty   | The empty hand-drawn box, about 45px, in `control-border` | `aria-pressed="false"`                     |
 | Today   | Nothing on screen (K36)                                   | "today" in the name, `aria-current="date"` |
+| Rest day | The day's name and "rest" in the rest ink, and with Band a soft band down the column (K218) | `aria-pressed="true"` on the day's name, named "…, rest day" |
 | Note    | A 10px folded corner in `ink-secondary` (NoteMark)        | "has a note" in the name                   |
 
 A marked box is filled with one of three marker drawings, each the outline of the owner's own
@@ -134,6 +142,12 @@ carries no meaning; the person chooses it by pressing, and it is saved with the 
 press steps an exercise's day drawing first: great, partial and missed in the zigzag, then in the
 hatch, then back to empty. A food has one kind, so it steps through great in each, then empty. The
 solid fill has a set of its own (K141). The box is drawn over the fill, and the ink runs a little past the box, as a quick hand does. Every mark counts towards the week and the day's count against the daily pick.
+
+**Rest days** (K218, K219). Pressing a day's name in a tracker's week marks it as a rest day, and
+pressing it again unmarks it. Settings › Appearance › **Rest days** picks the look: **Band** (the
+default), a soft band down the day's column behind its boxes, or **Name only**. Marks still work on a
+rest day, and a rest day whose marks meet the daily pick shows as rest. A rest day counts as a kept
+day in the run of met days and the rate. The mockup is `brand/design-system/mockups/261205-rest-day`.
 
 **Counted sets** (K198, K201, K207). On a strength or mobility tracker, an item with 1 or more
 sets counts one set per press: empty → 1 → … → its sets, and on past them up to 20. A counted day is the

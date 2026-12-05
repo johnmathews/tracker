@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=1400 subtitle="Empty, great, partial and missed, on the page and for today; the mark sets; counted sets; each box its own scribble; a note, focus and print" -->
+<!-- @dsCard group="Planner" height=1700 subtitle="Empty, great, partial and missed, on the page, for today and on a rest day's band; the mark sets; counted sets; each box its own scribble; a note, focus and print" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -38,6 +38,17 @@
   .states li { width: 100px; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; }
   .states .caption { color: var(--ink-secondary); }
   .set-name { margin: var(--space-3) 0 var(--space-1); color: var(--ink-secondary); font-weight: 400; }
+
+  /* On a rest day's band (K218, K224): the cell's own background is the band; the box and the
+     marks draw on it unchanged. */
+  .cell.on-band { border-radius: var(--radius-lg); }
+  .on-band[data-colour="green"] { background: var(--rest-band-green); }
+  .on-band[data-colour="blue"] { background: var(--rest-band-blue); }
+  .on-band[data-colour="violet"] { background: var(--rest-band-violet); }
+  .on-band[data-colour="sand"] { background: var(--rest-band-sand); }
+  .band-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .band-row + .band-row { margin-top: var(--space-2); }
+  .band-row .set-name { width: 56px; margin: 0; }
 
   /* Print: the light theme's colours on white paper, in either theme; nothing fills the paper, so
      today's band goes. The one place this system allows literal colours. In the app the same
@@ -132,6 +143,14 @@
       <span class="caption">Keyboard focus</span>
     </li>
   </ul>
+</section>
+
+<section aria-labelledby="band-h">
+  <h2 id="band-h" class="label">On a rest day's band (K218): empty, great, partial and missed, unchanged, in each colour</h2>
+  <div class="band-row"><h3 class="caption set-name">Green</h3><div class="cell on-band" data-colour="green"><button type="button" data-drawing="solid" class="mark" aria-pressed="false" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="green"><button type="button" data-drawing="zigzag" class="mark" data-mark="great" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="green"><button type="button" data-drawing="hatch" class="mark" data-mark="partial" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, partly done"></button></div><div class="cell on-band" data-colour="green"><button type="button" data-drawing="zigzag" class="mark" data-mark="missed" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, too difficult"></button></div></div>
+  <div class="band-row"><h3 class="caption set-name">Blue</h3><div class="cell on-band" data-colour="blue"><button type="button" data-drawing="solid" class="mark" aria-pressed="false" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="blue"><button type="button" data-drawing="zigzag" class="mark" data-mark="great" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="blue"><button type="button" data-drawing="hatch" class="mark" data-mark="partial" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, partly done"></button></div><div class="cell on-band" data-colour="blue"><button type="button" data-drawing="zigzag" class="mark" data-mark="missed" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, too difficult"></button></div></div>
+  <div class="band-row"><h3 class="caption set-name">Violet</h3><div class="cell on-band" data-colour="violet"><button type="button" data-drawing="solid" class="mark" aria-pressed="false" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="violet"><button type="button" data-drawing="zigzag" class="mark" data-mark="great" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="violet"><button type="button" data-drawing="hatch" class="mark" data-mark="partial" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, partly done"></button></div><div class="cell on-band" data-colour="violet"><button type="button" data-drawing="zigzag" class="mark" data-mark="missed" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, too difficult"></button></div></div>
+  <div class="band-row"><h3 class="caption set-name">Sand</h3><div class="cell on-band" data-colour="sand"><button type="button" data-drawing="solid" class="mark" aria-pressed="false" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="sand"><button type="button" data-drawing="zigzag" class="mark" data-mark="great" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October"></button></div><div class="cell on-band" data-colour="sand"><button type="button" data-drawing="hatch" class="mark" data-mark="partial" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, partly done"></button></div><div class="cell on-band" data-colour="sand"><button type="button" data-drawing="zigzag" class="mark" data-mark="missed" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, too difficult"></button></div></div>
 </section>
 
 <section aria-labelledby="sets-h">

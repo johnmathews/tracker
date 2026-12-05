@@ -2,7 +2,7 @@
 
 Ten standard roles carry every screen: `canvas` (the page), `panel` (dialogs, popovers, cards), `tile` (quiet fills and hover), `line` (hairline rules, never a control border), `control-border` (inputs, outlined buttons, the day's box), `ink` (text, icons and the primary button's fill), `on-ink`, `ink-secondary` (dates, goals, hints), `error-ink` and `focus`.
 
-Six project roles each mean exactly one thing:
+Eight project roles each mean exactly one thing:
 
 | Role | Means | Never |
 | --- | --- | --- |
@@ -12,10 +12,14 @@ Six project roles each mean exactly one thing:
 | `caution-ink` | A caution, always with words; nothing on the planner uses it since the Picked row went (K28) | Errors |
 | `paused-ink` | A pause, at 600: "Paused until …" in the ProgrammeGrid (K166), and the lead of the week view's paused row and of the item page's lede, "Paused until Mon 28 Dec." or "Paused." (K169). `error-ink`'s values, its own meaning: a pause is a plan, not a fault | Errors, a too-difficult day |
 | `edit` | Edit plan is on: the frame round the window, 8px; on a phone a 4px line along the top only (K112, K117, K162). A brighter blue than `focus` | Text, buttons, decoration |
+| `rest-<colour>` | A rest day: its name in the WeekGrid's heading and "rest" under it, and a Rest day colour swatch's words (K218). One of four, `rest-green` (the default), `rest-blue`, `rest-violet` and `rest-sand`, by the account's Rest day colour; the app maps it to `rest` | A met day, links, buttons, decoration |
+| `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, when Rest days is Band (K218, K224), and a Rest day colour swatch. Paired with its `rest-<colour>`; the app maps it to `rest-band` | Surfaces, hover, marking today, paper |
 
 **The three pens** are fixed, like the green, yellow and red markers by a whiteboard; nobody picks them. The pen is what tells the three kinds apart on screen (K15); the accessible name says "partly done" or "too difficult". `pen` reaches 4.5:1 as text on `canvas` and `panel`, and `pen` and `pen-missed` reach 3:1 as a mark on `canvas`, `panel` and `tile`, in both themes. `pen-partial` is a sunny yellow by the owner's choice (K18): 1.5–1.9:1 on the light grounds, held to 1.5:1 by the gate, and above 7:1 in dark. The box drawn over every mark keeps it findable. In dark the pens are vivid, a grass green, a sunflower yellow and a tomato red (K22).
 
-**Today** has no band (K36): every day looks alike, and only the accessible name says "today".
+**The rest colours** are the one colour a person picks: Settings' **Rest day colour** offers four measured pairs of ink and band, never a free picker, so the boxes and the marks stay readable on every band (K218). The ink reaches 4.5:1 on `canvas` and on its band; on the band, `control-border`, `pen` and `pen-missed` reach 3:1 and `pen-partial` is held to 1.5:1, in both themes. Green, the default, sits near `pen`: a rest day says "rest" and has no underline, so it never reads as a met day.
+
+**Today** has no band for being today (K36): every day looks alike, and only the accessible name says "today". A rest day's band shows on today as on any day (K218).
 
 **Print** is the light theme on white paper, from either theme: words, boxes and marks keep their light colours, the surfaces go transparent and chips are outlined (K16).
 
@@ -45,8 +49,9 @@ The type is set for the gym, not the desk: big enough to read at arm's length fr
 - **A press** chooses both, drawing first (K17): in the squiggles an exercise's day goes great, partial and missed in the zigzag, then in the hatch, then back to empty; a food goes great in each, then empty. The drawing is saved with the day. On a strength or mobility item with 1 or more sets a press counts one set instead, the count on the solid fill (DayMark, K198, K207).
 - **Mark sets:** Settings' **Marks** chooses how a marked day is drawn on this device (K20): **Squiggles** (the zigzag and the hatch; a solid fill saved earlier shows as the zigzag), **Filled in** (the solid fill alone, K141), **Ticks** (a tick, then a wave in yellow or red), **Faces** (happy, then so-so in yellow or red), or either **Stamped**, the box coloured in solid with the symbol in paper. Ticks and faces are a marker stroke in the pen, the box drawn over it. A set changes only the look; in Filled in, a tick or a face set a press steps great, partial, missed, then empty (K21, K141).
 - **Today:** "today" in the accessible name; nothing on screen (K36).
+- **A rest day** (K218): chosen by pressing the day's name in the WeekGrid's heading, per tracker. The name and "rest" under it, in serif italic, take the rest ink; with Rest days on **Band**, a soft band of the rest colour runs down the column behind the boxes. Marks still work on it, and it counts as a kept day in the run of met days (K219). A rest day whose marks also meet the daily pick shows as rest. No weekly rest goal.
 - **Note:** a small `ink-secondary` mark in the cell's top-right corner; "has a note" in the accessible name.
-- **A day that meets the daily pick:** its name in `pen`, underlined (K30, K60). Nothing else marks it.
+- **A day that meets the daily pick:** its name in `pen`, underlined (K30, K60). Nothing else marks it, and a rest day never shows it.
 
 ## Shape and depth
 

@@ -7,7 +7,8 @@ A list of choices, exactly one chosen, each a bordered row with a radio dot, its
 - **A row:** at least 76px tall, padding `space-1` by `space-3`, `radius-md`, a 1px `control-border` outline. In it, `space-3` apart: the radio dot (20px, a 1px `control-border` ring), the option's name in `body` `ink`, and the picture on the right (for Marks, the set's great, partly done and too difficult marks as DayMarks, `space-3` apart, drawn as the day's marks are and not pressable).
 - **Chosen:** a 2px `ink` outline and dot ring, and a 10px `ink` dot in the ring. Never `pen`: pen means done.
 - **With a line each:** in place of a picture, a `caption` line in `ink-secondary` under the name, which takes weight 600; the row's padding is `space-3` all round and the dot sits beside the name, not the middle of the row. Real use: **What Claude can do** on the connect screen, "Read only" ("See your plans, marks and notes.", chosen by default) and "Read and change" ("Also mark days, and add and edit items.").
-- **Short rows in columns** (`columns`, K205): for many choices that are a word each, with no picture and no line. The rows sit in a grid `space-2` apart, as many to a row as fit at 150px (150u in Settings) and two to a row on a phone; each row is at least 44px tall. Real use: **Press animation** in Settings, Appearance, eleven choices.
+- **Short rows in columns** (`columns`, K205): for many choices that are a word each, with no line. The rows sit in a grid `space-2` apart, as many to a row as fit at 150px (150u in Settings) and two to a row on a phone; each row is at least 44px tall. Real use: **Press animation** in Settings, Appearance, eleven choices.
+- **A swatch in columns** (K218): a short row may end in a small picture of its choice, a swatch, when the choice is a colour. The swatch is 52px square (44px on a phone), `radius-lg`, filled with the colour's band, with "Wed" (15/18, 600) over "rest" (Source Serif 4 italic, 14/16) in the colour's ink, and `aria-hidden`. Rows with a swatch fit as many to a row as fit at 170px (170u in Settings), one to a row on a phone, and stay on one line. Real use: **Rest day colour** in Settings, Appearance: Green (the default), Blue, Violet and Sand, each swatch `rest-band-<colour>` with its words in `rest-<colour>`. Only a colour the system measured is offered, never a free picker.
 - **Phone:** below 640px the picture moves under the name, lined up with it, so the row never squeezes the marks or their ink.
 - Real use: **Marks** in Settings, Appearance: Squiggles, Filled in, Ticks, Stamped ticks, Faces, Stamped faces (K20, K141). Names in sentence case, short enough for one line.
 
@@ -19,6 +20,7 @@ A list of choices, exactly one chosen, each a bordered row with a radio dot, its
 | Hover (unchosen) | `tile` fill |
 | Chosen | 2px `ink` outline, the ring 2px `ink` with a 10px `ink` dot |
 | Keyboard focus | solid 2px `focus` outline at 2px offset around the row |
+| With a swatch | the swatch keeps its colours in every state; only the outline, the dot and the fill change |
 
 Colour changes take 120ms at most, and none under `prefers-reduced-motion`. Settings take effect at once; there is no Save.
 
@@ -30,4 +32,4 @@ Colour changes take 120ms at most, and none under `prefers-reduced-motion`. Sett
 
 ## You provide
 
-The label, `columns` for short rows in a grid, the options as `{ value, label }` (with `hint`, the line, when the row says what it means), the chosen value (`v-model`), and the picture for each option (the `picture` slot, given the option).
+The label, `columns` for short rows in a grid (with the `picture` slot for a swatch), the options as `{ value, label }` (with `hint`, the line, when the row says what it means), the chosen value (`v-model`), and the picture for each option (the `picture` slot, given the option).

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=1100 subtitle="One week Mon–Sun: days that meet the daily pick, each name a link to its item's page, folded when narrow, and print" -->
+<!-- @dsCard group="Planner" height=1900 subtitle="One week Mon–Sun: days that meet the daily pick, each name a link to its item's page, rest days (Band or Name only, four colours) toggled from the day's name, folded when narrow, and print" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -13,17 +13,18 @@
   /* At the fixed sizes (paper, Edit plan): a table. On a PlannerScreen the same grid fills the
      screen (see the PlannerScreen card); below, at a phone's width, it folds. */
   .scroller { overflow-x: auto; }
-  .grid { position: relative; width: 100%; min-width: 828px; border-collapse: collapse; table-layout: fixed; }
+  .grid { position: relative; width: 100%; min-width: 828px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
   .c-name { width: 200px; }
   th, td { padding: 0; font-weight: inherit; }
 
   /* Header: day names in label, the date only for a screen reader (K29), an ink rule beneath. */
-  thead tr { border-bottom: 1px solid var(--ink); }
-  thead th.d { position: relative; padding: var(--space-2) 0; text-align: center; }
+  /* The rules sit on the cells, as in the app, so a rest day's band can round its ends (K224). */
+  thead th { border-bottom: 1px solid var(--ink); }
+  thead th.d { position: relative; padding: 0; text-align: center; vertical-align: bottom; }
   thead th.d .label { display: block; white-space: nowrap; }
 
   /* Rows: hairline rules between them. */
-  tbody tr { border-bottom: 1px solid var(--line); }
+  tbody th, tbody td { border-bottom: 1px solid var(--line); }
   th[scope="row"] { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; vertical-align: middle; }
   .name { display: block; font-size: 20px; line-height: 28px; font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
@@ -54,7 +55,38 @@
   /* A day that meets the daily pick (K30, K60): the name in pen, underlined. Nothing else. */
   th.d.day-met .label { color: var(--pen); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
 
-  /* Today: no band (K36); its header and marks say "today" for a screen reader. */
+  /* Today: no band for being today (K36); its header and marks say "today" for a screen reader.
+     A rest day's band shows on today as on any day (K218). */
+
+  /* The day's name is a button: pressing it marks the day as a rest day, and again unmarks it (K218, K223). */
+  .day-btn { display: inline-flex; flex-direction: column; align-items: center; min-width: 56px; min-height: 44px; margin: var(--space-2) 0; padding: 4px 8px;
+    border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+  .day-btn:hover, .day-btn.is-hover { background: var(--tile); }
+  .day-btn:focus-visible, .day-btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .day-btn[aria-disabled="true"] { cursor: default; }
+  .day-btn[aria-disabled="true"]:hover { background: transparent; }
+  .lk { display: inline; width: 16px; height: 16px; margin-left: 4px; vertical-align: -0.125em; color: var(--ink-secondary); }
+  .rest-word { display: none; font-family: var(--font-serif); font-style: italic; font-size: 18px; line-height: 22px; font-weight: 400; }
+  /* A rest day: the name and "rest" under it in the rest ink. It shows as rest even when its marks
+     meet the pick, so it has no underline (K218). */
+  th.d.rest .rest-word { display: block; }
+  th.d.rest .label, th.d.rest .rest-word { color: var(--rest); }
+  th.d.rest .label { text-decoration: none; }
+  /* Band: each cell's own background down the column, 6px in from its edges, rounded at the heading
+     and the last row (K224). Name only paints nothing. */
+  [data-rest-look="band"] .d.rest { background-color: var(--rest-band); background-clip: content-box; padding-inline: 6px; }
+  [data-rest-look="band"] thead th.d.rest { border-radius: 14px 18px 0 0 / 12px 14px 0 0; }
+  [data-rest-look="band"] tbody tr:last-child td.d.rest { border-radius: 0 0 16px 12px / 0 0 14px 12px; padding-bottom: 4px; }
+  [data-rest-look="band"] th.d.rest .day-btn:hover, [data-rest-look="band"] th.d.rest .day-btn.is-hover { background: color-mix(in srgb, var(--rest) 12%, var(--rest-band)); }
+  /* Rest day colour: the account's pick maps the pair to --rest and --rest-band. */
+  [data-rest-colour="green"] { --rest: var(--rest-green); --rest-band: var(--rest-band-green); }
+  [data-rest-colour="blue"] { --rest: var(--rest-blue); --rest-band: var(--rest-band-blue); }
+  [data-rest-colour="violet"] { --rest: var(--rest-violet); --rest-band: var(--rest-band-violet); }
+  [data-rest-colour="sand"] { --rest: var(--rest-sand); --rest-band: var(--rest-band-sand); }
+  .specimens { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-8); }
+  .specimen { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+  .specimen .grid { width: auto; min-width: 0; }
+  .specimen col.c-day { width: 92px; }
 
   /* DayMark: 64px button, its hand-drawn box and mark, in a 76px cell. */
   .day { position: relative; width: 76px; height: 76px; margin: 0 auto; display: grid; place-items: center; }
@@ -74,7 +106,7 @@
   /* Cells without a mark take focus themselves; their ring sits inside the cell so the scroller never clips it. */
   th[role="rowheader"]:focus-visible, td[role="gridcell"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   @media (prefers-reduced-motion: no-preference) {
-    .mark::before, .mark::after { transition: background-color 120ms; }
+    .mark::before, .mark::after, .day-btn { transition: background-color 120ms; }
   }
   .note-mark { position: absolute; top: 0; right: 0; width: 10px; height: 10px; background: var(--ink-secondary); clip-path: polygon(0 0, 100% 0, 100% 100%); pointer-events: none; }
 
@@ -86,9 +118,12 @@
     --canvas: transparent; --panel: transparent; --tile: transparent;
     --line: #e4dfd5; --control-border: #888175; --ink: #1f1d1a; --ink-secondary: #5f5a52;
     --pen: #2e7a4c; --pen-partial: #f2b300; --pen-missed: #c0392b; --caution-ink: #a0461a;
+    --rest: #2f6e47; --rest-band: transparent;
     background: #ffffff; color: var(--ink); padding: var(--space-4); border-radius: var(--radius-sm);
   }
   .print .chip { border: 1px solid var(--line); }
+  /* On paper nothing fills the page: the band goes, and the name and "rest" print in the light rest ink (K224). */
+  .print .d.rest { background: none; }
   .sheet-note { margin: var(--space-2) 0 0; color: var(--ink-secondary); }
   .gap { height: var(--space-8); }
 
@@ -100,8 +135,13 @@
     #screen .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
     #screen colgroup, #screen th.corner { display: none; }
     #screen thead, #screen tbody, #screen tr { display: contents; }
-    #screen thead th.d { border-bottom: 1px solid var(--ink); padding: 6px 0; }
-    #screen th[scope="row"] { grid-column: 1 / -1; grid-row: var(--line); display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) 30% 2px 0; }
+    #screen thead th.d { border-bottom: 1px solid var(--ink); padding: 0; }
+    #screen th[scope="row"] { grid-column: 1 / -1; grid-row: var(--line); display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) 30% 2px 0; border-bottom: 0; }
+    #screen .day-btn { min-width: 0; width: 100%; margin: 6px 0; padding: 2px 0; }
+    #screen .rest-word { font-size: 15px; line-height: 18px; }
+    #screen .lk { width: 14px; height: 14px; }
+    [data-rest-look="band"] #screen .d.rest { padding-inline: 2px; }
+    [data-rest-look="band"] #screen tbody tr:last-child td.d.rest { padding-bottom: 2px; }
     #screen td.d { grid-row: var(--box); border-bottom: 1px solid var(--line); }
     #screen .day { width: 52px; height: 52px; }
     #screen .mark { width: 46px; height: 46px; }
@@ -111,14 +151,14 @@
 </style>
 </head>
 <body>
-<p class="variant label">On screen. Today is Thursday. Press a day to step its mark, or a name to open its page.</p>
-<div class="scroller" id="screen">
+<p class="variant label">On screen, Band in Green. Today is Thursday, a rest day whose marks also meet the pick; Saturday is planned as one. Press a day to step its mark, a name to open its page, or a day's name to mark it as a rest day.</p>
+<div class="scroller" id="screen" data-rest-look="band" data-rest-colour="green">
   <table class="grid" role="grid" aria-label="Exercises, week of 19 October">
     <colgroup><col class="c-name"><col span="7"></colgroup>
     <thead>
       <tr role="row">
         <th scope="col" role="columnheader" class="corner"><span class="vh">Exercise</span></th>
-        <th scope="col" role="columnheader" class="d"><span class="label">Mon</span><span class="vh"> 19</span></th><th scope="col" role="columnheader" class="d"><span class="label">Tue</span><span class="vh"> 20</span></th><th scope="col" role="columnheader" class="d"><span class="label">Wed</span><span class="vh"> 21</span></th><th scope="col" role="columnheader" class="d today" aria-current="date"><span class="label">Thu</span><span class="vh"> 22</span><span class="vh">, today</span></th><th scope="col" role="columnheader" class="d"><span class="label">Fri</span><span class="vh"> 23</span></th><th scope="col" role="columnheader" class="d"><span class="label">Sat</span><span class="vh"> 24</span></th><th scope="col" role="columnheader" class="d"><span class="label">Sun</span><span class="vh"> 25</span></th>
+        <th scope="col" role="columnheader" class="d"><button type="button" class="day-btn" tabindex="-1" aria-pressed="false" data-full="Monday 19 October" aria-label="Monday 19 October, rest day"><span class="label">Mon</span><span class="rest-word" aria-hidden="true">rest</span></button></th><th scope="col" role="columnheader" class="d"><button type="button" class="day-btn" tabindex="-1" aria-pressed="false" data-full="Tuesday 20 October" aria-label="Tuesday 20 October, rest day"><span class="label">Tue</span><span class="rest-word" aria-hidden="true">rest</span></button></th><th scope="col" role="columnheader" class="d"><button type="button" class="day-btn" tabindex="-1" aria-pressed="false" data-full="Wednesday 21 October" aria-label="Wednesday 21 October, rest day"><span class="label">Wed</span><span class="rest-word" aria-hidden="true">rest</span></button></th><th scope="col" role="columnheader" class="d today rest" aria-current="date"><button type="button" class="day-btn" tabindex="-1" aria-pressed="true" data-full="Thursday 22 October" aria-label="Thursday 22 October, today, rest day"><span class="label">Thu</span><span class="rest-word" aria-hidden="true">rest</span></button></th><th scope="col" role="columnheader" class="d"><button type="button" class="day-btn" tabindex="-1" aria-pressed="false" data-full="Friday 23 October" aria-label="Friday 23 October, rest day"><span class="label">Fri</span><span class="rest-word" aria-hidden="true">rest</span></button></th><th scope="col" role="columnheader" class="d rest"><button type="button" class="day-btn" tabindex="-1" aria-pressed="true" data-full="Saturday 24 October" aria-label="Saturday 24 October, rest day"><span class="label">Sat</span><span class="rest-word" aria-hidden="true">rest</span></button></th><th scope="col" role="columnheader" class="d"><button type="button" class="day-btn" tabindex="-1" aria-pressed="false" data-full="Sunday 25 October" aria-label="Sunday 25 October, rest day"><span class="label">Sun</span><span class="rest-word" aria-hidden="true">rest</span></button></th>
       </tr>
     </thead>
     <tbody>
@@ -127,9 +167,9 @@
         <td role="gridcell" class="d"><div class="day"><button type="button" data-mark="great" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="true" aria-label="Push-ups, Monday 19 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="false" aria-label="Push-ups, Tuesday 20 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-mark="partial" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="true" aria-label="Push-ups, Wednesday 21 October, partly done"></button></div></td>
-        <td role="gridcell" class="d today"><div class="day"><button type="button" data-mark="great" data-drawing="zigzag" class="mark" tabindex="0" aria-pressed="true" aria-current="date" aria-label="Push-ups, Thursday 22 October, today"></button></div></td>
+        <td role="gridcell" class="d today rest"><div class="day"><button type="button" data-mark="great" data-drawing="zigzag" class="mark" tabindex="0" aria-pressed="true" aria-current="date" aria-label="Push-ups, Thursday 22 October, today"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="false" aria-label="Push-ups, Friday 23 October"></button></div></td>
-        <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Push-ups, Saturday 24 October"></button></div></td>
+        <td role="gridcell" class="d rest"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Push-ups, Saturday 24 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Push-ups, Sunday 25 October"></button></div></td>
       </tr>
       <tr role="row" data-goal="3">
@@ -137,9 +177,9 @@
         <td role="gridcell" class="d"><div class="day"><button type="button" data-mark="great" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="true" aria-label="Pull-ups, Monday 19 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Tuesday 20 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Wednesday 21 October"></button></div></td>
-        <td role="gridcell" class="d today"><div class="day"><button type="button" data-mark="missed" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-current="date" aria-label="Pull-ups, Thursday 22 October, today, too difficult"></button></div></td>
+        <td role="gridcell" class="d today rest"><div class="day"><button type="button" data-mark="missed" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-current="date" aria-label="Pull-ups, Thursday 22 October, today, too difficult"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Friday 23 October"></button></div></td>
-        <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Saturday 24 October"></button></div></td>
+        <td role="gridcell" class="d rest"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Saturday 24 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Sunday 25 October"></button></div></td>
       </tr>
       <tr role="row" data-goal="3">
@@ -147,9 +187,9 @@
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="false" aria-label="Squats, Monday 19 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-mark="great" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-label="Squats, Tuesday 20 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-mark="great" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="true" aria-label="Squats, Wednesday 21 October"></button></div></td>
-        <td role="gridcell" class="d today"><div class="day"><button type="button" data-mark="partial" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-current="date" aria-label="Squats, Thursday 22 October, today, has a note, partly done"></button><span class="note-mark" aria-hidden="true"></span></div></td>
+        <td role="gridcell" class="d today rest"><div class="day"><button type="button" data-mark="partial" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-current="date" aria-label="Squats, Thursday 22 October, today, has a note, partly done"></button><span class="note-mark" aria-hidden="true"></span></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="false" aria-label="Squats, Friday 23 October"></button></div></td>
-        <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Squats, Saturday 24 October"></button></div></td>
+        <td role="gridcell" class="d rest"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Squats, Saturday 24 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Squats, Sunday 25 October"></button></div></td>
       </tr>
       <tr role="row" data-goal="2">
@@ -157,9 +197,9 @@
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="false" aria-label="Kettlebell halos, Monday 19 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-mark="great" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-label="Kettlebell halos, Tuesday 20 October, has a note"></button><span class="note-mark" aria-hidden="true"></span></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Kettlebell halos, Wednesday 21 October"></button></div></td>
-        <td role="gridcell" class="d today"><div class="day"><button type="button" data-mark="great" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-current="date" aria-label="Kettlebell halos, Thursday 22 October, today"></button></div></td>
+        <td role="gridcell" class="d today rest"><div class="day"><button type="button" data-mark="great" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="true" aria-current="date" aria-label="Kettlebell halos, Thursday 22 October, today"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="false" aria-label="Kettlebell halos, Friday 23 October"></button></div></td>
-        <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Kettlebell halos, Saturday 24 October"></button></div></td>
+        <td role="gridcell" class="d rest"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Kettlebell halos, Saturday 24 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Kettlebell halos, Sunday 25 October"></button></div></td>
       </tr>
     </tbody>
@@ -177,9 +217,17 @@
 </ul>
 
 <div class="gap"></div>
+<p class="variant label">A rest day in each look and colour: Wednesday rested with a set done, Thursday meeting the pick</p>
+<div class="specimens" id="rest-looks" inert></div>
+
+<div class="gap"></div>
+<p class="variant label">A day's name, a button that marks a rest day</p>
+<div class="specimens" id="rest-states" inert></div>
+
+<div class="gap"></div>
 <p class="variant label">Printed, from either theme</p>
-<div class="print" id="print" inert></div>
-<p class="sheet-note caption">Words, boxes and marks in the light theme’s colours on white paper; chips outlined. The hint line and buttons don't print.</p>
+<div class="print" id="print" data-rest-look="band" data-rest-colour="green" inert></div>
+<p class="sheet-note caption">Words, boxes and marks in the light theme’s colours on white paper; chips outlined. A rest day prints its name and “rest” in the light rest ink, without the band. The hint line and buttons don't print.</p>
 
 <script>
 (() => {
@@ -189,7 +237,9 @@
   // Only the day cells act on Space and Enter (they are buttons, and step the day's mark).
   const table = document.querySelector('#screen .grid');
   const rows = [...table.tBodies[0].rows];
-  const navRows = rows;
+  const head = table.tHead.rows[0];
+  // The heading row joins the navigation (K223): Up from the first row reaches the day names.
+  const navRows = [head, ...rows];
   const TODAY = 3;
   // A press steps the day's mark, drawing first: an exercise goes great, partial and missed in the
   // zigzag, then the solid, then the hatch, then empty; a food (in a [data-cycle="food"] row) goes
@@ -213,13 +263,14 @@
     mark.setAttribute('aria-label', name + (next ? MARK_WORDS[next[0]] : ''));
   }
   const marksIn = (tr) => [...tr.querySelectorAll('.mark')];
-  // A cell's main widget takes its focus: the DayMark in a day cell, the name's link in a name cell.
-  const target = (cell) => cell.querySelector('.mark, a.name') || cell;
+  // A cell's main widget takes its focus: the DayMark in a day cell, the name's link in a name cell,
+  // the day's button in a heading cell. The heading's empty corner is not a stop.
+  const target = (cell) => cell.querySelector('.mark, a.name, .day-btn') || (cell.classList.contains('corner') ? null : cell);
   const stops = () => navRows.map((tr) => [...tr.cells].filter((c) => c.getAttribute('aria-hidden') !== 'true').map(target));
 
   function focusCell(el) {
     if (!el) return;
-    stops().flat().forEach((t) => (t.tabIndex = -1));
+    stops().flat().filter(Boolean).forEach((t) => (t.tabIndex = -1));
     el.tabIndex = 0;
     el.focus();
   }
@@ -236,16 +287,16 @@
     else if (e.ctrlKey && e.key === 'End') to = [end, grid[end].length - 1];
     else to = { ArrowRight: [r, c + 1], ArrowLeft: [r, c - 1], ArrowDown: [r + 1, c], ArrowUp: [r - 1, c], Home: [r, 0], End: [r, last] }[e.key];
     if (!to) {
-      // Space and Enter belong to the day buttons, and Enter to a name's link (one press opens the
-      // item's page, F9). On any other cell they do nothing.
-      const isMark = e.target.classList.contains('mark');
+      // Space and Enter belong to the day buttons and the day names' buttons (a rest day, K223), and
+      // Enter to a name's link (one press opens the item's page, F9). On any other cell they do nothing.
+      const isMark = e.target.classList.contains('mark') || e.target.classList.contains('day-btn');
       const isName = e.target.matches('a.name');
       if ((e.key === ' ' && !isMark) || (e.key === 'Enter' && !isMark && !isName)) e.preventDefault();
       return;
     }
     e.preventDefault();
     const row = grid[to[0]];
-    if (row) focusCell(row[to[1]]);
+    if (row) focusCell(row[to[1]] || row.find(Boolean));
   });
 
   table.addEventListener('click', (e) => {
@@ -257,6 +308,20 @@
       document.getElementById('followed').textContent = `Opens the page for ${name.textContent}, at ${name.getAttribute('href')}`;
       return;
     }
+    // A day's name marks the day as a rest day, and again unmarks it. A locked day's doesn't.
+    const day = e.target.closest('.day-btn');
+    if (day) {
+      if (day.getAttribute('aria-disabled') !== 'true') {
+        const i = [...head.querySelectorAll('th.d')].indexOf(day.closest('th'));
+        const on = day.getAttribute('aria-pressed') !== 'true';
+        day.setAttribute('aria-pressed', String(on));
+        day.closest('th').classList.toggle('rest', on);
+        rows.forEach((tr) => tr.querySelectorAll('td.d')[i].classList.toggle('rest', on));
+        recount();
+      }
+      focusCell(day);
+      return;
+    }
     const mark = e.target.closest('.mark');
     if (!mark) return;
     step(mark);
@@ -264,19 +329,20 @@
     recount();
   });
 
-  // Which days reach the daily pick (three). Every kind of mark counts.
+  // Which days reach the daily pick (three). Every kind of mark counts. A rest day shows as rest
+  // even when its marks reach the pick (K218). The day's button is named "…, rest day", and
+  // aria-pressed says whether it is one (K223).
   const PICK = 3;
   function recount() {
-    const heads = [...table.tHead.rows[0].querySelectorAll('th.d')];
+    const heads = [...head.querySelectorAll('th.d')];
     heads.forEach((th, i) => {
       const n = rows.filter((tr) => marksIn(tr)[i].getAttribute('aria-pressed') === 'true').length;
-      const met = n >= PICK;
+      const rest = th.classList.contains('rest');
+      const met = n >= PICK && !rest;
       th.classList.toggle('day-met', met);
       rows.forEach((tr) => tr.querySelectorAll('td.d')[i].classList.toggle('day-met', met));
-      th.querySelector('.met-words')?.remove();
-      if (met) {
-        th.insertAdjacentHTML('beforeend', '<span class="vh met-words">, daily goal met</span>');
-      }
+      const btn = th.querySelector('.day-btn');
+      btn.setAttribute('aria-label', `${btn.dataset.full}${i === TODAY ? ', today' : ''}${met ? ', daily goal met' : ''}, rest day`);
     });
     // The print specimen is a copy of the grid above.
     const copy = table.cloneNode(true);
@@ -291,7 +357,33 @@
 
   // Folded, each row takes two lines of the grid: its name line, then its boxes (header is line 1).
   table.style.setProperty('--today', TODAY);
-  navRows.forEach((tr, i) => { tr.style.setProperty('--line', 2 + 2 * i); tr.style.setProperty('--box', 3 + 2 * i); });
+  rows.forEach((tr, i) => { tr.style.setProperty('--line', 2 + 2 * i); tr.style.setProperty('--box', 3 + 2 * i); });
+
+  // Specimens: a few days of a week, drawn as the grid draws them, in each look and colour, and the
+  // day's button in its states. Not pressable.
+  const LOCK = '<svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+  const DAYS = { Mon: 'Monday 19 October', Wed: 'Wednesday 21 October', Thu: 'Thursday 22 October', Fri: 'Friday 23 October' };
+  function mini({ look = 'band', colour = 'green', caption, heads, marks }) {
+    const th = heads.map((h) => `<th scope="col" class="d${h.rest ? ' rest' : ''}${h.met ? ' day-met' : ''}"><button type="button" class="day-btn${h.state ? ` is-${h.state}` : ''}" tabindex="-1" aria-pressed="${Boolean(h.rest)}"${h.locked ? ' aria-disabled="true"' : ''} aria-label="${DAYS[h.d]}${h.met ? ', daily goal met' : ''}${h.locked ? ', locked' : ''}, rest day"><span class="label">${h.d}${h.locked ? LOCK : ''}</span><span class="rest-word" aria-hidden="true">rest</span></button></th>`).join('');
+    const td = heads.map((h, i) => `<td class="d${h.rest ? ' rest' : ''}"><div class="day"><span class="mark"${marks[i] ? ` data-mark="great" data-drawing="${marks[i]}"` : ''} aria-hidden="true"></span></div></td>`).join('');
+    return `<div class="specimen" data-rest-look="${look}" data-rest-colour="${colour}"><table class="grid" aria-label="${caption}"><colgroup><col class="c-day" span="${heads.length}"></colgroup><thead><tr>${th}</tr></thead><tbody><tr>${td}</tr></tbody></table><span class="caption variant">${caption}</span></div>`;
+  }
+  const week = [{ d: 'Wed', rest: true }, { d: 'Thu', met: true }, { d: 'Fri' }];
+  const weekMarks = ['zigzag', 'hatch', null];
+  document.getElementById('rest-looks').innerHTML = [
+    mini({ caption: 'Band, Green (the defaults)', heads: week, marks: weekMarks }),
+    mini({ look: 'name', caption: 'Name only, Green', heads: week, marks: weekMarks }),
+    mini({ colour: 'blue', caption: 'Band, Blue', heads: week, marks: weekMarks }),
+    mini({ colour: 'violet', caption: 'Band, Violet', heads: week, marks: weekMarks }),
+    mini({ colour: 'sand', caption: 'Band, Sand', heads: week, marks: weekMarks }),
+  ].join('');
+  document.getElementById('rest-states').innerHTML = [
+    mini({ caption: 'Under the pointer', heads: [{ d: 'Mon', state: 'hover' }], marks: [null] }),
+    mini({ caption: 'Keyboard focus', heads: [{ d: 'Mon', state: 'focus' }], marks: [null] }),
+    mini({ caption: 'A rest day, under the pointer', heads: [{ d: 'Mon', rest: true, state: 'hover' }], marks: [null] }),
+    mini({ caption: 'A rest day, keyboard focus', heads: [{ d: 'Mon', rest: true, state: 'focus' }], marks: [null] }),
+    mini({ caption: 'Locked: it doesn’t toggle', heads: [{ d: 'Mon', locked: true }], marks: ['solid'] }),
+  ].join('');
 })();
 </script>
 </body>

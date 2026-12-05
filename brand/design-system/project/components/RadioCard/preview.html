@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=1420 subtitle="A row per choice with a picture of it, a line saying what it means, or short rows in columns: the Marks setting, an app’s access and Press animation; hover and focus" -->
+<!-- @dsCard group="Forms" height=1620 subtitle="A row per choice with a picture of it, a line saying what it means, or short rows in columns, with a swatch when the choice is a colour: the Marks setting, an app’s access, Press animation and Rest day colour; hover and focus" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -45,6 +45,21 @@
     .choices.columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .choice.short { flex-wrap: nowrap; }
   }
+  /* A swatch in columns (K218): a colour's band holding "Wed rest" in its ink, at 170px a row, one on a phone. */
+  .choices.columns.swatches { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+  .choice.short.has-swatch { flex-wrap: nowrap; }
+  .swatch { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 52px; height: 52px;
+    border-radius: var(--radius-lg); background: var(--band); color: var(--ink-of); }
+  .swatch b { font-size: 15px; line-height: 18px; font-weight: 600; }
+  .swatch i { font-family: var(--font-serif); font-size: 14px; line-height: 16px; }
+  .swatch[data-colour="green"] { --band: var(--rest-band-green); --ink-of: var(--rest-green); }
+  .swatch[data-colour="blue"] { --band: var(--rest-band-blue); --ink-of: var(--rest-blue); }
+  .swatch[data-colour="violet"] { --band: var(--rest-band-violet); --ink-of: var(--rest-violet); }
+  .swatch[data-colour="sand"] { --band: var(--rest-band-sand); --ink-of: var(--rest-sand); }
+  @media (max-width: 639px) {
+    .choices.columns.swatches { grid-template-columns: minmax(0, 1fr); }
+    .swatch { width: 44px; height: 44px; }
+  }
   /* Mark sets (K20): the app's DayMark paths as inline SVG. A squiggle fills its drawing; a tick or
      face set strokes its symbol in the pen at 4.5 units; a stamped set fills the box solid in the
      pen with the symbol in paper at 3.25 units. The box is drawn last, over the ink. */
@@ -69,6 +84,9 @@
 </div>
 <div class="cell"><p class="caption state">Short rows in columns: Press animation in Settings, Pop chosen (K205)</p>
   <div class="field"><span class="label" id="l4">Press animation</span><div class="choices columns" role="radiogroup" aria-labelledby="l4"><button type="button" role="radio" class="choice short" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span class="body name">Pop</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Wiggle</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Stardust</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Explosion</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Fireworks</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Whirlpool</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Stamp</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Splat</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Ripple</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Random</span></button><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">None</span></button></div></div>
+</div>
+<div class="cell"><p class="caption state">A swatch in columns: Rest day colour in Settings, Green chosen, hover on Blue, keyboard focus on Violet (K218)</p>
+  <div class="field"><span class="label" id="l5">Rest day colour</span><div class="choices columns swatches" role="radiogroup" aria-labelledby="l5"><button type="button" role="radio" class="choice short has-swatch" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span class="body name">Green</span><span class="swatch" data-colour="green" aria-hidden="true"><b>Wed</b><i>rest</i></span></button><button type="button" role="radio" class="choice short has-swatch is-hover" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Blue</span><span class="swatch" data-colour="blue" aria-hidden="true"><b>Wed</b><i>rest</i></span></button><button type="button" role="radio" class="choice short has-swatch is-focus" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Violet</span><span class="swatch" data-colour="violet" aria-hidden="true"><b>Wed</b><i>rest</i></span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Sand</span><span class="swatch" data-colour="sand" aria-hidden="true"><b>Wed</b><i>rest</i></span></button></div></div>
 </div>
 <script>
 (() => {
