@@ -1,6 +1,7 @@
 import { cva } from 'class-variance-authority'
 
 export { default as RadioCard } from './RadioCard.vue'
+export { default as RadioCardSwatch } from './RadioCardSwatch.vue'
 
 /**
  * One choice (brand/design-system/project/components/RadioCard): a row at least 76px tall with a
@@ -9,7 +10,7 @@ export { default as RadioCard } from './RadioCard.vue'
  * unchosen row takes a tile on hover. Below 640px the picture wraps under the name. A row with a
  * line saying what it means (`hint`) is padded space-3 all round, its dot beside the name. A
  * short row (`columns`, K205) is a word with no picture: at least 44px tall, padded space-2 by
- * space-3. The focus outline is the global solid 2px.
+ * space-3, or a word and a swatch at its end (K218). The focus outline is the global solid 2px.
  */
 export const radioCardVariants = cva(
   [
@@ -48,5 +49,11 @@ export const radioDotVariants = cva(
   },
 )
 
-/** The picture: on the right, or under the name below 640px, lined up with it. */
-export const radioPictureVariants = cva(['flex gap-3 max-sm:w-full max-sm:pl-8'])
+/**
+ * The picture: on the right, or under the name below 640px, lined up with it. A swatch on a short
+ * row (K218) stays at the row's end on a phone too.
+ */
+export const radioPictureVariants = cva(['flex gap-3'], {
+  variants: { swatch: { false: 'max-sm:w-full max-sm:pl-8', true: '' } },
+  defaultVariants: { swatch: false },
+})

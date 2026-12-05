@@ -13,6 +13,8 @@ import {
   normaliseDetails,
   normaliseGoals,
   normaliseLimits,
+  isRestColour,
+  isRestLook,
   isWeekTitle,
   normalisePortableSettings,
   withCounts,
@@ -709,6 +711,10 @@ export class FakeApi {
         pressAnimation: isPressAnimation(body.pressAnimation)
           ? body.pressAnimation
           : a.settings?.pressAnimation,
+        // Rest days and Rest day colour (K218) the same way, each on its own (K222). The API
+        // gives them defaults on reading (`load_settings`); an account here has none unless set.
+        restLook: isRestLook(body.restLook) ? body.restLook : a.settings?.restLook,
+        restColour: isRestColour(body.restColour) ? body.restColour : a.settings?.restColour,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

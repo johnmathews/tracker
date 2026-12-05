@@ -412,6 +412,12 @@ const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
 watchEffect(() =>
   document.documentElement.classList.toggle('dark', isDark(store.theme, systemDark.value)),
 )
+// Rest days and Rest day colour (K218) on <html>, always there: Band and Green until the account's
+// are known. main.css maps `data-rest-colour` to the rest roles; the week reads `data-rest-look`.
+watchEffect(() => {
+  document.documentElement.setAttribute('data-rest-look', store.restLook)
+  document.documentElement.setAttribute('data-rest-colour', store.restColour)
+})
 // Whether the device asks for reduced motion: unpicked, the press animation is None then (K205).
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 watchEffect(() => {

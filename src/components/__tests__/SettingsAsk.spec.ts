@@ -7,6 +7,7 @@ import { useTrackersStore } from '@/stores/trackers'
 import { SETTINGS_KEY, type PortableSettings } from '@/lib/storage'
 import type { SettingsTab } from '@/lib/routes'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
+import { CACHE_PREFIX } from '@/stores/sync'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
 
 const NOW = new Date(2026, 10, 1, 9, 0)
@@ -390,6 +391,132 @@ describe('Press animation in Settings (K205, K206)', () => {
       { ...SENT, pressAnimation: 'fireworks', goals: 'Ten pull-ups by March.' },
     ])
     expect(api.accounts.get(USER)!.settings!.pressAnimation).toBe('fireworks')
+  })
+})
+
+describe('Rest days and Rest day colour in Settings (K218)', () => {
+  const look = () => wrapper.get('[data-testid="rest-look-control"]')
+  const colour = () => wrapper.get('[data-testid="rest-colour-control"]')
+  const rowOf = (control: () => ReturnType<typeof look>, name: string) =>
+    control()
+      .findAll('[role="radio"]')
+      .find((r) => r.text().startsWith(name))!
+  const root = () => [
+    document.documentElement.getAttribute('data-rest-look'),
+    document.documentElement.getAttribute('data-rest-colour'),
+  ]
+  /** A row's name as a screen reader hears it: its words outside what is hidden from it. */
+  function spoken(row: ReturnType<typeof look>): string {
+    const copy = row.element.cloneNode(true) as HTMLElement
+    for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove()
+    return copy.textContent!.trim()
+  }
+
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-rest-look')
+    document.documentElement.removeAttribute('data-rest-colour')
+  })
+
+  it('sit between Marks and Press animation, Band and Green until picked', async () => {
+    await openSettings({ tab: 'appearance' })
+    const labels = wrapper
+      .get('[data-testid="settings-page"]')
+      .findAll('[data-slot="radio-card-label"], [data-slot="segmented-control-label"]')
+      .map((l) => l.text())
+    expect(labels).toEqual([
+      'Week title',
+      'Marks',
+      'Rest days',
+      'Rest day colour',
+      'Press animation',
+      'Theme',
+    ])
+    // Rest days: tiles like Marks', each named by its option alone, its small week hidden.
+    expect(look().findAll('[role="radio"]').map(spoken)).toEqual(['Band', 'Name only'])
+    expect(rowOf(look, 'Band').attributes('aria-checked')).toBe('true')
+    expect(look().attributes('data-columns')).toBeUndefined()
+    for (const row of look().findAll('[role="radio"]')) {
+      const picture = row.get('[data-testid="rest-look-sample"]')
+      expect(picture.element.closest('[aria-hidden="true"]')).not.toBeNull()
+      expect(picture.findAll('[data-day]').map((d) => d.attributes('data-day'))).toEqual([
+        'Tue',
+        'Wed',
+        'Thu',
+      ])
+      expect(picture.get('[data-rest]').text()).toBe('Wedrest')
+    }
+    // The band shows only in Band's picture; both say "rest" in the chosen colour's ink.
+    expect(rowOf(look, 'Band').get('[data-rest]').classes()).toContain('bg-rest-band')
+    expect(rowOf(look, 'Name only').get('[data-rest]').classes()).not.toContain('bg-rest-band')
+    expect(wrapper.get('[data-testid="rest-look-hint"]').text()).toBe(
+      'Press a day’s name in the week to mark it as a rest day.',
+    )
+    // Rest day colour: short rows in columns, each with its swatch, hidden from screen readers.
+    expect(colour().findAll('[role="radio"]').map(spoken)).toEqual([
+      'Green',
+      'Blue',
+      'Violet',
+      'Sand',
+    ])
+    expect(rowOf(colour, 'Green').attributes('aria-checked')).toBe('true')
+    expect(colour().attributes('data-columns')).toBe('')
+    expect(colour().attributes('data-swatches')).toBe('')
+    const swatches = colour().findAll('[data-slot="radio-card-swatch"]')
+    expect(swatches.map((s) => s.attributes('data-rest-colour'))).toEqual([
+      'green',
+      'blue',
+      'violet',
+      'sand',
+    ])
+    for (const s of swatches) {
+      expect(s.text()).toBe('Wedrest')
+      expect(s.element.closest('[aria-hidden="true"]')).not.toBeNull()
+    }
+    // The root carries both from the start, the stand-ins until the account's are known.
+    expect(root()).toEqual(['band', 'green'])
+    expect(puts()).toEqual([])
+  })
+
+  it('picking Blue colours the root and saves it with the account; a reload from the server keeps it', async () => {
+    await openSettings({ tab: 'appearance' })
+    await rowOf(colour, 'Blue').trigger('click')
+    await settle()
+    expect(rowOf(colour, 'Blue').attributes('aria-checked')).toBe('true')
+    expect(root()).toEqual(['band', 'blue'])
+    expect(puts()).toEqual([{ ...SENT, restColour: 'blue', goals: 'Ten pull-ups by March.' }])
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ restColour: 'blue' })
+    // Neither is the device's.
+    expect(localStorage.getItem(SETTINGS_KEY)).toBeNull()
+
+    // A reload with nothing cached on this device: the server's word only.
+    wrapper.unmount()
+    document.documentElement.removeAttribute('data-rest-colour')
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    await settle()
+    expect(root()).toEqual(['band', 'blue'])
+    expect(rowOf(colour, 'Blue').attributes('aria-checked')).toBe('true')
+  })
+
+  it('picking Name only sets the root’s look and saves it', async () => {
+    await openSettings({ tab: 'appearance' })
+    await rowOf(look, 'Name only').trigger('click')
+    await settle()
+    expect(root()).toEqual(['name', 'green'])
+    expect(puts()).toEqual([{ ...SENT, restLook: 'name', goals: 'Ten pull-ups by March.' }])
+  })
+
+  it('shows the account’s picks, and sends nothing for them', async () => {
+    await openSettings({
+      saved: { ...PICKS, goals: '', limits: '', restLook: 'name', restColour: 'sand' },
+      tab: 'appearance',
+    })
+    expect(rowOf(look, 'Name only').attributes('aria-checked')).toBe('true')
+    expect(rowOf(colour, 'Sand').attributes('aria-checked')).toBe('true')
+    expect(root()).toEqual(['name', 'sand'])
+    expect(puts()).toEqual([])
   })
 })
 

@@ -778,6 +778,110 @@ describe('sync', () => {
     })
   })
 
+  describe('Rest days and Rest day colour (K218)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+    const PUT = (c: { method: string; path: string }) =>
+      c.method === 'PUT' && c.path === '/settings'
+
+    it('sends a pick in one settings write, and caches it', async () => {
+      const { planner } = await start(emptyState())
+      planner.setRestColour('blue')
+      await settle()
+      expect(api.paths('PUT')).toEqual(['PUT /settings'])
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, restColour: 'blue', itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, restColour: 'blue' })
+      planner.setRestLook('name')
+      await settle()
+      expect(api.calls.at(-1)!.body).toEqual({
+        ...PICKS,
+        restLook: 'name',
+        restColour: 'blue',
+        itemSections: {},
+      })
+      expect(api.accounts.get(USER)!.settings).toMatchObject({
+        restLook: 'name',
+        restColour: 'blue',
+      })
+    })
+
+    it('takes the account’s picks on a read, and sends them back with the next write', async () => {
+      api.accounts.get(USER)!.settings = {
+        ...PICKS,
+        goals: '',
+        limits: '',
+        restLook: 'name',
+        restColour: 'sand',
+      }
+      const { planner } = await start()
+      expect([planner.restLook, planner.restColour]).toEqual(['name', 'sand'])
+      expect(api.calls.filter(PUT)).toEqual([])
+      planner.setDailyGoal(false)
+      await settle()
+      expect(api.calls.filter(PUT).at(-1)!.body).toMatchObject({
+        restLook: 'name',
+        restColour: 'sand',
+      })
+    })
+
+    it('never sends picks it has not read, when it starts from an older tab’s cache', async () => {
+      api.accounts.get(USER)!.settings = {
+        ...PICKS,
+        goals: '',
+        limits: '',
+        restLook: 'name',
+        restColour: 'violet',
+      }
+      api.offline = true // the cache is all this tab has
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      expect([planner.restLook, planner.restColour]).toEqual(['band', 'green'])
+      planner.setDailyGoal(false)
+      await settle()
+      // Its cache doesn't claim picks it never had, so no other tab adopts the stand-ins.
+      expect(cached().settings).toEqual({ ...PICKS, dailyGoal: false, goals: '', limits: '' })
+      api.offline = false
+      await sync.refresh()
+      const put = api.calls.find(PUT)!
+      expect(['restLook' in (put.body as object), 'restColour' in (put.body as object)]).toEqual([
+        false,
+        false,
+      ])
+      expect(api.accounts.get(USER)!.settings).toMatchObject({
+        restLook: 'name',
+        restColour: 'violet',
+      })
+      expect([planner.restLook, planner.restColour]).toEqual(['name', 'violet'])
+    })
+
+    it('keeps its picks when a tab on older code writes the cache without them', async () => {
+      api.accounts.get(USER)!.settings = {
+        ...PICKS,
+        goals: '',
+        limits: '',
+        restLook: 'name',
+        restColour: 'blue',
+      }
+      const { sync, planner } = await start()
+      const other = emptyState()
+      other.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      localStorage.setItem(CACHE_PREFIX + USER, JSON.stringify(other))
+      sync.onStorage(CACHE_PREFIX + USER)
+      await settle()
+      expect([planner.restLook, planner.restColour]).toEqual(['name', 'blue'])
+      planner.setDailyGoal(false)
+      await settle()
+      expect(api.calls.filter(PUT).at(-1)!.body).toMatchObject({
+        restLook: 'name',
+        restColour: 'blue',
+      })
+      expect(api.accounts.get(USER)!.settings).toMatchObject({
+        restLook: 'name',
+        restColour: 'blue',
+      })
+    })
+  })
+
   it('ignores a tab still open on the code from before the solid and hatch drawings', async () => {
     api.accounts.get(USER)!.plans.exercise[WEEK] = { items: [SQUATS], rev: 1 }
     const { sync, trackers } = await start(emptyState())
@@ -1900,6 +2004,19 @@ describe('diff', () => {
     base.settings.pressAnimation = 'pop'
     expect(diff(base, local)).toEqual([{ kind: 'settings' }])
     expect(diff(local, structuredClone(local))).toEqual([])
+  })
+
+  it('finds a changed Rest days look or colour, and a first pick (K218)', () => {
+    const look = empty()
+    look.settings.restLook = 'name'
+    expect(diff(empty(), look)).toEqual([{ kind: 'settings' }])
+    const colour = empty()
+    colour.settings.restColour = 'sand'
+    expect(diff(empty(), colour)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.restColour = 'green'
+    expect(diff(base, colour)).toEqual([{ kind: 'settings' }])
+    expect(diff(colour, structuredClone(colour))).toEqual([])
   })
 
   it('finds a changed item-page arrangement, and none when it is the same', () => {

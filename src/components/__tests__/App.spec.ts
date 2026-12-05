@@ -744,13 +744,14 @@ describe('the Settings page', () => {
         .findAll('h2')
         .map((h) => h.text()),
     ).toEqual(['Appearance'])
-    // Week title, then Marks, then Theme (K136); the daily targets are set in Edit plan (K56).
+    // Week title, Marks, Rest days and its colour (K218), Press animation, then Theme (K136); the
+    // daily targets are set in Edit plan (K56).
     expect(
       wrapper
         .get(PANEL)
         .findAll('[data-slot="radio-card-label"], [data-slot="segmented-control-label"]')
         .map((l) => l.text()),
-    ).toEqual(['Week title', 'Marks', 'Press animation', 'Theme'])
+    ).toEqual(['Week title', 'Marks', 'Rest days', 'Rest day colour', 'Press animation', 'Theme'])
     expect(wrapper.get(PANEL).find('[data-slot="stepper"]').exists()).toBe(false)
     // The week is off screen, and the bar holds only the wordmark.
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
@@ -1208,6 +1209,27 @@ describe('export and import', () => {
       'Nothing new: everything in that file is already here.',
     )
     expect(wrapper.find('[data-testid="import-summary"]').exists()).toBe(false)
+  })
+
+  it('offers a file whose only news is rest days, and imports them (K218)', async () => {
+    mountApp()
+    await openSettings('data')
+    await choose(
+      jsonFile({
+        format: 'tracker-export',
+        version: 7,
+        trackers: [],
+        sections: { exercise: { plans: {}, log: {}, rest: { '2026-10-19': 0b100 } } },
+      }),
+    )
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+      'Adds zero weekly plans and zero marked days, plus one rest day. Existing plans and marks stay as they are.',
+    )
+    await button('Import').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="import-notice"]').text()).toBe('Imported.')
+    expect(api.accounts.get(USER)!.rest.exercise).toEqual({ '2026-10-19': 0b100 })
   })
 
   it.each([

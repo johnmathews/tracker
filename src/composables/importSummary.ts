@@ -2,6 +2,7 @@ import { useAskStore } from '@/stores/ask'
 import { useDetailsStore } from '@/stores/details'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
+import { restToMasks } from '@/lib/storage'
 import { SECTIONS, isSection } from '@/lib/trackerTypes'
 import { mergeSummary, type ExportData } from '@/lib/transfer'
 import { countOf } from '@/lib/words'
@@ -13,6 +14,8 @@ export type Additions = {
   ticks: number
   /** Items gaining notes or details. */
   details: number
+  /** Days the file marks as rest days that aren't rest days here yet (K218). */
+  rest: number
   /** The file's settings apply: the account has none of its own. */
   settings: boolean
   /** The file's My goals fill goals that are empty (K72): a change on its own. */
@@ -44,7 +47,7 @@ export function useImportSummary() {
 
   function additions(data: ExportData): Additions {
     const kinds = new Map(data.trackers.map((t) => [t.id, t.kind]))
-    let [plans, ticks, items] = [0, 0, 0]
+    let [plans, ticks, items, rest] = [0, 0, 0, 0]
     // Each tracker's plans count separately: a week can gain any of them. Data for no tracker of
     // the file's, or for one the account has as another kind, is skipped, as the API's import
     // skips it.
@@ -52,18 +55,21 @@ export function useImportSummary() {
       const kind = kinds.get(id) ?? (isSection(id) ? SECTIONS[id].id : null)
       if (kind === null || (trackers.has(id) && trackers.kindOf(id) !== kind)) continue
       // Details count by item, as the merge keeps them: an item with rows in any week, a cleared
-      // one too, keeps them all (F6), so every row the store holds counts.
+      // one too, keeps them all (F6), so every row the store holds counts. Rest days count by day,
+      // against the rest days here, as the import merges them (K218).
       const added = mergeSummary(
         {
           plans: trackers.plansOf(id),
           log: trackers.logOf(id),
           details: Object.hasOwn(details.docs, id) ? details.docs[id]! : {},
+          rest: restToMasks(trackers.restOf(id)),
         },
         incoming,
       )
       plans += added.weeks
       ticks += added.ticks
       items += added.details
+      rest += added.rest ?? 0
     }
     const here = new Set(ask.conversations.map((c) => c.id))
     return {
@@ -71,6 +77,7 @@ export function useImportSummary() {
       plans,
       ticks,
       details: items,
+      rest,
       settings: data.settings !== null && planner.savedSettings() === null,
       // As mergeSettings: the file's goals fill empty ones, and never replace any.
       goals: !!data.settings?.goals && !planner.goals,
@@ -86,6 +93,7 @@ export function useImportSummary() {
       a.plans > 0 ||
       a.ticks > 0 ||
       a.details > 0 ||
+      a.rest > 0 ||
       a.settings ||
       a.goals ||
       a.limits ||
@@ -99,6 +107,7 @@ export function useImportSummary() {
       plans,
       ticks,
       details: items,
+      rest,
       settings,
       goals,
       limits,
@@ -110,6 +119,7 @@ export function useImportSummary() {
     // summary leaves it out.
     const extras: string[] = []
     if (added) extras.push(countOf(added, 'tracker'))
+    if (rest) extras.push(countOf(rest, 'rest day'))
     if (items) extras.push(`the notes and details of ${countOf(items, 'item')}`)
     if (settings) extras.push('the exercises and foods a day')
     if (goals) extras.push('your goals')

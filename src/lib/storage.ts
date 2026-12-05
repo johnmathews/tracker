@@ -195,6 +195,30 @@ export function isWeekTitle(v: unknown): v is WeekTitle {
   return (WEEK_TITLES as readonly unknown[]).includes(v)
 }
 
+/**
+ * How a rest day looks in the week (K218): a band down its column, or its name only. Saved with
+ * the account; the API's REST_LOOKS.
+ */
+export const REST_LOOKS = ['band', 'name'] as const
+export type RestLook = (typeof REST_LOOKS)[number]
+export function isRestLook(v: unknown): v is RestLook {
+  return (REST_LOOKS as readonly unknown[]).includes(v)
+}
+/** Band until the account's look is known (K218), as the API's default. */
+export const DEFAULT_REST_LOOK: RestLook = 'band'
+
+/**
+ * A rest day's colour (K218): one of the four measured pairs of ink and band (K225), each the
+ * tokens `rest-<colour>` and `rest-band-<colour>`. Saved with the account; the API's REST_COLOURS.
+ */
+export const REST_COLOURS = ['green', 'blue', 'violet', 'sand'] as const
+export type RestColour = (typeof REST_COLOURS)[number]
+export function isRestColour(v: unknown): v is RestColour {
+  return (REST_COLOURS as readonly unknown[]).includes(v)
+}
+/** Green until the account's colour is known (K218), as the API's default. */
+export const DEFAULT_REST_COLOUR: RestColour = 'green'
+
 /** Exercise plans per week plus the log: `{ plans, log }`. */
 export const DATA_KEY = 'tracker-v2'
 /** Food plans per week plus the diet log. */
@@ -765,6 +789,13 @@ export type PortableSettings = Pick<
    * account's.
    */
   pressAnimation?: PressAnimation
+  /**
+   * Rest days, Band or Name only, and Rest day colour (K218), saved with the account. Each is left
+   * out where it isn't known (a cache, file or tab from before them): it then shows Band in Green,
+   * and a body without it keeps the account's (K222).
+   */
+  restLook?: RestLook
+  restColour?: RestColour
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -783,7 +814,8 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
 /**
  * Any `#rrggbb` accent, daily picks for exercises and foods clamped to 1–8, each falling back to
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
- * WEEK_TITLES, the press animation only when it is one of its choices (K206), My goals and Your limits as `normaliseGoals` and
+ * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
+ * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), My goals and Your limits as `normaliseGoals` and
  * `normaliseLimits` read them, and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
@@ -810,6 +842,8 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(typeof v.dailyGoal === 'boolean' ? { dailyGoal: v.dailyGoal } : {}),
     ...(isWeekTitle(v.weekTitle) ? { weekTitle: v.weekTitle } : {}),
     ...(isPressAnimation(v.pressAnimation) ? { pressAnimation: v.pressAnimation } : {}),
+    ...(isRestLook(v.restLook) ? { restLook: v.restLook } : {}),
+    ...(isRestColour(v.restColour) ? { restColour: v.restColour } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

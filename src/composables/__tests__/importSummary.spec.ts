@@ -18,6 +18,8 @@ const SWIM: TrackerInfo = {
 }
 const PLAN = { [WEEK]: [{ id: 'a', name: 'A', target: 2 }] }
 const LOG = { [WEEK]: { a: ['great' as const, null, null, null, null, null, null] } }
+/** A week with Wednesday rested, as the trackers store keeps rest days (K218). */
+const REST_WED = [false, false, true, false, false, false, false]
 
 /** A file's data, as `parseExport` reads it, with the first three trackers and `more`. */
 function file(more: Partial<ExportData> = {}): ExportData {
@@ -96,6 +98,47 @@ describe('what an import adds (K123)', () => {
       },
     })
     expect(summary.additions(data)).toMatchObject({ details: 1 })
+  })
+
+  it('imports a file whose only news is rest days, and names them (K218)', () => {
+    const t = useTrackersStore()
+    // Wednesday is a rest day here already; the file brings it again, with Monday and Friday.
+    t.adopt(firstTrackers(null), { exercise: { plans: {}, log: {}, rest: { [WEEK]: REST_WED } } })
+    const summary = useImportSummary()
+    const data = file({
+      sections: {
+        ...file().sections,
+        exercise: { plans: {}, log: {}, details: {}, rest: { [WEEK]: 0b10101 } },
+      },
+    })
+    expect(summary.additions(data)).toMatchObject({ plans: 0, ticks: 0, rest: 2 })
+    expect(summary.addsAnything(data)).toBe(true)
+    expect(summary.describe(data)).toBe(
+      'Adds zero weekly plans and zero marked days, plus two rest days. Existing plans and marks stay as they are.',
+    )
+    // The same rest days again add nothing.
+    const again = file({
+      sections: {
+        ...file().sections,
+        exercise: { plans: {}, log: {}, details: {}, rest: { [WEEK]: 0b100 } },
+      },
+    })
+    expect(summary.additions(again)).toMatchObject({ rest: 0 })
+    expect(summary.addsAnything(again)).toBe(false)
+  })
+
+  it('names one rest day beside the other news, and none when the file has none', () => {
+    const summary = useImportSummary()
+    const data = file({
+      sections: {
+        ...file().sections,
+        exercise: { plans: PLAN, log: {}, details: {}, rest: { [WEEK]: 0b1 } },
+      },
+    })
+    expect(summary.describe(data)).toBe(
+      'Adds one weekly plan and zero marked days, plus one rest day. Existing plans and marks stay as they are.',
+    )
+    expect(summary.additions(file())).toMatchObject({ rest: 0 })
   })
 
   it('reads a file from before version 6 onto the first three trackers', () => {

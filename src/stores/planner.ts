@@ -11,6 +11,8 @@ import {
   weekTitle as weekTitleOf,
 } from '@/lib/dates'
 import {
+  DEFAULT_REST_COLOUR,
+  DEFAULT_REST_LOOK,
   DEFAULT_SETTINGS,
   SETTINGS_KEY,
   isRecord,
@@ -22,6 +24,8 @@ import {
   writeKey,
   type KnownSettings,
   type MarkSet,
+  type RestColour,
+  type RestLook,
   type WeekTitle,
   parsePressAnimation,
 } from '@/lib/storage'
@@ -93,6 +97,17 @@ export const usePlannerStore = defineStore('planner', () => {
   const weekTitle = ref<WeekTitle>(DEFAULT_SETTINGS.weekTitle)
   /** Whether `weekTitle` came from the server, a cache that carried it, or the person. */
   const weekTitleKnown = ref(false)
+  /** Rest days (K218): a band down a rest day's column, or its name only; the account's. */
+  const restLook = ref<RestLook>(DEFAULT_REST_LOOK)
+  /**
+   * Whether `restLook` came from the server, a cache that carried it, or the person. Until then it
+   * is a stand-in, never sent or cached: a tab that hasn't read it would reset the saved one (F3).
+   */
+  const restLookKnown = ref(false)
+  /** Rest day colour (K218): one of the four measured pairs; the account's. */
+  const restColour = ref<RestColour>(DEFAULT_REST_COLOUR)
+  /** Whether `restColour` is known, as `restLookKnown`. */
+  const restColourKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -197,8 +212,9 @@ export const usePlannerStore = defineStore('planner', () => {
   /**
    * Replace the user's settings wholesale: from the cache, the server, or another tab. Settings
    * without goals (a tab from before My goals wrote them) keep the goals this tab has, those
-   * without limits keep its limits (K107), and those without Daily goal its Daily goal (K85). The
-   * daily picks they carry are the trackers' (K123), which the trackers store adopts.
+   * without limits keep its limits (K107), and those without Daily goal its Daily goal (K85); the
+   * week title, the press animation and the rest look and colour (K218) the same way. The daily
+   * picks they carry are the trackers' (K123), which the trackers store adopts.
    */
   function adopt(settings: KnownSettings | PlannerSettings | null): void {
     accent.value = settings?.accent ?? DEFAULT_SETTINGS.accent
@@ -222,6 +238,14 @@ export const usePlannerStore = defineStore('planner', () => {
       pressAnimationPick.value = settings.pressAnimation
       pressAnimationKnown.value = true
     }
+    if (settings?.restLook !== undefined) {
+      restLook.value = settings.restLook
+      restLookKnown.value = true
+    }
+    if (settings?.restColour !== undefined) {
+      restColour.value = settings.restColour
+      restColourKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -243,6 +267,10 @@ export const usePlannerStore = defineStore('planner', () => {
     weekTitleKnown.value = false
     pressAnimationPick.value = parsePressAnimation(readKey(SETTINGS_KEY))
     pressAnimationKnown.value = false
+    restLook.value = DEFAULT_REST_LOOK
+    restLookKnown.value = false
+    restColour.value = DEFAULT_REST_COLOUR
+    restColourKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -281,6 +309,20 @@ export const usePlannerStore = defineStore('planner', () => {
     weekTitleKnown.value = true
     settingsSaved.value = true
   }
+  /** Rest days, Band or Name only (K218), from Settings; it syncs. */
+  function setRestLook(next: RestLook): void {
+    if (restLookKnown.value && next === restLook.value) return
+    restLook.value = next
+    restLookKnown.value = true
+    settingsSaved.value = true
+  }
+  /** Rest day colour (K218), from Settings; it syncs. */
+  function setRestColour(next: RestColour): void {
+    if (restColourKnown.value && next === restColour.value) return
+    restColour.value = next
+    restColourKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -296,9 +338,9 @@ export const usePlannerStore = defineStore('planner', () => {
   }
 
   /**
-   * The settings to send and cache, but the daily picks: the accent, the goals and the limits only
-   * once each is known, and the item pages' arrangement (left out while every page has the
-   * default).
+   * The settings to send and cache, but the daily picks: the accent, the goals, the limits and
+   * the other picks only once each is known, and the item pages' arrangement (left out while
+   * every page has the default).
    */
   function portableSettings(): PlannerSettings {
     return {
@@ -308,6 +350,8 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(pressAnimationKnown.value && pressAnimationPick.value
         ? { pressAnimation: pressAnimationPick.value }
         : {}),
+      ...(restLookKnown.value ? { restLook: restLook.value } : {}),
+      ...(restColourKnown.value ? { restColour: restColour.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -354,6 +398,12 @@ export const usePlannerStore = defineStore('planner', () => {
     weekTitle,
     weekTitleKnown,
     setWeekTitle,
+    restLook,
+    restLookKnown,
+    setRestLook,
+    restColour,
+    restColourKnown,
+    setRestColour,
     otherWeek,
     dates,
     barLabel,

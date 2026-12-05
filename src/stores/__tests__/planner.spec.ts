@@ -186,6 +186,65 @@ describe('planner store', () => {
     expect(s.pressAnimation).toBe('pop')
   })
 
+  it('shows Band in Green until the account’s are known, and never sends the stand-ins (K218)', () => {
+    const s = usePlannerStore()
+    expect([s.restLook, s.restColour]).toEqual(['band', 'green'])
+    expect([s.restLookKnown, s.restColourKnown]).toEqual([false, false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    const sent = s.portableSettings()
+    expect(['restLook' in sent, 'restColour' in sent]).toEqual([false, false])
+    // A pick from Settings is known at once, each on its own, and goes with the account.
+    s.setRestColour('blue')
+    expect(s.portableSettings()).toMatchObject({ restColour: 'blue' })
+    expect('restLook' in s.portableSettings()).toBe(false)
+    s.setRestLook('name')
+    expect(s.savedSettings()).toMatchObject({ restLook: 'name', restColour: 'blue' })
+    // Neither is the device's: the settings key is untouched.
+    expect(stored(SETTINGS_KEY)).toBeNull()
+  })
+
+  it('keeps the saved Rest days and colour when settings come without them (K218)', () => {
+    const s = usePlannerStore()
+    const saved = { accent: '#30d158', goals: '', limits: '' }
+    s.adopt({ ...saved, restLook: 'name', restColour: 'violet' })
+    expect([s.restLook, s.restColour, s.restLookKnown, s.restColourKnown]).toEqual([
+      'name',
+      'violet',
+      true,
+      true,
+    ])
+    // A cache or another tab from before rest days: the choice stays, and is still sent.
+    s.adopt(saved)
+    expect([s.restLook, s.restColour]).toEqual(['name', 'violet'])
+    expect(s.portableSettings()).toMatchObject({ restLook: 'name', restColour: 'violet' })
+    // Settings with only one of them change only that one.
+    s.adopt({ ...saved, restColour: 'sand' })
+    expect([s.restLook, s.restColour]).toEqual(['name', 'sand'])
+    // Signed out, they go back to the stand-ins, unknown.
+    s.clear()
+    expect([s.restLook, s.restColour, s.restLookKnown, s.restColourKnown]).toEqual([
+      'band',
+      'green',
+      false,
+      false,
+    ])
+  })
+
+  it('counts the same pick again as no change once it is known (K218)', () => {
+    const s = usePlannerStore()
+    s.adopt({ accent: '#30d158', goals: '', limits: '', restLook: 'band', restColour: 'green' })
+    // No settings saved now, but the picks stay known: the same pick again saves nothing.
+    s.adopt(null)
+    s.setRestLook('band')
+    s.setRestColour('green')
+    expect(s.savedSettings()).toBeNull()
+    // Unknown, the same value as the stand-in is still a pick: it makes the value known.
+    s.clear()
+    s.setRestLook('band')
+    s.setRestColour('green')
+    expect(s.savedSettings()).toMatchObject({ restLook: 'band', restColour: 'green' })
+  })
+
   it('plays nothing unpicked when the device asks for reduced motion; a pick plays anyway', () => {
     const s = usePlannerStore()
     s.reducedMotion = true

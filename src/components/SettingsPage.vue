@@ -7,7 +7,17 @@ import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { request } from '@/lib/api'
 import { useImportSummary } from '@/composables/importSummary'
-import { MARK_KINDS, MARK_SETS, isMarkSet, isWeekTitle, type MarkSet } from '@/lib/storage'
+import {
+  MARK_KINDS,
+  MARK_SETS,
+  REST_COLOURS,
+  REST_LOOKS,
+  isMarkSet,
+  isWeekTitle,
+  type MarkSet,
+  type RestColour,
+  type RestLook,
+} from '@/lib/storage'
 import { THEMES, type Theme } from '@/lib/theme'
 import {
   PRESS_ANIMATION_CHOICES,
@@ -23,7 +33,7 @@ import { downloadExport, parseExport, type ExportData, type ParseError } from '@
 import { Button } from '@/components/ui/button'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
 import { InlineMessage } from '@/components/ui/inline-message'
-import { RadioCard } from '@/components/ui/radio-card'
+import { RadioCard, RadioCardSwatch } from '@/components/ui/radio-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -49,6 +59,19 @@ const MARK_SET_NAMES: Record<MarkSet, string> = {
   'stamped-faces': 'Stamped faces',
 }
 const MARK_SET_OPTIONS = MARK_SETS.map((m) => ({ value: m, label: MARK_SET_NAMES[m] }))
+/** Rest days (K218): a band down the day, or its name only, each with a small week as its picture. */
+const REST_LOOK_NAMES: Record<RestLook, string> = { band: 'Band', name: 'Name only' }
+const REST_LOOK_OPTIONS = REST_LOOKS.map((l) => ({ value: l, label: REST_LOOK_NAMES[l] }))
+/** The small week in each Rest days option: Tuesday to Thursday, Wednesday rested. */
+const REST_SAMPLE_DAYS = ['Tue', 'Wed', 'Thu'] as const
+/** Rest day colour (K218): the four measured pairs (K225), short rows each ending in a swatch. */
+const REST_COLOUR_NAMES: Record<RestColour, string> = {
+  green: 'Green',
+  blue: 'Blue',
+  violet: 'Violet',
+  sand: 'Sand',
+}
+const REST_COLOUR_OPTIONS = REST_COLOURS.map((c) => ({ value: c, label: REST_COLOUR_NAMES[c] }))
 /** Press animation (K204, K205): the nine, then Random and None, as short rows in columns. */
 const PRESS_ANIMATION_OPTIONS = PRESS_ANIMATION_CHOICES.map((a) => ({
   value: a,
@@ -134,6 +157,18 @@ const weekTitle = computed({
   set: (value: string) => {
     if (isWeekTitle(value)) store.setWeekTitle(value)
   },
+})
+/**
+ * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
+ * RadioCard gives only its options' values, as Theme's SegmentedControl does.
+ */
+const restLook = computed({
+  get: () => store.restLook,
+  set: (value: string) => store.setRestLook(value as RestLook),
+})
+const restColour = computed({
+  get: () => store.restColour,
+  set: (value: string) => store.setRestColour(value as RestColour),
 })
 const markSet = computed({
   get: () => store.markSet,
@@ -227,7 +262,8 @@ async function confirmImport(data: ExportData): Promise<void> {
 <!--
   The Settings page (brand/design-system/project/components/SettingsPage), at #/settings, with no
   Header (K52): a link back to the week, the heading, then a tab per section (K119, the Tabs card):
-  Appearance (Week title, Marks, Press animation (K205), then Theme, K136), Daily goal (K85), Your data and Connections
+  Appearance (Week title, Marks, Rest days and Rest day colour (K218), Press animation (K205), then
+  Theme, K136), Daily goal (K85), Your data and Connections
   (ConnectionsSection), each at #/settings/<tab>. My goals, Your limits and the account are on the
   Profile page (K106, K107). The daily targets are set in Edit plan (K56). Full width in rows like
   the week (K51): the open section's heading in the week's name column, its settings beside it,
@@ -293,6 +329,65 @@ async function confirmImport(data: ExportData): Promise<void> {
                 >
                   <DayMarkDrawing :mark="kind" :set="option.value as MarkSet" />
                 </span>
+              </template>
+            </RadioCard>
+            <div class="flex flex-col gap-3">
+              <RadioCard
+                v-model="restLook"
+                label="Rest days"
+                :options="REST_LOOK_OPTIONS"
+                data-testid="rest-look-control"
+              >
+                <template #picture="{ option }">
+                  <!-- A small Tue to Thu week, Wednesday rested in the chosen colour (K218). -->
+                  <span class="flex gap-0.5" data-testid="rest-look-sample">
+                    <span
+                      v-for="day in REST_SAMPLE_DAYS"
+                      :key="day"
+                      :data-day="day"
+                      :data-rest="day === 'Wed' ? '' : undefined"
+                      :class="[
+                        'flex w-14 flex-col items-center rounded-lg pt-1',
+                        day === 'Wed' && option.value === 'band' && 'bg-rest-band',
+                      ]"
+                    >
+                      <span
+                        :class="[
+                          'text-[16px] leading-5 font-semibold',
+                          day === 'Wed' ? 'text-rest' : 'text-ink',
+                        ]"
+                        >{{ day }}</span
+                      >
+                      <span
+                        class="h-[18px] font-serif text-[15px] leading-[18px] text-rest italic"
+                        >{{ day === 'Wed' ? 'rest' : '' }}</span
+                      >
+                      <span class="mt-1 mb-1.5 h-px w-full bg-ink" />
+                      <span
+                        v-for="box in 2"
+                        :key="box"
+                        class="mb-1.5 size-[26px] rounded-[3px] border-[1.5px] border-control-border"
+                      />
+                    </span>
+                  </span>
+                </template>
+              </RadioCard>
+              <p
+                class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                data-testid="rest-look-hint"
+              >
+                Press a day’s name in the week to mark it as a rest day.
+              </p>
+            </div>
+            <RadioCard
+              v-model="restColour"
+              label="Rest day colour"
+              :options="REST_COLOUR_OPTIONS"
+              columns
+              data-testid="rest-colour-control"
+            >
+              <template #picture="{ option }">
+                <RadioCardSwatch :colour="option.value as RestColour" />
               </template>
             </RadioCard>
             <div class="flex flex-col gap-3">

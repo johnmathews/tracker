@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
-import { RadioCard } from '@/components/ui/radio-card'
-import { MARK_KINDS, type MarkSet } from '@/lib/storage'
+import { RadioCard, RadioCardSwatch } from '@/components/ui/radio-card'
+import { MARK_KINDS, type MarkSet, type RestColour } from '@/lib/storage'
 import { PRESS_ANIMATION_CHOICES, PRESS_ANIMATION_NAMES } from '@/lib/pressAnimation'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -28,7 +28,16 @@ const ANIMATIONS = PRESS_ANIMATION_CHOICES.map((a) => ({
   label: PRESS_ANIMATION_NAMES[a],
 }))
 
+// Settings' Rest day colour (K218): short rows in columns, each ending in its colour's swatch.
+const COLOURS = [
+  { value: 'green', label: 'Green' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'sand', label: 'Sand' },
+]
+
 const chosen = ref('ticks')
+const colour = ref('green')
 const animation = ref('pop')
 const focus = ref('squiggles')
 const access = ref('read')
@@ -73,6 +82,20 @@ const access = ref('read')
         columns
         class="max-w-xl"
       />
+    </StateExample>
+    <StateExample state="A swatch in columns: Rest day colour in Settings, Green chosen (K218)">
+      <RadioCard
+        id="sg-radio-card-swatches"
+        v-model="colour"
+        label="Rest day colour"
+        :options="COLOURS"
+        columns
+        class="max-w-xl"
+      >
+        <template #picture="{ option }">
+          <RadioCardSwatch :colour="option.value as RestColour" />
+        </template>
+      </RadioCard>
     </StateExample>
   </ExampleGroup>
 </template>

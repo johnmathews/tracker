@@ -277,6 +277,31 @@
 }
 
 /*
+ * A rest day's colour (K218, K225). App sets `data-rest-colour` on <html> from the account's Rest
+ * day colour, and these rules point the rest roles at that colour's pair of tokens: `--rest` (the
+ * day's name and "rest") and `--rest-band` (the band, and the Rest days pictures in Settings).
+ * Green applies with no attribute too, before the app sets one. tokens.css gives each token its
+ * light and `.dark` value; the print block below gives the paper's.
+ */
+:root,
+[data-rest-colour='green'] {
+  --rest: var(--rest-green);
+  --rest-band: var(--rest-band-green);
+}
+[data-rest-colour='blue'] {
+  --rest: var(--rest-blue);
+  --rest-band: var(--rest-band-blue);
+}
+[data-rest-colour='violet'] {
+  --rest: var(--rest-violet);
+  --rest-band: var(--rest-band-violet);
+}
+[data-rest-colour='sand'] {
+  --rest: var(--rest-sand);
+  --rest-band: var(--rest-band-sand);
+}
+
+/*
  * The Ask page at about 70% of the Settings sizes (K83, the 261108-navbar-and-ask mockup's S2):
  * text and labels max(14px, 14u), its title max(24px, 28u), the history panel max(210px, 230u)
  * and the question column 180u. Controls keep their 44px floor. Its controls take these through
@@ -729,6 +754,31 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* A swatch in columns (RadioCard, K218): as many as fit at 170u, one to a row folded, each row on
+   one line with its swatch at the end, not under the name as a tile's picture goes. */
+:is([data-slot='settings-page'], [data-slot='dialog'])
+  [data-slot='radio-card'][data-swatches]
+  [role='radiogroup'] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 170)), 1fr));
+}
+:is([data-slot='settings-page'], [data-slot='dialog'])
+  [data-slot='radio-card'][data-swatches]
+  [data-slot='radio-card-option'] {
+  flex-wrap: nowrap;
+}
+:is([data-slot='settings-page'], [data-slot='dialog'])
+  [data-slot='radio-card'][data-swatches]
+  [data-slot='radio-card-picture'] {
+  width: auto;
+  padding-left: 0;
+}
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  :is([data-slot='settings-page'], [data-slot='dialog'])
+    [data-slot='radio-card'][data-swatches]
+    [role='radiogroup'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 /* The Ask page's question box is taller than a Settings field (the mockup's 120u), and its start
    questions wrap inside their buttons, at the body weight, rather than run past a phone's edge. */
@@ -873,6 +923,9 @@
   --color-caution-ink: var(--caution-ink);
   --color-paused-ink: var(--paused-ink);
   --color-scrim: var(--scrim);
+  /* A rest day (K218): the chosen colour's ink and band, from the root's `data-rest-colour`. */
+  --color-rest: var(--rest);
+  --color-rest-band: var(--rest-band);
 }
 
 /* Tailwind's text sizes on the type scale (K19): `text-base` is `body`, 18/26, as in buttons,
@@ -991,6 +1044,17 @@
     --pen: #2e7a4c;
     --pen-partial: #f2b300;
     --pen-missed: #c0392b;
+    /* A rest day on paper (K224): the name and "rest" in the light ink of the chosen colour, which
+       `--rest` takes through its token, and no band, as Name only. */
+    --rest-green: #2f6e47;
+    --rest-blue: #2f5f9e;
+    --rest-violet: #5a4aa0;
+    --rest-sand: #6b5a3e;
+    --rest-band-green: transparent;
+    --rest-band-blue: transparent;
+    --rest-band-violet: transparent;
+    --rest-band-sand: transparent;
+    --rest-band: transparent;
     --shadow-overlay: none;
     color-scheme: light;
     /* The planner's sizes at their fixed values: paper doesn't follow the screen. */
