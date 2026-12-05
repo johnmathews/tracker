@@ -1,0 +1,21 @@
+{
+  "description": "An account with no rest days takes the file's whole, beside its marks (K218).",
+  "existing": {
+    "plans": {},
+    "log": { "2026-10-19": { "pu": ["great", null, null, null, null, null, null] } },
+    "details": {}
+  },
+  "incoming": {
+    "plans": {},
+    "log": { "2026-10-19": { "pu": [null, "great", null, null, null, null, null] } },
+    "details": {},
+    "rest": { "2026-10-19": 3 }
+  },
+  "expected": {
+    "plans": {},
+    "log": { "2026-10-19": { "pu": ["great", "great", null, null, null, null, null] } },
+    "details": {},
+    "rest": { "2026-10-19": 3 }
+  },
+  "summary": { "weeks": 0, "ticks": 1, "details": 0, "rest": 2 }
+}

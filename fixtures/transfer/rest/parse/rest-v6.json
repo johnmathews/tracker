@@ -1,0 +1,21 @@
+{
+  "description": "A version 6 file reads rest days as a version 7 file does (K218): they take no new version.",
+  "input": {
+    "format": "tracker-export",
+    "version": 6,
+    "trackers": [],
+    "sections": { "cardio": { "plans": {}, "log": {}, "rest": { "2026-10-19": 65 } } }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [],
+      "sections": {
+        "exercise": { "plans": {}, "log": {}, "details": {} },
+        "cardio": { "plans": {}, "log": {}, "details": {}, "rest": { "2026-10-19": 65 } },
+        "diet": { "plans": {}, "log": {}, "details": {} }
+      },
+      "settings": null
+    }
+  }
+}

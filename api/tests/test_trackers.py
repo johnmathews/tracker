@@ -26,6 +26,8 @@ from .test_api import (
     sign_up,
 )
 
+#: What saved settings carry for the rest look and colour until they are picked (K218).
+REST_DEFAULTS = {"restLook": "band", "restColour": "green"}
 #: The conftest clock's day, 2026-10-23, is a Friday: its week starts on this Monday.
 THIS_WEEK = "2026-10-19"
 NEXT_WEEK = "2026-10-26"
@@ -67,7 +69,7 @@ def test_a_new_tracker_goes_last_empty_from_this_week(client: TestClient, config
     }
     assert ids(client) == ["exercise", "cardio", "diet", tracker["id"]]
     state = client.get("/api/state").json()
-    assert state["sections"][tracker["id"]] == {"plans": {}, "log": {}, "revs": {}}
+    assert state["sections"][tracker["id"]] == {"plans": {}, "log": {}, "revs": {}, "rest": {}}
     assert (state["details"][tracker["id"]], state["detailRevs"][tracker["id"]]) == ({}, {})
     # A second goes after it, and each kind starts with its own daily target.
     food = create(client, name="Supplements", kind="food").json()
@@ -274,6 +276,21 @@ def test_delete_ends_the_tracker_from_the_week_given(client: TestClient, config:
     assert tracker["id"] in ids(client)
 
 
+def test_delete_keeps_the_trackers_rest_days_as_it_keeps_its_marks(
+    client: TestClient, config: Config
+) -> None:
+    """Delete tracker ends it and keeps its history (K122): no row is deleted, so its rest days
+    (K218) stay with its marks for the weeks it showed in. They go only with the account."""
+    sign_up(client, config)
+    tracker = create(client, week="2026-10-05").json()["id"]
+    client.put(f"/api/rest/{tracker}/2026-10-12/1", json={"rest": True})
+    client.put(f"/api/ticks/{tracker}/2026-10-12/pu/1", json={"mark": "great"})
+    assert client.post(f"/api/trackers/{tracker}/end", json={}).status_code == 200
+    section = client.get("/api/state").json()["sections"][tracker]
+    assert section["rest"] == {"2026-10-12": 0b10}
+    assert section["log"]["2026-10-12"]["pu"][1] == "great"
+
+
 def test_delete_on_a_programme_tracker_ends_its_run_from_today(
     client: TestClient, config: Config
 ) -> None:
@@ -376,6 +393,7 @@ def test_writes_go_to_a_new_tracker_by_its_kind(client: TestClient, config: Conf
         "plans": {WEEK: [{"id": "d3", "name": "Vitamin D", "target": 7}]},
         "log": {WEEK: {"d3": ["great"] + [None] * 6}},
         "revs": {WEEK: 1},
+        "rest": {},
     }
     assert state["details"][supplements] == {"d3": {"notes": "Pill."}}
     assert state["detailRevs"][supplements] == {"d3": 1}
@@ -415,6 +433,7 @@ def test_a_mobility_tracker_plans_holds_and_reps_without_weight(
     [
         (f"/api/plans/nope/{WEEK}", {"items": [], "rev": 0}),
         (f"/api/ticks/nope/{WEEK}/pu/0", {"mark": "great"}),
+        (f"/api/rest/nope/{WEEK}/0", {"rest": True}),
         ("/api/details/nope/pu", {"details": {}, "rev": 0}),
     ],
 )
@@ -477,6 +496,7 @@ def test_the_state_carries_trackers_and_the_older_keys(client: TestClient, confi
         "plans": {WEEK: [PUSHUPS]},
         "log": {WEEK: {"pu": ["partial"] + [None] * 6}},
         "revs": {WEEK: 1},
+        "rest": {},
     }
     assert state["sections"]["exercise"] == exercise
     # The route without a week writes the current week, WEEK; the older keys read that week.
@@ -618,7 +638,9 @@ def test_the_v7_sample_imports_and_exports_as_it_was(client: TestClient, config:
     r = post_import(client, sample)
     assert (r.json()["trackers"], r.json()["details"]) == (2, 4)
     exported = client.get("/api/export").json()
-    assert {**exported, "exportedAt": ""} == {**sample, "exportedAt": ""}
+    # Saved settings always carry the rest look and colour (K218); the sample is from before them.
+    settings = {**sample["settings"], **REST_DEFAULTS}
+    assert {**exported, "exportedAt": ""} == {**sample, "settings": settings, "exportedAt": ""}
     assert json.loads(json.dumps(exported)) == exported
 
 
@@ -644,6 +666,7 @@ def test_the_v6_sample_imports_each_document_at_its_trackers_first_week(
         **sample,
         "version": 7,
         "details": details,
+        "settings": {**sample["settings"], **REST_DEFAULTS},
         "exportedAt": "",
     }
 

@@ -167,6 +167,11 @@ type Counts = list[int]
 #: Each week's counted items by item id; a row with no count is left out.
 type CountLog = dict[str, dict[str, Counts]]
 NO_COUNTS: Counts = [0] * 7
+#: A tracker's rest days (K218): each Monday to a 7-bit mask of its rest days, Monday in bit 0,
+#: as `rest_days` stores them. A week with no rest day is left out.
+type RestLog = dict[str, int]
+#: The widest rest mask: all seven days.
+ALL_DAYS = 0b1111111
 
 
 class Details(TypedDict, total=False):
@@ -192,13 +197,15 @@ type DetailsMap = dict[str, WeekDetails]
 
 
 class Tracked(TypedDict):
-    """One tracker's plans, log and counted sets, and its items' details as one week shows
-    them."""
+    """One tracker's plans, log, counted sets and rest days, and its items' details as one week
+    shows them."""
 
     plans: Plans
     log: Log
     counts: CountLog
     details: DetailsByItem
+    #: The rest days (K218) by Monday; `{}` for none.
+    rest: RestLog
 
 
 class SectionData(TypedDict):
@@ -210,6 +217,8 @@ class SectionData(TypedDict):
     details: DetailsMap
     #: The sets counted on marked days (K198); left out when no day has a count.
     counts: NotRequired[CountLog]
+    #: The rest days (K218) by Monday; left out when there are none.
+    rest: NotRequired[RestLog]
 
 
 class TrackerInfo(TypedDict):
@@ -268,6 +277,18 @@ PRESS_ANIMATIONS: tuple[PressAnimation, ...] = (
     "none",
 )
 
+#: How the week shows a rest day (K218): a band down the day, or the day's name alone. Saved with
+#: the account; Band until it is set.
+type RestLook = Literal["band", "name"]
+REST_LOOKS: tuple[RestLook, ...] = ("band", "name")
+DEFAULT_REST_LOOK: RestLook = "band"
+
+#: The colour of a rest day (K218), one of four measured pairs. Saved with the account; Green
+#: until it is set.
+type RestColour = Literal["green", "blue", "violet", "sand"]
+REST_COLOURS: tuple[RestColour, ...] = ("green", "blue", "violet", "sand")
+DEFAULT_REST_COLOUR: RestColour = "green"
+
 
 class Portable(TypedDict):
     """The settings that belong to the person rather than the device: everything but the theme."""
@@ -291,6 +312,12 @@ class Portable(TypedDict):
     #: The press animation (K204), saved with the account (K206). Left out while it is unpicked,
     #: even in settings the API has saved: unpicked lets each device choose by reduced motion.
     pressAnimation: NotRequired[PressAnimation]
+    #: Rest days (K218): Band or Name only. Left out where it isn't known (a file or a tab from
+    #: before it), which reads as Band; settings the API has saved always have it.
+    restLook: NotRequired[RestLook]
+    #: Rest day colour (K218). Left out where it isn't known, which reads as Green; settings the
+    #: API has saved always have it.
+    restColour: NotRequired[RestColour]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -406,6 +433,8 @@ class Summary(TypedDict):
     weeks: int
     ticks: int
     details: int
+    #: The rest days a merge adds (K218); present only when the file carries any.
+    rest: NotRequired[int]
 
 
 class ExportError(ValueError):
@@ -789,6 +818,14 @@ def check_details_id(item_id: str) -> str:
     return check_item_id(item_id)
 
 
+def check_rest_body(body: dict[str, Any]) -> bool:
+    """A rest write's `rest`: true to make the day a rest day, false to clear it (K218)."""
+    rest = body.get("rest")
+    if not isinstance(rest, bool):
+        raise Invalid("rest must be true or false")
+    return rest
+
+
 def check_day(day: int) -> int:
     if not 0 <= day <= 6:
         raise Invalid("day must be 0 (Monday) to 6 (Sunday)")
@@ -1051,6 +1088,19 @@ def normalise_counts(v: object, log: Log) -> CountLog:
     return out
 
 
+def normalise_rest(v: object) -> RestLog:
+    """A file's rest days (K218), `{monday: mask}`. A key that isn't a Monday written
+    `YYYY-MM-DD` drops, as does a value that isn't a whole number from 1 to 127."""
+    out: RestLog = {}
+    if not isinstance(v, dict):
+        return out
+    for week, raw in v.items():
+        n = as_number(raw)
+        if is_monday(week) and n is not None and n.is_integer() and 1 <= n <= ALL_DAYS:
+            out[week] = int(n)
+    return out
+
+
 def pack_counts(counts: Sequence[int]) -> int:
     """Seven counts as `ticks.counts`: day d in bits 5d to 5d + 4."""
     return sum((c & _COUNT_MASK) << (COUNT_BITS * d) for d, c in enumerate(counts[:7]))
@@ -1085,6 +1135,14 @@ def is_press_animation(v: object) -> TypeIs[PressAnimation]:
     return isinstance(v, str) and v in PRESS_ANIMATIONS
 
 
+def is_rest_look(v: object) -> TypeIs[RestLook]:
+    return isinstance(v, str) and v in REST_LOOKS
+
+
+def is_rest_colour(v: object) -> TypeIs[RestColour]:
+    return isinstance(v, str) and v in REST_COLOURS
+
+
 def normalise_portable(v: dict[str, Any]) -> Portable:
     accent = v.get("accent")
     out: Portable = {
@@ -1112,6 +1170,12 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     press_animation = v.get("pressAnimation")
     if is_press_animation(press_animation):
         out["pressAnimation"] = press_animation
+    # Kept only when each is one of its choices (K218): anything else is not known.
+    rest_look, rest_colour = v.get("restLook"), v.get("restColour")
+    if is_rest_look(rest_look):
+        out["restLook"] = rest_look
+    if is_rest_colour(rest_colour):
+        out["restColour"] = rest_colour
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections
@@ -1232,7 +1296,8 @@ def tracked(kind: TypeId, v: object, details: object, *, undated: str | None) ->
     A version 7 file's details are rows by week (`undated` None). A version 6 file's are one
     document per item, which goes at the tracker's first week, or at `undated`, the importing
     side's current week, with neither (D3). The section's counted sets (K198) come along when
-    any day has one (`normalise_counts`)."""
+    any day has one (`normalise_counts`), and its rest days (K218) when it has any
+    (`normalise_rest`): neither takes a new version."""
     raw: dict[str, Any] = v if isinstance(v, dict) else {}
     plans = normalise_plans(kind, raw.get("plans"))
     log = normalise_log(raw.get("log"))
@@ -1249,6 +1314,9 @@ def tracked(kind: TypeId, v: object, details: object, *, undated: str | None) ->
     counts = normalise_counts(raw.get("counts"), log)
     if counts:
         out["counts"] = counts
+    rest = normalise_rest(raw.get("rest"))
+    if rest:
+        out["rest"] = rest
     return out
 
 
@@ -1559,7 +1627,9 @@ def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
     item with any rows keeps them all, and one with none takes all of the file's. A cleared row
     (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6).
     A day's counted sets (K198) go with its mark: a marked day keeps its count, and an empty one
-    takes the file's. `counts` is left out when no day has one. Returns new objects."""
+    takes the file's. `counts` is left out when no day has one. Rest days (K218) add up, per
+    week and day: a merge never clears one. `rest` is left out when there are none. Returns new
+    objects."""
     plans = copy.deepcopy(existing["plans"])
     for week, items in incoming["plans"].items():
         if week not in plans:
@@ -1583,7 +1653,16 @@ def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
     counts = merge_counts(existing, incoming)
     if counts:
         out["counts"] = counts
+    rest = merge_rest(existing, incoming)
+    if rest:
+        out["rest"] = rest
     return out
+
+
+def merge_rest(existing: SectionData, incoming: SectionData) -> RestLog:
+    """The rest days a merge keeps (K218): the account's and the file's, OR-ed per week."""
+    mine, theirs = existing.get("rest", {}), incoming.get("rest", {})
+    return {w: mine.get(w, 0) | theirs.get(w, 0) for w in {**mine, **theirs}}
 
 
 def merge_counts(existing: SectionData, incoming: SectionData) -> CountLog:
@@ -1609,7 +1688,8 @@ def merge_counts(existing: SectionData, incoming: SectionData) -> CountLog:
 def merge_summary(existing: SectionData, incoming: SectionData) -> Summary:
     """What a merge would add: weeks that gain a plan, empty days that gain a mark, and items
     that gain details, counted by item rather than by row. An item gains details when it has no
-    rows and the file brings a document for it: rows that are all cleared bring nothing to show."""
+    rows and the file brings a document for it: rows that are all cleared bring nothing to show.
+    When the file carries rest days (K218), `rest` counts the days it adds."""
     weeks = sum(1 for w in incoming["plans"] if w not in existing["plans"])
     ticks = 0
     for week, entries in incoming["log"].items():
@@ -1621,13 +1701,19 @@ def merge_summary(existing: SectionData, incoming: SectionData) -> Summary:
         for i, rows in incoming["details"].items()
         if i not in existing["details"] and any(rows.values())
     )
-    return {"weeks": weeks, "ticks": ticks, "details": details}
+    out: Summary = {"weeks": weeks, "ticks": ticks, "details": details}
+    if "rest" in incoming:
+        had = existing.get("rest", {})
+        out["rest"] = sum(
+            (days & ~had.get(week, 0)).bit_count() for week, days in incoming["rest"].items()
+        )
+    return out
 
 
 def merge_settings(existing: Portable | None, incoming: Portable | None) -> Portable | None:
-    """Saved settings win; the file's apply only where none are saved. The exceptions are My
-    goals and the limits note: each of the file's fills a saved one that is empty, and never
-    replaces one that isn't."""
+    """Saved settings win; the file's apply only where none are saved, the rest look and colour
+    (K218) included. The exceptions are My goals and the limits note: each of the file's fills a
+    saved one that is empty, and never replaces one that isn't."""
     if existing is None:
         return incoming
     merged = existing

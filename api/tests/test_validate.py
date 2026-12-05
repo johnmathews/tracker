@@ -456,3 +456,74 @@ def test_a_merge_takes_each_days_count_with_its_mark() -> None:
     # A row whose counts all sit under the account's own uncounted marks drops.
     under: SectionData = {**theirs, "counts": {week: {"pu": [1, 0, 0, 0, 0, 0, 0]}}}
     assert "counts" not in merge_tracked(plain, under)
+
+
+def test_the_rest_look_and_colour_are_kept_only_as_their_choices() -> None:
+    """K218: Band or Name only, and Green, Blue, Violet or Sand, in those words. Anything else,
+    or nothing, leaves the key out (not known), so saved settings keep theirs."""
+    from tracker_api.validate import REST_COLOURS, REST_LOOKS
+
+    assert REST_LOOKS == ("band", "name")
+    assert REST_COLOURS == ("green", "blue", "violet", "sand")
+    for look in REST_LOOKS:
+        assert normalise_portable({"restLook": look})["restLook"] == look
+    for colour in REST_COLOURS:
+        assert normalise_portable({"restColour": colour})["restColour"] == colour
+    assert "restLook" not in normalise_portable({})
+    assert "restColour" not in normalise_portable({})
+    others: list[Any] = [None, "Band", " band", "", "stripe", "teal", "Green", 1, True, [], {}]
+    for other in others:
+        out = normalise_portable({"restLook": other, "restColour": other})
+        assert "restLook" not in out and "restColour" not in out, other
+
+
+def test_check_rest_body_takes_true_or_false_only() -> None:
+    from tracker_api.validate import check_rest_body
+
+    assert check_rest_body({"rest": True}) is True
+    assert check_rest_body({"rest": False}) is False
+    bad: list[Any] = [{}, {"rest": None}, {"rest": 1}, {"rest": 0}, {"rest": "true"}, {"rest": []}]
+    for body in bad:
+        with pytest.raises(Invalid, match="rest must be true or false"):
+            check_rest_body(body)
+
+
+@pytest.mark.parametrize(
+    ("raw", "rest"),
+    [
+        ({"2026-10-19": 4}, {"2026-10-19": 4}),
+        ({"2026-10-19": 127.0}, {"2026-10-19": 127}),
+        ({"2026-10-19": 0}, {}),
+        ({"2026-10-19": 128}, {}),
+        ({"2026-10-19": -1}, {}),
+        ({"2026-10-19": 1.5}, {}),
+        ({"2026-10-19": True}, {}),
+        ({"2026-10-19": "4"}, {}),
+        ({"2026-10-21": 4}, {}),
+        ({"2026-02-30": 4}, {}),
+        ({"__proto__": 4}, {}),
+        ([], {}),
+        (None, {}),
+    ],
+)
+def test_normalise_rest(raw: object, rest: dict[str, int]) -> None:
+    """A file's rest days: each Monday to a 7-bit mask of days, 1 to 127, Monday in bit 0."""
+    from tracker_api.validate import normalise_rest
+
+    assert normalise_rest(raw) == rest
+
+
+def test_a_merge_adds_rest_days_and_the_summary_counts_them() -> None:
+    """K218: rest days merge by OR, per week and day; the summary counts the days the file adds,
+    and has no rest count when the file carries none."""
+    mine: SectionData = {"plans": {}, "log": {}, "details": {}, "rest": {"2026-10-19": 1}}
+    theirs: SectionData = {"plans": {}, "log": {}, "details": {}, "rest": {"2026-10-19": 3}}
+    assert merge_tracked(mine, theirs)["rest"] == {"2026-10-19": 3}
+    assert merge_summary(mine, theirs) == {"weeks": 0, "ticks": 0, "details": 0, "rest": 1}
+    plain: SectionData = {"plans": {}, "log": {}, "details": {}}
+    assert "rest" not in merge_tracked(plain, plain)
+    assert "rest" not in merge_summary(mine, plain)
+    # Merging does not change either side.
+    merged = merge_tracked(mine, theirs)
+    merged["rest"]["2026-10-19"] = 0
+    assert mine["rest"] == {"2026-10-19": 1}

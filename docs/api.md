@@ -127,9 +127,10 @@ Every reader keeps these rules:
 | `oauth_retired`     | `(grant_id, refresh_hash)`          | the hashes of a grant's replaced refresh tokens, kept so a reused one is recognised                                                                                                                                                                                                                                                                            |
 | `oauth_codes`       | `code_hash`                         | `grant_id`, `client_id`, `redirect_uri`, `code_challenge`, `resource`, `expires_at`, `redeemed_at`: one authorization code                                                                                                                                                                                                                                     |
 | `oauth_access`      | `token_hash`                        | `grant_id`, `created_at`, `expires_at`: an access token                                                                                                                                                                                                                                                                                                        |
-| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `limits` (the limits note, `''` for none)                                                                                                                                                                                                   |
+| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218) |
 | `plans`             | `(user_id, section, week)`          | `items_json`, `rev`                                                                                                                                                                                                                                                                                                                                            |
 | `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); `counts`: seven 5-bit counted sets (K198); see below                                                                                                                                                                                                                             |
+| `rest_days`         | `(user_id, section, week)`          | `days`: a 7-bit mask of the week's rest days, 0 to 127 (bit 0 is Monday), K218. `week` is a Monday. A week with no rest day has no row                                                                                                                                                                                                                         |
 | `ask_log`           | `id`                                | `user_id`, `asked_at`: one row per question claimed (a failed answer still counts), for Ask's caps. It holds nothing of the question or the answer                                                                                                                                                                                                             |
 | `ask_conversations` | `(user_id, id)`                     | `title` (the first question, trimmed and cut to 80 characters), `created_at`, `updated_at`: Ask's history (§3.2). The id is the account's own                                                                                                                                                                                                                  |
 | `ask_turns`         | `(user_id, conversation_id, seq)`   | `question`, `answer`, `stop` (`end_turn`, `max_tokens`, `refused`, `error` or `cancelled`), `asked_at`: one question and its answer, text only. Only `end_turn` and `max_tokens` keep an answer; any other is `''`                                                                                                                                             |
@@ -142,7 +143,7 @@ Every reader keeps these rules:
 | `mark_events`       | `id`                                | `user_id`, `tracker_id`, `date`, `item_id`, `mark` (NULL for a cleared day), `entered_at`, `source`, `late` (0 or 1), `sets` (the day's counted sets, NULL for none): every mark on a programme tracker, indexed by user, tracker and date                                                                                                                      |
 | `shared_programmes` | `id`                                | `name` (the document's), `doc_json` (the snapshot), `rev` (bumped by each publish), `published_by` (the admin's user id, `ON DELETE SET NULL`), `source_id` (the admin's library programme), `published_at` (first publish), `updated_at` (last publish): the shared library (§3.5). `(published_by, source_id)` is unique, and an index lists by `updated_at` |
 
-`section` in `plans`, `ticks` and `item_details` holds a tracker id: `exercise`, `cardio` or
+`section` in `plans`, `ticks`, `item_details` and `rest_days` holds a tracker id: `exercise`, `cardio` or
 `diet` for each account's first three trackers, or a random id for one the person made. No table
 CHECKs it since version 14: every write checks the id against the user's `trackers` rows. Every row cascades from its user, and an Ask turn from its conversation. The one exception is `shared_programmes`: it is no account's data, so deleting the admin's account sets `published_by` to NULL and keeps the row. Tokens and session ids are
 stored only as SHA-256 hashes. A database lookup with a stolen copy of the file cannot recover a
@@ -275,6 +276,15 @@ index on `guest_until`. Every account already there reads as a member, with both
 adds, so rolling the code back leaves the columns unused. Guest rows would then count as ordinary
 accounts nobody can sign in to, and `DELETE FROM users WHERE guest_until IS NOT NULL` removes them.
 
+Version 25 adds rest days (K218). The new table `rest_days` is `STRICT` and `WITHOUT ROWID`, keyed
+by user, tracker and week, with a CHECK that `days` is 0 to 127. It cascades from its user, as
+`ticks` does: a tracker is ended, never deleted, so its rest days stay with its marks. `settings`
+gains `rest_look` (default `'band'`) and `rest_colour` (default `'green'`), so saved settings read
+as Band and Green. Neither column has a CHECK (K222): the API checks them, so a new colour needs no
+table rebuild, and the reader turns a value it doesn't know into the default. The table is made
+`IF NOT EXISTS`, and the step only adds, so rolling the code back leaves the table and the columns
+unused.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -324,11 +334,12 @@ but the same `Content-Type` header.
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev}` → `{rev}`; 409 `conflict` with the server copy. `section` is a tracker id; 409 `programme-tracker` for a programme tracker           |
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; `sets` on an item that doesn't count sets is dropped, the mark kept (K200); 409 `locked-day` for a programme tracker's day before yesterday |
+| `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
-| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
+| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
-| `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `programmes` and `runs` for a file with them   |
+| `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes` and `runs` for a file with them |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
 | `GET /programmes`                          | session | `{programmes: [...]}`, the library without its documents, the one changed last first (§3.4); an admin's carry `shared` (§3.5)                       |
 | `POST /programmes`                         | session | `{doc}` → 201 the stored programme; 400 `invalid` with every problem in `errors`                                                                    |
@@ -380,10 +391,12 @@ account ends (§4); a member's has no such key.
 settings, today, runs}`, plus the keys of the version 5 state, below:
 
 - `trackers` is the account's trackers, ended ones included, in the week's order (§3, Trackers).
-- `sections` maps each tracker id to `{plans, log, revs, counts?}`. `plans` and `log` have the
-  same shape as in the app's cache (a log row is seven marks or nulls). Plan items never carry
-  `notes`. `revs` maps each planned week to its revision. `counts` maps each week, then item id,
-  to its seven counted sets (K198), 0 for a day without one. Only rows with a count are in it,
+- `sections` maps each tracker id to `{plans, log, revs, rest, counts?}`. `plans` and `log` have
+  the same shape as in the app's cache (a log row is seven marks or nulls). Plan items never carry
+  `notes`. `revs` maps each planned week to its revision. `rest` maps each Monday with a rest day
+  to its mask, 1 to 127, Monday in bit 0 (K218): `{"2026-10-19": 4}` makes Wednesday a rest day.
+  A week with none is absent, and a tracker with none has `{}`. `counts` maps each week, then item
+  id, to its seven counted sets (K198), 0 for a day without one. Only rows with a count are in it,
   and a tracker with none has no `counts` key.
 - `detailsByWeek` maps each tracker id to its items' details: each item id, then each Monday with
   a row, to its `{notes?, fields?}`. A cleared week holds `{}`.
@@ -403,7 +416,8 @@ settings, today, runs}`, plus the keys of the version 5 state, below:
   answers with every tracker.
 
 The first three trackers' data also goes under `exercise`, `cardio` and `diet`, each
-`{plans, log, details, revs, detailRevs}`, as the version 5 state sent it. A tab still running
+`{plans, log, details, revs, detailRevs}` with the section's `rest` and `counts` beside, as the
+version 5 state sent it. A tab still running
 that code reads them; a later run removes them. A tracker the person made is only under the new
 keys. Plan items differ by kind:
 
@@ -415,7 +429,7 @@ keys. Plan items differ by kind:
   weight is. Each is left out when not set, and an exercise's fields drop;
 - a food is `{id, name, target}`.
 
-`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, goals, limits, itemSections?}`, or null before any are saved.
+`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
@@ -456,9 +470,9 @@ back. Nothing brings an ended tracker back yet. On a programme tracker it ends t
 (End programme, §3.4), from that week's Monday or today, whichever is later, so the locked days
 stay in view.
 
-An unknown tracker id gets 404 `not-found` on these routes. A plan, tick or details write whose
-`section` is not one of the account's trackers gets 400 `invalid`, as a section outside the fixed
-three did, and an ended tracker still takes writes, for its earlier weeks. Items are validated
+An unknown tracker id gets 404 `not-found` on these routes. A plan, tick, rest or details write
+whose `section` is not one of the account's trackers gets 400 `invalid`, as a section outside the
+fixed three did, and an ended tracker still takes writes, for its earlier weeks. Items are validated
 by the tracker's kind.
 
 **Daily targets** live on the trackers. The `exercise` tracker's is kept in step with
@@ -487,6 +501,12 @@ default: until it is picked the state and the export leave the key out, and each
 or nothing when it asks for reduced motion. A body without `pressAnimation`, or with any other
 value, keeps the saved one, unpicked included. Only the app reads it. An import applies a file's
 only where no settings are saved.
+`restLook` is how the week shows a rest day (K218): `"band"` paints a band down the day, and
+`"name"` marks the day's name only. `restColour` is the rest day's colour: `"green"`, `"blue"`,
+`"violet"` or `"sand"`. Both are saved with the account, Band and Green until they are set, and
+only the app reads them. A body without one, or with a value that isn't one of its choices, keeps
+the saved one (K222), each on its own. The state and the export always carry both. A file without
+them reads as Band and Green, and an import applies a file's only where no settings are saved.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
 `food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "notes", "details", "plan"], "hidden": ["details"]}}`.
 The key `exercise`, the kind's name before K123, reads as `strength`, and a `strength` key wins
@@ -539,6 +559,22 @@ before marks had kinds, still running during a deploy, saves the day as done rat
 On a programme tracker the lock applies (§3.4): a day before yesterday gets 409
 `{"error": "locked-day", "date": "2026-11-16"}`, yesterday's mark is recorded as late, and each
 mark also goes into `mark_events`, with the day's count in `sets` (NULL for none).
+
+**Rest days** (K218) mark a day of one tracker's week as a day to rest. `PUT
+/rest/{section}/{week}/{day}` takes `{"rest": true}` to set the day and `{"rest": false}` to clear
+it, and answers `{}`. `week` must be a Monday `YYYY-MM-DD`, unlike a tick's week, and `day` is 0
+(Monday) to 6. Setting a day already set, or clearing one already clear, changes nothing. Each
+write changes one day's bit in the week's row, so two devices setting different days never
+collide, and the last write wins per day, as for ticks. Clearing a week's last rest day deletes
+its row. A rest day keeps its marks, and marks still go in on it. A rest write never touches the
+week's plan: the week goes on showing the plan it showed (K220). `rest` that isn't a boolean, a week
+that isn't a Monday, a day outside 0 to 6 or a tracker the account lacks gets 400 `invalid`, as
+for ticks. A 404 on this route means only an API from before it, which the app keeps queued. On
+a programme tracker the rest day follows the marks' lock (K220): today,
+yesterday and any later day are open, so a rest day can be planned ahead. A day before yesterday
+gets 409 `locked-day` with its date, set or cleared. A rest day writes no `mark_events` row. A
+write that adds a week's row counts towards the quota (below) and gets 413 `quota` on a full
+account.
 
 **Item details** belong to weeks. A row is one item's document for one week, keyed by section,
 item id (1 to 128 characters) and the week's Monday. A week reads its own row. With none, it reads
@@ -595,9 +631,9 @@ rather than failing the write:
 The API stores the text as written and never renders it.
 
 **Quota.** Each user may store 5 MiB: the bytes of their plans', item details' and library
-programmes' JSON plus 64 for each tick row, and for Ask's history the UTF-8 bytes of each title, question and answer plus 64
-for each conversation and each turn. A plan or details write, a tick that would add a row, or an
-import that would take the account over it gets 413 `quota` and changes nothing. An Ask turn
+programmes' JSON plus 64 for each tick row and each rest row (K218), and for Ask's history the UTF-8 bytes of each title, question and answer plus 64
+for each conversation and each turn. A plan or details write, a tick or rest write that would
+add a row, or an import that would take the account over it gets 413 `quota` and changes nothing. An Ask turn
 that would is not saved, and its answer says so (§3.2). Writes that keep usage level or shrink
 it always succeed, so a full account can still change existing ticks and trim its plans and
 details. Settings do not count and are never refused. A programme run counts too: the bytes of
@@ -618,7 +654,9 @@ with no rows is left out. A section with counted sets (K198) also carries `count
 `GET /state` sends. It took no new version: a reader from before it drops the key, and a section
 without one has no counts. The import keeps the file's counts only on items that count sets in the
 plan each week shows after the merge, and never drops a count the account holds (K200, Counted
-sets above).
+sets above). A section with rest days (K218) carries `rest` too, in the shape `GET /state` sends.
+It took no new version either: a reader from before it drops the key, and a section without one
+has no rest days.
 Each log row is seven marks,
 drawings included, or nulls. Its settings carry `goals` and `limits`, which took no new version, as `foodPick` didn't: a
 reader from before them drops the keys, and a file without them reads as no goals and no limits. The API's export
@@ -664,6 +702,11 @@ or a value that is not a count, reads as 0. A row left with no count drops out, 
 week left with no row. A mark event's `sets` that is not a whole number from 1 to 20, or one
 beside a null mark, reads as none, and the run still comes in.
 
+A version 6 or 7 section's `rest` (K218) maps each Monday to a mask. A key that isn't a Monday
+`YYYY-MM-DD`, or a value that isn't a whole number from 1 to 127, drops out. A `rest` that isn't
+an object reads as none, and a section left with none has no `rest` key. A settings `restLook` or
+`restColour` that isn't one of its choices is left out, so the account's saved one stays.
+
 A file of version 6 or older holds one document per item. Reading it puts each document at one
 week of its tracker (D3), so every week shows it. That week is the Monday of the tracker's
 earliest plan or log week in the file, keys that aren't real dates aside
@@ -676,7 +719,8 @@ tracker the account has, and never ends one. Data for a tracker the account lack
 another kind, is passed over. Each tracker's data then merges by id under the rule from
 `architecture.md` §4: existing weeks keep their plan; per
 week, item and day a marked day keeps its mark and its count (or none) and an empty one takes the
-file's mark and count; an item with
+file's mark and count; rest days add up per week and day, so a rest day set on either side stays
+set (K218); an item with
 any rows keeps them all, and one with none takes all of the file's rows; and settings apply only when the account has
 none, except that the file's My goals fill the account's when those are empty and never replace
 goals already saved, and the limits note does the same. A cleared row (`{}`) is the account's
@@ -684,7 +728,8 @@ own, so an item whose every row is cleared keeps them and takes nothing from the
 row the file adds starts at revision 1. It returns what it added (`trackers` counts the trackers added, `ticks`
 counts the empty days that gained a mark, `details` the items that gained details: items with no
 rows that the file brings a document for, not rows; `settings` is true when the file changed the account's
-settings, its goals or limits alone included; `conversations` counts the conversations added), in one
+settings, its goals or limits alone included; `conversations` counts the conversations added;
+`rest`, present only when the file carries rest days, counts the rest days added), in one
 transaction. A file's conversation is added only when the account has none with its id, and one
 the account has is never changed. A file's library programmes are added where the account has
 no programme with the id, up to 100, each with its times; one the format refuses, or over

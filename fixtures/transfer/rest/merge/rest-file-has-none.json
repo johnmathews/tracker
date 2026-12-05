@@ -1,0 +1,17 @@
+{
+  "description": "A file with no rest days leaves the account's as they are, and its summary has no rest count (K218).",
+  "existing": {
+    "plans": {},
+    "log": {},
+    "details": {},
+    "rest": { "2026-10-19": 8 }
+  },
+  "incoming": { "plans": {}, "log": {}, "details": {} },
+  "expected": {
+    "plans": {},
+    "log": {},
+    "details": {},
+    "rest": { "2026-10-19": 8 }
+  },
+  "summary": { "weeks": 0, "ticks": 0, "details": 0 }
+}

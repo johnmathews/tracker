@@ -1,7 +1,7 @@
-"""A user's trackers, plans, ticks, item details, settings and Ask history: reads, writes, import
-and export (docs/api.md §3). Also the programme library and its runs: starting a run, its
-changes, the weeks it writes, the lock on past days and the evidence (sealed days, mark events)
-of docs/specs/2026-11-17-programmes.md §4 to §8."""
+"""A user's trackers, plans, ticks, rest days, item details, settings and Ask history: reads,
+writes, import and export (docs/api.md §3). Also the programme library and its runs: starting a
+run, its changes, the weeks it writes, the lock on past days and the evidence (sealed days, mark
+events) of docs/specs/2026-11-17-programmes.md §4 to §8."""
 
 import hashlib
 import json
@@ -52,6 +52,8 @@ from .types import SECTION_TYPES, TYPES, PickKey, TypeId
 from .validate import (
     BLANK,
     COUNT_BITS,
+    DEFAULT_REST_COLOUR,
+    DEFAULT_REST_LOOK,
     DEFAULT_WEEK_TITLE,
     EXPORT_FORMAT,
     EXPORT_VERSION,
@@ -76,6 +78,7 @@ from .validate import (
     Plans,
     Portable,
     ProgrammeFile,
+    RestLog,
     RunFile,
     SectionData,
     Tracked,
@@ -84,12 +87,15 @@ from .validate import (
     TrackerInfo,
     Turn,
     WeekDetails,
+    check_day,
     counted_sets,
     days_to_masks,
     details_fit,
     encode_details,
     is_date,
     is_press_animation,
+    is_rest_colour,
+    is_rest_look,
     is_week_title,
     keep_counted,
     masks_to_days,
@@ -97,6 +103,7 @@ from .validate import (
     merge_counts,
     merge_settings,
     merge_summary,
+    monday_key,
     normalise_details,
     normalise_kind_items,
     normalise_portable,
@@ -111,6 +118,8 @@ log = logging.getLogger(__name__)
 
 #: What a tick row counts towards the quota: its key and masks, roughly, with the index's share.
 TICK_BYTES = 64
+#: What a rest row counts (K222): its key and mask, as for a tick.
+REST_BYTES = 64
 #: What an Ask conversation or turn row counts besides its text: its key and times, as for a tick.
 CONVERSATION_BYTES = 64
 TURN_BYTES = 64
@@ -228,10 +237,11 @@ class TrackerRun:
 
 def usage(conn: sqlite3.Connection, user_id: int) -> int:
     """The bytes of the user's plans', item details' and library programmes' JSON, plus
-    TICK_BYTES per tick row; for the programme runs, the bytes of each run's document and
-    parameters, each log entry's change and reason, and each sealed day's JSON, plus RUN_ROW_BYTES
-    for each of those rows and each mark event; and for Ask's history the bytes of each title,
-    question and answer, plus CONVERSATION_BYTES and TURN_BYTES for each row.
+    TICK_BYTES per tick row and REST_BYTES per rest row (K218); for the programme runs, the bytes
+    of each run's document and parameters, each log entry's change and reason, and each sealed
+    day's JSON, plus RUN_ROW_BYTES for each of those rows and each mark event; and for Ask's
+    history the bytes of each title, question and answer, plus CONVERSATION_BYTES and TURN_BYTES
+    for each row.
 
     The runs' evidence counts like any data, so a full account refuses a start, a change or a
     library save; sealing and marks never check it (P1)."""
@@ -256,7 +266,11 @@ def usage(conn: sqlite3.Connection, user_id: int) -> int:
         " + (SELECT :row * count(*) FROM mark_events WHERE user_id = :user)",
         {"user": user_id, "row": RUN_ROW_BYTES},
     ).fetchone()[0]
-    ticks = conn.execute("SELECT count(*) FROM ticks WHERE user_id = ?", (user_id,)).fetchone()[0]
+    ticks, rests = conn.execute(
+        "SELECT (SELECT count(*) FROM ticks WHERE user_id = :user),"
+        " (SELECT count(*) FROM rest_days WHERE user_id = :user)",
+        {"user": user_id},
+    ).fetchone()
     titles, conversations = conn.execute(
         "SELECT coalesce(sum(length(CAST(title AS BLOB))), 0), count(*)"
         " FROM ask_conversations WHERE user_id = ?",
@@ -271,6 +285,7 @@ def usage(conn: sqlite3.Connection, user_id: int) -> int:
         int(stored)
         + int(runs)
         + TICK_BYTES * int(ticks)
+        + REST_BYTES * int(rests)
         + int(titles)
         + CONVERSATION_BYTES * int(conversations)
         + int(texts)
@@ -296,6 +311,8 @@ class ImportResult(TypedDict):
     details: int
     settings: bool
     conversations: int
+    #: Rest days the file added (K218): present only when the file carries any.
+    rest: NotRequired[int]
     #: Library programmes and runs the file added: present only when the file carries a list.
     programmes: NotRequired[int]
     runs: NotRequired[int]
@@ -610,21 +627,34 @@ def _load_plans(conn: sqlite3.Connection, user_id: int, section: str) -> Plans:
 
 
 def load_tracked(conn: sqlite3.Connection, user_id: int, section: str, week: str) -> Tracked:
-    """A tracker's plans, log, counted sets and item details, by its id (the stored `section`). The
-    details are as `week` shows them (`details_in`), the caller's week, such as
+    """A tracker's plans, log, counted sets, rest days and item details, by its id (the stored
+    `section`). The details are as `week` shows them (`details_in`), the caller's week, such as
     `config.this_week()`; `load_details` has every week's rows."""
     return {
         "plans": _load_plans(conn, user_id, section),
         "log": load_log(conn, user_id, section),
         "counts": load_counts(conn, user_id, section),
         "details": details_in(load_details(conn, user_id, section), week),
+        "rest": load_rest(conn, user_id, section),
+    }
+
+
+def load_rest(conn: sqlite3.Connection, user_id: int, section: str) -> RestLog:
+    """A tracker's rest days (K218): each Monday with any to its mask, Monday in bit 0."""
+    return {
+        r["week"]: r["days"]
+        for r in conn.execute(
+            "SELECT week, days FROM rest_days WHERE user_id = ? AND section = ? AND days != 0"
+            " ORDER BY week",
+            (user_id, section),
+        )
     }
 
 
 def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     row = conn.execute(
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " press_animation, item_sections FROM settings WHERE user_id = ?",
+        " press_animation, rest_look, rest_colour, item_sections FROM settings WHERE user_id = ?",
         (user_id,),
     ).fetchone()
     if row is None:
@@ -637,6 +667,11 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         "limits": row["limits"],
         "dailyGoal": bool(row["daily_goal"]),
         "weekTitle": row["week_title"],
+        # The columns have no CHECK (K222): a value this version doesn't know reads as the default.
+        "restLook": row["rest_look"] if is_rest_look(row["rest_look"]) else DEFAULT_REST_LOOK,
+        "restColour": (
+            row["rest_colour"] if is_rest_colour(row["rest_colour"]) else DEFAULT_REST_COLOUR
+        ),
     }
     # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
     if is_press_animation(row["press_animation"]):
@@ -672,7 +707,7 @@ def _revs(
 def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> dict[str, Any]:
     """Everything the client renders: the trackers, ended ones included; per tracker id its plans,
     log and plan revisions by week (`sections`, with `counts` when a day has counted sets,
-    K198), its item details by item id and week
+    K198, and `rest`, its rest days by Monday, K218), its item details by item id and week
     (`detailsByWeek`, cleared weeks included) and their revisions (`detailRevsByWeek`); settings;
     `today` in the server's time zone, which the app locks past days by (programmes spec §8); and
     each programme run's summary by its tracker's id (`runs`, `run_summaries`), every run sealed
@@ -705,6 +740,7 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
             "plans": _load_plans(conn, user_id, tracker_id),
             "log": load_log(conn, user_id, tracker_id),
             "revs": revs,
+            "rest": load_rest(conn, user_id, tracker_id),
         }
         counts = load_counts(conn, user_id, tracker_id)
         if counts:
@@ -1124,6 +1160,57 @@ def set_tick(
     )
 
 
+def set_rest(
+    conn: sqlite3.Connection,
+    user_id: int,
+    section: str,
+    week: str,
+    day: int,
+    rest: bool,
+    *,
+    quota: int,
+    when: When | None = None,
+) -> int:
+    """Make one day of one tracker's week a rest day, or clear it (K218); returns the week's
+    rest mask after the write, Monday in bit 0. Setting a day already set, or clearing one
+    already clear, changes nothing. A week left with no rest day loses its row.
+
+    `week` must be a Monday (`monday_key`) and `day` 0 to 6, else Invalid. NoTracker when the
+    user has no tracker `section`. On a programme tracker the day follows the marks' lock (K220,
+    `_locked_day_check`): today, yesterday and any later day are open, an earlier one raises
+    LockedDay, and so does any day when `when` is None. A rest day writes no mark event.
+
+    A rest write never touches the week's plan (K220): it doesn't give the week its own plan, so
+    the week goes on showing the plan it showed. Only a write that adds a row can exceed the
+    quota (REST_BYTES, K222), so only that case pays for the check."""
+    week, bit = monday_key(week), 1 << check_day(day)
+    key = (user_id, section, week)
+    with transaction(conn):
+        tracker_kind(conn, user_id, section)
+        _locked_day_check(conn, user_id, section, week, day, when)
+        row = conn.execute(
+            "SELECT days FROM rest_days WHERE user_id = ? AND section = ? AND week = ?", key
+        ).fetchone()
+        had: int = row["days"] if row is not None else 0
+        days = had | bit if rest else had & ~bit
+        if days == had:
+            return days
+        if row is None:
+            before = usage(conn, user_id)
+            _check_growth(before, before + REST_BYTES, quota)
+            conn.execute("INSERT INTO rest_days VALUES (?, ?, ?, ?)", (*key, days))
+        elif days:
+            conn.execute(
+                "UPDATE rest_days SET days = ? WHERE user_id = ? AND section = ? AND week = ?",
+                (days, *key),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM rest_days WHERE user_id = ? AND section = ? AND week = ?", key
+            )
+    return days
+
+
 def _locked_day_check(
     conn: sqlite3.Connection, user_id: int, section: str, week: str, day: int, when: When | None
 ) -> date | None:
@@ -1152,7 +1239,9 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # dailyGoal that isn't a boolean likewise (F2), and a weekTitle that isn't "dates" or
     # "number". The result always has dailyGoal, on when nothing gave one, and weekTitle, dates
     # when nothing gave one. A pressAnimation (K206) that isn't one of the choices keeps the saved
-    # one too, but nothing gives it a default: unpicked stays unpicked (NULL).
+    # one too, but nothing gives it a default: unpicked stays unpicked (NULL). A restLook or
+    # restColour (K218) that isn't one of its choices keeps the saved one (K222), each on its own;
+    # the result always has both, Band and Green when nothing gave them.
     saved = load_settings(conn, user_id)
     if saved is not None:
         if "foodPick" not in raw:
@@ -1163,6 +1252,10 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "weekTitle": saved["weekTitle"]}
         if not is_press_animation(raw.get("pressAnimation")):
             raw = {**raw, "pressAnimation": saved.get("pressAnimation")}
+        if not is_rest_look(raw.get("restLook")):
+            raw = {**raw, "restLook": saved.get("restLook")}
+        if not is_rest_colour(raw.get("restColour")):
+            raw = {**raw, "restColour": saved.get("restColour")}
         if "itemSections" not in raw:
             raw = {**raw, "itemSections": saved.get("itemSections", {})}
         if not isinstance(raw.get("goals"), str):
@@ -1172,15 +1265,19 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     settings = normalise_portable(raw)
     settings.setdefault("dailyGoal", True)
     settings.setdefault("weekTitle", DEFAULT_WEEK_TITLE)
+    settings.setdefault("restLook", DEFAULT_REST_LOOK)
+    settings.setdefault("restColour", DEFAULT_REST_COLOUR)
     item_sections = settings.get("itemSections")
     conn.execute(
         "INSERT INTO settings"
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " press_animation, item_sections) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " press_animation, rest_look, rest_colour, item_sections)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
         " week_title = excluded.week_title, press_animation = excluded.press_animation,"
+        " rest_look = excluded.rest_look, rest_colour = excluded.rest_colour,"
         " item_sections = excluded.item_sections",
         (
             user_id,
@@ -1192,6 +1289,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             int(settings["dailyGoal"]),
             settings["weekTitle"],
             settings.get("pressAnimation"),
+            settings["restLook"],
+            settings["restColour"],
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
         ),
     )
@@ -3805,10 +3904,14 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
             "plans": _load_plans(conn, user_id, t["id"]),
             "log": load_log(conn, user_id, t["id"]),
         }
-        # Counted sets (K198) take no new version: only a section with any carries them.
+        # Counted sets (K198) take no new version: only a section with any carries them. Rest
+        # days (K218) likewise.
         counts = load_counts(conn, user_id, t["id"])
         if counts:
             sections[t["id"]]["counts"] = counts
+        rest = load_rest(conn, user_id, t["id"])
+        if rest:
+            sections[t["id"]]["rest"] = rest
         details[t["id"]] = load_details(conn, user_id, t["id"])
     file: dict[str, Any] = {
         "format": EXPORT_FORMAT,
@@ -3871,8 +3974,12 @@ def import_data(
     (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6). An item
     with no rows takes every row of the file's, each at revision 1. The file's rows already have
     their weeks: `parse_export` puts a version 6 file's documents at each tracker's first week
-    (D3)."""
-    weeks = ticks = details = 0
+    (D3).
+
+    Rest days (K218) add up, per week and day (`merge_tracked`): an import never clears one. The
+    result counts the days added under `rest` when the file carries any. Their rows count
+    towards the quota, as every row the import adds does."""
+    weeks = ticks = details = rest_added = 0
     kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
     kinds.update({t["id"]: t["kind"] for t in data["trackers"]})
     with transaction(conn):
@@ -3888,6 +3995,7 @@ def import_data(
                 "log": load_log(conn, user_id, section),
                 "details": load_details(conn, user_id, section),
                 "counts": load_counts(conn, user_id, section),
+                "rest": load_rest(conn, user_id, section),
             }
             # A day's count goes with the mark it keeps (K198). The file's counts stay only on an
             # item that counts sets in the plan its week shows once merged: the account's plan
@@ -3906,6 +4014,13 @@ def import_data(
             weeks += summary["weeks"]
             ticks += summary["ticks"]
             details += summary["details"]
+            rest_added += summary.get("rest", 0)
+            # The file's rest days are OR-ed into the account's, so a day set stays set.
+            conn.executemany(
+                "INSERT INTO rest_days (user_id, section, week, days) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT (user_id, section, week) DO UPDATE SET days = days | excluded.days",
+                [(user_id, section, w, days) for w, days in incoming.get("rest", {}).items()],
+            )
             for plan_week, items in incoming["plans"].items():
                 if plan_week not in existing["plans"]:
                     conn.execute(
@@ -3972,6 +4087,8 @@ def import_data(
             "settings": applied,
             "conversations": len(added),
         }
+        if any("rest" in s for s in data["sections"].values()):
+            result["rest"] = rest_added
         full = cast(ImportData, data)
         if "programmes" in full:
             result["programmes"] = _import_programmes(conn, user_id, full["programmes"])

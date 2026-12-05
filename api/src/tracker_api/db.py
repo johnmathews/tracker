@@ -578,6 +578,24 @@ MIGRATIONS = [
     ALTER TABLE users ADD COLUMN guest_client TEXT;
     CREATE INDEX users_by_guest_until ON users (guest_until);
     """,
+    # Rest days (K218): per tracker and week, a 7-bit mask of the days marked as rest, Monday in
+    # bit 0. A row goes with its user, as ticks do (a tracker is ended, never deleted), and a week
+    # with no rest day has no row. Rest days (Band or Name only) and Rest day colour are saved
+    # with the account: saved settings read Band and Green, as the app shows them before a pick.
+    # The two columns have no CHECK (K222): the API checks them, so a new colour needs no table
+    # rebuild. The table is made IF NOT EXISTS, and the step only adds, so older code reads every
+    # table unchanged.
+    """
+    CREATE TABLE IF NOT EXISTS rest_days (
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        section TEXT NOT NULL,
+        week TEXT NOT NULL,
+        days INTEGER NOT NULL CHECK (days BETWEEN 0 AND 127),
+        PRIMARY KEY (user_id, section, week)
+    ) STRICT, WITHOUT ROWID;
+    ALTER TABLE settings ADD COLUMN rest_look TEXT NOT NULL DEFAULT 'band';
+    ALTER TABLE settings ADD COLUMN rest_colour TEXT NOT NULL DEFAULT 'green';
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

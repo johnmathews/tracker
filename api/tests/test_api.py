@@ -5,6 +5,7 @@ import copy
 import json
 from collections.abc import MutableMapping
 from dataclasses import replace
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
@@ -31,6 +32,7 @@ EMPTY: dict[str, dict[str, Any]] = {
     "details": {},
     "revs": {},
     "detailRevs": {},
+    "rest": {},
 }
 #: Each account's first three trackers (spec §3), as the state and the export carry them.
 FIRST_TRACKERS: list[dict[str, Any]] = [
@@ -65,7 +67,7 @@ FIRST_TRACKERS: list[dict[str, Any]] = [
 FIRSTS = ("exercise", "cardio", "diet")
 EMPTY_STATE: dict[str, Any] = {
     "trackers": [{**t, "rev": 1} for t in FIRST_TRACKERS],
-    "sections": {s: {"plans": {}, "log": {}, "revs": {}} for s in FIRSTS},
+    "sections": {s: {"plans": {}, "log": {}, "revs": {}, "rest": {}} for s in FIRSTS},
     "detailsByWeek": {s: {} for s in FIRSTS},
     "detailRevsByWeek": {s: {} for s in FIRSTS},
     "details": {s: {} for s in FIRSTS},
@@ -238,6 +240,11 @@ def test_unknown_routes_and_methods(client: TestClient) -> None:
     assert (r.status_code, r.json()) == (405, {"error": "method"})
     r = client.put(f"/api/details/exercise/pu/{WEEK}/x", json={})
     assert (r.status_code, r.json()) == (404, {"error": "not-found"})
+    # The rest route takes a PUT by tracker, week and day, and nothing deeper.
+    r = client.get(f"/api/rest/exercise/{WEEK}/0")
+    assert (r.status_code, r.json()) == (405, {"error": "method"})
+    r = client.put(f"/api/rest/exercise/{WEEK}/0/x", json={"rest": True})
+    assert (r.status_code, r.json()) == (404, {"error": "not-found"})
 
 
 @pytest.mark.parametrize(
@@ -248,6 +255,7 @@ def test_unknown_routes_and_methods(client: TestClient) -> None:
         ("GET", "/api/export"),
         ("PUT", f"/api/plans/exercise/{WEEK}"),
         ("PUT", f"/api/ticks/exercise/{WEEK}/pu/0"),
+        ("PUT", f"/api/rest/exercise/{WEEK}/0"),
         ("PUT", "/api/details/exercise/pu"),
         ("PUT", f"/api/details/exercise/pu/{WEEK}"),
         ("PUT", "/api/settings"),
@@ -835,6 +843,8 @@ def test_settings_are_normalised(client: TestClient, config: Config) -> None:
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     assert client.get("/api/state").json()["settings"] == {
         "accent": "#30d158",
@@ -844,6 +854,8 @@ def test_settings_are_normalised(client: TestClient, config: Config) -> None:
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
 
 
@@ -860,6 +872,8 @@ def test_settings_without_a_food_pick_keep_the_saved_one(
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     client.put("/api/settings", json={"accent": "#bf5af2", "dailyPick": 4, "foodPick": 6})
     assert client.put("/api/settings", json={"accent": "#bf5af2", "dailyPick": 3}).json() == {
@@ -870,6 +884,8 @@ def test_settings_without_a_food_pick_keep_the_saved_one(
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
 
 
@@ -878,7 +894,7 @@ def test_settings_carry_daily_goal_on_by_default(client: TestClient, config: Con
     trip either way with the targets kept."""
     sign_up(client, config)
     mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
-    mine_out = {**mine, "weekTitle": "dates"}
+    mine_out = {**mine, "weekTitle": "dates", "restLook": "band", "restColour": "green"}
     assert client.put("/api/settings", json=mine).json() == {**mine_out, "dailyGoal": True}
     assert client.put("/api/settings", json={**mine, "dailyGoal": False}).json() == {
         **mine_out,
@@ -902,6 +918,8 @@ def test_settings_without_daily_goal_keep_the_saved_one(client: TestClient, conf
         "limits": "",
         "dailyGoal": False,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     # A value that isn't a boolean counts as not sent, as goals that aren't a string do.
     for other in (None, "false", 0):
@@ -941,6 +959,8 @@ def test_settings_carry_the_week_title_dates_by_default(client: TestClient, conf
         **mine,
         "dailyGoal": True,
         "weekTitle": "number",
+        "restLook": "band",
+        "restColour": "green",
     }
     assert client.get("/api/state").json()["settings"]["weekTitle"] == "number"
     assert client.put("/api/settings", json={**mine, "weekTitle": "dates"}).json()["weekTitle"] == (
@@ -1007,6 +1027,8 @@ def test_settings_store_the_press_animation_and_leave_it_unpicked_until_then(
         **mine,
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
         "pressAnimation": "ripple",
     }
     assert client.get("/api/state").json()["settings"]["pressAnimation"] == "ripple"
@@ -1065,6 +1087,81 @@ def test_the_press_animation_exports_and_imports_into_unsaved_settings_only(
     assert client.get("/api/state").json()["settings"]["pressAnimation"] == "pop"
 
 
+def test_settings_carry_the_rest_look_and_colour_band_and_green_by_default(
+    client: TestClient, config: Config
+) -> None:
+    """K218: Rest days (Band or Name only) and Rest day colour (Green, Blue, Violet or Sand) are
+    saved with the account, Band and Green until they are set, and the state carries them."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    put = client.put("/api/settings", json=mine).json()
+    assert (put["restLook"], put["restColour"]) == ("band", "green")
+    picked = {**mine, "restLook": "name", "restColour": "violet"}
+    assert client.put("/api/settings", json=picked).json() == {
+        **picked,
+        "dailyGoal": True,
+        "weekTitle": "dates",
+    }
+    settings = client.get("/api/state").json()["settings"]
+    assert (settings["restLook"], settings["restColour"]) == ("name", "violet")
+    for look, colour in (("band", "blue"), ("name", "sand"), ("band", "green")):
+        put = client.put("/api/settings", json={**mine, "restLook": look, "restColour": colour})
+        assert (put.json()["restLook"], put.json()["restColour"]) == (look, colour)
+        settings = client.get("/api/state").json()["settings"]
+        assert (settings["restLook"], settings["restColour"]) == (look, colour)
+
+
+def test_settings_without_a_rest_look_or_colour_keep_the_saved_ones(
+    client: TestClient, config: Config
+) -> None:
+    """K222: a tab from before K218 sends neither. Saving its settings must not set them back to
+    Band and Green. A value that isn't one of the choices counts as not sent."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 3, "foodPick": 2, "goals": ""}
+    client.put("/api/settings", json={**mine, "restLook": "name", "restColour": "sand"})
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    put = client.put("/api/settings", json=old_tab).json()
+    assert (put["restLook"], put["restColour"]) == ("name", "sand")
+    for other in (None, "Band", "stripe", "teal", 3, True, ""):
+        body = {**old_tab, "restLook": other, "restColour": other}
+        put = client.put("/api/settings", json=body).json()
+        assert (put["restLook"], put["restColour"]) == ("name", "sand"), other
+    # Each keeps its own: sending one leaves the other as saved.
+    put = client.put("/api/settings", json={**old_tab, "restColour": "blue"}).json()
+    assert (put["restLook"], put["restColour"]) == ("name", "blue")
+    put = client.put("/api/settings", json={**old_tab, "restLook": "band"}).json()
+    assert (put["restLook"], put["restColour"]) == ("band", "blue")
+    settings = client.get("/api/state").json()["settings"]
+    assert (settings["restLook"], settings["restColour"]) == ("band", "blue")
+    exported = client.get("/api/export").json()["settings"]
+    assert (exported["restLook"], exported["restColour"]) == ("band", "blue")
+
+
+def test_the_rest_look_and_colour_export_and_import_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries both; an import applies them only where no settings are saved, and a file
+    without them reads as Band and Green."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"restLook": "name", "restColour": "violet"})
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        settings = bob.get("/api/state").json()["settings"]
+        assert (settings["restLook"], settings["restColour"]) == ("name", "violet")
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        settings = carol.get("/api/state").json()["settings"]
+        assert (settings["restLook"], settings["restColour"]) == ("band", "green")
+    client.put("/api/settings", json={"restLook": "band", "restColour": "blue"})
+    assert post_import(client, file).json()["settings"] is False
+    settings = client.get("/api/state").json()["settings"]
+    assert (settings["restLook"], settings["restColour"]) == ("band", "blue")
+
+
 def test_settings_without_goals_keep_the_saved_ones(client: TestClient, config: Config) -> None:
     """A tab still running the app from before My goals sends no `goals` (F1): it must not erase
     the saved text, and neither must a value that isn't a string."""
@@ -1076,9 +1173,19 @@ def test_settings_without_goals_keep_the_saved_ones(client: TestClient, config: 
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     old_tab = {"accent": "#30d158", "dailyPick": 5, "foodPick": 2}
-    kept = {**old_tab, "goals": "Lose 3 kg.", "limits": "", "dailyGoal": True, "weekTitle": "dates"}
+    kept = {
+        **old_tab,
+        "goals": "Lose 3 kg.",
+        "limits": "",
+        "dailyGoal": True,
+        "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
+    }
     assert client.put("/api/settings", json=old_tab).json() == kept
     assert client.put("/api/settings", json={**old_tab, "goals": None}).json()["goals"] == (
         "Lose 3 kg."
@@ -1107,7 +1214,14 @@ def test_settings_store_limits_and_keep_them_when_a_body_omits_them(
     sign_up(client, config)
     mine = {"accent": "#30d158", "dailyPick": 3, "foodPick": 2, "goals": "Run 5 km."}
     stored = client.put("/api/settings", json={**mine, "limits": "Bad left knee."}).json()
-    assert stored == {**mine, "limits": "Bad left knee.", "dailyGoal": True, "weekTitle": "dates"}
+    assert stored == {
+        **mine,
+        "limits": "Bad left knee.",
+        "dailyGoal": True,
+        "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
+    }
     assert client.get("/api/state").json()["settings"] == stored
     old_tab = {"accent": "#0a84ff", "dailyPick": 5, "foodPick": 2}
     kept = {
@@ -1116,6 +1230,8 @@ def test_settings_store_limits_and_keep_them_when_a_body_omits_them(
         "limits": "Bad left knee.",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     assert client.put("/api/settings", json=old_tab).json() == kept
     for other in (None, 0, ["x"], {"a": 1}):
@@ -1149,6 +1265,8 @@ SETTINGS = {
     "limits": "",
     "dailyGoal": True,
     "weekTitle": "dates",
+    "restLook": "band",
+    "restColour": "green",
 }
 
 
@@ -1314,6 +1432,8 @@ def test_users_cannot_see_or_change_each_others_data(client: TestClient, config:
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
 
 
@@ -1388,7 +1508,13 @@ def test_sample_import_then_export_round_trips(client: TestClient, config: Confi
     expected = {
         **as_version_7(sample, trackers),
         "exportedAt": "2026-10-23T08:00:00.000Z",
-        "settings": {**sample["settings"], "dailyGoal": True, "weekTitle": "dates"},
+        "settings": {
+            **sample["settings"],
+            "dailyGoal": True,
+            "weekTitle": "dates",
+            "restLook": "band",
+            "restColour": "green",
+        },
         "conversations": [],
     }
     assert exported.json() == expected
@@ -1464,6 +1590,8 @@ def test_import_merges_without_deleting(client: TestClient, config: Config) -> N
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
 
 
@@ -1490,6 +1618,8 @@ def test_import_fills_empty_goals_only(client: TestClient, config: Config) -> No
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     again = {**file, "settings": {**settings, "goals": "Something else."}}
     assert post_import(client, again).json()["settings"] is False
@@ -1512,6 +1642,8 @@ def test_import_fills_empty_limits_only(client: TestClient, config: Config) -> N
         "limits": "Only 30 minutes a day.",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     again = {**file, "settings": {**settings, "limits": "Something else."}}
     assert post_import(client, again).json()["settings"] is False
@@ -1729,6 +1861,218 @@ def test_import_never_drops_a_count_the_account_holds(client: TestClient, config
     assert section["log"][WEEK]["pu"][:2] == ["great-solid", "great-solid"]
     # The account's count stays; the file's, on an item now at 1 set, drops.
     assert section["counts"] == {WEEK: {"pu": [3, 0, 0, 0, 0, 0, 0]}}
+
+
+# --- rest days (K218) ---------------------------------------------------------------------------
+
+
+def rest_rows(config: Config) -> list[tuple[Any, ...]]:
+    """Every stored rest row, as (user, tracker, week, days)."""
+    conn = connect(config.db_path)
+    try:
+        return [tuple(r) for r in conn.execute("SELECT * FROM rest_days ORDER BY 1, 2, 3")]
+    finally:
+        conn.close()
+
+
+def rest(client: TestClient, section: str, week: str, day: int, on: Any = True) -> Any:
+    return client.put(f"/api/rest/{section}/{week}/{day}", json={"rest": on})
+
+
+def test_rest_sets_and_clears_single_days_and_the_state_shows_them(
+    client: TestClient, config: Config
+) -> None:
+    """A rest PUT sets or clears one day's bit (Monday is bit 0) and answers `{}`. Each section of
+    the state carries its rest days by Monday; a week with none is absent, and its row is gone."""
+    sign_up(client, config)
+    r = rest(client, "exercise", WEEK, 2)
+    assert (r.status_code, r.json()) == (200, {})
+    state = client.get("/api/state").json()
+    assert state["sections"]["exercise"]["rest"] == {WEEK: 0b100}
+    assert state["sections"]["diet"]["rest"] == {}
+    # The keys of version 5 carry them too, as they carry the log.
+    assert state["exercise"]["rest"] == {WEEK: 0b100}
+    # Another device setting another day does not undo the first; setting it again is a no-op.
+    assert rest(client, "exercise", WEEK, 0).json() == {}
+    assert rest(client, "exercise", WEEK, 0).json() == {}
+    assert rest(client, "exercise", "2026-10-26", 6).json() == {}
+    assert client.get("/api/state").json()["sections"]["exercise"]["rest"] == {
+        WEEK: 0b101,
+        "2026-10-26": 0b1000000,
+    }
+    assert rest(client, "exercise", WEEK, 2, False).json() == {}
+    assert rest(client, "exercise", WEEK, 2, False).json() == {}
+    assert rest_rows(config) == [(1, "exercise", WEEK, 1), (1, "exercise", "2026-10-26", 64)]
+    # Clearing a week's last rest day deletes its row; clearing a week with none stores nothing.
+    assert rest(client, "exercise", WEEK, 0, False).json() == {}
+    assert rest(client, "diet", WEEK, 3, False).json() == {}
+    assert rest_rows(config) == [(1, "exercise", "2026-10-26", 64)]
+    assert client.get("/api/state").json()["sections"]["exercise"]["rest"] == {"2026-10-26": 64}
+
+
+def test_rest_leaves_the_marks_and_the_plan_alone(client: TestClient, config: Config) -> None:
+    """A rest day keeps its marks (K218), and a rest write never gives the week its own plan
+    (K220): the week goes on showing the earlier plan, at the same revision."""
+    sign_up(client, config)
+    client.put("/api/plans/exercise/2026-10-12", json={"items": [PUSHUPS], "rev": 0})
+    client.put(f"/api/ticks/exercise/{WEEK}/pu/3", json={"mark": "great"})
+    before = client.get("/api/state").json()["sections"]["exercise"]
+    assert rest(client, "exercise", WEEK, 3).json() == {}
+    after = client.get("/api/state").json()["sections"]["exercise"]
+    assert after == {**before, "rest": {WEEK: 0b1000}}
+    assert list(after["plans"]) == ["2026-10-12"]
+    # A mark still goes in on a rest day.
+    assert client.put(f"/api/ticks/exercise/{WEEK}/pu/3", json={"mark": None}).status_code == 200
+    r = client.put(f"/api/ticks/exercise/{WEEK}/pu/3", json={"mark": "partial"})
+    assert r.json()["days"][3] == "partial"
+    assert client.get("/api/state").json()["sections"]["exercise"]["rest"] == {WEEK: 0b1000}
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        # The week must be a Monday written YYYY-MM-DD (K222), unlike a tick's.
+        ("/api/rest/exercise/2026-10-21/0", {"rest": True}),
+        ("/api/rest/exercise/2026-13-45/0", {"rest": True}),
+        ("/api/rest/exercise/2026-1-19/0", {"rest": True}),
+        ("/api/rest/exercise/2026-10-19/7", {"rest": True}),
+        ("/api/rest/exercise/2026-10-19/-1", {"rest": True}),
+        ("/api/rest/exercise/2026-10-19/x", {"rest": True}),
+        ("/api/rest/exercise/2026-10-19/0", {}),
+        ("/api/rest/exercise/2026-10-19/0", {"rest": None}),
+        ("/api/rest/exercise/2026-10-19/0", {"rest": 1}),
+        ("/api/rest/exercise/2026-10-19/0", {"rest": "true"}),
+    ],
+)
+def test_bad_rest_writes_are_400(
+    client: TestClient, config: Config, path: str, body: dict[str, Any]
+) -> None:
+    sign_up(client, config)
+    r = client.put(path, json=body)
+    assert (r.status_code, r.json()) == (400, {"error": "invalid"})
+    assert rest_rows(config) == []
+
+
+def test_rest_on_a_tracker_the_user_lacks_is_400(client: TestClient, config: Config) -> None:
+    """A tracker the user has no id for, made up or another user's, answers 400 `invalid`, as a
+    tick, plan or details write does. A 404 on the rest route then means only an API without the
+    route, which the app keeps queued. Nothing is stored."""
+    sign_up(client, config)
+    mine = client.post("/api/trackers", json={"name": "Upper", "kind": "strength"}).json()["id"]
+    r = rest(client, "nope", WEEK, 0)
+    assert (r.status_code, r.json()) == (400, {"error": "invalid"})
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        r = rest(bob, mine, WEEK, 0)
+        assert (r.status_code, r.json()) == (400, {"error": "invalid"})
+    assert rest_rows(config) == []
+
+
+def test_rest_on_a_programme_tracker_follows_the_marks_lock(
+    client: TestClient, config: Config
+) -> None:
+    """K220: today and yesterday are open, and so is any later day (a rest day planned ahead); an
+    earlier day is locked, set or cleared, with 409 `locked-day` and its date. A rest day writes
+    no mark event."""
+    tracker = start_a_programme(client, config)  # today is Friday 2026-10-23
+    for day in (0, 2):
+        r = rest(client, tracker, WEEK, day)
+        on = f"2026-10-{19 + day}"
+        assert (r.status_code, r.json()) == (409, {"error": "locked-day", "date": on})
+        r = rest(client, tracker, WEEK, day, False)
+        assert (r.status_code, r.json()) == (409, {"error": "locked-day", "date": on})
+    for week, day in ((WEEK, 3), (WEEK, 4), (WEEK, 6), ("2026-11-30", 1)):
+        assert rest(client, tracker, week, day).status_code == 200, (week, day)
+    assert client.get("/api/state").json()["sections"][tracker]["rest"] == {
+        WEEK: 0b1011000,
+        "2026-11-30": 0b10,
+    }
+    conn = connect(config.db_path)
+    try:
+        assert conn.execute("SELECT count(*) FROM mark_events").fetchone()[0] == 0
+        uid = conn.execute("SELECT id FROM users").fetchone()[0]
+        # A caller that doesn't say what today is can't get past the lock; an ordinary tracker
+        # needs no today.
+        with pytest.raises(data.LockedDay):
+            data.set_rest(conn, uid, tracker, WEEK, 6, False, quota=QUOTA)
+        assert data.set_rest(conn, uid, "exercise", WEEK, 0, True, quota=QUOTA) == 1
+    finally:
+        conn.close()
+
+
+def test_rest_past_the_quota_is_refused(client: TestClient, config: Config) -> None:
+    """K222: a rest row counts REST_BYTES towards the quota. A full account can't add a week's row,
+    but still changes and clears the rows it has."""
+    sign_up(client, config)
+    client.put(f"/api/plans/exercise/{WEEK}", json={"items": [PUSHUPS], "rev": 0})
+    room = usage(config) + data.REST_BYTES  # room for exactly one rest row
+    with other_client(replace(config, user_quota_bytes=room)) as c:
+        c.post("/api/auth/login", json={"username": "alice@example.com", "password": PASSWORD})
+        assert rest(c, "exercise", WEEK, 0).status_code == 200
+        assert usage(config) == room
+        r = rest(c, "exercise", "2026-10-26", 0)
+        assert (r.status_code, r.json()) == (413, {"error": "quota"})
+        r = rest(c, "diet", WEEK, 0)
+        assert (r.status_code, r.json()) == (413, {"error": "quota"})
+        assert rest(c, "exercise", WEEK, 5).status_code == 200
+        assert rest(c, "exercise", WEEK, 0, False).status_code == 200
+        assert rest(c, "exercise", WEEK, 5, False).status_code == 200
+        assert usage(config) == room - data.REST_BYTES
+    assert rest_rows(config) == []
+
+
+def test_rest_days_export_and_import_into_a_fresh_account(
+    client: TestClient, config: Config
+) -> None:
+    """K218: the export carries `rest` beside the log, only for a section with any, at the same
+    version; a fresh account takes them back whole, and a second import adds nothing. An
+    account's own rest days stay, and the file's are added to them."""
+    sign_up(client, config)
+    upper = client.post("/api/trackers", json={"name": "Upper", "kind": "strength"}).json()["id"]
+    rest(client, "exercise", WEEK, 2)
+    rest(client, "exercise", WEEK, 6)
+    rest(client, upper, "2026-10-26", 0)
+    exported = client.get("/api/export").json()
+    assert exported["version"] == 7
+    assert exported["sections"]["exercise"]["rest"] == {WEEK: 0b1000100}
+    assert exported["sections"][upper]["rest"] == {"2026-10-26": 1}
+    assert "rest" not in exported["sections"]["diet"]
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        result = post_import(bob, exported).json()
+        assert (result["trackers"], result["rest"]) == (1, 3)
+        sections = bob.get("/api/state").json()["sections"]
+        assert sections["exercise"]["rest"] == {WEEK: 0b1000100}
+        assert sections[upper]["rest"] == {"2026-10-26": 1}
+        assert bob.get("/api/export").json()["sections"] == exported["sections"]
+        assert post_import(bob, exported).json()["rest"] == 0
+    # Into an account with rest days of its own: kept, and the file's added.
+    rest(client, "exercise", WEEK, 2, False)
+    rest(client, "exercise", WEEK, 0)
+    assert post_import(client, exported).json()["rest"] == 1
+    assert client.get("/api/state").json()["sections"]["exercise"]["rest"] == {WEEK: 0b1000101}
+    # A file without rest days says nothing about them.
+    assert "rest" not in post_import(client, {"format": "tracker-export", "version": 7}).json()
+
+
+def test_an_import_of_rest_days_over_the_quota_adds_nothing(
+    client: TestClient, config: Config
+) -> None:
+    """The import's quota check counts the rest rows it would add, and refuses them all."""
+    sign_up(client, config)
+    mondays = [(date(2026, 1, 5) + timedelta(weeks=n)).isoformat() for n in range(10)]
+    file = {
+        "format": "tracker-export",
+        "version": 7,
+        "trackers": [],
+        "sections": {"exercise": {"plans": {}, "log": {}, "rest": dict.fromkeys(mondays, 1)}},
+    }
+    with other_client(replace(config, user_quota_bytes=data.REST_BYTES)) as c:
+        c.post("/api/auth/login", json={"username": "alice@example.com", "password": PASSWORD})
+        r = post_import(c, file)
+        assert (r.status_code, r.json()) == (413, {"error": "quota"})
+    assert rest_rows(config) == []
+    assert usage(config) == 0
 
 
 def test_a_version_1_import_exports_as_version_7(client: TestClient, config: Config) -> None:

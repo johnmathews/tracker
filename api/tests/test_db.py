@@ -45,6 +45,7 @@ COUNTS_STEP = "ADD COLUMN counts"
 PRESS_ANIMATION_STEP = "ADD COLUMN press_animation"
 ASK_ACCESS_STEP = "ADD COLUMN ask INTEGER"
 GUEST_STEP = "ADD COLUMN guest_until"
+REST_DAYS_STEP = "CREATE TABLE IF NOT EXISTS rest_days"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -61,8 +62,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
     week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
-    sets, 22 the press animation, 23 who may ask and 24 guest accounts (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 24
+    sets, 22 the press animation, 23 who may ask, 24 guest accounts and 25 rest days
+    (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 25
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -83,8 +85,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         PRESS_ANIMATION_STEP,
         ASK_ACCESS_STEP,
         GUEST_STEP,
+        REST_DAYS_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 25)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 26)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -444,6 +447,8 @@ def test_item_sections_migration_adds_an_empty_column(
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     c.close()
 
@@ -505,6 +510,8 @@ def test_goals_migration_gives_saved_settings_none(
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     with pytest.raises(sqlite3.IntegrityError):
         c.execute("UPDATE settings SET goals = NULL")
@@ -541,6 +548,8 @@ def test_limits_migration_gives_saved_settings_none(
         "limits": "",
         "dailyGoal": False,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     with pytest.raises(sqlite3.IntegrityError):
         c.execute("UPDATE settings SET limits = NULL")
@@ -575,6 +584,8 @@ def test_daily_goal_migration_turns_it_on_for_saved_settings(
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     for bad in ("NULL", "2", "'yes'"):
         with pytest.raises(sqlite3.IntegrityError):
@@ -611,6 +622,8 @@ def test_week_title_migration_gives_saved_settings_dates(
         "limits": "Knees.",
         "dailyGoal": False,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
     c.execute("UPDATE settings SET week_title = 'number'")
     number = load_settings(c, 1)
@@ -1232,8 +1245,10 @@ def test_programmes_migration_keeps_every_row_of_a_dirty_database(
         assert c.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0  # noqa: S608
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    # The new code reads the migrated file: usage counts no programmes yet (plans, details,
-    # ticks and Ask's text for account 1), and an ended tracker still reads as ended.
+    # The new code reads the file once it is migrated to the end: usage counts no programmes
+    # yet (plans, details, ticks and Ask's text for account 1), and an ended tracker still reads
+    # as ended.
+    migrate(c)
     plans = sum(
         len(r[0].encode()) for r in c.execute("SELECT items_json FROM plans WHERE user_id = 1")
     )
@@ -1895,6 +1910,8 @@ def test_press_animation_migration_leaves_saved_settings_unpicked(
         "limits": "Knees.",
         "dailyGoal": False,
         "weekTitle": "number",
+        "restLook": "band",
+        "restColour": "green",
     }
     assert ("press_animation", "TEXT", 0) in columns_of(c, "settings")
     for choice in ("pop", "ripple", "random", "none"):
@@ -1973,3 +1990,133 @@ def test_guest_migration_reads_every_account_as_a_member(
     c.execute("UPDATE users SET guest_until = 9, guest_client = '10.0.0.1' WHERE id = 2")
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     c.close()
+
+
+def before_rest_days(path: Path, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Connection:
+    """The production-shaped database of `before_programmes`, migrated to schema 24, the last one
+    before rest days, with saved settings of every kind and a counted mark on top."""
+    c = before_programmes(path, monkeypatch)
+    migrate_through(c, GUEST_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 24
+    c.executescript(
+        """
+        UPDATE settings SET press_animation = 'ripple' WHERE user_id = 1;
+        INSERT INTO ticks VALUES (1, 'xhips0002', '2026-10-19', 'cat', 3, 0, 0, 3, 0, 33);
+        """
+    )
+    return c
+
+
+#: The settings columns from before step 25, in order.
+SETTINGS_V23 = (
+    "user_id, accent, daily_pick, item_sections, goals, food_pick, daily_goal, limits,"
+    " week_title, press_animation"
+)
+
+
+def test_rest_days_migration_keeps_every_row_of_a_production_shaped_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 25 (K218) adds the empty `rest_days` table and two settings columns. Every row of every
+    other table stays as it was, the saved settings read Band and Green, and a second run of the
+    migration changes nothing."""
+    from tracker_api.data import load_log, load_rest, load_settings, load_tracked
+
+    c = before_rest_days(tmp_path / "f.db", monkeypatch)
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "settings"]
+    before = table_rows(c, *others)
+    settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V23} FROM settings"))  # noqa: S608
+    assert sum(len(v) for v in before.values()) > 40
+    assert len(settings_before) == 2
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 25
+    assert table_rows(c, *others) == before
+    assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V23} FROM settings")) == (  # noqa: S608
+        settings_before
+    )
+    assert [tuple(r) for r in c.execute("SELECT rest_look, rest_colour FROM settings")] == [
+        ("band", "green"),
+        ("band", "green"),
+    ]
+    assert c.execute("SELECT count(*) FROM rest_days").fetchone()[0] == 0
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    saved = load_settings(c, 1)
+    assert saved is not None
+    assert (saved["restLook"], saved["restColour"], saved["pressAnimation"]) == (
+        "band",
+        "green",
+        "ripple",
+    )
+    # The new code reads the migrated file: no tracker has rest days yet, and the marks and
+    # counts read as before.
+    assert load_rest(c, 1, "exercise") == {}
+    hips = load_tracked(c, 1, "xhips0002", "2026-10-19")
+    assert (hips["rest"], hips["counts"]) == ({}, {"2026-10-19": {"cat": [1, 1, 0, 0, 0, 0, 0]}})
+    assert load_log(c, 1, "exercise")["2026-10-12"]["pu"][0] == "great-solid"
+    # Run again, the migration is a no-op.
+    after = table_rows(c, *names, "rest_days")
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 25
+    assert table_rows(c, *names, "rest_days") == after
+    c.close()
+
+
+def test_rest_days_migration_reruns_over_a_table_already_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The table is made IF NOT EXISTS: a `rest_days` left by a run outside the version bump's
+    transaction keeps its rows."""
+    from tracker_api import db
+
+    c = before_rest_days(tmp_path / "f.db", monkeypatch)
+    table = db.MIGRATIONS[_step_of(REST_DAYS_STEP)].split(";")[0]
+    c.execute(table)
+    c.execute("INSERT INTO rest_days VALUES (1, 'exercise', '2026-10-19', 4)")
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 25
+    assert table_rows(c, "rest_days")["rest_days"] == [(1, "exercise", "2026-10-19", 4)]
+    c.close()
+
+
+def test_rest_days_table_is_keyed_checked_and_goes_with_its_user(
+    conn: sqlite3.Connection,
+) -> None:
+    """One row per user, tracker and week, a 7-bit mask of days, strict and without rowid. It
+    goes with its user, as ticks do: a tracker is ended, never deleted. The settings columns take
+    any text, so a new look or colour needs no table rebuild (K222)."""
+    assert columns_of(conn, "rest_days") == [
+        ("user_id", "INTEGER", 1),
+        ("section", "TEXT", 1),
+        ("week", "TEXT", 1),
+        ("days", "INTEGER", 1),
+    ]
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'rest_days'").fetchone()[0]
+    assert "STRICT" in sql and "WITHOUT ROWID" in sql
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)"
+    )
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, created_at) VALUES (2, 'b', 'h', 0)"
+    )
+    conn.execute("INSERT INTO rest_days VALUES (1, 'exercise', '2026-10-19', 127)")
+    conn.execute("INSERT INTO rest_days VALUES (1, 'exercise', '2026-10-26', 0)")
+    conn.execute("INSERT INTO rest_days VALUES (2, 'exercise', '2026-10-19', 1)")
+    for bad in (
+        "INSERT INTO rest_days VALUES (1, 'exercise', '2026-10-19', 1)",  # the key
+        "INSERT INTO rest_days VALUES (1, 'diet', '2026-10-19', 128)",
+        "INSERT INTO rest_days VALUES (1, 'diet', '2026-10-19', -1)",
+        "INSERT INTO rest_days VALUES (1, 'diet', '2026-10-19', 'x')",  # STRICT
+        "INSERT INTO rest_days VALUES (1, 'diet', NULL, 1)",
+        "INSERT INTO rest_days VALUES (3, 'diet', '2026-10-19', 1)",  # no user
+    ):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(bad)
+    conn.execute(
+        "INSERT INTO settings (user_id, accent, daily_pick, rest_look, rest_colour)"
+        " VALUES (1, '#30d158', 3, 'stripe', 'teal')"
+    )
+    conn.execute("DELETE FROM users WHERE id = 1")
+    assert table_rows(conn, "rest_days")["rest_days"] == [(2, "exercise", "2026-10-19", 1)]
+    assert conn.execute("SELECT count(*) FROM settings").fetchone()[0] == 0

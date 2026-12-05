@@ -1,0 +1,66 @@
+{
+  "description": "A version 6 or 7 file may carry each tracker's rest days beside its log (K218): a Monday to a whole number from 1 to 127, Monday in bit 0. A week that isn't a Monday, or a real date, drops, as does a value that is no mask: 0, out of range, a fraction, a string or true. A tracker left with no rest days has no rest key, and rest days that aren't an object read as none. Rest days need no plan or mark.",
+  "input": {
+    "format": "tracker-export",
+    "version": 7,
+    "trackers": [
+      {
+        "id": "xmob",
+        "name": "Mobility",
+        "kind": "mobility",
+        "position": 3,
+        "dailyTarget": 3,
+        "startWeek": null,
+        "endWeek": null
+      }
+    ],
+    "sections": {
+      "exercise": {
+        "plans": {},
+        "log": {},
+        "rest": {
+          "2026-10-19": 4,
+          "2026-10-26": 0,
+          "2026-10-21": 2,
+          "2026-02-30": 1,
+          "2026-11-02": 128,
+          "2026-11-09": 2.5,
+          "2026-11-16": "4",
+          "2026-11-23": true,
+          "2026-11-30": 127.0,
+          "2026-12-07": -1
+        }
+      },
+      "diet": { "plans": {}, "log": {}, "rest": {} },
+      "xmob": { "plans": {}, "log": {}, "rest": "not an object" }
+    }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [
+        {
+          "id": "xmob",
+          "name": "Mobility",
+          "kind": "mobility",
+          "position": 3,
+          "dailyTarget": 3,
+          "startWeek": null,
+          "endWeek": null
+        }
+      ],
+      "sections": {
+        "exercise": {
+          "plans": {},
+          "log": {},
+          "details": {},
+          "rest": { "2026-10-19": 4, "2026-11-30": 127 }
+        },
+        "cardio": { "plans": {}, "log": {}, "details": {} },
+        "diet": { "plans": {}, "log": {}, "details": {} },
+        "xmob": { "plans": {}, "log": {}, "details": {} }
+      },
+      "settings": null
+    }
+  }
+}

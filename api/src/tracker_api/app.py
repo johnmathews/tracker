@@ -33,6 +33,7 @@ from .validate import (
     check_item_id,
     check_kind,
     check_plan_body,
+    check_rest_body,
     check_tracker_id,
     check_tracker_name,
     check_tracker_patch,
@@ -750,6 +751,21 @@ def create_app(
             sets=tick_sets(body, mark),
         )
         return {"days": tick.days, "counts": tick.counts}
+
+    @app.put("/api/rest/{section}/{week}/{day}")
+    def put_rest(
+        section: str, week: str, day: int, body: Body, user: User, conn: Conn
+    ) -> dict[str, Any]:
+        """`{rest}` makes one day of the week a rest day, or clears it (K218), and answers `{}`.
+        The week is a Monday (K222), unlike a tick's, and the day 0 (Monday) to 6. A tracker the
+        user has no id for is 400 `invalid`, as for ticks, so a 404 here means only an API without
+        the route; a programme tracker's locked day is 409 `locked-day`, as for ticks (K220)."""
+        rest = check_rest_body(body)
+        week, day = monday_key(week), check_day(day)
+        data.set_rest(
+            conn, user.id, section, week, day, rest, quota=config.user_quota_bytes, when=now()
+        )
+        return {}
 
     @app.put("/api/settings")
     def put_settings(body: Body, user: User, conn: Conn) -> dict[str, Any]:

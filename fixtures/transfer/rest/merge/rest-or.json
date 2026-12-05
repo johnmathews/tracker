@@ -1,0 +1,22 @@
+{
+  "description": "An import adds the file's rest days to the account's, per week and day, and never clears one (K218). The summary counts the days the file adds.",
+  "existing": {
+    "plans": {},
+    "log": {},
+    "details": {},
+    "rest": { "2026-10-19": 5, "2026-10-12": 1 }
+  },
+  "incoming": {
+    "plans": {},
+    "log": {},
+    "details": {},
+    "rest": { "2026-10-19": 6, "2026-10-26": 64 }
+  },
+  "expected": {
+    "plans": {},
+    "log": {},
+    "details": {},
+    "rest": { "2026-10-19": 7, "2026-10-12": 1, "2026-10-26": 64 }
+  },
+  "summary": { "weeks": 0, "ticks": 0, "details": 0, "rest": 2 }
+}

@@ -119,6 +119,8 @@ def test_fills_three_weeks_ending_today_with_every_kind_and_drawing(
         "limits": "",
         "dailyGoal": True,
         "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
     }
 
 

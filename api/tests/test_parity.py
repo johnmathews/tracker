@@ -1,5 +1,6 @@
 """The shared fixtures through the Python port: what src/lib/__tests__/transfer.spec.ts runs, the
-details source rule's cases in fixtures/insights/details-source/, and which items count sets
+rest day cases in fixtures/transfer/rest/ (K218), which that spec doesn't read yet, the details
+source rule's cases in fixtures/insights/details-source/, and which items count sets
 (fixtures/counted-sets.json, run by src/lib/__tests__/counts.spec.ts too), all shared with the
 web app."""
 
@@ -28,9 +29,14 @@ from tracker_api.validate import (
 
 from .fixtures import fixture_cases, read_fixture
 
-PARSE = fixture_cases("parse")
-MERGE = fixture_cases("merge")
-SETTINGS = read_fixture("merge-settings.json")["cases"]
+#: Rest days (K218) sit in fixtures/transfer/rest/ until the web app reads them; the API runs
+#: them beside the others.
+REST_PARSE = [(f"rest/{n}", c) for n, c in fixture_cases("rest/parse")]
+REST_MERGE = [(f"rest/{n}", c) for n, c in fixture_cases("rest/merge")]
+REST_SETTINGS = read_fixture("rest/merge-settings.json")["cases"]
+PARSE = fixture_cases("parse") + REST_PARSE
+MERGE = fixture_cases("merge") + REST_MERGE
+SETTINGS = read_fixture("merge-settings.json")["cases"] + REST_SETTINGS
 CONVERSATIONS = read_fixture("merge-conversations.json")["cases"]
 DETAILS_SOURCE_DIR = (
     Path(__file__).resolve().parents[2] / "fixtures" / "insights" / "details-source"
@@ -66,6 +72,9 @@ def test_finds_the_fixture_files() -> None:
     assert len([c for c in SETTINGS if "limits" in c["description"]]) >= 4
     assert len(DETAILS_SOURCE) >= 5
     assert len(COUNTED_SETS) >= 10
+    assert len(REST_PARSE) >= 4
+    assert len(REST_MERGE) >= 3
+    assert len(REST_SETTINGS) >= 3
 
 
 @pytest.mark.parametrize(("name", "case"), PARSE, ids=[n for n, _ in PARSE])
