@@ -97,7 +97,10 @@ labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `sr
 (`src/composables/barReveal.ts`, the navbar out of sight) and `useFullscreen`
 (`src/composables/fullscreen.ts`, the browser's full screen). The Profile page and the bar's profile
 menu share `useSignOut` (`src/composables/signOut.ts`: sign out at once, or ask first while changes
-are unsent), and the Profile page's two notes share `useNoteDraft` (`src/composables/noteDraft.ts`:
+are unsent; a visitor demo always asks "End the demo?", with the verb "End demo", since signing out
+deletes it). `src/composables/keepAccount.ts` holds the `OPEN_KEEP_ACCOUNT` injection key, which
+App.vue provides so that DemoStatus's link opens the keep dialog. The Profile page's two notes
+share `useNoteDraft` (`src/composables/noteDraft.ts`:
 a draft saved when typing pauses for 600 ms or the box loses focus, editable only once the note is
 known).
 
@@ -147,7 +150,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 ├── SignupForm.vue      #/signup: email and password twice; field and form-level refusals
 ├── ForgotForm.vue      #/forgot: an email; then the same words whether or not it has an account
 ├── LoginForm.vue       email and password; explains refusals; notes an ended
-│                       session; links to #/signup, and to #/forgot where the API sends email
+│                       session or an ended demo; links to #/signup, and to #/forgot where the API
+│                       sends email; and, where the API makes demo accounts, Try the demo under an
+│                       "or" rule (K217)
 │   (all five inside AuthCard.vue: a centred Panel with the BrandMark)
 ├── AppNavbar.vue       the Header card: Skip to today and a hidden Edit plan ("Done" in Edit
 │                       plan) for the keyboard; ‹ the week › first, as the page's title (K81),
@@ -160,6 +165,11 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until a long press or the handle opens
 │                       Edit plan (useBarReveal, §6.6)
+├── DemoStatus.vue      the DemoNotice line under the header while a demo account is signed in,
+│                       with its end time in the visitor's local time; Keep this account opens the
+│                       keep dialog (K217)
+├── KeepAccountDialog.vue  the Dialog App.vue mounts once: email, password and repeat password,
+│                       then Cancel and Keep account; a taken email shows under Email (K216)
 ├── ConnectPage.vue     an OAuth consent link (#/connect/<id>, K73), signed in or out: who is
 │                       asking, email and password, Read only or Read and change, Cancel and
 │                       Connect; then leaves for Claude's callback
@@ -167,11 +177,13 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   section (K119, the Tabs primitive), each at #/settings/<tab>:
 │   │                   Appearance (Week title, Marks, Press animation, then Theme, K136,
 │   │                   K205), Daily goal (K85),
-│   │                   Your data (Export and Import…, see §4) and Connections
+│   │                   Your data (Export and Import…, see §4) and Connections; a demo
+│   │                   account has no Connections tab and no Import…
 │   └── ConnectionsSection.vue   the Connections row (K74): the MCP address with Copy and how to
 │                       connect Claude, the Apps connected by OAuth, and the personal Tokens
 ├── ProfilePage.vue     the ProfilePage card, at #/profile (K106): Back to the week, then Account
-│                       (who is signed in, Sign out through useSignOut), Your goals and Your
+│                       (who is signed in, or "Signed in to a demo account"; Sign out through
+│                       useSignOut), Your goals and Your
 │                       limits (K107), each a TextArea that saves when typing pauses
 │                       (useNoteDraft, F18)
 ├── AskPage.vue         #/ask (K67–K71, K83, K84): the SidePanel with the HistoryList, and
@@ -413,10 +425,20 @@ A page that saves as you type keeps its own draft of the text and calls a setter
 so a trailing space stays in the field while the stored copy is trimmed.
 
 `useSessionStore` also keeps what the API offers, from `GET /api/auth/options`: `mail` (it sends
-email) and `ask`, three-state: `null` until the API has said, then `true` or `false`. It loads
+email), `demo` (it makes demo accounts, so the sign-in form shows Try the demo) and `ask`,
+three-state: `null` until the API has said, then `true` or `false`. It loads
 after every sign-in, including a remembered user's (F9), and again when the browser comes back
 online; a failed read leaves `ask` as it was, and `askOff()` sets it false when the API answers
 503 `ask-off`. The bar's Ask button and the `#/ask` page show only while it is `true`.
+
+For a visitor demo the store keeps `guestUntil` (when the server deletes the account, in epoch
+seconds, from `guest.until` in `/auth/me`; remembered with the user in `tracker-session-v1`, so a
+reload knows a guest at once) and `isGuest` (`guestUntil` is set). `startDemo()` posts
+`/auth/guest` and signs in as the new account. `keep(email, password)` posts `/auth/keep`. It
+refuses with `unsent` while changes on the device are unsent, holds sync for the request
+(`hold`, then `release` on a refusal), and on success moves the device's data to the new name
+(`rename`) and carries on signed in. `demoEnded` is true after a demo's session is lost: the app
+forgets that demo's data, and the sign-in card says the demo ended. Signing out clears it.
 
 `useAskStore` holds the Ask page (docs/api.md §3.2). Nothing of a conversation is kept in the
 browser's storage; the history lives on the server.
@@ -1001,7 +1023,7 @@ component's own.
 | Forms      | TextField, TextArea, SegmentedControl, Switch, Checkbox (K191), Stepper, RadioCard                                                                                                                                                   |
 | Overlays   | Dialog, ConfirmDialog with ConfirmHost, Popover, Menu with MenuItem (K106)                                                                                                                                                           |
 | Planner    | DayMark, Chip, SectionHeader                                                                                                                                                                                                         |
-| Feedback   | InlineMessage, Banner                                                                                                                                                                                                                |
+| Feedback   | InlineMessage, Banner, DemoNotice (`demo-notice`, the visitor demo's line, K217)                                                                                                                                                     |
 | Programmes | ProgrammeGrid (`programme-grid`, the plan's weeks, K142), ChangeSheet (`change-sheet`, the two-step change, K144), ProgrammeChart (`programme-chart`, an activity's step chart, K145), WorkChart (`work-chart`, work week by week, K180) |
 | Ask        | Transcript (the turns in rows, answers through `answer()` in `src/lib/markdown.ts`), AnswerProgress (main.css's `pen-write` keyframe), QuotaChip, SidePanel (S1), HistoryList                                                        |
 
@@ -1239,6 +1261,14 @@ show on their own fields; a closed sign-up, the hourly limit and connection trou
 a refusal like any other. Invite and reset links arrive as `#/invite/<token>` and
 `#/reset/<token>`. The token goes to the API in request bodies only, and the fragment is cleared once the link is used or turns
 out to be invalid; offline or busy, the page offers to try again.
+
+**The visitor demo** ([spec](specs/2026-12-05-visitor-demo.md)). Where the API makes demo
+accounts, the sign-in form shows Try the demo, which calls `session.startDemo()`; a refusal shows
+in place of the caption. A demo is an ordinary account with an end time, so everything else here
+applies to it. Once signed in, the DemoNotice line shows on each page, and Keep this account turns
+the demo into a member. When the demo's session ends, the device forgets its cache, outbox and
+runs, and the sign-in card's intro says the demo ended and was deleted. Signing out of a demo
+always asks first.
 
 **Email** (`api.md` §4.1). The sign-in form asks `GET /api/auth/options` whether the API sends
 email, and only then links "Forgot your password?" to `#/forgot`. The session store asks again
@@ -1613,6 +1643,10 @@ back.
   device's clock; nothing is locked before the server has said what today is. It passes the run
   ids to the trackers store (`setProgrammes`). There `isProgramme` stops `addItem`, `updateItem`,
   `removeItem` and `changeTarget` on a programme tracker, so Edit plan never writes its plan.
+  `hold` and `release` serve keeping a demo (K216): on hold the store sends and reads nothing and
+  ignores replies on their way, while the stores keep showing the week; `release` carries on for the
+  same user, and `start` or `stop` also end a hold. `rename(from, to)` moves the cache, the outbox
+  and the runs to the kept account's name.
 - **The programmes store** (`src/stores/programmes.ts`) holds the library, the open overview's run
   (`run`) and each tracker's run as last read (`byTracker`). `loadPage` reads `/programmes` and
   `/state` for the Programmes page. `previewStart`, `start`, `loadRun`, `previewChange`,

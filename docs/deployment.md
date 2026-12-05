@@ -66,15 +66,25 @@ Sign-up is open by default: anyone who can reach the app can create an account u
 (default 50) exist. Set `MAX_USERS: '0'` on the API to keep it to invites ([api.md](api.md) §4 and
 §6).
 
+Try the demo is on by default: a visitor gets a demo account of their own, deleted on sign-out or
+after 24 hours. At most `MAX_GUESTS` (default 20) exist at once, and one client may make
+`GUESTS_PER_CLIENT_HOUR` (default 3) an hour. They don't count towards `MAX_USERS`. Set
+`MAX_GUESTS: '0'` on the API to turn the demo off; the sign-in screen then hides the button
+([api.md](api.md) §4 and §6, [the spec](specs/2026-12-05-visitor-demo.md)).
+
+Deploy the API before the web app: a new web app against an old API gets 404 on `/auth/guest`.
+Migration 24 only adds columns.
+
 Behind Cloudflare, set `CLIENT_IP_HEADER: CF-Connecting-IP` and `TRUSTED_PROXIES` (the web
-container's Docker network, which is the API's only peer) on the API, so lockout and the hasher
-queue tell visitors apart ([api.md](api.md) §4 and §6). Without them, every request reaches the API
+container's Docker network, which is the API's only peer) on the API, so lockout, the hasher
+queue and the demo's hourly limit tell visitors apart ([api.md](api.md) §4 and §6). Without them, every request reaches the API
 from the web container's address and counts as one client. Set them only when Cloudflare is the
 only way in: the host's own port for the web container should admit only the reverse proxy, and
 every route the reverse proxy has to the app should come from Cloudflare.
 
 **The production host is a public demo.** `https://tracker.itsa-pizza.com` is open to anyone:
-a visitor can sign up and use the tracker with their own account, which sees only its own data.
+a visitor can sign up, or try the demo, and use the tracker with their own account, which sees
+only its own data.
 Ask is on only for accounts `tracker-admin ask` lets in ([api.md](api.md) §3.2), so a new account
 does not get it.
 

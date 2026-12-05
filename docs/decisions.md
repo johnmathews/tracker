@@ -477,6 +477,20 @@ stranger does to an account.
 | ---- | -------- | --- |
 | K211 | Lockout counts failures per account and client: five wrong passwords from one client lock that client out of that account for 15 minutes, and every other client still signs in. A client is the address in `CLIENT_IP_HEADER` (Cloudflare's `CF-Connecting-IP` in production) on requests from `TRUSTED_PROXIES`, an IPv6 address by its /64, else the peer. The counts live in the API process and a restart clears them; the `users` lockout columns go unused. A live lock is never dropped to make room. Past 50 failures an hour on one account (`LOCKOUT_ACCOUNT_PER_HOUR`), only clients that signed in to it since start, or carry its session, may try. With the header, one client holds at most one place in the hasher queue (api.md §4). Supersedes the per-account lock | A per-account lock lets anyone who knows an address keep its owner out. Per client alone, many addresses would each get their own guesses: the budget caps the account, and the clients it still admits are the owner's. A header from any peer could be forged, so only the listed proxies are believed. In memory needs no migration and the API is one process; a restart only lifts locks early. Without the header every request looks like the web container, so the queue rule would let one person sign in at a time: it waits for the header |
 
+### 4.39 Try the demo (2026-12-05)
+
+The production host is a public demo, and a visitor had to sign up to see anything. Try the demo
+gives them a filled account of their own ([the spec](specs/2026-12-05-visitor-demo.md)).
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K212 | **Try the demo** makes a guest: an ordinary account with an end time (`users.guest_until`, 24 hours on), named `guest-` and 16 random characters, with a password hash nobody can match. It comes filled with what `seed-demo` makes (three weeks of marks, three items' details, the 5×5 run), in the transaction that makes it, and its session ends with it. The UI calls it a "demo account" and never shows the name | John chose guest sessions, option 2 of three ("it seems the best"), and 24 hours. An ordinary account means every endpoint, cache and cascade works unchanged |
+| K213 | A guest is deleted on sign-out, at once, and by a sweep once it has ended: when a guest is made, on every sign-in, and in the hourly backup thread before its copy. Deleted guests stay in the daily backups until they roll off, up to 7 days | John: deleted "24 hours" after creation, "or on sign out". Sweeping on use needs no new process; the hourly pass catches a quiet host |
+| K214 | Guests have caps of their own: `MAX_GUESTS` (default 20 live; `0` turns the demo off and hides the button) and `GUESTS_PER_CLIENT_HOUR` (default 3, counted from when each guest was made, so signing out gives no place back). Guests count towards neither `MAX_USERS` nor the hourly sign-up limit | John: "Own cap, apart". A full demo must never close sign-up, and sign-ups must never close the demo |
+| K215 | A guest gets no personal tokens (so no MCP), no import, no email confirm or resend (403 `guest`), and no Ask or publishing. `token_user` refuses a token on a guest's account and `tracker-admin token create` makes none. Export stays | John picked Import, API tokens and MCP, and email features. A short-lived account nobody can sign in to again must not reach outside the app |
+| K216 | **Keep this account** adds an email and a password and keeps the user id, so every mark and run stays. It refuses as sign-up does, then counts towards `MAX_USERS` and the hourly sign-up limit. The web app refuses while changes are unsent, holds sync during the request so the week stays on screen, then moves the device's cache to the new name | John: a visitor can keep the demo, "Yes". Counting a kept account as a sign-up stops 3 guests an hour per client, each kept, from getting round the sign-up limit |
+| K217 | The screens: an "or" rule and a secondary **Try the demo** button with one caption under the sign-in form (1A); one line under the header on every page, "Demo account, deleted tomorrow at 21:40. Keep this account", the DemoNotice primitive (2B); the keep form in a Dialog over the page (3A); the sign-in card's intro saying the demo ended (4A); and "End the demo?" before every guest sign-out (5A). Profile says "Signed in to a demo account" | John's picks on mockup 261205-visitor-demo: "A. Second button", "B. Slim line", "A. Dialog over page", "4A + 5A" |
+
 ## 5. Accepted risks
 
 Each is described where it applies:
@@ -484,7 +498,7 @@ Each is described where it applies:
 - the lockout and sign-up reveal which emails have accounts; the lockout can block one
   client from an account, and a spent account budget a new device (K211); sessions have no absolute lifetime; anyone can claim an email that is not theirs until it is
   confirmed; whoever holds an account's inbox can reset its password; Resend sees the addresses and
-  links; strangers can fill the account cap or the hourly limit, or the 1,000 pending connection
+  links; strangers can fill the account cap or the hourly limit, or the demo's cap (K214), or the 1,000 pending connection
   requests, and a pending request's id shows in access logs ([api.md](api.md) §8);
 - two tabs racing on the shared outbox inside Chrome's cross-process delay, and a session that ends
   by itself keeping its cache ([architecture.md](architecture.md) §7);

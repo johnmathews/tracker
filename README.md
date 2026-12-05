@@ -124,6 +124,11 @@
   Ask shows in
   the bar only where the API has an Anthropic key (`docs/api.md` §3.2). Answers come from an AI
   and can be wrong, and aren't medical advice.
+- **Try the demo.** A visitor can tap **Try the demo** on the sign-in screen and land in an
+  account of their own, filled with three weeks of sample marks and a running programme, with no
+  email or password. It is deleted on sign-out or after 24 hours, unless they **Keep this
+  account** by adding an email and a password
+  ([docs/specs/2026-12-05-visitor-demo.md](docs/specs/2026-12-05-visitor-demo.md)).
 - **Accounts and sync.** Anyone can **Create an account** from the sign-in screen with an email and
   a password, or be invited by a link that names their email. Every account signs in with its email. Sign-up
   closes once `MAX_USERS` accounts exist (`docs/api.md` §4), and each account may store 5 MiB
@@ -240,6 +245,7 @@ services:
     environment:
       PUBLIC_ORIGIN: https://fitness.example.com # the address people open
       MAX_USERS: '50' # sign-up closes at this many accounts; '0' = invites only
+      MAX_GUESTS: '20' # live demo accounts at once; '0' turns Try the demo off
       # Optional: email for confirming addresses and resetting passwords (docs/api.md §4.1)
       # RESEND_API_KEY: re_...
       # MAIL_FROM: Tracker <planner@fitness.example.com>
@@ -266,6 +272,9 @@ docker compose exec fitness-api tracker-admin invite <email>
 
 Sign-up is open by default: anyone who can reach the address can create an account until 50
 exist. Set `MAX_USERS` on the API to change the cap, or to `'0'` to allow invites only.
+Try the demo is on by default too, with its own cap: 20 live demo accounts, and 3 an hour from one
+client (`MAX_GUESTS`, `GUESTS_PER_CLIENT_HOUR`). Demo accounts don't count towards `MAX_USERS`.
+Set `MAX_GUESTS` to `'0'` to turn the demo off.
 
 Serve it over HTTPS: the session cookie is `Secure`. For a plain-http trial, set
 `COOKIE_SECURE: 'false'` on the API. Update with `docker compose pull && docker compose up -d`.
@@ -292,6 +301,7 @@ end to end.
 | [docs/specs/2026-10-24-brand-design.md](docs/specs/2026-10-24-brand-design.md)         | The approved brand spec (Notebook): intent, rules and calls K1–K8                                                            |
 | [docs/specs/2026-11-14-account-trackers.md](docs/specs/2026-11-14-account-trackers.md) | The account trackers spec: kinds, ids, the weeks a tracker shows in, state and export v6 (K122–K126)                         |
 | [docs/specs/2026-11-17-programmes.md](docs/specs/2026-11-17-programmes.md)             | The programmes spec: the format, runs, changes on any day, the lock and the views (K142–K166)                                |
+| [docs/specs/2026-12-05-visitor-demo.md](docs/specs/2026-12-05-visitor-demo.md)         | The visitor demo spec: guests, caps, keeping, screens (K212–K217)                                                            |
 | [design_handoff_exercise_planner/](design_handoff_exercise_planner/README.md)          | The original design spec and HTML prototype                                                                                  |
 
 Development history lives in [`journal/`](journal/).

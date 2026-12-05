@@ -222,6 +222,11 @@ mark and details writes, so a later read returns what the app wrote.
   dates read aloud after it, and sends `weekTitle` (K132). At 390px the band's button sits under
   the title at its 30px, the band a row taller until this week is back, the first screen under
   it, nothing sticking out for "20–26 October 2025"; the bar puts it under the week.
+- `demo.spec.ts`: the visitor demo at 375px against the mocked API (K212–K217). Try the demo lands
+  in the week with the DemoNotice line, and Keep this account turns it into a member; the sign-in
+  card says an ended demo was deleted, and the device holds none of its data; and axe finds
+  nothing, and nothing scrolls sideways, on the sign-in card and on the week with the notice, in
+  both themes.
 - `trackers.spec.ts`: the account's own trackers (K122–K126). Add tracker in Edit plan's bar
   opens the new tracker page; a new tracker shows last with its name, focus on its Add, and the
   tracker before it gains an arrow to it. Its pen renames it: Enter saves, Escape restores, and
@@ -536,6 +541,8 @@ listed in [api.md](api.md) §10):
     the solid and hatch drawings unable to empty a `great-solid` day (K41);
   - `importFile`: queued writes first, then one server import and a read; offline, refused, a
     full account (`quota`), 401, and nobody signed in.
+  - `hold` and `release` (nothing sent or read while on hold, the stores kept, replies on their way
+    ignored) and `rename` (the cache, outbox and runs moved to a kept demo's name).
 - `src/lib/__tests__/problems.spec.ts`: the sentence for every sign-in, sign-up, link and sign-out refusal,
   including the minutes left on a lockout.
 - `src/lib/__tests__/legacy.spec.ts`: reading the keys from before accounts (v2, the v1 migration,
@@ -556,7 +563,12 @@ listed in [api.md](api.md) §10):
   user.
 - `src/stores/__tests__/session.spec.ts`: sign-in from a remembered user (online, offline, ended), a
   still-valid cookie, switching user, every login refusal, invite links, sign-out forgetting the
-  device's data, and sign-out refused offline.
+  device's data, and sign-out refused offline. For a demo: starting it, a remembered guest known
+  before the server answers, the options saying whether it is on, an ended demo forgotten on the
+  device (at once, on a reload, and leaving another tab's newer session alone), the ended line
+  cleared by the next sign-in, a guest's sign-out deleting it, and keeping: refused while changes
+  are unsent, the data moving to the email's name, the week staying on screen, a refusal carrying
+  on as the guest, and another tab following or signing out meanwhile.
 - `src/components/__tests__/Ask.spec.ts`: the Ask page in the mounted app: the bar's Ask button
   only while the API says Ask is on, `#/ask` falling back to the week while it is off or unknown,
   focus in and out, signing out on it, the empty page with and without goals, the box named "Ask"
@@ -615,7 +627,17 @@ listed in [api.md](api.md) §10):
   `#/signup` while signed in), invite and reset links (matching passwords, the length rule, expired links, a link
   pasted into a running tab), sign-out on the Profile page (with unsynced changes, and refused offline), and the sync
   status messages and triggers (loading, offline with and without a copy, retry, the conflict
-  notice, focus, visibility and the minute tick).
+  notice, focus, visibility and the minute tick). For the demo: Try the demo under the form (shown
+  only where the API makes demos, offline refusal, starting once), the ended-demo line, and a
+  member's ended session and sign-out question left as they were.
+- `src/components/__tests__/Demo.spec.ts`: the visitor demo in the mounted app: the notice (local
+  end time, never for a member), the keep dialog (opening from the notice, keeping, focus to the
+  page's title, the busy label, a taken email, the length and matching rules, offline, unsent
+  changes, Cancel and Close returning focus, starting afresh) and signing out of a demo ("End the
+  demo?", Cancel, End demo, with changes waiting, a failure keeping the question open, and
+  Profile saying "demo account").
+- `src/components/ui/__tests__/DemoNotice.spec.ts`: the DemoNotice card (K217): the line's words,
+  Keep this account as a button that looks like a TextLink, its event, and no live region.
 - `src/components/__tests__/Planner.spec.ts`: the planner on the design system's marks, in the
   mounted app: a day that meets the daily pick (its name in pen, underlined, and its words, K30, K60),
   today (full-date names with "today", `aria-current`, no band, K36), rows with no goal or total
