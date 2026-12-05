@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-02T15:51:43Z",
+    "at": "2026-12-05T22:46:55Z",
     "via": "Claude Code",
-    "note": "K206-K210: the press animation is the account's (K206); an exercise with 1 or more sets counts sets (K207); Random deals from a shuffled deck (K208); Ripple is a wave of ink, then two 4px rings (K209); the Edit plan bar eases in and out, and the edit frame fades with it (K210). README, Foundations, DayMark, Header, PlannerScreen, RecentWeeks, SettingsPage and WeekGrid cards."
+    "note": "K217: the visitor demo. A new DemoNotice card (one line under the header in a demo account, with Keep this account); the Button, ConfirmDialog, Dialog and Panel cards note the demo's sign-in button, End the demo?, the keep form and the sign-in card's intro; voice.md has the demo's words."
   },
   "layout": "files",
   "libraries": [],
