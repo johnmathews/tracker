@@ -127,6 +127,22 @@ export type Log = Record<string, Record<string, Days>>
  */
 export type Counts = Record<string, Record<string, number[]>>
 
+/**
+ * A tracker's rest days (K218): week Monday → seven flags, Monday first, true on a rest day. A week
+ * with no rest day is left out, and so is a tracker's whole map while it has none. Rest days are
+ * the tracker's, not an item's: they never give the week a plan of its own.
+ */
+export type Rest = Record<string, boolean[]>
+
+/**
+ * Rest days as the API and export files word them (K218): week Monday → a 7-bit mask, Monday in
+ * bit 0, from 1 to 127. A week with no rest day is left out.
+ */
+export type RestMasks = Record<string, number>
+
+/** The widest rest mask: all seven days. */
+export const ALL_DAYS = 0b1111111
+
 export type PlannerData = { plans: Plans<Exercise>; log: Log }
 
 export type DietData = { plans: Plans<Food>; log: Log }
@@ -614,6 +630,61 @@ export function normaliseCounts(v: unknown, log: Log): Counts {
     if (Object.keys(out).length) counts[week] = out
   }
   return counts
+}
+
+/** `{ rest }` when there are any, else nothing: a section leaves the key out while it has none. */
+export function withRest<T extends Rest | RestMasks>(rest: T | undefined): { rest?: T } {
+  return rest && Object.keys(rest).length ? { rest } : {}
+}
+
+/**
+ * Cached rest days (K218): seven flags per real Monday, each true only when it is `true`. A week
+ * left with no rest day drops, and so does anything that isn't a list.
+ */
+export function normaliseRest(v: unknown): Rest {
+  const rest: Rest = {}
+  if (!isRecord(v)) return rest
+  for (const [week, days] of Object.entries(v)) {
+    if (!isMonday(week) || !Array.isArray(days)) continue
+    const row = Array.from({ length: 7 }, (_, i) => days[i] === true)
+    if (row.some(Boolean)) rest[week] = row
+  }
+  return rest
+}
+
+/**
+ * Rest days from the API or a file (K218), `{monday: mask}`: a key that isn't a real Monday drops,
+ * as does a value that isn't a whole number from 1 to 127. As the API's `normalise_rest`.
+ */
+export function normaliseRestMasks(v: unknown): RestMasks {
+  const out: RestMasks = {}
+  if (!isRecord(v)) return out
+  for (const [week, n] of Object.entries(v)) {
+    if (isMonday(week) && Number.isInteger(n) && (n as number) >= 1 && (n as number) <= ALL_DAYS) {
+      out[week] = n as number
+    }
+  }
+  return out
+}
+
+/** Rest masks as the stores keep rest days: seven flags per week, Monday in bit 0. */
+export function restFromMasks(masks: RestMasks): Rest {
+  return Object.fromEntries(
+    Object.entries(masks).map(([week, mask]) => [
+      week,
+      Array.from({ length: 7 }, (_, i) => ((mask >> i) & 1) === 1),
+    ]),
+  )
+}
+
+/** The stores' rest days as masks, as the API and files word them; a week with none drops. */
+export function restToMasks(rest: Rest): RestMasks {
+  const out: RestMasks = {}
+  for (const [week, days] of Object.entries(rest)) {
+    const mask = days.reduce((m, on, i) => (on && i < 7 ? m | (1 << i) : m), 0)
+    if (mask) out[week] = mask
+  }
+  return out
 }
 
 export function normalisePlans<T>(v: unknown, normalise: (item: unknown) => T | null): Plans<T> {

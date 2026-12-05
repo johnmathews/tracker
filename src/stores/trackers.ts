@@ -16,6 +16,7 @@ import {
   type Exercise,
   type Log,
   type Mark,
+  type Rest,
 } from '@/lib/storage'
 import { copyPlan, planSource, type Plans } from '@/lib/plans'
 import * as tracker from '@/lib/tracker'
@@ -38,10 +39,10 @@ import {
 } from '@/lib/trackers'
 
 /**
- * One tracker's plans and log, as the sync store fills and saves them, and the sets counted on its
- * days (K198), absent while it has none.
+ * One tracker's plans and log, as the sync store fills and saves them, the sets counted on its days
+ * (K198) and its rest days (K218), each absent while it has none.
  */
-export type TrackerData = { plans: Plans<Item>; log: Log; counts?: Counts }
+export type TrackerData = { plans: Plans<Item>; log: Log; counts?: Counts; rest?: Rest }
 
 /**
  * What an Add or Edit form gives, for an item of any kind: a name and a weekly goal, and the
@@ -124,6 +125,7 @@ function buildItem(kind: TrackerTypeId, id: string, input: NewItem, goal: number
 const NO_PLANS: Readonly<Plans<Item>> = Object.freeze({})
 const NO_LOG: Readonly<Log> = Object.freeze({})
 const NO_COUNTS: Readonly<Counts> = Object.freeze({})
+const NO_REST: Readonly<Rest> = Object.freeze({})
 
 /**
  * The account's trackers (K123) and, per tracker, its plans and log, keyed by tracker id. The
@@ -200,6 +202,16 @@ export const useTrackersStore = defineStore('trackers', () => {
   /** The sets counted on the tracker's days (K198), by week and item. */
   function countsOf(id: string): Counts {
     return data.value[id]?.counts ?? NO_COUNTS
+  }
+
+  /** The tracker's rest days (K218), by week. */
+  function restOf(id: string): Rest {
+    return data.value[id]?.rest ?? NO_REST
+  }
+
+  /** The visible week's rest days (K218): seven flags, Monday first. */
+  function restDays(id: string): boolean[] {
+    return restOf(id)[planner.weekKey]?.slice() ?? Array<boolean>(7).fill(false)
   }
 
   /** The sets counted on a day of the visible week (K198); 0 for none. */
@@ -300,6 +312,24 @@ export const useTrackersStore = defineStore('trackers', () => {
     tracker.cycleDay(section.log, week, item, day, cycle, press)
     // A count left from when the item had sets goes with the press that steps its mark.
     if (section.counts) tracker.setCount(section.counts, week, item, day, 0)
+  }
+
+  /**
+   * Makes a day of the visible week a rest day, or clears it (K218). A rest day is the tracker's,
+   * not an item's, so it never gives the week its own plan (F9): the week goes on carrying its
+   * plan forward. Its marks stay as they are. A week left with no rest day drops from the map,
+   * and a tracker left with none loses it.
+   */
+  function toggleRest(id: string, day: number): void {
+    if (!Number.isInteger(day) || day < 0 || day > 6) return
+    const section = ensure(id)
+    const week = planner.weekKey
+    const rest = (section.rest ??= {})
+    const days = rest[week] ?? Array<boolean>(7).fill(false)
+    days[day] = !days[day]
+    if (days.some(Boolean)) rest[week] = days
+    else delete rest[week]
+    if (!Object.keys(rest).length) delete section.rest
   }
 
   function changeTarget(id: string, item: string, delta: number): void {
@@ -446,6 +476,8 @@ export const useTrackersStore = defineStore('trackers', () => {
     logOf,
     countsOf,
     countOf,
+    restOf,
+    restDays,
     setsOf,
     itemsOf,
     markOf,
@@ -456,6 +488,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     goalsMet,
     dailyTarget,
     toggle,
+    toggleRest,
     changeTarget,
     addItem,
     updateItem,

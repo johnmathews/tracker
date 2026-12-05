@@ -894,3 +894,70 @@ describe('a programme tracker (programmes spec §11.1)', () => {
     expect(t.plansOf('t1')).toEqual({ '2026-10-12': [squat] })
   })
 })
+
+describe('rest days (K218)', () => {
+  const NONE = [false, false, false, false, false, false, false]
+  const WED = [false, false, true, false, false, false, false]
+
+  it('makes a day of the visible week a rest day, and clears it', () => {
+    const t = store()
+    expect(t.restDays(EX)).toEqual(NONE)
+    t.toggleRest(EX, 2)
+    expect(t.restDays(EX)).toEqual(WED)
+    expect(t.restOf(EX)).toEqual({ [WEEK]: WED })
+    t.toggleRest(EX, 2)
+    expect(t.restDays(EX)).toEqual(NONE)
+    // A week left with none drops, and a tracker left with none loses its map.
+    expect(t.data[EX]).not.toHaveProperty('rest')
+  })
+
+  it('never gives the week its own plan, so it goes on following the week it carries (F9)', () => {
+    const t = store()
+    const p = usePlannerStore()
+    t.changeTarget(EX, 'pu', 1)
+    p.nextWeek()
+    t.toggleRest(EX, 0)
+    expect(t.plansOf(EX)).toEqual({ [WEEK]: expect.any(Array) })
+    p.prevWeek()
+    t.changeTarget(EX, 'pu', 1)
+    p.nextWeek()
+    expect(items(EX).find((e) => e.id === 'pu')!.target).toBe(6)
+  })
+
+  it('keeps each week’s rest days apart, and leaves the marks alone', () => {
+    const t = store()
+    t.toggle(EX, 'pu', 2)
+    t.toggleRest(EX, 2)
+    usePlannerStore().nextWeek()
+    expect(t.restDays(EX)).toEqual(NONE)
+    t.toggleRest(EX, 6)
+    expect(Object.keys(t.restOf(EX))).toEqual([WEEK, '2026-10-26'])
+    usePlannerStore().prevWeek()
+    expect(t.restDays(EX)).toEqual(WED)
+    expect(t.markOf(EX, 'pu', 2)).not.toBeNull()
+  })
+
+  it('works on a programme tracker too, without a plan of its own', () => {
+    const t = store()
+    t.adopt([...firstTrackers(null)], { t1: { plans: { '2026-10-12': [] }, log: {} } })
+    t.setProgrammes(['t1'])
+    t.toggleRest('t1', 1)
+    expect(t.restDays('t1')[1]).toBe(true)
+    expect(t.plansOf('t1')).toEqual({ '2026-10-12': [] })
+  })
+
+  it('ignores a day that isn’t 0 to 6, and reads none for a tracker it doesn’t hold', () => {
+    const t = store()
+    for (const day of [-1, 7, 1.5, Number.NaN]) t.toggleRest(EX, day)
+    expect(t.data[EX]).toBeUndefined()
+    expect(t.restOf('nope')).toEqual({})
+    expect(t.restDays('nope')).toEqual(NONE)
+  })
+
+  it('hands out a copy of the week, so changing it changes nothing stored', () => {
+    const t = store()
+    t.toggleRest(EX, 2)
+    t.restDays(EX)[2] = false
+    expect(t.restDays(EX)).toEqual(WED)
+  })
+})

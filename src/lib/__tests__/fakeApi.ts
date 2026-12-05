@@ -6,7 +6,8 @@
  * confirmation and reset requests, and with `ask` on Ask's questions, caps and conversation
  * history (§3.2). Controls let a test go offline, fail a request, hold replies back to provoke
  * races, and script or drive an answer's stream. It also keeps personal tokens, connected apps and
- * pending OAuth requests (Settings › Connections and the consent screen).
+ * pending OAuth requests (Settings › Connections and the consent screen), and each tracker's rest
+ * days (K218).
  */
 import {
   normaliseDetails,
@@ -15,6 +16,7 @@ import {
   isWeekTitle,
   normalisePortableSettings,
   withCounts,
+  withRest,
   type Conversation,
   type Days,
   type ItemDetails,
@@ -69,6 +71,8 @@ export type Account = {
   hatch: ByTracker<Record<string, Record<string, number>>>
   /** Week → item → the sets counted on each day (K198), as the API's `day_sets`; 0 for none. */
   counts: ByTracker<Record<string, Record<string, number[]>>>
+  /** Tracker → week → a 7-bit mask of its rest days (K218), Monday in bit 0, as `rest_days`. */
+  rest: Record<string, Record<string, number>>
   settings: Settings | null
   /** Ask's history, the one updated last first, as `GET /api/ask/conversations` lists it. */
   conversations: Conversation[]
@@ -156,6 +160,7 @@ function emptyAccount(password: string): Account {
     solid: { exercise: {}, cardio: {}, diet: {} },
     hatch: { exercise: {}, cardio: {}, diet: {} },
     counts: { exercise: {}, cardio: {}, diet: {} },
+    rest: {},
     settings: null,
     conversations: [],
     tokens: [],
@@ -450,6 +455,8 @@ export class FakeApi {
       ),
       // As the API: the counts only when there are any (K198).
       ...withCounts(structuredClone(a.counts[s] ?? {})),
+      // As the API's state: the rest days by week (K218), `{}` when none.
+      rest: { ...a.rest[s] },
       revs: Object.fromEntries(Object.entries(a.plans[s] ?? {}).map(([w, p]) => [w, p.rev])),
       detailRevs: Object.fromEntries(rows.map(([id, byWeek]) => [id, byWeek[week]?.rev ?? 0])),
       detailsByWeek: Object.fromEntries(
@@ -483,9 +490,9 @@ export class FakeApi {
     return {
       trackers,
       sections: Object.fromEntries(
-        Object.entries(each).map(([id, { plans, log, counts, revs }]) => [
+        Object.entries(each).map(([id, { plans, log, counts, rest, revs }]) => [
           id,
-          { plans, log, ...withCounts(counts), revs },
+          { plans, log, ...withCounts(counts), rest, revs },
         ]),
       ),
       detailsByWeek: by('detailsByWeek'),
@@ -725,7 +732,7 @@ export class FakeApi {
     const trackerRoute = this.routeTrackers(a, method, path, body)
     if (trackerRoute) return trackerRoute
     // As the API: a write to a tracker the account doesn't have is invalid.
-    const named = /^\/(?:plans|details|ticks)\/([^/]+)\//.exec(path)?.[1]
+    const named = /^\/(?:plans|details|ticks|rest)\/([^/]+)\//.exec(path)?.[1]
     if (method === 'PUT' && named !== undefined && !a.trackers.some((t) => t.id === named)) {
       return error(400, 'invalid')
     }
@@ -784,6 +791,17 @@ export class FakeApi {
       setCount(a, s, week, id, Number(m[4]), body.sets)
       const counts = a.counts[s]?.[week]?.[id] ?? Array<number>(7).fill(0)
       return Response.json({ days: marksOf(a, s, week, id), counts })
+    }
+    // As the API (K218): a real Monday, a day 0 to 6 and `{rest: bool}`; the reply is `{}`.
+    m = path.match(/^\/rest\/([^/]+)\/([^/]+)\/(\d+)$/)
+    if (method === 'PUT' && m) {
+      const [s, week, day] = [decodeURIComponent(m[1]!), m[2]!, Number(m[3])]
+      if (!isMonday(week) || day > 6 || typeof body.rest !== 'boolean') return error(400, 'invalid')
+      const weeks = (a.rest[s] ??= {})
+      const days = body.rest ? (weeks[week] ?? 0) | (1 << day) : (weeks[week] ?? 0) & ~(1 << day)
+      if (days) weeks[week] = days
+      else delete weeks[week]
+      return Response.json({})
     }
     return error(404, 'not-found')
   }
@@ -1047,8 +1065,8 @@ export class FakeApi {
       trackers: trackers.map(infoOf),
       sections: Object.fromEntries(
         trackers.map((t) => {
-          const { plans, log, counts } = this.section(a, t.id)
-          return [t.id, { plans, log, ...withCounts(counts) }]
+          const { plans, log, counts, rest } = this.section(a, t.id)
+          return [t.id, { plans, log, ...withCounts(counts), ...withRest(rest) }]
         }),
       ),
       // Version 7: every row by week, cleared ones too.
@@ -1078,16 +1096,26 @@ export class FakeApi {
     let weeks = 0
     let ticks = 0
     let details = 0
+    let rest = 0
     for (const [section, incoming] of Object.entries(parsed.data.sections)) {
       // Data for a tracker the account doesn't have, or has as another kind, is skipped.
       const mine = a.trackers.find((t) => t.id === section)
       const kind = kinds.get(section) ?? mine?.kind
       if (!mine || mine.kind !== kind) continue
-      const { plans, log, detailsByWeek } = this.section(a, section)
-      const added = mergeSummary({ plans, log, details: detailsByWeek }, incoming)
+      const held = this.section(a, section)
+      const added = mergeSummary(
+        { plans: held.plans, log: held.log, details: held.detailsByWeek, rest: held.rest },
+        incoming,
+      )
       weeks += added.weeks
       ticks += added.ticks
       details += added.details
+      rest += added.rest ?? 0
+      // As the API: rest days add up per week and day, and an import never clears one (K218).
+      for (const [week, mask] of Object.entries(incoming.rest ?? {})) {
+        const mine = (a.rest[section] ??= {})
+        mine[week] = (mine[week] ?? 0) | mask
+      }
       for (const [week, items] of Object.entries(incoming.plans)) {
         mapOf(a.plans, section)[week] ??= { items, rev: 1 }
       }
@@ -1105,11 +1133,11 @@ export class FakeApi {
       }
       // As the API: an item with any rows keeps them all, a cleared one too (F6); one with none
       // takes every row of the file's, each at revision 1.
-      const held = mapOf(a.details, section)
-      for (const [id, rows] of Object.entries(incoming.details)) {
-        if (Object.hasOwn(held, id)) continue
-        held[id] = Object.fromEntries(
-          Object.entries(rows).map(([week, doc]) => [week, { doc, rev: 1 }]),
+      const rows = mapOf(a.details, section)
+      for (const [id, theirs] of Object.entries(incoming.details)) {
+        if (Object.hasOwn(rows, id)) continue
+        rows[id] = Object.fromEntries(
+          Object.entries(theirs).map(([week, doc]) => [week, { doc, rev: 1 }]),
         )
       }
     }
@@ -1127,6 +1155,8 @@ export class FakeApi {
       details,
       settings,
       conversations: a.conversations.length - before,
+      // As the API: the rest days added, only when the file carries any (K218).
+      ...(Object.values(parsed.data.sections).some((sec) => sec.rest) ? { rest } : {}),
     })
   }
 }

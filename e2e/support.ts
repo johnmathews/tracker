@@ -50,6 +50,8 @@ type Section = {
   log: Record<string, Record<string, (string | null)[]>>
   /** The sets counted on each day (K198), by week and item; absent while there are none. */
   counts?: Record<string, Record<string, number[]>>
+  /** The rest days (K218), a mask per week as the API keeps them; absent while there are none. */
+  rest?: Record<string, number>
   details: Record<string, Record<string, unknown>>
   revs: Record<string, number>
   detailRevs: Record<string, Record<string, number>>
@@ -151,9 +153,9 @@ function sectionOf(s: MockState, id: string): Section {
 }
 
 /**
- * GET /api/state as the API sends it (docs/api.md §3): the trackers, then each one's plans, log
- * and revisions under `sections`, its details by item and week and their revisions under
- * `detailsByWeek` and `detailRevsByWeek`, by tracker id.
+ * GET /api/state as the API sends it (docs/api.md §3): the trackers, then each one's plans, log,
+ * rest days (K218, `{}` when none) and revisions under `sections`, its details by item and week and
+ * their revisions under `detailsByWeek` and `detailRevsByWeek`, by tracker id.
  */
 function stateReply(s: MockState) {
   const by = <T>(pick: (d: Section) => T) =>
@@ -164,6 +166,7 @@ function stateReply(s: MockState) {
       plans: d.plans,
       log: d.log,
       ...(d.counts ? { counts: d.counts } : {}),
+      rest: d.rest ?? {},
       revs: d.revs,
     })),
     detailsByWeek: by((d) => d.details),
@@ -176,8 +179,8 @@ function stateReply(s: MockState) {
  * The tracker and plan writes, kept as the API keeps them, so a later read of the state returns
  * what the app wrote: `POST /trackers` adds one last, `PATCH /trackers/<id>` renames it or sets
  * its daily target, `POST /trackers/<id>/end` ends it, `PUT /plans/<id>/<week>` stores a plan and
- * `PUT /ticks/<id>/<week>/<item>/<day>` a mark and `PUT /details/<id>/<item>/<week>` a week of an
- * item's details.
+ * `PUT /ticks/<id>/<week>/<item>/<day>` a mark, `PUT /details/<id>/<item>/<week>` a week of an
+ * item's details and `PUT /rest/<id>/<week>/<day>` a rest day or its clearing (K218).
  * Null for any other route.
  */
 function trackerReply(s: MockState, method: string, path: string, body: unknown): unknown {
@@ -243,6 +246,17 @@ function trackerReply(s: MockState, method: string, path: string, body: unknown)
     const row = (counts[item] ??= Array<number>(7).fill(0))
     row[day] = days[day] !== null && typeof b.sets === 'number' ? b.sets : 0
     return { days, counts: row }
+  }
+  const rest = /^\/rest\/([^/]+)\/([0-9-]+)\/([0-6])$/.exec(path)
+  if (method === 'PUT' && rest) {
+    const d = sectionOf(s, decodeURIComponent(rest[1]!))
+    const [week, bit] = [rest[2]!, 1 << Number(rest[3])]
+    const weeks = (d.rest ??= {})
+    const days = b.rest === true ? (weeks[week] ?? 0) | bit : (weeks[week] ?? 0) & ~bit
+    if (days) weeks[week] = days
+    else delete weeks[week]
+    // As the API: the reply is `{}`.
+    return {}
   }
   return null
 }
@@ -311,7 +325,7 @@ function askReply(method: string, path: string): { json?: unknown; body?: string
 
 /**
  * Opens the app signed in as alice, with the API mocked: /auth/me knows her, /state returns the
- * week above, tracker, plan, mark and details writes are kept (`trackerReply`), and
+ * week above, tracker, plan, mark, details and rest day writes are kept (`trackerReply`), and
  * every other write succeeds. With `ask`, the planner answers questions: the bar has
  * Ask, and /api/ask answers from the history and the answer above.
  */
@@ -408,7 +422,7 @@ export async function openApp(
       if (sessionStorage.getItem('e2e-seeded')) return
       sessionStorage.setItem('e2e-seeded', '1')
       localStorage.setItem('tracker-session-v1', JSON.stringify({ user: 'alice' }))
-      localStorage.setItem('tracker-cache-v8:alice', JSON.stringify(st))
+      localStorage.setItem('tracker-cache-v9:alice', JSON.stringify(st))
       localStorage.setItem('tracker-settings-v1', JSON.stringify({ theme }))
     },
     [cacheOf(s), theme] as const,
@@ -419,11 +433,21 @@ export async function openApp(
   return s
 }
 
-/** The app's cache as it writes it (`tracker-cache-v8`): the state with each tracker's data whole. */
+/**
+ * The app's cache as it writes it (`tracker-cache-v9`): the state with each tracker's data whole,
+ * its rest days as seven flags per week (K218).
+ */
 function cacheOf(s: MockState) {
+  const cached = (d: Section) => {
+    const { rest, ...others } = d
+    const days = (mask: number) => Array.from({ length: 7 }, (_, i) => ((mask >> i) & 1) === 1)
+    return rest
+      ? { ...others, rest: Object.fromEntries(Object.entries(rest).map(([w, m]) => [w, days(m)])) }
+      : others
+  }
   return {
     trackers: s.trackers,
-    sections: Object.fromEntries(s.trackers.map((t) => [t.id, sectionOf(s, t.id)])),
+    sections: Object.fromEntries(s.trackers.map((t) => [t.id, cached(sectionOf(s, t.id))])),
     settings: s.settings,
   }
 }

@@ -132,6 +132,19 @@ const FORMATS: Record<string, Format> = {
     cachedItem: ['2026-10-19'],
     tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
   },
+  // Rest days (K218): a section keeps its rest days beside its log, and the outbox may hold a
+  // `rest` write, which an older tab would strip.
+  'tracker-cache-v9:': {
+    marks: MARK_NAMES,
+    exercise: ['duration', 'id', 'name', 'perSide', 'reps', 'sets', 'target', 'weight'],
+    cardio: ['distance', 'duration', 'id', 'name', 'target'],
+    food: ['id', 'name', 'target'],
+    sections: ['sections', 'settings', 'trackers'],
+    section: ['counts', 'detailRevs', 'details', 'log', 'plans', 'rest', 'revs'],
+    details: ['fields', 'notes'],
+    cachedItem: ['2026-10-19'],
+    tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
+  },
 }
 
 /** The fields a normaliser keeps from an item with every field set, and one it should drop. */
@@ -171,9 +184,11 @@ describe('the stored format (K14)', () => {
     // A counted day, so a format that keeps counts shows its key.
     const log = { '2026-10-19': { sq: ['great-solid', null, null, null, null, null, null] } }
     const counts = { '2026-10-19': { sq: [2, 0, 0, 0, 0, 0, 0] } }
+    // A rest day, so a format that keeps rest days shows its key (K218).
+    const rest = { '2026-10-19': [false, false, true, false, false, false, false] }
     const state = normaliseState({
       trackers: [tracker],
-      sections: { exercise: { log, counts, details: { sq: item } } },
+      sections: { exercise: { log, counts, rest, details: { sq: item } } },
       probe: 'not a key',
     })!
     const now = {

@@ -20,7 +20,12 @@ import {
   parseSettings,
   parsePressAnimation,
   normalisePortableSettings,
+  normaliseRest,
+  normaliseRestMasks,
   readKey,
+  restFromMasks,
+  restToMasks,
+  withRest,
   writeKey,
 } from '@/lib/storage'
 
@@ -511,5 +516,57 @@ describe('migrateKeyPrefix', () => {
     })
     expect(() => migrateKeyPrefix()).not.toThrow()
     expect(localStorage.getItem('exercise-planner-v2')).toBe('{}')
+  })
+})
+
+describe('rest days (K218)', () => {
+  const WED = [false, false, true, false, false, false, false]
+  const ENDS = [true, false, false, false, false, false, true]
+
+  it('reads cached rest days as seven flags per real Monday, dropping a week with none', () => {
+    expect(
+      normaliseRest({
+        [WEEK]: [false, false, true, 1, 'true', null],
+        '2026-10-26': [true, false, false, false, false, false, true, true],
+        '2026-10-21': WED,
+        '2026-02-30': WED,
+        '2026-11-02': [false],
+        '2026-11-09': { 2: true },
+      }),
+    ).toEqual({ [WEEK]: WED, '2026-10-26': ENDS })
+    for (const v of [null, 'x', 4, [WED]]) expect(normaliseRest(v)).toEqual({})
+  })
+
+  it('reads masks from the API or a file as the API does: 1 to 127 on a real Monday', () => {
+    expect(
+      normaliseRestMasks({
+        [WEEK]: 4,
+        '2026-10-26': 127,
+        '2026-11-02': 0,
+        '2026-11-09': 128,
+        '2026-11-16': 2.5,
+        '2026-11-23': '4',
+        '2026-11-30': true,
+        '2026-12-07': -1,
+        '2026-10-21': 4,
+      }),
+    ).toEqual({ [WEEK]: 4, '2026-10-26': 127 })
+    expect(normaliseRestMasks([4])).toEqual({})
+  })
+
+  it('turns masks into flags and back, Monday in bit 0', () => {
+    const masks = { [WEEK]: 4, '2026-10-26': 65 }
+    expect(restFromMasks(masks)).toEqual({ [WEEK]: WED, '2026-10-26': ENDS })
+    expect(restToMasks(restFromMasks(masks))).toEqual(masks)
+    // A week with no rest day has no mask, and an eighth flag is no day.
+    expect(
+      restToMasks({ [WEEK]: Array<boolean>(7).fill(false), '2026-10-26': [...WED, true] }),
+    ).toEqual({ '2026-10-26': 4 })
+  })
+
+  it('leaves the key out while there are none', () => {
+    expect(withRest(undefined)).toEqual({})
+    expect(withRest({})).toEqual({})
+    expect(withRest({ [WEEK]: 4 })).toEqual({ rest: { [WEEK]: 4 } })
   })
 })

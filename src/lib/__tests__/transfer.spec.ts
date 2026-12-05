@@ -12,21 +12,28 @@ import {
   parseExport,
   type ExportData,
 } from '@/lib/transfer'
-import type { Conversation, DetailsByItem, DetailsMap, Exercise, Log } from '@/lib/storage'
+import type {
+  Conversation,
+  DetailsByItem,
+  DetailsMap,
+  Exercise,
+  Log,
+  RestMasks,
+} from '@/lib/storage'
 import type { ItemSections } from '@/lib/itemSections'
 import type { Plans } from '@/lib/plans'
 import type { TrackerInfo } from '@/lib/trackers'
 import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { fixtureCases, readFixture } from './fixtures'
 
-type Tracked = { plans: Plans<Exercise>; log: Log; details: DetailsMap }
+type Tracked = { plans: Plans<Exercise>; log: Log; details: DetailsMap; rest?: RestMasks }
 /** A case with a `week` reads it as the importing side's current week (D3). */
 type ParseCase = { input?: unknown; inputText?: string; week?: string; expected: unknown }
 type MergeCase = {
   existing: Tracked
   incoming: Tracked
   expected: Tracked
-  summary: { weeks: number; ticks: number; details: number }
+  summary: { weeks: number; ticks: number; details: number; rest?: number }
 }
 type SettingsCase = { existing: unknown; incoming: unknown; expected: unknown }
 type ConversationsCase = {
@@ -45,6 +52,9 @@ describe('parseExport fixtures', () => {
     const names = fixtureCases('parse').map(([n]) => n)
     expect(names).toContain('v6-first-week.json')
     expect(names).toContain('v7-details.json')
+    // Rest days (K218), shared with the API's tests.
+    expect(names).toContain('rest.json')
+    expect(names).toContain('rest-v6.json')
   })
 
   it.each(fixtureCases<ParseCase>('parse'))('%s', (_, c) => {
@@ -58,6 +68,7 @@ describe('mergeTracked fixtures', () => {
     expect(fixtureCases('merge').length).toBeGreaterThanOrEqual(5)
     // F6: a cleared row is the account's own.
     expect(fixtureCases('merge').map(([n]) => n)).toContain('cleared-details-are-the-accounts.json')
+    expect(fixtureCases('merge').filter(([n]) => n.startsWith('rest')).length).toBe(3)
   })
 
   it.each(fixtureCases<MergeCase>('merge'))('%s', (_, c) => {
@@ -140,6 +151,16 @@ describe('mergeTracked', () => {
     merged.details.sq![WEEK]!.notes = 'Changed.'
     expect(existing.log[WEEK]!.pu).toEqual([null, null, null, null, null, null, null])
     expect(existing.details).toEqual({ sq: { [WEEK]: { notes: 'Mine.' } } })
+  })
+
+  it('leaves both sides’ rest days untouched (K218)', () => {
+    const existing: Tracked = { plans: {}, log: {}, details: {}, rest: { [WEEK]: 1 } }
+    const incoming: Tracked = { plans: {}, log: {}, details: {}, rest: { [WEEK]: 2 } }
+    const merged = mergeTracked(existing, incoming)
+    expect(merged.rest).toEqual({ [WEEK]: 3 })
+    merged.rest![WEEK] = 127
+    expect(existing.rest).toEqual({ [WEEK]: 1 })
+    expect(incoming.rest).toEqual({ [WEEK]: 2 })
   })
 })
 
@@ -241,6 +262,21 @@ describe('buildExport', () => {
     expect(file.trackers).toEqual([STRENGTH])
   })
 
+  it('carries a tracker’s rest days beside its log, only when it has any (K218)', () => {
+    const file = buildExport({
+      trackers: [STRENGTH, FOOD],
+      sections: {
+        exercise: { plans: {}, log: {}, details: {}, rest: { '2026-10-19': 4 } },
+        diet: { plans: {}, log: {}, details: {}, rest: {} },
+      },
+      settings: SETTINGS,
+    })
+    expect(file.sections).toEqual({
+      exercise: { plans: {}, log: {}, rest: { '2026-10-19': 4 } },
+      diet: { plans: {}, log: {} },
+    })
+  })
+
   it('carries the item pages’ arrangement when there is one (K66)', () => {
     const itemSections: ItemSections = {
       strength: { order: ['history', 'notes', 'details', 'plan'], hidden: ['details'] },
@@ -285,6 +321,8 @@ describe('buildExport', () => {
           plans: { '2026-10-19': [{ id: 'veg', name: 'Vegetables', target: 7 }] },
           log: {},
           details: {},
+          // Rest days with no plan or mark (K218).
+          rest: { '2026-10-19': 64, '2026-10-26': 1 },
         },
         xswim: {
           plans: { '2026-10-12': [{ id: 'sw', name: 'Lengths', distance: 1, target: 2 }] },

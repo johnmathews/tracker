@@ -11,8 +11,10 @@ import {
   normaliseLog,
   normalisePlans,
   normalisePortableSettings,
+  normaliseRestMasks,
   parseJson,
   withCounts,
+  withRest,
   type AskStop,
   type AskTurn,
   type Conversation,
@@ -24,6 +26,7 @@ import {
   type Log,
   type Mark,
   type PortableSettings,
+  type RestMasks,
   type TrackedData,
 } from '@/lib/storage'
 import {
@@ -66,7 +69,9 @@ export const OLD_EXPORT_FORMATS: readonly unknown[] = [
  * (`conversations`), which only the API's export writes, came the same way, and so did the
  * `cardio` section (K90): a file without one reads as no cardio. A tracker's `counts` (K198), the
  * sets counted on its days beside its log, came likewise in version 7: a file without them reads as
- * no counts, and a reader from before them drops the key, keeping the days' marks.
+ * no counts, and a reader from before them drops the key, keeping the days' marks. A tracker's rest
+ * days (`rest`, K218) came the same way, in versions 6 and 7: a Monday to a mask of its rest days,
+ * Monday in bit 0, left out while the tracker has none.
  */
 export const EXPORT_VERSION = 7
 /** The last version whose notes live in plan items. */
@@ -86,13 +91,20 @@ const READ_VERSIONS: readonly unknown[] = [
 ]
 
 /**
- * One tracker's data in a file: its plans and log, its items' details by item and week, and the
- * sets counted on its days (K198), left out when it has none.
+ * One tracker's data in a file: its plans and log, its items' details by item and week, the sets
+ * counted on its days (K198) and its rest days as masks (K218), each left out when it has none.
  */
-export type SectionData<T = Item> = TrackedData<T> & { details: DetailsMap; counts?: Counts }
+export type SectionData<T = Item> = TrackedData<T> & {
+  details: DetailsMap
+  counts?: Counts
+  rest?: RestMasks
+}
 
-/** A tracker's section in a file: its plans and log, and its counts when it has any (K198). */
-export type FileSection<T = Item> = TrackedData<T> & { counts?: Counts }
+/**
+ * A tracker's section in a file: its plans and log, and its counts (K198) and rest days (K218) when
+ * it has any.
+ */
+export type FileSection<T = Item> = TrackedData<T> & { counts?: Counts; rest?: RestMasks }
 
 /** Ask's history, in characters (code points, as Python counts them). */
 export const MAX_TITLE = 80
@@ -171,7 +183,12 @@ export function buildExport(input: {
   const details: Record<string, DetailsMap> = {}
   for (const { id } of trackers) {
     const data = Object.hasOwn(input.sections, id) ? input.sections[id]! : emptySection()
-    sections[id] = { plans: data.plans, log: data.log, ...withCounts(data.counts) }
+    sections[id] = {
+      plans: data.plans,
+      log: data.log,
+      ...withCounts(data.counts),
+      ...withRest(data.rest),
+    }
     details[id] = data.details
   }
   return {
@@ -221,7 +238,7 @@ function fixedSection(
  * One tracker's data in a file of version 6 or 7: its section and its details, read apart. A
  * version 7 file's details are rows by week (`undated` null). A version 6 file's are one document
  * per item, which goes at the tracker's first week, or at `undated` with neither (D3). Its counts
- * (K198) are kept only on days its log marks.
+ * (K198) are kept only on days its log marks. Its rest days (K218) need no plan or mark.
  */
 function trackerSection(
   kind: TrackerTypeId,
@@ -231,9 +248,12 @@ function trackerSection(
 ): SectionData {
   const plans = normalisePlans(own(v, 'plans'), TRACKER_TYPES[kind].normalise)
   const log = normaliseLog(own(v, 'log'))
-  const counts = withCounts(normaliseCounts(own(v, 'counts'), log))
-  if (undated === null) return { plans, log, details: normaliseDetailsByWeek(details), ...counts }
-  return { ...dated(plans, log, normaliseDetailsMap(details), undated), ...counts }
+  const extra = {
+    ...withCounts(normaliseCounts(own(v, 'counts'), log)),
+    ...withRest(normaliseRestMasks(own(v, 'rest'))),
+  }
+  if (undated === null) return { plans, log, details: normaliseDetailsByWeek(details), ...extra }
+  return { ...dated(plans, log, normaliseDetailsMap(details), undated), ...extra }
 }
 
 /**
@@ -372,8 +392,9 @@ const NO_COUNTS: readonly number[] = Array<number>(7).fill(0)
  * empty one takes the file's. A day's count (K198) goes with its mark: a marked day keeps its
  * own, and an empty one takes the file's with the file's mark. Details merge by item: an item with any rows keeps them all, and one
  * with none takes all of the file's. A cleared row (`{}`) is the account's own, so an item whose
- * rows are all cleared takes nothing (F6). Returns new objects; neither argument changes. As the
- * API's `merge_tracked`.
+ * rows are all cleared takes nothing (F6). Rest days (K218) add up per week and day, the
+ * account's and the file's, and never clear one. Returns new objects; neither argument changes. As
+ * the API's `merge_tracked`.
  */
 export function mergeTracked<T extends object>(
   existing: SectionData<T>,
@@ -409,19 +430,30 @@ export function mergeTracked<T extends object>(
     log[week] = out
     if (Object.keys(counted).length) counts[week] = counted
   }
-  return { plans, log, details, ...withCounts(counts) }
+  const rest: RestMasks = { ...existing.rest }
+  for (const [week, mask] of Object.entries(incoming.rest ?? {})) {
+    rest[week] = (rest[week] ?? 0) | mask
+  }
+  return { plans, log, details, ...withCounts(counts), ...withRest(rest) }
+}
+
+/** How many days a rest mask holds. */
+function restCount(mask: number): number {
+  let n = 0
+  for (let m = mask; m; m &= m - 1) n++
+  return n
 }
 
 /**
  * What a merge would add: weeks that gain a plan, empty days that gain a mark, and items that gain
  * details, counted by item rather than by row. An item gains details when it has no rows and the
- * file brings a document for it: rows that are all cleared bring nothing to show. As the API's
- * `merge_summary`.
+ * file brings a document for it: rows that are all cleared bring nothing to show. When the file
+ * carries rest days (K218), `rest` counts the days it adds. As the API's `merge_summary`.
  */
 export function mergeSummary<T>(
   existing: SectionData<T>,
   incoming: SectionData<T>,
-): { weeks: number; ticks: number; details: number } {
+): { weeks: number; ticks: number; details: number; rest?: number } {
   const weeks = Object.keys(incoming.plans).filter((w) => !(w in existing.plans)).length
   let ticks = 0
   for (const [week, entries] of Object.entries(incoming.log)) {
@@ -434,7 +466,12 @@ export function mergeSummary<T>(
     ([id, rows]) =>
       !Object.hasOwn(existing.details, id) && Object.values(rows).some((d) => !isEmptyDetails(d)),
   ).length
-  return { weeks, ticks, details }
+  if (!incoming.rest) return { weeks, ticks, details }
+  let rest = 0
+  for (const [week, mask] of Object.entries(incoming.rest)) {
+    rest += restCount(mask & ~(existing.rest?.[week] ?? 0))
+  }
+  return { weeks, ticks, details, rest }
 }
 
 /**
