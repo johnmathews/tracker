@@ -8,6 +8,7 @@ import {
   defaultExercises,
   defaultFoods,
   markKind,
+  restFromMasks,
   type DetailRows,
   type DetailsMap,
   type ItemDetails,
@@ -50,11 +51,15 @@ type InsightsCase = {
   log: Log
   /** The section's item details, by item and then week; none when left out. */
   details?: DetailsMap
+  /** The rest days (K218), by Monday: a 7-bit mask, Monday in bit 0, as the API keeps them. */
+  rest?: Record<string, number>
   expected: {
     planWeek: string | null
     dayCounts: number[]
     metDays: boolean[]
     future: boolean[]
+    /** Each day of the case's week is a rest day; none when left out. */
+    rest?: boolean[]
     /** Null with no daily target. */
     daysMet: number | null
     goalsMet: number
@@ -109,6 +114,12 @@ function kindCount(days: (Mark | null)[], kind: MarkKind): number {
   return days.filter((m) => m !== null && markKind(m) === kind).length
 }
 
+/** The case's week's rest days, Monday first, from its mask; none without one. */
+function restIn(c: InsightsCase): boolean[] {
+  const mask = c.rest?.[c.week] ?? 0
+  return Array.from({ length: 7 }, (_, day) => (mask & (1 << day)) !== 0)
+}
+
 /** The expected items with each one's notes spelt out, "" when the fixture leaves them out. */
 function expectedItems(c: InsightsCase): Required<ExpectedItem>[] {
   return c.expected.items.map((it) => ({ ...it, notes: it.notes ?? '' }))
@@ -131,6 +142,10 @@ describe('insights fixtures', () => {
     const met = metFor(counts, c.dailyTarget)
     expect(met).toEqual(c.expected.metDays)
     expect(c.dailyTarget === null ? null : met.filter(Boolean).length).toBe(c.expected.daysMet)
+    // The rest days the API reads from the same mask (K218). Met stays marks-only whatever they
+    // are (K219): `metDays` above matches the fixture's, which leaves rest-only days unmet; the
+    // grid shows rest over met.
+    expect(restIn(c)).toEqual(c.expected.rest ?? Array(7).fill(false))
     expect(goalsMet(items, week)).toBe(c.expected.goalsMet)
     expect(
       items.map((it) => {
@@ -168,7 +183,8 @@ describe('insights fixtures', () => {
       vi.setSystemTime(localDate(c.today))
       const planner = usePlannerStore()
       const trackers = useTrackersStore()
-      const data = { plans: c.plans, log: c.log }
+      // Rest days as the stores keep them (K218): week → 7 flags, from the API's masks.
+      const data = { plans: c.plans, log: c.log, rest: restFromMasks(c.rest ?? {}) }
       // Cardio has no daily target (K90): the trackers keep their own.
       const pick = SECTIONS[c.section].pickKey
       const settings = {
@@ -198,6 +214,7 @@ describe('insights fixtures', () => {
       )
       expect(counts).toEqual(c.expected.dayCounts)
       expect(metFor(counts, pick && trackers.dailyTarget(c.section))).toEqual(c.expected.metDays)
+      expect(trackers.restDays(c.section)).toEqual(c.expected.rest ?? Array(7).fill(false))
       expect(planner.days.map((d) => d.isFuture)).toEqual(c.expected.future)
     })
   })

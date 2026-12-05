@@ -49,6 +49,7 @@ WRITE_TOOLS = [
     "update_item",
     "remove_item",
     "mark_day",
+    "set_rest_day",
     "set_daily_targets",
     "save_programme",
     "copy_programme",
@@ -683,6 +684,7 @@ def test_week_summary_matches_the_shared_fixtures(
     no_target = case["dailyTarget"] is None
     assert [d["met"] for d in out["days"]] == ([None] * 7 if no_target else expected["metDays"])
     assert [d["count"] for d in out["days"]] == expected["dayCounts"]
+    assert [d["rest"] for d in out["days"]] == expected.get("rest", [False] * 7)
     assert out["days_met"] == expected["daysMet"]
     assert out["goals_met"] == expected["goalsMet"]
     assert [(it["id"], it["done"], it["goal_met"], it["notes"]) for it in out["items"]] == [
@@ -697,6 +699,8 @@ WRITE_HINTS = {
     "update_item": {"destructiveHint": False, "idempotentHint": True},
     "remove_item": {"destructiveHint": True, "idempotentHint": False},
     "mark_day": {"destructiveHint": False, "idempotentHint": True},
+    # Sets or clears one day: the same call again changes nothing more.
+    "set_rest_day": {"destructiveHint": False, "idempotentHint": True},
     "set_daily_targets": {"destructiveHint": False, "idempotentHint": True},
     "save_programme": {"destructiveHint": False, "idempotentHint": False},
     # Adds a library programme, as save_programme does: a second call adds a second copy.
@@ -716,6 +720,7 @@ WRITE_CALLS: dict[str, dict[str, Any]] = {
     "update_item": {"item_id": "sq", "times_a_week": 5},
     "remove_item": {"item_id": "sq"},
     "mark_day": {"item_id": "sq", "mark": "great"},
+    "set_rest_day": {"rest": True},
     "set_daily_targets": {"exercises_a_day": 4},
     "save_programme": {"doc": {"format": "tracker-programme/1"}},
     "copy_programme": {"programme": "xs1"},
@@ -749,11 +754,12 @@ def writer(conn: sqlite3.Connection, config: Config, uid: int) -> str:
     return auth.create_token(conn, config, EMAIL, "agent", "write")
 
 
-def rows(conn: sqlite3.Connection) -> tuple[int, int, int]:
-    """How many plan, tick and settings rows the database holds."""
+def rows(conn: sqlite3.Connection) -> tuple[int, ...]:
+    """How many plan, tick, settings and rest day rows the database holds (F21: each table a
+    write tool can add to)."""
     return tuple(
         conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]  # noqa: S608
-        for t in ("plans", "ticks", "settings")
+        for t in ("plans", "ticks", "settings", "rest_days")
     )
 
 
@@ -779,6 +785,13 @@ def test_tools_list_shows_the_write_tools_annotations(agent: TestClient, token: 
     assert schema["required"] == ["item_id", "mark"]
     for name in ("week_summary", "item_history"):
         assert "`counts`" in tools[name]["description"], name
+    # K221: the reads say what a rest day is and how it counts.
+    for name in ("week_summary", "weeks", "consistency"):
+        assert "rest" in tools[name]["description"], name
+    assert "`rest_days`" in tools["consistency"]["description"]
+    schema = tools["set_rest_day"]["inputSchema"]
+    assert schema["required"] == ["rest"]
+    assert set(schema["properties"]) == {"tracker", "date", "rest"}
 
 
 @pytest.mark.parametrize("name", WRITE_TOOLS)
@@ -789,7 +802,7 @@ def test_a_read_token_cannot_write(
     assert "read-only" in text
     assert "Settings › Connections" in text  # noqa: RUF001
     assert "tracker-admin" not in text
-    assert rows(conn) == (0, 0, 0)
+    assert rows(conn) == (0, 0, 0, 0)
 
 
 def test_add_item_shows_in_the_apps_state(
@@ -1038,6 +1051,54 @@ def test_mark_day_refuses_sets_on_a_cardio_item(agent: TestClient, uid: int, wri
     assert "sets: only a strength or mobility" in write_error(agent, writer, "mark_day", arguments)
 
 
+def test_set_rest_day_shows_in_the_reads_and_the_apps_state(
+    agent: TestClient, client: TestClient, conn: sqlite3.Connection, uid: int, writer: str
+) -> None:
+    """K221: an agent rests a day; `week_summary` gives the day `rest: true`, `consistency`
+    counts it as kept (K219), and the app's state has it in the week's mask. No plan, no tick."""
+    tool(agent, writer, "mark_day", item_id="sq", mark="great", date="2026-10-19")
+    out = tool(agent, writer, "set_rest_day", tracker="Strength", date="2026-10-20", rest=True)
+    assert out == {
+        "tracker": "exercise",
+        "date": "2026-10-20",
+        "week": THIS_WEEK,
+        "day": 1,
+        "before": False,
+        "after": True,
+        "rest": [False, True, False, False, False, False, False],
+    }
+    # Idempotent: the same call again changes nothing.
+    again = tool(agent, writer, "set_rest_day", date="2026-10-20", rest=True)
+    assert again == {**out, "before": True}
+    summary = tool(agent, writer, "week_summary")
+    assert [d["rest"] for d in summary["days"]] == [False, True] + [False] * 5
+    assert summary["days_met"] == 0  # marks only; the daily target is 3
+    kept = tool(agent, writer, "consistency", weeks=1)
+    assert (kept["rest_days"], kept["days_met"]) == (1, 1)
+    login = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
+    assert login.status_code == 200
+    assert client.get("/api/state").json()["exercise"]["rest"] == {THIS_WEEK: 0b10}
+    # Defaults to today; false clears it.
+    today = tool(agent, writer, "set_rest_day", rest=True)
+    assert (today["date"], today["day"]) == (TODAY, 4)
+    cleared = tool(agent, writer, "set_rest_day", date="2026-10-20", rest=False)
+    assert (cleared["before"], cleared["after"]) == (True, False)
+    assert cleared["rest"] == [False] * 4 + [True, False, False]
+
+
+def test_set_rest_day_refusals_say_what_and_why(agent: TestClient, uid: int, writer: str) -> None:
+    """A tracker the account lacks lists the account's; a date that isn't one says its form; a
+    week the tracker doesn't show says why."""
+    text = write_error(agent, writer, "set_rest_day", {"tracker": "sleep", "rest": True})
+    assert text.endswith(
+        ": tracker: no tracker has the id or name 'sleep'; the trackers are exercise (Strength), "
+        "cardio (Cardio), diet (Food)"
+    )
+    text = write_error(agent, writer, "set_rest_day", {"date": "2026-02-30", "rest": True})
+    assert text.endswith(": date: must be a real date, written YYYY-MM-DD")
+    assert "rest" in write_error(agent, writer, "set_rest_day", {})
+
+
 def test_set_daily_targets_through_the_tool(agent: TestClient, uid: int, writer: str) -> None:
     """The older form still works: `foods_a_day` is the `diet` tracker's target."""
     out = tool(agent, writer, "set_daily_targets", foods_a_day=4)
@@ -1077,6 +1138,9 @@ def test_set_daily_targets_keeps_working_while_daily_goal_is_off(
         ("mark_day", {"item_id": "nope", "mark": "great"}, "item_id: "),
         ("mark_day", {"item_id": "veg", "mark": "partial", "section": "diet"}, "mark: "),
         ("mark_day", {"item_id": "sq", "mark": "done"}, "mark\n"),
+        ("set_rest_day", {"rest": True, "date": "23 October"}, "date: "),
+        ("set_rest_day", {"rest": True, "tracker": "sleep"}, "tracker: no tracker"),
+        ("set_rest_day", {"rest": "maybe"}, "rest\n"),
         ("set_daily_targets", {"exercises_a_day": 0}, "exercises_a_day: "),
         ("set_daily_targets", {}, "give"),
         ("set_daily_targets", {"tracker": "diet"}, "daily_target: "),
@@ -1096,7 +1160,7 @@ def test_a_refused_write_is_a_tool_error_the_agent_can_act_on(
     words: str,
 ) -> None:
     assert words in write_error(agent, writer, name, arguments)
-    assert rows(conn) == (0, 0, 0)
+    assert rows(conn) == (0, 0, 0, 0)
 
 
 # --- the account's own trackers (spec §4, "Claude tools") -----------------------------------------
@@ -1991,6 +2055,35 @@ def test_mark_day_with_sets_on_a_programme_tracker_records_them(
     assert out["after"] == "great-solid"
     sets = [r[0] for r in conn.execute("SELECT sets FROM mark_events ORDER BY rowid")]
     assert sets == [4, 5]
+
+
+def test_set_rest_day_on_a_programme_tracker_follows_the_marks_lock(
+    agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str, clock: Clock
+) -> None:
+    """K220 (D2): today and yesterday are open, an earlier day is refused by its date, and a
+    later day can be planned. A rest day is no item's mark: no mark event, and the run's plan
+    stays as it was."""
+    go_to(clock, THIS_WEEK)
+    tracker = running(agent, writer)["tracker"]["id"]
+    go_to(clock, TODAY)
+    before = tool(agent, writer, "week_summary", tracker=tracker)
+    out = tool(agent, writer, "set_rest_day", tracker=tracker, rest=True)
+    assert (out["date"], out["after"]) == (TODAY, True)
+    assert "late" not in out
+    out = tool(agent, writer, "set_rest_day", tracker=tracker, date=YESTERDAY, rest=True)
+    assert out["after"] is True
+    out = tool(agent, writer, "set_rest_day", tracker=tracker, date="2026-10-28", rest=True)
+    assert (out["week"], out["day"]) == ("2026-10-26", 2)
+    arguments = {"tracker": tracker, "date": "2026-10-21", "rest": True}
+    assert refused(agent, writer, "set_rest_day", arguments) == (
+        "date: 2026-10-21 is locked. A programme tracker's days are a record: today's and "
+        "yesterday's rest days can be set or cleared, and an earlier day's can't"
+    )
+    assert mark_events(conn) == []
+    after = tool(agent, writer, "week_summary", tracker=tracker)
+    assert [d["rest"] for d in after["days"]] == [False, False, False, True, True, False, False]
+    assert after["items"] == before["items"]
+    assert after["plan_week"] == before["plan_week"]
 
 
 def test_an_oauth_connection_is_the_source_by_its_apps_name(

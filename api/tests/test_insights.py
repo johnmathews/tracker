@@ -45,18 +45,22 @@ def add_user(conn: sqlite3.Connection, username: str = "ann") -> int:
 
 
 def tracked(section: Mapping[str, Any] | None) -> SectionData:
-    """A section as an import reads it: `plans`, `log` and `details`, each empty when left out.
-    `details` is one document per item, as a version 6 file holds them; each goes at the
-    section's first week, or at TODAY's with neither, as `parse_export` puts them (D3)."""
+    """A section as an import reads it: `plans`, `log` and `details`, each empty when left out,
+    and `rest` (K218, `{monday: mask}`) when given. `details` is one document per item, as a
+    version 6 file holds them; each goes at the section's first week, or at TODAY's with neither,
+    as `parse_export` puts them (D3)."""
     given = section or {}
     plans, log = given.get("plans", {}), given.get("log", {})
     week = first_week(plans, log) or "2026-10-26"
     docs: dict[str, Any] = given.get("details", {})
-    return {
+    out: SectionData = {
         "plans": plans,
         "log": log,
         "details": {item_id: {week: doc} for item_id, doc in docs.items()},
     }
+    if "rest" in given:
+        out["rest"] = given["rest"]
+    return out
 
 
 def load(
@@ -89,10 +93,10 @@ def load_case(
     case: Mapping[str, Any],
     settings: dict[str, Any] | None = None,
 ) -> None:
-    """A shared fixture's tracker as stored: its plans and log as an import writes them, then
-    its details (`{item_id: {monday: doc}}`) as each week's own row."""
+    """A shared fixture's tracker as stored: its plans, log and rest days (K218) as an import
+    writes them, then its details (`{item_id: {monday: doc}}`) as each week's own row."""
     section = case["section"]
-    stored = {"plans": case["plans"], "log": case["log"]}
+    stored = {"plans": case["plans"], "log": case["log"], "rest": case.get("rest", {})}
     load(conn, user_id, **{section: stored}, settings=settings)
     for item_id, rows in case.get("details", {}).items():
         for week, doc in rows.items():
@@ -157,6 +161,9 @@ def test_fixture_rules(name: str, case: dict[str, Any]) -> None:
     met = [False] * 7 if target is None else insights.met_days(counts, target)
     assert met == expected["metDays"]
     assert (None if target is None else sum(met)) == expected["daysMet"]
+    # The week's rest days (K218) from its mask; met stays marks-only, whatever they are (K219).
+    rest = insights.rest_in(case.get("rest", {}).get(case["week"], 0))
+    assert rest == expected.get("rest", [False] * 7)
     assert insights.goals_met(items, week_log) == expected["goalsMet"]
     assert [
         {
@@ -202,6 +209,9 @@ def test_fixture_week_summary(conn: sqlite3.Connection, name: str, case: dict[st
     no_target = case["dailyTarget"] is None
     assert [d["met"] for d in out["days"]] == ([None] * 7 if no_target else expected["metDays"])
     assert [d["future"] for d in out["days"]] == expected["future"]
+    # Every day says whether it is a rest day (K218), with or without a target.
+    assert [d["rest"] for d in out["days"]] == expected.get("rest", [False] * 7)
+    # Met and `days_met` stay marks-only, as the screen's (K219).
     assert out["days_met"] == expected["daysMet"]
     assert out["goals_met"] == expected["goalsMet"]
     assert [
@@ -342,13 +352,13 @@ def test_week_summary_shape(conn: sqlite3.Connection) -> None:
         "carried": True,
         "daily_target": 1,
         "days": [
-            {"date": "2026-10-26", "count": 1, "met": True, "future": False},
-            {"date": "2026-10-27", "count": 0, "met": False, "future": False},
-            {"date": "2026-10-28", "count": 0, "met": False, "future": False},
-            {"date": "2026-10-29", "count": 1, "met": True, "future": True},
-            {"date": "2026-10-30", "count": 0, "met": False, "future": True},
-            {"date": "2026-10-31", "count": 0, "met": False, "future": True},
-            {"date": "2026-11-01", "count": 0, "met": False, "future": True},
+            {"date": "2026-10-26", "count": 1, "met": True, "future": False, "rest": False},
+            {"date": "2026-10-27", "count": 0, "met": False, "future": False, "rest": False},
+            {"date": "2026-10-28", "count": 0, "met": False, "future": False, "rest": False},
+            {"date": "2026-10-29", "count": 1, "met": True, "future": True, "rest": False},
+            {"date": "2026-10-30", "count": 0, "met": False, "future": True, "rest": False},
+            {"date": "2026-10-31", "count": 0, "met": False, "future": True, "rest": False},
+            {"date": "2026-11-01", "count": 0, "met": False, "future": True, "rest": False},
         ],
         "items": [
             {
@@ -772,6 +782,7 @@ def test_consistency_has_no_met_days_while_daily_goal_is_off(conn: sqlite3.Conne
         "goal_met_rate": 0.5,
         "met_day_streak": None,
         "goal_week_streak": 0,
+        "rest_days": 0,
     }
 
 
@@ -819,6 +830,7 @@ def test_consistency(conn: sqlite3.Connection) -> None:
         # Today isn't over, so it doesn't break the run: Tuesday and Monday.
         "met_day_streak": 2,
         "goal_week_streak": 0,
+        "rest_days": 0,
     }
     # Once today is met it counts.
     load(conn, uid, exercise={"plans": {}, "log": {"2026-10-26": {"a": days(2), "b": days(2)}}})
@@ -847,6 +859,162 @@ def test_consistency_streaks_run_back_across_weeks(conn: sqlite3.Connection) -> 
     assert out["goal_met_rate"] == 1.0
     # The run stops at the first week asked about.
     assert insights.consistency(conn, uid, "diet", 1, TODAY)["met_day_streak"] == 2
+
+
+# --- Rest days (K218, K219) -----------------------------------------------------------------------
+
+# Thursday 29 October 2026, in the week of Monday 26 October.
+THURSDAY = date(2026, 10, 29)
+FISH = [{"id": "a", "name": "A", "target": 3}]
+
+
+def load_rest(
+    conn: sqlite3.Connection,
+    marked: tuple[int, ...],
+    rest: int,
+    *,
+    section: Section = "diet",
+    settings: dict[str, Any] | None = None,
+) -> int:
+    """A new user whose `section` has one item, marked on `marked` days of the week of 26
+    October, with that week's rest mask; a daily target of 1 unless `settings` say otherwise."""
+    uid = add_user(conn)
+    load(
+        conn,
+        uid,
+        **{
+            section: {
+                "plans": {"2026-10-26": FISH},
+                "log": {"2026-10-26": {"a": days(*marked)}},
+                "rest": {"2026-10-26": rest},
+            }
+        },
+        settings={"foodPick": 1, "dailyPick": 1} if settings is None else settings,
+    )
+    return uid
+
+
+def met_day_fields(out: insights.Consistency) -> dict[str, Any]:
+    keys = ("days", "days_met", "met_day_rate", "met_day_streak", "rest_days")
+    return {k: out.get(k) for k in keys}
+
+
+def test_consistency_counts_a_rest_day_as_met_and_the_run_adds_it(
+    conn: sqlite3.Connection,
+) -> None:
+    """D1 (K219): a day is kept when it is met or a rest day. Monday, Tuesday and Thursday met,
+    Wednesday a rest day, today Thursday: four days kept of four, and a run of four."""
+    uid = load_rest(conn, (0, 1, 3), 0b100)
+    assert met_day_fields(insights.consistency(conn, uid, "diet", 1, THURSDAY)) == {
+        "days": 4,
+        "days_met": 4,
+        "met_day_rate": 1.0,
+        "met_day_streak": 4,
+        "rest_days": 1,
+    }
+
+
+def test_todays_rest_day_counts_at_once(conn: sqlite3.Connection) -> None:
+    """Today unmet doesn't break the run, and today as a rest day counts in it straight away."""
+    uid = load_rest(conn, (0, 1, 2), 0b1000)
+    assert met_day_fields(insights.consistency(conn, uid, "diet", 1, THURSDAY)) == {
+        "days": 4,
+        "days_met": 4,
+        "met_day_rate": 1.0,
+        "met_day_streak": 4,
+        "rest_days": 1,
+    }
+
+
+def test_a_met_rest_day_counts_once_and_an_unmet_day_still_breaks_the_run(
+    conn: sqlite3.Connection,
+) -> None:
+    """Monday a rest day and met, Tuesday neither, Wednesday met, today (Thursday) not yet: the
+    run is Wednesday alone, and Monday counts once."""
+    uid = load_rest(conn, (0, 2), 0b1)
+    assert met_day_fields(insights.consistency(conn, uid, "diet", 1, THURSDAY)) == {
+        "days": 4,
+        "days_met": 2,
+        "met_day_rate": 0.5,
+        "met_day_streak": 1,
+        "rest_days": 1,
+    }
+
+
+def test_a_future_rest_day_stays_out(conn: sqlite3.Connection) -> None:
+    """Saturday is still to come: it counts in nothing, its rest day neither (Daily goal on)."""
+    uid = load_rest(conn, (0, 1, 2), 0b100000)
+    assert met_day_fields(insights.consistency(conn, uid, "diet", 1, THURSDAY)) == {
+        "days": 4,
+        "days_met": 3,
+        "met_day_rate": 0.75,
+        "met_day_streak": 3,
+        "rest_days": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("section", "settings"),
+    [("diet", {"foodPick": 1, "dailyGoal": False}), ("cardio", None)],
+    ids=["daily-goal-off", "cardio"],
+)
+def test_rest_days_count_without_a_daily_target(
+    conn: sqlite3.Connection, section: Section, settings: dict[str, Any] | None
+) -> None:
+    """With no daily target (Daily goal off, K85; cardio, K90) there are no met days, so the
+    met-day fields stay null, but the rest days are still counted and each day says so."""
+    uid = load_rest(conn, (0,), 0b1010, section=section, settings=settings)
+    assert met_day_fields(insights.consistency(conn, uid, section, 1, THURSDAY)) == {
+        "days": 4,
+        "days_met": None,
+        "met_day_rate": None,
+        "met_day_streak": None,
+        "rest_days": 2,
+    }
+    week = insights.week_summary(conn, uid, section, "2026-10-26", THURSDAY)
+    assert [d["rest"] for d in week["days"]] == [False, True, False, True, False, False, False]
+    assert {d["met"] for d in week["days"]} == {None}
+
+
+def test_week_summary_and_weeks_give_each_day_rest_and_met_stays_marks_only(
+    conn: sqlite3.Connection,
+) -> None:
+    """`rest` per day (K221), read from the week's own mask; `met` and `days_met` count marks
+    only (K219), as the screen's met days do."""
+    uid = load_rest(conn, (1, 2), 0b100011)
+    load(conn, uid, diet={"plans": {}, "log": {}, "rest": {"2026-10-19": 0b1000000}})
+    week = insights.week_summary(conn, uid, "diet", "2026-10-26", THURSDAY)
+    assert [d["rest"] for d in week["days"]] == [True, True, False, False, False, True, False]
+    assert [d["met"] for d in week["days"]] == [False, True, True] + [False] * 4
+    assert week["days_met"] == 2
+    both = insights.weeks(conn, uid, "diet", "2026-10-19", "2026-10-26", THURSDAY)["weeks"]
+    assert [[d["rest"] for d in w["days"]] for w in both] == [
+        [False] * 6 + [True],
+        [True, True, False, False, False, True, False],
+    ]
+
+
+def test_consistency_reads_rest_days_across_weeks(conn: sqlite3.Connection) -> None:
+    """The run reaches back over a rest day in an earlier week, and `rest_days` counts the
+    elapsed rest days of every week asked about."""
+    uid = load_rest(conn, (0, 1, 2), 0)
+    load(
+        conn,
+        uid,
+        diet={
+            "plans": {},
+            "log": {"2026-10-19": {"a": days(0, 1, 2, 3, 4, 5)}},
+            "rest": {"2026-10-19": 0b1000000},
+        },
+    )
+    out = insights.consistency(conn, uid, "diet", 2, THURSDAY)
+    assert met_day_fields(out) == {
+        "days": 11,
+        "days_met": 10,
+        "met_day_rate": 0.91,
+        "met_day_streak": 10,
+        "rest_days": 1,
+    }
 
 
 def test_consistency_of_nothing(conn: sqlite3.Connection) -> None:

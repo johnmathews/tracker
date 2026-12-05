@@ -786,6 +786,7 @@ def test_an_unknown_tracker_is_refused(conn: sqlite3.Connection, config: Config,
         lambda t: edits.update_item(conn, config, uid, t, WEEK, "sq", {"name": "Nap"}),
         lambda t: edits.remove_item(conn, config, uid, t, WEEK, "sq"),
         lambda t: edits.mark_day(conn, config, uid, t, FRIDAY, "sq", "great"),
+        lambda t: edits.set_rest_day(conn, config, uid, t, FRIDAY, True),
         lambda t: edits.own_week(conn, config, uid, t, WEEK),
         lambda t: edits.set_daily_targets(conn, uid, {t: 3}),
     ]
@@ -800,6 +801,7 @@ def test_an_unknown_tracker_is_refused(conn: sqlite3.Connection, config: Config,
                     "exercise (Strength), cardio (Cardio), diet (Food)"
                 )
     assert plans(conn, uid) == {}
+    assert rest_rows(conn) == []
 
 
 # --- marks --------------------------------------------------------------------------------------
@@ -917,6 +919,92 @@ def test_parse_date(text: str, ok: bool) -> None:
         with pytest.raises(edits.EditError) as e:
             edits.parse_date(text)
         assert e.value.field == "date"
+
+
+# --- rest days (K218, K220) ----------------------------------------------------------------------
+
+
+def rest_rows(conn: sqlite3.Connection) -> list[tuple[Any, ...]]:
+    """Every rest_days row as stored: `(user_id, section, week, days)`."""
+    return [tuple(r) for r in conn.execute("SELECT * FROM rest_days ORDER BY user_id, section")]
+
+
+def test_set_rest_day_sets_and_clears_a_day_and_says_so(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """The week is the date's Monday and the day its weekday; a second call with the same
+    arguments changes nothing (idempotent), and clearing the last day drops the row."""
+    out = edits.set_rest_day(conn, config, uid, "exercise", date(2026, 10, 21), True)
+    assert out == {
+        "tracker": "exercise",
+        "date": "2026-10-21",
+        "week": WEEK,
+        "day": 2,
+        "before": False,
+        "after": True,
+        "rest": [False, False, True, False, False, False, False],
+    }
+    assert rest_rows(conn) == [(uid, "exercise", WEEK, 0b100)]
+    again = edits.set_rest_day(conn, config, uid, "Strength", date(2026, 10, 21), True)
+    assert again == {**out, "before": True}
+    assert rest_rows(conn) == [(uid, "exercise", WEEK, 0b100)]
+    sunday = edits.set_rest_day(conn, config, uid, "exercise", date(2026, 10, 25), True)
+    assert (sunday["day"], sunday["rest"]) == (6, [False, False, True, False, False, False, True])
+    cleared = edits.set_rest_day(conn, config, uid, "exercise", date(2026, 10, 21), False)
+    assert (cleared["before"], cleared["after"]) == (True, False)
+    assert cleared["rest"] == [False] * 6 + [True]
+    edits.set_rest_day(conn, config, uid, "exercise", date(2026, 10, 25), False)
+    assert rest_rows(conn) == []
+    repeat = edits.set_rest_day(conn, config, uid, "exercise", date(2026, 10, 25), False)
+    assert (repeat["before"], repeat["after"], repeat["rest"]) == (False, False, [False] * 7)
+
+
+def test_a_rest_day_never_gives_the_week_a_plan_or_a_mark_event(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """F9, K220: unlike a mark, a rest day doesn't own the week, so a carried week goes on
+    following its source; and it is no item's mark, so no evidence row and no tick."""
+    plan(conn, uid, SOURCE, [SQUATS])
+    source_row = stored(conn, uid, SOURCE)
+    edits.set_rest_day(conn, config, uid, "exercise", FRIDAY, True)
+    assert set(plans(conn, uid)) == {SOURCE}
+    assert stored(conn, uid, SOURCE) == source_row
+    assert stored(conn, uid, WEEK) is None
+    for table in ("ticks", "mark_events"):
+        assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0  # noqa: S608
+
+
+def test_a_future_rest_day_can_be_set(conn: sqlite3.Connection, config: Config, uid: int) -> None:
+    """K220: a rest day can be planned ahead, weeks after today's."""
+    out = edits.set_rest_day(conn, config, uid, "diet", date(2026, 11, 3), True)
+    assert (out["week"], out["day"], out["after"]) == (LATER, 1, True)
+    assert insights.week_summary(conn, uid, "diet", LATER, FRIDAY)["days"][1]["rest"] is True
+
+
+def test_set_rest_day_refuses_and_writes_nothing(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """A week the tracker doesn't show, a rest that isn't true or false, and a new row over the
+    quota are each refused by name, and nothing is stored."""
+    data.create_tracker(conn, uid, "xsleep1", "Sleep", "strength", LATER)
+    with pytest.raises(edits.EditError) as e:
+        edits.set_rest_day(conn, config, uid, "Sleep", FRIDAY, True)
+    assert error(e) == (
+        "date",
+        f"date: Sleep (xsleep1) starts in the week of {LATER}, so the week of {WEEK} doesn't "
+        "show it",
+    )
+    with pytest.raises(edits.EditError) as e:
+        edits.set_rest_day(conn, config, uid, "exercise", FRIDAY, "yes")
+    assert error(e) == (
+        "rest",
+        "rest: must be true to make the day a rest day, or false to clear it",
+    )
+    full = replace(config, user_quota_bytes=data.usage(conn, uid))
+    with pytest.raises(edits.EditError) as e:
+        edits.set_rest_day(conn, full, uid, "exercise", FRIDAY, True)
+    assert error(e) == ("quota", "quota: the account is full, so nothing was changed")
+    assert rest_rows(conn) == []
 
 
 # --- daily targets ------------------------------------------------------------------------------

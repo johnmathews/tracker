@@ -1,5 +1,5 @@
-"""The MCP write tools' rules: change one item, one day's mark or the daily targets, as the web
-app's stores do (docs/api.md §3.1).
+"""The MCP write tools' rules: change one item, one day's mark, one rest day or the daily targets,
+as the web app's stores do (docs/api.md §3.1).
 
 Each operation mirrors a store action in src/stores/planner.ts, src/stores/cardio.ts and
 src/stores/diet.ts:
@@ -29,6 +29,9 @@ src/stores/diet.ts:
   alone still goes through, since it changes no plan. Its marks follow the lock (§8): today's and
   yesterday's are open, yesterday's is recorded as late, an earlier day's is refused by date. Its
   weeks are never owned here: the engine writes every one of them.
+- **A rest day is the day's, not an item's** (K218, K220). Setting or clearing one never owns the
+  week, so a carried week goes on following its source, and it writes no mark event. On a
+  programme tracker it follows the marks' lock; a later day can be set, to plan one ahead.
 
 Tools speak the app's words (`times_a_week`, `seconds`, `note` …); `WORDS` maps them to the stored
 keys, and results come back in the same words, the items with their notes, so an agent can undo a
@@ -56,6 +59,7 @@ from .data import (
     QuotaExceeded,
     When,
     has_run,
+    load_rest,
     load_settings,
     load_tracked,
     notes_of,
@@ -70,6 +74,7 @@ from .insights import (
     monday_of,
     not_shown,
     plan_source,
+    rest_in,
     week_items,
 )
 from .types import CARDIO, FOOD, MOBILITY, STRENGTH, TYPES, TypeId
@@ -199,6 +204,20 @@ class MarkEdit(TypedDict):
     #: The item's sets counted each day of the week (K198), Monday first, 0 for none; only when
     #: a day has a count.
     counts: NotRequired[Counts]
+
+
+class RestEdit(TypedDict):
+    #: The tracker's id.
+    tracker: str
+    date: str
+    week: str
+    #: 0 is Monday.
+    day: int
+    #: The day was a rest day before the call, and is one after it.
+    before: bool
+    after: bool
+    #: The week's seven days, Monday first: true for each rest day.
+    rest: list[bool]
 
 
 class TargetChange(TypedDict):
@@ -707,6 +726,59 @@ def mark_day(
     if programme:
         edit["late"] = day == when.today - timedelta(days=1)
     return edit
+
+
+def set_rest_day(
+    conn: sqlite3.Connection,
+    config: Config,
+    user_id: int,
+    tracker: str,
+    day: date,
+    rest: object,
+) -> RestEdit:
+    """Make one date a rest day in one tracker (K218), or clear it with `rest` false: the day
+    name's press in the app. The week is the date's Monday, and must show the tracker. The same
+    call again changes nothing.
+
+    Unlike a mark it never owns the week (K220, F9): the week goes on showing the plan it showed.
+    It writes no mark event either, since a rest day is the day's, not an item's. On a programme
+    tracker the marks' lock decides (spec §8): today and yesterday are open, an earlier day is
+    refused by its date. A later day can be set on any tracker, to plan a rest day ahead."""
+    found = find(conn, user_id, tracker)
+    if not isinstance(rest, bool):
+        raise EditError("rest", "must be true to make the day a rest day, or false to clear it")
+    week = _shown_week(found, monday_of(day).isoformat(), "date")
+    weekday = day.weekday()
+    before = rest_in(load_rest(conn, user_id, found["id"]).get(week, 0))[weekday]
+    try:
+        days = data.set_rest(
+            conn,
+            user_id,
+            found["id"],
+            week,
+            weekday,
+            rest,
+            quota=config.user_quota_bytes,
+            when=When(config.clock(), config.timezone),
+        )
+    except QuotaExceeded:
+        raise EditError("quota", "the account is full, so nothing was changed") from None
+    except LockedDay as e:
+        raise EditError(
+            "date",
+            f"{e.day.isoformat()} is locked. A programme tracker's days are a record: today's "
+            "and yesterday's rest days can be set or cleared, and an earlier day's can't",
+        ) from None
+    after = rest_in(days)
+    return {
+        "tracker": found["id"],
+        "date": day.isoformat(),
+        "week": week,
+        "day": weekday,
+        "before": before,
+        "after": after[weekday],
+        "rest": after,
+    }
 
 
 def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) -> Mark:

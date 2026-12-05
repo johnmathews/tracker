@@ -137,6 +137,10 @@ food and mobility tracker has its own. Cardio has none, so its tools give no met
 - When daily_goal is false or a strength, food or mobility daily target is null, the person \
 has turned Daily goal off. There is no daily target, and the tools give no met days. Don't \
 mention met days or a number a day.
+- A rest day (rest true) is a day the person chose to rest, so the body can recover. It is not \
+a missed day or a gap. Where there are met days, consistency counts a rest day as met in \
+days_met, met_day_rate and met_day_streak, and rest_days counts the rest days. In week_summary, \
+met and days_met count marks only. Marks on a rest day still count.
 - A day after today hasn't happened yet. It is not a gap, and a week that hasn't finished has \
 not fallen short.
 - A goal of 0 asks for nothing and is never met.

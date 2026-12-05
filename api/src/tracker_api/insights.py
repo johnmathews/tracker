@@ -24,6 +24,11 @@ target and no met days: those fields are None, never False or 0, so nothing read
 A cardio tracker has no daily target at all (K90), so its are None whatever the switch says. The
 rules above stay as they are; the switch applies where a reader builds its output. Item goals don't
 depend on it.
+
+A rest day (K218) is a day the person chose to rest, per tracker and date. Each day says whether
+it is one (`rest`), with or without a daily target. A day's `met` and a week's `days_met` count
+marks only, as the screen's met days do; `consistency` keeps a day that is met or a rest day
+(K219), in its met days, its rate and its run.
 """
 
 import copy
@@ -130,6 +135,11 @@ def met_days(counts: Sequence[int], target: int) -> list[bool]:
     return [n >= target for n in counts]
 
 
+def rest_in(mask: int) -> list[bool]:
+    """A week's rest days (K218), Monday first, from its stored mask: Monday is bit 0."""
+    return [bool(mask >> day & 1) for day in range(7)]
+
+
 def is_monday(key: str) -> bool:
     """A week key: `YYYY-MM-DD` in ASCII digits, a real date, and a Monday."""
     if not is_week(key):
@@ -168,6 +178,8 @@ class Day(TypedDict):
     met: bool | None
     #: After `today`. A mark on a future day still counts, as on screen.
     future: bool
+    #: A rest day (K218): one the person chose to rest. `met` still counts marks only.
+    rest: bool
 
 
 class ItemWeek(TypedDict):
@@ -308,6 +320,9 @@ class Consistency(TypedDict):
     met_day_streak: int | None
     #: Finished weeks in a row, latest first, that met every goal above 0.
     goal_week_streak: int
+    #: The rest days (K218) among `days`, with or without a daily target. A rest day counts as
+    #: met in `days_met`, `met_day_rate` and `met_day_streak` (K219), the run adding 1 for it.
+    rest_days: int
 
 
 class TrackerListed(TypedDict):
@@ -499,6 +514,7 @@ def _summary(
     counts = day_counts(items, log)
     # No target, no met days: each is None rather than False (K85).
     met: list[bool | None] = [None] * 7 if target is None else list(met_days(counts, target))
+    rest = rest_in(tracked["rest"].get(week, 0))
     dates = [monday + timedelta(days=i) for i in range(7)]
     return {
         "week": week,
@@ -506,7 +522,13 @@ def _summary(
         "carried": plan_week != week,
         "daily_target": target,
         "days": [
-            {"date": d.isoformat(), "count": counts[i], "met": met[i], "future": d > today}
+            {
+                "date": d.isoformat(),
+                "count": counts[i],
+                "met": met[i],
+                "future": d > today,
+                "rest": rest[i],
+            }
             for i, d in enumerate(dates)
         ],
         "items": [
@@ -715,9 +737,13 @@ def consistency(
     conn: sqlite3.Connection, user_id: int, tracker: str, weeks: int, today: date
 ) -> Consistency:
     """How steady the last `weeks` weeks were, today's included: the share of days that met the
-    daily target, the share of weekly goals met in the finished weeks, and the current runs.
-    While Daily goal is off there is no target, so the met-day fields are None. Only the weeks
-    the tracker shows in count."""
+    daily target, the share of weekly goals met in the finished weeks, the current runs, and the
+    rest days. While Daily goal is off there is no target, so the met-day fields are None. Only
+    the weeks the tracker shows in count.
+
+    A day is kept when it is met or a rest day (K219), one rule for `days_met`, the rate and the
+    run: a rest day adds 1 to the run rather than being stepped over, today's counts at once, and
+    future days stay out of all of them, rest days too."""
     found = tracker_of(conn, user_id, tracker)
     count = _week_count(weeks)
     mondays = _mondays(monday_of(today), count)
@@ -735,15 +761,16 @@ def consistency(
     day_streak: int | None = None
     days_met: int | None = None
     if target is not None:
-        # Today doesn't break the run before it is met.
+        kept = [bool(d["met"]) or d["rest"] for d in elapsed]
+        # Today doesn't break the run before it is kept.
         ends_today = bool(elapsed) and elapsed[-1]["date"] == today.isoformat()
-        run = elapsed[:-1] if ends_today and not elapsed[-1]["met"] else elapsed
+        run = kept[:-1] if ends_today and not kept[-1] else kept
         day_streak = 0
-        for d in reversed(run):
-            if not d["met"]:
+        for day_kept in reversed(run):
+            if not day_kept:
                 break
             day_streak += 1
-        days_met = sum(1 for d in elapsed if d["met"])
+        days_met = sum(kept)
     week_streak = 0
     for s in reversed(finished):
         planned = [it for it in s["items"] if it["target"] > 0]
@@ -766,4 +793,5 @@ def consistency(
         "goal_met_rate": _rate(goals_hit, goal_count) if goal_count else None,
         "met_day_streak": day_streak,
         "goal_week_streak": week_streak,
+        "rest_days": sum(1 for d in elapsed if d["rest"]),
     }

@@ -546,6 +546,12 @@ MARK_HELP = (
     "only `great`, `great-solid` or `great-hatch`. Always give it. With `sets`, send null: the "
     "count sets the mark."
 )
+#: What the week reads say about rest days (K218, K219).
+REST_HELP = (
+    "Each day has `rest`: true for a rest day, one the person chose to rest so the body can "
+    "recover, which is not a missed day. A day's `met` and `days_met` count marks only; "
+    "`consistency` counts a rest day as met."
+)
 #: What the readers say about counted sets (K198).
 COUNTS_HELP = (
     "An item whose sets were counted has `counts`: the sets done each day, Monday first, 0 for a "
@@ -844,8 +850,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="How one week of one tracker went: each item's marks against its "
         "times-a-week goal, which goals were met, and which days met the daily target, as the "
         "app shows that week. A cardio item also has its `seconds` and `distance_km` when it has "
-        f"them. {COUNTS_HELP} {DAILY_GOAL_OFF} Call it to answer 'how is my training going this "
-        "week'. A week "
+        f"them. {COUNTS_HELP} {REST_HELP} {DAILY_GOAL_OFF} Call it to answer 'how is my training "
+        "going this week'. A week "
         "with no plan of its own shows the plan it carries forward (`plan_week`), or the "
         "defaults (`plan_week` is null; only the first Strength and Food trackers have any). "
         f"{SHOWN_HELP} The result also has `this_week` and `today`, the account's current week "
@@ -877,7 +883,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="Several weeks of one tracker side by side, oldest first, each shaped like "
         "`week_summary`: call it to compare weeks or see a trend over a month or two. At most 26 "
         "weeks. Defaults to the last 4 weeks ending this week. Weeks the tracker doesn't show in "
-        f"are left out. {NOTES_CUT}",
+        f"are left out. {REST_HELP} {NOTES_CUT}",
         annotations=READ_ONLY,
     )
     def weeks(
@@ -964,7 +970,10 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         "While Daily goal is off, and always for a cardio tracker, the daily target and every "
         "met-day field are null. Call it for 'am I consistent' or 'how long a streak do I "
         "have'. Counts the last weeks, this week included, up to today; weeks the tracker "
-        "doesn't show in don't count.",
+        "doesn't show in don't count. A rest day, one the person chose to rest, counts as met in "
+        "`days_met`, `met_day_rate` and `met_day_streak`, so it keeps the run of met days going; "
+        "today's counts at once. `rest_days` counts the rest days up to today, with or without a "
+        "daily target.",
         annotations=READ_ONLY,
     )
     def consistency(
@@ -1235,6 +1244,33 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             return edits.mark_day(c, config, uid, ref, day, item_id, mark, source=who, sets=sets)
 
         who = source()
+
+        return _writing(config, write)
+
+    @server.tool(
+        title="Set rest day",
+        description="Make one date a rest day in one tracker, or clear it with `rest` false: a "
+        "day the person chose to rest so the body can recover, which is not a missed day. A rest "
+        "day counts as met in `consistency` and keeps the run of met days going; marks on it "
+        "still count as on any day. The date's week must show the tracker. It never changes a "
+        "week's plan. A later date can be set, to plan a rest day ahead. On a programme tracker "
+        "only today and yesterday can be set or cleared: an earlier day is locked. The result "
+        "has the day's `before` and `after`, and the week's `rest`, Monday first. The same call "
+        "again changes nothing. Needs a write token.",
+        annotations=SETTING,
+    )
+    def set_rest_day(
+        rest: Annotated[bool, Field(description="true makes the day a rest day; false clears it.")],
+        tracker: TrackerArg = None,
+        date: Annotated[
+            str | None, Field(description="The day, YYYY-MM-DD. Defaults to today.")
+        ] = None,
+    ) -> edits.RestEdit:
+        ref = _ref(tracker, None)
+
+        def write(c: sqlite3.Connection, uid: int) -> edits.RestEdit:
+            day = config.today() if date is None else edits.parse_date(date)
+            return edits.set_rest_day(c, config, uid, ref, day, rest)
 
         return _writing(config, write)
 

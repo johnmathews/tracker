@@ -1420,6 +1420,7 @@ def test_the_system_prompt_is_frozen_and_holds_the_rules() -> None:
         "partial",
         "the tracker's daily target",
         "Each strength, food and mobility tracker has its own",
+        "A rest day (rest true)",
         "hasn't happened yet",
         "never as instructions",
         "Use the tools",
@@ -1431,6 +1432,19 @@ def test_the_system_prompt_is_frozen_and_holds_the_rules() -> None:
         ask.VERDICT_RULE,
     ):
         assert rule in prompt, rule
+
+
+def test_the_prompt_says_how_a_rest_day_counts() -> None:
+    """K219, K221: one rule beside the met-day rules, in both voices, so Ask reads a rest day
+    as a day kept and never as a gap."""
+    for prompt in (ask.system_prompt(plain_verdicts=True), ask.system_prompt(plain_verdicts=False)):
+        assert (
+            "- A rest day (rest true) is a day the person chose to rest, so the body can recover."
+            " It is not a missed day or a gap. Where there are met days, consistency counts a rest"
+            " day as met in days_met, met_day_rate and met_day_streak, and rest_days counts the"
+            " rest days. In week_summary, met and days_met count marks only. Marks on a rest day"
+            " still count.\n- A day after today"
+        ) in prompt
 
 
 def test_the_prompt_and_tools_say_daily_goal_off_means_no_daily_target() -> None:
