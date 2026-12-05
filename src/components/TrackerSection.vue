@@ -86,6 +86,18 @@ function toggle(item: string, day: number, press: Press = 'add'): void {
   trackers.toggle(id.value, item, day, press)
 }
 
+/** The week's rest days (K218), Monday first: the grid shows each as rest, with the band. */
+const restDays = computed(() => trackers.restDays(id.value))
+
+/**
+ * A press on a day's name: the day becomes a rest day, or stops being one (K218, K223). The grid
+ * sends none for a programme's locked day (`lockedDays`), as its boxes send no press (K220); a
+ * future day can be set.
+ */
+function toggleRest(day: number): void {
+  trackers.toggleRest(id.value, day)
+}
+
 /** An item's notes, from its details for the week on screen (D2). */
 function noteFor(item: { id: string }): string {
   return details.notesOf(id.value, item.id, planner.weekKey)
@@ -428,8 +440,10 @@ async function remove(ev: MouseEvent): Promise<void> {
         :met-days="metDays"
         :locked-days="lockedDays"
         :paused-for="summary ? pausedFor : undefined"
+        :rest-days="restDays"
         :data-testid="`${tracker.id}-grid`"
         @toggle="toggle"
+        @toggle-rest="toggleRest"
       >
         <template #corner>
           <span class="title-1 text-[24px] leading-7 text-ink">{{ tracker.name }}</span>

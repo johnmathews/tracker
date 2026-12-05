@@ -4,11 +4,12 @@ import { mount } from '@vue/test-utils'
 import { createGridNav, useGridNav, type GridNav } from '@/composables/gridNav'
 
 /**
- * A small WeekGrid: a header row (never a stop), two body rows of name, three days and a total,
- * and a Picked row whose last cell is aria-hidden. Day 2 is today. `edit` puts controls in the
- * row headers, to stand for any cell's controls beside its widget.
+ * A small WeekGrid: a header row, two body rows of name, three days and a total, and a Picked row
+ * whose last cell is aria-hidden. Day 2 is today. `edit` puts controls in the row headers, to
+ * stand for any cell's controls beside its widget. `names` makes each day's header a button (the
+ * day's name, which marks a rest day, K223); without it the headers are plain, and never stops.
  */
-function html({ today = true, edit = false } = {}): string {
+function html({ today = true, edit = false, names = false } = {}): string {
   const header = (name: string) =>
     `<th role="rowheader" data-c="${name}">${name}${
       edit
@@ -24,7 +25,11 @@ function html({ today = true, edit = false } = {}): string {
     `<tr>${header(name)}${[0, 1, 2].map((i) => day(name, i)).join('')}<td role="gridcell" data-c="${name}-total">1 of 2</td></tr>`
   return `<table role="grid">
     <caption>Week</caption>
-    <thead><tr><th>Exercise</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Week</th></tr></thead>
+    <thead><tr><th>Exercise</th>${['Mon', 'Tue', 'Wed']
+      .map((d, i) =>
+        names ? `<th><button data-w data-c="n-${i}">${d}</button></th>` : `<th>${d}</th>`,
+      )
+      .join('')}<th>Week</th></tr></thead>
     <tbody>${row('a')}${row('b')}</tbody>
     <tfoot><tr><th role="rowheader" data-c="picked">Picked</th><td data-c="p0">1</td><td data-c="p1">2</td><td data-c="p2">3</td><td aria-hidden="true"></td></tr></tfoot>
   </table>`
@@ -33,7 +38,9 @@ function html({ today = true, edit = false } = {}): string {
 let nav: GridNav | undefined
 let table: HTMLTableElement
 
-function setup(opts: { today?: boolean; edit?: boolean; start?: string } = {}): HTMLTableElement {
+function setup(
+  opts: { today?: boolean; edit?: boolean; names?: boolean; start?: string } = {},
+): HTMLTableElement {
   document.body.innerHTML = `<a href="#x">before</a>${html(opts)}<a href="#y">after</a>`
   table = document.querySelector('table')!
   nav = createGridNav(table, { widget: '[data-w]', start: opts.start ?? '[aria-current="date"]' })
@@ -111,12 +118,102 @@ describe('createGridNav', () => {
       expect(ev.defaultPrevented).toBe(false)
     })
 
-    it('ignores focus in the column headers and after the grid', () => {
-      setup()
-      table.tHead!.querySelector('th')!.setAttribute('tabindex', '-1')
-      table.tHead!.querySelector('th')!.focus()
+    // Replaces "ignores focus in the column headers": a day's name is now a stop (K223), and a
+    // header without one (the corner, "Week") still is not.
+    it('ignores focus in a column header without a button, and after the grid', () => {
+      setup({ names: true })
+      const corner = table.tHead!.querySelector('th')!
+      corner.setAttribute('tabindex', '-1')
+      corner.focus()
       ;(document.querySelector('a[href="#y"]') as HTMLElement).focus()
       expect(stops()).toEqual([el('a-2')])
+      expect(press('ArrowRight')).toBe(false)
+    })
+  })
+
+  describe('the day names in the heading (K223)', () => {
+    it('keeps the one tab stop in the rows: every name at -1, and the first day without today', () => {
+      setup({ names: true })
+      expect(stops()).toEqual([el('a-2')])
+      for (const c of ['n-0', 'n-1', 'n-2']) expect(el(c).getAttribute('tabindex')).toBe('-1')
+      // The corner and "Week" hold no button: they take no tabindex.
+      for (const th of table.tHead!.querySelectorAll('th:not(:has(button))'))
+        expect(th.hasAttribute('tabindex')).toBe(false)
+      nav!.destroy()
+      setup({ names: true, today: false })
+      expect(stops()).toEqual([el('a-0')])
+    })
+
+    it('puts the one stop on Monday’s name in a grid with no rows, and back on today when they come', async () => {
+      setup({ names: true })
+      const body = table.tBodies[0]!
+      const rows = [...body.rows]
+      for (const r of rows) r.remove()
+      table.tFoot!.remove()
+      await observed()
+      expect(stops()).toEqual([el('n-0')])
+      body.append(...rows)
+      await observed()
+      expect(stops()).toEqual([el('a-2')])
+    })
+
+    it('takes a name as the tab stop once it is focused', () => {
+      setup({ names: true })
+      el('n-1').focus()
+      expect(stops()).toEqual([el('n-1')])
+      expect(el('a-2').getAttribute('tabindex')).toBe('-1')
+    })
+
+    it('Up from the first row’s Monday reaches Monday’s name, and Down comes back', () => {
+      setup({ names: true })
+      el('a-0').focus()
+      expect(press('ArrowUp')).toBe(true)
+      expect(document.activeElement).toBe(el('n-0'))
+      expect(press('ArrowUp')).toBe(true)
+      expect(document.activeElement).toBe(el('n-0'))
+      press('ArrowRight')
+      press('ArrowRight')
+      expect(document.activeElement).toBe(el('n-2'))
+      // "Week" holds no button: the row ends at Wednesday's name.
+      press('ArrowRight')
+      expect(document.activeElement).toBe(el('n-2'))
+      press('ArrowDown')
+      expect(document.activeElement).toBe(el('a-2'))
+    })
+
+    it('Up from a row name lands on Monday’s name: the empty corner is not a stop', () => {
+      setup({ names: true })
+      el('a').focus()
+      expect(press('ArrowUp')).toBe(true)
+      expect(document.activeElement).toBe(el('n-0'))
+      expect(press('ArrowLeft')).toBe(true)
+      expect(document.activeElement).toBe(el('n-0'))
+      // Up from a total, under "Week", has no name to reach.
+      el('a-total').focus()
+      press('ArrowUp')
+      expect(document.activeElement).toBe(el('a-total'))
+    })
+
+    it('Home and End stay on the names; Ctrl+Home goes to Monday’s name', () => {
+      setup({ names: true })
+      el('n-1').focus()
+      press('End')
+      expect(document.activeElement).toBe(el('n-2'))
+      press('Home')
+      expect(document.activeElement).toBe(el('n-0'))
+      el('b-1').focus()
+      press('Home', { ctrlKey: true })
+      expect(document.activeElement).toBe(el('n-0'))
+      press('End', { ctrlKey: true })
+      expect(document.activeElement).toBe(el('p2'))
+    })
+
+    it('leaves Space and Enter on a name to its button', () => {
+      setup({ names: true })
+      el('n-1').focus()
+      expect(press(' ')).toBe(false)
+      expect(press('Enter')).toBe(false)
+      expect(document.activeElement).toBe(el('n-1'))
     })
   })
 

@@ -21,11 +21,13 @@ interface Hold {
 
 /**
  * Where a press is never a hold: the bar and its handle, what lies over the page, a field, where
- * holding selects text, and a day box that presses, whose long press steps its day back (K201).
+ * holding selects text, a day box that presses, whose long press steps its day back (K201), and a
+ * day's name, the button that marks a rest day, whose long press is its own (K223), locked or not.
  */
 const NOT_A_HOLD = [
   '[data-slot="bar"]',
   '[data-slot="day-mark-button"]:not([aria-disabled="true"])',
+  '[data-slot="rest-day-button"]',
   '[data-slot="bar-handle"]',
   '[data-slot="popover-content"]',
   '[role="dialog"]',
@@ -74,11 +76,12 @@ interface BarRevealOptions {
  * Edit plan is where the bar is in view: sticky at the top, so the page sits below it and it
  * covers nothing (K27). So every way to the bar but the keyboard goes there.
  *
- * - **Long press, anywhere but a day box that presses:** a press held HOLD_MS without moving more than HOLD_SLOP_PX calls
+ * - **Long press, anywhere but a day box that presses or a day's name:** a press held HOLD_MS without moving more than HOLD_SLOP_PX calls
  *   `onLongPress`, by mouse, pen or finger, on the screens and in Edit plan alike. The click that
  *   ends it is swallowed, so a held button or locked day cell is never pressed, and a finger's or
  *   pen's hold opens no context menu. A press in a field, a popover, a dialog or the bar is never
- *   a hold, nor is one on a day box that presses: its long press is its own (K201).
+ *   a hold, nor is one on a day box that presses or a day's name: its long press is its own (K201,
+ *   K223).
  * - **Double-click, mouse only:** a double-click on empty space calls `onDoubleClick`, where a
  *   long press counts. A double-click on a control, a field, a popover, a dialog or the bar is
  *   left alone, since its two clicks already pressed it. A finger's double-tap is the browser's

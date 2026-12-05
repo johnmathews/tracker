@@ -13,6 +13,27 @@ export const CELL = {
  * Dec." or "Paused.", in paused-ink at 600, then the reason, "Knee.", in the row's ink-secondary.
  */
 export type PausedLine = { lead: string; reason: string | null }
+
+/**
+ * The colour stops that carry a rest day's band across a paused row's single cell (K224): for each
+ * rest day, the band between its column's edges, `--rest-inset` in from each, and nothing between.
+ * main.css paints them as the cell's own background. Empty for a week without a rest day.
+ */
+export function restStops(rest: readonly boolean[] | undefined): string {
+  const at = (day: number) => `${((day * 100) / 7).toFixed(4)}%`
+  return (rest ?? [])
+    .flatMap((on, i) =>
+      on
+        ? [
+            `transparent calc(${at(i)} + var(--rest-inset))`,
+            'var(--rest-paint) 0',
+            `var(--rest-paint) calc(${at(i + 1)} - var(--rest-inset))`,
+            'transparent 0',
+          ]
+        : [],
+    )
+    .join(', ')
+}
 </script>
 
 <script setup lang="ts">
@@ -53,6 +74,8 @@ const props = defineProps<{
   locked?: boolean[]
   /** A paused activity's sentence (spec §9.5), read in place of its seven boxes. */
   paused?: PausedLine | null
+  /** The week's rest days (K218), Monday first: their cells carry the band (main.css, K224). */
+  rest?: boolean[]
 }>()
 const emit = defineEmits<{
   /** A press on a day (K201): a press, a long press or a triple press. */
@@ -71,6 +94,9 @@ const lines = computed(() => ({
   '--line-row': 2 + 2 * props.index,
   '--box-row': 3 + 2 * props.index,
 }))
+
+/** A paused row's band, across its rest days' columns only (K224); empty without a rest day. */
+const pausedStops = computed(() => restStops(props.rest))
 </script>
 
 <!--
@@ -84,6 +110,10 @@ const lines = computed(() => ({
   one tab stop.
 
   Folded, the name spans the seven days on the row's first line; the days take the second line.
+
+  A rest day (K218, K224): its cell carries `data-rest`, and main.css paints the band as the cell's
+  own background. A paused row is one cell across the week, so it carries the band in its rest
+  days' columns only (`--rest-stops`), and the column never breaks. The boxes press as on any day.
 -->
 <template>
   <tr role="row" class="border-b border-line screen:contents" :style="lines">
@@ -149,6 +179,8 @@ const lines = computed(() => ({
       colspan="7"
       class="px-2 text-center align-middle text-[max(18px,calc(var(--u)*19))] leading-[1.4] text-ink-secondary screen:col-span-7 screen:flex screen:items-center screen:justify-center screen:gap-2 folded:col-[1/-1] folded:row-(--box-row) folded:min-h-12 folded:text-[16px]"
       :class="CELL.rule"
+      :style="pausedStops ? { '--rest-stops': pausedStops } : undefined"
+      :data-rest="pausedStops ? '' : undefined"
       data-testid="paused-row"
     >
       <Pause :stroke-width="1.5" aria-hidden="true" class="inline size-[18px] flex-none" />
@@ -165,6 +197,7 @@ const lines = computed(() => ({
       role="gridcell"
       class="p-0 align-middle screen:[container-type:size] folded:row-(--box-row) folded:h-(--grid-box-h)"
       :class="CELL.rule"
+      :data-rest="rest?.[i] ? '' : undefined"
     >
       <DayMark
         :name="item.name"

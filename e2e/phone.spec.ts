@@ -58,6 +58,26 @@ test.describe('no sideways scroll at 375px', () => {
     await expectNoSidewaysScroll(page)
   })
 
+  test('the app, the folded week with a rest day, in each look', async ({ page }) => {
+    await openApp(page)
+    const grid = page.getByTestId('exercise-grid')
+    const wed = grid.getByRole('button', { name: /^Wed 21 October, today, .*rest day$/ })
+    await wed.click()
+    await expect(wed).toHaveAttribute('aria-pressed', 'true')
+    await settle(page)
+    await expectNoSidewaysScroll(page)
+    // "rest" fits under the name: the name's button stays inside its column and its header.
+    const head = (await grid.getByTestId('day-head').nth(2).boundingBox())!
+    const button = (await wed.boundingBox())!
+    expect(button.x).toBeGreaterThanOrEqual(head.x - 0.5)
+    expect(button.x + button.width).toBeLessThanOrEqual(head.x + head.width + 0.5)
+    expect(button.y + button.height).toBeLessThanOrEqual(head.y + head.height + 0.5)
+    // Name only, from the root as Settings sets it.
+    await page.evaluate(() => document.documentElement.setAttribute('data-rest-look', 'name'))
+    await settle(page)
+    await expectNoSidewaysScroll(page)
+  })
+
   test('the app, the folded week in Edit plan', async ({ page }) => {
     await openApp(page)
     // A long press opens Edit plan (K80).
@@ -179,7 +199,10 @@ test('every cell of the folded week is in view as the keyboard walks it', async 
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   const keys = ['Home', ...Array<string>(8).fill('ArrowRight'), 'ArrowDown', 'End', 'ArrowUp']
+  // The heading row's day names (K223): Up from the first row, along them, and back down.
+  keys.push('ArrowUp', 'Home', ...Array<string>(7).fill('ArrowRight'), 'End', 'ArrowDown')
   keys.push('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Home')
+  keys.push('ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp')
 
   const steps: string[] = []
   for (const key of ['(skip link)', ...keys]) {
@@ -200,4 +223,9 @@ test('every cell of the folded week is in view as the keyboard walks it', async 
     steps.filter((s) => s.includes('<--')),
     steps.join('\n'),
   ).toEqual([])
+  // The walk reached the day names, Monday's first and Sunday's last.
+  expect(steps.some((s) => s.startsWith('Home: Mon 19 October, rest day'))).toBe(true)
+  expect(steps.some((s) => s.startsWith('End: Sun 25 October, rest day'))).toBe(true)
+  // Up from a row name lands on Monday's name: the walk ends there.
+  expect(steps.at(-1)).toMatch(/^ArrowUp: Mon 19 October, rest day/)
 })

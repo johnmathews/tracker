@@ -45,13 +45,30 @@ const log = reactive<Log>({
 })
 const week = computed(() => log[WEEK]!)
 
+/*
+ * Rest days (WeekGrid card, K218): Thursday, today, rests with its marks meeting the pick, so it
+ * shows as rest and not as met; Saturday is planned as one. A press on a day's name marks it or
+ * unmarks it; nothing is saved. Each example sets its own look and colour (main.css).
+ */
+const PICK = 3
+const rest = reactive<boolean[]>([false, false, false, true, false, true, false])
+const met = computed(() =>
+  days.map((_, i) => rows.filter((r) => week.value[r.id]?.[i]).length >= PICK),
+)
+/** One row in each other colour, Band, with Wednesday a rest day and a set done. */
+const OTHER_COLOURS = ['blue', 'violet', 'sand'] as const
+const oneRow = [rows[0]!]
+const otherRest = days.map((_, i) => i === 2)
+
 /** The grid's keys (WeekGrid card, Accessibility; src/composables/gridNav.ts). */
 const KEYS: [string, string][] = [
   ['Tab', 'Lands once on the grid: today’s first mark, or the last cell used. Tab again leaves.'],
-  ['Arrows', 'Move cell by cell: names, days and totals. Never wrap.'],
+  ['Arrows', 'Move cell by cell: day names, row names and days. Never wrap.'],
+  ['Up from the first row', 'The day names, Monday’s from a row name (K223).'],
   ['Home, End', 'First and last cell in the row.'],
-  ['Ctrl+Home, Ctrl+End', 'First and last cell of the grid.'],
+  ['Ctrl+Home, Ctrl+End', 'First and last cell of the grid: Monday’s name first.'],
   ['Space, Enter', 'Step a day’s mark: great, partial, missed in each drawing, then empty.'],
+  ['Space, Enter on a day’s name', 'Mark the day as a rest day, or unmark it (K218).'],
   ['Backspace', 'Step a day’s mark back, or take one set off (K201).'],
   ['Delete', 'Empty a day (K201).'],
   ['Enter on a name', 'Opens the item’s own page, in one press.'],
@@ -77,13 +94,16 @@ const programmeLog = reactive<Log>({
   [PROGRAMME_WEEK]: { bs: [_, _, _, _, _, _, _], bp: ['great', _, 'great', _, _, _, _] },
 })
 const programmeLocked = days.map((_, i) => i < TODAY - 1)
+/** Wednesday, yesterday and still open, is a rest day: the band runs through the paused row. */
+const programmeRest = days.map((_, i) => i === TODAY - 1)
 function pausedFor(item: Tracked): PausedLine | null {
   return item.id === 'bs' ? { lead: 'Paused until Mon 28 Dec.', reason: 'Knee.' } : null
 }
 </script>
 
 <!-- The card's grid, drawn by the app's own TrackerGrid. Edit plan has the same columns (K120), so
-     there is no toggle. A press steps a mark; nothing is saved. -->
+     there is no toggle. A press steps a mark, and a press on a day's name marks a rest day;
+     nothing is saved. -->
 <template>
   <ExampleGroup>
     <StateExample state="On screen. Today is Thursday." class="w-full">
@@ -101,7 +121,7 @@ function pausedFor(item: Tracked): PausedLine | null {
       </div>
     </StateExample>
     <StateExample
-      state="A programme tracker. Back squat is paused: “Paused until Mon 28 Dec.” leads in paused-ink at 600, and “Knee.” and the icon stay ink-secondary (K169). Monday and Tuesday are locked."
+      state="A programme tracker. Back squat is paused: “Paused until Mon 28 Dec.” leads in paused-ink at 600, and “Knee.” and the icon stay ink-secondary (K169). Monday and Tuesday are locked: their names don’t mark a rest day. Wednesday is a rest day, its band carried across the paused row (K224)."
       class="w-full"
     >
       <div id="sg-week-grid-programme-paused" class="w-full">
@@ -115,7 +135,84 @@ function pausedFor(item: Tracked): PausedLine | null {
           :details-for="(item) => (item as Row).chips"
           :locked-days="programmeLocked"
           :paused-for="pausedFor"
+          :rest-days="programmeRest"
           @toggle="(id, day) => cycleDay(programmeLog, PROGRAMME_WEEK, id, day, EXERCISE_CYCLE)"
+        />
+      </div>
+    </StateExample>
+  </ExampleGroup>
+  <ExampleGroup title="Rest days">
+    <StateExample
+      state="Band, Green, the default. Thursday, today, is a rest day whose marks meet the pick: it shows as rest, with no pen and no underline. Saturday is planned as one. Press a day’s name to mark it or unmark it."
+      class="w-full"
+    >
+      <div
+        id="sg-week-grid-rest-band"
+        class="w-full"
+        data-rest-look="band"
+        data-rest-colour="green"
+      >
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises, week of 19 October, Band"
+          :items="rows"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :met-days="met"
+          :rest-days="rest"
+          @toggle="(id, day) => cycleDay(log, WEEK, id, day, EXERCISE_CYCLE)"
+          @toggle-rest="(day) => (rest[day] = !rest[day])"
+        />
+      </div>
+    </StateExample>
+    <StateExample
+      state="Name only: the name and “rest” in the rest ink, and no band. The same week."
+      class="w-full"
+    >
+      <div
+        id="sg-week-grid-rest-name"
+        class="w-full"
+        data-rest-look="name"
+        data-rest-colour="green"
+      >
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises, week of 19 October, Name only"
+          :items="rows"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :met-days="met"
+          :rest-days="rest"
+          @toggle="(id, day) => cycleDay(log, WEEK, id, day, EXERCISE_CYCLE)"
+          @toggle-rest="(day) => (rest[day] = !rest[day])"
+        />
+      </div>
+    </StateExample>
+    <StateExample
+      v-for="colour in OTHER_COLOURS"
+      :key="colour"
+      :state="`Band in ${colour[0]!.toUpperCase()}${colour.slice(1)}: Wednesday rested, with a set done.`"
+      class="w-full"
+    >
+      <div
+        :id="`sg-week-grid-rest-${colour}`"
+        class="w-full"
+        data-rest-look="band"
+        :data-rest-colour="colour"
+      >
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          :table-label="`Exercises, week of 19 October, Band in ${colour}`"
+          :items="oneRow"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :rest-days="otherRest"
         />
       </div>
     </StateExample>

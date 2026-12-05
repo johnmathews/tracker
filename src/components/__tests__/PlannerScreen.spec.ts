@@ -625,6 +625,19 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(editing()).toBe(false)
   })
 
+  it('leaves a long press on a day’s name to the name: Edit plan stays off (K223, F10)', async () => {
+    mountApp()
+    const name = () => wrapper.get('[data-slot="rest-day-button"]')
+    for (const init of [{}, finger]) {
+      await hold(name().element, HOLD_MS, init)
+      expect(editing()).toBe(false)
+      await release(name().element, init)
+      expect(editing()).toBe(false)
+    }
+    // Each release is the name's own press: on, then off again.
+    expect(name().attributes('aria-pressed')).toBe('false')
+  })
+
   it('never presses the button held in Edit plan to leave it', async () => {
     mountApp()
     await longPress()

@@ -9,7 +9,7 @@ import { Lock } from '@lucide/vue'
 import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
 
-defineProps<{
+const props = defineProps<{
   /** The tracker id the rows belong to: each name links to its item's page in it. */
   section: string
   /** The rows' kind, for the name column's hidden header: "Exercise" or "Food". */
@@ -42,11 +42,42 @@ defineProps<{
   lockedDays?: boolean[]
   /** A programme tracker's paused activity's sentence, read in place of its boxes; else null. */
   pausedFor?: (item: Tracked) => PausedLine | null
+  /**
+   * The week's rest days (K218), Monday first; none when not given. A rest day's name and "rest"
+   * take the rest ink, and its column the band (WeekGrid card); the look and colour come from the
+   * nearest `data-rest-look` and `data-rest-colour` (main.css), <html>'s in the app.
+   */
+  restDays?: boolean[]
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   toggle: [id: string, day: number, press: Press]
+  /** A press on a day's name (K218, K223): mark the day as a rest day, or unmark it. */
+  'toggle-rest': [day: number]
 }>()
+
+/** A day shows as met only when it isn't a rest day: rest beats met on screen (K218, K219). */
+const shownMet = (i: number): boolean => Boolean(props.metDays?.[i]) && !props.restDays?.[i]
+
+/**
+ * What a day's name says after the name itself, for a screen reader (WeekGrid card,
+ * Accessibility; K223): the date, then ", today", ", locked" and ", daily goal met" when they
+ * apply, then ", rest day", whose pressed state says whether the day is one. The button's name
+ * starts with the name on screen, "Mon 19 October, rest day", so a voice command that says what
+ * it sees finds it (WCAG 2.5.3).
+ */
+function restWords(d: Day, i: number): string {
+  const date = d.full.slice(d.full.indexOf(' ') + 1)
+  const today = d.isToday ? ', today' : ''
+  const locked = props.lockedDays?.[i] ? ', locked' : ''
+  const met = shownMet(i) ? ', daily goal met' : ''
+  return ` ${date}${today}${locked}${met}, rest day`
+}
+
+/** A locked day's name doesn't toggle (K220): it keeps its lock and stays reachable. */
+function pressName(i: number): void {
+  if (!props.lockedDays?.[i]) emit('toggle-rest', i)
+}
 
 defineSlots<{
   /** A short screen's title in the empty top-left cell (the SectionHeader is hidden there). */
@@ -54,9 +85,10 @@ defineSlots<{
 }>()
 
 // One tab stop for the whole grid, on today's DayMark in the first row (see gridNav for the keys).
+// The day names join it as the heading row (K223).
 const table = ref<HTMLTableElement | null>(null)
 useGridNav(table, {
-  widget: '[data-slot="day-mark-button"], [data-slot="item-link"]',
+  widget: '[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"]',
   start: '[data-slot="day-mark-button"][aria-current="date"]',
 })
 </script>
@@ -81,7 +113,13 @@ useGridNav(table, {
 
   Keyboard (F15): the WAI-ARIA grid, one tab stop per grid (useGridNav). A day cell's focus is its
   DayMark and a name cell's its name's link, each the cell's one widget (Enter on a name opens the
-  item's page, F9).
+  item's page, F9). The day names are the heading row's widgets (K223): Up from the first row
+  reaches them, and Space or Enter toggles the rest day.
+
+  A rest day (K218, K224): the day's name is a button that marks it and unmarks it. Its name and
+  "rest" take the rest ink, and rest beats met (no pen, no underline). In the Band look its heading
+  cell and every row's cell carry `data-rest`, which main.css paints as the cell's own background,
+  never a pseudo-element, so contrast checks can measure it.
 -->
 <template>
   <table
@@ -114,36 +152,65 @@ useGridNav(table, {
           :key="d.key"
           scope="col"
           role="columnheader"
-          class="px-0 py-2 text-center font-normal screen:flex screen:flex-col screen:justify-end screen:border-b screen:border-ink screen:py-[calc(var(--u)*12)] folded:py-1.5 short:py-1"
+          class="p-0 text-center align-bottom font-normal screen:flex screen:flex-col screen:items-center screen:justify-end screen:border-b screen:border-ink"
           :aria-current="d.isToday ? 'date' : undefined"
           :data-today="d.isToday"
-          :data-met="metDays?.[i] ? 'true' : undefined"
+          :data-met="shownMet(i) ? 'true' : undefined"
           :data-locked="lockedDays?.[i] ? '' : undefined"
+          :data-rest="restDays?.[i] ? '' : undefined"
           data-testid="day-head"
         >
-          <!-- A met day: the name in pen, underlined (K60). A locked day: a lock 4px after it,
-               which an underline doesn't reach (PlannerScreen card, K146). -->
-          <span
-            class="label text-(length:--fs-day) leading-tight whitespace-nowrap"
+          <!-- The day's name alone on screen (the owner's call, K29), a button that marks the day
+               as a rest day (K223). It is two lines tall, so "rest" fits under the name without
+               moving the rows (--grid-head-btn). The date stays for a screen reader, after the
+               name, with ", rest day". -->
+          <button
+            type="button"
+            class="mx-auto my-2 inline-flex min-h-(--grid-head-btn) min-w-14 touch-manipulation flex-col items-center justify-start rounded-md px-2 py-1 select-none [-webkit-touch-callout:none] motion-safe:transition-[background-color] motion-safe:duration-120 screen:my-[calc(var(--u)*12)] folded:my-1.5 folded:w-full folded:min-w-0 folded:px-0 folded:py-0.5 short:my-1"
             :class="
-              metDays?.[i]
-                ? 'text-pen underline decoration-[max(2px,calc(var(--u)*3))] underline-offset-[0.22em]'
-                : 'text-ink'
+              lockedDays?.[i]
+                ? 'cursor-default'
+                : restDays?.[i]
+                  ? 'cursor-pointer hover:bg-(--rest-hover)'
+                  : 'cursor-pointer hover:bg-tile'
             "
-            >{{ d.name
-            }}<Lock
-              v-if="lockedDays?.[i]"
-              :stroke-width="1.5"
+            :aria-pressed="Boolean(restDays?.[i])"
+            :aria-disabled="lockedDays?.[i] ? 'true' : undefined"
+            data-slot="rest-day-button"
+            @click="pressName(i)"
+          >
+            <!-- A rest day: the name in the rest ink, never pen or underlined (K218). A met day: in
+                 pen, underlined (K60). A locked day: a lock 4px after it, which an underline
+                 doesn't reach (PlannerScreen card, K146). -->
+            <span
+              class="label text-(length:--fs-day) leading-tight whitespace-nowrap"
+              :class="
+                restDays?.[i]
+                  ? 'text-rest'
+                  : metDays?.[i]
+                    ? 'text-pen underline decoration-[max(2px,calc(var(--u)*3))] underline-offset-[0.22em]'
+                    : 'text-ink'
+              "
+              data-slot="day-name"
+              >{{ d.name
+              }}<Lock
+                v-if="lockedDays?.[i]"
+                :stroke-width="1.5"
+                aria-hidden="true"
+                data-slot="lock"
+                class="ml-1 inline size-4 align-[-0.125em] text-ink-secondary folded:size-3.5"
+            /></span>
+            <!-- "rest" under the name, in serif italic and the rest ink (K225); the pressed state
+                 says it for a screen reader. -->
+            <span
+              v-if="restDays?.[i]"
               aria-hidden="true"
-              data-slot="lock"
-              class="ml-1 inline size-4 align-[-0.125em] text-ink-secondary folded:size-3.5"
-          /></span>
-          <!-- The day's name alone on screen (the owner's call, K29); the date stays for a screen
-               reader, and the DayMarks' names carry the full date. -->
-          <span class="sr-only">{{ ' ' + d.date }}</span>
-          <span v-if="d.isToday" class="sr-only">, today</span>
-          <span v-if="lockedDays?.[i]" class="sr-only">, locked</span>
-          <span v-if="metDays?.[i]" class="sr-only">, daily goal met</span>
+              class="font-serif text-[18px] leading-[22px] text-rest italic folded:text-[15px] folded:leading-[18px]"
+              data-slot="rest-word"
+              >rest</span
+            >
+            <span class="sr-only">{{ restWords(d, i) }}</span>
+          </button>
         </th>
       </tr>
     </thead>
@@ -165,6 +232,7 @@ useGridNav(table, {
         :animation="animation"
         :locked="lockedDays"
         :paused="pausedFor?.(it) ?? null"
+        :rest="restDays"
         @toggle="(day: number, press: Press) => $emit('toggle', it.id, day, press)"
       />
     </tbody>

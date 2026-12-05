@@ -60,4 +60,29 @@ describe('print', () => {
       ])
     }
   })
+
+  it('prints a rest day’s name and “rest” in the light rest ink, and no band (K224)', () => {
+    const roles = printRoles()
+    for (const colour of ['green', 'blue', 'violet', 'sand']) {
+      const ink = `rest-${colour}`
+      expect([ink, roles.get(ink)]).toEqual([ink, light.get(ink)])
+      const band = `rest-band-${colour}`
+      expect([band, roles.get(band)]).toEqual([band, 'transparent'])
+    }
+    expect(roles.get('rest-band')).toBe('transparent')
+  })
+
+  it('paints the band on screen only: its rules sit in a screen block, never a pseudo-element', () => {
+    const rules = [...css.matchAll(/^\s*([^{}\n]*\[data-rest\][^{}\n]*)\{/gm)]
+    expect(rules.length).toBeGreaterThan(0)
+    for (const rule of rules) {
+      const before = css.slice(0, rule.index)
+      const media = before.slice(before.lastIndexOf('@media'))
+      expect([rule[1]!.trim(), media.split('{')[0]!.trim()]).toEqual([
+        rule[1]!.trim(),
+        '@media screen',
+      ])
+      expect(rule[1]).not.toMatch(/::?(before|after)/)
+    }
+  })
 })

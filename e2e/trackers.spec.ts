@@ -207,6 +207,94 @@ test('a press on an exercise with 2 sets counts one, past the goal too; a long p
   await expect(count).toHaveCount(0)
 })
 
+test('a day’s name marks a rest day by pointer and by keyboard, a hold opens no Edit plan, and a reload keeps it (K218, K223)', async ({
+  page,
+}) => {
+  await openApp(page)
+  const grid = page.getByTestId('exercise-grid')
+  const heads = grid.getByTestId('day-head')
+  // Wednesday is today, and its marks meet the pick: its name is pen, underlined.
+  const wed = grid.getByRole('button', {
+    name: 'Wed 21 October, today, daily goal met, rest day',
+  })
+  await expect(wed).toHaveAttribute('aria-pressed', 'false')
+  await expect(heads.nth(2)).toHaveAttribute('data-met', 'true')
+
+  /** Waits for the rest day PUT for a day of this week, and gives its body. */
+  const restSent = (day: number) =>
+    page
+      .waitForRequest(
+        (r) => r.method() === 'PUT' && r.url().endsWith(`/api/rest/exercise/2026-10-19/${day}`),
+      )
+      .then((r) => r.postDataJSON() as unknown)
+
+  // Pressed: "rest" under the name, rest beats met, and the band down the column.
+  let sent = restSent(2)
+  await wed.click()
+  expect(await sent).toEqual({ rest: true })
+  const rested = grid.getByRole('button', { name: 'Wed 21 October, today, rest day' })
+  await expect(rested).toHaveAttribute('aria-pressed', 'true')
+  await expect(rested.locator('[data-slot="rest-word"]')).toHaveText('rest')
+  await expect(rested.locator('[data-slot="rest-word"]')).toBeVisible()
+  await expect(heads.nth(2)).not.toHaveAttribute('data-met', 'true')
+  const band = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.backgroundColor = 'var(--rest-band)'
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return colour
+  })
+  expect(band).not.toBe('rgba(0, 0, 0, 0)')
+  await expect(heads.nth(2)).toHaveCSS('background-color', band)
+  await expect(heads.nth(1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const cell = grid.locator('tbody tr').first().locator('td').nth(2)
+  await expect(cell).toHaveAttribute('data-rest', '')
+  await expect(cell).toHaveCSS('background-image', /linear-gradient/)
+
+  // Pressed again: cleared.
+  sent = restSent(2)
+  await rested.click()
+  expect(await sent).toEqual({ rest: false })
+  await expect(wed).toHaveAttribute('aria-pressed', 'false')
+  await expect(heads.nth(2)).not.toHaveAttribute('data-rest')
+
+  // By keyboard: from the first item's Monday box, Up reaches Monday's name, Space marks it.
+  const monday = grid.getByRole('button', { name: 'Mon 19 October, rest day' })
+  await grid.getByRole('button', { name: /^Push-ups, Monday 19 October/ }).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(monday).toBeFocused()
+  await expect(grid.locator('[tabindex="0"]')).toHaveCount(1)
+  sent = restSent(0)
+  await page.keyboard.press('Space')
+  expect(await sent).toEqual({ rest: true })
+  await expect(monday).toHaveAttribute('aria-pressed', 'true')
+  // Enter toggles too: off, and on again.
+  await page.keyboard.press('Enter')
+  await expect(monday).toHaveAttribute('aria-pressed', 'false')
+  sent = restSent(0)
+  await page.keyboard.press('Enter')
+  expect(await sent).toEqual({ rest: true })
+  // Down goes back to the box.
+  await page.keyboard.press('ArrowDown')
+  await expect(grid.getByRole('button', { name: /^Push-ups, Monday 19 October/ })).toBeFocused()
+
+  // A hold on a name is the name's own: no Edit plan.
+  const fri = grid.getByRole('button', { name: 'Fri 23 October, rest day' })
+  await fri.hover()
+  await page.mouse.down()
+  await page.waitForTimeout(800)
+  await page.mouse.up()
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(0)
+
+  // Read back from the server after a reload, Monday is still a rest day.
+  await page.reload()
+  await page.waitForSelector('[data-testid="exercise-grid"]')
+  await settle(page)
+  await expect(monday).toHaveAttribute('aria-pressed', 'true')
+  await expect(monday.locator('[data-slot="rest-word"]')).toBeVisible()
+})
+
 test.describe('at phone width', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 

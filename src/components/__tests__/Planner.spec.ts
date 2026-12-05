@@ -121,9 +121,12 @@ describe('the planner grids (W10)', () => {
       mountApp(mondayWith(3))
       const monday = ex().findAll('[data-testid="day-head"]')[0]!
       expect(monday.attributes('data-met')).toBe('true')
-      expect(monday.text()).toContain('daily goal met')
+      // The day's name, the button that marks a rest day, says so (K223).
+      expect(monday.get('[data-slot="rest-day-button"]').text()).toBe(
+        'Mon 19 October, daily goal met, rest day',
+      )
       // The name alone carries it (K60): in pen, underlined, with no check and no column stroke.
-      const name = monday.get('span:not(.sr-only)')
+      const name = monday.get('[data-slot="day-name"]')
       expect(name.text()).toBe('Mon')
       expect(name.classes()).toEqual(expect.arrayContaining(['text-pen', 'underline']))
       expect(monday.find('svg').exists()).toBe(false)
@@ -131,7 +134,7 @@ describe('the planner grids (W10)', () => {
       // The rest of the week, and the Food grid, stay as they are.
       const tuesday = ex().findAll('[data-testid="day-head"]')[1]!
       expect(tuesday.attributes('data-met')).toBeUndefined()
-      expect(tuesday.get('span:not(.sr-only)').classes()).not.toContain('underline')
+      expect(tuesday.get('[data-slot="day-name"]').classes()).not.toContain('underline')
       expect(diet().find('[data-testid="day-head"][data-met]').exists()).toBe(false)
     })
 
@@ -158,9 +161,13 @@ describe('the planner grids (W10)', () => {
       mountApp()
       const heads = ex().findAll('[data-testid="day-head"]')
       expect(heads[4]!.attributes('aria-current')).toBe('date')
-      expect(heads[4]!.text()).toBe('Fri 23, today')
+      // On screen the name alone (K29); its button reads the full date, and today (K223).
+      const name = (i: number) => heads[i]!.get('[data-slot="day-name"]').text()
+      expect(name(4)).toBe('Fri')
+      expect(heads[4]!.text()).toBe('Fri 23 October, today, rest day')
       expect(heads[3]!.attributes('aria-current')).toBeUndefined()
-      expect(heads[0]!.text()).toBe('Mon 19')
+      expect(name(0)).toBe('Mon')
+      expect(heads[0]!.text()).toBe('Mon 19 October, rest day')
       expect(ex().html()).not.toContain('bg-highlight')
     })
 
@@ -198,7 +205,7 @@ describe('the planner grids (W10)', () => {
       expect(wrapper.find('button[aria-label^="Remove"]').exists()).toBe(false)
       expect(wrapper.find('[data-action="remove"]').exists()).toBe(false)
       for (const grid of [ex(), diet()]) {
-        expect(grid.findAll('thead th').at(-1)!.text()).toBe('Sun 25')
+        expect(grid.findAll('thead th').at(-1)!.get('[data-slot="day-name"]').text()).toBe('Sun')
         expect(grid.findAll('col')).toHaveLength(8)
         for (const row of grid.findAll('tbody tr')) {
           expect(row.findAll('td')).toHaveLength(7)
@@ -270,9 +277,11 @@ describe('the planner grids (W10)', () => {
         'Profile',
         'Push-ups, Friday 23 October, today',
         // The PlannerScreen's arrows between the screens (K42); the handle is for a finger only.
-        // Cardio's grid, empty until something is planned (K90), has no stop of its own.
         'Go to Cardio',
         'Back to Strength',
+        // Cardio's grid, empty until something is planned (K90), has its day names: its one stop
+        // is Monday's, where a rest day can still be marked (K223).
+        'Mon 19 October, rest day',
         'Go to Food',
         'Back to Cardio',
         'Vegetables, Friday 23 October, today',
@@ -335,8 +344,10 @@ describe('the planner grids (W10)', () => {
       mountApp(state)
       const skip = wrapper.get('a[data-testid="skip-to-today"]')
       await skip.trigger('click')
-      // A week with no rows has no cell to land on, so focus stays where it was.
-      expect(document.activeElement).toBe(document.body)
+      // A week with no rows has no day to land on: the first grid's one stop is Monday's name,
+      // where a rest day can still be marked (K223).
+      expect(name(focused())).toBe('Mon 19 October, rest day')
+      expect(ex().element.contains(focused())).toBe(true)
       await wrapper.get('button[aria-label="Previous week"]').trigger('click')
       await flushPromises()
       await skip.trigger('click')

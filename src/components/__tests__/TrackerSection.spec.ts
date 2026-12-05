@@ -672,3 +672,60 @@ describe('Add tracker and the new tracker page (K124)', () => {
     page.unmount()
   })
 })
+
+describe('a rest day, from the day’s name (K218, K223)', () => {
+  const names = (id: string) => grid(id).findAll('[data-slot="rest-day-button"]')
+  const heads = (id: string) => grid(id).findAll('[data-testid="day-head"]')
+
+  it('pressing “Wed” marks the column with the band and “rest”, and pressing again clears it', async () => {
+    mountApp()
+    await flushPromises()
+    const wed = () => names('exercise')[2]!
+    expect(wed().get('[data-slot="day-name"]').text()).toBe('Wed')
+    expect(wed().text()).toBe('Wed 21 October, rest day')
+    expect(wed().attributes('aria-pressed')).toBe('false')
+
+    await wed().trigger('click')
+    await flushPromises()
+    expect(wed().attributes('aria-pressed')).toBe('true')
+    expect(wed().get('[data-slot="rest-word"]').text()).toBe('rest')
+    expect(heads('exercise')[2]!.attributes('data-rest')).toBe('')
+    const column = grid('exercise')
+      .findAll('tbody tr')
+      .map((r) => r.findAll('td')[2]!.attributes('data-rest'))
+    expect(column.length).toBeGreaterThan(0)
+    expect(column.every((r) => r === '')).toBe(true)
+    expect(useTrackersStore().restDays('exercise')).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ])
+    // A rest day is the tracker's own: the Food week stays as it was.
+    expect(names('diet')[2]!.attributes('aria-pressed')).toBe('false')
+    expect(api.paths('PUT /rest')).toEqual(['PUT /rest/exercise/2026-10-19/2'])
+    expect(api.calls.at(-1)!.body).toEqual({ rest: true })
+
+    await wed().trigger('click')
+    await flushPromises()
+    expect(wed().attributes('aria-pressed')).toBe('false')
+    expect(wed().find('[data-slot="rest-word"]').exists()).toBe(false)
+    expect(heads('exercise')[2]!.attributes('data-rest')).toBeUndefined()
+    expect(useTrackersStore().restDays('exercise')[2]).toBe(false)
+    expect(api.calls.filter((c) => c.path.startsWith('/rest')).at(-1)!.body).toEqual({
+      rest: false,
+    })
+  })
+
+  it('leaves the marks of a rest day pressable, and counted', async () => {
+    mountApp()
+    await names('exercise')[0]!.trigger('click')
+    const box = grid('exercise').findAll('[data-slot="day-mark-button"]')[0]!
+    await box.trigger('click')
+    expect(box.attributes('aria-pressed')).toBe('true')
+    expect(names('exercise')[0]!.attributes('aria-pressed')).toBe('true')
+  })
+})

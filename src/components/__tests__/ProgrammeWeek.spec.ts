@@ -195,6 +195,26 @@ describe('locked days (spec §8)', () => {
     expect(useTrackersStore().countOf('t1', 'squat', 2)).toBe(1)
   })
 
+  it('leaves a locked day’s name as it is: a press marks no rest day (K220, K223)', async () => {
+    await mountWeek()
+    const names = () => screen('t1').findAll('[data-slot="rest-day-button"]')
+    const monday = names()[0]!
+    expect(monday.attributes('aria-disabled')).toBe('true')
+    expect(monday.text()).toBe('Mon 9 November, locked, rest day')
+    await monday.trigger('click')
+    await settle()
+    expect(useTrackersStore().restDays('t1')[0]).toBe(false)
+    expect(names()[0]!.attributes('aria-pressed')).toBe('false')
+    expect(api.paths().some((p) => p.startsWith('PUT /rest/t1'))).toBe(false)
+    // Yesterday stays open, and so does a day still to come (a rest day planned ahead).
+    for (const day of [2, 6]) {
+      await names()[day]!.trigger('click')
+      await settle()
+      expect(names()[day]!.attributes('aria-pressed')).toBe('true')
+    }
+    expect(api.paths('PUT /rest/t1')).toEqual([`PUT /rest/t1/${WEEK}/2`, `PUT /rest/t1/${WEEK}/6`])
+  })
+
   it('follows the server’s today, not the device’s clock', async () => {
     await mountWeek(RUN, '2026-11-13')
     const locked = heads('t1').map((h) => h.attributes('data-locked') !== undefined)
@@ -220,6 +240,23 @@ describe('a paused activity (spec §9.5)', () => {
         .findAll('[data-testid="item-name"]')
         .map((n) => n.text()),
     ).toContain('Deadlift')
+  })
+
+  it('carries a rest day’s band across a paused row, so the column never breaks (K224)', async () => {
+    await mountWeek()
+    usePlannerStore().nextWeek()
+    await settle()
+    // Next week is still to come: a rest day can be planned on it.
+    await screen('t1').findAll('[data-slot="rest-day-button"]')[3]!.trigger('click')
+    await settle()
+    const row = screen('t1').get('[data-testid="paused-row"]')
+    expect(row.attributes('data-rest')).toBe('')
+    expect((row.element as HTMLElement).style.getPropertyValue('--rest-stops')).toContain(
+      'calc(42.8571% + var(--rest-inset))',
+    )
+    // Back squat's boxes carry it in their own cells.
+    const squat = row.element.closest('tbody')!.querySelectorAll('tr')[0]!
+    expect(squat.querySelectorAll('td')[3]!.hasAttribute('data-rest')).toBe(true)
   })
 
   it('says only why when the pause has no end', async () => {

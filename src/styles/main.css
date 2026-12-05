@@ -83,9 +83,18 @@
   --grid-name-w: calc(var(--u) * 320);
   --grid-row-min: 76px;
   --grid-row-max: 76px;
-  /* The WeekGrid's header row on screen: its 12u padding above and below, the day's name at
-     leading-tight, and the ink rule. TrackerGrid's max-height adds it to the rows' (K110). */
-  --grid-head-h: calc(var(--u) * 24 + var(--fs-day) * 1.25 + 1px);
+  /* A day's name in the WeekGrid's header, the button that marks a rest day (K223): two lines
+     tall, the name at leading-tight and "rest" at 22px under it, with 4px above and below, and at
+     least a 44px target, so "rest" never moves the rows (WeekGrid card, F11). */
+  --grid-head-btn: max(44px, calc(var(--fs-day) * 1.25 + 30px));
+  /* The WeekGrid's header row on screen: 12u above and below the day's name, the name's button,
+     and the ink rule. TrackerGrid's max-height adds it to the rows' (K110). */
+  --grid-head-h: calc(var(--u) * 24 + var(--grid-head-btn) + 1px);
+  /* A rest day's band (K224): how far in from the column's edges it sits, the radius of its foot,
+     and the space under the foot, above the last row's rule. */
+  --rest-inset: 6px;
+  --rest-foot-r: 12px;
+  --rest-foot-gap: 4px;
   /* Edit plan's frame round the window (K112): 8px, and 4px on a phone below (K117). */
   --edit-frame: 8px;
   /* The frame's sides and foot: the whole frame on a desktop, none on a phone (K162). */
@@ -220,8 +229,9 @@
 @media screen and (orientation: landscape) and (height <= 540px) {
   :root.planner-screens {
     --grid-row-min: 52px;
-    /* The header's padding is 4px here (TrackerGrid's short:py-1). */
-    --grid-head-h: calc(8px + var(--fs-day) * 1.25 + 1px);
+    /* The name's button sits 4px from the header's top and its rule here (TrackerGrid's
+       short:my-1). */
+    --grid-head-h: calc(8px + var(--grid-head-btn) + 1px);
     --week-band: 0px;
   }
 }
@@ -265,6 +275,11 @@
     --set-mark: calc(var(--n) * 44);
     --set-gap: 20px;
     --set-sec-y: 24px;
+    /* Folded, "rest" is 18px tall under the name, with 2px above and below (WeekGrid card). */
+    --grid-head-btn: max(44px, calc(var(--fs-day) * 1.25 + 22px));
+    --rest-inset: 2px;
+    --rest-foot-r: 8px;
+    --rest-foot-gap: 2px;
   }
 }
 
@@ -299,6 +314,61 @@
 [data-rest-colour='sand'] {
   --rest: var(--rest-sand);
   --rest-band: var(--rest-band-sand);
+}
+
+/*
+ * A rest day's look (K218, K224). App sets `data-rest-look` on <html> from the account's Rest days.
+ * Band paints the chosen band down the rest day's column (`--rest-paint`, below) and its name's
+ * button takes the rest ink at 12% over the band under the pointer; Name only paints nothing and
+ * the button takes `tile`, as any day's. Both read the colour where the look is set, so an example
+ * that sets its own look sets its colour beside it (the style guide's WeekGrid).
+ */
+:root,
+[data-rest-look='band'] {
+  --rest-paint: var(--rest-band);
+  --rest-hover: color-mix(in srgb, var(--rest) 12%, var(--rest-band));
+}
+[data-rest-look='name'] {
+  --rest-paint: transparent;
+  --rest-hover: var(--tile);
+}
+
+/*
+ * The band itself (WeekGrid card, K224), on screen only: paper prints the name and "rest" in the
+ * light rest ink and no band. It is each cell's own background, never a pseudo-element, so axe
+ * measures the name over it. The heading cell takes it as its background colour, `--rest-inset`
+ * in from each side, rounded at the top. A day cell paints it as a gradient of the one colour, the
+ * same width, so the cell's DayMark keeps the size of any day's (its cell is its size container);
+ * the last row's cell rounds its foot. A paused row's single cell carries it in its rest days'
+ * columns only, from TrackerRow's `--rest-stops`.
+ */
+@media screen {
+  [role='grid'] th[data-rest] {
+    background-color: var(--rest-paint);
+    background-clip: content-box;
+    padding-inline: var(--rest-inset);
+    border-radius: 14px 18px 0 0 / 12px 14px 0 0;
+  }
+  [role='grid'] td[data-rest] {
+    background: linear-gradient(var(--rest-paint), var(--rest-paint)) center top /
+      calc(100% - 2 * var(--rest-inset)) 100% no-repeat;
+  }
+  [role='grid'] tr:last-child > td[data-rest]:not([colspan]) {
+    --r: var(--rest-foot-r);
+    --b: var(--rest-paint);
+    background:
+      radial-gradient(circle at 100% 0, var(--b) calc(var(--r) - 0.5px), transparent var(--r)) left
+        var(--rest-inset) bottom var(--rest-foot-gap) / var(--r) var(--r) no-repeat,
+      radial-gradient(circle at 0 0, var(--b) calc(var(--r) - 0.5px), transparent var(--r)) right
+        var(--rest-inset) bottom var(--rest-foot-gap) / var(--r) var(--r) no-repeat,
+      linear-gradient(var(--b), var(--b)) center bottom var(--rest-foot-gap) /
+        calc(100% - 2 * var(--rest-inset) - 2 * var(--r)) var(--r) no-repeat,
+      linear-gradient(var(--b), var(--b)) center top / calc(100% - 2 * var(--rest-inset))
+        calc(100% - var(--r) - var(--rest-foot-gap)) no-repeat;
+  }
+  [role='grid'] td[data-rest][colspan] {
+    background: linear-gradient(to right, var(--rest-stops)) no-repeat;
+  }
 }
 
 /*

@@ -4,19 +4,24 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
  * Keyboard navigation for a WeekGrid table: the WAI-ARIA grid pattern with a roving tabindex
  * (brand/design-system/project/components/WeekGrid, Accessibility).
  *
- * - **Cells.** The grid's rows are its body and footer rows; the column headers aren't stops (a
- *   screen reader reads them with each cell). Every cell joins in except an `aria-hidden` one (the
- *   empty cell under "Week" in the Picked row). A cell's focus target is its one widget (the
- *   `widget` selector: the DayMark button) when it has one, else the cell itself.
+ * - **Cells.** The grid's rows are its heading, body and footer rows. In the heading only a cell
+ *   holding a widget joins in (a day's name, the button that marks a rest day, K223): the empty
+ *   corner and any plain header aren't stops (a screen reader reads them with each cell). In the
+ *   other rows every cell joins in except an `aria-hidden` one (the empty cell under "Week" in the
+ *   Picked row). A cell's focus target is its one widget (the `widget` selector: the DayMark
+ *   button, a day's name) when it has one, else the cell itself.
  * - **One tab stop.** Exactly one target has `tabindex="0"`; every other has -1. It starts on the
- *   first target matching `start` (today's DayMark in the first row), else the first widget (the
- *   first day of a week that isn't this one), else the first cell; once a cell has been focused it
- *   is the last cell focused. Rows coming and going (adding, removing, another week) are picked up
- *   by a MutationObserver; a tab stop whose row has gone falls back to the start.
- * - **Keys.** Arrows move cell by cell and never wrap; Home and End go to the first and last cell
- *   in the row, Ctrl+Home and Ctrl+End to the first and last cell of the grid. Space and Enter are
- *   the widget's own (a DayMark toggles; Enter on a name's link opens the item's page in one
- *   press, F9, and Space on it does nothing); on a cell without one they do nothing.
+ *   first target matching `start` (today's DayMark in the first row), else the first widget in the
+ *   body (the first day of a week that isn't this one), else the first cell, else a day's name
+ *   (a grid with no rows); once a cell has been focused it is the last cell focused. Rows coming
+ *   and going (adding, removing, another week) are picked up by a MutationObserver; a tab stop
+ *   whose row has gone falls back to the start.
+ * - **Keys.** Arrows move cell by cell and never wrap; Up from the first row reaches the day names,
+ *   and Up from a row name lands on Monday's (the corner is skipped). Home and End go to the first
+ *   and last cell in the row, Ctrl+Home and Ctrl+End to the first and last cell of the grid
+ *   (Monday's name first). Space and Enter are the widget's own (a DayMark toggles; a day's name
+ *   toggles its rest day; Enter on a name's link opens the item's page in one press, F9, and Space
+ *   on it does nothing); on a cell without one they do nothing.
  * - **Controls inside a cell.** Anything else focusable in a cell (a note's button beside the
  *   name's link) is parked at `tabindex="-1"`, so Tab doesn't stop on every row's controls. F2 on
  *   the cell lets them back into the Tab order and focuses the first; Tab and Shift+Tab move among
@@ -49,10 +54,13 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
   /** The cell whose controls are in the Tab order, if any. */
   let entered: HTMLTableCellElement | null = null
 
-  const rows = (): HTMLTableRowElement[] =>
-    [...table.tBodies, ...(table.tFoot ? [table.tFoot] : [])].flatMap((s) => [...s.rows])
+  /** The heading's rows, then the body's, then the footer's (as `table.rows` lists them). */
+  const rows = (): HTMLTableRowElement[] => [...table.rows]
+  const inHead = (cell: Element): boolean => cell.parentElement!.parentElement === table.tHead
+  /** A cell that joins in: in the heading, only one holding a widget (a day's name, K223). */
   const navigable = (cell: Element): cell is HTMLTableCellElement =>
-    cell.getAttribute('aria-hidden') !== 'true'
+    cell.getAttribute('aria-hidden') !== 'true' &&
+    (!inHead(cell) || cell.querySelector(options.widget) !== null)
   const cellsOf = (row: HTMLTableRowElement): HTMLTableCellElement[] =>
     [...row.cells].filter(navigable)
   const targetOf = (cell: HTMLTableCellElement): HTMLElement =>
@@ -65,7 +73,9 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
   /** The cell holding an event's target, if it's in this grid's rows. */
   function cellOf(node: EventTarget | null): HTMLTableCellElement | null {
     const cell = (node as Element).closest<HTMLTableCellElement>('td, th')
-    return cell && rows().includes(cell.parentElement as HTMLTableRowElement) ? cell : null
+    return cell && navigable(cell) && rows().includes(cell.parentElement as HTMLTableRowElement)
+      ? cell
+      : null
   }
 
   function park(cell: HTMLTableCellElement): void {
@@ -107,12 +117,15 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
     const cells = rows().flatMap(cellsOf)
     for (const cell of cells) if (cell !== entered) park(cell)
     const targets = cells.map(targetOf)
-    // The start can move (rows arriving in an empty grid); a cell someone focused stays put.
+    // The start can move (rows arriving in an empty grid); a cell someone focused stays put. It is
+    // in the rows, and on a day's name only when the grid has no rows.
     if (!chosen || !targets.includes(stop!)) {
       chosen = false
+      const body = cells.filter((c) => !inHead(c)).map(targetOf)
       stop =
-        targets.find((t) => t.matches(options.start)) ??
-        targets.find((t) => t.matches(options.widget)) ??
+        body.find((t) => t.matches(options.start)) ??
+        body.find((t) => t.matches(options.widget)) ??
+        body[0] ??
         targets[0] ??
         null
     }
@@ -130,8 +143,12 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
       return (step > 0 ? cells[0] : cells.at(-1)) ?? null
     }
     const down = (step: number) => {
-      const next = all[r + step]?.cells[c]
-      return next && navigable(next) ? next : null
+      const to = all[r + step]
+      const next = to?.cells[c]
+      if (next && navigable(next)) return next
+      // The heading's corner isn't a stop: Up from a row name lands on Monday's name.
+      if (to && next && c === 0 && inHead(next)) return cellsOf(to)[0] ?? null
+      return null
     }
     switch (ev.key) {
       case 'ArrowRight':
@@ -143,9 +160,9 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
       case 'ArrowUp':
         return down(-1)
       case 'Home':
-        return cellsOf(ev.ctrlKey ? all[0]! : row)[0]!
+        return ev.ctrlKey ? all.flatMap(cellsOf)[0]! : cellsOf(row)[0]!
       case 'End':
-        return cellsOf(ev.ctrlKey ? all.at(-1)! : row).at(-1)!
+        return ev.ctrlKey ? all.flatMap(cellsOf).at(-1)! : cellsOf(row).at(-1)!
     }
     return undefined
   }

@@ -63,6 +63,45 @@ test.describe('the style guide passes axe', () => {
 })
 
 test.describe('the app passes axe', () => {
+  // A rest day in each theme and Rest day colour (K218, K225): the name and "rest" in the rest
+  // ink, measured on the band, which is the heading cell's own background (K224). The colour is
+  // set on the root, as App sets it from Settings; the test checks it took.
+  for (const theme of THEMES) {
+    for (const colour of ['green', 'blue', 'violet', 'sand']) {
+      test(`week view with a rest day, Band in ${colour}, desktop, ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        await openApp(page, { theme })
+        const grid = page.getByTestId('exercise-grid')
+        // Today, Wednesday, rests with its marks meeting the pick, and Saturday is planned.
+        for (const name of [/^Wed 21 October, today, /, /^Sat 24 October, /]) {
+          const day = grid.getByRole('button', { name })
+          await day.click()
+          await expect(day).toHaveAttribute('aria-pressed', 'true')
+        }
+        // The pointer leaves the last name pressed: this measures the names at rest. (Under the
+        // pointer, Green's "rest" on its hover fill is 4.39:1 in light, which the run reports.)
+        await page.mouse.move(4, 450)
+        await page.evaluate(
+          (c) => document.documentElement.setAttribute('data-rest-colour', c),
+          colour,
+        )
+        await settle(page)
+        const [rest, token] = await page.evaluate((c) => {
+          const root = getComputedStyle(document.documentElement)
+          const value = (name: string) => root.getPropertyValue(name).trim()
+          return [value('--rest'), value(`--rest-${c}`)]
+        }, colour)
+        expect(rest).not.toBe('')
+        expect(rest).toBe(token)
+        await expect(grid.getByTestId('day-head').nth(2)).not.toHaveCSS(
+          'background-color',
+          'rgba(0, 0, 0, 0)',
+        )
+        await expectNoAxeViolations(page)
+      })
+    }
+  }
+
   for (const theme of THEMES) {
     test(`week view, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
