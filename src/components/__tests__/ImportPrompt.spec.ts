@@ -7,7 +7,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { DATA_KEY, DIET_KEY, SETTINGS_KEY } from '@/lib/storage'
 import { IMPORT_MARKER_PREFIX } from '@/lib/legacy'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
-import { USER, signedIn } from '@/lib/__tests__/signedIn'
+import { USER, signedIn, signedInGuest } from '@/lib/__tests__/signedIn'
 
 const NOW = new Date(2026, 9, 23, 18, 0)
 const WEEK = '2026-10-19'
@@ -188,6 +188,15 @@ describe('the first-login import prompt', () => {
     await mountApp()
     expect(prompt().exists()).toBe(false)
     expect(marker()).toBe('"imported"')
+  })
+
+  it('never asks a guest, who can’t import (visitor demo)', async () => {
+    recordBeforeAccounts()
+    const { guest } = signedInGuest()
+    await mountApp()
+    expect(prompt().exists()).toBe(false)
+    // Not answered either: the browser's log is still offered to whoever signs in next.
+    expect(marker(guest)).toBeNull()
   })
 
   it('does not ask a browser that never used the app before accounts', async () => {

@@ -13,6 +13,7 @@ import {
   OUTBOX_PREFIX,
   QUOTA_NOTICE,
   REFUSED_NOTICE,
+  RUNS_PREFIX,
   TRACKER_CONFLICT_NOTICE,
   TRACKER_FULL_NOTICE,
   diff,
@@ -955,6 +956,31 @@ describe('sync', () => {
     expect(localStorage.getItem(OUTBOX_PREFIX + USER)).toBeNull()
     expect(localStorage.getItem(V1_CACHE + USER)).toBeNull()
     expect(localStorage.getItem(V1_OUTBOX + USER)).toBeNull()
+  })
+
+  it('renames a user’s cache, outbox and runs, for a demo kept under an email (F4)', () => {
+    const sync = useSyncStore()
+    const guest = 'guest-abc'
+    const email = 'sam@example.com'
+    localStorage.setItem(CACHE_PREFIX + guest, '{"cache":1}')
+    localStorage.setItem(OUTBOX_PREFIX + guest, '[{"kind":"settings"}]')
+    localStorage.setItem(RUNS_PREFIX + guest, '{"today":"2026-10-23","runs":{}}')
+    // An older device's keys under the new name belong to no live account: they give way.
+    localStorage.setItem(CACHE_PREFIX + email, '{"stale":true}')
+    localStorage.setItem(RUNS_PREFIX + email, '{"stale":true}')
+    localStorage.setItem(CACHE_PREFIX + USER, '{"alice":1}')
+    sync.rename(guest, email)
+    expect(localStorage.getItem(CACHE_PREFIX + email)).toBe('{"cache":1}')
+    expect(localStorage.getItem(OUTBOX_PREFIX + email)).toBe('[{"kind":"settings"}]')
+    expect(localStorage.getItem(RUNS_PREFIX + email)).toBe('{"today":"2026-10-23","runs":{}}')
+    for (const prefix of [CACHE_PREFIX, OUTBOX_PREFIX, RUNS_PREFIX]) {
+      expect(localStorage.getItem(prefix + guest)).toBeNull()
+    }
+    expect(localStorage.getItem(CACHE_PREFIX + USER)).toBe('{"alice":1}')
+    // Nothing under the old name: nothing stays under the new one either.
+    localStorage.setItem(CACHE_PREFIX + 'x', '{"x":1}')
+    sync.rename('nobody', 'x')
+    expect(localStorage.getItem(CACHE_PREFIX + 'x')).toBeNull()
   })
 
   it('never writes the keys from before accounts', async () => {

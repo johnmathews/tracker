@@ -24,6 +24,7 @@ import {
   PROGRAMMES_HREF,
   SETTINGS_TABS,
   settingsHref,
+  settingsTabsFor,
   webHost,
 } from '@/lib/routes'
 
@@ -133,6 +134,11 @@ describe('the Settings tabs’ addresses (#/settings/<tab>, K119)', () => {
     expect(settingsHref()).toBe('#/settings')
     expect(settingsHref('connections')).toBe('#/settings/connections')
     for (const tab of SETTINGS_TABS) expect(parseSettingsHash(settingsHref(tab))).toBe(tab)
+  })
+
+  it('leaves Connections out for a guest, who gets no tokens (visitor demo)', () => {
+    expect(settingsTabsFor(false)).toEqual(SETTINGS_TABS)
+    expect(settingsTabsFor(true)).toEqual(['appearance', 'daily-goal', 'data'])
   })
 
   it('opens the first tab at the page’s own address', () => {

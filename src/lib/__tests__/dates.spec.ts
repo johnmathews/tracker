@@ -5,6 +5,7 @@ import {
   fullDate,
   isoWeek,
   mondayOf,
+  untilText,
   weekDates,
   weekNumber,
   weekRange,
@@ -123,5 +124,30 @@ describe('weekNumber', () => {
 
   it('leaves the year out when asked, as the bar does', () => {
     expect(weekNumber(new Date(2027, 0, 4), now, false)).toBe('Week 1')
+  })
+})
+
+describe('untilText', () => {
+  const now = new Date(2026, 11, 5, 21, 40)
+  const at = (d: Date) => Math.floor(d.getTime() / 1000)
+
+  it('says tomorrow and the clock time for a demo made now (DemoNotice card)', () => {
+    expect(untilText(at(new Date(2026, 11, 6, 21, 40)), now)).toBe('tomorrow at 21:40')
+  })
+
+  it('says today, with a leading zero, on the demo’s last day', () => {
+    expect(untilText(at(new Date(2026, 11, 5, 9, 15)), new Date(2026, 11, 5, 8, 0))).toBe(
+      'today at 09:15',
+    )
+  })
+
+  it('counts days by the calendar, not by 24 hours, across a month’s end', () => {
+    expect(untilText(at(new Date(2026, 11, 1, 0, 5)), new Date(2026, 10, 30, 23, 59))).toBe(
+      'tomorrow at 00:05',
+    )
+  })
+
+  it('names the date when it is further off', () => {
+    expect(untilText(at(new Date(2026, 11, 8, 7, 0)), now)).toBe('on 8 December at 07:00')
   })
 })

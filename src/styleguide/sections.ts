@@ -21,6 +21,7 @@ import ConfirmDialogSection from './sections/ConfirmDialogSection.vue'
 import ChangeSheetSection from './sections/ChangeSheetSection.vue'
 import InlineMessageSection from './sections/InlineMessageSection.vue'
 import BannerSection from './sections/BannerSection.vue'
+import DemoNoticeSection from './sections/DemoNoticeSection.vue'
 import DayMarkSection from './sections/DayMarkSection.vue'
 import ChipSection from './sections/ChipSection.vue'
 import SectionHeaderSection from './sections/SectionHeaderSection.vue'
@@ -216,6 +217,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'A full-width bar above the week that says how the data stands with the server, in words, with the one action that helps.',
     component: BannerSection,
+  },
+  {
+    id: 'sg-demo-notice',
+    title: 'DemoNotice',
+    summary:
+      'One quiet line under the header that says this is a visitor demo, when it is deleted, and how to keep it.',
+    component: DemoNoticeSection,
   },
   {
     id: 'sg-day-mark',

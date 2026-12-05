@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  watch,
+  watchEffect,
+} from 'vue'
 import { usePlannerStore } from '@/stores/planner'
 import AppNavbar from '@/components/AppNavbar.vue'
 import WeekHeader from '@/components/WeekHeader.vue'
@@ -18,10 +27,13 @@ import ForgotForm from '@/components/ForgotForm.vue'
 import ConfirmEmail from '@/components/ConfirmEmail.vue'
 import ConnectPage from '@/components/ConnectPage.vue'
 import EmailStatus from '@/components/EmailStatus.vue'
+import DemoStatus from '@/components/DemoStatus.vue'
+import KeepAccountDialog from '@/components/KeepAccountDialog.vue'
 import SyncStatus from '@/components/SyncStatus.vue'
 import ImportPrompt from '@/components/ImportPrompt.vue'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { dismissConfirm } from '@/composables/useConfirm'
+import { OPEN_KEEP_ACCOUNT } from '@/composables/keepAccount'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import {
   focusOnScreen,
@@ -59,6 +71,9 @@ const store = usePlannerStore()
 const trackers = useTrackersStore()
 const session = useSessionStore()
 const sync = useSyncStore()
+// The keep dialog, opened from the demo notice on any page (DemoStatus) and mounted once, below.
+const keeping = ref(false)
+provide(OPEN_KEEP_ACCOUNT, () => (keeping.value = true))
 // Made here, not on the Ask page, so it forgets its conversation on any sign-out or user change.
 useAskStore()
 // Started before the first render: a remembered user is signed in synchronously, so the app
@@ -508,41 +523,49 @@ onBeforeUnmount(() => {
     >
       <AskPage v-if="shown === 'ask'" />
       <template v-else-if="shown === 'settings'">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <SettingsPage v-model:tab="settingsTab" />
       </template>
       <template v-else-if="shown === 'new-tracker' && sync.loaded">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <NewTrackerPage @added="onTrackerAdded" />
       </template>
       <template v-else-if="shown === 'new' && sync.loaded">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <NewItemPage :key="newSection!" :section="newSection!" />
       </template>
       <template v-else-if="shown === 'programmes'">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <ProgrammesPage />
       </template>
       <template v-else-if="shown === 'programme'">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <ProgrammeOverview :key="programmeTracker!" :tracker="programmeTracker!" />
       </template>
       <template v-else-if="shown === 'builder'">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <ProgrammeBuilder :key="builderProgramme ?? 'new'" :programme-id="builderProgramme" />
       </template>
       <template v-else-if="shown === 'profile'">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <ProfilePage />
       </template>
       <template v-else-if="shown === 'item' && sync.loaded">
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
         <ItemPage
@@ -566,24 +589,42 @@ onBeforeUnmount(() => {
           :next="trackers.shown[i + 1] ?? null"
         >
           <template v-if="i === 0">
+            <DemoStatus />
             <SyncStatus />
             <EmailStatus />
-            <ImportPrompt v-if="session.user" :key="session.user" :user="session.user" />
+            <ImportPrompt
+              v-if="session.user && !session.isGuest"
+              :key="session.user"
+              :user="session.user"
+            />
           </template>
         </TrackerSection>
         <!-- A week with no tracker shows the messages alone. -->
         <template v-if="trackers.shown.length === 0">
+          <DemoStatus />
           <SyncStatus />
           <EmailStatus />
-          <ImportPrompt v-if="session.user" :key="session.user" :user="session.user" />
+          <ImportPrompt
+            v-if="session.user && !session.isGuest"
+            :key="session.user"
+            :user="session.user"
+          />
         </template>
       </template>
       <template v-else>
+        <DemoStatus />
         <SyncStatus />
         <EmailStatus />
-        <ImportPrompt v-if="session.user" :key="session.user" :user="session.user" />
+        <ImportPrompt
+          v-if="session.user && !session.isGuest"
+          :key="session.user"
+          :user="session.user"
+        />
       </template>
     </main>
+    <!-- Outside the pages: keeping stops sync for its request, and the page shows "Loading"
+         meanwhile, so a dialog inside it would go with it. -->
+    <KeepAccountDialog v-model:open="keeping" />
   </template>
   <SignupForm v-else-if="session.status === 'signed-out' && signup" @leave="closeSignup" />
   <ForgotForm v-else-if="session.status === 'signed-out' && forgot" @leave="closeForgot" />

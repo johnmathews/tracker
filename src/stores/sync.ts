@@ -717,6 +717,8 @@ export const useSyncStore = defineStore('sync', () => {
   let readPending = false
   /** Bumped on every start and stop, so replies to an older session are ignored. */
   let generation = 0
+  /** On hold (`hold`): nothing is sent or read, and the stores keep showing what they have. */
+  let onHold = false
   /** The marks refused as too late in this flush, for one notice that names them. */
   let late: { name: string; day: string }[] = []
   /**
@@ -1357,6 +1359,7 @@ export const useSyncStore = defineStore('sync', () => {
    * and every write on its tracker's create).
    */
   function flush(now = false): Promise<void> {
+    if (onHold) return Promise.resolve()
     if (flushing) return flushing
     const gen = generation
     flushing = (async () => {
@@ -1388,6 +1391,7 @@ export const useSyncStore = defineStore('sync', () => {
 
   /** Send what is queued, then take the server's state if nothing local is still waiting. */
   function refresh(): Promise<void> {
+    if (onHold) return Promise.resolve()
     if (refreshing) return refreshing
     const gen = generation
     refreshing = (async () => {
@@ -1666,9 +1670,30 @@ export const useSyncStore = defineStore('sync', () => {
     void refresh()
   }
 
+  /**
+   * Send and read nothing until `start` or `stop`, ignoring replies already on their way, while
+   * the stores keep showing what they have: keeping a demo renames the account under the session,
+   * so a read under the old name would come back 401 (F4), and `stop` would blank the week.
+   */
+  function hold(): void {
+    generation++
+    onHold = true
+    flushing = null
+    refreshing = null
+    clearTimeout(retryTimer)
+  }
+
+  /** Back from `hold` for the same user: send what waits and read the server again. */
+  function release(): void {
+    if (!onHold) return
+    onHold = false
+    void refresh()
+  }
+
   /** Stop syncing; the cache and outbox stay, so signing in again carries on. */
   function stop(): void {
     generation++
+    onHold = false
     // Replies to the old session are ignored; don't let its pending promises block the next one.
     flushing = null
     refreshing = null
@@ -1706,6 +1731,20 @@ export const useSyncStore = defineStore('sync', () => {
       ...OLD_OUTBOX_PREFIXES,
     ]) {
       removeKey(prefix + name)
+    }
+  }
+
+  /**
+   * Move a user's cache, outbox and runs to a new name: a kept demo takes its email as its name
+   * (F4). What was under the new name goes, since that name had no account until now. Call it
+   * with sync stopped, so nothing writes under the old name meanwhile.
+   */
+  function rename(from: string, to: string): void {
+    for (const prefix of [CACHE_PREFIX, OUTBOX_PREFIX, RUNS_PREFIX]) {
+      const raw = readKey(prefix + from)
+      if (raw === null) removeKey(prefix + to)
+      else writeKey(prefix + to, parseJson(raw))
+      removeKey(prefix + from)
     }
   }
 
@@ -1764,7 +1803,10 @@ export const useSyncStore = defineStore('sync', () => {
     locked,
     start,
     stop,
+    hold,
+    release,
     forget,
+    rename,
     flush,
     refresh,
     importFile,

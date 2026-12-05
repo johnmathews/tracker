@@ -9,14 +9,15 @@ A small modal question before something that can't be undone: what will happen, 
 - **No red button.** A destructive action still uses the `ink` primary (K8); the verb does the work. `error-ink` is only for errors.
 - Ask only when something is lost. Importing a file only adds plans and marks ("Existing plans and marks stay as they are"), so it confirms inline in Settings, not here.
 
-The app's two cases, rewritten in voice:
+The app's cases, rewritten in voice:
 
 | Where | Today (`window.confirm`) | ConfirmDialog |
 | --- | --- | --- |
 | `ItemPage.vue`, Remove from this week on (K120, K127) | "Remove Push-ups?" | **Remove Push-ups?** It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes. · Cancel · Remove |
 | `ProfilePage.vue` and the profile Menu, Sign out | "2 changes haven't synced yet. Sign out anyway?" | **Sign out now?** Two changes on this device haven't reached the server yet. Signing out now loses them. · Cancel · Sign out |
+| `ProfilePage.vue` and the profile Menu, Sign out of a visitor demo (5A, `mockups/261205-visitor-demo`) | (new with the visitor demo) | **End the demo?** This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead. · Cancel · End demo |
 
-Removing a food uses the first pattern ("Remove Fish?"). The removal touches only this week's plan and the weeks that follow it without a plan of their own; it never deletes the log.
+A demo always asks before signing out, changes waiting or not, because signing out deletes it; a member is asked only when changes haven't reached the server. Removing a food uses the first pattern ("Remove Fish?"). The removal touches only this week's plan and the weeks that follow it without a plan of their own; it never deletes the log.
 
 ## States
 

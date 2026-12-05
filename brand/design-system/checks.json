@@ -39,6 +39,7 @@
     "SearchResult",
     "InlineMessage",
     "Banner",
+    "DemoNotice",
     "EmailLayout",
     "Transcript",
     "AnswerProgress",

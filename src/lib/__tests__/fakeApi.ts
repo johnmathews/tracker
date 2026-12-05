@@ -290,6 +290,10 @@ export class FakeApi {
   confirmed = new Set<string>()
   /** Accounts with the admin flag (shared library spec §3): `admin: true`, else no field. */
   admins = new Set<string>()
+  /** Guest accounts (the visitor demo): name → when it ends, in epoch seconds. */
+  guests = new Map<string, number>()
+  /** Whether the API makes guest accounts (`demo` in `/auth/options`; off at `MAX_GUESTS` 0). */
+  demo = true
   /** Live confirmation links: token → username. */
   confirmLinks = new Map<string, string>()
   /** Every address a reset link was asked for, sent or not. */
@@ -550,10 +554,20 @@ export class FakeApi {
   }
 
   /** What the API says about a signed-in account: the name, and each flag when it applies. */
-  private account(name: string): Response {
+  private account(name: string, status = 200): Response {
     const flag = this.mail && name.includes('@') ? { confirmed: this.confirmed.has(name) } : {}
     const admin = this.admins.has(name) ? { admin: true } : {}
-    return Response.json({ username: name, ...flag, ...admin })
+    const until = this.guests.get(name)
+    const guest = until === undefined ? {} : { guest: { until } }
+    return Response.json({ username: name, ...flag, ...admin, ...guest }, { status })
+  }
+
+  /** A guest account, as `POST /api/auth/guest` makes one: a synthetic name, no password. */
+  addGuest(until = Math.floor(Date.now() / 1000) + 24 * 3600): string {
+    const name = `guest-demo${String(++this.ids).padStart(12, '0')}`
+    this.addUser(name, '')
+    this.guests.set(name, until)
+    return name
   }
 
   private route(
@@ -565,7 +579,14 @@ export class FakeApi {
     const error = (status: number, code: string, extra: object = {}) =>
       Response.json({ error: code, ...extra }, { status })
     if (method === 'GET' && path === '/auth/options') {
-      return Response.json({ mail: this.mail, ask: this.ask })
+      // As the API: a guest never asks, whatever the flag.
+      const guest = this.signedIn !== null && this.guests.has(this.signedIn)
+      return Response.json({ mail: this.mail, ask: this.ask && !guest, demo: this.demo })
+    }
+    if (method === 'POST' && path === '/auth/guest') {
+      if (!this.demo) return error(403, 'demo-off')
+      this.signedIn = this.addGuest()
+      return this.account(this.signedIn, 201)
     }
     if (method === 'POST' && path === '/auth/forgot') {
       if (!this.mail) return error(503, 'mail-off')
@@ -613,6 +634,10 @@ export class FakeApi {
       return this.account(link.username)
     }
     if (method === 'POST' && path === '/auth/logout') {
+      // As the API: a guest's sign-out deletes the account.
+      if (this.signedIn !== null && this.guests.delete(this.signedIn)) {
+        this.accounts.delete(this.signedIn)
+      }
       this.signedIn = null
       return new Response(null, { status: 204 })
     }
@@ -625,6 +650,28 @@ export class FakeApi {
       return error(401, 'auth')
     }
     if (method === 'GET' && path === '/auth/me') return this.account(user!)
+    const guest = this.guests.has(user!)
+    if (method === 'POST' && path === '/auth/keep') {
+      if (!guest) return error(403, 'not-guest')
+      const email = String(body.email).trim().toLowerCase()
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return error(400, 'email')
+      const password = String(body.password)
+      if (password.length < 10 || password.length > 256) return error(400, 'password')
+      if (this.accounts.has(email)) return error(409, 'exists')
+      a.password = password
+      this.accounts.set(email, a)
+      this.accounts.delete(user!)
+      this.guests.delete(user!)
+      this.signedIn = email
+      return this.account(email)
+    }
+    // As the API: a guest gets no tokens, import or email (403 `guest`).
+    const memberOnly =
+      path === '/tokens' ||
+      path.startsWith('/tokens/') ||
+      path === '/import' ||
+      path.startsWith('/auth/confirm')
+    if (guest && memberOnly) return error(403, 'guest')
     if (method === 'POST' && path === '/auth/confirm/resend') {
       if (!this.mail) return error(503, 'mail-off')
       if (!user!.includes('@')) return error(409, 'no-email')

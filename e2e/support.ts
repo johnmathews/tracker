@@ -569,3 +569,72 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
     `page is ${size.scrollWidth}px wide in a ${size.innerWidth}px viewport (${size.wide.join(', ')})`,
   ).toBeLessThanOrEqual(size.innerWidth)
 }
+
+/** The visitor demo's made-up account name, which the app never shows. */
+export const DEMO_GUEST = 'guest-e2edemo00000001'
+
+/**
+ * Opens the sign-in screen of a planner that runs the visitor demo, with the API mocked:
+ * `POST /auth/guest` signs in as a new demo account (the week above, deleted 24 hours from
+ * `TODAY`), `POST /auth/keep` keeps it under the email sent, and the week's reads and writes work
+ * for whoever is signed in. With `ended`, the browser remembers a demo whose account the server
+ * has since deleted, so the sign-in card says the demo ended.
+ */
+export async function openDemo(
+  page: Page,
+  { theme = 'light', ended = false }: { theme?: Theme; ended?: boolean } = {},
+): Promise<{ calls: string[] }> {
+  await page.clock.setFixedTime(TODAY)
+  const s = state()
+  const until = Math.floor(TODAY.getTime() / 1000) + 24 * 3600
+  let signedIn: string | null = null
+  const calls: string[] = []
+  await page.route('**/api/**', async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname.replace(/^\/api/, '')
+    calls.push(`${req.method()} ${path}`)
+    const account = () =>
+      signedIn === DEMO_GUEST ? { username: DEMO_GUEST, guest: { until } } : { username: signedIn }
+    if (path === '/auth/options') return route.fulfill({ json: { mail: false, demo: true } })
+    if (req.method() === 'POST' && path === '/auth/guest') {
+      signedIn = DEMO_GUEST
+      return route.fulfill({ status: 201, json: account() })
+    }
+    if (req.method() === 'POST' && path === '/auth/logout') {
+      signedIn = null
+      return route.fulfill({ status: 204 })
+    }
+    if (signedIn === null) return route.fulfill({ status: 401, json: { error: 'auth' } })
+    if (req.method() === 'GET' && path === '/auth/me') return route.fulfill({ json: account() })
+    if (req.method() === 'POST' && path === '/auth/keep') {
+      signedIn = String((req.postDataJSON() as { email: string }).email).toLowerCase()
+      return route.fulfill({ json: account() })
+    }
+    if (req.method() === 'GET' && path === '/state') return route.fulfill({ json: stateReply(s) })
+    let body: unknown = null
+    try {
+      body = req.postDataJSON()
+    } catch {
+      // Not JSON: no tracker write.
+    }
+    const kept = trackerReply(s, req.method(), path, body)
+    if (kept) return route.fulfill({ json: kept })
+    if (req.method() === 'PUT') return route.fulfill({ json: { rev: 1 } })
+    return route.fulfill({ json: {} })
+  })
+  await page.addInitScript(
+    ([theme, ended, guest, until, cache]) => {
+      if (sessionStorage.getItem('e2e-seeded')) return
+      sessionStorage.setItem('e2e-seeded', '1')
+      localStorage.setItem('tracker-settings-v1', JSON.stringify({ theme }))
+      if (!ended) return
+      localStorage.setItem('tracker-session-v1', JSON.stringify({ user: guest, guestUntil: until }))
+      localStorage.setItem(`tracker-cache-v8:${guest}`, JSON.stringify(cache))
+    },
+    [theme, ended, DEMO_GUEST, until, cacheOf(s)] as const,
+  )
+  await page.goto('/')
+  await page.waitForSelector('form')
+  await settle(page)
+  return { calls }
+}

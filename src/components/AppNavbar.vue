@@ -391,9 +391,9 @@ function skipToToday(): void {
   </header>
   <ConfirmDialog
     v-model:open="signOut.asking.value"
-    title="Sign out now?"
+    :title="signOut.title.value"
     :message="signOut.message.value"
-    confirm-label="Sign out"
+    :confirm-label="signOut.confirmLabel.value"
     :busy="signOut.busy.value"
     :error="signOut.error.value"
     :return-focus="profileTarget"

@@ -84,3 +84,25 @@ export function weekNumber(monday: Date, now: Date, withYear = true): string {
 export function fullDate(d: Date): string {
   return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 }
+
+/** "09:14": a time of day in the browser's own zone, on the 24-hour clock the app uses. */
+export function clockTime(d: Date): string {
+  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+/**
+ * When a server time in epoch seconds falls, from `now`, in the visitor's own day: "today at
+ * 09:15", "tomorrow at 21:40", or "on 8 December at 07:00" further off (DemoNotice card). Days are
+ * counted by the calendar, so a minute past midnight is tomorrow.
+ */
+export function untilText(seconds: number, now: Date): string {
+  const d = new Date(seconds * 1000)
+  const at = `at ${clockTime(d)}`
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+  const then = new Date(d)
+  then.setHours(0, 0, 0, 0)
+  if (then.getTime() === today.getTime()) return `today ${at}`
+  if (then.getTime() === addDays(today, 1).getTime()) return `tomorrow ${at}`
+  return `on ${dayMonth(d)} ${at}`
+}

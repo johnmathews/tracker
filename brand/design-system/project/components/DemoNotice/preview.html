@@ -1,0 +1,43 @@
+<!-- @dsCard group="Feedback" height=420 subtitle="A visitor demo's one line under the header: when it is deleted, and Keep this account" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DemoNotice — preview</title>
+<style>
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .stack { display: flex; flex-direction: column; gap: var(--space-6); max-width: 720px; }
+  .cell { display: flex; flex-direction: column; gap: var(--space-1); }
+  .state { margin: 0; color: var(--ink-secondary); }
+  p { margin: 0; }
+
+  /* The Header's week title, for place: the notice sits under it. */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .bar .week { font: 600 26px/32px var(--font-serif); font-variant-numeric: tabular-nums; }
+
+  .notice { color: var(--ink-secondary); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+  .link { display: inline; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 2px; white-space: nowrap; }
+  .link:hover, .link.is-hover { text-decoration-thickness: 2px; }
+  .link:focus-visible, .link.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .narrow { max-width: 343px; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div class="cell"><p class="caption state">Under the week's title</p>
+    <div>
+      <div class="bar"><span class="week">1–7 December</span></div>
+      <p class="notice caption">Demo account, deleted tomorrow at 21:40. <button class="link" type="button">Keep this account</button></p>
+    </div></div>
+  <div class="cell"><p class="caption state">Later the same day</p>
+    <p class="notice caption">Demo account, deleted today at 09:15. <button class="link" type="button">Keep this account</button></p></div>
+  <div class="cell"><p class="caption state">Hover on the link</p>
+    <p class="notice caption">Demo account, deleted tomorrow at 21:40. <button class="link is-hover" type="button">Keep this account</button></p></div>
+  <div class="cell"><p class="caption state">Focus on the link</p>
+    <p class="notice caption">Demo account, deleted tomorrow at 21:40. <button class="link is-focus" type="button">Keep this account</button></p></div>
+  <div class="cell narrow"><p class="caption state">On a phone, the link wraps whole</p>
+    <p class="notice caption">Demo account, deleted tomorrow at 21:40. <button class="link" type="button">Keep this account</button></p></div>
+</div>
+<script></script>
+</body>
+</html>

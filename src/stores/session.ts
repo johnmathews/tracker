@@ -26,15 +26,28 @@ export type AuthProblem = {
     | 'confirmed'
     | 'no-email'
     | 'mail-off'
+    | 'demo-off'
+    | 'demo-full'
+    | 'not-guest'
+    /** Something only a kept account may do (docs/api.md §4, What a guest can't do). */
+    | 'guest'
+    /** Keep this account: changes on this device haven't reached the server, so nothing was sent. */
+    | 'unsent'
     | 'error'
   retryAfter?: number
 }
 
 /**
- * Who the server says is signed in; `confirmed` only for an email account while mail is on, and
- * `admin: true` only for an admin (shared library spec §3), absent for everyone else.
+ * Who the server says is signed in; `confirmed` only for an email account while mail is on,
+ * `admin: true` only for an admin (shared library spec §3), absent for everyone else, and `guest`
+ * only for a visitor demo's account, with when the server deletes it (epoch seconds).
  */
-type Account = { username: string; confirmed?: boolean; admin?: boolean }
+type Account = {
+  username: string
+  confirmed?: boolean
+  admin?: boolean
+  guest?: { until: number }
+}
 
 export type LinkKind = 'invite' | 'reset'
 
@@ -55,14 +68,23 @@ function problem(error: ApiError): AuthProblem {
     'confirmed',
     'no-email',
     'mail-off',
+    'demo-off',
+    'demo-full',
+    'not-guest',
+    'guest',
   ] as const
   const code = known.find((c) => c === error.code) ?? 'error'
   return error.retryAfter === undefined ? { code } : { code, retryAfter: error.retryAfter }
 }
 
+function saved(): { user: string; guestUntil: number | null } | null {
+  const v = parseJson(readKey(SESSION_KEY))
+  if (!isRecord(v) || typeof v.user !== 'string') return null
+  return { user: v.user, guestUntil: typeof v.guestUntil === 'number' ? v.guestUntil : null }
+}
+
 function savedUser(): string | null {
-  const saved = parseJson(readKey(SESSION_KEY))
-  return isRecord(saved) && typeof saved.user === 'string' ? saved.user : null
+  return saved()?.user ?? null
 }
 
 export const useSessionStore = defineStore('session', () => {
@@ -93,8 +115,18 @@ export const useSessionStore = defineStore('session', () => {
    */
   const admin = ref(false)
   const isAdmin = computed(() => admin.value)
+  /**
+   * When the server deletes this visitor demo's account (epoch seconds), or null for a member.
+   * Remembered with the user, so a reload knows a guest before `/auth/me` answers.
+   */
+  const guestUntil = ref<number | null>(null)
+  const isGuest = computed(() => guestUntil.value !== null)
+  /** A demo's session ended (deleted on expiry): the sign-in page says so. */
+  const demoEnded = ref(false)
+  /** Whether this API makes demo accounts (`demo` in `/auth/options`), for Try the demo. */
+  const demo = ref(false)
 
-  function begin(name: string, account?: Account): void {
+  function begin(name: string, account?: Account, until?: number | null): void {
     // A different user's data must never show, even for a moment.
     if (user.value !== null && user.value !== name) {
       planner.clear()
@@ -108,27 +140,64 @@ export const useSessionStore = defineStore('session', () => {
     user.value = name
     status.value = 'signed-in'
     expired.value = false
+    demoEnded.value = false
     if (account) {
       confirmed.value = account.confirmed ?? null
       admin.value = account.admin === true
+      guestUntil.value = account.guest?.until ?? null
+    } else {
+      guestUntil.value = until ?? null
     }
-    writeKey(SESSION_KEY, { user: name })
+    remember(name)
     sync.start(name, lost)
     // A remembered user never sees the sign-in form, which used to be the only reader (F9).
     void loadOptions()
   }
 
-  /** The server stopped accepting the session: ask to sign in again, keeping unsent changes. */
+  /** Remember who is signed in, and when a guest's account ends, for the next load. */
+  function remember(name: string): void {
+    writeKey(
+      SESSION_KEY,
+      guestUntil.value === null ? { user: name } : { user: name, guestUntil: guestUntil.value },
+    )
+  }
+
+  /** Back to signed out with nobody's data or flags in the stores. */
+  function clearUser(): void {
+    planner.clear()
+    trackers.clear()
+    user.value = null
+    confirmed.value = null
+    admin.value = false
+    guestUntil.value = null
+    expired.value = false
+    status.value = 'signed-out'
+  }
+
+  /**
+   * The server stopped accepting the session: ask to sign in again, keeping unsent changes. A
+   * guest's account is gone with its session, and nobody can sign in to it (F3): forget its data
+   * here, and say the demo ended.
+   */
   function lost(): void {
     sync.stop()
+    const name = user.value
+    if (guestUntil.value !== null && name !== null) {
+      sync.forget(name)
+      // Another tab may have signed in, or kept this demo, meanwhile: leave its session alone.
+      if (savedUser() === name) removeKey(SESSION_KEY)
+      clearUser()
+      demoEnded.value = true
+      return
+    }
     status.value = 'signed-out'
     expired.value = true
   }
 
   /** On load: trust a remembered user straight away, then let the server confirm or refuse. */
   async function init(): Promise<void> {
-    const remembered = savedUser()
-    if (remembered) begin(remembered)
+    const remembered = saved()
+    if (remembered) begin(remembered.user, undefined, remembered.guestUntil)
     const res = await request<Account>('GET', '/auth/me')
     if (res.ok) {
       if (res.data.username !== user.value || status.value !== 'signed-in') {
@@ -137,6 +206,8 @@ export const useSessionStore = defineStore('session', () => {
         // The remembered user, already signed in: only the flags can have changed (F5).
         confirmed.value = res.data.confirmed ?? null
         admin.value = res.data.admin === true
+        guestUntil.value = res.data.guest?.until ?? null
+        remember(res.data.username)
       }
       return
     }
@@ -174,13 +245,53 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   /**
+   * Try the demo: the server makes a guest account filled with sample weeks, and signs in as it
+   * (docs/api.md §4). Its refusals are `demo-off`, `demo-full` and `too-many` with `retryAfter`.
+   */
+  async function startDemo(): Promise<AuthProblem | null> {
+    return signedIn(await request<Account>('POST', '/auth/guest', {}))
+  }
+
+  /**
+   * Keep this demo as a real account under an email and password (F4). Refused, sending nothing,
+   * while changes on this device haven't reached the server (`unsent`), as signing out asks first:
+   * they are queued under the guest's name. Sync holds for the call, so no read or write under the
+   * old name can come back 401 and end the demo here, and the week stays on screen. Once kept, this device's data moves to the
+   * new name and the session carries on as it; other tabs follow the session key.
+   */
+  async function keep(email: string, password: string): Promise<AuthProblem | null> {
+    const name = user.value
+    if (name === null || guestUntil.value === null) return { code: 'not-guest' }
+    if (sync.pending) return { code: 'unsent' }
+    sync.hold()
+    const res = await request<Account>('POST', '/auth/keep', { email, password })
+    if (!res.ok) {
+      // Unless another tab signed out or in meanwhile, carry on as the guest.
+      if (user.value === name) sync.release()
+      return problem(res.error)
+    }
+    // Another tab signed out or in meanwhile: it owns the session now, and the server kept the
+    // account all the same, so there is nothing to move here.
+    if (user.value !== name) return null
+    sync.rename(name, res.data.username)
+    // Same data, new name: nothing to clear from the stores before the cache is read again.
+    user.value = res.data.username
+    begin(res.data.username, res.data)
+    return null
+  }
+
+  /**
    * Ask the server whether it sends email (docs/api.md §4.1), where unknown counts as no, and
    * whether it answers questions (§3.2), which stays as it was when the server can't be read.
    * Called after every sign-in and when the browser comes back online.
    */
   async function loadOptions(): Promise<void> {
-    const res = await request<{ mail: boolean; ask?: boolean }>('GET', '/auth/options')
+    const res = await request<{ mail: boolean; ask?: boolean; demo?: boolean }>(
+      'GET',
+      '/auth/options',
+    )
     mail.value = res.ok && res.data.mail === true
+    demo.value = res.ok && res.data.demo === true
     if (res.ok) ask.value = res.data.ask === true
   }
 
@@ -219,7 +330,8 @@ export const useSessionStore = defineStore('session', () => {
   /**
    * Sign out and forget this user's data on the device. Refused while offline: the session
    * cookie is HttpOnly, so only the server can end it, and leaving it valid would sign the user
-   * straight back in on the next visit.
+   * straight back in on the next visit. For a guest the server deletes the demo, so nothing is
+   * kept for later, unsent changes included; that was asked before (the sign-out dialog).
    */
   async function logout(): Promise<AuthProblem | null> {
     const res = await request('POST', '/auth/logout', {})
@@ -227,14 +339,9 @@ export const useSessionStore = defineStore('session', () => {
     const name = user.value
     sync.stop()
     if (name) sync.forget(name)
-    planner.clear()
-    trackers.clear()
     removeKey(SESSION_KEY)
-    user.value = null
-    confirmed.value = null
-    admin.value = false
-    status.value = 'signed-out'
-    expired.value = false
+    clearUser()
+    demoEnded.value = false
     return null
   }
 
@@ -247,13 +354,7 @@ export const useSessionStore = defineStore('session', () => {
     const remembered = savedUser()
     if (remembered === user.value && status.value === 'signed-in') return
     sync.stop()
-    planner.clear()
-    trackers.clear()
-    user.value = null
-    confirmed.value = null
-    admin.value = false
-    expired.value = false
-    status.value = 'signed-out'
+    clearUser()
     if (remembered) await init()
   }
 
@@ -265,11 +366,17 @@ export const useSessionStore = defineStore('session', () => {
     mail,
     ask,
     isAdmin,
+    isGuest,
+    guestUntil,
+    demoEnded,
+    demo,
     init,
     login,
     signup,
     lookup,
     redeem,
+    startDemo,
+    keep,
     loadOptions,
     askOff,
     forgot,

@@ -22,7 +22,7 @@ import type { Plans } from '@/lib/plans'
 import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { readFixture } from '@/lib/__tests__/fixtures'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
-import { USER, cached, emptyState, signedIn } from '@/lib/__tests__/signedIn'
+import { USER, cached, emptyState, signedIn, signedInGuest } from '@/lib/__tests__/signedIn'
 import type { SettingsTab } from '@/lib/routes'
 
 /** A row's week as the stores hold it, "N of M": the grid shows no total since K33. */
@@ -847,6 +847,40 @@ describe('the Settings page', () => {
     await openSettings()
     expect(location.hash).toBe('#/settings')
     expect(shownTab()).toEqual(['Appearance', ['Appearance']])
+  })
+
+  /** Mount signed in to the visitor demo, as a guest. */
+  function mountGuest(): void {
+    api = signedInGuest().api
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+  }
+
+  it('has no Connections tab and no Import for a guest, who gets no tokens or import', async () => {
+    mountGuest()
+    await settle()
+    await openSettings()
+    expect(
+      wrapper
+        .get(PANEL)
+        .findAll('[role="tab"]')
+        .map((t) => t.text()),
+    ).toEqual(['Appearance', 'Daily goal', 'Your data'])
+    await openSettings('data')
+    const page = wrapper.get(PANEL)
+    expect(page.findAll('button').map((b) => b.text())).toContain('Export')
+    expect(page.findAll('button').map((b) => b.text())).not.toContain('Import…')
+    expect(page.find('[data-testid="import-file"]').exists()).toBe(false)
+    expect(page.text()).not.toContain('Import adds')
+  })
+
+  it('opens the first tab for a guest at the Connections address', async () => {
+    history.replaceState(null, '', '/#/settings/connections')
+    mountGuest()
+    await settle()
+    expect(shownTab()).toEqual(['Appearance', ['Appearance']])
+    expect(wrapper.find('[data-testid="settings-tab-connections"]').exists()).toBe(false)
   })
 
   it('opens the week for a tab Settings doesn’t have', async () => {

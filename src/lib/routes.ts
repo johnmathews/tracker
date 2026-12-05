@@ -118,6 +118,14 @@ export function parseProgrammeHash(hash: string): string | null {
 export const SETTINGS_TABS = ['appearance', 'daily-goal', 'data', 'connections'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
+/**
+ * The tabs an account sees. A guest (the visitor demo) has no Connections, since the API gives it
+ * no tokens; its address opens the first tab instead.
+ */
+export function settingsTabsFor(guest: boolean): readonly SettingsTab[] {
+  return guest ? SETTINGS_TABS.filter((t) => t !== 'connections') : SETTINGS_TABS
+}
+
 const SETTINGS = /^#\/settings(?:\/([^/]+))?$/
 
 /** The address of the Settings page, on a tab. With no tab, the page's own address. */

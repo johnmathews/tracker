@@ -37,6 +37,27 @@ Every account is an email: people who sign up type theirs, and an invite names o
 
 The confirm link opens "Email confirmed": "Password resets for sam@example.com will reach you there." A used or expired one says "This link has expired or was already used. Sign in and choose “Send it again” for a new one." ("Choose “Send it again”…" to someone signed in).
 
+## The visitor demo
+
+A visitor can try Tracker without an account: "Try the demo" makes one of their own, filled with sample weeks, and deletes it after a day. The words call it "the demo" and "a demo account", never "guest", "trial" or "sandbox", and never show its made-up name. Every line says plainly that the account is deleted, and when.
+
+- **The way in,** under the sign-in form after an "or" rule: "Try the demo" ("Starting the demo…"), then "Sample weeks in an account of your own. No email needed. It’s deleted after a day."
+- **Inside the demo,** one line under the header: "Demo account, deleted tomorrow at 21:40. Keep this account" (the visitor's local time, "today at 09:15" on the last day).
+- **Keeping it:** "Keep this account", "Add your email and a password. Your weeks stay as they are, and the account is no longer deleted.", then "Cancel" and "Keep account" ("Keeping…"). The fields' errors are sign-up's, except a taken email.
+- **Signing out of it** always asks: "End the demo?", "This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead.", "Cancel", "End demo".
+- **When it has ended,** the sign-in card's intro: "Your demo has ended, and its account was deleted. Try it again, or create an account to keep your weeks."
+
+| Instead of | Write |
+| --- | --- |
+| Guest limit reached | The demo is full right now. Try again in an hour, or create an account. |
+| Rate limit exceeded (demo) | Too many demos from this connection. Try again in 40 minutes. |
+| Guest accounts disabled | The demo is turned off on this planner. Create an account instead. |
+| Email already registered (keeping a demo) | There’s already an account for that email. Sign out of the demo to sign in to it. |
+| Pending changes, cannot convert | Some changes on this device haven’t reached the server yet. Try again once you’re online and they’ve been sent. |
+| Not a guest account | This account is already kept. There’s nothing more to do. |
+| Something only a kept account may do | The demo can’t do this. Keep the account to use it. |
+| Session expired (a demo) | Your demo has ended, and its account was deleted. Try it again, or create an account to keep your weeks. |
+
 ## Email
 
 The planner sends two emails, both in the EmailLayout card, both from "Tracker". The voice is the app's: plain, calm, second person, no exclamation marks.

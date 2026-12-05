@@ -18,7 +18,7 @@ import {
   type PressAnimation,
 } from '@/lib/pressAnimation'
 import { APP_NAME } from '@/lib/app'
-import { SETTINGS_TABS, settingsHref, type SettingsTab } from '@/lib/routes'
+import { settingsHref, settingsTabsFor, type SettingsTab } from '@/lib/routes'
 import { downloadExport, parseExport, type ExportData, type ParseError } from '@/lib/transfer'
 import { Button } from '@/components/ui/button'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
@@ -91,13 +91,15 @@ onMounted(() => heading.value!.focus())
 
 /**
  * The open tab (K119), which the address names. Choosing one writes its address in place of the
- * current one, so a reload keeps the tab and the browser's Back still leaves the page.
+ * current one, so a reload keeps the tab and the browser's Back still leaves the page. A guest has
+ * no Connections tab (the visitor demo): its address opens the first tab.
  */
 const tab = defineModel<SettingsTab>('tab', { required: true })
+const tabs = computed(() => settingsTabsFor(session.isGuest))
 const openTab = computed({
-  get: () => tab.value,
+  get: () => (tabs.value.includes(tab.value) ? tab.value : tabs.value[0]!),
   set: (value: string) => {
-    const next = SETTINGS_TABS.find((t) => t === value)
+    const next = tabs.value.find((t) => t === value)
     if (!next || next === tab.value) return
     tab.value = next
     history.replaceState(history.state, '', settingsHref(next))
@@ -256,7 +258,7 @@ async function confirmImport(data: ExportData): Promise<void> {
     <Tabs v-model="openTab">
       <TabsList :aria-labelledby="headingId" class="gap-x-[calc(var(--u)*32)]">
         <TabsTrigger
-          v-for="t in SETTINGS_TABS"
+          v-for="t in tabs"
           :key="t"
           :value="t"
           class="text-(length:--set-text) leading-[1.35]"
@@ -363,12 +365,18 @@ async function confirmImport(data: ExportData): Promise<void> {
               <p
                 class="body max-w-[34ch] text-(length:--set-text) leading-normal text-ink-secondary"
               >
-                Export saves everything to a file. Import adds a file’s plans and marks to yours.
+                Export saves everything to a file.<template v-if="!session.isGuest">
+                  Import adds a file’s plans and marks to yours.</template
+                >
               </p>
               <div role="group" :aria-labelledby="ids.data" class="flex flex-wrap gap-3">
                 <Button @click="exportData"><Download :stroke-width="1.5" />Export</Button>
-                <Button @click="fileInput?.click()"><Upload :stroke-width="1.5" />Import…</Button>
+                <!-- A guest can't import (the visitor demo): the API refuses it. -->
+                <Button v-if="!session.isGuest" @click="fileInput?.click()"
+                  ><Upload :stroke-width="1.5" />Import…</Button
+                >
                 <input
+                  v-if="!session.isGuest"
                   ref="fileInput"
                   type="file"
                   accept=".json,application/json"
@@ -405,7 +413,7 @@ async function confirmImport(data: ExportData): Promise<void> {
         </section>
       </TabsContent>
 
-      <TabsContent value="connections">
+      <TabsContent v-if="!session.isGuest" value="connections">
         <section
           :aria-labelledby="ids.connections"
           class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"

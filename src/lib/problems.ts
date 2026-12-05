@@ -40,6 +40,42 @@ export function describeConnectProblem(p: ConnectProblem): string {
   }
 }
 
+/**
+ * Why "Try the demo" did not start one (`session.startDemo`). `too-many` here is this connection's
+ * demos in the last hour, not the sign-up rate limit; the rest read as signing in does.
+ */
+export function describeDemoProblem(p: AuthProblem): string {
+  switch (p.code) {
+    case 'demo-full':
+      return 'The demo is full right now. Try again in an hour, or create an account.'
+    case 'too-many': {
+      const minutes = Math.max(1, Math.ceil((p.retryAfter ?? 3600) / 60))
+      return `Too many demos from this connection. Try again in ${countOf(minutes, 'minute')}.`
+    }
+    case 'demo-off':
+      return 'The demo is turned off on this planner. Create an account instead.'
+    default:
+      return describeProblem(p)
+  }
+}
+
+/**
+ * Why "Keep this account" did not keep the demo (`session.keep`). A taken email can't be the
+ * guest's own account, so it points at signing out of the demo; other refusals read as sign-up's.
+ */
+export function describeKeepProblem(p: AuthProblem): string {
+  switch (p.code) {
+    case 'exists':
+      return 'There’s already an account for that email. Sign out of the demo to sign in to it.'
+    case 'unsent':
+      return 'Some changes on this device haven’t reached the server yet. Try again once you’re online and they’ve been sent.'
+    case 'not-guest':
+      return 'This account is already kept. There’s nothing more to do.'
+    default:
+      return describeProblem(p)
+  }
+}
+
 /** A sentence for each way a sign-in, a sign-up, a link or a sign-out can fail. */
 export function describeProblem(p: AuthProblem): string {
   switch (p.code) {
@@ -63,6 +99,8 @@ export function describeProblem(p: AuthProblem): string {
       return 'There’s already an account for that email. Go to sign in.'
     case 'closed':
       return 'New accounts are closed for now. Ask whoever runs this planner for an invite.'
+    case 'guest':
+      return 'The demo can’t do this. Keep the account to use it.'
     case 'too-many': {
       const minutes = Math.max(1, Math.ceil((p.retryAfter ?? 3600) / 60))
       return `Too many new accounts at once. Try again in ${countOf(minutes, 'minute')}.`

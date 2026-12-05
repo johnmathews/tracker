@@ -13,7 +13,7 @@ import {
   useSyncStore,
 } from '@/stores/sync'
 import { FakeApi, PASSWORD } from '@/lib/__tests__/fakeApi'
-import { USER, signedIn } from '@/lib/__tests__/signedIn'
+import { USER, signedIn, signedInGuest } from '@/lib/__tests__/signedIn'
 
 const NOW = new Date(2026, 9, 23, 18, 0)
 
@@ -172,6 +172,126 @@ describe('signing in', () => {
     release()
     await flushPromises()
     expect(api.paths('POST /auth/login')).toHaveLength(1)
+  })
+})
+
+describe('the visitor demo on the sign-in page', () => {
+  const CAPTION =
+    'Sample weeks in an account of your own. No email needed. It’s deleted after a day.'
+
+  it('offers Try the demo under the form, after an “or” rule, with what it is under it', async () => {
+    api = signedOut()
+    mountApp()
+    await flushPromises()
+    const demo = wrapper.get('#login-demo')
+    expect(demo.text()).toBe('Try the demo')
+    expect(demo.attributes('type')).toBe('button')
+    expect(wrapper.get('[data-testid="login-demo-rule"]').text()).toBe('or')
+    expect(wrapper.get('#login-demo-caption').text()).toBe(CAPTION)
+    expect(demo.attributes('aria-describedby')).toBe('login-demo-caption')
+    // Sign in stays the one primary action, and Try the demo sits outside its form.
+    expect(wrapper.get('form').find('#login-demo').exists()).toBe(false)
+  })
+
+  it('has no Try the demo where the planner doesn’t run it (MAX_GUESTS 0)', async () => {
+    api = signedOut()
+    api.demo = false
+    mountApp()
+    await flushPromises()
+    expect(heading()).toBe('Sign in')
+    expect(wrapper.find('#login-demo').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="login-demo-rule"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('No email needed')
+  })
+
+  it('starts the demo once, saying so, and lands in the week as a demo account', async () => {
+    api = signedOut()
+    mountApp()
+    await flushPromises()
+    const release = api.hold()
+    await wrapper.get('#login-demo').trigger('click')
+    await wrapper.get('#login-demo').trigger('click') // a second press while the first is under way
+    expect(wrapper.get('#login-demo').text()).toBe('Starting the demo…')
+    expect(wrapper.get('#login-demo').attributes('aria-busy')).toBe('true')
+    release()
+    await flushPromises()
+    expect(api.paths('POST /auth/guest')).toHaveLength(1)
+    expect(heading()).toBe('19–25 October')
+    expect(wrapper.get('[data-testid="demo-notice"]').text()).toContain('Demo account, deleted')
+  })
+
+  it.each([
+    [
+      'a full demo',
+      503,
+      { error: 'demo-full' },
+      'The demo is full right now. Try again in an hour, or create an account.',
+    ],
+    [
+      'too many demos from one connection',
+      429,
+      { error: 'too-many', retryAfter: 2400 },
+      'Too many demos from this connection. Try again in 40 minutes.',
+    ],
+    [
+      'a demo turned off since the page loaded',
+      403,
+      { error: 'demo-off' },
+      'The demo is turned off on this planner. Create an account instead.',
+    ],
+    ['a busy server', 503, { error: 'busy' }, 'The server is busy. Try again in a moment.'],
+  ])('puts why in the caption’s place for %s', async (_, status, body, message) => {
+    api = signedOut()
+    api.failNext('POST', '/auth/guest', status, body)
+    mountApp()
+    await flushPromises()
+    await wrapper.get('#login-demo').trigger('click')
+    await flushPromises()
+    const problem = wrapper.get('[data-testid="login-demo-problem"]')
+    expect(problem.text()).toBe(message)
+    expect(problem.attributes('role')).toBe('alert')
+    expect(wrapper.find('#login-demo-caption').exists()).toBe(false)
+    expect(wrapper.get('#login-demo').attributes('aria-describedby')).toBe('login-demo-problem')
+    expect(wrapper.get('#login-demo').text()).toBe('Try the demo')
+    expect(heading()).toBe('Sign in')
+  })
+
+  it('says it can’t reach the server when the demo is pressed offline', async () => {
+    api = signedOut()
+    mountApp()
+    await flushPromises()
+    api.offline = true
+    await wrapper.get('#login-demo').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="login-demo-problem"]').text()).toBe(
+      'Can’t reach the server. Check the connection and try again.',
+    )
+  })
+
+  it('says the demo has ended, once its account is gone, and offers it again', async () => {
+    ;({ api } = signedInGuest())
+    // The server deleted the demo after its day: its session is refused.
+    api.signedIn = null
+    mountApp()
+    await flushPromises()
+    expect(heading()).toBe('Sign in')
+    expect(wrapper.get('[data-testid="login-intro"]').text()).toBe(
+      'Your demo has ended, and its account was deleted. Try it again, or create an account to keep your weeks.',
+    )
+    expect(wrapper.find('#login-demo').exists()).toBe(true)
+    // Not the member's line, and no made-up name in the Email field.
+    expect(wrapper.text()).not.toContain('Your session has ended.')
+    expect((wrapper.get('#login-username').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('keeps the member’s line when a member’s session ends', async () => {
+    api = signedIn()
+    api.signedIn = null
+    mountApp()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="login-intro"]').text()).toBe(
+      'Your session has ended. Sign in again to keep syncing. Your changes on this device are kept.',
+    )
   })
 })
 
@@ -638,6 +758,29 @@ describe('signing out', () => {
     )
     expect(confirmButton('Sign out').attributes('aria-busy')).toBeUndefined()
     expect(heading()).toBe('Profile')
+  })
+
+  it('keeps a member’s question as it was: “Sign out now?”, Cancel and Sign out (pin, 5A)', async () => {
+    api = signedIn()
+    mountApp()
+    await flushPromises()
+    api.offline = true
+    await wrapper.findAll('button[aria-label^="Squats,"]')[0]!.trigger('click')
+    await flushPromises()
+    api.offline = false
+    await openProfile()
+    await button('Sign out').trigger('click')
+    await settle()
+    expect(confirmation()!.get('h2').text()).toBe('Sign out now?')
+    expect(confirmation()!.get('[data-slot="confirm-message"]').text()).toBe(
+      'Two changes on this device haven’t reached the server yet. Signing out now loses them.',
+    )
+    expect(
+      confirmation()!
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Cancel', 'Sign out'])
+    expect(confirmation()!.text()).not.toContain('demo')
   })
 
   it('refuses while offline, and says why', async () => {

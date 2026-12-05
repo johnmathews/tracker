@@ -85,7 +85,13 @@ function signOutTarget(): HTMLElement | null {
             class="body min-w-0 text-(length:--set-text) leading-normal break-words text-ink-secondary"
             data-testid="signed-in-as"
           >
-            Signed in as <span class="font-semibold text-ink">{{ session.user }}</span>
+            <!-- A demo's name is made up and means nothing to the visitor (visitor demo spec). -->
+            <template v-if="session.isGuest"
+              >Signed in to a <span class="font-semibold text-ink">demo account</span></template
+            >
+            <template v-else
+              >Signed in as <span class="font-semibold text-ink">{{ session.user }}</span></template
+            >
           </p>
           <Button ref="signOutButton" @click="startSignOut"
             ><LogOut :stroke-width="1.5" />Sign out</Button
@@ -141,9 +147,9 @@ function signOutTarget(): HTMLElement | null {
 
     <ConfirmDialog
       v-model:open="signOut.asking.value"
-      title="Sign out now?"
+      :title="signOut.title.value"
       :message="signOut.message.value"
-      confirm-label="Sign out"
+      :confirm-label="signOut.confirmLabel.value"
       :busy="signOut.busy.value"
       :error="signOut.error.value"
       :return-focus="signOutTarget"

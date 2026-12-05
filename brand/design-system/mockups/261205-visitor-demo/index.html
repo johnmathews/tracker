@@ -1,0 +1,602 @@
+<title>The visitor demo: its entry, notice, keep form, end line and sign-out</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Five questions, each with two or three
+  options. Every option is drawn from existing components (Panel as the sign-in card, Button,
+  TextLink, TextField, InlineMessage, Banner, ConfirmDialog): nothing new in colour, size or type.
+  What differs is where each piece sits and what it says.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h3, .question > h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option > p, .question > p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .question { display: grid; gap: var(--space-8, 32px); padding-top: var(--space-8, 32px); border-top: 1px solid var(--line); }
+  .question > .lede { max-width: 70ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .states { display: grid; gap: var(--space-2, 8px); }
+  .state-label { margin: 0; color: var(--ink-secondary); }
+
+  /* ---- The product, copied from the cards ---- */
+  p { margin: 0; }
+  .muted { color: var(--ink-secondary); }
+  .wordmark { display: block; height: 32px; width: auto; max-width: 100%; }
+  .wordmark.sm { height: 20px; }
+  [data-theme="light"] .wm-light, [data-theme="dark"] .wm-ink { display: none; }
+
+  /* AuthCard: one Panel on the canvas, at most 384px wide. */
+  .auth { display: grid; justify-items: center; gap: var(--space-4); padding: var(--space-6) 0; }
+  .card { box-sizing: border-box; width: 100%; max-width: 384px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); padding: var(--space-6); }
+  .card .wordmark { margin-bottom: var(--space-6); }
+  .card h4 { margin: 0 0 var(--space-2); }
+  .card .intro { margin-bottom: var(--space-6); }
+  .form { display: flex; flex-direction: column; gap: var(--space-4); }
+  .field { display: flex; flex-direction: column; gap: var(--space-1); }
+  .input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: 400 16px/24px var(--font-sans); }
+  .input.filled { color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); box-sizing: border-box; height: 44px; padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-md); font: 600 16px/24px var(--font-sans); cursor: pointer; text-wrap: nowrap; }
+  .btn.sm { height: 36px; padding: 0 var(--space-3); font-size: 14px; line-height: 20px; }
+  .btn.wide { width: 100%; }
+  .primary { background: var(--ink); color: var(--on-ink); }
+  .secondary { background: transparent; color: var(--ink); border-color: var(--control-border); }
+  .secondary:hover { background: var(--tile); }
+  .quiet { background: transparent; color: var(--ink); }
+  .mt-2 { margin-top: var(--space-2); }
+  .mt-4 { margin-top: var(--space-4); }
+  .mt-6 { margin-top: var(--space-6); }
+  a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 2px; }
+  a:hover { text-decoration-thickness: 2px; }
+  .msg { display: flex; gap: var(--space-2); align-items: flex-start; }
+  .msg svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+  .msg.error { color: var(--error-ink); }
+  .rule { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-secondary); margin: var(--space-6) 0 var(--space-4); }
+  .rule::before, .rule::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+  /* The demo panel under the card (option 1C) */
+  .side { box-sizing: border-box; width: 100%; max-width: 384px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--tile); padding: var(--space-4); display: grid; gap: var(--space-3); }
+
+  /* Banner, from its card */
+  .banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); box-sizing: border-box; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--tile); color: var(--ink); }
+  .banner .body-row { display: flex; align-items: flex-start; gap: var(--space-3); flex: 1 1 220px; min-width: 0; padding: var(--space-1) 0; }
+  .banner .body-row > svg { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+  .banner .lead { font-weight: 600; }
+  .banner .actions { display: flex; gap: var(--space-2); margin-left: auto; }
+
+  /* A slim week screen: the Header's week title, then the notice, then three rows. */
+  .screen { border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--canvas); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 10px var(--space-4); border-bottom: 1px solid var(--line); }
+  .bar .week { font: 600 26px/32px var(--font-serif); font-variant-numeric: tabular-nums; }
+  .bar .arrows { display: flex; gap: var(--space-1); color: var(--ink); }
+  .bar svg { width: 24px; height: 24px; }
+  .content { padding: var(--space-3) var(--space-4) var(--space-4); display: grid; gap: var(--space-3); }
+  .rows { display: grid; gap: var(--space-2); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); }
+  .row .name { font-weight: 600; }
+  .boxes { display: flex; gap: 6px; }
+  .boxes span { width: 18px; height: 18px; border: 1.5px solid var(--control-border); border-radius: 4px; }
+  .boxes span.on { background: var(--ink); border-color: var(--ink); }
+  .strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); color: var(--ink-secondary); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
+
+  /* ConfirmDialog and Dialog over a dimmed week */
+  .stage { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); min-height: 330px; }
+  .stage .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: .4; }
+  .dialog { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(440px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); padding: var(--space-6); }
+  .dialog h4 { margin: 0; }
+  .dialog > p { margin-top: var(--space-2); }
+  .dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-6); }
+  .stage.tall { min-height: 560px; }
+  @media (max-width: 639px) {
+    .dialog { padding: var(--space-4); top: var(--space-4); }
+    .card { padding: var(--space-4); }
+  }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-05 · Tracker</p>
+    <h1 class="title-1">The visitor demo: its entry, notice, keep form, end line and sign-out</h1>
+    <p class="body">A visitor taps one control on the sign-in page and gets a demo account of their own, filled with three weeks of sample marks and a running 5×5 programme. It lasts 24 hours, then it is deleted, and Sign out deletes it at once. They can keep it by adding an email and a password. Five things need a look; each uses components the system already has. The rest of every screen stays as it is.</p>
+    <p class="body"><strong>Decided 2026-12-05:</strong> 1A, 2B, 3A, 4A, 5A.</p>
+    <p class="body">Copy follows voice.md. The time shown is the visitor's local time.</p>
+  </header>
+
+  <!-- ===================== 1. The entry ===================== -->
+  <section class="question" aria-labelledby="q1">
+    <h2 class="title-2" id="q1">1. The way in, on the sign-in page (decided: A)</h2>
+    <p class="body lede">Where "Try the demo" sits, and how much it explains. It shows only while the planner has the demo on (MAX_GUESTS above 0).</p>
+
+    <section class="option" id="o1a" data-recommended aria-labelledby="o1a-h">
+      <div class="option-head"><h3 class="title-3" id="o1a-h">A. A second button under the form</h3><span class="label option-tag">Option 1A</span></div>
+      <p class="body">A line with "or", then a full-width secondary Button "Try the demo", and one caption line under it saying what it is. Sign in stays the primary action. Visible without scrolling on a phone.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Sign in to see your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+            <p class="body mt-4"><a href="#">Forgot your password?</a></p>
+            <div class="rule caption">or</div>
+            <button class="btn secondary wide" type="button">Try the demo</button>
+            <p class="caption muted mt-2">Sample weeks in an account of your own. No email needed. It’s deleted after a day.</p>
+            <p class="body mt-6 muted">New here? <a href="#">Create an account</a></p>
+          </div></div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Sign in to see your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+            <p class="body mt-4"><a href="#">Forgot your password?</a></p>
+            <div class="rule caption">or</div>
+            <button class="btn secondary wide" type="button" aria-busy="true">Starting the demo…</button>
+            <p class="caption muted mt-2">Sample weeks in an account of your own. No email needed. It’s deleted after a day.</p>
+            <p class="body mt-6 muted">New here? <a href="#">Create an account</a></p>
+          </div></div>
+        </div>
+      </div>
+      <div class="states">
+        <p class="caption state-label">When the demo can’t start, an InlineMessage takes the caption’s place:</p>
+        <div class="panes">
+          <div class="pane" data-theme="light"><p class="label pane-label">Full</p>
+            <p class="msg error body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>The demo is full right now. Try again in an hour, or create an account.</span></p>
+          </div>
+          <div class="pane" data-theme="dark"><p class="label pane-label">Too many from one connection</p>
+            <p class="msg error body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Too many demos from this connection. Try again in 40 minutes.</span></p>
+          </div>
+        </div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">Caption on the card</li>
+        <li data-fg="var(--control-border)" data-bg="var(--panel)" data-min="3">Button border on the card</li>
+        <li data-fg="var(--error-ink)" data-bg="var(--panel)" data-min="4.5">Error on the card</li>
+      </ul>
+    </section>
+
+    <section class="option" id="o1b" aria-labelledby="o1b-h">
+      <div class="option-head"><h3 class="title-3" id="o1b-h">B. A link in the last line</h3><span class="label option-tag">Option 1B</span></div>
+      <p class="body">No new button: the card’s last line gains a second link. The quietest; easy to miss for a visitor who came to look.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Sign in to see your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+            <p class="body mt-4"><a href="#">Forgot your password?</a></p>
+            <p class="body mt-6 muted">New here? <a href="#">Create an account</a>, or <a href="#">try the demo</a> first.</p>
+          </div></div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Sign in to see your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+            <p class="body mt-4"><a href="#">Forgot your password?</a></p>
+            <p class="body mt-6 muted">New here? <a href="#">Create an account</a>, or <a href="#">try the demo</a> first.</p>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="option" id="o1c" aria-labelledby="o1c-h">
+      <div class="option-head"><h3 class="title-3" id="o1c-h">C. Its own panel under the card</h3><span class="label option-tag">Option 1C</span></div>
+      <p class="body">The sign-in card stays as it is. A tile-coloured panel below it explains the demo and holds the button. The clearest invitation; on a phone it sits below the fold.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Sign in to see your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+            <p class="body mt-6 muted">New here? <a href="#">Create an account</a></p>
+          </div>
+          <div class="side">
+            <p class="body"><strong>See it first.</strong> Try Tracker with three weeks of sample marks, in an account of your own. No email needed. It’s deleted after a day.</p>
+            <button class="btn secondary" type="button">Try the demo</button>
+          </div></div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Sign in to see your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+            <p class="body mt-6 muted">New here? <a href="#">Create an account</a></p>
+          </div>
+          <div class="side">
+            <p class="body"><strong>See it first.</strong> Try Tracker with three weeks of sample marks, in an account of your own. No email needed. It’s deleted after a day.</p>
+            <button class="btn secondary" type="button">Try the demo</button>
+          </div></div>
+        </div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">Text on the tile panel</li>
+        <li data-fg="var(--control-border)" data-bg="var(--tile)" data-min="3">Button border on the tile panel</li>
+      </ul>
+    </section>
+  </section>
+
+  <!-- ===================== 2. The notice ===================== -->
+  <section class="question" aria-labelledby="q2">
+    <h2 class="title-2" id="q2">2. The notice inside the demo (decided: B)</h2>
+    <p class="body lede">On every page that shows the sync banners, under the header, so the visitor knows the account is temporary and how to keep it. It can’t be dismissed. It goes once the account is kept.</p>
+
+    <section class="option" id="o2a" data-recommended aria-labelledby="o2a-h">
+      <div class="option-head"><h3 class="title-3" id="o2a-h">A. A neutral Banner</h3><span class="label option-tag">Option 2A</span></div>
+      <p class="body">The Banner card’s neutral tone, like “Confirm your email”: a clock icon, the lead “This is a demo.”, when it ends, and a secondary “Keep this account” button. A new use on the Banner card.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="screen">
+            <div class="bar"><span class="week">1–7 Dec</span><span class="arrows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <div class="content">
+              <div class="banner">
+                <div class="body-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p class="body"><span class="lead">This is a demo.</span> It and its weeks are deleted tomorrow at 21:40.</p></div>
+                <div class="actions"><button class="btn secondary sm" type="button">Keep this account</button></div>
+              </div>
+              <div class="rows">
+                <div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+                <div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div>
+                <div class="row"><span class="name">Barbell row</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="screen">
+            <div class="bar"><span class="week">1–7 Dec</span><span class="arrows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <div class="content">
+              <div class="banner">
+                <div class="body-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p class="body"><span class="lead">This is a demo.</span> It and its weeks are deleted tomorrow at 21:40.</p></div>
+                <div class="actions"><button class="btn secondary sm" type="button">Keep this account</button></div>
+              </div>
+              <div class="rows">
+                <div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+                <div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div>
+                <div class="row"><span class="name">Barbell row</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">Banner text on tile</li>
+        <li data-fg="var(--control-border)" data-bg="var(--tile)" data-min="3">Button border on tile</li>
+      </ul>
+    </section>
+
+    <section class="option" id="o2b" aria-labelledby="o2b-h">
+      <div class="option-head"><h3 class="title-3" id="o2b-h">B. A slim line under the header</h3><span class="label option-tag">Option 2B</span></div>
+      <p class="body">One caption-sized line, no box and no icon, with “Keep this account” as a text link. Takes less room over the week; easier to overlook.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="screen">
+            <div class="bar"><span class="week">1–7 Dec</span><span class="arrows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <p class="strip caption">Demo account, deleted tomorrow at 21:40. <a href="#">Keep this account</a></p>
+            <div class="content">
+              <div class="rows">
+                <div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+                <div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div>
+                <div class="row"><span class="name">Barbell row</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="screen">
+            <div class="bar"><span class="week">1–7 Dec</span><span class="arrows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div>
+            <p class="strip caption">Demo account, deleted tomorrow at 21:40. <a href="#">Keep this account</a></p>
+            <div class="content">
+              <div class="rows">
+                <div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+                <div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div>
+                <div class="row"><span class="name">Barbell row</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">Line on the page</li>
+      </ul>
+    </section>
+  </section>
+
+  <!-- ===================== 3. The keep form ===================== -->
+  <section class="question" aria-labelledby="q3">
+    <h2 class="title-2" id="q3">3. Keeping the account (decided: A)</h2>
+    <p class="body lede">“Keep this account” asks for an email and a password, twice, as Create an account does. The weeks, marks and programme stay as they are, and the demo notice goes. Errors use the sign-up form’s own lines (“There’s already an account for that email. Go to sign in.”).</p>
+
+    <section class="option" id="o3a" data-recommended aria-labelledby="o3a-h">
+      <div class="option-head"><h3 class="title-3" id="o3a-h">A. A dialog over the page</h3><span class="label option-tag">Option 3A</span></div>
+      <p class="body">The Dialog card over the week the visitor is on, so they stay in place and Cancel puts them straight back. Shown with a taken email.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="stage tall">
+            <div class="content"><div class="rows"><div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div><div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div></div></div>
+            <div class="scrim"></div>
+            <div class="dialog" role="dialog" aria-labelledby="k3a-l">
+              <h4 class="title-2" id="k3a-l">Keep this account</h4>
+              <p class="body muted">Add your email and a password. Your weeks stay as they are, and the account is no longer deleted.</p>
+              <div class="form mt-4">
+                <div class="field"><label class="label">Email</label><div class="input" style="border-color: var(--error-ink); display:flex; align-items:center;">sam@example.com</div>
+                  <p class="msg error caption mt-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>There’s already an account for that email. Sign out of the demo to sign in to it.</span></p></div>
+                <div class="field"><label class="label">Password</label><div class="input"></div></div>
+                <div class="field"><label class="label">Repeat password</label><div class="input"></div></div>
+              </div>
+              <div class="actions"><button class="btn secondary" type="button">Cancel</button><button class="btn primary" type="button">Keep account</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="stage tall">
+            <div class="content"><div class="rows"><div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div><div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div></div></div>
+            <div class="scrim"></div>
+            <div class="dialog" role="dialog" aria-labelledby="k3a-d">
+              <h4 class="title-2" id="k3a-d">Keep this account</h4>
+              <p class="body muted">Add your email and a password. Your weeks stay as they are, and the account is no longer deleted.</p>
+              <div class="form mt-4">
+                <div class="field"><label class="label">Email</label><div class="input"></div></div>
+                <div class="field"><label class="label">Password</label><div class="input"></div></div>
+                <div class="field"><label class="label">Repeat password</label><div class="input"></div></div>
+              </div>
+              <div class="actions"><button class="btn secondary" type="button">Cancel</button><button class="btn primary" type="button" aria-busy="true">Keeping…</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="measures caption">
+        <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">Intro on the dialog</li>
+        <li data-fg="var(--error-ink)" data-bg="var(--panel)" data-min="4.5">Error on the dialog</li>
+      </ul>
+    </section>
+
+    <section class="option" id="o3b" aria-labelledby="o3b-h">
+      <div class="option-head"><h3 class="title-3" id="o3b-h">B. Its own card, like Create an account</h3><span class="label option-tag">Option 3B</span></div>
+      <p class="body">A full page in the sign-in card’s shape, at its own address. Matches sign-up exactly; leaving it means a “Back to the demo” link rather than Cancel.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Keep this account</h4>
+            <p class="body muted intro">Add your email and a password. Your weeks stay as they are, and the account is no longer deleted.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <div class="field"><label class="label">Repeat password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Keep account</button>
+            </div>
+            <p class="body mt-6"><a href="#">Back to the demo</a></p>
+          </div></div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Keep this account</h4>
+            <p class="body muted intro">Add your email and a password. Your weeks stay as they are, and the account is no longer deleted.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <div class="field"><label class="label">Repeat password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Keep account</button>
+            </div>
+            <p class="body mt-6"><a href="#">Back to the demo</a></p>
+          </div></div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ===================== 4. The end line ===================== -->
+  <section class="question" aria-labelledby="q4">
+    <h2 class="title-2" id="q4">4. When a demo has ended (decided: A)</h2>
+    <p class="body lede">A visitor who comes back after 24 hours finds the account gone. The device forgets it, and the sign-in page says why, once.</p>
+
+    <section class="option" id="o4a" data-recommended aria-labelledby="o4a-h">
+      <div class="option-head"><h3 class="title-3" id="o4a-h">A. The card’s intro says it</h3><span class="label option-tag">Option 4A</span></div>
+      <p class="body">The intro line already changes when a session ends; here it reads the demo’s end instead. Nothing new on the page. The demo button from question 1 stays.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Your demo has ended, and its account was deleted. Try it again, or create an account to keep your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+          </div></div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="auth"><div class="card">
+            <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+            <h4 class="title-1">Sign in</h4>
+            <p class="body muted intro">Your demo has ended, and its account was deleted. Try it again, or create an account to keep your weeks.</p>
+            <div class="form">
+              <div class="field"><label class="label">Email</label><div class="input"></div></div>
+              <div class="field"><label class="label">Password</label><div class="input"></div></div>
+              <button class="btn primary mt-2" type="button">Sign in</button>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="option" id="o4b" aria-labelledby="o4b-h">
+      <div class="option-head"><h3 class="title-3" id="o4b-h">B. A neutral Banner above the card</h3><span class="label option-tag">Option 4B</span></div>
+      <p class="body">The intro stays “Sign in to see your weeks.”; a neutral Banner above the card says the demo ended. Louder; a second Banner use on a page that has none today.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="auth">
+            <div class="banner" style="max-width:384px; width:100%"><div class="body-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p class="body"><span class="lead">Your demo has ended.</span> Its account was deleted.</p></div></div>
+            <div class="card">
+              <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+              <h4 class="title-1">Sign in</h4>
+              <p class="body muted intro">Sign in to see your weeks.</p>
+              <div class="form">
+                <div class="field"><label class="label">Email</label><div class="input"></div></div>
+                <div class="field"><label class="label">Password</label><div class="input"></div></div>
+                <button class="btn primary mt-2" type="button">Sign in</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="auth">
+            <div class="banner" style="max-width:384px; width:100%"><div class="body-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p class="body"><span class="lead">Your demo has ended.</span> Its account was deleted.</p></div></div>
+            <div class="card">
+              <img class="wordmark wm-ink" src="tracker-wordmark-ink.svg" alt="Tracker"><img class="wordmark wm-light" src="tracker-wordmark-light.svg" alt="Tracker">
+              <h4 class="title-1">Sign in</h4>
+              <p class="body muted intro">Sign in to see your weeks.</p>
+              <div class="form">
+                <div class="field"><label class="label">Email</label><div class="input"></div></div>
+                <div class="field"><label class="label">Password</label><div class="input"></div></div>
+                <button class="btn primary mt-2" type="button">Sign in</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ===================== 5. Sign out ===================== -->
+  <section class="question" aria-labelledby="q5">
+    <h2 class="title-2" id="q5">5. Signing out of a demo (decided: A)</h2>
+    <p class="body lede">Sign out deletes a demo at once, so it asks first, in the ConfirmDialog card. Only the words differ.</p>
+
+    <section class="option" id="o5a" data-recommended aria-labelledby="o5a-h">
+      <div class="option-head"><h3 class="title-3" id="o5a-h">A. “End the demo?”</h3><span class="label option-tag">Option 5A</span></div>
+      <p class="body">Names what happens and points at the way to keep it. The button says the act, “End demo”.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="stage">
+            <div class="content"><div class="rows"><div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div><div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div></div></div>
+            <div class="scrim"></div>
+            <div class="dialog" role="alertdialog" aria-labelledby="s5a-l">
+              <h4 class="title-2" id="s5a-l">End the demo?</h4>
+              <p class="body">This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead.</p>
+              <div class="actions"><button class="btn secondary" type="button">Cancel</button><button class="btn primary" type="button">End demo</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="stage">
+            <div class="content"><div class="rows"><div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div><div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div></div></div>
+            <div class="scrim"></div>
+            <div class="dialog" role="alertdialog" aria-labelledby="s5a-d">
+              <h4 class="title-2" id="s5a-d">End the demo?</h4>
+              <p class="body">This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead.</p>
+              <div class="actions"><button class="btn secondary" type="button">Cancel</button><button class="btn primary" type="button">End demo</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="option" id="o5b" aria-labelledby="o5b-h">
+      <div class="option-head"><h3 class="title-3" id="o5b-h">B. “Sign out of the demo?”</h3><span class="label option-tag">Option 5B</span></div>
+      <p class="body">Keeps the word the menu uses, and says the deletion on the button.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+          <div class="stage">
+            <div class="content"><div class="rows"><div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div><div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div></div></div>
+            <div class="scrim"></div>
+            <div class="dialog" role="alertdialog" aria-labelledby="s5b-l">
+              <h4 class="title-2" id="s5b-l">Sign out of the demo?</h4>
+              <p class="body">Signing out deletes this demo account and everything in it.</p>
+              <div class="actions"><button class="btn secondary" type="button">Stay</button><button class="btn primary" type="button">Sign out and delete</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+          <div class="stage">
+            <div class="content"><div class="rows"><div class="row"><span class="name">Squat</span><span class="boxes"><span class="on"></span><span class="on"></span><span></span></span></div><div class="row"><span class="name">Bench press</span><span class="boxes"><span class="on"></span><span></span><span></span></span></div></div></div>
+            <div class="scrim"></div>
+            <div class="dialog" role="alertdialog" aria-labelledby="s5b-d">
+              <h4 class="title-2" id="s5b-d">Sign out of the demo?</h4>
+              <p class="body">Signing out deletes this demo account and everything in it.</p>
+              <div class="actions"><button class="btn secondary" type="button">Stay</button><button class="btn primary" type="button">Sign out and delete</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

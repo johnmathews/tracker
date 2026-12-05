@@ -64,6 +64,24 @@ export function signedIn(cache: SyncState = emptyState()): FakeApi {
   return api
 }
 
+/**
+ * A browser already signed in to the visitor demo: the fake API holds a guest account, the session
+ * is remembered as a guest's, and the guest's cache holds `cache`. Returns the API and the guest's
+ * name.
+ */
+export function signedInGuest(cache: SyncState = emptyState()): { api: FakeApi; guest: string } {
+  const api = new FakeApi()
+  const guest = api.addGuest()
+  api.signedIn = guest
+  vi.stubGlobal('fetch', api.fetch)
+  localStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({ user: guest, guestUntil: api.guests.get(guest) }),
+  )
+  localStorage.setItem(CACHE_PREFIX + guest, JSON.stringify(cache))
+  return { api, guest }
+}
+
 /** A cache whose first three trackers' sections are always there, as `emptyState` makes them. */
 export type CachedState = ReturnType<typeof emptyState>
 
