@@ -116,7 +116,7 @@ Every reader keeps these rules:
 
 | Table               | Key                                 | Columns                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`             | `id`                                | `username` (unique, case-insensitive; the lower-cased email for a signed-up account), `password_hash`, `disabled`, the old lockout columns (unused, §4), `created_at`, `email_confirmed_at`, `admin` (0 or 1: may publish to the shared library, §3.5)                                                                                                                             |
+| `users`             | `id`                                | `username` (unique, case-insensitive; the lower-cased email for a signed-up account), `password_hash`, `disabled`, the old lockout columns (unused, §4), `created_at`, `email_confirmed_at`, `admin` (0 or 1: may publish to the shared library, §3.5), `ask` (0 or 1, §3.2), `guest_until` and `guest_client` (set only for a guest, §4) |
 | `sessions`          | `token_hash`                        | `user_id`, `created_at`, `last_seen`, `expires_at`                                                                                                                                                                                                                                                                                                             |
 | `invites`           | `token_hash`                        | `kind` (`invite` or `reset`), `username`, `user_id` (resets), `expires_at`, `used_at`, `mailed` (a reset sent by email)                                                                                                                                                                                                                                        |
 | `confirmations`     | `token_hash`                        | `user_id`, `created_at`, `expires_at`, `used_at`: confirm-your-email links                                                                                                                                                                                                                                                                                     |
@@ -269,6 +269,12 @@ may not ask until `tracker-admin ask` lets it. The step sets it to 1 for every a
 there, which keeps Ask as it was for them. It only adds a column, so rolling the code back leaves
 it unused, and every account asks again.
 
+Version 24 adds guest accounts (§4): `users.guest_until` (Unix seconds, when the guest ends) and
+`users.guest_client` (the client that made it, as lockout counts clients), both nullable, and an
+index on `guest_until`. Every account already there reads as a member, with both NULL. It only
+adds, so rolling the code back leaves the columns unused. Guest rows would then count as ordinary
+accounts nobody can sign in to, and `DELETE FROM users WHERE guest_until IS NOT NULL` removes them.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -301,9 +307,11 @@ but the same `Content-Type` header.
 | `GET /healthz`                             | no      | `SELECT 1`; `{"ok": true}`                                                                                                                          |
 | `POST /auth/login`                         | no      | `{username, password}` → the account and the session cookie                                                                                         |
 | `POST /auth/signup`                        | no      | `{email, password}` creates an account → the account and the cookie                                                                                 |
-| `POST /auth/logout`                        | session | ends this session and clears the cookie; 204                                                                                                        |
-| `GET /auth/me`                             | session | the account: `{username}`, plus `admin` and `confirmed` (below)                                                                                     |
-| `GET /auth/options`                        | no      | `{mail, ask}`: whether this API sends email (§4.1), and whether it answers this session's account's questions (§3.2); `ask` is false signed out |
+| `POST /auth/guest`                         | no      | `{}` creates a guest filled with the demo data → 201 the account, with `guest`, and the cookie (§4)                                                 |
+| `POST /auth/keep`                          | session | a guest's `{email, password}` makes it a member under that email → the account, without `guest`, and the cookie; 403 `not-guest` for a member (§4) |
+| `POST /auth/logout`                        | session | ends this session and clears the cookie; for a guest, deletes the account and all its data (§4); 204                                               |
+| `GET /auth/me`                             | session | the account: `{username}`, plus `admin`, `confirmed` and `guest` (below)                                                                            |
+| `GET /auth/options`                        | no      | `{mail, ask, demo}`: whether this API sends email (§4.1), whether it answers this session's account's questions (§3.2), and whether it makes guests (§4); `ask` is false signed out and for a guest |
 | `POST /auth/forgot`                        | no      | `{email}` → 202 `{}` for any well-formed email; a reset link goes to a matching account (§4.1)                                                      |
 | `POST /auth/confirm`                       | no      | `{token}` confirms the email → the account; 410 `gone` otherwise                                                                                    |
 | `POST /auth/confirm/resend`                | session | a new confirm link → 202 `{}`; refusals in §4.1                                                                                                     |
@@ -365,7 +373,8 @@ tabs and clients work unchanged). An admin's also carries `admin: true` (§3.5);
 account's has no such key. The flag is read from `users` on every request, so a remembered session
 sees a change at its next `/auth/me`. While mail is on the account also carries `confirmed`, true
 once the address is confirmed. A legacy account still named by a username (below), and every
-account while mail is off, has no such key.
+account while mail is off, has no such key. A guest's carries `guest: {until}`, the Unix second its
+account ends (§4); a member's has no such key.
 
 `GET /state` returns `{trackers, sections, detailsByWeek, detailRevsByWeek, details, detailRevs,
 settings, today, runs}`, plus the keys of the version 5 state, below:
@@ -1524,6 +1533,53 @@ out, an admin's export included, and import never writes it.
   with `Retry-After` saying when the oldest of them leaves the hour. The caps are checked before the password is
   hashed and again under the write lock with the insert, so parallel sign-ups cannot pass them.
   Sign-ups wait for the same bounded hasher as logins and get 503 `busy` the same way.
+- **Guest accounts.** `POST /auth/guest` with `{}` makes a guest: an ordinary account that ends
+  `guest_until`, 24 hours after it was made. It is named `guest-` and 16 random URL-safe
+  characters, with no `@`, so no mail goes to it. Its password hash is a fixed string argon2
+  cannot read, so nobody signs in to it with a password: the session cookie this call sets is the
+  only way in. The account comes filled as `tracker-admin seed-demo` fills one (§5): three weeks of
+  demo marks in the first three trackers, dated by `TIMEZONE`, and the Beginner 5×5 programme with
+  a run in its fourth week. Creation, the seed and the session commit in one transaction, so a
+  failure leaves no guest. The shared library is never touched. The response is the account with
+  `guest: {until}`, 201. The guest's session ends at `guest_until` and never slides past it, and
+  the cookie's `Max-Age` stops there too. From then on the session gets 401 `auth`, before
+  anything deletes the account. Guests don't count towards `MAX_USERS` or sign-up's hourly limit.
+  They have caps of their own, checked before the insert and again under the write lock:
+  - `MAX_GUESTS` 0 turns the demo off: 403 `demo-off`, and `/auth/options` says `demo: false`.
+  - At `MAX_GUESTS` live guests (default 20), 403 `demo-full`, with `Retry-After` and
+    `retryAfter` saying when the first of them ends.
+  - At `GUESTS_PER_CLIENT_HOUR` guests (default 3) made by one client in a rolling hour, 429
+    `too-many` with `Retry-After` and `retryAfter`, as sign-up's limit. The client is counted as
+    lockout counts it, and kept in `guest_client`; requests from no known client share one count.
+    A guest counts from when it was made, even once deleted, so a loop of Try the demo and sign
+    out still reaches the limit. The count lives in the API process, like lockout's, so a restart
+    forgets it.
+- **Deleting guests.** A guest's `POST /auth/logout` deletes its account at once, with every
+  row it owns (each per-user table cascades from `users`); a member's sign-out deletes nothing.
+  An ended guest (`guest_until` passed) is deleted by a sweep that runs when a guest is made, at
+  each sign-in, and hourly in the backup thread before its copy. The sweep deletes only rows whose
+  `guest_until` is set and past, never a member's, and logs one line with how many it deleted.
+  A sweep that fails is logged and the backup still runs. Each deleted account's in-memory
+  lockout state goes with it, since SQLite gives a later account the same id.
+- **What a guest can't do.** A guest's session gets 403 `guest` from `GET`, `POST` and `DELETE
+  /api/tokens`, `POST /api/import`, `POST /auth/confirm/resend`, and `POST /auth/confirm` when the
+  request carries a live guest session. This is checked before anything else the route checks.
+  A personal token on a guest's account is refused as if unknown (401 on `/mcp`), and Ask is off
+  for a guest: `/auth/options` says `ask: false` and `/api/ask` gets 403 `ask-not-allowed`,
+  whatever `tracker-admin ask` says. OAuth can't reach a guest either, since approving a
+  connection signs in with a password (§3.3). Export, and every other route, works as for a member.
+- **Keeping a guest.** `POST /auth/keep` with `{email, password}`, from a guest's session, turns the
+  guest into a member and keeps its id, so every tracker, mark and run stays. The email and password
+  go through sign-up's checks, with sign-up's refusals: 400 `email`, 400 `password`, 409 `exists`
+  for a taken email, 403 `closed` at `MAX_USERS`, and 429 `too-many` past the hourly limit, since a
+  kept account is a new member. The password is hashed in the same bounded queue (503 `busy`). Under
+  the write lock the account must still be a live guest. Then `username` becomes the email,
+  `password_hash` the new hash and `created_at` now, and `guest_until` and `guest_client` are
+  cleared. From then on it counts towards `MAX_USERS` and the hourly limit like any sign-up, and no
+  sweep deletes it. Its sessions carry on, now for 90 days as a member's do, and the cookie is set
+  again for that long. With mail on, a confirm link goes to the address, as after sign-up. The
+  response is the account, with no `guest` key. A member's call gets 403 `not-guest`, and a guest
+  that ended meanwhile gets 401 `auth`. A refusal leaves the guest as it was.
 - **Invites.** `tracker-admin invite <email>` mints a single-use link,
   `$PUBLIC_ORIGIN/#/invite/<token>`, valid for 7 days. The person opens it and chooses a password
   (10 to 256 characters). The account is the email the invite names, under sign-up's email rule
@@ -1645,7 +1701,7 @@ resets are `tracker-admin`'s, as before.
 ```sh
 docker compose exec fitness-api tracker-admin invite alice@example.com   # prints the invite link
 docker compose exec fitness-api tracker-admin reset alice@example.com    # prints a reset link
-docker compose exec fitness-api tracker-admin users            # email, active or disabled, admin or user, ask, created, sessions, tokens
+docker compose exec fitness-api tracker-admin users            # email, active or disabled, admin or user, ask, created, sessions, tokens; guests apart
 docker compose exec fitness-api tracker-admin admin alice@example.com        # may publish to the shared library
 docker compose exec fitness-api tracker-admin admin --off alice@example.com  # may no longer
 docker compose exec fitness-api tracker-admin ask alice@example.com          # may use Ask (a new account may not, §3.2)
@@ -1660,10 +1716,16 @@ docker compose exec fitness-api tracker-admin token revoke alice@example.com <pr
 docker compose exec fitness-api tracker-admin token revoke alice@example.com --all
 ```
 
+`users` lists members first, then guests (§4), each marked `guest (until <time>)` in place of
+admin or user, and ends with a count of each, as `2 accounts and 1 guest`. Only the accounts
+count towards `MAX_USERS`.
+
 `token create` and `token list` show each token's prefix as `trk_` and its 8 characters, and
 `token revoke` takes it in that form or without the `trk_`. The `trk_` form never starts with
 `-`, so the shell and the CLI read it as an argument. A prefix that names no token of that account
 fails with status 1 and revokes nothing.
+`token create` refuses a demo account (a guest, §4) with status 1, since its token would never
+work.
 
 `tracker-admin seed-demo [email] [--password …]` is for a local stack only. It refuses unless
 `PUBLIC_ORIGIN` is `http://localhost` or `http://127.0.0.1` (any port) and `COOKIE_SECURE=false`.
@@ -1677,6 +1739,9 @@ goals, and a day over the pick. This week's squats (3 sets) count sets (K198): 1
 and 3 of 3 on Tuesday and Friday, each beside the mark the count sets. A day after today has no
 mark and no count, and a day the account has marked keeps its mark with no count. Push-ups,
 Running and Fish get details, so the item page has something to show.
+It stays local-only because it makes a fixed, confirmed account with a known password, which must
+never exist on a public host. A visitor to a public host uses Try the demo instead (§4, guest
+accounts), which seeds the same weeks into an account of their own.
 
 It also adds a running programme, so the local stack shows one ([programmes.md](programmes.md)).
 The library gains the beginner programme of `fixtures/programmes/valid/beginner-5x5.json` under
@@ -1726,6 +1791,8 @@ shared library with any programme in it is left as it is.
 | `CLIENT_IP_HEADER`  | (unset)               | the header the proxy in front puts the client's address in, such as `CF-Connecting-IP`. Lockout and the hasher queue count clients by it (§4), only on requests from `TRUSTED_PROXIES`. A value that is not a header name stops the API at startup |
 | `TRUSTED_PROXIES`   | (unset)               | addresses or CIDR networks, separated by commas, whose `CLIENT_IP_HEADER` is believed: the socket peer must be in one. Empty, the header is never believed. The first request from a trusted proxy without a usable header logs one warning. A bad value stops the API at startup |
 | `LOCKOUT_ACCOUNT_PER_HOUR` | `50`           | failed sign-ins one account takes in an hour from all clients before it admits only clients known to it (§4); 1 or more |
+| `MAX_GUESTS`        | `20`                  | live guest accounts at once (§4); `0` turns the demo off and `/auth/options` says `demo: false` |
+| `GUESTS_PER_CLIENT_HOUR` | `3`              | guest accounts one client may make in any rolling hour (§4); 1 or more    |
 
 **Logging.** The API's own lines go to stderr at info and above (`docker logs fitness-api`), once
 each, as `INFO:  tracker_api.<module> …`. They don't also go on to the root logger, which the MCP
@@ -1743,6 +1810,9 @@ A background thread writes `$DATA_DIR/backup/fitness-YYYYMMDD.db` with `VACUUM I
 (checked hourly, and at startup) and keeps the newest seven. The copy is a consistent, compact
 database even while the API is writing. PBS backs up the whole directory on infra-vm. Settings →
 Export gives each person a JSON copy of their own data as well.
+
+A deleted guest (§4), like any deleted data, stays in the daily copies until they roll off, up to
+`BACKUP_KEEP` days (7 by default).
 
 ## 8. Accepted risks
 
@@ -1774,6 +1844,12 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
   and each stranger's data is bounded by the quota. `tracker-admin users` shows who signed up and
   `disable` blocks one, but a disabled account still counts towards `MAX_USERS`, so only raising
   it reopens sign-up.
+- **Strangers can fill the demo.** Twenty demos fill the default `MAX_GUESTS`: at once from 20
+  clients, or in 7 hours from one at 3 an hour. After that Try the demo says it is full until the
+  oldest guest ends, within 24 hours. Nothing else is harmed: guests count towards neither
+  `MAX_USERS` nor the sign-up hour, and each guest's data is bounded by the quota and deleted when
+  it ends. Without `CLIENT_IP_HEADER` behind a proxy, every visitor is one client, so 3 demos an
+  hour serve everyone.
 - **Lockout reveals which emails have accounts.** Five wrong passwords lock a real account for
   that client, but an unknown email never locks, so guessing shows which emails have accounts.
   Emails are easier to guess than the invite usernames accounts once had. Because the lock is
@@ -1917,7 +1993,21 @@ Tests sit in `api/tests/`:
   hourly limit (invites not counted), parallel sign-ups against the cap and for one email, and a
   reset for an email account; API tokens: lookup and scope, malformed and unknown tokens, disabled
   accounts, revocation by a reset, `disable` and `revoke-sessions`, hash-only storage, and the
-  daily `last_used_at`.
+  daily `last_used_at`. For guests: they count towards neither `MAX_USERS` nor the hourly sign-up
+  limit, and nobody signs in to one with a password, the attempt failing without a crash.
+- `test_guest.py`: the visitor demo (§4, K212–K217). The guest caps' defaults, environment and
+  bad values; Try the demo making a filled account that ends in 24 hours, its row (end, client,
+  no usable password), no password sign-in, each guest its own, the Origin rule, no guest left
+  by a failed seed, and the shared library untouched; `MAX_GUESTS` 0 and `/auth/options`; the
+  live cap, an ended guest freeing its place, the per-client hour and parallel guests against the
+  cap; the session ending at `guest_until` without sliding past it, and 401 before any sweep;
+  `guest` on `/auth/me` for a guest and not for a member; sign-out deleting a guest and its rows
+  and a member's nothing; the sweep (ended guests only, one log line with no names, on creating a
+  guest and on sign-in) and a reused id carrying no lockout; 403 `guest` from the member-only
+  routes, resend and confirm, with export working; no token made for or accepted from a guest,
+  and Ask off; and keeping: the same id under a free email, the confirm link, no sweep after,
+  the new sign-in, sign-up's refusals leaving the guest, 403 `not-guest`, a session needed, the
+  checks again under the write lock, an ended guest refused, `MAX_USERS`, and a fresh lockout.
 - `test_mail.py`: the Resend request's shape and its errors, the two emails (words, escaping,
   the email rules) and the EmailLayout card being current, `GET /auth/options`, confirming
   (links, expiry, resend and its limits, invited accounts, mail off, a failed send), forgot
@@ -1947,7 +2037,9 @@ Tests sit in `api/tests/`:
   programmes: the library programme and a run started weeks back, a second run adding no run, an
   account from before it getting both, a deleted library programme put back without a second run,
   and the CLI printing the run's overview address. For the shared library: one programme added to
-  an empty shared library and none to one with programmes, and the CLI saying so.
+  an empty shared library and none to one with programmes, and the CLI saying so. For guests,
+  `seed_guest`: the same fill as `seed-demo` on any origin, since it prints no login, the shared
+  library left empty or full as it was, and the dates taken from the configured time zone.
 - `test_programme.py`: the programme format: parsing and validation against the fixtures in
   `fixtures/programmes/` (every error with its path), the committed JSON Schema, the parameters,
   and the expansion of values: rounding, `add` and `rate` steps, the cap, scales, overrides, and
@@ -1999,7 +2091,11 @@ Tests sit in `api/tests/`:
   and `REVERT_WEEK_DETAILS` giving back version 19, and step 21's counted sets: every tick row
   reading 0 and every mark event NULL, every other row and table kept), configuration from the environment (`TIMEZONE`, and the
   week turning over at local midnight), daily copies, `tracker-admin` (`admin` and `admin --off`
-  with `users` showing the flag included).
+  with `users` showing the flag included). For guests: step 24 adds `guest_until` and
+  `guest_client` as NULL on every account, with an index and every other row and table kept; a
+  nested `transaction` is a savepoint, so a guest's creation and seed commit as one; the hourly
+  backup thread deletes ended guests before its copy, and a failed sweep doesn't stop the copy;
+  `token create` makes none for a guest; and `users` marks guests and counts them apart.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`

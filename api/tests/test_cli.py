@@ -316,6 +316,20 @@ def test_a_disabled_account_gets_no_token(
     assert conn.execute("SELECT count(*) FROM api_tokens").fetchone()[0] == 0
 
 
+def test_a_guest_gets_no_token(
+    env: dict[str, str],
+    conn: sqlite3.Connection,
+    capsys: pytest.CaptureFixture[str],
+    alice: int,
+) -> None:
+    """A token on a demo account would never work (token_user refuses it), so none is made."""
+    conn.execute("UPDATE users SET guest_until = 4102444800 WHERE id = ?", (alice,))
+    code, out, err = run(env, capsys, "token", "create", "alice@example.com", "--name", "laptop")
+    assert (code, out) == (1, "")
+    assert "alice@example.com: is a demo account; it can hold no token until it is kept" in err
+    assert conn.execute("SELECT count(*) FROM api_tokens").fetchone()[0] == 0
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -330,3 +344,37 @@ def test_token_usage_errors(
     with pytest.raises(SystemExit) as e:
         run(env, capsys, *argv)
     assert e.value.code == 2
+
+
+def test_users_marks_guests_and_counts_them_apart(
+    env: dict[str, str],
+    config: Config,
+    conn: sqlite3.Connection,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """docs/api.md §5: members first, then guests with when they end, and a count of each."""
+    auth.signup(conn, config, "zed@example.com", PASSWORD)
+    token = auth.CLIENT.set(auth.Client("10.0.0.1", vouched=False))
+    try:
+        uid = auth.create_guest(conn, config)
+    finally:
+        auth.CLIENT.reset(token)
+    (name,) = conn.execute("SELECT username FROM users WHERE id = ?", (uid,)).fetchone()
+    code, out, _ = run(env, capsys, "users")
+    assert code == 0
+    lines = out.splitlines()
+    assert re.match(r"zed@example\.com +active +user +since ", lines[0]), lines
+    guest = re.escape(name) + r" +active +guest \(until 2026-10-24 08:00 UTC\) +since "
+    assert re.match(guest, lines[1]), lines
+    assert lines[2:] == ["1 account and 1 guest."]
+
+
+def test_users_counts_accounts_with_no_guests(
+    env: dict[str, str],
+    config: Config,
+    conn: sqlite3.Connection,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    auth.signup(conn, config, "a@example.com", PASSWORD)
+    auth.signup(conn, config, "b@example.com", PASSWORD)
+    assert run(env, capsys, "users")[1].splitlines()[-1] == "2 accounts and 0 guests."

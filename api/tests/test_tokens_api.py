@@ -231,6 +231,14 @@ def test_a_created_token_calls_whoami_over_mcp(alice: TestClient, config: Config
     assert listed(alice)[0]["lastUsedAt"] == config.clock()
 
 
+def test_a_guest_gets_no_tokens(client: TestClient, conn: sqlite3.Connection) -> None:
+    """docs/api.md §4: a guest's session gets 403 `guest` from the routes, and makes none."""
+    assert client.post("/api/auth/guest", json={}).status_code == 201
+    for r in (client.get("/api/tokens"), make(client), drop(client, "abcdefgh")):
+        assert (r.status_code, r.json()) == (403, {"error": "guest"})
+    assert conn.execute("SELECT count(*) FROM api_tokens").fetchone()[0] == 0
+
+
 def test_a_revoked_token_stops_working(alice: TestClient, config: Config) -> None:
     made = make(alice).json()
     drop(alice, f"{made['info']['prefix']}")

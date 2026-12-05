@@ -1,5 +1,5 @@
-"""Passwords, lockout, sessions, invite and reset links, email confirmation and personal API tokens
-(docs/api.md §4)."""
+"""Passwords, lockout, sessions, guest accounts, invite and reset links, email confirmation and
+personal API tokens (docs/api.md §4)."""
 
 import hashlib
 import ipaddress
@@ -117,6 +117,13 @@ EMAIL_RE = re.compile(r"[!-?A-~]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 MAX_EMAIL = 254
 HOUR = 3600
 
+#: A guest's name is this and 16 random URL-safe characters: no `@`, so no mail can go to it, and
+#: printable ASCII, so it travels in X-Expected-User.
+GUEST_PREFIX = "guest-"
+#: A guest's password hash: not a hash argon2 can read, so `verify_password` is always False and
+#: nobody signs in to a guest with a password.
+GUEST_HASH = "!guest"
+
 LinkKind = Literal["invite", "reset"]
 TokenScope = Literal["read", "write"]
 
@@ -149,6 +156,8 @@ class SessionUser:
     admin: bool
     #: Whether the account may use Ask (`tracker-admin ask`), read the same way (docs/api.md §3.2).
     ask: bool = False
+    #: When a guest account ends, in Unix seconds; None for a member (docs/api.md §4).
+    guest_until: int | None = None
 
 
 @dataclass(frozen=True)
@@ -359,8 +368,11 @@ def login(conn: sqlite3.Connection, config: Config, username: str, password: str
       account.
     - Past `lockout_account_per_hour` failures on the account from all clients, only clients that
       signed in to it since the process started, or that carry a session for it, may try.
+
+    Ended guests are swept first (`delete_guests`).
     """
     now = config.clock()
+    delete_guests(conn, config, now)
     row = conn.execute(
         "SELECT id, password_hash FROM users WHERE username = ?", (username,)
     ).fetchone()
@@ -407,12 +419,15 @@ def normal_email(email: str) -> str:
 
 
 def _signup_refusal(conn: sqlite3.Connection, config: Config, now: int) -> AuthError | None:
-    """Why sign-up is shut right now: the account cap, or the hourly limit with its wait."""
-    if conn.execute("SELECT count(*) FROM users").fetchone()[0] >= config.max_users:
+    """Why sign-up is shut right now: the account cap, or the hourly limit with its wait. Guests
+    count towards neither: they have caps of their own (`_guest_refusal`)."""
+    members = conn.execute("SELECT count(*) FROM users WHERE guest_until IS NULL").fetchone()[0]
+    if members >= config.max_users:
         return AuthError("closed")
     # Only sign-ups count towards the hour: an account made from a used invite does not.
     recent = conn.execute(
-        "SELECT created_at FROM users u WHERE created_at > ? AND NOT EXISTS"
+        "SELECT created_at FROM users u WHERE created_at > ? AND guest_until IS NULL"
+        " AND NOT EXISTS"
         " (SELECT 1 FROM invites i WHERE i.kind = 'invite' AND i.used_at IS NOT NULL"
         " AND i.username = u.username) ORDER BY created_at",
         (now - HOUR,),
@@ -423,15 +438,24 @@ def _signup_refusal(conn: sqlite3.Connection, config: Config, now: int) -> AuthE
     return None
 
 
-def signup(conn: sqlite3.Connection, config: Config, email: str, password: str) -> int:
-    """Create an account named by its email, lower-cased; returns the new user's id."""
+def _new_member(
+    conn: sqlite3.Connection, config: Config, email: str, password: str
+) -> tuple[str, str]:
+    """Sign-up's checks on a new member's email and password, then the password's hash; returns
+    the email as stored and the hash. AuthError `email`, `password`, `closed`, `too-many` or
+    `busy`. The caps are checked before the hash, so a closed sign-up costs nothing; the caller
+    checks them again under the write lock."""
     email = normal_email(email)
     if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
         raise AuthError("password")
-    # Checked before the hash so a closed sign-up costs nothing, and again under the write lock.
     if refusal := _signup_refusal(conn, config, config.clock()):
         raise refusal
-    password_hash = hash_password(password)
+    return email, hash_password(password)
+
+
+def signup(conn: sqlite3.Connection, config: Config, email: str, password: str) -> int:
+    """Create an account named by its email, lower-cased; returns the new user's id."""
+    email, password_hash = _new_member(conn, config, email, password)
     now = config.clock()
     with transaction(conn):
         if refusal := _signup_refusal(conn, config, now):
@@ -446,39 +470,202 @@ def signup(conn: sqlite3.Connection, config: Config, email: str, password: str) 
         return int(cur.lastrowid or 0)
 
 
+# When each client made its guests in the last hour, per database, in this process. Counted here
+# rather than from `users`, because a guest's sign-out deletes its row: a loop of Try the demo and
+# sign out must still reach the limit. A client the API cannot name shares the "" bucket. A restart
+# forgets it, which only lifts the limit early, as it does lockout.
+_GUESTS_MADE: dict[tuple[str, str], list[int]] = {}
+_GUESTS_LOCK = threading.Lock()
+
+
+def _guests_made(config: Config, client: str | None, now: int) -> list[int]:
+    """The times this client made a guest within the hour, oldest first."""
+    with _GUESTS_LOCK:
+        key = (str(config.db_path), client or "")
+        made = [t for t in _GUESTS_MADE.get(key, []) if t > now - HOUR]
+        if made:
+            _GUESTS_MADE[key] = made
+        else:
+            _GUESTS_MADE.pop(key, None)
+        return made
+
+
+def _note_guest_made(config: Config, client: str | None, now: int) -> None:
+    with _GUESTS_LOCK:
+        if len(_GUESTS_MADE) >= MAX_TRACKED:
+            for k, times in list(_GUESTS_MADE.items()):
+                if times[-1] <= now - HOUR:
+                    del _GUESTS_MADE[k]
+        _GUESTS_MADE.setdefault((str(config.db_path), client or ""), []).append(now)
+
+
+def _guest_refusal(
+    conn: sqlite3.Connection, config: Config, now: int, client: str | None
+) -> AuthError | None:
+    """Why no guest can be made right now: the demo is off, every place is taken (with the wait
+    until the first live guest ends), or this client has made its hourly share (with the wait
+    until the oldest of them leaves the hour; `_GUESTS_MADE`, so a deleted guest still counts).
+    Only live guests take a place: one past its `guest_until` is gone for every purpose but the
+    disk."""
+    if config.max_guests == 0:
+        return AuthError("demo-off")
+    live = conn.execute(
+        "SELECT guest_until FROM users WHERE guest_until > ? ORDER BY guest_until", (now,)
+    ).fetchall()
+    if len(live) >= config.max_guests:
+        first = live[len(live) - config.max_guests]["guest_until"]
+        return AuthError("demo-full", retry_after=first - now)
+    recent = _guests_made(config, client, now)
+    if len(recent) >= config.guests_per_client_hour:
+        first = recent[len(recent) - config.guests_per_client_hour]
+        return AuthError("too-many", retry_after=first + HOUR - now)
+    return None
+
+
+def create_guest(conn: sqlite3.Connection, config: Config) -> int:
+    """Create a guest account for the request's client (`CLIENT`), ending `guest_hours` from now;
+    returns its id. AuthError `demo-off`, `demo-full` or `too-many`, checked first and again
+    under the write lock with the insert, so parallel requests cannot pass the caps. It hashes
+    nothing, so it never waits for the hasher. A caller inside a transaction (the endpoint, which
+    seeds the guest too) makes the insert part of it."""
+    found = CLIENT.get()
+    client = found.key if found else None
+    if refusal := _guest_refusal(conn, config, config.clock(), client):
+        raise refusal
+    now = config.clock()
+    with transaction(conn):
+        delete_guests(conn, config, now)
+        if refusal := _guest_refusal(conn, config, now, client):
+            raise refusal
+        cur = conn.execute(
+            "INSERT INTO users (username, password_hash, created_at, guest_until, guest_client)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (
+                GUEST_PREFIX + secrets.token_urlsafe(12),
+                GUEST_HASH,
+                now,
+                now + config.guest_hours * HOUR,
+                client,
+            ),
+        )
+        # Counted even if the caller's transaction rolls back (a failed seed): the attempt still
+        # held the write lock.
+        _note_guest_made(config, client, now)
+        return int(cur.lastrowid or 0)
+
+
+def delete_guests(conn: sqlite3.Connection, config: Config, now: int) -> int:
+    """Delete every guest that has ended (`guest_until` set and not after `now`), with all its
+    rows, which cascade from `users`; returns how many. A member is never deleted: its
+    `guest_until` is NULL. Run when a guest is made, at sign-in and hourly (docs/api.md §4)."""
+    ended = "FROM users WHERE guest_until IS NOT NULL AND guest_until <= ?"
+    # A read first, so a sweep with nothing to do never takes the write lock.
+    if conn.execute(f"SELECT 1 {ended} LIMIT 1", (now,)).fetchone() is None:
+        return 0
+    with transaction(conn):
+        ids = [r[0] for r in conn.execute(f"DELETE {ended} RETURNING id", (now,)).fetchall()]
+    for uid in ids:
+        # SQLite gives a later account the same id: it must not inherit this one's lockout.
+        _forget_failures(config, uid)
+    if ids:
+        log.info("ended guests deleted: %d", len(ids))
+    return len(ids)
+
+
+def keep_guest(
+    conn: sqlite3.Connection, config: Config, user_id: int, email: str, password: str
+) -> None:
+    """Make a live guest a member named by its email, with a password (docs/api.md §4). It keeps
+    its id, so all its data stays, and its sessions now last `session_days`. Sign-up's checks and
+    refusals come first (`_new_member`). Under the write lock: AuthError `not-guest` for a
+    member, `auth` for a guest that ended or was deleted meanwhile, then the caps and the taken
+    email (`exists`) again. A refusal changes nothing."""
+    email, password_hash = _new_member(conn, config, email, password)
+    now = config.clock()
+    with transaction(conn):
+        row = conn.execute("SELECT guest_until FROM users WHERE id = ?", (user_id,)).fetchone()
+        if row is not None and row["guest_until"] is None:
+            raise AuthError("not-guest")
+        if row is None or row["guest_until"] <= now:
+            raise AuthError("auth")
+        if refusal := _signup_refusal(conn, config, now):
+            raise refusal
+        try:
+            conn.execute(
+                "UPDATE users SET username = ?, password_hash = ?, created_at = ?,"
+                " guest_until = NULL, guest_client = NULL WHERE id = ?",
+                (email, password_hash, now, user_id),
+            )
+        except sqlite3.IntegrityError:
+            raise AuthError("exists") from None
+        conn.execute(
+            "UPDATE sessions SET last_seen = ?, expires_at = ? WHERE user_id = ?",
+            (now, now + config.session_days * DAY, user_id),
+        )
+    # Failures counted against the guest's name must not lock the member out.
+    _forget_failures(config, user_id)
+
+
+def delete_account(conn: sqlite3.Connection, config: Config, user_id: int) -> None:
+    """Delete a guest's account with all its rows, as its sign-out does (docs/api.md §4).
+    AuthError `not-guest` for a member's, which is never deleted here."""
+    with transaction(conn):
+        cur = conn.execute("DELETE FROM users WHERE id = ? AND guest_until IS NOT NULL", (user_id,))
+        if cur.rowcount == 0:
+            raise AuthError("not-guest")
+    _forget_failures(config, user_id)
+
+
+def _session_end(config: Config, now: int, guest_until: int | None) -> int:
+    """When a session used now expires: `session_days` on, but never past a guest's end."""
+    end = now + config.session_days * DAY
+    return end if guest_until is None else min(end, guest_until)
+
+
 def create_session(conn: sqlite3.Connection, config: Config, user_id: int) -> str:
     token = secrets.token_urlsafe(32)
     now = config.clock()
+    (guest_until,) = conn.execute(
+        "SELECT guest_until FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
     conn.execute(
         "INSERT INTO sessions (token_hash, user_id, created_at, last_seen, expires_at)"
         " VALUES (?, ?, ?, ?, ?)",
-        (token_hash(token), user_id, now, now, now + config.session_days * DAY),
+        (token_hash(token), user_id, now, now, _session_end(config, now, guest_until)),
     )
     return token
 
 
 def session_user(conn: sqlite3.Connection, config: Config, token: str) -> SessionUser | None:
-    """The session's user, sliding its expiry when the last refresh is over a day old."""
+    """The session's user, sliding its expiry when the last refresh is over a day old. A guest's
+    session ends at `guest_until` and never slides past it (docs/api.md §4)."""
     now = config.clock()
     th = token_hash(token)
     row = conn.execute(
-        "SELECT s.user_id, s.last_seen, s.expires_at, u.username, u.disabled, u.admin, u.ask"
-        " FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+        "SELECT s.user_id, s.last_seen, s.expires_at, u.username, u.disabled, u.admin, u.ask,"
+        " u.guest_until FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
         (th,),
     ).fetchone()
     if row is None:
         return None
-    if row["expires_at"] <= now or row["disabled"]:
+    guest_until: int | None = row["guest_until"]
+    ended = guest_until is not None and guest_until <= now
+    if row["expires_at"] <= now or row["disabled"] or ended:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (th,))
         return None
     refreshed = now - row["last_seen"] > DAY
     if refreshed:
         conn.execute(
             "UPDATE sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?",
-            (now, now + config.session_days * DAY, th),
+            (now, _session_end(config, now, guest_until), th),
         )
     return SessionUser(
-        int(row["user_id"]), row["username"], refreshed, bool(row["admin"]), bool(row["ask"])
+        int(row["user_id"]),
+        row["username"],
+        refreshed,
+        bool(row["admin"]),
+        bool(row["ask"]),
+        guest_until,
     )
 
 
@@ -487,12 +674,24 @@ def session_may_ask(conn: sqlite3.Connection, config: Config, token: str) -> boo
     the expiry nor ends a stale session, so `GET /auth/options` changes nothing."""
     row = conn.execute(
         "SELECT s.expires_at, u.disabled, u.ask FROM sessions s JOIN users u ON u.id = s.user_id"
-        " WHERE s.token_hash = ?",
+        " WHERE s.token_hash = ? AND u.guest_until IS NULL",
         (token_hash(token),),
     ).fetchone()
     if row is None or row["disabled"]:
         return False
     return row["expires_at"] > config.clock() and bool(row["ask"])
+
+
+def session_guest(conn: sqlite3.Connection, config: Config, token: str) -> bool:
+    """Whether the session is a live guest's (docs/api.md §4). Only reads, as `session_may_ask`:
+    for a route anyone may call, such as a confirm link, that a guest's session may not."""
+    now = config.clock()
+    row = conn.execute(
+        "SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id"
+        " WHERE s.token_hash = ? AND s.expires_at > ? AND u.guest_until > ?",
+        (token_hash(token), now, now),
+    ).fetchone()
+    return row is not None
 
 
 def end_session(conn: sqlite3.Connection, token: str) -> None:
@@ -560,20 +759,22 @@ def create_token(
     """A new personal API token for the user, returned this once: only its hash is kept.
 
     AuthError `token-name` for a name that is not 1 to 64 printable characters once trimmed,
-    `no-user`, or `disabled`, since a disabled account's tokens would not work. With a `limit`,
-    `too-many-tokens` when the user already holds that many; the count and the insert share one
-    write transaction, so two requests cannot both take the last place."""
+    `no-user`, `disabled` or `guest`, since a disabled account's or a guest's tokens would not
+    work. With a `limit`, `too-many-tokens` when the user already holds that many; the count and
+    the insert share one write transaction, so two requests cannot both take the last place."""
     name = name.strip()
     if not 1 <= len(name) <= MAX_TOKEN_NAME or not name.isprintable():
         raise AuthError("token-name")
     with transaction(conn):
         user = conn.execute(
-            "SELECT id, disabled FROM users WHERE username = ?", (username,)
+            "SELECT id, disabled, guest_until FROM users WHERE username = ?", (username,)
         ).fetchone()
         if user is None:
             raise AuthError("no-user")
         if user["disabled"]:
             raise AuthError("disabled")
+        if user["guest_until"] is not None:
+            raise AuthError("guest")
         if limit is not None:
             held = conn.execute(
                 "SELECT COUNT(*) FROM api_tokens WHERE user_id = ?", (user["id"],)
@@ -598,7 +799,9 @@ def create_token(
 
 
 def token_user(conn: sqlite3.Connection, config: Config, token: str) -> TokenUser | None:
-    """The user a personal API token acts as, or None for an unknown, malformed or disabled one.
+    """The user a personal API token acts as, or None for an unknown, malformed or disabled one,
+    or one on a guest's account: guests get no tokens (docs/api.md §4), and the CLI, which can
+    mint one for any account, cannot make one work.
 
     It never raises on what a client sends. `last_used_at` moves on the first use, then at most
     once a day, as a session's refresh does."""
@@ -608,7 +811,8 @@ def token_user(conn: sqlite3.Connection, config: Config, token: str) -> TokenUse
     th = token_hash(token)
     row = conn.execute(
         "SELECT t.user_id, t.scope, t.last_used_at, u.username, u.disabled"
-        " FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?",
+        " FROM api_tokens t JOIN users u ON u.id = t.user_id"
+        " WHERE t.token_hash = ? AND u.guest_until IS NULL",
         (th,),
     ).fetchone()
     if row is None or row["disabled"]:

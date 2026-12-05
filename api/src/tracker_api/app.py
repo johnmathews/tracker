@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
-from . import ask, auth, data, oauth, oauth_api, outbox
+from . import ask, auth, data, oauth, oauth_api, outbox, seed
 from .backup import BackupThread
 from .config import Config
 from .db import connect, migrate, transaction
@@ -71,6 +71,11 @@ AUTH_STATUS = {
     "exists": 409,
     "email": 400,
     "closed": 403,
+    "demo-off": 403,
+    "demo-full": 403,
+    "not-guest": 403,
+    # A guest that ended while it was being kept: its session has ended too.
+    "auth": 401,
     "too-many": 429,
     "too-soon": 429,
     "confirmed": 409,
@@ -315,11 +320,15 @@ def create_app(
 
     Body = Annotated[dict[str, Any], Depends(json_object)]
 
-    def set_session_cookie(response: Response, token: str) -> None:
+    def set_session_cookie(response: Response, token: str, guest_until: int | None = None) -> None:
+        """The session cookie, kept `session_days`, or for a guest only until it ends (§4)."""
+        max_age = config.session_days * auth.DAY
+        if guest_until is not None:
+            max_age = max(0, min(max_age, guest_until - config.clock()))
         response.set_cookie(
             config.cookie_name,
             token,
-            max_age=config.session_days * auth.DAY,
+            max_age=max_age,
             path="/",
             secure=config.cookie_secure,
             httponly=True,
@@ -337,7 +346,7 @@ def create_app(
         if expected is not None and expected.casefold() != user.username.casefold():
             raise ApiError(401, "auth")
         if user.refreshed:
-            set_session_cookie(response, token or "")
+            set_session_cookie(response, token or "", user.guest_until)
         return user
 
     User = Annotated[auth.SessionUser, Depends(current_user)]
@@ -356,14 +365,17 @@ def create_app(
 
     def account(conn: sqlite3.Connection, uid: int) -> dict[str, Any]:
         """Who is signed in: the username; `admin: true` for an admin only (shared library §3);
-        and with mail on, whether its email is confirmed (an invited account has none, so no
-        flag)."""
-        row = conn.execute("SELECT username, admin FROM users WHERE id = ?", (uid,)).fetchone()
+        with mail on, whether its email is confirmed (an invited account has none, so no flag);
+        and for a guest, `guest: {until}`, when it ends (§4)."""
+        row = conn.execute(
+            "SELECT username, admin, guest_until FROM users WHERE id = ?", (uid,)
+        ).fetchone()
         state = auth.confirmed(conn, uid) if mailer is not None else None
         return (
             {"username": row["username"]}
             | ({"admin": True} if row["admin"] else {})
             | ({} if state is None else {"confirmed": state})
+            | ({} if row["guest_until"] is None else {"guest": {"until": row["guest_until"]}})
         )
 
     def deliver(background: BackgroundTasks, message: Message) -> None:
@@ -381,6 +393,12 @@ def create_app(
             return
         with suppress(auth.AuthError):
             deliver(background, outbox.confirmation(conn, config, uid))
+
+    def need_member(user: auth.SessionUser) -> None:
+        """Guests get no tokens, import or email (§4). Checked before anything else the route
+        checks, so a guest learns nothing else from it."""
+        if user.guest_until is not None:
+            raise ApiError(403, "guest")
 
     def need_mail() -> Mailer:
         if mailer is None:
@@ -418,10 +436,58 @@ def create_app(
         first_confirmation(conn, uid, background)
         return account(conn, uid)
 
+    @app.post("/api/auth/guest", status_code=201)
+    def guest(_: Body, response: Response, conn: Conn) -> dict[str, Any]:
+        """A guest account filled with the demo data, and its session (§4). The account, its seed
+        and its session commit together, so a failure part way leaves no guest behind."""
+        try:
+            with transaction(conn):
+                uid = auth.create_guest(conn, config)
+                seed.seed_guest(conn, config, uid)
+                token = auth.create_session(conn, config, uid)
+        except auth.AuthError as e:
+            raise refused(e) from None
+        body = account(conn, uid)
+        set_session_cookie(response, token, body["guest"]["until"])
+        return body
+
+    @app.post("/api/auth/keep")
+    def keep(
+        body: Body,
+        user: User,
+        request: Request,
+        response: Response,
+        background: BackgroundTasks,
+        conn: Conn,
+    ) -> dict[str, Any]:
+        """A guest becomes a member under `{email, password}`, keeping its id, its data and this
+        session, now for `session_days` (§4). With mail on, the address gets its confirm link,
+        as after sign-up."""
+        if user.guest_until is None:
+            raise ApiError(403, "not-guest")
+        email, password = strings(body, "email", "password")
+        try:
+            auth.keep_guest(conn, config, user.id, email, password)
+        except auth.AuthError as e:
+            raise refused(e) from None
+        set_session_cookie(response, request.cookies.get(config.cookie_name) or "")
+        first_confirmation(conn, user.id, background)
+        return account(conn, user.id)
+
     @app.post("/api/auth/logout", status_code=204)
     def logout(_: Body, request: Request, response: Response, conn: Conn) -> None:
+        """Ends this session. A guest's sign-out deletes the guest, since nobody could reach it
+        again (§4)."""
         token = request.cookies.get(config.cookie_name)
-        if token:
+        user = auth.session_user(conn, config, token) if token else None
+        deleted = False
+        if user is not None and user.guest_until is not None:
+            try:
+                auth.delete_account(conn, config, user.id)
+                deleted = True
+            except auth.AuthError:
+                pass  # kept by another tab meanwhile: a member now, so only this session ends
+        if token and not deleted:
             auth.end_session(conn, token)
         response.delete_cookie(
             config.cookie_name, path="/", secure=config.cookie_secure, httponly=True, samesite="lax"
@@ -443,10 +509,12 @@ def create_app(
 
     @app.get("/api/tokens")
     def tokens(user: User, conn: Conn) -> dict[str, Any]:
+        need_member(user)
         return {"tokens": [token_json(t) for t in auth.list_tokens(conn, user.username)]}
 
     @app.post("/api/tokens", status_code=201)
     def create_token(body: Body, user: User, conn: Conn) -> dict[str, Any]:
+        need_member(user)
         name, given = strings(body, "name", "scope")
         scope: auth.TokenScope
         if given == "read":
@@ -470,6 +538,7 @@ def create_app(
 
     @app.delete("/api/tokens/{prefix}", status_code=204)
     def delete_token(prefix: str, user: User, conn: Conn) -> None:
+        need_member(user)
         try:
             auth.revoke_token(conn, user.username, prefix)
         except auth.AuthError as e:
@@ -478,10 +547,15 @@ def create_app(
     @app.get("/api/auth/options")
     def options(request: Request, conn: Conn) -> dict[str, bool]:
         """`ask` is true only when Ask is on and the request's session may use it (§3.2), so
-        the app shows Ask to those accounts alone; signed out, it is false."""
+        the app shows Ask to those accounts alone; signed out, it is false. `demo` is whether
+        this API makes guest accounts (§4): false at `MAX_GUESTS` 0."""
         token = request.cookies.get(config.cookie_name)
         may_ask = token is not None and auth.session_may_ask(conn, config, token)
-        return {"mail": mailer is not None, "ask": ask_client is not None and may_ask}
+        return {
+            "mail": mailer is not None,
+            "ask": ask_client is not None and may_ask,
+            "demo": config.max_guests > 0,
+        }
 
     @app.post("/api/auth/forgot", status_code=202)
     def forgot(body: Body, background: BackgroundTasks, conn: Conn) -> dict[str, str]:
@@ -496,7 +570,11 @@ def create_app(
         return {}
 
     @app.post("/api/auth/confirm")
-    def confirm(body: Body, conn: Conn) -> dict[str, Any]:
+    def confirm(body: Body, request: Request, conn: Conn) -> dict[str, Any]:
+        """Anyone may use a link, signed in or out, but not from a live guest's session (§4)."""
+        session = request.cookies.get(config.cookie_name)
+        if session and auth.session_guest(conn, config, session):
+            raise ApiError(403, "guest")
         (token,) = strings(body, "token")
         try:
             uid = auth.confirm(conn, config, token)
@@ -506,6 +584,7 @@ def create_app(
 
     @app.post("/api/auth/confirm/resend", status_code=202)
     def resend(_: Body, user: User, background: BackgroundTasks, conn: Conn) -> dict[str, str]:
+        need_member(user)
         need_mail()
         try:
             deliver(background, outbox.confirmation(conn, config, user.id))
@@ -692,6 +771,7 @@ def create_app(
 
     @app.post("/api/import")
     def import_(text: Annotated[str, Depends(body_text)], user: User, conn: Conn) -> dict[str, Any]:
+        need_member(user)
         try:
             # A file from before details had weeks puts a tracker's documents at this week when
             # the tracker has no plans or log (D3).
@@ -1032,11 +1112,12 @@ def create_app(
             raise ApiError(404, "not-found")
 
     def need_ask(user: auth.SessionUser) -> AsyncAnthropic:
-        """Ask's client, for an account `tracker-admin ask` let in (§3.2). Off for everyone is
-        503; off for this account alone is 403."""
+        """Ask's client, for a member's account `tracker-admin ask` let in (§3.2). Off for
+        everyone is 503; off for this account alone, or for a guest, is 403."""
         if ask_client is None:
             raise ApiError(503, "ask-off")
-        if not user.ask:
+        # A guest never asks, whatever its flag says (§4).
+        if not user.ask or user.guest_until is not None:
             raise ApiError(403, "ask-not-allowed")
         return ask_client
 

@@ -1,4 +1,5 @@
-"""The daily `VACUUM INTO` copy of the database (docs/api.md §7)."""
+"""The daily `VACUUM INTO` copy of the database (docs/api.md §7), and the hourly sweep of ended
+guests that runs before it (§4)."""
 
 import logging
 import sqlite3
@@ -6,7 +7,9 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import auth
 from .config import Config
+from .db import connect
 
 log = logging.getLogger(__name__)
 PREFIX = "fitness-"
@@ -35,7 +38,8 @@ def backup_once(db_path: Path, backup_dir: Path, now: int, keep: int) -> Path | 
 
 
 class BackupThread(threading.Thread):
-    """Runs `backup_once` at start and then hourly; a copy is written once per UTC day."""
+    """Runs `backup_once` at start and then hourly, after a sweep of ended guests; a copy is
+    written once per UTC day."""
 
     def __init__(self, config: Config, interval: float = 3600) -> None:
         super().__init__(name="backup", daemon=True)
@@ -43,8 +47,21 @@ class BackupThread(threading.Thread):
         self.interval = interval
         self._stop_event = threading.Event()
 
+    def sweep(self) -> None:
+        """Delete ended guests (docs/api.md §4), so the day's copy holds none. A failure is
+        logged and the backup still runs."""
+        try:
+            conn = connect(self.config.db_path)
+            try:
+                auth.delete_guests(conn, self.config, self.config.clock())
+            finally:
+                conn.close()
+        except Exception:
+            log.exception("guest sweep failed")
+
     def run(self) -> None:
         while True:
+            self.sweep()
             try:
                 written = backup_once(
                     self.config.db_path,

@@ -111,6 +111,12 @@ class Config:
     #: Sign-up closes once this many accounts exist (invited ones count too); 0 turns it off.
     max_users: int = 50
     signups_per_hour: int = 10
+    #: Guest accounts (the visitor demo) live at once, apart from `max_users`; 0 turns the demo off.
+    max_guests: int = 20
+    #: Guest accounts one client may make in any rolling hour.
+    guests_per_client_hour: int = 3
+    #: How long a guest account lasts, and its session with it.
+    guest_hours: int = 24
     #: What each user may store, as `data.usage` measures it.
     user_quota_bytes: int = 5 * 1024 * 1024
     #: Mail is on when this is set. Kept out of repr, so a logged config never shows it.
@@ -190,6 +196,9 @@ class Config:
             cookie_secure=_flag(env, "COOKIE_SECURE", True),
             backup_keep=int(env.get("BACKUP_KEEP", "7")),
             max_users=_count(env, "MAX_USERS", 50),
+            max_guests=_count(env, "MAX_GUESTS", 20),
+            # At least one: MAX_GUESTS turns the demo off, and 0 would refuse every guest.
+            guests_per_client_hour=_count(env, "GUESTS_PER_CLIENT_HOUR", 3, least=1),
             resend_api_key=key,
             mail_from=sender,
             # At least one: the limit is a cap, and 0 would make every reset request fail.

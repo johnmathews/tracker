@@ -940,6 +940,43 @@ def test_invited_accounts_do_not_count_towards_the_hourly_limit(
     auth.signup(conn, config, "bob@example.com", PASSWORD)
 
 
+def test_guests_do_not_count_towards_max_users(conn: sqlite3.Connection, config: Config) -> None:
+    """Guests have caps of their own (docs/api.md §4), so a full demo never closes sign-up."""
+    config = replace(config, max_users=1, guests_per_client_hour=10)
+    with from_client("10.0.0.1"):
+        for _ in range(3):
+            auth.create_guest(conn, config)
+    auth.signup(conn, config, "bob@example.com", PASSWORD)
+    with pytest.raises(AuthError) as e:
+        auth.signup(conn, config, "carol@example.com", PASSWORD)
+    assert e.value.code == "closed"
+
+
+def test_guests_do_not_count_towards_the_hourly_limit(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    config = replace(config, signups_per_hour=1, guests_per_client_hour=10)
+    with from_client("10.0.0.1"):
+        for _ in range(5):
+            auth.create_guest(conn, config)
+    auth.signup(conn, config, "bob@example.com", PASSWORD)
+    with pytest.raises(AuthError) as e:
+        auth.signup(conn, config, "carol@example.com", PASSWORD)
+    assert e.value.code == "too-many"
+
+
+def test_a_guest_cannot_sign_in_and_the_attempt_does_not_crash(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    with from_client("10.0.0.1"):
+        uid = auth.create_guest(conn, config)
+        (name,) = conn.execute("SELECT username FROM users WHERE id = ?", (uid,)).fetchone()
+        for password in ("", PASSWORD, auth.GUEST_HASH):
+            with pytest.raises(AuthError) as e:
+                auth.login(conn, config, name, password)
+            assert e.value.code == "invalid"
+
+
 def test_parallel_signups_cannot_pass_the_cap(conn: sqlite3.Connection, config: Config) -> None:
     config = replace(config, max_users=1)
     second = connect(config.db_path)

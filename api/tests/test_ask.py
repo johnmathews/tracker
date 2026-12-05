@@ -1076,7 +1076,7 @@ def test_ask_is_a_guarded_write(ask_client: TestClient, ask_config: Config) -> N
 
 
 def test_with_no_key_ask_is_off(client: TestClient, config: Config) -> None:
-    assert client.get("/api/auth/options").json() == {"mail": False, "ask": False}
+    assert client.get("/api/auth/options").json() == {"mail": False, "ask": False, "demo": True}
     sign_up(client, config)
     r = client.post("/api/ask", json=body())
     assert (r.status_code, r.json()) == (503, {"error": "ask-off"})
@@ -1088,20 +1088,20 @@ def test_with_a_key_options_say_ask_is_on_for_an_account_that_may_ask(
     ask_client: TestClient, ask_config: Config
 ) -> None:
     sign_up(ask_client, ask_config)
-    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": True}
+    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": True, "demo": True}
 
 
 def test_options_say_ask_is_off_signed_out_and_for_an_account_that_may_not(
     ask_client: TestClient, ask_config: Config
 ) -> None:
-    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": False}
+    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": False, "demo": True}
     sign_up(ask_client, ask_config, may_ask=False)
-    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": False}
+    assert ask_client.get("/api/auth/options").json() == {"mail": False, "ask": False, "demo": True}
     # A cookie that names no session reads as signed out, and is not an error here.
     ask_client.cookies.clear()
     ask_client.cookies.set(ask_config.cookie_name, "not-a-session")
     r = ask_client.get("/api/auth/options")
-    assert (r.status_code, r.json()) == (200, {"mail": False, "ask": False})
+    assert (r.status_code, r.json()) == (200, {"mail": False, "ask": False, "demo": True})
 
 
 def test_a_new_account_may_not_ask_and_it_costs_nothing(

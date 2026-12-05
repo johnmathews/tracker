@@ -17,7 +17,10 @@ programme with its id.
 
 When the shared library is empty, it gains one programme, `fixtures/programmes/valid/cardio.json`
 (docs/specs/2026-11-19-shared-library.md §9), so its section has something to show. A shared
-library with any programme is left as it is."""
+library with any programme is left as it is.
+
+`seed_guest` fills a new guest account, the visitor demo (docs/api.md §4), with the same weeks
+and run, on any origin, and leaves the shared library alone."""
 
 import json
 import sqlite3
@@ -436,6 +439,28 @@ def seed(conn: sqlite3.Connection, config: Config, email: str, password: str | N
     }
     _seed_programme(conn, config, user_id, result)
     result["shared"] = _seed_shared(conn, config)
+    return result
+
+
+def seed_guest(conn: sqlite3.Connection, config: Config, user_id: int) -> SeedResult:
+    """Fill a new guest account (docs/api.md §4) with what `seed` gives the demo account: the demo
+    weeks and the running programme. Unlike `seed`, it runs on any origin, since it prints no
+    login and a guest has no password; it dates the weeks by the config's time zone, where the
+    server counts today; and it never touches the shared library. Each step opens its own
+    transaction, so a caller inside one makes the whole seed part of it."""
+    added = import_data(
+        conn, user_id, parse_export(demo_file(config.today())), quota=config.user_quota_bytes
+    )
+    result: SeedResult = {
+        "created": True,
+        "weeks": added["weeks"],
+        "ticks": added["ticks"],
+        "details": added["details"],
+        "programmes": 0,
+        "runs": 0,
+        "shared": 0,
+    }
+    _seed_programme(conn, config, user_id, result)
     return result
 
 

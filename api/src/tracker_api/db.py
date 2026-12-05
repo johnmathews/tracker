@@ -569,6 +569,15 @@ MIGRATIONS = [
     ALTER TABLE users ADD COLUMN ask INTEGER NOT NULL DEFAULT 0 CHECK (ask IN (0, 1));
     UPDATE users SET ask = 1;
     """,
+    # Guest accounts, the visitor demo (docs/api.md §4): `guest_until` is when the guest ends,
+    # `guest_client` the client that made it, as lockout counts clients, for the per-client
+    # limit. Both NULL for a member, as every account already here reads. It only adds, so older
+    # code reads the table unchanged.
+    """
+    ALTER TABLE users ADD COLUMN guest_until INTEGER;
+    ALTER TABLE users ADD COLUMN guest_client TEXT;
+    CREATE INDEX users_by_guest_until ON users (guest_until);
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 
@@ -637,7 +646,21 @@ def connect(path: Path) -> sqlite3.Connection:
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
-    """BEGIN IMMEDIATE, so a read-check-write sequence holds the write lock from its first read."""
+    """BEGIN IMMEDIATE, so a read-check-write sequence holds the write lock from its first read.
+
+    Inside a transaction already, a savepoint instead: its work commits with the outer
+    transaction, and a failure undoes its own work and goes on up. So a caller can make several
+    writes that each open one commit as one, as a guest's creation and its seed do (§4)."""
+    if conn.in_transaction:
+        conn.execute("SAVEPOINT nested")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK TO nested")
+            conn.execute("RELEASE nested")
+            raise
+        conn.execute("RELEASE nested")
+        return
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn

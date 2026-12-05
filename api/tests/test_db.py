@@ -44,6 +44,7 @@ WEEK_DETAILS_STEP = "CREATE TABLE IF NOT EXISTS item_details_new"
 COUNTS_STEP = "ADD COLUMN counts"
 PRESS_ANIMATION_STEP = "ADD COLUMN press_animation"
 ASK_ACCESS_STEP = "ADD COLUMN ask INTEGER"
+GUEST_STEP = "ADD COLUMN guest_until"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,8 +61,8 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
     week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
-    sets, 22 the press animation and 23 who may ask (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 23
+    sets, 22 the press animation, 23 who may ask and 24 guest accounts (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 24
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -81,8 +82,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         COUNTS_STEP,
         PRESS_ANIMATION_STEP,
         ASK_ACCESS_STEP,
+        GUEST_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 24)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 25)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -841,6 +843,29 @@ def test_item_details_take_any_section(conn: sqlite3.Connection) -> None:
     )
 
 
+def test_a_nested_transaction_is_a_savepoint(conn: sqlite3.Connection) -> None:
+    """Inside a transaction, `transaction` holds a savepoint: its work commits with the outer
+    one, a failure inside it undoes only its own work, and the outer rollback undoes it all. So
+    a guest's creation and its seed, whose steps each open one, commit as one (docs/api.md §4)."""
+    conn.execute("CREATE TABLE t (x INTEGER) STRICT")
+    with transaction(conn):
+        conn.execute("INSERT INTO t VALUES (1)")
+        with transaction(conn):
+            conn.execute("INSERT INTO t VALUES (2)")
+        with pytest.raises(RuntimeError), transaction(conn):
+            conn.execute("INSERT INTO t VALUES (3)")
+            raise RuntimeError
+        assert conn.in_transaction
+    assert [r[0] for r in conn.execute("SELECT x FROM t ORDER BY x")] == [1, 2]
+    with pytest.raises(RuntimeError), transaction(conn):
+        conn.execute("INSERT INTO t VALUES (4)")
+        with transaction(conn):
+            conn.execute("INSERT INTO t VALUES (5)")
+        raise RuntimeError
+    assert [r[0] for r in conn.execute("SELECT x FROM t ORDER BY x")] == [1, 2]
+    assert not conn.in_transaction
+
+
 def test_transaction_commits_or_rolls_back(conn: sqlite3.Connection) -> None:
     with transaction(conn):
         conn.execute("INSERT INTO users (username, password_hash, created_at) VALUES ('a', 'h', 0)")
@@ -1470,7 +1495,7 @@ def test_shared_migration_keeps_every_row_and_makes_nobody_an_admin(
 
 
 def test_shared_table_has_the_specs_columns(conn: sqlite3.Connection) -> None:
-    assert columns_of(conn, "users")[-2:] == [("admin", "INTEGER", 1), ("ask", "INTEGER", 1)]
+    assert columns_of(conn, "users")[-4:-2] == [("admin", "INTEGER", 1), ("ask", "INTEGER", 1)]
     assert columns_of(conn, "shared_programmes") == [
         # A STRICT table's primary key is NOT NULL.
         ("id", "TEXT", 1),
@@ -1905,4 +1930,46 @@ def test_ask_access_migration_lets_every_existing_account_ask_and_no_new_one(
     assert c.execute("SELECT ask FROM users WHERE id = 3").fetchone()[0] == 0
     with pytest.raises(sqlite3.IntegrityError):
         c.execute("UPDATE users SET ask = 2 WHERE id = 3")
+    c.close()
+
+
+def test_guest_migration_reads_every_account_as_a_member(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 24 (docs/api.md §4) adds `users.guest_until` and `users.guest_client`, nullable, NULL
+    on every account already there, and an index on `guest_until`. Every other column, row,
+    table and index stays."""
+    c = connect(tmp_path / "f.db")
+    migrate_through(c, ASK_ACCESS_STEP, monkeypatch)
+    c.executescript(
+        """
+        INSERT INTO users (id, username, password_hash, created_at, admin, ask)
+            VALUES (1, 'a@example.com', 'h', 5, 1, 1);
+        INSERT INTO users (id, username, password_hash, created_at, disabled)
+            VALUES (2, 'b', 'h', 6, 1);
+        """
+    )
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    before = table_rows(c, *names)
+    schema = schema_but(c, "users")
+    migrate_through(c, GUEST_STEP, monkeypatch)
+    after = table_rows(c, *names)
+    assert after.pop("users") == [(*r, None, None) for r in before.pop("users")]
+    assert after == before
+    assert schema_but(c, "users") == schema
+    assert columns_of(c, "users")[-2:] == [
+        ("guest_until", "INTEGER", 0),
+        ("guest_client", "TEXT", 0),
+    ]
+    indexes = {
+        r["name"]: r["sql"]
+        for r in c.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'users'"
+        )
+    }
+    assert "guest_until" in indexes["users_by_guest_until"]
+    with pytest.raises(sqlite3.IntegrityError):
+        c.execute("UPDATE users SET guest_until = 'soon' WHERE id = 1")
+    c.execute("UPDATE users SET guest_until = 9, guest_client = '10.0.0.1' WHERE id = 2")
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     c.close()

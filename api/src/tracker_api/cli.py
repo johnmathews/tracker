@@ -21,6 +21,7 @@ MESSAGES = {
     "too-many": "too many sign-ups in the last hour; try again later",
     "token-name": "a token name is 1 to 64 printable characters",
     "disabled": "is disabled; enable it before minting a token",
+    "guest": "is a demo account; it can hold no token until it is kept",
     "no-token": "no token with that prefix; `tracker-admin token list <email>` shows them",
 }
 
@@ -203,23 +204,29 @@ def _run(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -> 
         case "token":
             _token(args, config, conn)
         case _:  # users
+            # Members first, then guests (docs/api.md §4), which MAX_USERS doesn't count.
             rows = conn.execute(
-                "SELECT u.username, u.created_at, u.disabled, u.admin, u.ask,"
+                "SELECT u.username, u.created_at, u.disabled, u.admin, u.ask, u.guest_until,"
                 " (SELECT count(*) FROM sessions s WHERE s.user_id = u.id) AS sessions,"
                 " (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id) AS tokens"
-                " FROM users u ORDER BY u.username"
+                " FROM users u ORDER BY u.guest_until IS NOT NULL, u.username"
             ).fetchall()
             if not rows:
                 print("No users yet.")
+                return 0
             for r in rows:
                 state = "disabled" if r["disabled"] else "active"
-                role = "admin" if r["admin"] else "user"
-                ask = "ask" if r["ask"] else ""
+                if r["guest_until"] is not None:
+                    role = f"guest (until {_when(r['guest_until'])})"
+                else:
+                    role = f"{'admin' if r['admin'] else 'user':<5} {'ask' if r['ask'] else '':<3}"
                 print(
-                    f"{r['username']:<32} {state:<8} {role:<5} {ask:<3}"
+                    f"{r['username']:<32} {state:<8} {role}"
                     f" since {_when(r['created_at'])},"
                     f" {_plural(r['sessions'], 'session')}, {_plural(r['tokens'], 'token')}"
                 )
+            guests = sum(r["guest_until"] is not None for r in rows)
+            print(f"{_plural(len(rows) - guests, 'account')} and {_plural(guests, 'guest')}.")
     return 0
 
 

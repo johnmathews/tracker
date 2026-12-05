@@ -461,3 +461,67 @@ def test_puts_back_a_deleted_library_programme_without_a_second_run(
     assert (again["programmes"], again["runs"], again["weeks"], again["ticks"]) == (1, 0, 0, 0)
     runs = conn.execute("SELECT count(*) FROM programme_runs WHERE user_id = ?", (uid,))
     assert runs.fetchone()[0] == 1
+
+
+# --- the guest seed (docs/api.md §4) ------------------------------------------------------------
+
+
+def guest(conn: sqlite3.Connection, config: Config) -> int:
+    token = auth.CLIENT.set(auth.Client("10.0.0.1", vouched=False))
+    try:
+        return auth.create_guest(conn, config)
+    finally:
+        auth.CLIENT.reset(token)
+
+
+def test_seed_guest_fills_a_guest_as_seed_demo_does_on_any_origin(
+    config: Config, conn: sqlite3.Connection
+) -> None:
+    """A deployed config: the guest seed has no local-only guard, since it prints no login."""
+    assert config.public_origin.startswith("https://")
+    uid = guest(conn, config)
+    result = seed.seed_guest(conn, config, uid)
+    assert result["weeks"] == 9 + RUN_WEEKS
+    assert (result["programmes"], result["runs"], result["shared"]) == (1, 1, 0)
+    assert result["ticks"] > 40
+    assert load_programme(conn, uid, seed.DEMO_PROGRAMME) is not None
+    assert load_tracker(conn, uid, seed.DEMO_RUN) is not None
+
+
+def test_seed_guest_leaves_the_shared_library_empty(
+    config: Config, conn: sqlite3.Connection
+) -> None:
+    seed.seed_guest(conn, config, guest(conn, config))
+    assert shared_rows(conn) == []
+
+
+def test_seed_guest_leaves_a_full_shared_library_as_it_was(
+    config: Config, conn: sqlite3.Connection
+) -> None:
+    conn.execute(
+        "INSERT INTO shared_programmes VALUES ('xs1', 'Mine', ?, 4, NULL, NULL, 1, 2)",
+        (json.dumps(seed.SHARED_PROGRAMME),),
+    )
+    before = shared_rows(conn)
+    seed.seed_guest(conn, config, guest(conn, config))
+    assert shared_rows(conn) == before
+
+
+def test_seed_guest_dates_the_demo_by_the_configs_time_zone(
+    config: Config, conn: sqlite3.Connection, clock: Clock
+) -> None:
+    """F13: Sunday noon in UTC is already Monday in Kiritimati (UTC+14), so the demo weeks end in
+    the config's new week, whatever zone the process runs in."""
+    from zoneinfo import ZoneInfo
+
+    clock.now = int(datetime(2026, 11, 1, 12, tzinfo=ZoneInfo("UTC")).timestamp())
+    config = replace(config, timezone=ZoneInfo("Pacific/Kiritimati"))
+    uid = guest(conn, config)
+    seed.seed_guest(conn, config, uid)
+    weeks = sorted(
+        r[0]
+        for r in conn.execute(
+            "SELECT week FROM plans WHERE user_id = ? AND section = 'exercise'", (uid,)
+        )
+    )
+    assert weeks == ["2026-10-19", "2026-10-26", "2026-11-02"]

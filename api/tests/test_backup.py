@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from tracker_api import auth
 from tracker_api.backup import BackupThread, backup_once
 from tracker_api.config import Config
 
@@ -64,3 +65,54 @@ def test_thread_survives_a_failed_backup(tmp_path: Path, caplog: pytest.LogCaptu
     time.sleep(0.05)
     thread.stop()
     assert "backup failed" in caplog.text
+
+
+def insert_guest(conn: sqlite3.Connection, name: str, until: int) -> None:
+    conn.execute(
+        "INSERT INTO users (username, password_hash, created_at, guest_until)"
+        " VALUES (?, '!guest', 0, ?)",
+        (name, until),
+    )
+
+
+def wait_for_copy(config: Config) -> None:
+    deadline = time.monotonic() + 5
+    while not list(config.backup_dir.glob("*.db")) and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
+def test_thread_deletes_ended_guests_before_its_copy(
+    config: Config, conn: sqlite3.Connection, clock: Clock
+) -> None:
+    """docs/api.md §4: the hourly pass deletes ended guests, so the day's copy holds none."""
+    insert_guest(conn, "guest-ended", clock.now)
+    insert_guest(conn, "guest-live", clock.now + 1)
+    conn.execute("INSERT INTO users (username, password_hash, created_at) VALUES ('m', 'h', 0)")
+    thread = BackupThread(config, interval=60)
+    thread.start()
+    wait_for_copy(config)
+    thread.stop()
+    names = {r[0] for r in conn.execute("SELECT username FROM users")}
+    assert names == {"guest-live", "m"}
+    (copy_path,) = config.backup_dir.glob("*.db")
+    copy = sqlite3.connect(copy_path)
+    assert {r[0] for r in copy.execute("SELECT username FROM users")} == names
+    copy.close()
+
+
+def test_a_failed_sweep_does_not_stop_the_backup(
+    config: Config,
+    conn: sqlite3.Connection,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def broken(*_: object) -> int:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(auth, "delete_guests", broken)
+    thread = BackupThread(config, interval=60)
+    thread.start()
+    wait_for_copy(config)
+    thread.stop()
+    assert [p.name for p in config.backup_dir.glob("*.db")] == ["fitness-20261023.db"]
+    assert "guest sweep failed" in caplog.text
