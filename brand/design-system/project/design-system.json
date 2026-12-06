@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-05T22:46:55Z",
+    "at": "2026-12-06T12:17:21Z",
     "via": "Claude Code",
-    "note": "K217: the visitor demo. A new DemoNotice card (one line under the header in a demo account, with Keep this account); the Button, ConfirmDialog, Dialog and Panel cards note the demo's sign-in button, End the demo?, the keep form and the sign-in card's intro; voice.md has the demo's words."
+    "note": "K218-K230: rest days. The tokens rest-<colour>, rest-band-<colour> and rest-hover-<colour> for Green, Blue, Violet and Sand, in both themes; the WeekGrid card's day name marks a rest day, with a band down the column (its foot below the last rule; on a phone a rounded box in each cell); the RadioCard card's colour swatch; the SettingsPage card's Rest days and Rest day colour; DayMark on the band; README and Foundations."
   },
   "layout": "files",
   "libraries": [],
