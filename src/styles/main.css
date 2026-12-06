@@ -293,8 +293,9 @@
 
 /*
  * A rest day's colour (K218, K225). App sets `data-rest-colour` on <html> from the account's Rest
- * day colour, and these rules point the rest roles at that colour's pair of tokens: `--rest` (the
- * day's name and "rest") and `--rest-band` (the band, and the Rest days pictures in Settings).
+ * day colour, and these rules point the rest roles at that colour's tokens: `--rest` (the day's
+ * name and "rest"), `--rest-band` (the band, and the Rest days pictures in Settings) and
+ * `--rest-hover` (the name's button under the pointer, the ink at 8% over the band, K229).
  * Green applies with no attribute too, before the app sets one. tokens.css gives each token its
  * light and `.dark` value; the print block below gives the paper's.
  */
@@ -302,31 +303,36 @@
 [data-rest-colour='green'] {
   --rest: var(--rest-green);
   --rest-band: var(--rest-band-green);
+  --rest-hover: var(--rest-hover-green);
 }
 [data-rest-colour='blue'] {
   --rest: var(--rest-blue);
   --rest-band: var(--rest-band-blue);
+  --rest-hover: var(--rest-hover-blue);
 }
 [data-rest-colour='violet'] {
   --rest: var(--rest-violet);
   --rest-band: var(--rest-band-violet);
+  --rest-hover: var(--rest-hover-violet);
 }
 [data-rest-colour='sand'] {
   --rest: var(--rest-sand);
   --rest-band: var(--rest-band-sand);
+  --rest-hover: var(--rest-hover-sand);
 }
 
 /*
  * A rest day's look (K218, K224). App sets `data-rest-look` on <html> from the account's Rest days.
  * Band paints the chosen band down the rest day's column (`--rest-paint`, below) and its name's
- * button takes the rest ink at 12% over the band under the pointer; Name only paints nothing and
- * the button takes `tile`, as any day's. Both read the colour where the look is set, so an example
- * that sets its own look sets its colour beside it (the style guide's WeekGrid).
+ * button takes the colour's `--rest-hover` under the pointer (set with the colour, above); Name
+ * only paints nothing and the button takes `tile`, as any day's. These rules come after the
+ * colour's, so Name only's `tile` wins on the same element. Both read the colour where the look
+ * is set, so an example that sets its own look sets its colour beside it (the style guide's
+ * WeekGrid).
  */
 :root,
 [data-rest-look='band'] {
   --rest-paint: var(--rest-band);
-  --rest-hover: color-mix(in srgb, var(--rest) 12%, var(--rest-band));
 }
 [data-rest-look='name'] {
   --rest-paint: transparent;

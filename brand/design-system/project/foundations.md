@@ -2,7 +2,7 @@
 
 Ten standard roles carry every screen: `canvas` (the page), `panel` (dialogs, popovers, cards), `tile` (quiet fills and hover), `line` (hairline rules, never a control border), `control-border` (inputs, outlined buttons, the day's box), `ink` (text, icons and the primary button's fill), `on-ink`, `ink-secondary` (dates, goals, hints), `error-ink` and `focus`.
 
-Eight project roles each mean exactly one thing:
+Nine project roles each mean exactly one thing:
 
 | Role | Means | Never |
 | --- | --- | --- |
@@ -14,10 +14,11 @@ Eight project roles each mean exactly one thing:
 | `edit` | Edit plan is on: the frame round the window, 8px; on a phone a 4px line along the top only (K112, K117, K162). A brighter blue than `focus` | Text, buttons, decoration |
 | `rest-<colour>` | A rest day: its name in the WeekGrid's heading and "rest" under it, and a Rest day colour swatch's words (K218). One of four, `rest-green` (the default), `rest-blue`, `rest-violet` and `rest-sand`, by the account's Rest day colour; the app maps it to `rest` | A met day, links, buttons, decoration |
 | `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, when Rest days is Band (K218, K224), and a Rest day colour swatch. Paired with its `rest-<colour>`; the app maps it to `rest-band` | Surfaces, hover, marking today, paper |
+| `rest-hover-<colour>` | A rest day's name under the pointer, with Rest days on Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex; the app maps it to `rest-hover` | A band, a surface, a day at rest |
 
 **The three pens** are fixed, like the green, yellow and red markers by a whiteboard; nobody picks them. The pen is what tells the three kinds apart on screen (K15); the accessible name says "partly done" or "too difficult". `pen` reaches 4.5:1 as text on `canvas` and `panel`, and `pen` and `pen-missed` reach 3:1 as a mark on `canvas`, `panel` and `tile`, in both themes. `pen-partial` is a sunny yellow by the owner's choice (K18): 1.5–1.9:1 on the light grounds, held to 1.5:1 by the gate, and above 7:1 in dark. The box drawn over every mark keeps it findable. In dark the pens are vivid, a grass green, a sunflower yellow and a tomato red (K22).
 
-**The rest colours** are the one colour a person picks: Settings' **Rest day colour** offers four measured pairs of ink and band, never a free picker, so the boxes and the marks stay readable on every band (K218). The ink reaches 4.5:1 on `canvas` and on its band; on the band, `control-border`, `pen` and `pen-missed` reach 3:1 and `pen-partial` is held to 1.5:1, in both themes. Green, the default, sits near `pen`: a rest day says "rest" and has no underline, so it never reads as a met day.
+**The rest colours** are the one colour a person picks: Settings' **Rest day colour** offers four measured pairs of ink and band, never a free picker, so the boxes and the marks stay readable on every band (K218). Each colour is three tokens, `rest-`, `rest-band-` and `rest-hover-<colour>`, 12 in all. The ink reaches 4.5:1 on `canvas`, on its band and on its hover; on the band, `ink-secondary` and `paused-ink` (a paused row's words) reach 4.5:1, `control-border`, `pen` and `pen-missed` 3:1, and `pen-partial` is held to 1.5:1, in both themes: nine pairs a colour, 36 in all. Green, the default, sits near `pen`: a rest day says "rest" and has no underline, so it never reads as a met day.
 
 **Today** has no band for being today (K36): every day looks alike, and only the accessible name says "today". A rest day's band shows on today as on any day (K218).
 

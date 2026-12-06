@@ -194,6 +194,21 @@
       1.5
     ],
     [
+      "rest-green",
+      "rest-hover-green",
+      4.5
+    ],
+    [
+      "ink-secondary",
+      "rest-band-green",
+      4.5
+    ],
+    [
+      "paused-ink",
+      "rest-band-green",
+      4.5
+    ],
+    [
       "rest-blue",
       "canvas",
       4.5
@@ -222,6 +237,21 @@
       "pen-partial",
       "rest-band-blue",
       1.5
+    ],
+    [
+      "rest-blue",
+      "rest-hover-blue",
+      4.5
+    ],
+    [
+      "ink-secondary",
+      "rest-band-blue",
+      4.5
+    ],
+    [
+      "paused-ink",
+      "rest-band-blue",
+      4.5
     ],
     [
       "rest-violet",
@@ -254,6 +284,21 @@
       1.5
     ],
     [
+      "rest-violet",
+      "rest-hover-violet",
+      4.5
+    ],
+    [
+      "ink-secondary",
+      "rest-band-violet",
+      4.5
+    ],
+    [
+      "paused-ink",
+      "rest-band-violet",
+      4.5
+    ],
+    [
       "rest-sand",
       "canvas",
       4.5
@@ -282,6 +327,21 @@
       "pen-partial",
       "rest-band-sand",
       1.5
+    ],
+    [
+      "rest-sand",
+      "rest-hover-sand",
+      4.5
+    ],
+    [
+      "ink-secondary",
+      "rest-band-sand",
+      4.5
+    ],
+    [
+      "paused-ink",
+      "rest-band-sand",
+      4.5
     ]
   ],
   "forbidden_words": [

@@ -50,7 +50,7 @@ never a control border), `control-border` (inputs, outlined buttons, the day's b
 goals, hints), `error-ink` (form errors) and `focus` (the focus ring). `scrim` dims the page behind a
 dialog.
 
-Eight project roles each mean one thing, and nothing else may use them:
+Nine project roles each mean one thing, and nothing else may use them:
 
 | Role          | Means                                                                                                                                                                                                                                                                                                                 | Never                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -62,13 +62,16 @@ Eight project roles each mean one thing, and nothing else may use them:
 | `edit`        | Edit plan is on: the frame round the window, 8px; on a phone a 4px line along the top only (K112, K117, K162). A brighter blue than `focus`, so the two never read as one thing                                                                                                                                       | Text, buttons, decoration   |
 | `rest-<colour>` | A rest day: its name in the week's heading and "rest" under it, and a Rest day colour swatch's words (K218). One of `rest-green` (the default), `rest-blue`, `rest-violet` and `rest-sand`, by the account's Rest day colour | A met day, links, buttons, decoration |
 | `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, when Rest days is Band (K218, K224), and the swatch. Paired with its `rest-<colour>` | Surfaces, hover, marking today, paper |
+| `rest-hover-<colour>` | A rest day's name under the pointer, when Rest days is Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex | A band, surfaces, a day at rest |
 
 The primary action is `ink`, not a brand colour (K8): one colour for "act", the pens for "done".
 The rest colours are the one colour a person picks, in Settings › Appearance › **Rest day colour**:
-four measured pairs, never a free picker (K218). Each ink reaches 4.5:1 on `canvas` and on its band;
-on the band the box, `pen` and `pen-missed` reach 3:1 and `pen-partial` is held to 1.5:1, in both
-themes, and the gate measures all 24 pairs (K225). The app maps the chosen pair to `--rest` and
-`--rest-band` through `data-rest-colour` on the root, since `npm run tokens` writes only the themes.
+four measured pairs, never a free picker (K218). Each colour is three tokens, its ink, band and
+hover, 12 in all. Each ink reaches 4.5:1 on `canvas`, on its band and on its hover (K229); on the
+band a paused row's `ink-secondary` and `paused-ink` reach 4.5:1, the box, `pen` and `pen-missed`
+3:1, and `pen-partial` is held to 1.5:1, in both themes, and the gate measures all 36 pairs (K225).
+The app maps the chosen colour to `--rest`, `--rest-band` and `--rest-hover` through
+`data-rest-colour` on the root, since `npm run tokens` writes only the themes.
 Outside the day's mark, no meaning rests on colour alone: a met day's name and a met week's count
 are underlined as well as green (K60, K64), a rest day says "rest" under its name (K218), a programme's met week is a count underlined in `pen` or a filled dot beside an empty ring (K143, K145), and today adds "today" to the name. The day's mark is the one exception, by the
 owner's choice (K15): its pen alone tells great, partial and missed apart on screen, and the

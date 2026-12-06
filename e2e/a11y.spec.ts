@@ -78,8 +78,8 @@ test.describe('the app passes axe', () => {
           await day.click()
           await expect(day).toHaveAttribute('aria-pressed', 'true')
         }
-        // The pointer leaves the last name pressed: this measures the names at rest. (Under the
-        // pointer, Green's "rest" on its hover fill is 4.39:1 in light, which the run reports.)
+        // The pointer leaves the last name pressed: this measures the names at rest. The hover
+        // fills (rest-hover-<colour>) are held to 4.5:1 by the design gate's pairs.
         await page.mouse.move(4, 450)
         await page.evaluate(
           (c) => document.documentElement.setAttribute('data-rest-colour', c),

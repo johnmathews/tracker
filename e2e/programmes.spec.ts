@@ -508,6 +508,97 @@ test('an activity’s page shows its work under the step chart (K180)', async ({
   await expect(section.locator('text[data-unit]')).toHaveText('s')
 })
 
+/** An opaque `rgb(r, g, b)` colour's relative luminance (WCAG 2.2). */
+function luminance(colour: string): number {
+  const [r, g, b] = colour
+    .match(/[\d.]+/g)!
+    .slice(0, 3)
+    .map((c) => Number(c) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+}
+
+/** The WCAG contrast ratio between two opaque colours. */
+function contrast(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (light! + 0.05) / (dark! + 0.05)
+}
+
+/** A token's `#rrggbb` as the browser computes it, `rgb(r, g, b)`. */
+const rgb = (hex: string) =>
+  `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+
+// A rest day over a paused row (K224): the row is one cell across the week, so it carries the band
+// in its rest days' columns as a gradient with hard stops (`--rest-stops`). axe-core files text
+// over a gradient as incomplete (`bgGradient`), so no axe run measures the row's inks on the band.
+// This measures them itself: the cell's `ink-secondary` and the lead's `paused-ink` against the
+// band's solid stop, which must be the heading's band, at 4.5:1 in each theme and colour.
+for (const theme of THEMES) {
+  test(`a paused row's inks reach 4.5:1 on a rest day's band, ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openStory(page, { phase: 'paused', theme })
+    const grid = week(page)
+    // Today, Thursday, is open (yesterday and today are), and the sentence runs across it.
+    const thursday = grid.getByRole('button', { name: /^Thu 12 November, today, / })
+    await thursday.click()
+    await expect(thursday).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(4, 450)
+    const cell = grid.getByTestId('paused-row')
+    const lead = cell.getByTestId('paused-lead')
+    const head = grid.locator('th[data-rest]')
+    await expect(head).toHaveCount(1)
+    await expect(cell).toHaveAttribute('data-rest', '')
+
+    // The lead sits over Thursday's band (the heading's content box, in from the column's edges),
+    // so the ratios below are of text that really is on the band.
+    const band = await head.evaluate((th) => {
+      const box = th.getBoundingClientRect()
+      const style = getComputedStyle(th)
+      return {
+        left: box.left + parseFloat(style.paddingLeft),
+        right: box.right - parseFloat(style.paddingRight),
+      }
+    })
+    const words = (await lead.boundingBox())!
+    expect(words.x).toBeLessThan(band.right)
+    expect(words.x + words.width).toBeGreaterThan(band.left)
+
+    for (const colour of ['green', 'blue', 'violet', 'sand']) {
+      await page.evaluate(
+        (c) => document.documentElement.setAttribute('data-rest-colour', c),
+        colour,
+      )
+      const seen = await cell.evaluate((td, c) => {
+        const th = td.closest('table')!.querySelector('th[data-rest]')!
+        const root = getComputedStyle(document.documentElement)
+        return {
+          secondary: getComputedStyle(td).color,
+          paused: getComputedStyle(td.querySelector('[data-testid="paused-lead"]')!).color,
+          image: getComputedStyle(td).backgroundImage,
+          head: getComputedStyle(th).backgroundColor,
+          token: root.getPropertyValue(`--rest-band-${c}`).trim(),
+        }
+      }, colour)
+      const where = `${colour}, ${theme}`
+      // The gradient's one solid stop is the band; its clear stops are `rgba(0, 0, 0, 0)`.
+      const stop = seen.image.match(/\brgb\(\d+, \d+, \d+\)/)?.[0]
+      expect(stop, `the paused cell's band, ${where}: ${seen.image}`).toBe(seen.head)
+      expect(stop, `the band is rest-band-${where}`).toBe(rgb(seen.token))
+      for (const [role, ink] of [
+        ['ink-secondary', seen.secondary],
+        ['paused-ink', seen.paused],
+      ] as const) {
+        expect(ink, `${role} is opaque, ${where}`).toMatch(/^rgb\(/)
+        const ratio = contrast(ink, stop!)
+        expect(
+          ratio,
+          `${role} ${ink} on ${stop}, ${where}: ${ratio.toFixed(2)}:1`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+}
+
 test.describe('at phone width', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 
