@@ -251,6 +251,28 @@ test('a day’s name marks a rest day by pointer and by keyboard, a hold opens n
   const cell = grid.locator('tbody tr').first().locator('td').nth(2)
   await expect(cell).toHaveAttribute('data-rest', '')
   await expect(cell).toHaveCSS('background-image', /linear-gradient/)
+  // The foot reaches below the last row's rule by three quarters of the space above the name
+  // (K230).
+  const foot = await grid.evaluate((g) => {
+    const th = g.querySelectorAll<HTMLElement>('[data-testid="day-head"]')[2]!
+    const btn = th.querySelector('button')!
+    const above =
+      btn.getBoundingClientRect().top +
+      parseFloat(getComputedStyle(btn).paddingTop) -
+      th.getBoundingClientRect().top
+    const last = [...g.querySelectorAll('tbody tr')].at(-1)!.querySelectorAll('td')[2]!
+    const after = getComputedStyle(last, '::after')
+    return {
+      above,
+      height: parseFloat(after.height),
+      // 0 when it starts just under the rule, the cell's border-bottom.
+      below: parseFloat(after.top) - last.getBoundingClientRect().height,
+      colour: after.backgroundColor,
+    }
+  })
+  expect(foot.height).toBeCloseTo((foot.above * 3) / 4, 0)
+  expect(foot.below).toBeCloseTo(0, 0)
+  expect(foot.colour).toBe(band)
 
   // Pressed again: cleared.
   sent = restSent(2)

@@ -119,7 +119,9 @@ useGridNav(table, {
   A rest day (K218, K224): the day's name is a button that marks it and unmarks it. Its name and
   "rest" take the rest ink, and rest beats met (no pen, no underline). In the Band look its heading
   cell and every row's cell carry `data-rest`, which main.css paints as the cell's own background,
-  never a pseudo-element, so contrast checks can measure it.
+  never a pseudo-element under text, so contrast checks can measure it. Folded, main.css draws a
+  rounded box in each cell instead: the name's button's own background, and a box cell's ::before
+  (K230).
 -->
 <template>
   <table
@@ -166,7 +168,7 @@ useGridNav(table, {
                name, with ", rest day". -->
           <button
             type="button"
-            class="mx-auto my-2 inline-flex min-h-(--grid-head-btn) min-w-14 touch-manipulation flex-col items-center justify-start rounded-md px-2 py-1 select-none [-webkit-touch-callout:none] motion-safe:transition-[background-color] motion-safe:duration-120 screen:my-[calc(var(--u)*12)] folded:my-1.5 folded:w-full folded:min-w-0 folded:px-0 folded:py-0.5 short:my-1"
+            class="mx-auto my-2 inline-flex min-h-(--grid-head-btn) min-w-14 touch-manipulation flex-col items-center justify-start rounded-md px-2 py-1 select-none [-webkit-touch-callout:none] motion-safe:transition-[background-color] motion-safe:duration-120 screen:my-[calc(var(--u)*12)] folded:my-1.5 folded:w-full folded:min-w-0 folded:px-0 folded:py-1 short:my-1"
             :class="
               lockedDays?.[i]
                 ? 'cursor-default'

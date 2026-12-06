@@ -72,17 +72,41 @@ describe('print', () => {
     expect(roles.get('rest-band')).toBe('transparent')
   })
 
-  it('paints the band on screen only: its rules sit in a screen block, never a pseudo-element', () => {
+  it('paints the band on screen only, and a pseudo-element only on a box cell, under no text (K224, K230)', () => {
+    /** The headers of the blocks open at `at`: `@media screen`, then any nested ones. */
+    const openAt = (at: number): string[] => {
+      const open: string[] = []
+      let head = 0
+      for (let i = 0; i < at; i++) {
+        if (css[i] === '{') {
+          open.push(
+            css
+              .slice(head, i)
+              .replace(/\/\*[\s\S]*?\*\//g, '')
+              .trim(),
+          )
+          head = i + 1
+        } else if (css[i] === '}') {
+          open.pop()
+          head = i + 1
+        } else if (css[i] === ';') head = i + 1
+      }
+      return open
+    }
     const rules = [...css.matchAll(/^\s*([^{}\n]*\[data-rest\][^{}\n]*)\{/gm)]
     expect(rules.length).toBeGreaterThan(0)
     for (const rule of rules) {
-      const before = css.slice(0, rule.index)
-      const media = before.slice(before.lastIndexOf('@media'))
-      expect([rule[1]!.trim(), media.split('{')[0]!.trim()]).toEqual([
-        rule[1]!.trim(),
-        '@media screen',
+      const selector = rule[1]!.trim()
+      expect([selector, openAt(rule.index!).some((h) => /^@media screen\b/.test(h))]).toEqual([
+        selector,
+        true,
       ])
-      expect(rule[1]).not.toMatch(/::?(before|after)/)
+      // The foot and the folded boxes are a day cell's ::after and ::before: a day cell has no
+      // words. The heading's name and "rest" always sit on a real background axe can measure.
+      const pseudos = selector.split(',').filter((part) => /::?(before|after)/.test(part))
+      expect(pseudos.filter((part) => !/td\[data-rest\][^ ]*::(before|after)/.test(part))).toEqual(
+        [],
+      )
     }
   })
 })

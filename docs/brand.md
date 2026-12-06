@@ -61,7 +61,7 @@ Nine project roles each mean one thing, and nothing else may use them:
 | `paused-ink`  | A pause, at weight 600: "Paused until …" in the programme overview's grid (K166), and the lead of the week view's paused row and of the item page's lede, "Paused until Mon 28 Dec." or "Paused." (K169). It has `error-ink`'s values but not its meaning: a pause is a plan, not a fault                             | Errors, a too-difficult day |
 | `edit`        | Edit plan is on: the frame round the window, 8px; on a phone a 4px line along the top only (K112, K117, K162). A brighter blue than `focus`, so the two never read as one thing                                                                                                                                       | Text, buttons, decoration   |
 | `rest-<colour>` | A rest day: its name in the week's heading and "rest" under it, and a Rest day colour swatch's words (K218). One of `rest-green` (the default), `rest-blue`, `rest-violet` and `rest-sand`, by the account's Rest day colour | A met day, links, buttons, decoration |
-| `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, when Rest days is Band (K218, K224), and the swatch. Paired with its `rest-<colour>` | Surfaces, hover, marking today, paper |
+| `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, or on a phone a rounded box in each cell, when Rest days is Band (K218, K224, K230), and the swatch. Paired with its `rest-<colour>` | Surfaces, hover, marking today, paper |
 | `rest-hover-<colour>` | A rest day's name under the pointer, when Rest days is Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex | A band, surfaces, a day at rest |
 
 The primary action is `ink`, not a brand colour (K8): one colour for "act", the pens for "done".
@@ -148,7 +148,8 @@ solid fill has a set of its own (K141). The box is drawn over the fill, and the 
 
 **Rest days** (K218, K219). Pressing a day's name in a tracker's week marks it as a rest day, and
 pressing it again unmarks it. Settings › Appearance › **Rest days** picks the look: **Band** (the
-default), a soft band down the day's column behind its boxes, or **Name only**. Marks still work on a
+default), a soft band down the day's column behind its boxes (on a phone, a rounded box in each
+cell, K230), or **Name only**. Marks still work on a
 rest day, and a rest day whose marks meet the daily pick shows as rest. A rest day counts as a kept
 day in the run of met days and the rate. The mockup is `brand/design-system/mockups/261205-rest-day`.
 

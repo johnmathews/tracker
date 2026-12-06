@@ -72,6 +72,49 @@ test.describe('no sideways scroll at 375px', () => {
     expect(button.x).toBeGreaterThanOrEqual(head.x - 0.5)
     expect(button.x + button.width).toBeLessThanOrEqual(head.x + head.width + 0.5)
     expect(button.y + button.height).toBeLessThanOrEqual(head.y + head.height + 0.5)
+    // Folded, a rest day is a rounded box in each cell, with room round it, and no foot (K230):
+    // the name's button carries the heading's, and each box cell's ::before its own.
+    const band = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.backgroundColor = 'var(--rest-band)'
+      document.body.append(probe)
+      const colour = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return colour
+    })
+    // Off the button, its hover fades out (120ms) to the band.
+    await page.mouse.move(0, 0)
+    await expect(wed).toHaveCSS('background-color', band)
+    const paint = await grid.evaluate((g) => {
+      const th = g.querySelectorAll<HTMLElement>('[data-testid="day-head"]')[2]!
+      const btn = th.querySelector('button')!
+      const cells = [...g.querySelectorAll('tbody tr')].map((r) => r.querySelectorAll('td')[2]!)
+      return {
+        head: getComputedStyle(th).backgroundColor,
+        buttonRadius: parseFloat(getComputedStyle(btn).borderTopLeftRadius),
+        boxes: cells.map((c) => {
+          const b = getComputedStyle(c, '::before')
+          return {
+            colour: b.backgroundColor,
+            top: parseFloat(b.top),
+            bottom: parseFloat(b.bottom),
+            left: parseFloat(b.left),
+            radius: parseFloat(b.borderTopLeftRadius),
+          }
+        }),
+        foot: getComputedStyle(cells.at(-1)!, '::after').content,
+      }
+    })
+    expect(paint.head).toBe('rgba(0, 0, 0, 0)')
+    expect(paint.buttonRadius).toBeGreaterThan(0)
+    for (const box of paint.boxes) {
+      expect(box.colour).toBe(band)
+      expect(box.top).toBeGreaterThan(0)
+      expect(box.bottom).toBeGreaterThan(0)
+      expect(box.left).toBeGreaterThan(0)
+      expect(box.radius).toBeGreaterThan(0)
+    }
+    expect(paint.foot).toBe('none')
     // Name only, from the root as Settings sets it.
     await page.evaluate(() => document.documentElement.setAttribute('data-rest-look', 'name'))
     await settle(page)
