@@ -537,6 +537,22 @@ def test_a_tool_round_then_an_answer(
     assert [d["future"] for d in week["days"]] == [False] * 5 + [True] * 2
 
 
+def test_every_round_names_the_asker_by_account_id(
+    ask_client: TestClient, ask_config: Config, upstream: Upstream
+) -> None:
+    """The LLM gateway counts usage per person from `metadata.user_id`: the account's database
+    id, never its email, on every round of the tool loop (docs/api.md §3.2)."""
+    sign_up(ask_client, ask_config, "first@example.com")
+    uid = sign_up(ask_client, ask_config, "second@example.com")
+    assert uid == 2
+    upstream.replies = [
+        tool_round("week_summary", {"tracker": "exercise", "week": WEEK}),
+        answer("Nothing yet."),
+    ]
+    ask_events(ask_client)
+    assert [r["metadata"] for r in upstream.requests] == [{"user_id": "2"}] * 2
+
+
 def test_every_tool_reads_through_insights(
     ask_client: TestClient, ask_config: Config, upstream: Upstream
 ) -> None:
@@ -1304,7 +1320,7 @@ def test_an_abandoned_answer_still_logs_the_input_it_cost(
     async def run() -> None:
         events = cast(
             AsyncGenerator[ask.Event],
-            ask.answer(upstream.client, "claude-sonnet-5-5", [], no_tools),
+            ask.answer(upstream.client, "claude-sonnet-5-5", [], no_tools, user_id=1),
         )
         while (await anext(events))[0] != "text":
             pass
@@ -1895,7 +1911,8 @@ def abandoned(config: Config, upstream: Upstream) -> tuple[AsyncIterator[ask.Eve
 
     save = ask.saver(config, 1, "c1", "Q", START)
     start = {"remaining": 1, "conversation": "c1"}
-    return ask.converse(upstream.client, config.ask_model, [], no_tools, save, start), save
+    events = ask.converse(upstream.client, config.ask_model, [], no_tools, save, start, user_id=1)
+    return events, save
 
 
 def test_a_client_that_leaves_still_keeps_the_question(

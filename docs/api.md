@@ -1101,6 +1101,12 @@ declines, which questions about a person's tracking don't meet. The loop is writ
 than using the SDK's beta tool runner, which fails a call whose input has a key the schema lacks
 and logs it as an exception.
 
+**Who asked.** Every request sends `metadata.user_id`: the asker's account id from the `users`
+table, as a string (`"2"`). The home server's LLM gateway reads it to count usage per person. It
+is opaque outside this app; the email that names the account is never sent, as Anthropic asks
+for no names or emails in that field. Guests cannot ask, and nothing calls Claude without a
+signed-in member, so no request goes without an id.
+
 **The prompt.** The system prompt is one constant: the role, the person's own trackers and their
 kinds (strength, cardio, food, mobility), the rules from §1.1 (a plan carries forward, only the `exercise`
 and `diet` trackers have defaults, a deleted tracker leaves the weeks from its end on, every mark

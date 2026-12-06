@@ -1184,6 +1184,7 @@ def create_app(
             ask.tools_for(config.db_path, user.id, question.today),
             save,
             {"remaining": left, "conversation": cid},
+            user_id=user.id,
         )
         # A client gone before the first frame never runs `converse`, so the response's close
         # saves the question too; after any earlier save it does nothing.
