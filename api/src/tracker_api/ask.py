@@ -39,7 +39,13 @@ from typing import Any, Literal, TypedDict, cast
 import anthropic
 import anyio
 import anyio.to_thread
-from anthropic.types import MessageParam, TextBlockParam, ToolParam, ToolResultBlockParam
+from anthropic.types import (
+    MessageParam,
+    MetadataParam,
+    TextBlockParam,
+    ToolParam,
+    ToolResultBlockParam,
+)
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
@@ -638,6 +644,8 @@ async def answer(
     model: str,
     conversation: list[MessageParam],
     run_tool: RunTool,
+    *,
+    user_id: int,
 ) -> AsyncIterator[Event]:
     """Claude's answer as events: `text` deltas, `tool` as each tool runs, then `done` or
     `error`. The loop is written out rather than using the SDK's beta tool runner: the runner
@@ -647,7 +655,12 @@ async def answer(
 
     No server-side fallback is configured: on Claude Sonnet 5.5 it retries only `cyber` and
     `frontier_llm` declines, which questions about a person's tracking don't meet.
+
+    Every round sends the asker's account id as `metadata.user_id`, so the home server's LLM
+    gateway can count usage per person. It is the database id, opaque outside this app: never an
+    email, which Anthropic asks to keep out of that field.
     """
+    metadata: MetadataParam = {"user_id": str(user_id)}
     totals = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
     rounds = 0
     outcome = "cancelled"
@@ -664,6 +677,7 @@ async def answer(
                 system=SYSTEM,
                 tools=TOOLS,
                 messages=conversation,
+                metadata=metadata,
                 output_config={"effort": EFFORT},
                 # Automatic caching for the growing tail, so each round reads the one before.
                 cache_control={"type": "ephemeral"},
@@ -827,6 +841,8 @@ async def converse(
     run_tool: RunTool,
     save: Save,
     start: dict[str, object],
+    *,
+    user_id: int,
 ) -> AsyncIterator[Event]:
     """One question's events: `start`, then the answer's, the turn saved before the last one.
     `done` carries whether it was saved. A refused or failed answer keeps its question with no
@@ -835,7 +851,7 @@ async def converse(
     parts: list[str] = []
     ended = False
     try:
-        async for name, event in answer(client, model, conversation, run_tool):
+        async for name, event in answer(client, model, conversation, run_tool, user_id=user_id):
             if name == "text":
                 parts.append(cast(str, event["delta"]))
             elif name in ("done", "error"):
