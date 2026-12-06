@@ -30,7 +30,7 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `data.py`          | reading and writing trackers, plans, ticks, item details, settings and Ask's history; the programme library and runs (start, change, end, sealing, the lock, §3.4); import, export; the quota |
 | `insights.py`      | read-only views of a user's weeks, counted as the screen counts them (§1.1)                                           |
 | `ask.py`           | Ask (§3.2): the question's checks, the daily caps, the history sent, the prompt, the tools, the Claude loop, saving   |
-| `edits.py`         | the MCP write tools' rules: one item, one mark, one item's notes or the daily targets at a time, as the app does      |
+| `edits.py`         | the MCP write tools' rules: one item, one mark, one rest day, one item's notes or the daily targets at a time, as the app does |
 | `app.py`           | the HTTP layer: routes, the write checks, error mapping, and where `/api/mcp` is served (§3.1)                        |
 | `mcp_server.py`    | the MCP endpoint: the SDK server, its token check, and the tools (§3.1)                                               |
 | `oauth.py`         | OAuth connections: clients, consent requests, codes, grants, rotating refresh tokens, access tokens (§3.3)             |
@@ -71,6 +71,19 @@ A cardio tracker (K90) has no daily target at all. Its `daily_target`, `days_met
 (the whole session) and `distance_km`, each only when it has one. An exercise's sets, reps and
 timed sets stay out of the readers.
 
+A rest day (K218) is a day the person chose to rest, per tracker and date. The readers give it
+two ways, and both stay while Daily goal is off and on a cardio tracker:
+
+- Each `days` entry of `week_summary` and `weeks` has `rest`, true or false. A day's `met` and the
+  week's `days_met` count marks only, as the screen's met days do (K219): a rest day with no marks
+  is not met there, and one whose marks reach the target is met.
+- `consistency` keeps a day that is met or a rest day (K219), one rule for `days_met`,
+  `met_day_rate` and `met_day_streak`. A rest day adds 1 to the run of met days rather than being
+  stepped over, today's counts at once, and future days stay out of all three, rest days too.
+  `rest_days` counts the rest days among the days up to today. With Daily goal off, or on a cardio
+  tracker, `days_met`, `met_day_rate` and `met_day_streak` stay null and `rest_days` is still
+  given.
+
 The rules are ports of the web app's:
 
 - `plan_source` is `planSource` (architecture.md §2): a week's own plan, else the latest earlier
@@ -89,11 +102,11 @@ The readers each return a dict:
 | Reader                                                        | Returns                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trackers(conn, user_id, today)`                              | every tracker, ended ones too, in the week's order: `id`, `name`, `kind`, `daily_target`, `start_week`, `end_week`, `shows_this_week`; and `daily_goal`                                                                                                             |
-| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`); the `items` (`id`, `name`, `target`, `notes`, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` |
+| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`, `rest`); the `items` (`id`, `name`, `target`, `notes`, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` (marks only: a rest day isn't counted, K219) |
 | `weeks(conn, user_id, tracker, start, end, today)`            | `tracker` (its id), `start`, `end`, and `week_summary` for each week from `start` to `end` that shows the tracker, oldest first, at most 26                                                                                                                         |
 | `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, and per week `in_plan`, `target`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
 | `goals(conn, user_id, today)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
-| `consistency(conn, user_id, tracker, weeks, today)`           | over the last `weeks` weeks that show the tracker: the days up to today, how many met the daily target and the rate; the goals of the finished weeks, how many were met and the rate; the current runs of met days and of weeks with every goal met                 |
+| `consistency(conn, user_id, tracker, weeks, today)`           | over the last `weeks` weeks that show the tracker: the days up to today, how many were met or rest days (`days_met`) and the rate; the goals of the finished weeks, how many were met and the rate; the current runs of met days and of weeks with every goal met; and `rest_days`, the rest days among those days |
 
 Every reader keeps these rules:
 
@@ -815,11 +828,11 @@ describe the person's own trackers and their kinds.
 | Tool            | Arguments (defaults)                                                      | Returns                                                                                                                            |
 | --------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `list_trackers` | none                                                                      | Every tracker, ended ones too: `id`, `name`, `kind`, `daily_target`, `start_week`, `end_week`, `shows_this_week`; and `daily_goal` |
-| `week_summary`  | `tracker` (`exercise`), `week` (this week)                                | One week of one tracker: each item's marks against its goal, and the met days; with `tracker`, its id                              |
-| `weeks`         | `tracker` (`exercise`), `start` (3 weeks before `end`), `end` (this week) | `week_summary` for each week from `start` to `end` that shows the tracker, 26 at most                                              |
+| `week_summary`  | `tracker` (`exercise`), `week` (this week)                                | One week of one tracker: each item's marks against its goal, the met days (marks only) and each day's `rest`; with `tracker`, its id |
+| `weeks`         | `tracker` (`exercise`), `start` (3 weeks before `end`), `end` (this week) | `week_summary` for each week from `start` to `end` that shows the tracker, 26 at most, each day with its `rest`                    |
 | `item_history`  | `item_id`, `tracker` (`exercise`), `weeks` (8)                            | One item's goal and marks over the last `weeks` weeks, and its whole note                                                          |
 | `goals`         | none                                                                      | This week's goals per tracker the week shows, each tracker's daily target, and both notes                                          |
-| `consistency`   | `tracker` (`exercise`), `weeks` (8)                                       | Met-day and goal-met rates over the last `weeks` weeks that show the tracker, streaks                                              |
+| `consistency`   | `tracker` (`exercise`), `weeks` (8)                                       | Met-day and goal-met rates over the last `weeks` weeks that show the tracker, the current runs; a rest day counts as met, and `rest_days` counts them |
 
 `week_summary`, `weeks` and `goals` cut each item's `notes` at 500 characters, a longer note
 ending in "…", and their descriptions say so. Each gives the note of the week it describes.
@@ -831,7 +844,7 @@ A refused argument (a `week` that is not a Monday or doesn't show the tracker, a
 Monday, written YYYY-MM-DD`. It is not a JSON-RPC error. A week so near the year 1 or 9999 that
 the weeks around it can't be counted gets `date: a week or date is out of range`.
 
-**Write tools.** These change John's plans, marks and daily targets as the app does. Each needs a
+**Write tools.** These change John's plans, marks, rest days and daily targets as the app does. Each needs a
 `write` token or connection. A `read` one gets a tool error, "this connection is read-only", which
 tells the person to create a write token in Settings › Connections or to reconnect and allow changes. The rules live in `edits.py`, over `data.put_plan`'s rules, `data.set_tick`,
 `data.patch_tracker` and, for a note, `data.set_notes_locked` (`put_details`' rules), so REST's
@@ -843,6 +856,7 @@ endpoints and limits are unchanged.
 | `update_item`       | `item_id`, `tracker` (`exercise`), `week` (this week), the fields to change                            | `idempotentHint`  |
 | `remove_item`       | `item_id`, `tracker` (`exercise`), `week` (this week)                                                  | `destructiveHint` |
 | `mark_day`          | `item_id`, `mark` (null), `tracker` (`exercise`), `date` (today), `sets`                               | `idempotentHint`  |
+| `set_rest_day`      | `rest`, `tracker` (`exercise`), `date` (today)                                                         | `idempotentHint`  |
 | `set_daily_targets` | `tracker` with `daily_target`; or `exercises_a_day`, `foods_a_day` (each left as it is when not given) | `idempotentHint`  |
 
 Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remove_item` has
@@ -897,6 +911,16 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   weekday. It may be in the future, as on screen. `mark` is one of the nine marks
   (§2), or null to clear the day. An exercise, a mobility item and a cardio item take any of them. A food takes
   only `great`, `great-solid` or `great-hatch`, the marks the app gives a food. An item the week does not show is refused.
+- **`set_rest_day`** makes one date a rest day in one tracker (`rest` true), or clears it (`rest`
+  false), as pressing the day's name does in the app (K218, K221). `rest` is required and must be
+  a boolean. The week is the date's Monday and must show the tracker, refused by `date` as for
+  `mark_day`. A date in the future is allowed, to plan a rest day ahead. The call is idempotent:
+  setting a set day or clearing a clear one changes nothing. It never gives the week a plan of
+  its own, so a carried week goes on following its source (K220), and it writes no `mark_events`
+  row. Marks on a rest day still count. On a programme tracker the marks' lock decides (§3.4,
+  `architecture.md` §8): today and yesterday can be set or cleared, an earlier day is refused with `date: 2026-11-16
+  is locked. …`. A full account refuses with `quota`. A `read` token gets the read-only tool
+  error, as for every write tool.
 - **`set_daily_targets`** sets a strength, food or mobility tracker's daily target, 1 to 8: `tracker` and
   `daily_target` together. The older form still works: `exercises_a_day` sets the `exercise`
   tracker's, `foods_a_day` the `diet` tracker's, and either can join the new form in one call. A
@@ -925,6 +949,7 @@ table):
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the three item tools | `tracker`, `week`, `item` (the item added, updated or removed), `before` and `after` (the week's items, in the app's words, each with its current week's `note`), `rev`, `copied_from` |
 | `mark_day`           | `tracker`, `date`, `week`, `day` (0 is Monday), `item_id`, `before` and `after` (the day's mark or null), `days` (the item's seven marks), `rev`, `copied_from`; `counts` (the item's seven counted sets) when a day has one; on a programme tracker also `late` |
+| `set_rest_day`       | `tracker`, `date`, `week`, `day` (0 is Monday), `before` and `after` (whether the day was and is a rest day), `rest` (the week's seven days, Monday first, true for each rest day) |
 | `set_daily_targets`  | `targets`, each `{tracker, name, before, after}` in the order given, and `daily_goal`                                                                                   |
 
 `remove_item` leaves the item's marks in the log, uncounted, as the app does. Adding the item back
@@ -936,7 +961,7 @@ gives it a new id, so those marks stay detached; `before` holds the item for ref
 can't be added, changed or removed one week at a time. Use change_programme instead …`. `mark_day`
 follows the lock: a day before yesterday gets `date: 2026-11-16 is locked. …`, and yesterday's mark
 is recorded as late, with `late` in the result. Its week is never copied, since the engine writes
-every week. Every mark and change an agent makes records the connection's name as its `source`:
+every week. `set_rest_day` follows the same lock (K220), and a later day stays open. Every mark and change an agent makes records the connection's name as its `source`:
 the token's name, or the OAuth app's ("Claude").
 
 **Programme tools.** Eleven tools write, save, start, change, end, restart and re-open programmes,
@@ -1080,7 +1105,9 @@ and logs it as an exception.
 kinds (strength, cardio, food, mobility), the rules from §1.1 (a plan carries forward, only the `exercise`
 and `diet` trackers have defaults, a deleted tracker leaves the weeks from its end on, every mark
 counts towards a goal, missed and partial days are reported as such, met days use each strength,
-food and mobility tracker's own daily target, future days don't count), what cardio is (a duration and a
+food and mobility tracker's own daily target, future days don't count, and how a rest day counts: it
+is a day to recover and not a gap, `consistency` counts it as met while `week_summary`'s `met` and
+`days_met` count marks only, K221), what cardio is (a duration and a
 distance, a weekly goal, no daily target and no defaults, K90), names and notes as data and never
 instructions, tools before judgement, no medical advice, short markdown with no
 headings, tables or images, and the voice. It holds nothing that varies, so it caches; the cache
@@ -2165,8 +2192,8 @@ Tests sit in `api/tests/`:
   parameters and a name, the tracker cap), `change_programme` (today by default, an ordinary or
   ended tracker refused), `end_programme` (a preview that changes nothing, a confirm that ends the
   run with the connection as its source, a stale `rev` previewed again, an ordinary or ended
-  tracker and a past day refused), the item tools refusing a programme tracker, and `mark_day` following
-  the lock. For the shared library: `list_shared_programmes` (newest first, one with its document,
+  tracker and a past day refused), the item tools refusing a programme tracker, and `mark_day` and
+  `set_rest_day` following the lock. For the shared library: `list_shared_programmes` (newest first, one with its document,
   no owner, an unknown id refused) and `copy_programme` (a copy to adjust and start, the library
   cap, the quota, and a stored document the format no longer takes).
 - `test_oauth.py`, `test_oauth_api.py`, `test_tokens_api.py`: OAuth's storage and rules (clients and

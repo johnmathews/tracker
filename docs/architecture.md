@@ -284,6 +284,8 @@ the settings.
 | `dailyGoal`, `dailyGoalKnown` | the sync store: server and per-user cache | Daily goal (K85), `true` by default; sent only once known, like `goals`     |
 | `weekTitle`, `weekTitleKnown` | the sync store: server and per-user cache | Week title (K131, K132), `dates` by default or `number`; sent once known    |
 | `pressAnimationPick`, `pressAnimationKnown` | the sync store: server and per-user cache | the press animation picked (K205, K206): `pop`, `wiggle`, `stardust`, `explosion`, `fireworks`, `whirlpool`, `stamp`, `splat`, `ripple`, `random` or `none`, or null unpicked; sent once known. Before the account's is known it is this device's pick from before K206 (`tracker-settings-v1`), sent once to an account whose settings have none. `pressAnimation` is what plays: the pick, else Pop, or None under reduced motion |
+| `restLook`, `restLookKnown`   | the sync store: server and per-user cache | Rest days (K218): `band` by default, or `name`; sent only once known (F3)   |
+| `restColour`, `restColourKnown` | the sync store: server and per-user cache | Rest day colour (K218, K225): `green` by default, `blue`, `violet` or `sand`; sent only once known |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
@@ -303,12 +305,25 @@ still to come).
 
 **Actions:** `setConfigMode`, `prevWeek`, `nextWeek`, `thisWeek`, `refreshNow`, `setGoals` and
 `setLimits` (normalised as the API stores them; the same text again changes nothing),
-`setDailyGoal`, `setWeekTitle`, `setPressAnimation`, `offerDevicePressAnimation` (the one-time upload, K206), `setTheme`, `arrangementFor` and `setArrangement` (by kind), `portableSettings`
-(the accent and, once known, Daily goal, the week title, the press animation, the goals and the limits, and the arrangement),
+`setDailyGoal`, `setWeekTitle`, `setRestLook`, `setRestColour`, `setPressAnimation`, `offerDevicePressAnimation` (the one-time upload, K206), `setTheme`, `arrangementFor` and `setArrangement` (by kind), `portableSettings`
+(the accent and, once known, Daily goal, the week title, the rest look and colour, the press animation, the goals and the limits, and the arrangement),
 `savedSettings` (the same, or null while the user has none of their own), `adopt` (replace the
 settings wholesale) and `clear` (forget the user on sign-out, the details store included, keeping
 the theme). The daily picks are not the planner's: they are the trackers' daily targets (K123), and
 the sync store adds them to the settings it sends and caches.
+
+`App.vue` writes the account's two rest settings to the root, always: `<html>` carries
+`data-rest-look` (`band` or `name`) and `data-rest-colour` (`green`, `blue`, `violet` or `sand`),
+Band and Green until the account's are known. `main.css` maps the colour to the rest roles
+(`--rest`, `--rest-band`, `--rest-hover`) and the look to the band's paint (§6.1, K218, K225).
+
+A tracker's rest days are in the trackers store, not the planner's: each tracker's data holds
+`rest`, a week Monday to seven flags, Monday first, left out while it has none. The API, the
+API and the export files word the same days as a 7-bit mask per week (`restToMasks`,
+`restFromMasks`). `restOf(id)` gives the map, `restDays(id)` the visible week's seven flags as a
+copy, and `toggleRest(id, day)` flips one day of the visible week. A rest day is the tracker's, not
+an item's, so `toggleRest` never gives the week a plan of its own (F9). It has no lock check: the
+grid gates it with `sync.locked` (§8).
 
 `useTrackersStore` (`src/stores/trackers.ts`, K123) holds `list`, the account's trackers, ended
 ones included, and `data`, each tracker's `{ plans, log }` by tracker id. It reads the planner's
@@ -482,10 +497,11 @@ with storage blocked or full the app keeps working in memory.
 | Key                                            | Holds                                                                           | Written |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------- |
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
-| `tracker-cache-v8:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
-| `tracker-outbox-v8:<user>`                     | writes not yet sent (§7)                                                        | yes     |
+| `tracker-cache-v9:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
+| `tracker-outbox-v9:<user>`                     | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`; a `pressAnimation` written before K206 is read once, for the account (§3) | both    |
+| `tracker-cache-v8:<user>`, `-outbox-v8:<user>` | the cache and outbox from before rest days; moved at sign-in as they are        | never   |
 | `tracker-cache-v7:<user>`, `-outbox-v7:<user>` | the cache and outbox from before counted sets; moved at sign-in as they are     | never   |
 | `tracker-cache-v6:<user>`, `-outbox-v6:<user>` | the cache and outbox from before details had weeks; moved at sign-in (below)    | never   |
 | `tracker-cache-v5:<user>`, `-outbox-v5:<user>` | the cache and outbox from before trackers; moved at sign-in onto the first three | never   |
@@ -583,6 +599,13 @@ the `-v7` shape and adds each section's `counts` when it has any: by week Monday
 seven counted sets of a day, 0 for none, read against the log they sit beside (`normaliseCounts`).
 A `-v7` cache and outbox move as they are, since no day in them has a count. A tab still open on
 `-v7` code would write the cache back without its counts.
+
+The names went to `-v9` on 2026-12-05, when a day came to be a rest day (K218, K222). A `-v9` cache
+keeps the `-v8` shape and adds each section's `rest` when it has any: by week Monday, seven flags,
+Monday first, read by `normaliseRest`, which drops a key that isn't a real Monday and a week with
+no rest day. A `-v8` cache and outbox move as they are, whole, and read as having no rest days,
+since none in them has one. A tab still open on `-v8` code would write the cache back without its
+rest days.
 
 **Migration.** Before weekly plans, one list served every week: `{ exercises, log }` under
 `tracker-v1` (the design prototype's shape, under its key renamed) and `{ foods, log }` under
@@ -689,6 +712,11 @@ file of version 5 or older has no trackers of its own, and its fixed keys (`exer
 three ids and each of its trackers, by that tracker's kind; data under any other id drops
 (`parseExport`, the API's `parse_export`; the parse fixtures hold the two to it).
 
+A section with rest days also carries `rest` (K218), a Monday to a mask of its rest days (Monday
+in bit 0, 1 to 127), the shape `GET /api/state` sends. It took no new version: a reader from before
+it drops the key, and a section without one has no rest days. Its `settings` may carry `restLook`
+and `restColour`, each kept only when it is one of its choices.
+
 A file of version 6 or older holds one document per item. `parseExport` puts each one at its
 tracker's first week (D3), so every week shows it, as the `-v6` cache move does. The first week
 is the Monday of the tracker's earliest plan or log week in the file (`firstWeek` in
@@ -718,6 +746,8 @@ applies the same rules):
 - A week that already has a plan keeps it; a week with no plan takes the file's.
 - Per week, item and day, a marked day keeps its mark and an empty one takes the file's, so an
   import can add marks but never clears or changes one.
+- Rest days add up per week and day: a day that is a rest day on either side stays one, so an
+  import never clears one (K218). The confirm step counts "rest days" the file adds.
 - An item with any rows keeps them all, and an item with none takes all of the file's rows. A
   cleared row (`{}`) is the account's own, so an item whose rows are all cleared keeps them and
   takes nothing (F6).
@@ -785,7 +815,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   **Profile page** (`ProfilePage.vue`, at `#/profile`, K106) works the same way, opened from the
   profile Menu at the end of the bar, and focus comes back to the Profile button. Signing out (on
   the Profile page or from the Menu) drops any page's hash, so the next sign-in opens on the week. The marks' pens are fixed, so
-  there is no Ink setting (K10). The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
+  (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
+  K225). Both are saved with the account and sync as settings. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -958,6 +990,17 @@ have no `<style>` blocks. Everything global is in `src/styles/main.css`.
 - **No palette.** `--color-*: initial` switches Tailwind's default colours off, keeping only
   `transparent` and `current`, so a palette class such as `bg-red-500` or `text-white` generates
   nothing. Every colour on screen comes from a role.
+- **Rest roles** (K218, K225). Each of the four rest colours is two tokens, `rest-<colour>` (the ink:
+  the day's name and "rest") and `rest-band-<colour>` (the band and the swatch), plus
+  `rest-hover-<colour>` (the ink at 8% over the band, K229), each with a light and a dark value.
+  `App.vue` sets `data-rest-colour` and `data-rest-look` on `<html>` (§3), and `main.css` maps the
+  colour to `--rest`, `--rest-band` and `--rest-hover` (utilities `text-rest` and `bg-rest-band`),
+  and the look to `--rest-paint`: the band, or `transparent` for Name only, which also swaps the
+  hover for `tile`. Green applies before any attribute is set. The band is each cell's own
+  background, on screen only (K224, K228): the heading cell paints it as a background colour, a day
+  cell as a gradient of the one colour, so padding never shrinks its DayMark, and a paused row's
+  single cell as a gradient with stops in the rest days' columns. The design system's gate holds
+  every pair to its contrast.
 - **Dark variant.** `@custom-variant dark` keys `dark:` to the `.dark` class rather than the media
   query, so the Light and Dark settings can override the OS. `public/theme-init.js` sets the class
   before first paint, and `App.vue` keeps it in step afterwards.
@@ -1058,11 +1101,18 @@ Each grid is one tab stop, following the WAI-ARIA grid pattern with a roving tab
 (`createGridNav` in `src/composables/gridNav.ts`, run by `useGridNav` from `TrackerGrid`):
 
 - **The stop** starts on today's DayMark in the first row (`[aria-current="date"]`), else the first
-  day, else the first cell, and then stays on the last cell focused. A `MutationObserver` keeps
+  day, else the first cell, else, in a grid with no rows, Monday's name (K227), and then stays on
+  the last cell focused. A `MutationObserver` keeps
   exactly one stop as rows come and go.
 - **Widgets.** A day cell's focus is its DayMark, and a name cell's is the name's link. Space and
   Enter belong to the DayMark. Enter on a name follows the link, opening the item's page in one
-  press, and Space on it does nothing.
+  press, and Space on it does nothing. A day's name in the heading is a widget too (K223): Space or
+  Enter on it marks the day as a rest day, or unmarks it, and a locked day's name does nothing.
+- **The heading row** joins the roving focus (K223), the rows being `table.rows`: the heading, the
+  body and the footer. In the heading only a cell holding a widget is a stop, so the empty corner
+  isn't. Up from the first row reaches the day names, and Up from a row's name lands on Monday's
+  name. Home and End stay in the heading row, and Ctrl+Home goes to Monday's name. A grid with no
+  rows keeps its one stop on Monday's name (K227), so the grid is still one tab stop.
 - **Keys.** Arrows move cell by cell over the names and days, and never
   wrap. Home and End go along the row, Ctrl+Home and Ctrl+End to the grid's ends. An `aria-hidden`
   cell is skipped.
@@ -1216,6 +1266,9 @@ literal colours the system allows (`src/styles/__tests__/print.spec.ts` holds th
   first, K97),
   under the week in display: SectionHeader's `week`, shown only on paper. The page's `<h1>`
   (WeekHeader) stays for a screen reader but doesn't print.
+- A rest day's band is screen-only (K224, K228): it is each cell's own background inside
+  `@media screen`, so paper has none, whatever the look. The name and "rest" print in the colour's
+  light ink, as Name only does. A paused row's single cell takes no band either.
 - A met day's name keeps its `pen` and its underline (K60). A table split across pages repeats its
   header.
 - After the first, each tracker's heading stays with its grid (`print:break-inside-avoid`), and a
@@ -1317,6 +1370,14 @@ in the outbox:
 - `tick`: one day of one item and its mark (or `null`), `PUT /api/ticks/…` with `{ "mark": … }`,
   and `"sets"` beside it on a day with a count (K198), so devices marking different days never collide. An outbox saved before marks had kinds holds
   `done` instead; it is read as `"great"` or `null` on load;
+- `rest`: one day of one tracker's week made a rest day, or cleared (K218), `PUT
+  /api/rest/<section>/<week>/<day>` with `{ "rest": true|false }`. `week` is the week's Monday and
+  `day` 0 (Monday) to 6. Its key is `rest/<section>/<week>/<day>`, so a newer press on the same day
+  replaces a queued one, and devices resting different days never collide. The last write wins per
+  day, as a mark's does, and the reply (`{}`) carries no revision, so nothing is stored from it and
+  there is no conflict to resolve. A 404 comes from an API without the route (the web image can
+  land first), so the write stays queued and is retried like a server failure, as a details
+  write's is (below);
 - `details`: one week's row of one item's details, sent as
   `PUT /api/details/<section>/<item>/<week>` with `{ details, rev }`. The revision is that week's
   own row's, last seen (`detailRevs`, by item and week), and 0 when the week has no row yet.
@@ -1342,9 +1403,10 @@ in the outbox:
   screen. The server keeps an earlier end, and so does the device;
 - `settings`: the accent, both daily picks (the `exercise` and `diet` trackers' targets, which the
   API keeps in step with them: a missing `dailyPick` would reset one), My goals, Your limits,
-  Daily goal, the week title, the press animation and the item pages' arrangement,
+  Daily goal, the week title, the rest look and colour (K218), the press animation and the item
+  pages' arrangement,
   `PUT /api/settings`. The goals go only when `goalsKnown`, the limits only when `limitsKnown`,
-  and Daily goal, the week title and the press animation each once known; a body without one keeps
+  and Daily goal, the week title, the rest look, the rest colour and the press animation each once known; a body without one keeps
   the saved one on the server. After a read whose settings have no press animation, a pick this
   device kept before K206 is marked known and so goes up once (`offerDevicePressAnimation`).
   `itemSections` always goes, `{}` for the default: the API keeps the saved arrangement when the
@@ -1358,7 +1420,7 @@ Tracker operations come first in each batch the diff makes, so a new tracker exi
 before its plans, marks and details reach it; a daily target change is a `tracker-patch`, not a
 settings write.
 
-A newer operation for the same plan, cell, week of an item's details or settings replaces a queued
+A newer operation for the same plan, cell, rest day, week of an item's details or settings replaces a queued
 one. Each
 carries an id, so the reply to one already in flight removes only that one. Plan, details and
 settings operations read their values when sent, so the server always gets the latest. Operations
@@ -1379,7 +1441,8 @@ pending (`readPending`), and runs once the held details are sent and the outbox 
 | 409 with the server copy                            | that week shows the server's plan, or that week of the item the server's details, with a notice                               |
 | 409 with no server plan or details                  | sent again as a create                                                                                                        |
 | offline, a timeout, or a 5xx with no API error code | kept; retried after 5 s, doubling to 60 s, and at once when the browser is back online                                        |
-| 404 to a details write                              | kept and retried as for a 5xx, holding the operations behind it (below)                                                       |
+| 404 to a details write or a rest write              | kept and retried as for a 5xx, holding the operations behind it (below)                                                       |
+| 409 `locked-day` to a rest write                    | dropped, with a notice naming the tracker and day; the state is read again so the change is undone here (§8)                  |
 | 401                                                 | kept; the sign-in form appears, and sending resumes after signing in                                                          |
 | any other refusal                                   | dropped, so one bad write cannot block the rest, with a notice that it was undone (for 413 `quota`, that the account is full) |
 
@@ -1401,7 +1464,8 @@ on that item takes the server's copy into its field instead of overwriting it on
 image can land before the API's (P28), so the write is treated as a server failure: kept, retried
 with the backoff, and holding the outbox behind it. Dropping it, as for any other refusal, would
 lose the notes typed while the API was behind. The API must therefore deploy first
-([deployment.md](deployment.md) §3.1). A 404 to any other write is still dropped.
+([deployment.md](deployment.md) §3.1). A 404 to a rest write, which comes from an API without the rest route, is kept the same way. A 404
+to any other write is still dropped.
 
 A write that would 404 for good must therefore never be queued: it would hold the outbox forever.
 That is a details write for an id the path can't name. Starlette decodes `%2F` before routing, so
@@ -1583,6 +1647,12 @@ earlier day, and for any day when the caller gives no `When`, so a path that for
 closed. `/api/state` carries `today`, so a client can lock past days by the server's date rather
 than its own clock.
 
+A rest day (K218) follows the same lock (K220). `data.set_rest` takes today, yesterday and any later
+day, so a rest day can be planned ahead, and raises `LockedDay` for an earlier day, and for any day
+when the caller gives no `When`. Setting or clearing one writes no `mark_events` row, since a rest
+day belongs to a day and not an item, and it never gives the week a plan of its own, so a programme's
+weeks go on showing what the engine wrote.
+
 **The evidence.** Every mark on a programme tracker, a cleared day included, also goes into
 `mark_events`: the day, the item, the mark, when it was entered, its source and whether it was
 late. The weekly bitmasks in `ticks` stay the fast path every reader uses. The run's tables count
@@ -1685,12 +1755,15 @@ back.
   of its boxes; `TrackerGrid.vue` puts a lock by a locked day's name, and `DayMark`'s `locked`
   keeps its box from pressing (K146). App.vue routes the two addresses (`src/lib/routes.ts`), and
   the bar's Programmes action opens the page (K160).
-- **Refused writes.** The outbox can hold a mark made offline that reaches the server after its
-  grace day, or a plan write to a programme tracker. The server refuses them with 409
+- **Refused writes.** The outbox can hold a mark or a rest day made offline that reaches the server
+  after its grace day, or a plan write to a programme tracker. The server refuses them with 409
   `locked-day` and `programme-tracker`. The sync store then drops the write, reads
   the state again so the change is undone here, and names it in its notice: `lateNotice` names
-  the first refused mark's item and day and counts the rest, and `programmeNotice` names the
-  tracker. A mark is never dropped silently.
+  the first refused mark's item and day and counts the rest, `lateRestNotice` does the same for
+  rest days by tracker and day (set or cleared alike), and `programmeNotice` names the
+  tracker. A mark or a rest day is never dropped silently. The grid gates a press on a locked
+  day's name with `sync.locked`, as it gates a mark, so the refusal only meets a write queued
+  before the day locked.
 - **Import.** The app's import passes the file's `programmes` and `runs` through to
   `POST /api/import` as they are (`src/lib/transfer.ts`, `importFile` in the sync store). The
   server reads and checks them, so a run imported through the app keeps its log and its locked

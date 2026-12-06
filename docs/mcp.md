@@ -42,17 +42,17 @@ starts empty.
 | --------------- | ---------------------------------------------------------------------------------- |
 | `whoami`        | Which account and scope the token has. Use it to test the link.                    |
 | `list_trackers` | Every tracker: id, name, kind, daily target, start and end weeks.                  |
-| `week_summary`  | How one week of one tracker went, item by item, against its goals.                 |
-| `weeks`         | Several weeks of one tracker side by side, for a trend.                            |
+| `week_summary`  | How one week of one tracker went, item by item, against its goals, and each day's `rest`. |
+| `weeks`         | Several weeks of one tracker side by side, for a trend, each day with its `rest`.  |
 | `item_history`  | One item over the last weeks, and this week's whole note.                          |
 | `goals`         | This week's goals and daily target per tracker, and the My goals and limits notes. |
-| `consistency`   | The share of days and goals met in one tracker, and the current streaks.           |
+| `consistency`   | The share of days and goals met in one tracker, the current runs, and `rest_days`. A rest day counts as met. |
 
 The "My goals" and limits notes are the person's own words: what they are working towards, and
 what they have to work around. Any agent connected to the account reads them through `goals`, as
 Ask does in the app.
 
-**Write tools** change plans, items' notes, marks and daily targets as the app does. Only a `write` token or a Read and change connection may call them.
+**Write tools** change plans, items' notes, marks, rest days and daily targets as the app does. Only a `write` token or a Read and change connection may call them.
 
 | Tool                | Does                                                                        |
 | ------------------- | --------------------------------------------------------------------------- |
@@ -60,7 +60,24 @@ Ask does in the app.
 | `update_item`       | Changes the fields given on one item, or its note.                          |
 | `remove_item`       | Takes one item out of a week's plan.                                        |
 | `mark_day`          | Marks one item on one date, or clears the day.                              |
+| `set_rest_day`      | Makes one date a rest day in one tracker, or clears it.                     |
 | `set_daily_targets` | Sets how many items a day make a day count, for a strength, food or mobility tracker. |
+
+`set_rest_day` takes `rest` (true makes the day a rest day, false clears it; required), `tracker`
+(default `exercise`) and `date` (`YYYY-MM-DD`, default today). A rest day is a day you chose to
+rest, so the body can recover: it is not a missed day. The result has `tracker`, `date`, `week`,
+`day` (0 is Monday), `before` and `after` (whether the day was and is a rest day) and `rest`, the
+week's seven days, Monday first. The call is idempotent: the same call again changes nothing. It
+needs a write token or a Read and change connection, as every write tool does. A later date can be
+set, to plan a rest day ahead, and the call never changes a week's plan. Marks on a rest day still
+count.
+
+Rest days reach the readers (K221). `week_summary` and `weeks` give each day `rest`, true or false.
+A day's `met` and the week's `days_met` count marks only, as the app's met days do. `consistency`
+counts a rest day as met in `days_met`, `met_day_rate` and `met_day_streak` (K219): a rest day adds
+1 to the run of met days, today's counts at once, and a future day stays out. It also gives
+`rest_days`, the rest days among the days counted. With Daily goal off, and on a cardio tracker,
+the met fields stay null, and `rest` and `rest_days` are still given.
 
 `set_daily_targets` takes `tracker` and `daily_target`, 1 to 8. Its older form still works:
 `exercises_a_day` sets the `exercise` tracker's target and `foods_a_day` the `diet` tracker's.
@@ -236,6 +253,9 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
   programme, so its items can't be added, changed or removed one week at a time. Use
   change_programme instead …`. `update_item` still sets an item's note alone, since a note is no
   part of a plan.
+- `set_rest_day` follows the same lock (K220): today's and yesterday's rest days can be set or
+  cleared, and an earlier day's can't (`date: 2026-11-16 is locked. …`). A later day can be set.
+  It records no mark event.
 - `mark_day` follows the lock. Days before today are a record: today's and yesterday's marks can
   be set or cleared, and an earlier day's can't (`date: 2026-11-16 is locked. …`). A mark for
   yesterday is recorded as late, and the result has `late`. A later day can be marked, as on any
@@ -492,7 +512,7 @@ to restore the `before` values, or edit the plan in the app.
 | 400 "Invalid Content-Type header"                                                    | The `Content-Type` is not `application/json`. MCP clients send it; a hand-made `curl` must too.                                                                                                                                                                                                                           |
 | "doesn't show it" in a tool error                                                    | The tracker was deleted from that week on, or starts after it. Its earlier weeks still take reads and changes. `list_trackers` gives each tracker's `start_week` and `end_week`.                                                                                                                                          |
 | `tracker` in a tool error                                                            | No tracker has that id or name, or two trackers share the name. The error lists the ids; send one.                                                                                                                                                                                                                        |
-| "is locked" in a `mark_day` error                                                    | The tracker follows a programme, and its days before yesterday are a record. Only today's, yesterday's and later days take a mark.                                                                                                                                                                                        |
+| "is locked" in a `mark_day` or `set_rest_day` error                                  | The tracker follows a programme, and its days before yesterday are a record. Only today's, yesterday's and later days take a mark or a rest day.                                                                                                                                                                                        |
 | "is a programme tracker" in an item tool's error                                     | Its plan comes from its programme. Change it with `change_programme`, which previews the change first.                                                                                                                                                                                                                    |
 | `stale: true` from `change_programme` or another programme tool                      | The programme changed since the preview, so nothing changed. Show the fresh preview, then confirm with its `rev`.                                                                                                                                                                                                         |
 | `quota` in a tool error                                                              | The account is full (5 MiB). Remove old plans or marks in the app, then retry.                                                                                                                                                                                                                                            |

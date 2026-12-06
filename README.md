@@ -28,6 +28,11 @@
   on its page. A day whose marked exercises reach **Exercises a day** turns green: its
   name in the header goes green and is underlined. **Daily goal** in Settings turns this off,
   and the per-day counters with it, for every tracker; the numbers are kept.
+- **Rest days.** Press a day's name in a tracker's heading to mark it as a rest day, and press it
+  again to unmark it. A rest day belongs to that tracker, and its marks still count. It keeps your
+  run of met days going: Ask and the MCP tool `consistency` count it as met. **Rest days** in
+  Settings picks a soft band down the day or its name only, and **Rest day colour** picks green,
+  blue, violet or sand. A programme tracker's locked days can't be rested.
 - **Mobility.** A Mobility tracker holds stretches and holds: sets, then reps or a hold time in
   seconds, each side if you like, and no weight. Its days are marked as an exercise's, sets counted the same way, and it has
   a daily target of its own (default three). A new Mobility tracker starts empty.
@@ -149,7 +154,7 @@
 - **Ask an agent.** claude.ai, Claude Code and ChatGPT (on the web) connect to the API's MCP
   endpoint (`/api/mcp`) by URL and an OAuth sign-in. Claude Code, Claude Desktop and scripts can use a personal token
   instead, which you create in Settings › Connections. The agent reads how your weeks are going,
-  as the app shows them, and with write access it can edit plans and marks. It can also write a
+  as the app shows them, and with write access it can edit plans, marks and rest days. It can also write a
   programme in the `tracker-programme/1` format, save it to your library, start it and change it,
   showing each change's preview first ([docs/programmes.md](docs/programmes.md)).
   [docs/mcp.md](docs/mcp.md) says how to connect.
