@@ -58,6 +58,14 @@ const NOT_A_DOUBLE_CLICK = [
   '[role="slider"]',
 ].join(', ')
 
+/**
+ * Empty space (K193): not a control and not where a press is never a hold. A double-click there
+ * toggles Edit plan, and a press there under a tracker's last row shows its Add (K236).
+ */
+export function isEmptySpace(target: EventTarget | null): boolean {
+  return target instanceof Element && !target.closest(NOT_A_DOUBLE_CLICK)
+}
+
 interface BarRevealOptions {
   /** The bar is out of sight above the screen (the planner's screens). */
   overlay: Ref<boolean>
@@ -199,8 +207,7 @@ export function useBarReveal(bar: Ref<HTMLElement | null>, options: BarRevealOpt
   }
   function onDoubleClick(ev: MouseEvent): void {
     if (!holdable.value || lastPointerType !== 'mouse' || ev.button !== 0) return
-    const target = ev.target as Element | null
-    if (!target || target.closest(NOT_A_DOUBLE_CLICK)) return
+    if (!isEmptySpace(ev.target)) return
     // A double-click selects the word under it: this one was Edit plan's.
     window.getSelection?.()?.removeAllRanges()
     options.onDoubleClick()

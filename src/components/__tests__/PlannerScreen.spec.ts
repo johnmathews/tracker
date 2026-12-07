@@ -111,15 +111,16 @@ describe('the planner’s screens (K24–K27)', () => {
   })
 
   it('measures the bar again whenever it changes size, and forgets it on the way out (K99)', () => {
-    let measure: (() => void) | undefined
+    // Each element's observer, so the bar's is found among the screens' own (K236).
+    const callbacks = new Map<Element, () => void>()
     const disconnect = vi.fn<() => void>()
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(callback: () => void) {
-          measure = callback
+        constructor(private callback: () => void) {}
+        observe(el: Element): void {
+          callbacks.set(el, this.callback)
         }
-        observe(): void {}
         disconnect = disconnect
       },
     )
@@ -127,7 +128,7 @@ describe('the planner’s screens (K24–K27)', () => {
       mountApp()
       const height = vi.spyOn(bar().element as HTMLElement, 'offsetHeight', 'get')
       height.mockReturnValue(140) // folded, the bar wraps onto a second line
-      measure!()
+      callbacks.get(bar().element)!()
       expect(document.documentElement.style.getPropertyValue('--bar-height')).toBe('140px')
       wrapper.unmount()
       expect(disconnect).toHaveBeenCalled()

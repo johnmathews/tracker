@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add from the blank space: full size</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<style>
+  html, body { margin: 0; height: 100%; background: var(--canvas); overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage > .fs { border: 0; }
+  .switch { position: fixed; z-index: 20; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 4px;
+            background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md);
+            padding: 4px; box-shadow: var(--shadow-overlay); font: 600 14px/1 var(--font-sans); }
+  .switch button { font: inherit; color: inherit; background: transparent; border: 0; min-width: 44px; min-height: 44px;
+                   border-radius: var(--radius-sm); cursor: pointer; padding: 0 8px; }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<nav class="switch" aria-label="Mockup">
+  <button type="button" data-o="a">A</button><button type="button" data-o="b">B</button><button type="button" data-o="c">C</button>
+  <button type="button" data-l>Long</button><button type="button" data-t>Dark</button>
+</nav>
+<script src="proto.js"></script>
+<script>
+  const q = new URLSearchParams(location.search)
+  const s = { o: q.get('o') || 'a', l: q.get('l') || 'short', t: q.get('t') || 'light' }
+  const stage = document.getElementById('stage')
+  const touch = matchMedia('(pointer: coarse)').matches
+  const draw = () => {
+    document.documentElement.dataset.theme = s.t
+    AB.mount(stage, { option: s.o, list: s.l, w: innerWidth, h: innerHeight, input: touch ? 'touch' : 'mouse', full: true })
+    for (const b of document.querySelectorAll('[data-o]')) b.setAttribute('aria-pressed', b.dataset.o === s.o)
+    document.querySelector('[data-l]').setAttribute('aria-pressed', s.l === 'long')
+    document.querySelector('[data-t]').setAttribute('aria-pressed', s.t === 'dark')
+    history.replaceState(null, '', `?o=${s.o}&l=${s.l}&t=${s.t}`)
+  }
+  for (const b of document.querySelectorAll('[data-o]')) b.onclick = () => { s.o = b.dataset.o; draw() }
+  document.querySelector('[data-l]').onclick = () => { s.l = s.l === 'long' ? 'short' : 'long'; draw() }
+  document.querySelector('[data-t]').onclick = () => { s.t = s.t === 'dark' ? 'light' : 'dark'; draw() }
+  let w = innerWidth, h = innerHeight
+  addEventListener('resize', () => { if (innerWidth !== w || Math.abs(innerHeight - h) > 120) { w = innerWidth; h = innerHeight; draw() } })
+  draw()
+</script>
+</body>
+</html>

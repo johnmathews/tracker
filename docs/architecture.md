@@ -128,6 +128,15 @@ Edit plan: no Remove column (K120).
 `TrackerGrid` runs the grid's keyboard model (`useGridNav`, §6.5) and links each name to its item's
 page, the one place an item is renamed or removed. `TrackerSection` wires them to the trackers
 store, one per tracker the week shows (K123), and its Add button opens the new item page (K104).
+On the week, a press on the blank space under a tracker's grid shows that Add there too
+(`useBlankSpaceAdd`, `src/composables/blankSpaceAdd.ts`, K236). Empty space is `isEmptySpace` from
+`barReveal.ts`, K193's own test, and only a press below the grid's foot counts. A screen that
+fits the window keeps its height, since the button takes room only while it shows. A screen
+taller than the window (`tall`, measured by a `ResizeObserver` without the row itself) keeps a
+row of space at its foot, so a long list keeps one. A press elsewhere, a wheel, a finger
+scrolling or Esc hides the button, and so does a new week or Edit plan. Back from the new item
+page, the button shows again with focus on it (`rememberBlankAdd`), as Edit plan's Add takes
+focus back (K104). A programme tracker has none.
 The item page and the new item page share the plan's controls, `PlanFields.vue`, which shows the
 fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. It takes an
 exercise's field state and input cleaning through

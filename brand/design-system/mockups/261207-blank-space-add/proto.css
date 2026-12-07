@@ -1,0 +1,113 @@
+/* The week screen, as a prototype (PlannerScreen, WeekGrid, SectionHeader cards). One frame (.fs)
+   is one window at its real size in pixels: a 1280×800 desktop or a 390×844 phone, scaled into
+   the page by proto.js. Colours and fonts are the system's tokens; the proposed values are the
+   --candidate-* properties. */
+.device { position: relative; width: 100%; }
+.device > .fs { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.fs {
+  position: relative; overflow: hidden; box-sizing: border-box;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  /* Wide sizes (u = 1 on a 1280×800 window). */
+  --pad: 48px; --title: 40px; --heading: 32px; --day: 22px; --name: 24px; --chip: 17px;
+  --name-col: 300px; --row: 82px; --box: 48px;
+  /* The proposed values. */
+  --candidate-zone-min: var(--row);        /* the blank space's least height, one row */
+  --candidate-add-gap: 16px;               /* from the last row's line to the button */
+  --candidate-fade: 120ms;                 /* the button's fade in; none under reduced motion */
+}
+.fs.folded {
+  border-radius: 28px; border-width: 2px;
+  --pad: 16px; --title: 30px; --heading: 24px; --day: 18px; --name: 18px; --chip: 16px;
+  --row: 100px; --box: 32px;
+  --candidate-add-gap: 12px;
+}
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs button { font: inherit; color: inherit; }
+.fs :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fs svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* The week band, fixed at the top. */
+.fs .band { position: absolute; inset: 0 0 auto; z-index: 3; background: var(--canvas); text-align: center;
+            padding: 28px 0 12px; }
+.fs.folded .band { padding: 34px 0 8px; border-bottom: 1px solid var(--line); }
+.fs .band h1 { margin: 0; font: 600 var(--title) / 1.15 var(--font-serif); }
+.fs .handle { position: absolute; top: 12px; left: 50%; width: 40px; height: 5px; margin-left: -20px;
+              border-radius: 3px; background: var(--control-border); }
+.fs:not(.folded) .handle { display: none; }
+
+/* The screen under it. */
+.fs .scroller { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.fs .scroller::-webkit-scrollbar { display: none; }
+.fs .screen { display: flex; flex-direction: column; min-height: 100%; padding: 0 var(--pad) 20px; }
+.fs .sec-head { display: flex; align-items: center; min-height: 64px; margin-top: 12px; }
+.fs .sec-head h2 { margin: 0; font: 600 var(--heading) / 1.15 var(--font-serif); }
+
+/* The grid: a name column and seven days (wide), or the name over seven boxes (folded). */
+.fs .days { display: grid; grid-template-columns: var(--name-col) repeat(7, 1fr); align-items: end;
+            padding: 40px 0 28px; border-bottom: 1.5px solid var(--ink); }
+.fs.folded .days { grid-template-columns: repeat(7, 1fr); padding: 20px 0 26px; }
+.fs .days span { font: 600 var(--day) / 1.2 var(--font-sans); text-align: center; }
+.fs .days span.today { color: var(--pen); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.fs .row { display: grid; grid-template-columns: var(--name-col) repeat(7, 1fr); align-items: center;
+           min-height: var(--row); border-bottom: 1px solid var(--line); }
+.fs.folded .row { grid-template-columns: repeat(7, 1fr); row-gap: 10px; padding: 12px 0 14px; align-content: start; }
+.fs .nm { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font: 600 var(--name) / 1.25 var(--font-sans); }
+.fs.folded .nm { grid-column: 1 / -1; }
+.fs .chip { font: 400 var(--chip) / 1.3 var(--font-sans); color: var(--ink-secondary); background: var(--tile);
+            border-radius: var(--radius-sm); padding: 2px 8px; }
+.fs .bx { justify-self: center; width: var(--box); height: var(--box); border: 2.5px solid var(--control-border);
+          border-radius: 4px; background: transparent; padding: 0; cursor: pointer; }
+.fs .bx[data-pen="great"] { background: repeating-linear-gradient(135deg, var(--pen) 0 5px, transparent 5px 8px); }
+.fs .bx[data-pen="partial"] { background: var(--pen-partial); }
+
+/* The blank space under the last row: at least a row tall (the proposal), the rest of the
+   screen's height when the list is short. */
+.fs .zone { position: relative; flex: 1 0 var(--candidate-zone-min); display: flex; flex-direction: column; }
+.fs .zone .slot { padding-top: var(--candidate-add-gap); min-height: calc(44px + var(--candidate-add-gap)); }
+.fs .cue { align-self: center; margin-top: auto; width: 44px; height: 44px; border: 0; background: transparent;
+           color: var(--ink-secondary); display: grid; place-items: center; cursor: pointer; }
+
+/* The Add button: Edit plan's (Button, secondary, md), the same in A and C. */
+.fs .add { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 22px;
+           border: 1px solid var(--control-border); border-radius: 6px; background: transparent;
+           font-weight: 600; font-size: 19px; color: var(--ink); cursor: pointer;
+           transition: opacity var(--candidate-fade) ease-out; }
+.fs.folded .add { min-height: 44px; padding: 0 16px; font-size: 17px; }
+.fs .add:hover { border-color: var(--ink); background: var(--tile); }
+.fs .add[hidden] { display: none; }
+.fs .add.entering { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .fs .add { transition: none; } }
+
+/* B: the same words as a quiet row, always there. */
+.fs .quiet { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 0;
+             border: 0; background: transparent; color: var(--ink-secondary); font-weight: 600; font-size: 19px; cursor: pointer; }
+.fs.folded .quiet { font-size: 17px; }
+.fs .quiet:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+/* C: the one-time hint, in the space itself. */
+.fs .hint { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; text-align: center;
+            font: italic 400 var(--chip) / 1.4 var(--font-serif); color: var(--ink-secondary); pointer-events: none; }
+.fs .hint[hidden] { display: none; }
+
+/* Where a press in the space lands, for a moment: shows the space is one target. */
+.fs .zone.flash { background: color-mix(in srgb, var(--tile) 60%, transparent); }
+
+/* Edit plan, toggled by a double-click on empty space (K193), so the clash can be felt. */
+.fs .frame { position: absolute; inset: 0; border: 8px solid var(--edit); pointer-events: none; z-index: 5; }
+.fs.folded .frame { border-width: 4px 0 0; }
+.fs .frame[hidden] { display: none; }
+.fs .edit-tag { position: absolute; right: 16px; top: 16px; z-index: 6; font-size: 15px; font-weight: 600;
+                color: var(--on-ink); background: var(--edit); padding: 4px 10px; border-radius: var(--radius-sm); }
+.fs .edit-tag[hidden] { display: none; }
+
+/* The page Add opens (NewItemPage), as a stand-in. */
+.fs .newpage { position: absolute; inset: 0; z-index: 8; background: var(--canvas); padding: 24px var(--pad); }
+.fs .newpage[hidden] { display: none; }
+.fs .np-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.fs .np-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; font-weight: 600; font-size: 17px; cursor: pointer; min-height: 44px; }
+.fs .np-add { min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font-weight: 600; }
+.fs .newpage h2 { font: 600 var(--heading) / 1.2 var(--font-serif); margin: 24px 0 8px; }
+.fs .newpage p { margin: 0; color: var(--ink-secondary); font-size: 16px; }
+.fs .np-field { margin-top: 20px; height: 48px; border: 1px solid var(--control-border); border-radius: 6px; max-width: 480px; }

@@ -1,0 +1,208 @@
+<title>Add from the blank space under a tracker's list</title>
+<meta name="claude:search" content="A design mockup of a weekly training tracker screen. Three options for adding an exercise from the blank space under a list: press the space to show an Add button, an always-visible quiet Add row, or a one-time hint. Each frame is a live prototype at desktop and phone size, in light and dark.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- The options' own styles: build from var(--token) and the --candidate-* values. ----
+     Declare each candidate on the option AND its themed subtrees ("#a, #a [data-theme]"): a
+     custom property that names another resolves where it is declared, so declared on #a alone it
+     would keep the page theme's value inside the dark pane. A candidate with its own dark value
+     gets a second rule: #a [data-theme="dark"] { --candidate-pen: #f5c518; } */
+  #a, #a [data-theme] { --candidate-example: var(--ink); }
+  #b, #b [data-theme] { --candidate-example: var(--ink-secondary); }
+  .example-swatch { width: 64px; height: 64px; border-radius: var(--radius-md, 6px); background: var(--candidate-example); }
+  .option .panes { grid-template-columns: 1fr; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.42fr); gap: var(--space-4, 16px); align-items: start; }
+  @media (max-width: 899px) { .stage { grid-template-columns: 1fr; } .stage .phone { max-width: 300px; } }
+  .try { margin: var(--space-3, 12px) 0 0; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px) var(--space-6, 24px); }
+  .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; }
+  .seg label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--ink); color: var(--on-ink); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -4px; }
+  .btn { font: inherit; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--control-border);
+         border-radius: var(--radius-md); padding: 0 16px; min-height: 44px; cursor: pointer; }
+  .btn:hover { border-color: var(--ink); }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-07 · Tracker</p>
+    <h1 class="title-1">Add an exercise from the blank space under the list</h1>
+    <p class="body">How the week offers Add exercise outside Edit plan, in the space under a tracker’s last row. Add opens the new item page (#/new/strength), as Edit plan’s Add does today.</p>
+    <p class="body">Each frame is live. Press the space under the last row, then Add exercise. On the desktop frames, a double-click on empty space still toggles Edit plan (K193), so you can feel how the two fit together.</p>
+    <p class="body"><strong>Stays as it is:</strong></p>
+    <ul class="same body">
+      <li>Edit plan’s Add on the title line.</li>
+      <li>E then A from the keyboard.</li>
+      <li>A long press, which opens Edit plan.</li>
+      <li>A programme tracker, which has no Add (spec §9.5) and gets none here.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <span class="seg" role="radiogroup" aria-label="List">
+      <label><input type="radio" name="list" value="short" checked> Short list</label>
+      <label><input type="radio" name="list" value="long"> Long list</label>
+    </span>
+    <button type="button" class="btn" id="reset-hint">Show C’s hint again</button>
+  </div>
+
+  <section class="option" id="o-a" data-recommended aria-labelledby="o-a-h">
+    <div class="option-head"><h2 class="title-2" id="o-a-h">A. Press the space, then Add</h2><span class="label option-tag">Option A</span></div>
+    <p class="body">Nothing shows until you press the blank space under the last row. Then Edit plan’s own Add exercise button appears there, 12–16px under the row’s line, at once (a 120ms fade, none under reduced motion). A press anywhere else, a scroll or Esc hides it again. On a long list the space is always at least one row tall, so it is there at the foot after a scroll.</p>
+    <p class="body">Recommended: the screen stays as clean as it is now, the way the bar and Edit plan stay hidden until you ask.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="stage">
+          <div class="device desk" data-option="a" data-w="1280" data-h="800" data-input="mouse"></div>
+          <div class="device phone" data-option="a" data-w="390" data-h="844" data-input="touch"></div>
+        </div>
+        <p class="caption try"><a href="try.html?o=a&amp;t=light&amp;l=short">Open full size</a>, on the iPhone too</p>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="stage">
+          <div class="device desk" data-option="a" data-w="1280" data-h="800" data-input="mouse"></div>
+          <div class="device phone" data-option="a" data-w="390" data-h="844" data-input="touch"></div>
+        </div>
+        <p class="caption try"><a href="try.html?o=a&amp;t=dark&amp;l=short">Open full size</a>, on the iPhone too</p>
+      </div>
+      
+    </div>
+  </section>
+
+  <section class="option" id="o-b" aria-labelledby="o-b-h">
+    <div class="option-head"><h2 class="title-2" id="o-b-h">B. Always there, quietly</h2><span class="label option-tag">Option B</span></div>
+    <p class="body">“+ Add exercise” is always under the last row, as a quiet row in ink-secondary with no frame. It is one press, and anyone can see it. It costs one more thing on every screen.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="stage">
+          <div class="device desk" data-option="b" data-w="1280" data-h="800" data-input="mouse"></div>
+          <div class="device phone" data-option="b" data-w="390" data-h="844" data-input="touch"></div>
+        </div>
+        <p class="caption try"><a href="try.html?o=b&amp;t=light&amp;l=short">Open full size</a>, on the iPhone too</p>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="stage">
+          <div class="device desk" data-option="b" data-w="1280" data-h="800" data-input="mouse"></div>
+          <div class="device phone" data-option="b" data-w="390" data-h="844" data-input="touch"></div>
+        </div>
+        <p class="caption try"><a href="try.html?o=b&amp;t=dark&amp;l=short">Open full size</a>, on the iPhone too</p>
+      </div>
+      
+    </div>
+  </section>
+
+  <section class="option" id="o-c" aria-labelledby="o-c-h">
+    <div class="option-head"><h2 class="title-2" id="o-c-h">C. A, with a hint the first time</h2><span class="label option-tag">Option C</span></div>
+    <p class="body">As A. Until the first time you use it, the space says “Tap here to add an exercise” (“Click” with a mouse) in the notes’ italic serif, in ink-secondary. Once you have pressed the space, the hint is gone for good on that device.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="stage">
+          <div class="device desk" data-option="c" data-w="1280" data-h="800" data-input="mouse"></div>
+          <div class="device phone" data-option="c" data-w="390" data-h="844" data-input="touch"></div>
+        </div>
+        <p class="caption try"><a href="try.html?o=c&amp;t=light&amp;l=short">Open full size</a>, on the iPhone too</p>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="stage">
+          <div class="device desk" data-option="c" data-w="1280" data-h="800" data-input="mouse"></div>
+          <div class="device phone" data-option="c" data-w="390" data-h="844" data-input="touch"></div>
+        </div>
+        <p class="caption try"><a href="try.html?o=c&amp;t=dark&amp;l=short">Open full size</a>, on the iPhone too</p>
+      </div>
+      
+    </div>
+  </section>
+
+  <section class="option" aria-labelledby="m-h">
+    <h2 class="title-2" id="m-h">Contrast</h2>
+    <ul class="measures caption">
+      <li data-fg="var(--control-border)" data-bg="var(--canvas)" data-min="3">A and C: the button’s border on the page</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">B’s quiet row and C’s hint on the page</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">The button’s words under the pointer</li>
+    </ul>
+  </section>
+</main>
+<script src="proto.js"></script>
+<script>
+  const mountAll = (list) => {
+    for (const el of document.querySelectorAll('.device'))
+      AB.mount(el, { option: el.dataset.option, list, w: +el.dataset.w, h: +el.dataset.h, input: el.dataset.input })
+    for (const a of document.querySelectorAll('.try a')) a.href = a.href.replace(/l=\w+/, 'l=' + list)
+  }
+  mountAll('short')
+  for (const r of document.querySelectorAll('input[name="list"]')) r.addEventListener('change', () => mountAll(r.value))
+  document.getElementById('reset-hint').addEventListener('click', () => AB.resetHints())
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

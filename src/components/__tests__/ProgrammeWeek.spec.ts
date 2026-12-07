@@ -139,6 +139,18 @@ describe('a programme tracker’s screen (K146)', () => {
     expect(screen('exercise').find('[data-testid="programme-week-link"]').exists()).toBe(false)
   })
 
+  it('shows no Add on a press under its rows, as an ordinary tracker does (K236)', async () => {
+    await mountWeek()
+    const press = (id: string) =>
+      screen(id).element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 500 }))
+    press('t1')
+    await flushPromises()
+    expect(screen('t1').find('[data-slot="blank-space"]').exists()).toBe(false)
+    press('exercise')
+    await flushPromises()
+    expect(screen('exercise').find('[data-slot="blank-space"]').exists()).toBe(true)
+  })
+
   it('names the programme week of the week on screen, and a week a change split', async () => {
     await mountWeek()
     usePlannerStore().nextWeek()

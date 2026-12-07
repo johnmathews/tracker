@@ -160,6 +160,13 @@ mark and details writes, so a later read returns what the app wrote.
   walks it. `callUpBar` in `support.ts` brings the navbar into view before a test presses its
   controls, since on the planner's screens it is out of sight. With Ask on, the folded bar (K160) shows
   no Full screen, and no action overlaps another.
+- `blank-space-add.spec.ts`: Add from the blank space (K236) in a real layout. At 1280×800 a
+  screen that fits takes no room for it, and a click under the grid shows Add exercise
+  under the last row, at the names' edge. It opens the new item page, and Cancel brings it back
+  with focus. A click on a day box shows nothing, and a click elsewhere hides it. A double-click
+  on the space opens Edit plan (K193) and leaves no blank space. At 390px by touch, a tap under a
+  short list shows Add cardio and a tap elsewhere hides it, and a long list keeps a space at least
+  96px tall at its foot.
 - `programmes.spec.ts`: the Programmes page and a run's overview against a mocked API
   (`e2e/fixtures/programmes/`): starting a programme from the Library and the overview opening;
   pausing an activity from its page, then the overview and the week showing the pause; focus
@@ -716,7 +723,11 @@ listed in [api.md](api.md) §10):
   keeping it with its marks, focus on the next tracker's Add or the bar's Add tracker); the skip
   link going to the first tracker; and Add tracker and the new tracker page (K124, K125: the
   registry's kinds with their lines, Mobility included, a name asked for, the cap, adding last
-  from the week on screen with focus on its Add, Cancel and Back adding nothing).
+  from the week on screen with focus on its Add, Cancel and Back adding nothing); and Add from the
+  blank space (K236: nothing until a press under the grid, the kind's words, a press on the grid
+  or an arrow showing nothing, the new item page and back with focus on Add, hidden by a press
+  elsewhere, a wheel, a finger scrolling, Esc, a new week, none in Edit plan, and a row of space only
+  at the foot of a screen taller than the window, measured without that row).
 
 `vitest.config.ts` sets coverage thresholds (100% lines and functions, 99% statements, 98%
 branches), so `npm run test:coverage` and CI fail when coverage drops below them. Coverage covers

@@ -8,6 +8,7 @@ import { useProgrammesStore } from '@/stores/programmes'
 import { useSyncStore } from '@/stores/sync'
 import { useConfirm } from '@/composables/useConfirm'
 import { focusOnScreen, sprintToScreen } from '@/composables/screenSprint'
+import { rememberBlankAdd, useBlankSpaceAdd } from '@/composables/blankSpaceAdd'
 import { dayMonth } from '@/lib/dates'
 import { metDays as daysMet } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
@@ -152,6 +153,25 @@ function add(): void {
   location.hash = newItemHref(id.value)
 }
 
+/* ---- Add from the blank space under the last row, on the week (K236). ---- */
+
+const screen = useTemplateRef<HTMLElement>('screen')
+/** The blank space takes presses on the week only, and a programme tracker has no Add (spec §9.5). */
+const blankSpace = computed(() => !planner.configMode && !summary.value)
+const blank = useBlankSpaceAdd(
+  screen,
+  () => id.value,
+  () => blankSpace.value,
+)
+watch([() => planner.weekKey, () => planner.configMode], () => {
+  blank.shown.value = false
+})
+/** The blank space's Add: the new item page, and Add again under the list on the way back. */
+function addFromBlank(): void {
+  rememberBlankAdd(id.value)
+  add()
+}
+
 /* ---- The title's pen: renaming in the title's own type (K121, K124). ---- */
 
 const nameId = useId()
@@ -277,6 +297,7 @@ async function remove(ev: MouseEvent): Promise<void> {
 -->
 <template>
   <section
+    ref="screen"
     class="relative"
     :class="[
       SCREEN,
@@ -449,6 +470,28 @@ async function remove(ev: MouseEvent): Promise<void> {
           <span class="title-1 text-[24px] leading-7 text-ink">{{ tracker.name }}</span>
         </template>
       </TrackerGrid>
+      <!-- The blank space under the last row (K236). A press anywhere under the grid that is not a
+           control shows the tracker's Add here, Edit plan's own button, fading in (none under
+           reduced motion); it takes room only while it shows, so a screen that fits stays as it
+           is. A screen taller than the window keeps a row of space at its foot. The button carries
+           data-add, so focus comes back to it from the new item page (K104). -->
+      <div
+        v-if="blankSpace && (blank.shown.value || blank.tall.value)"
+        class="flex-none pt-[calc(var(--u)*16)] folded:pt-3"
+        :class="blank.tall.value && 'min-h-(--grid-row-max) folded:min-h-24'"
+        data-noprint
+        data-slot="blank-space"
+        :data-testid="`blank-space-${tracker.id}`"
+      >
+        <Button
+          v-if="blank.shown.value"
+          class="h-(--set-control) px-(--set-control-pad) text-(length:--set-label) motion-safe:transition-[color,background-color,border-color,opacity] starting:opacity-0 [&_svg]:size-(--set-icon)"
+          data-add
+          :data-testid="`blank-add-${tracker.id}`"
+          @click="addFromBlank"
+          ><Plus :stroke-width="1.5" />{{ type.addLabel }}</Button
+        >
+      </div>
     </div>
     <!-- The way on (PlannerScreen card, K42): an arrow, no words, at the screen's foot (K114),
          sprinting to the next tracker. -->

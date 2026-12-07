@@ -307,6 +307,159 @@ describe('TrackerSection: four trackers', () => {
   })
 })
 
+describe('TrackerSection: Add from the blank space (K236)', () => {
+  /** A press at `y` in the window, as a mouse or a finger lands it, on `el`. */
+  function press(el: Element, y = 500): void {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientY: y }))
+  }
+  /** The tracker's grid ends at `bottom` in the window (jsdom lays nothing out). */
+  function gridEndsAt(id: string, bottom: number): void {
+    const table = grid(id).element
+    vi.spyOn(table, 'getBoundingClientRect').mockReturnValue({ bottom } as DOMRect)
+  }
+  /** The tracker's screen: a press at y 500 is under its grid, whose foot jsdom puts at 0. */
+  const blank = (id: string) => wrapper.get(`section[data-tracker="${id}"]`).element
+
+  it('shows nothing under the list until the blank space is pressed, then the kind’s Add', async () => {
+    mountApp(withFour())
+    await flushPromises()
+    expect(has('blank-add-xup')).toBe(false)
+    press(blank('xup'))
+    await flushPromises()
+    expect(byId('blank-add-xup').text()).toBe('Add exercise')
+    // Cardio takes its own words, as Edit plan's Add does.
+    press(blank('cardio'))
+    await flushPromises()
+    expect(byId('blank-add-cardio').text()).toBe('Add cardio')
+    // One at a time: the press on Cardio's space was a press elsewhere for Upper body.
+    expect(has('blank-add-xup')).toBe(false)
+  })
+
+  it('takes a press anywhere under the grid that is not a control, and none above its foot', async () => {
+    mountApp(withFour())
+    await flushPromises()
+    const section = wrapper.get('section[data-tracker="xup"]').element
+    gridEndsAt('xup', 400)
+    // A press in the grid's own space, between its cells, is above its foot.
+    press(grid('xup').element, 300)
+    await flushPromises()
+    expect(has('blank-add-xup')).toBe(false)
+    // An arrow is a control: it sprints and shows nothing.
+    press(byId('back-to-diet').element, 700)
+    await flushPromises()
+    expect(has('blank-add-xup')).toBe(false)
+    // The screen's own space below the grid counts, beside the arrow too.
+    press(section, 700)
+    await flushPromises()
+    expect(has('blank-add-xup')).toBe(true)
+  })
+
+  it('opens the new item page, and comes back with Add showing and focus on it', async () => {
+    mountApp(withFour())
+    await flushPromises()
+    press(blank('xup'))
+    await flushPromises()
+    await byId('blank-add-xup').trigger('click')
+    await settle()
+    expect(location.hash).toBe('#/new/xup')
+    expect(byId('new-item-page').get('h1').text()).toBe('New exercise')
+    await byId('new-name-field').setValue('Rows')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(names('xup')).toEqual(['Dips', 'Rows'])
+    expect(document.activeElement).toBe(byId('blank-add-xup').element)
+    // Once only: the next visit to the week starts with the space blank again.
+    await byId('blank-add-xup').trigger('click')
+    await settle()
+    await byId('new-cancel').trigger('click')
+    await settle()
+    expect(has('blank-add-xup')).toBe(true)
+  })
+
+  it('hides on a press elsewhere, a wheel, a finger scrolling or Esc', async () => {
+    mountApp(withFour())
+    await flushPromises()
+    const shown = async (): Promise<boolean> => {
+      await flushPromises()
+      return has('blank-add-xup')
+    }
+    for (const away of [
+      () => press(document.body),
+      () => window.dispatchEvent(new Event('wheel')),
+      () => window.dispatchEvent(Object.assign(new Event('touchmove'), { touches: [] })),
+      () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+    ]) {
+      press(blank('xup'))
+      expect(await shown()).toBe(true)
+      away()
+      expect(await shown()).toBe(false)
+    }
+    // A second press on the space keeps it, and so does a key other than Esc.
+    press(blank('xup'))
+    expect(await shown()).toBe(true)
+    press(blank('xup'))
+    expect(await shown()).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+    expect(await shown()).toBe(true)
+  })
+
+  it('hides when the week changes, and has no blank space in Edit plan', async () => {
+    mountApp(withFour())
+    await flushPromises()
+    press(blank('xup'))
+    await flushPromises()
+    usePlannerStore().nextWeek()
+    await flushPromises()
+    expect(has('blank-add-xup')).toBe(false)
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    press(blank('xup'))
+    await flushPromises()
+    expect(has('blank-space-xup')).toBe(false)
+  })
+
+  it('keeps a row of space at the foot of a screen taller than the window, and none otherwise', async () => {
+    // Each element's ResizeObserver callback, so the test can say when it changed size.
+    const callbacks = new Map<Element, () => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private callback: () => void) {}
+        observe(el: Element): void {
+          callbacks.set(el, this.callback)
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    )
+    mountApp(withFour())
+    await flushPromises()
+    // The first screen's: Strength, with its least height the window under the band.
+    const section = blank('exercise') as HTMLElement
+    const real = window.getComputedStyle
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) =>
+      el === section ? ({ minHeight: '700px' } as CSSStyleDeclaration) : real(el, pseudo),
+    )
+    let height = 700
+    Object.defineProperty(section, 'offsetHeight', { get: () => height })
+    const space = () => wrapper.find('[data-testid="blank-space-exercise"]')
+    const observed = () => callbacks.get(section)!()
+    observed()
+    await flushPromises()
+    expect(space().exists()).toBe(false)
+    height = 760
+    observed()
+    await flushPromises()
+    expect(space().classes()).toContain('min-h-(--grid-row-max)')
+    expect(has('blank-add-exercise')).toBe(false)
+    // Measured without its own row, so the row never keeps a screen tall.
+    Object.defineProperty(space().element, 'offsetHeight', { get: () => 82 })
+    height = 782
+    observed()
+    await flushPromises()
+    expect(space().exists()).toBe(false)
+  })
+})
+
 describe('TrackerSection: adding items by kind', () => {
   it('adds a cardio item with a time and a distance, and syncs it', async () => {
     await mountConfig(withCardio())
