@@ -12,10 +12,18 @@ function block(start: string): string {
 }
 
 describe('nginx.conf', () => {
-  it('keeps the CSP exactly as it was: the API is same-origin, so it needs no change', () => {
+  it('pins the CSP: the API is same-origin, and only scripts gain Cloudflare Web Analytics', () => {
     expect(conf).toContain(
-      `add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" always;`,
+      `add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" always;`,
     )
+  })
+
+  it("admits Cloudflare Web Analytics' beacon, which Cloudflare's edge injects, and nothing else", () => {
+    const csp = conf.match(/add_header Content-Security-Policy "([^"]+)" always;/)?.[1] ?? ''
+    const scriptSrc = csp.split(';').find((d) => d.trim().startsWith('script-src '))
+    expect(scriptSrc?.trim()).toBe("script-src 'self' https://static.cloudflareinsights.com")
+    // The beacon reports to this origin's /cdn-cgi/rum, so no connect-src is needed.
+    expect(csp).not.toContain('connect-src')
   })
 
   it('proxies /api/ to the API container, resolving it per request', () => {

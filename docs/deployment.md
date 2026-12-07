@@ -109,7 +109,10 @@ does not get it.
   Unknown paths fall back to `index.html`.
 - `/healthz` returns `200 ok`; the image's `HEALTHCHECK` polls it with BusyBox `wget`.
 - Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a
-  Content-Security-Policy of `default-src 'self'`. `style-src` also allows `'unsafe-inline'`, which
+  Content-Security-Policy of `default-src 'self'`. `script-src` also allows
+  `https://static.cloudflareinsights.com`: Cloudflare's edge injects its Web Analytics beacon into
+  the page, and the beacon reports to this origin's `/cdn-cgi/rum`, which `default-src` covers.
+  `style-src` also allows `'unsafe-inline'`, which
   the production bundle no longer needs: it writes no `style` attribute into markup and adds no
   `<style>` element. Its inline styles all go through the CSSOM, which CSP does not govern:
   Reka UI positions the popover through a Vue `:style` binding (which writes `element.style`), and a dialog
