@@ -24,8 +24,9 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
 
   While another week is on screen, "View current week" follows the title, the two centred together
   (K130). It shows only on the planner's screens, never on a short one or on paper, so it is
-  never focusable out of sight. Folded, it sits under the title, and the band is a row taller
-  while it shows (main.css, the week band).
+  never focusable out of sight. Folded, it sits under the title as a quiet link (K235): 15px in
+  ink-secondary, underlined, no frame, on a 24px line, its target 44px tall; the band is a line
+  taller while it shows (main.css, the week band).
 
   While the bar is out of sight on a touch screen, the band draws its handle at its top centre
   (Header card), with the bar's events (`bandHandle`, K233): the band is then the one thing pinned
@@ -66,7 +67,7 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
     </h1>
     <Button
       v-if="showButton"
-      class="hidden h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text) full:ml-(--this-week-gap) full:inline-flex folded:ml-0 short:hidden"
+      class="relative hidden h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text) full:ml-(--this-week-gap) full:inline-flex folded:ml-0 folded:h-(--band-link-h) folded:border-transparent folded:px-2 folded:text-(length:--band-link-text) folded:text-ink-secondary folded:underline folded:underline-offset-[3px] folded:before:absolute folded:before:inset-x-0 folded:before:top-1/2 folded:before:h-11 folded:before:-translate-y-1/2 folded:before:content-[''] short:hidden"
       data-testid="band-this-week-button"
       data-noprint
       @click="store.thisWeek"

@@ -58,3 +58,22 @@ things.
   clutter." `TrackerGrid.vue` no longer draws the `lock`. A locked day stays `aria-disabled`, its
   name still says "locked" to a screen reader, and its boxes still don't press. The PlannerScreen
   and WeekGrid cards and their previews lose it too.
+
+## 5. A quieter "View current week" (K235)
+
+With the status bar clean, John: "the "view current week" sits below the week number and takes a
+lot of space. Let's move it to the side or something, so it isn't so prominent." Folded, the band
+put a framed 44px Button under the title (K130, P2) and grew 50px on another week.
+
+- The mockup `261207-current-week-button` drew three options on a 390px phone, in both themes,
+  with a short and a long title: A, words in the band's top corner (recommended, since the band
+  keeps its height); B, a back-arrow icon at the end of the title's line; C, a link under the
+  title. John picked C.
+- `WeekHeader.vue` keeps the Button and gives it a link look when folded: no frame, 15px in
+  `ink-secondary`, underlined, on a 24px line. A `::before` 44px tall keeps the press target. It
+  stays a Button because it acts; the TextLink card is for going somewhere.
+- `main.css`: `--band-link-h` and `--band-link-text` replace the Button's height in the folded
+  `--week-band` sum, and the gap is 4px, so the band grows 28px.
+- The first try of the target measured 42px: an absolute `::before` sits inside the 1px border.
+  A fixed `h-11`, centred, fixed it. `week-title.spec.ts` now checks the size, colour, underline,
+  frame and target, and the 28px.

@@ -109,7 +109,7 @@ test.describe('desktop, 1280 wide', () => {
 test.describe('phone, 390 wide', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test('the band puts the button under the title, a row taller, and the bar under the week', async ({
+  test('the band puts a quiet link under the title, a line taller, and the bar the button under the week (K130, K235)', async ({
     page,
   }) => {
     await openApp(page)
@@ -125,9 +125,34 @@ test.describe('phone, 390 wide', () => {
     expect(button.y).toBeGreaterThanOrEqual(title.y + title.height)
     expect(Math.abs(button.x + button.width / 2 - 195)).toBeLessThan(1)
     expect(await bandTitle(page).evaluate((h) => getComputedStyle(h).fontSize)).toBe('30px')
-    // The band is a row taller, and the first screen starts under it.
+    // A quiet link (K235): 15px in ink-secondary, underlined, no frame, on a 24px line, with a
+    // 44px target.
+    const look = await bandButton(page).evaluate((el) => {
+      const s = getComputedStyle(el)
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--ink-secondary)'
+      document.body.append(probe)
+      const secondary = getComputedStyle(probe).color
+      probe.remove()
+      return {
+        size: s.fontSize,
+        ink: s.color === secondary,
+        underline: s.textDecorationLine,
+        border: s.borderTopColor,
+        target: parseFloat(getComputedStyle(el, '::before').height),
+      }
+    })
+    expect(look).toEqual({
+      size: '15px',
+      ink: true,
+      underline: 'underline',
+      border: 'rgba(0, 0, 0, 0)',
+      target: 44,
+    })
+    expect(button.height).toBe(24)
+    // The band is a line taller (28px, not a 50px row), and the first screen starts under it.
     const taller = (await band(page).boundingBox())!
-    expect(taller.height).toBeCloseTo(height + button.height + 6, 0)
+    expect(taller.height).toBeCloseTo(height + button.height + 4, 0)
     expect(button.y + button.height).toBeLessThanOrEqual(taller.y + taller.height)
     const heading = (await page.locator('#tracker-exercise-heading').boundingBox())!
     expect(heading.y).toBeGreaterThanOrEqual(taller.y + taller.height)

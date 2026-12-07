@@ -129,7 +129,11 @@
   --this-week-text: max(16px, calc(var(--u) * 19));
   --this-week-gap: max(4px, calc(var(--u) * 12));
   /* Folded, the space between the band's title and the button under it. */
-  --this-week-under: 6px;
+  --this-week-under: 4px;
+  /* Folded, the band's "View current week" is a link under the title (K235): 15px on a 24px line,
+     so the band grows 28px on another week. */
+  --band-link-h: 24px;
+  --band-link-text: 15px;
   /* The Settings page at the week's size (K51): headings like the row names, the rest at 19u. */
   --set-h2: max(22px, calc(var(--u) * 27));
   --set-label: max(16px, calc(var(--u) * 19));
@@ -679,14 +683,15 @@
   font-size: var(--set-text);
   line-height: 1.55;
 }
-/* The band while "View current week" shows (K130). Folded, the button sits under the title
-   (option P2 of the mockup's round 2), so the band is a row taller while it shows. Not on a short
+/* The band while "View current week" shows (K130). Folded, it sits under the title as a link
+   (option P2 of the mockup's round 2, made a link by K235), so the band is a line taller while it
+   shows. Not on a short
    screen, where there is no band (--week-band is 0 there). */
 @media screen and (orientation: portrait) and (width < 1000px),
   screen and (width < 760px) and (height > 540px) {
   :root.planner-screens:has([data-slot='week-band'][data-other-week]) {
     --week-band: calc(
-      var(--screen-pad-top) + var(--fs-title) * 1.1 + var(--this-week-under) + var(--this-week-h) +
+      var(--screen-pad-top) + var(--fs-title) * 1.1 + var(--this-week-under) + var(--band-link-h) +
         var(--week-pad-bottom) + 1px
     );
   }

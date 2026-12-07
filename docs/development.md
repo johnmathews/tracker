@@ -224,7 +224,8 @@ mark and details writes, so a later read returns what the app wrote.
   and the band's title in the week view, the two centred together, only on another week;
   Settings' Week title (K131), "Date" or "Week number", titles the bar and the band "Week 43", the
   dates read aloud after it, and sends `weekTitle` (K132). At 390px the band's button sits under
-  the title at its 30px, the band a row taller until this week is back, the first screen under
+  the title at its 30px as a quiet link (15px, `ink-secondary`, underlined, a 44px target; K235),
+  the band 28px taller until this week is back, the first screen under
   it, nothing sticking out for "20–26 October 2025"; the bar puts it under the week.
 - `demo.spec.ts`: the visitor demo at 375px against the mocked API (K212–K217). Try the demo lands
   in the week with the DemoNotice line, and Keep this account turns it into a member; the sign-in

@@ -229,7 +229,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       fixed at the top, with a hairline once a screen is under it (K88); visually
 │                       hidden in Edit plan, on a short screen and on paper, where each
 │                       SectionHeader prints the week over its own page (K97); by its dates or
-│                       "Week 46" (K131); on another week, "View current week" after it, or under it when folded (K130)
+│                       "Week 46" (K131); on another week, "View current week" after it, or
+│                       under it as a quiet link when folded (K130, K235)
 └── TrackerSection.vue  one per tracker the week shows, in position order (K123): its
     │                   SectionHeader with the tracker's name; in Edit plan the pen (renaming
     │                   in a field in the title's type, Enter or Done saves, Escape restores),

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<title>Where View current week goes on a phone</title>
+<meta name="claude:search" content="A design mockup comparing three places for a View current week button in a training tracker app on a phone. Each option is drawn on a phone screen with the week title band and the top of the week grid, in light and dark. Options: words in the top corner, a back-arrow icon, or a plain link under the title.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+
+  /* ---- The stage: a phone held upright, 390 wide, showing the top of the week view on another
+     week: the status bar, the band (PlannerScreen card, K88: 34px above the title, 8px below, the
+     title serif at 30px), the handle, and the top of the Strength screen. From the band's markup
+     in the app (WeekHeader.vue) and the 261115 mockup. ---- */
+  [data-stage].panes { grid-template-columns: 1fr; }
+  .phones { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); }
+  .phone { width: 390px; flex: none; background: var(--canvas); color: var(--ink); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+  .status { height: 47px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; font: 600 16px/1 var(--font-sans); }
+  .band { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 34px 16px 8px; text-align: center; border-bottom: 1px solid var(--line); }
+  .band h1 { margin: 0; font: 600 30px/1.1 var(--font-serif); white-space: nowrap; }
+  .handle { position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 999px; background: var(--control-border); }
+  .sec { padding: 12px 16px 0; }
+  .sec h2 { margin: 0 0 10px; font: 600 26px/1.15 var(--font-serif); }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font: 600 17px/22px var(--font-sans); padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+  .row { padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+  .row .n { font: 600 19px/24px var(--font-sans); margin-bottom: 8px; }
+  .boxes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
+  .box { width: 38px; height: 38px; border: 1.5px solid var(--control-border); border-radius: 6px; }
+
+  /* Now (K130, P2): a secondary Button under the title, 44px tall, 16px, the band 50px taller. */
+  .now-btn { margin-top: 6px; height: 44px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 16px/1.2 var(--font-sans); white-space: nowrap; }
+
+  /* A: words in the band's top right corner, beside the handle, in its 34px of space above the
+     title. The band keeps this week's height. */
+  #a, #a [data-theme] { --candidate-link-fs: 15px; --candidate-link-ink: var(--ink-secondary); }
+  .corner { position: absolute; top: 0; right: 4px; height: 44px; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent;
+            color: var(--candidate-link-ink); font: 600 var(--candidate-link-fs)/1 var(--font-sans); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .corner-wrap .band { padding-top: 34px; }
+
+  /* B: a quiet icon at the right end of the title's line, no frame: Lucide undo-2 (back), 24px
+     in ink-secondary, a 44px target, named "View current week" for a screen reader. */
+  #b, #b [data-theme] { --candidate-icon-ink: var(--ink-secondary); }
+  .icon-btn { position: absolute; right: 6px; bottom: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--candidate-icon-ink); }
+  .icon-btn svg { width: 24px; height: 24px; }
+
+  /* C: under the title, as now, but words only: no frame, 15px, underlined, ink-secondary, on a
+     24px line. The band grows 28px instead of 50px. */
+  #c, #c [data-theme] { --candidate-link-fs: 15px; --candidate-link-ink: var(--ink-secondary); }
+  .under { margin-top: 4px; height: 24px; padding: 0 8px; border: 0; background: transparent; color: var(--candidate-link-ink);
+           font: 600 var(--candidate-link-fs)/24px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; }
+  .note { color: var(--ink-secondary); margin: 0; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-07 · Tracker</p>
+    <h1 class="title-1">Where "View current week" goes on a phone</h1>
+    <p class="body">On another week, the band on a phone puts "View current week" under the title as a framed button (K130, option P2), so the band grows by 50px and the button takes a lot of the eye. This decides a quieter place for it on a phone held upright. It still shows only on another week and still goes back to this week. A desktop, a phone on its side and Edit plan's bar stay as they are.</p>
+  </header>
+
+  <section class="option" aria-labelledby="now-h">
+    <div class="option-head"><h2 class="title-2" id="now-h">Now</h2><span class="label option-tag">For comparison</span></div>
+    <p class="body">A secondary Button under the title, 44px tall. The band is 50px taller on another week.</p>
+    <div class="panes" data-stage="now"></div>
+  </section>
+
+  <section class="option" id="a" data-recommended aria-labelledby="a-h">
+    <div class="option-head"><h2 class="title-2" id="a-h">A. Words in the top corner</h2><span class="label option-tag">Option A</span></div>
+    <p class="body">"View current week" in words at the band's top right, beside the handle, in the space above the title: 15px, ink-secondary, underlined as a link, with a 44px target. The band keeps this week's height, and the title stays centred at 30px, however long. Recommended: the words stay, and nothing moves when the week changes.</p>
+    <div class="panes" data-stage="a"></div>
+    <ul class="measures caption"><li data-fg="var(--candidate-link-ink)" data-bg="var(--canvas)" data-min="4.5">The words on the band</li></ul>
+  </section>
+
+  <section class="option" id="b" aria-labelledby="b-h">
+    <div class="option-head"><h2 class="title-2" id="b-h">B. An icon at the end of the title's line</h2><span class="label option-tag">Option B</span></div>
+    <p class="body">A quiet back arrow (Lucide <code>undo-2</code>), 24px in ink-secondary, no frame, at the right end of the title's line, named "View current week" for a screen reader. The band keeps its height. The smallest of the three, but no words, so it relies on the arrow being understood.</p>
+    <div class="panes" data-stage="b"></div>
+    <ul class="measures caption"><li data-fg="var(--candidate-icon-ink)" data-bg="var(--canvas)" data-min="3">The icon on the band</li></ul>
+  </section>
+
+  <section class="option" id="c" aria-labelledby="c-h">
+    <div class="option-head"><h2 class="title-2" id="c-h">C. Words under the title, without the frame</h2><span class="label option-tag">Option C</span></div>
+    <p class="body">Where it is now, but as an underlined link: 15px, ink-secondary, on a 24px line. The band grows 28px on another week instead of 50px.</p>
+    <div class="panes" data-stage="c"></div>
+    <ul class="measures caption"><li data-fg="var(--candidate-link-ink)" data-bg="var(--canvas)" data-min="4.5">The words on the band</li></ul>
+  </section>
+</main>
+
+<script>
+  const UNDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>'
+  const TITLES = [['Week 47', false], ['28 Dec – 3 Jan 2027', true]]
+  function band(opt, title, long) {
+    const h1 = `<h1${long ? ' class="long"' : ''}>${title}</h1>`
+    if (opt === 'now') return `<div class="band"><span class="handle"></span>${h1}<button class="now-btn" type="button">View current week</button></div>`
+    if (opt === 'a') return `<div class="band"><span class="handle"></span><button class="corner" type="button">View current week</button>${h1}</div>`
+    if (opt === 'b') return `<div class="band"><span class="handle"></span>${h1}<button class="icon-btn" type="button" aria-label="View current week">${UNDO}</button></div>`
+    return `<div class="band"><span class="handle"></span>${h1}<button class="under" type="button">View current week</button></div>`
+  }
+  function phone(opt, [title, long]) {
+    const rows = ['Push-ups', 'Squats', 'Plank'].map((n) => `<div class="row"><div class="n">${n}</div><div class="boxes">${'<span class="box"></span>'.repeat(7)}</div></div>`).join('')
+    return `<div class="phone ${opt === 'b' ? 'b-wrap' : ''}"><div class="status"><span>21:47</span><span>●●● 32</span></div>${band(opt, title, long)}
+      <div class="sec"><h2>Strength</h2><div class="days">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d) => `<span>${d}</span>`).join('')}</div>${rows}</div></div>`
+  }
+  for (const stage of document.querySelectorAll('[data-stage]')) {
+    const opt = stage.dataset.stage
+    stage.innerHTML = ['light', 'dark'].map((t) => `<div class="pane" data-theme="${t}"><p class="label pane-label">${t === 'light' ? 'Light' : 'Dark'}</p><div class="phones">${TITLES.map((x) => phone(opt, x)).join('')}</div></div>`).join('')
+  }
+</script>
+
+
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>
