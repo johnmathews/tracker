@@ -10,7 +10,9 @@ import {
   restOn,
   pageEasing,
   restOnScreen,
+  restOnTracker,
   screenInView,
+  trackerInView,
   tallAbove,
   stopSprint,
   wrapAround,
@@ -205,6 +207,27 @@ describe('screenInView and restOnScreen (K115)', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     restOnScreen(screens[1]!)
     expect(scrollTo).toHaveBeenCalledWith({ top: 1200, behavior: 'auto' })
+  })
+
+  it('names the tracker on show, and rests on it again after the week changes (K234)', () => {
+    const screens = screensAt([-600, 200, 1000], 800)
+    screens.forEach((s, i) => (s.dataset.tracker = ['strength', 'cardio', 'food'][i]))
+    expect(trackerInView()).toBe('cardio')
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(1000)
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    restOnTracker('food')
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 2000, behavior: 'auto' })
+    // A tracker the new week doesn't show: the screen on show instead.
+    restOnTracker('mobility')
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1200, behavior: 'auto' })
+  })
+
+  it('names no tracker and rests nowhere where there are no screens (K234)', () => {
+    document.body.innerHTML = '<main></main>'
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    expect(trackerInView()).toBeNull()
+    restOnTracker('cardio')
+    expect(scrollTo).not.toHaveBeenCalled()
   })
 })
 

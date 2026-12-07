@@ -166,13 +166,12 @@ describe('a programme tracker’s screen (K146)', () => {
 })
 
 describe('locked days (spec §8)', () => {
-  it('puts a lock by each day before yesterday, by the server’s today', async () => {
+  it('locks each day before yesterday, by the server’s today, with no lock drawn (K232)', async () => {
     await mountWeek()
     const locked = heads('t1').map((h) => h.attributes('data-locked') !== undefined)
     expect(locked).toEqual([true, true, false, false, false, false, false])
-    expect(heads('t1')[0]!.find('svg[data-slot="lock"]').attributes('aria-hidden')).toBe('true')
     expect(heads('t1')[0]!.text()).toContain(', locked')
-    expect(heads('t1')[2]!.find('svg[data-slot="lock"]').exists()).toBe(false)
+    expect(heads('t1')[0]!.find('svg').exists()).toBe(false)
     // An ordinary tracker has no locked day.
     expect(heads('exercise').some((h) => h.attributes('data-locked') !== undefined)).toBe(false)
   })

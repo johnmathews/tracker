@@ -255,6 +255,25 @@ export function restOnScreen(screen: HTMLElement): void {
   window.scrollTo({ top, behavior: 'auto' })
 }
 
+/** The tracker on show, by its id (`data-tracker`), or null where no screen shows (K234). */
+export function trackerInView(): string | null {
+  return screenInView()?.dataset.tracker ?? null
+}
+
+/**
+ * Rest the page on tracker `id`'s screen, else on the screen on show (K234): once another week is
+ * on screen, the tracker that was on show stays there, its top just under the band. The band can
+ * be taller or shorter in the new week ("View current week", K130) and the screens hold other
+ * rows, so the browser's snap would otherwise leave the page across two screens.
+ */
+export function restOnTracker(id: string): void {
+  const screen =
+    [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')].find(
+      (s) => s.dataset.tracker === id,
+    ) ?? screenInView()
+  if (screen) restOnScreen(screen)
+}
+
 /**
  * Focus `el` with the page resting on its screen (K111): the browser's own scroll into view moves
  * only as far as it must, which can leave the page across two screens, and the sprint then moves

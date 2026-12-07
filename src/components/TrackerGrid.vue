@@ -5,7 +5,6 @@ import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Press, Tracked } from '@/lib/tracker'
 import { useGridNav } from '@/composables/gridNav'
 import { ref } from 'vue'
-import { Lock } from '@lucide/vue'
 import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
 
@@ -182,8 +181,8 @@ useGridNav(table, {
             @click="pressName(i)"
           >
             <!-- A rest day: the name in the rest ink, never pen or underlined (K218). A met day: in
-                 pen, underlined (K60). A locked day: a lock 4px after it, which an underline
-                 doesn't reach (PlannerScreen card, K146). -->
+                 pen, underlined (K60). A locked day has no mark of its own (K232): its button is
+                 aria-disabled, and its name says "locked" to a screen reader. -->
             <span
               class="label text-(length:--fs-day) leading-tight whitespace-nowrap"
               :class="
@@ -194,14 +193,8 @@ useGridNav(table, {
                     : 'text-ink'
               "
               data-slot="day-name"
-              >{{ d.name
-              }}<Lock
-                v-if="lockedDays?.[i]"
-                :stroke-width="1.5"
-                aria-hidden="true"
-                data-slot="lock"
-                class="ml-1 inline size-4 align-[-0.125em] text-ink-secondary folded:size-3.5"
-            /></span>
+              >{{ d.name }}</span
+            >
             <!-- "rest" under the name, in serif italic and the rest ink (K225); the pressed state
                  says it for a screen reader. -->
             <span

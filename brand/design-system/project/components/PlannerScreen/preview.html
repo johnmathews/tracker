@@ -860,22 +860,7 @@
       .fs[data-layout='narrow'] .prog-screen .head h2 {
         font-size: calc(var(--n) * 24);
       }
-      /* A locked day (before yesterday, spec §8): a lock by its name; its boxes stay as they are and don't press. */
-      .fs .hd .dl {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-      }
-      .fs .hd .lk {
-        flex: none;
-        width: 16px;
-        height: 16px;
-        color: var(--ink-secondary);
-      }
-      .fs .ngrid .hd .lk {
-        width: 14px;
-        height: 14px;
-      }
+      /* A locked day (before yesterday, spec §8): no mark of its own (K232); its boxes stay as they are and don't press. */
       .fs .d.locked .mark {
         cursor: default;
       }
@@ -1428,8 +1413,6 @@
           { name: 'Deadlift', chips: ['1 × 5'], paused: ['Paused until Mon 28 Dec.', 'Knee.'] },
           { name: 'Plank', chips: ['3 × 35 s'], marks: [g, _, _, _, _, _, _] },
         ]
-        const LOCK =
-          '<svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
         const PAUSE =
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>'
 
@@ -1441,7 +1424,7 @@
           let cells = narrow ? '' : '<div class="hd corner"><span class="vh">Exercise</span></div>'
           PDAYS.forEach(([short, , date], i) => {
             const words = `${date} December${i === PTODAY ? ', today' : ''}${locked(i) ? ', locked' : ''}${met(i) ? ', two picked' : ''}`
-            cells += `<div class="hd${i === PTODAY ? ' today' : ''}${met(i) ? ' met' : ''}"${locked(i) ? ' data-locked' : ''}><span class="dl"><span class="dn">${short}</span>${locked(i) ? LOCK : ''}</span><span class="vh"> ${words}</span></div>`
+            cells += `<div class="hd${i === PTODAY ? ' today' : ''}${met(i) ? ' met' : ''}"${locked(i) ? ' data-locked' : ''}><span class="dl"><span class="dn">${short}</span></span><span class="vh"> ${words}</span></div>`
           })
           rows.forEach((row, r) => {
             const chips = row.chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')

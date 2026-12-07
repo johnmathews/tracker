@@ -38,7 +38,9 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import {
   focusOnScreen,
   restOnScreen,
+  restOnTracker,
   screenInView,
+  trackerInView,
   useScreenSprint,
 } from '@/composables/screenSprint'
 import { useShortcuts } from '@/composables/shortcuts'
@@ -395,6 +397,24 @@ const editScreens = computed(
 watchEffect(() => document.documentElement.classList.toggle('edit-screens', editScreens.value))
 // The page never rests showing part of two screens: it sprints from one to the next (K38, K99).
 useScreenSprint(computed(() => screens.value || editScreens.value))
+// Another week keeps the tracker on show, its top under the band (K234): the band changes height
+// with "View current week" (K130) and the screens with the week's rows. Noted before the change,
+// rested on once the new week is drawn.
+let trackerOnShow: string | null = null
+watch(
+  () => store.monday.getTime(),
+  () => {
+    trackerOnShow = screens.value || editScreens.value ? trackerInView() : null
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => store.monday.getTime(),
+  () => {
+    if (trackerOnShow) restOnTracker(trackerOnShow)
+  },
+  { flush: 'post' },
+)
 
 // Back and forward through the app's pages, signed in, on every page (K105): H or B goes back, L
 // forward, as the browser's own buttons do. F stays Full screen on the week (K91).

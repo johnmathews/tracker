@@ -354,7 +354,7 @@ The item page gains a **Programme** section:
 ### 9.5 The week view
 
 - A programme tracker's title line ends with "Week 4 of 8", a link to the overview.
-- A locked day has a `lock` by its name.
+- A locked day has a `lock` by its name (taken away by K232: a locked day has no mark of its own).
 - A paused activity's row reads "Paused until Mon 28 Dec. Knee." in place of its boxes, with
   "Paused until Mon 28 Dec." in `paused-ink` at 600 (K169).
 - Edit plan doesn't edit a programme tracker's items. Their rows link to the activity's controls.

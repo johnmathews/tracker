@@ -14,7 +14,7 @@ One week, Monday to Sunday, as a grid: a row per exercise or food, a DayMark per
   - **Name only:** the name and "rest" in the rest ink, and no band.
   - Marks still work on a rest day: its boxes press, count and draw as on any day, on the band. A rest day whose marks also reach the daily pick shows as rest: the rest ink, no `pen` and no underline. Rest beats met on screen; it never hides a mark.
   - Green is the default colour. It sits near `pen`, so a green rest day is told from a met day by "rest" and the missing underline.
-  - On a programme tracker, a locked day's name doesn't toggle (K220): it keeps its lock, takes no hover and stays reachable. A future day can be marked, to plan a rest day ahead.
+  - On a programme tracker, a locked day's name doesn't toggle (K220): it has no mark of its own (K232), takes no hover and stays reachable. A future day can be marked, to plan a rest day ahead.
   - No weekly rest goal and no count of rest days on the grid.
 - **No Week column** (K33): the grid has no row totals ("3 of 4"). A week's progress shows in its marks and in the days that turn green.
 - **No Picked row** (K28): the grid has no row counting each day against the daily pick.
@@ -35,7 +35,7 @@ One week, Monday to Sunday, as a grid: a row per exercise or food, a DayMark per
 | Day | rest, and meets the daily pick | as rest: no `pen`, no underline |
 | Day's name | under the pointer | `tile` fill (`rest-hover-<colour>`, the rest ink at 8% over the band, on a rest day in Band) |
 | Day's name | keyboard focus | the solid 2px `focus` ring around the button |
-| Day's name | locked (a programme's day before yesterday) | the `lock` after it, no hover; a press does nothing |
+| Day's name | locked (a programme's day before yesterday) | as at rest, with no hover (K232); a press does nothing |
 | Row name | at rest | `ink`, 600, no underline, as before |
 | Row name | under the pointer | underlined in `ink`, 2px thick, 3px under the letters |
 | Row name | keyboard focus | the solid 2px `focus` ring around the name |

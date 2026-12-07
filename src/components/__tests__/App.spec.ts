@@ -311,6 +311,29 @@ describe('App', () => {
     expect(thisWeek()).toBeUndefined()
   })
 
+  it('goes to the next week on a swipe left and the previous on a swipe right (K231)', async () => {
+    mountApp()
+    const label = () => wrapper.get('[data-testid="week-label"]').text()
+    const swipe = async (x0: number, x1: number) => {
+      for (const [type, x, touches] of [
+        ['touchstart', x0, 1],
+        ['touchend', x1, 0],
+      ] as const) {
+        const event = new Event(type, { bubbles: true })
+        const point = { clientX: x, clientY: 400 }
+        Object.defineProperty(event, 'touches', { value: touches ? [point] : [] })
+        Object.defineProperty(event, 'changedTouches', { value: [point] })
+        wrapper.get('main').element.dispatchEvent(event)
+      }
+      await nextTick()
+    }
+    await swipe(300, 100)
+    expect(label()).toBe('26 Oct – 1 Nov')
+    await swipe(100, 300)
+    await swipe(100, 300)
+    expect(label()).toBe('12–18 October')
+  })
+
   it('removes an exercise from its page only after confirmation, outside Edit plan too (K120)', async () => {
     mountApp()
     await askRemove('exercise', 'sq')

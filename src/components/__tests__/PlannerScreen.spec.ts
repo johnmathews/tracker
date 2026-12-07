@@ -22,7 +22,6 @@ function mountApp(): VueWrapper {
 }
 
 const bar = () => wrapper.get('[data-slot="bar"]')
-const handle = () => wrapper.get('[data-slot="bar-handle"]')
 const finger = { pointerType: 'touch' }
 /** Edit plan is on: the bar ends with "Done" (K82), and is the sticky one in the page (K27). */
 const editing = () => wrapper.get('[data-testid="edit-plan-button"]').text() === 'Done'
@@ -759,21 +758,32 @@ describe('the planner’s screens (K24–K27)', () => {
     dialog.remove()
   })
 
-  it('opens Edit plan with the handle, pressed or pulled down (K80)', async () => {
-    mountApp()
-    expect(handle().attributes('tabindex')).toBe('-1')
-    expect(handle().attributes('aria-label')).toBe('Edit plan')
-    await handle().trigger('click')
-    expect(editing()).toBe(true)
-    // Edit plan has no handle: the bar is in view.
-    expect(wrapper.find('[data-slot="bar-handle"]').exists()).toBe(false)
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    await press(handle().element, 'pointerdown', 0)
-    await press(handle().element, 'pointermove', 6)
-    expect(editing()).toBe(false)
-    await press(handle().element, 'pointermove', 20)
-    expect(editing()).toBe(true)
-  })
+  // Two handles: the week band's, upright, and the bar's own, pinned, for a phone on its side
+  // (K233). CSS shows one; both open Edit plan.
+  for (const [where, inBand] of [
+    ['the week band’s', true],
+    ['the pinned one', false],
+  ] as const) {
+    it(`opens Edit plan with ${where} handle, pressed or pulled down (K80, K233)`, async () => {
+      mountApp()
+      const handle = () =>
+        wrapper
+          .findAll('[data-slot="bar-handle"]')
+          .find((h) => (h.element.closest('[data-slot="week-band"]') !== null) === inBand)!
+      expect(handle().attributes('tabindex')).toBe('-1')
+      expect(handle().attributes('aria-label')).toBe('Edit plan')
+      await handle().trigger('click')
+      expect(editing()).toBe(true)
+      // Edit plan has no handle: the bar is in view.
+      expect(wrapper.find('[data-slot="bar-handle"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+      await press(handle().element, 'pointerdown', 0)
+      await press(handle().element, 'pointermove', 6)
+      expect(editing()).toBe(false)
+      await press(handle().element, 'pointermove', 20)
+      expect(editing()).toBe(true)
+    })
+  }
 
   it('takes focus out of the floating bar on Escape, and leaves Escape alone in Edit plan', async () => {
     mountApp()

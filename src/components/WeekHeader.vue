@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useWindowScroll } from '@vueuse/core'
 import { usePlannerStore } from '@/stores/planner'
 import { Button } from '@/components/ui/button'
+import { bandHandle } from '@/composables/barReveal'
 
 const store = usePlannerStore()
 const { y } = useWindowScroll()
@@ -25,6 +26,13 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
   (K130). It shows only on the planner's screens, never on a short one or on paper, so it is
   never focusable out of sight. Folded, it sits under the title, and the band is a row taller
   while it shows (main.css, the week band).
+
+  While the bar is out of sight on a touch screen, the band draws its handle at its top centre
+  (Header card), with the bar's events (`bandHandle`, K233): the band is then the one thing pinned
+  along the window's top edge, so iOS Safari fills the status bar with its canvas. A handle
+  pinned there on its own, narrower than the window, kept Safari from doing so, and the screens
+  showed through behind the status bar. On a phone on its side there is no band, and the bar's
+  own pinned handle shows instead.
 -->
 <template>
   <div
@@ -33,6 +41,22 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
     :data-other-week="showButton || undefined"
     class="pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:flex full:h-(--week-band) full:items-center full:justify-center full:border-b full:border-transparent full:bg-canvas full:px-(--screen-pad-x) full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:text-center full:data-under:border-line motion-safe:full:transition-colors folded:flex-col folded:gap-y-(--this-week-under) short:sr-only"
   >
+    <!-- The handle: a 40 × 5px pill in an 88 × 44px target, named for what it opens, out of the Tab
+         order (the keyboard has the bar's hidden "Edit plan" button, K82). -->
+    <button
+      v-if="bandHandle"
+      type="button"
+      aria-label="Edit plan"
+      tabindex="-1"
+      data-slot="bar-handle"
+      class="absolute top-0 left-1/2 z-10 hidden h-11 w-22 -translate-x-1/2 touch-none [@media(any-pointer:coarse)]:block"
+      data-noprint
+      @pointerdown="bandHandle.onHandleDown"
+      @pointermove="bandHandle.onHandleMove"
+      @click="bandHandle.onHandleClick"
+    >
+      <span class="mx-auto mt-2 block h-1.25 w-10 rounded-full bg-control-border" />
+    </button>
     <h1
       data-slot="week-band-title"
       class="display whitespace-nowrap text-ink full:text-(length:--fs-title) full:leading-[1.1]"

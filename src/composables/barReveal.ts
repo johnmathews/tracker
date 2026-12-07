@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, shallowRef, type Ref } from 'vue'
 
 /** How long a press is held before it toggles Edit plan (Header card, Out of sight; K79, K80). */
 export const HOLD_MS = 500
@@ -70,6 +70,20 @@ interface BarRevealOptions {
   /** The handle, pressed or pulled down: Edit plan on. */
   onHandle: () => void
 }
+
+/** What the handle does: a press or a pull down opens Edit plan (K80). */
+export interface HandleEvents {
+  onHandleDown: (ev: PointerEvent) => void
+  onHandleMove: (ev: PointerEvent) => void
+  onHandleClick: () => void
+}
+
+/**
+ * The handle's events while the bar is out of sight on the planner's screens, for the handle the
+ * week band draws (K233); null otherwise. The bar's AppNavbar sets it, the band's WeekHeader reads
+ * it: the two are siblings.
+ */
+export const bandHandle = shallowRef<HandleEvents | null>(null)
 
 /**
  * How the Header is reached on the planner's screens (Header card, Out of sight; K25, K79, K80).

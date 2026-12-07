@@ -162,7 +162,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       and Full screen (useFullscreen, where the browser has one), both left out
 │                       below 640px wide (K160), and Profile, which opens the profile Menu: Signed in
 │                       as, Profile and Sign out (useSignOut, K106); the week's keys E, Esc,
-│                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178); full width, sized by main.css's --bar-* (K47, K49); on the
+│                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178), and a sideways swipe for the week (useWeekSwipe, K231); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until a long press or the handle opens
 │                       Edit plan (useBarReveal, §6.6)
 ├── DemoStatus.vue      the DemoNotice line under the header while a demo account is signed in,
@@ -910,7 +910,11 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for Ask, or in Edit plan the Add button of the
   screen showing most under the bar (K109), and ← and → for the previous and the next week, unless
   focus is in a grid, a SegmentedControl, tabs, a menu, a list or a slider, which move by the
-  arrows themselves (K133). `App.vue` adds H or B for back and L for forward,
+  arrows themselves (K133). On a touch screen `useWeekSwipe` (`src/composables/weekSwipe.ts`)
+  does the same for a sideways swipe (K231): passive touch listeners judge the finger when it
+  lifts, at least 60px sideways and twice as far sideways as up or down, so the page's own scroll
+  and snap are untouched; a swipe in a field, a dialog, a popover or a sideways scroller, or on a
+  pinch-zoomed page, stays theirs. `App.vue` adds H or B for back and L for forward,
   signed in, on every page (K105). `ownedElsewhere` leaves a key alone in a field,
   with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. Edit plan
   shows "Add exercise", "Add cardio" and "Add food" buttons at the end of each title line (K113), and
@@ -1213,7 +1217,12 @@ wide) and `short:` (landscape, 540px tall or less).
   long press (K79: 500ms, within 10px, primary button), except on a day box that presses, whose
   long press steps its day back (K201). `AppNavbar` turns it into a toggle of
   Edit plan, from the screens and from Edit plan alike, and the handle button (wherever a coarse
-  pointer is present; out of the Tab order) into Edit plan on (K80). Edit plan's bar is sticky, so
+  pointer is present; out of the Tab order) into Edit plan on (K80). The handle's events go to
+  `bandHandle`, from which `WeekHeader` draws the handle inside the week band, so the band is the
+  one thing pinned along the top edge and iOS Safari fills the status bar with its canvas (K233);
+  `AppNavbar`'s own pinned handle shows only on a phone on its side, which has no band. After a
+  week change `App.vue` rests the tracker that was on show under the band again
+  (`trackerInView`, `restOnTracker`, K234). Edit plan's bar is sticky, so
   the page sits below it and it covers nothing. The only floating bar left is `focus-within`,
   which slides the fixed bar over the screens for the keyboard; Escape takes focus out of it. A
   long press arms a capture-phase `click` guard on `window` that swallows the click ending it, so

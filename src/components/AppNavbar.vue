@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef, watchEffect } from 'vue'
 import {
   CalendarRange,
   ChevronLeft,
@@ -24,10 +24,11 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { IconButton } from '@/components/ui/icon-button'
-import { useBarReveal } from '@/composables/barReveal'
+import { bandHandle, useBarReveal } from '@/composables/barReveal'
 import { useFullscreen } from '@/composables/fullscreen'
 import { screenInView } from '@/composables/screenSprint'
 import { useShortcuts } from '@/composables/shortcuts'
+import { useWeekSwipe } from '@/composables/weekSwipe'
 import { useSignOut } from '@/composables/signOut'
 
 const props = defineProps<{
@@ -48,6 +49,13 @@ const reveal = useBarReveal(header, {
   onLongPress: toggleEditPlan,
   onDoubleClick: toggleEditPlan,
   onHandle: () => store.setConfigMode(true),
+})
+// The week band draws the handle while the bar is out of sight (K233).
+watchEffect(() => {
+  bandHandle.value = props.overlay ? reveal : null
+})
+onBeforeUnmount(() => {
+  bandHandle.value = null
 })
 const fullscreen = useFullscreen()
 
@@ -169,6 +177,10 @@ useShortcuts(() => ({
   s: openSettings,
 }))
 
+// On a touch screen a sideways swipe does what ← and → do (K231): the finger moving left brings in
+// the next week, moving right the previous one.
+useWeekSwipe((way) => (way < 0 ? store.prevWeek() : store.nextWeek()))
+
 /** Ask is a page of its own too (#/ask). */
 function openAsk(): void {
   location.hash = '#/ask'
@@ -218,13 +230,14 @@ function skipToToday(): void {
     <!-- The handle (Header card): a 40 × 5px pill in an 88 × 44px target. A raw button, since
          no primitive draws a handle; it is named for what it does, opening Edit plan (K80). It
          is for a finger, so it stays out of the Tab order: the keyboard has the bar's hidden
-         "Edit plan" button (K82). -->
+         "Edit plan" button (K82). The week band draws it (WeekHeader, K233); this one, pinned at
+         the top, is for a phone on its side, which has no band. -->
     <button
       type="button"
       aria-label="Edit plan"
       tabindex="-1"
       data-slot="bar-handle"
-      class="fixed top-0 left-1/2 z-10 hidden h-11 w-22 -translate-x-1/2 touch-none [@media(any-pointer:coarse)]:block"
+      class="fixed top-0 left-1/2 z-10 hidden h-11 w-22 -translate-x-1/2 touch-none [@media(any-pointer:coarse)]:short:block"
       data-noprint
       @pointerdown="reveal.onHandleDown"
       @pointermove="reveal.onHandleMove"

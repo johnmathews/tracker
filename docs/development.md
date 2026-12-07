@@ -215,7 +215,11 @@ mark and details writes, so a later read returns what the app wrote.
   flings through `Input.dispatchTouchEvent` (a touch start, ten moves a frame apart, and the lift
   while still moving; `Input.synthesizeScrollGesture` scrolls nothing in headless Linux): a fling up
   from Cardio onto a tall Strength ends at its top, in one movement, never turning back or setting
-  off again after slowing (K116, K118); and Edit plan's frame is a 4px line along the top there (K117, K162).
+  off again after slowing (K116, K118); Edit plan's frame is a 4px line along the top there (K117, K162);
+  a sideways swipe goes to the next or the previous week, one starting on a day box marking
+  nothing, the tracker on show resting just under the band each time (K234), while a scroll up or
+  down and a short sideways movement leave the week alone (K231); and along the top edge only the
+  week band is pinned, the handle inside it (K233).
 - `week-title.spec.ts`: "View current week" (K130) follows the bar's next-week arrow in Edit plan
   and the band's title in the week view, the two centred together, only on another week;
   Settings' Week title (K131), "Date" or "Week number", titles the bar and the band "Week 43", the
