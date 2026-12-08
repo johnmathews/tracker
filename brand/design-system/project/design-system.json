@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-06T12:17:21Z",
+    "at": "2026-12-08T08:15:00Z",
     "via": "Claude Code",
-    "note": "K218-K230: rest days. The tokens rest-<colour>, rest-band-<colour> and rest-hover-<colour> for Green, Blue, Violet and Sand, in both themes; the WeekGrid card's day name marks a rest day, with a band down the column (its foot below the last rule; on a phone a rounded box in each cell); the RadioCard card's colour swatch; the SettingsPage card's Rest days and Rest day colour; DayMark on the band; README and Foundations."
+    "note": "K231-K236: a locked day has no lock by its name (K232; WeekGrid, PlannerScreen); the week band draws the handle (K233; Header, PlannerScreen) and the tracker on show rests under it after a week change (K234); folded, View current week is a quiet link under the title (K235; Button, PlannerScreen); Add from the blank space under a tracker's last row (K236; PlannerScreen)."
   },
   "layout": "files",
   "libraries": [],
