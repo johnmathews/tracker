@@ -88,7 +88,6 @@ from .validate import (
     Turn,
     WeekDetails,
     check_day,
-    counted_sets,
     days_to_masks,
     details_fit,
     encode_details,
@@ -98,6 +97,7 @@ from .validate import (
     is_rest_look,
     is_week_title,
     keep_counted,
+    keeps_count,
     masks_to_days,
     merge_conversations,
     merge_counts,
@@ -1073,8 +1073,9 @@ def set_tick(
 
     `sets` is the day's counted sets (K198), 1 to 20 beside a mark, or 0 for none. It replaces
     the day's count, so a tick without one clears it, and clearing the mark clears it too. It is
-    kept only on an item that counts sets in the plan the week shows (`counted_sets`): on any
-    other item the mark is saved and the count dropped (JOH-15).
+    kept only on an item that counts sets in the plan the week shows (`counted_sets`), and on a
+    run only from 1 to 4, its recovery days + 1 (`keeps_count`, K238-K241): on any other item,
+    or above that on a run, the mark is saved and the count dropped (JOH-15).
 
     Only a tick that adds a row can exceed the quota, so only that case pays for the check.
     NoTracker when the user has no tracker `section`.
@@ -1093,7 +1094,9 @@ def set_tick(
     with transaction(conn):
         kind = tracker_kind(conn, user_id, section)
         count = sets if mark is not None else 0
-        if count and not counted_sets(kind, _week_item(conn, user_id, section, week, item_id)):
+        if count and not keeps_count(
+            kind, _week_item(conn, user_id, section, week, item_id), count
+        ):
             count = 0
         counts = pack_counts([count if i == day else 0 for i in range(7)])
         on = _locked_day_check(conn, user_id, section, week, day, when)

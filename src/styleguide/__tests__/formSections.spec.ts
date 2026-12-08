@@ -1,0 +1,50 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { mount, type VueWrapper } from '@vue/test-utils'
+import ItemPageSection from '../sections/ItemPageSection.vue'
+import SegmentedControlSection from '../sections/SegmentedControlSection.vue'
+
+/** The form sections' states for Steps, Run and the open Notes (K237, K239, K241). */
+
+let wrapper: VueWrapper | undefined
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  document.body.innerHTML = ''
+})
+
+describe('SegmentedControlSection', () => {
+  it('draws Measure’s four choices, and Disabled with its label faded', () => {
+    wrapper = mount(SegmentedControlSection, { attachTo: document.body })
+    const measure = wrapper.get('#sg-segmented-control-measure')
+    expect(measure.findAll('button').map((b) => b.text())).toEqual(['Reps', 'Time', 'Steps', 'Run'])
+    const disabled = wrapper.get('#sg-segmented-control-reps-disabled')
+    expect(disabled.classes()).toContain('opacity-40')
+    expect(disabled.get('[data-slot="segmented-control-label"]').text()).toBe('Sides')
+  })
+})
+
+describe('ItemPageSection', () => {
+  const show = async (label: string) => {
+    const picker = wrapper!.findAll('button').find((b) => b.text() === label)!
+    await picker.trigger('click')
+  }
+
+  it('shows a run with Sets, Reps and Sides greyed out (K239)', async () => {
+    wrapper = mount(ItemPageSection, { attachTo: document.body })
+    await show('Run')
+    const run = wrapper.get('#sg-item-page-run')
+    expect(run.get('input[data-field="sets"]').attributes('disabled')).toBeDefined()
+    expect(run.get('input[data-field="reps"]').attributes('disabled')).toBeDefined()
+    expect(run.get('[data-field="sides"]').classes()).toContain('opacity-40')
+    expect(run.get('input[data-field="weight"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows the new item page with Notes open, 3 lines (K237)', async () => {
+    wrapper = mount(ItemPageSection, { attachTo: document.body })
+    await show('New')
+    const page = wrapper.get('#sg-item-page-new')
+    expect(page.find('[data-testid="new-item-page"]').exists()).toBe(true)
+    expect(page.get('textarea[data-testid="new-notes-field"]').attributes('rows')).toBe('3')
+    expect(page.text()).not.toContain('Add notes')
+  })
+})

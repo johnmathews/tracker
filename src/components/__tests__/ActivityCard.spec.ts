@@ -125,16 +125,66 @@ describe('ActivityCard, open', () => {
     )
   })
 
-  it('switches Measure between Reps, Time and Neither', async () => {
+  it('offers Reps, Time, Steps, Run and None in one control (K242)', () => {
+    const { wrapper } = card(0)
+    const measure = wrapper.get('[data-testid="activity-measure"]')
+    expect(measure.findAll('button').map((b) => b.text())).toEqual([
+      'Reps',
+      'Time',
+      'Steps',
+      'Run',
+      'None',
+    ])
+    expect(wrapper.text()).not.toContain('Neither')
+  })
+
+  it('switches Measure between Reps, Time and None', async () => {
     const { wrapper, doc } = card(0)
     expect(segment(wrapper, 'activity-measure', 'Reps').attributes('aria-pressed')).toBe('true')
     await segment(wrapper, 'activity-measure', 'Time').trigger('click')
     expect(doc.activities[0]).not.toHaveProperty('reps')
     expect(doc.activities[0]!.duration).toBe(30)
     expect(lines(wrapper)).toEqual(['target', 'sets', 'duration', 'weight'])
-    await segment(wrapper, 'activity-measure', 'Neither').trigger('click')
+    await segment(wrapper, 'activity-measure', 'None').trigger('click')
+    // "None" is the stored `neither` (K242): no reps, no hold.
     expect(doc.activities[0]).not.toHaveProperty('duration')
+    expect(doc.activities[0]).not.toHaveProperty('measure')
     expect(lines(wrapper)).toEqual(['target', 'sets', 'weight'])
+  })
+
+  it('counts Steps in a Steps line, its reps in steps (K238)', async () => {
+    const { wrapper, doc } = card(0)
+    await segment(wrapper, 'activity-measure', 'Steps').trigger('click')
+    expect(doc.activities[0]!.measure).toBe('steps')
+    expect(doc.activities[0]!.reps).toBeDefined()
+    expect(lines(wrapper)).toEqual(['target', 'sets', 'reps', 'weight'])
+    const steps = wrapper.get('[data-testid="value-line"][data-field="reps"]')
+    expect(steps.text()).toContain('Steps')
+    expect(steps.text()).not.toContain('Reps')
+    expect(toggle(wrapper).text()).toContain('steps')
+    expect(segment(wrapper, 'activity-sides', 'Per set').attributes('disabled')).toBeUndefined()
+  })
+
+  it('drops the Sets line on a run and greys out Sides (K239, K241)', async () => {
+    const { wrapper, doc } = card(0)
+    await segment(wrapper, 'activity-sides', 'Each side').trigger('click')
+    await segment(wrapper, 'activity-measure', 'Run').trigger('click')
+    const squat = doc.activities[0]!
+    expect(squat.measure).toBe('run')
+    for (const f of ['sets', 'reps', 'duration', 'perSide']) expect(squat).not.toHaveProperty(f)
+    // Times a week and Weight stay.
+    expect(lines(wrapper)).toEqual(['target', 'weight'])
+    const sides = wrapper.get('[data-testid="activity-sides"]')
+    expect(sides.classes()).toContain('opacity-40')
+    expect(sides.get('[role="group"]').attributes('aria-disabled')).toBe('true')
+    expect(segment(wrapper, 'activity-sides', 'Per set').attributes('aria-pressed')).toBe('true')
+    await segment(wrapper, 'activity-sides', 'Each side').trigger('click')
+    expect(squat).not.toHaveProperty('perSide')
+    // Back to Reps: Sets and Reps lines again, and Sides live.
+    await segment(wrapper, 'activity-measure', 'Reps').trigger('click')
+    expect(squat).not.toHaveProperty('measure')
+    expect(lines(wrapper)).toEqual(['target', 'sets', 'reps', 'weight'])
+    expect(wrapper.get('[data-testid="activity-sides"]').classes()).not.toContain('opacity-40')
   })
 
   it('sets Sides: Each side writes perSide, Per set leaves it out', async () => {

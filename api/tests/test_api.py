@@ -761,6 +761,55 @@ def test_ticks_keep_a_count_only_on_an_item_that_counts_sets(
     assert counts_column(config, "sq") == 2
 
 
+def test_ticks_keep_a_runs_count_up_to_4_and_count_steps_as_sets(
+    client: TestClient, config: Config
+) -> None:
+    """K238-K241: a run's count is its recovery days + 1, kept from 1 to 4; a higher one is
+    dropped and the mark kept (K200). Steps count sets as reps do. The plan keeps each measure."""
+    sign_up(client, config)
+    _ = None
+    run = {"id": "pr", "name": "Park run", "measure": "run", "sets": 3, "reps": 5, "target": 2}
+    lunges = PUSHUPS | {"id": "wl", "name": "Walking lunges", "measure": "steps", "sets": 3}
+    items = [run, lunges]
+    assert client.put(f"/api/plans/exercise/{WEEK}", json={"items": items, "rev": 0}).is_success
+    plan = client.get("/api/state").json()["sections"]["exercise"]["plans"][WEEK]
+    assert plan[0] == {"id": "pr", "name": "Park run", "measure": "run", "reps": 0, "target": 2}
+    assert plan[1]["measure"] == "steps"
+    tick = f"/api/ticks/exercise/{WEEK}"
+    for day, n in enumerate((1, 2, 3, 4)):
+        r = client.put(f"{tick}/pr/{day}", json={"mark": "great-solid", "sets": n})
+        assert r.json()["counts"][day] == n
+    r = client.put(f"{tick}/pr/4", json={"mark": "great-solid", "sets": 5})
+    assert r.json() == {"days": ["great-solid"] * 5 + [_, _], "counts": [1, 2, 3, 4, 0, 0, 0]}
+    r = client.put(f"{tick}/wl/0", json={"mark": "partial-solid", "sets": 2})
+    assert r.json()["counts"] == [2, 0, 0, 0, 0, 0, 0]
+    assert client.put(f"{tick}/wl/1", json={"mark": "great-solid", "sets": 7}).json()["counts"][1]
+
+
+def test_import_keeps_a_runs_count_up_to_4(client: TestClient, config: Config) -> None:
+    """K238-K241: a file's count on a run stays from 1 to 4, as a tick write keeps it."""
+    sign_up(client, config)
+    _ = None
+    done = ["great-solid", "great-solid", _, _, _, _, _]
+    run = {"id": "pr", "name": "Park run", "measure": "run", "target": 2}
+    file = {
+        "format": "tracker-export",
+        "version": 7,
+        "trackers": [],
+        "sections": {
+            "exercise": {
+                "plans": {WEEK: [run]},
+                "log": {WEEK: {"pr": done}},
+                "counts": {WEEK: {"pr": [4, 5, 0, 0, 0, 0, 0]}},
+            },
+        },
+    }
+    assert post_import(client, file).json()["ticks"] == 2
+    sections = client.get("/api/state").json()["sections"]
+    assert sections["exercise"]["counts"] == {WEEK: {"pr": [4, 0, 0, 0, 0, 0, 0]}}
+    assert sections["exercise"]["log"][WEEK]["pr"] == done
+
+
 def ticks_row(config: Config, item_id: str, uid: int = 1) -> tuple[int, int, int]:
     """The (days, partial, missed) masks stored for one item in WEEK's exercise ticks."""
     conn = connect(config.db_path)

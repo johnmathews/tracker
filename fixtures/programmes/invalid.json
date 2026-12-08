@@ -10432,5 +10432,217 @@
       }
     ],
     "schemaRejects": true
+  },
+  {
+    "name": "run-with-sets-reps-duration-per-side",
+    "document": {
+      "format": "tracker-programme/1",
+      "name": "Runs",
+      "kind": "strength",
+      "weeks": 4,
+      "activities": [
+        {
+          "key": "park-run",
+          "name": "Park run",
+          "measure": "run",
+          "target": 2,
+          "sets": 3,
+          "reps": 10,
+          "duration": 60,
+          "perSide": true,
+          "weight": 5
+        }
+      ]
+    },
+    "errors": [
+      {
+        "path": "activities[0].sets",
+        "message": "a run activity has no sets."
+      },
+      {
+        "path": "activities[0].reps",
+        "message": "a run activity has no reps."
+      },
+      {
+        "path": "activities[0].duration",
+        "message": "a run activity has no duration."
+      },
+      {
+        "path": "activities[0].perSide",
+        "message": "a run activity has no perSide."
+      }
+    ],
+    "schemaRejects": true
+  },
+  {
+    "name": "run-with-sets-alone",
+    "document": {
+      "format": "tracker-programme/1",
+      "name": "Runs",
+      "kind": "mobility",
+      "weeks": 4,
+      "activities": [
+        {
+          "key": "jog",
+          "name": "Jog",
+          "measure": "run",
+          "sets": {
+            "start": 2,
+            "add": 1
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "path": "activities[0].sets",
+        "message": "a run activity has no sets."
+      }
+    ],
+    "schemaRejects": true
+  },
+  {
+    "name": "steps-with-duration",
+    "document": {
+      "format": "tracker-programme/1",
+      "name": "Lunges",
+      "kind": "strength",
+      "weeks": 4,
+      "activities": [
+        {
+          "key": "lunges",
+          "name": "Walking lunges",
+          "measure": "steps",
+          "sets": 3,
+          "duration": 30
+        }
+      ]
+    },
+    "errors": [
+      {
+        "path": "activities[0].duration",
+        "message": "a steps activity has no duration."
+      }
+    ],
+    "schemaRejects": true
+  },
+  {
+    "name": "measure-unknown",
+    "document": {
+      "format": "tracker-programme/1",
+      "name": "Lunges",
+      "kind": "strength",
+      "weeks": 4,
+      "activities": [
+        {
+          "key": "lunges",
+          "name": "Walking lunges",
+          "measure": "reps",
+          "sets": 3,
+          "reps": 20
+        }
+      ]
+    },
+    "errors": [
+      {
+        "path": "activities[0].measure",
+        "message": "give \"steps\" or \"run\", or leave it out for reps or time."
+      }
+    ],
+    "schemaRejects": true
+  },
+  {
+    "name": "cardio-measure",
+    "document": {
+      "format": "tracker-programme/1",
+      "name": "Runs",
+      "kind": "cardio",
+      "weeks": 4,
+      "activities": [
+        {
+          "key": "run",
+          "name": "Easy run",
+          "measure": "run",
+          "duration": 1800
+        }
+      ]
+    },
+    "errors": [
+      {
+        "path": "activities[0].measure",
+        "message": "a cardio activity has no measure."
+      }
+    ],
+    "schemaRejects": true
+  },
+  {
+    "name": "override-changes-measure",
+    "document": {
+      "format": "tracker-programme/1",
+      "name": "Lunges",
+      "kind": "strength",
+      "weeks": 4,
+      "activities": [
+        {
+          "key": "lunges",
+          "name": "Walking lunges",
+          "measure": "steps",
+          "sets": 3,
+          "reps": 20
+        }
+      ],
+      "overrides": [
+        {
+          "weeks": [4],
+          "activities": {
+            "lunges": {
+              "measure": "run"
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "path": "overrides[0].activities.lunges.measure",
+        "message": "an override can't change measure."
+      }
+    ],
+    "schemaRejects": true
+  },
+  {
+    "name": "override-gives-a-run-sets",
+    "document": {
+      "format": "tracker-programme/1",
+      "name": "Runs",
+      "kind": "strength",
+      "weeks": 4,
+      "activities": [
+        {
+          "key": "park-run",
+          "name": "Park run",
+          "measure": "run",
+          "target": 2
+        }
+      ],
+      "overrides": [
+        {
+          "weeks": [4],
+          "activities": {
+            "park-run": {
+              "sets": 2
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "path": "overrides[0].activities.park-run.sets",
+        "message": "park-run has no sets to change."
+      }
+    ],
+    "schemaRejects": false,
+    "pythonOnly": "an override changes only fields the activity has"
   }
 ]

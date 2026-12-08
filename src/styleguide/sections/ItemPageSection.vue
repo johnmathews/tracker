@@ -7,6 +7,7 @@ import { firstTrackers } from '@/lib/trackers'
 import type { Mark } from '@/lib/storage'
 import { useDetailsStore } from '@/stores/details'
 import ItemPage from '@/components/ItemPage.vue'
+import NewItemPage from '@/components/NewItemPage.vue'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -32,7 +33,12 @@ const exercisePlans = {
     PU,
     { id: 'tg', name: 'Turkish get-ups', reps: 3, perSide: true, target: 2 },
   ],
-  '2026-10-12': [{ ...KS, target: 3 }, PU],
+  // A run (K239): Measure's Run greys out Sets, Reps and Sides, and keeps Weight and Times a week.
+  '2026-10-12': [
+    { ...KS, target: 3 },
+    PU,
+    { id: 'pr', name: 'Park run', measure: 'run', reps: 0, target: 2 },
+  ],
 }
 const exerciseLog = {
   '2026-10-26': { ks: [G, _, G, _, _, _, _] },
@@ -116,6 +122,22 @@ const PAGES = [
     section: 'exercise',
     item: 'tg',
   },
+  {
+    id: 'sg-item-page-run',
+    label: 'Run',
+    state:
+      'A run (K239): Sets, Reps and Sides greyed out in place, empty, at 40%; Weight and Times a week stay',
+    section: 'exercise',
+    item: 'pr',
+  },
+  {
+    id: 'sg-item-page-new',
+    label: 'New',
+    state:
+      'The new item page (K104): Notes open from the start, the short box, 3 lines, ready to type in (K237)',
+    section: 'exercise',
+    item: null,
+  },
 ] as const
 const OPTIONS = PAGES.map((p) => ({ value: p.id, label: p.label }))
 // One page at a time: each repeats the same section names, which two pages on one screen would
@@ -125,14 +147,16 @@ const page = computed(() => PAGES.find((p) => p.id === showing.value)!)
 </script>
 
 <!-- The app's own ItemPage, in a frame on the page's margins, for each state the card shows, one at
-     a time. Notes, details, the plan, the name's pen (K121), Remove (K120) and Arrange sections
-     (K66) work, in this page's store only. -->
+     a time, and the new item page (NewItemPage, K104). Notes, details, the plan, the name's pen
+     (K121), Remove (K120) and Arrange sections (K66) work, in this page's store only; the new item
+     page's Add adds to it too. -->
 <template>
   <ExampleGroup>
     <SegmentedControl v-model="showing" label="Example" :options="OPTIONS" />
     <StateExample :state="page.state" class="w-full">
       <div :id="page.id" class="w-full rounded-lg border border-line px-(--screen-pad-x)">
-        <ItemPage :key="page.id" :section="page.section" :item-id="page.item" example />
+        <NewItemPage v-if="page.item === null" :key="page.id" :section="page.section" example />
+        <ItemPage v-else :key="page.id" :section="page.section" :item-id="page.item" example />
       </div>
     </StateExample>
   </ExampleGroup>

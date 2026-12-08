@@ -7,7 +7,10 @@ import {
   MARK_DRAWINGS,
   MARK_PENS,
   MARK_SYMBOLS,
+  DayMarkDrawing,
+  countWords,
   dayMarkLabel,
+  recoveryWords,
 } from '@/components/ui/day-mark'
 import { MARKS, MARK_SETS, markDrawing, markKind } from '@/lib/storage'
 import { LONG_PRESS_MS, MOVE_PX } from '@/lib/presses'
@@ -404,6 +407,55 @@ describe('DayMark', () => {
       const empty = mount(DayMark, { props: { ...PROPS, count: 2, sets: 2 } })
       expect(empty.find('[data-slot="day-mark-count"]').exists()).toBe(false)
       expect(empty.get('button').attributes('aria-pressed')).toBe('false')
+    })
+  })
+
+  describe('a run’s day (K240)', () => {
+    const run = {
+      ...PROPS,
+      name: 'Run',
+      mark: 'great-solid' as const,
+      sets: 1,
+      recovery: true,
+    }
+
+    it('draws its days of recovery, its count less one, on the green fill in every set', () => {
+      for (const set of MARK_SETS) {
+        for (const count of [1, 2, 3, 4]) {
+          const wrapper = mount(DayMark, { props: { ...run, set, count } })
+          const fill = wrapper.get('[data-slot="day-mark-stroke"]')
+          expect(fill.attributes('data-drawing')).toBe('solid')
+          expect(fill.classes()).toContain(MARK_PENS.great)
+          expect(wrapper.get('[data-slot="day-mark-count"]').text()).toBe(String(count - 1))
+        }
+      }
+    })
+
+    it('says its days of recovery in the name', () => {
+      const name = (count: number) =>
+        mount(DayMark, { props: { ...run, count } })
+          .get('button')
+          .attributes('aria-label')
+      expect(name(1)).toBe('Run, Thursday 22 October, Easy run, 0 days of recovery')
+      expect(name(2)).toBe('Run, Thursday 22 October, 1 day of recovery')
+      expect(name(4)).toBe('Run, Thursday 22 October, 3 days of recovery')
+    })
+
+    it('words a count as days of recovery only for a run', () => {
+      expect(recoveryWords(1)).toBe('Easy run, 0 days of recovery')
+      expect(recoveryWords(3)).toBe('2 days of recovery')
+      expect(countWords(2, 1, true)).toBe('1 day of recovery')
+      expect(countWords(2, 1)).toBe('2 of 1 set')
+    })
+
+    it('draws an empty run’s box empty, and small in Recent weeks with its days', () => {
+      const empty = mount(DayMark, { props: { ...run, mark: null, count: 0 } })
+      expect(empty.find('[data-slot="day-mark-count"]').exists()).toBe(false)
+      const small = mount(DayMarkDrawing, {
+        props: { mark: 'great-solid', count: 1, recovery: true, small: true },
+      })
+      expect(small.get('[data-slot="day-mark-count"]').text()).toBe('0')
+      expect(small.get('[data-slot="day-mark-count"]').attributes('font-size')).toBe('27')
     })
   })
 })

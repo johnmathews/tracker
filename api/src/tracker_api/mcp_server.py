@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Annotated, Any, NotRequired, TypedDict
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from urllib.parse import urlsplit
 
 import anyio.to_thread
@@ -487,8 +487,20 @@ SetsArg = Annotated[
 RepsArg = Annotated[
     int | None,
     Field(
-        description="Strength and mobility only: reps a set, 0 to 9999. Giving reps clears "
-        "`seconds`."
+        description="Strength and mobility only: reps a set, 0 to 9999, or steps a set for an "
+        "item whose `measure` is steps. Giving reps clears `seconds`. A run has none."
+    ),
+]
+#: What an exercise counts (K238-K241).
+MeasureArg = Annotated[
+    Literal["reps", "time", "steps", "run"] | None,
+    Field(
+        description="Strength and mobility only: what the exercise counts. `reps` (the "
+        "default) and `time` (give `seconds`) are as before; `steps` is reps in every way, sets "
+        "and per-side included, but counts steps a set (give them as `reps`), for walking "
+        "lunges or a bear crawl; `run` has no sets, reps, seconds or per-side, and setting it "
+        "clears them: its day counts recovery days (`mark_day`'s `recovery_days`). Left out, "
+        "the item keeps its measure."
     ),
 ]
 SecondsArg = Annotated[
@@ -543,8 +555,8 @@ MARK_HELP = (
     "difficult), each alone (the zigzag) or with `-solid` or `-hatch`, the drawings the app "
     "offers; null clears the day. Strength, cardio and mobility trackers take any of them. A "
     "food takes "
-    "only `great`, `great-solid` or `great-hatch`. Always give it. With `sets`, send null: the "
-    "count sets the mark."
+    "only `great`, `great-solid` or `great-hatch`. Always give it. With `sets` or "
+    "`recovery_days`, send null: the count sets the mark."
 )
 #: What the week reads say about rest days (K218, K219).
 REST_HELP = (
@@ -555,21 +567,29 @@ REST_HELP = (
 #: What the readers say about counted sets (K198).
 COUNTS_HELP = (
     "An item whose sets were counted has `counts`: the sets done each day, Monday first, 0 for a "
-    "day without a count."
+    "day without a count. An exercise's `measure` is `steps` when its reps are steps, and `run` "
+    "for a run, which has `recovery_days` instead of `counts`: the days of recovery the run "
+    "needs, 0 (an easy run) to 3, Monday first, null for a day without."
 )
 SETS_HELP = (
     "How many sets were done that day, 1 to 20 (K198). Only for a strength or mobility item "
-    "with 1 or more sets in that week's plan. It sets the mark: `great-solid` once the count "
-    "reaches the item's sets, `partial-solid` below them. A `mark` sent beside it must be that "
-    "mark. Left out, the day keeps no count."
+    "with 1 or more sets in that week's plan, steps included, and never a run. It sets the "
+    "mark: `great-solid` once the count reaches the item's sets, `partial-solid` below them. A "
+    "`mark` sent beside it must be that mark. Left out, the day keeps no count."
+)
+RECOVERY_HELP = (
+    "A run's days of recovery after that day's run, 0 (an easy run) to 3 (K238-K241). Only for "
+    "an item whose `measure` is run. The day is then marked `great-solid`, whatever the number. "
+    "Left out, the day keeps no count."
 )
 DailyArg = Annotated[int | None, Field(description="1 to 8. Left as it is when not given.")]
 #: What the instructions and each tool say a tracker is.
 TRACKERS_HELP = (
     "The person keeps their own trackers, each with an id, a name and a kind: `strength` "
-    "(exercises with sets, reps or seconds, and weight), `cardio` (sessions with a time and a "
-    "distance, and no daily target), `food` (foods eaten) or `mobility` (stretches and holds "
-    "with sets, reps or seconds, and no weight). Call `list_trackers` to see them."
+    "(exercises with sets, reps, seconds or steps, and weight; or a run), `cardio` (sessions "
+    "with a time and a distance, and no daily target), `food` (foods eaten) or `mobility` "
+    "(stretches and holds with sets, reps, seconds or steps, and no weight; or a run). A run "
+    "counts the days of recovery it needs, not sets. Call `list_trackers` to see them."
 )
 #: What the instructions say about programmes (programmes spec §11.3).
 PROGRAMMES_HELP = (
@@ -591,12 +611,14 @@ PROGRAMME_TRACKER_HELP = (
     "with `change_programme`."
 )
 
-#: The worked example `programme_format` gives: the spec's §3.1 document, the same as
-#: fixtures/programmes/valid/spec-example.json, kept here so the package needs no repo file.
+#: The worked example `programme_format` gives: the spec's §3.1 document with walking lunges
+#: that count steps and a run added (K238-K241), the same as
+#: fixtures/programmes/valid/format-example.json, kept here so the package needs no repo file.
 EXAMPLE: dict[str, Any] = {
     "format": FORMAT,
     "name": "Beginner 5\u00d75",
-    "description": "Three full-body sessions a week, adding weight each week.",
+    "description": "Three full-body sessions a week, adding weight each week, with walking "
+    "lunges and two runs.",
     "kind": "strength",
     "weeks": 8,
     "dailyTarget": 2,
@@ -620,6 +642,22 @@ EXAMPLE: dict[str, Any] = {
             "target": 3,
             "sets": 3,
             "duration": {"start": 30, "add": 5, "every": 2, "max": 90},
+        },
+        {
+            "key": "lunges",
+            "name": "Walking lunges",
+            "target": 2,
+            "measure": "steps",
+            "perSide": True,
+            "sets": 3,
+            "reps": {"start": 10, "add": 2, "every": 2},
+        },
+        {
+            "key": "park-run",
+            "name": "Park run",
+            "notes": "Mark the days of recovery it needs: 0 for an easy run.",
+            "target": 2,
+            "measure": "run",
         },
     ],
     "overrides": [
@@ -664,6 +702,10 @@ assert list(CHANGES_DO) == list(CHANGE_TYPES)
 FORMAT_NOTES = [
     "Write a document that follows `schema`; `example` is a valid one. Each numeric field is a "
     'number, a parameter ("$squat"), or a progression with `start` and `add` or `rate`.',
+    'A strength or mobility activity may have a `measure`, which holds for every week: "steps" '
+    'counts its reps as steps (walking lunges, a bear crawl), and "run" is a run, with only '
+    "`target` and `weight`: no sets, reps, duration or perSide. Its marked days count the days "
+    "of recovery it needs. Left out, an activity counts reps, or time with a duration.",
     "An override is an exception week. Its values replace the computed ones for the weeks it "
     "names, and the week after carries on as if it hadn't happened, as after a deload. A target "
     "of 0 is a rest: the activity has no sessions that week, its progression stops, and the week "
@@ -1117,8 +1159,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         title="Add item",
         description="Add an item to a week's plan in one tracker, with a new id: an exercise to "
         "a strength or mobility tracker, a session to a cardio tracker, a food to a food "
-        "tracker. An exercise counts reps or seconds, not both, and a mobility item has no "
-        "weight. A cardio item has `seconds` (the whole "
+        "tracker. An exercise counts reps, seconds or steps (`measure`), or is a run, which has "
+        "no sets, reps or seconds; a mobility item has no weight. A cardio item has `seconds` "
+        "(the whole "
         "session), `distance_km`, either, both or neither. A new item's goal is 3 times a week "
         f"unless `times_a_week` is given. {SHOWN_HELP} {CARRIED_HELP} {NOTE_HELP} {UNDO_HELP} "
         f"{PROGRAMME_TRACKER_HELP} Needs a write token.",
@@ -1128,6 +1171,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         name: Annotated[str, Field(description="The name, up to 80 characters.")],
         tracker: TrackerArg = None,
         week: WeekArg = None,
+        measure: MeasureArg = None,
         sets: SetsArg = None,
         reps: RepsArg = None,
         seconds: SecondsArg = None,
@@ -1140,6 +1184,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
     ) -> edits.PlanEdit:
         fields = {
             "name": name,
+            "measure": measure,
             "sets": sets,
             "reps": reps,
             "seconds": seconds,
@@ -1156,7 +1201,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         title="Update item",
         description="Change one item in a week's plan: only the fields given change, and the "
         "item keeps its id and its marks. Use it to rename an item, change its goal "
-        "(`times_a_week`), an exercise's sets, reps or weight, a cardio item's seconds or "
+        "(`times_a_week`), an exercise's measure, sets, reps or weight, a cardio item's seconds or "
         f"distance, or its note. {SHOWN_HELP} {CARRIED_HELP} "
         f"{NOTE_HELP} A note alone copies no week. {UNDO_HELP} {PROGRAMME_TRACKER_HELP} A note "
         "alone is still taken there, since it changes no plan. Needs a write token.",
@@ -1167,6 +1212,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         tracker: TrackerArg = None,
         week: WeekArg = None,
         name: Annotated[str | None, Field(description="A new name, up to 80 characters.")] = None,
+        measure: MeasureArg = None,
         sets: SetsArg = None,
         reps: RepsArg = None,
         seconds: SecondsArg = None,
@@ -1179,6 +1225,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
     ) -> edits.PlanEdit:
         fields = {
             "name": name,
+            "measure": measure,
             "sets": sets,
             "reps": reps,
             "seconds": seconds,
@@ -1223,8 +1270,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         "only today and yesterday can be marked: an earlier day is locked, and yesterday's mark "
         "is recorded as late (`late`, in the result only there). On a strength or mobility "
         "item with 1 or more sets that week, `sets` records how many sets were done; the mark "
-        "then follows from it, and the result's `counts` has the week's counted sets. Needs a "
-        "write token.",
+        "then follows from it, and the result's `counts` has the week's counted sets. On a run, "
+        "`recovery_days` records the days of recovery it needs, 0 to 3, instead; the day is "
+        "then `great-solid`, and the result has the week's `recovery_days`. Needs a write token.",
         annotations=SETTING,
     )
     def mark_day(
@@ -1236,12 +1284,24 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         ] = None,
         section: SectionArg = None,
         sets: Annotated[int | None, Field(description=SETS_HELP)] = None,
+        recovery_days: Annotated[int | None, Field(description=RECOVERY_HELP)] = None,
     ) -> edits.MarkEdit:
         ref = _ref(tracker, section)
 
         def write(c: sqlite3.Connection, uid: int) -> edits.MarkEdit:
             day = config.today() if date is None else edits.parse_date(date)
-            return edits.mark_day(c, config, uid, ref, day, item_id, mark, source=who, sets=sets)
+            return edits.mark_day(
+                c,
+                config,
+                uid,
+                ref,
+                day,
+                item_id,
+                mark,
+                source=who,
+                sets=sets,
+                recovery=recovery_days,
+            )
 
         who = source()
 

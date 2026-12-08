@@ -122,6 +122,7 @@ def error(exc: pytest.ExceptionInfo[edits.EditError]) -> tuple[str, str]:
 def test_words_map_to_the_stored_keys_and_back() -> None:
     assert edits.WORDS == {
         "name": "name",
+        "measure": "measure",
         "sets": "sets",
         "reps": "reps",
         "seconds": "duration",
@@ -901,6 +902,45 @@ def test_mark_day_refuses_a_bad_mark_or_id(
         edits.mark_day(conn, config, uid, section, FRIDAY, item_id, mark)
     assert e.value.field == field
     assert plans(conn, uid, section) == {}
+
+
+def test_a_runs_count_is_its_recovery_days_plus_one(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """K238-K241: `recovery` 0 to 3 is stored as 1 to 4, beside `great-solid`; the result gives
+    `recovery_days`, never the stored count. A count no run keeps is refused by name."""
+    run: Item = {"id": "pr", "name": "Park run", "measure": "run", "reps": 0, "target": 2}
+    plan(conn, uid, WEEK, [run, SQUATS])
+    out = edits.mark_day(conn, config, uid, "exercise", FRIDAY, "pr", None, recovery=2)
+    assert (out["after"], out["recovery_days"], "counts" in out) == (
+        "great-solid",
+        [None, None, None, None, 2, None, None],
+        False,
+    )
+    assert load_tracked(conn, uid, "exercise", WEEK)["counts"] == {
+        WEEK: {"pr": [0, 0, 0, 0, 3, 0, 0]}
+    }
+    tracker: Any = {"id": "exercise", "name": "Strength", "kind": "strength"}
+    for bad in (0, 5, True, "2"):
+        with pytest.raises(edits.EditError) as e:
+            edits.counted_mark(tracker, run, bad, None)
+        assert e.value.field == "recovery_days"
+    with pytest.raises(edits.EditError) as e:
+        edits.mark_day(conn, config, uid, "exercise", FRIDAY, "pr", None, recovery=True)
+    assert error(e) == ("recovery_days", "recovery_days: must be a whole number from 0 to 3")
+    # A run on a cardio tracker is no run: its items have no measure.
+    cardio: Any = {"id": "cardio", "name": "Cardio", "kind": "cardio"}
+    with pytest.raises(edits.EditError) as e:
+        edits.counted_mark(cardio, run, 1, None)
+    assert e.value.field == "sets"
+
+
+def test_add_refuses_a_measure_that_is_none(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    with pytest.raises(edits.EditError) as e:
+        add(conn, config, uid, name="Lunges", measure="walk")
+    assert error(e) == ("measure", "measure: must be one of reps, time, steps, run")
 
 
 def test_a_food_takes_the_great_marks(conn: sqlite3.Connection, config: Config, uid: int) -> None:

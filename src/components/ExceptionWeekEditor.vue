@@ -5,6 +5,7 @@ import {
   fieldLabel,
   formatWeeks,
   isRest,
+  measureOf,
   overrideMode,
   overrideNumber,
   overrideValue,
@@ -14,6 +15,7 @@ import {
   setRest,
   switchShape,
   type OverrideMode,
+  type Measure,
   type OverrideValue,
   type ProgrammeDoc,
 } from '@/lib/programmeDraft'
@@ -86,14 +88,19 @@ function groupName(key: string): string {
   return props.doc.activities[i]!.name || `Activity ${i + 1}`
 }
 
-const label = (field: Field) => fieldLabel(kind.value, field)
+/** A group's activity's measure: Steps word its reps as steps (K238). None for Every activity. */
+function measureAt(key: string): Measure | undefined {
+  const i = key === EVERY ? -1 : activityAt(key)
+  return i < 0 || kind.value === 'cardio' ? undefined : measureOf(props.doc.activities[i]!)
+}
+const label = (field: Field, key = EVERY) => fieldLabel(kind.value, field, measureAt(key))
 /** A cardio session's time is typed and read in minutes; the document keeps seconds. */
 const minutes = (field: Field) => kind.value === 'cardio' && field === 'duration'
 
-/** One value in words: "3 sets", "90% of the weight", "30 min". */
-function valueWords(field: Field, v: OverrideValue): string {
+/** One value in words: "3 sets", "20 steps", "90% of the weight", "30 min". */
+function valueWords(field: Field, v: OverrideValue, key = EVERY): string {
   const n = overrideNumber(v)
-  if (overrideMode(v) === 'percent') return `${n}% of the ${label(field).toLowerCase()}`
+  if (overrideMode(v) === 'percent') return `${n}% of the ${label(field, key).toLowerCase()}`
   const counted = (one: string, many: string) => `${n} ${n === 1 ? one : many}`
   switch (field) {
     case 'target':
@@ -101,7 +108,7 @@ function valueWords(field: Field, v: OverrideValue): string {
     case 'sets':
       return counted('set', 'sets')
     case 'reps':
-      return counted('rep', 'reps')
+      return measureAt(key) === 'steps' ? counted('step', 'steps') : counted('rep', 'reps')
     case 'weight':
       return `${n} kg`
     case 'distance':
@@ -130,7 +137,7 @@ const lines = computed(() => {
       : []
   const found = keys.flatMap((key) => {
     const entry = entryOf(key)
-    const values = rowsOf(key).map((f) => valueWords(f, entry[f]!))
+    const values = rowsOf(key).map((f) => valueWords(f, entry[f]!, key))
     return values.length ? [`${groupName(key)}: ${values.join(', ')}.`] : []
   })
   const all = [...rest, ...found]
@@ -248,10 +255,13 @@ const KIND_FIELDS: Record<ProgrammeDoc['kind'], Field[]> = {
   mobility: ['target', 'sets', 'reps', 'duration'],
   cardio: ['target', 'duration', 'distance'],
 }
+/** A run's values (K239): Times a week and weight, never sets, reps or a hold. */
+const RUN_FIELDS: Field[] = ['target', 'weight']
 /** The fields an activity has; every activity has Times a week. */
 function activityFields(i: number): Field[] {
   const a = props.doc.activities[i]!
-  return FIELDS.filter((f) => f === 'target' || f in a)
+  const run = kind.value !== 'cardio' && measureOf(a) === 'run'
+  return FIELDS.filter((f) => (f === 'target' || f in a) && (!run || RUN_FIELDS.includes(f)))
 }
 /** What Add a value offers: the fields the group's activities have that it doesn't set yet. */
 function addable(key: string): Field[] {
@@ -585,10 +595,10 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
         >
           <div class="-my-1.5 flex basis-full items-center justify-between gap-3">
             <span :id="rowId(key, field)" :class="NAME" data-slot="exception-value-name">{{
-              label(field)
+              label(field, key)
             }}</span>
             <IconButton
-              :label="`Remove ${label(field).toLowerCase()} from this group`"
+              :label="`Remove ${label(field, key).toLowerCase()} from this group`"
               class="size-11"
               data-testid="exception-value-remove"
               @click="removeValue(key, field)"
@@ -597,7 +607,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
           </div>
           <SegmentedControl
             :model-value="overrideMode(entryOf(key)[field]!)"
-            :ariaLabel="label(field)"
+            :ariaLabel="label(field, key)"
             :options="MODES"
             data-testid="exception-value-mode"
             @update:model-value="(m) => setMode(key, field, m)"
@@ -650,7 +660,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
             </button>
           </template>
           <MenuItem v-for="f in addable(key)" :key="f" @select="addValue(key, f)">{{
-            label(f)
+            label(f, key)
           }}</MenuItem>
         </Menu>
         <p

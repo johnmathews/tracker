@@ -5,7 +5,9 @@ import {
   moveActivity,
   newSession,
   removeActivity,
+  setMeasure,
   type DraftSession,
+  type Measure,
   type ProgrammeDoc,
 } from '@/lib/programmeDraft'
 import ExampleGroup from '../parts/ExampleGroup.vue'
@@ -16,6 +18,14 @@ import { LIMIT, builderDoc, rideDoc } from './builderExamples'
 type Example = { doc: ProgrammeDoc; session: DraftSession; open: number | null }
 const make = (doc: ProgrammeDoc, open: number | null): Example =>
   reactive({ doc, session: newSession(), open }) as Example
+/** Beginner 5×5 with one activity renamed and its measure changed, as its Measure control would. */
+function measured(index: number, name: string, measure: Measure): ProgrammeDoc {
+  const doc = builderDoc()
+  const activity = doc.activities[index]!
+  activity.name = name
+  setMeasure(doc, activity, measure)
+  return doc
+}
 
 // Each state its own draft: the cards open, move and go in it only; nothing is saved.
 const STATES: { id: string; state: string; example: Example }[] = [
@@ -28,8 +38,19 @@ const STATES: { id: string; state: string; example: Example }[] = [
   {
     id: 'open',
     state:
-      'Plank, open in place in 2px ink: Name, Measure, Sides, a line per value, then More: key, notes, link.',
+      'Plank, open in place in 2px ink: Name, Measure (Reps, Time, Steps, Run or None, K242), Sides, a line per value, then More: key, notes, link.',
     example: make(builderDoc(), 4),
+  },
+  {
+    id: 'steps',
+    state: 'Walking lunges, in Steps (K238): its reps are a Steps line, and its rule says “steps”.',
+    example: make(measured(2, 'Walking lunges', 'steps'), 2),
+  },
+  {
+    id: 'run',
+    state:
+      'Park run, a Run (K239): no Sets line and no Reps; Sides greyed out with its label (K241); Times a week and Weight stay.',
+    example: make(measured(2, 'Park run', 'run'), 2),
   },
   {
     id: 'cardio',

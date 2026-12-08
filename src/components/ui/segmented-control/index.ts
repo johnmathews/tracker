@@ -5,11 +5,11 @@ export { default as SegmentedControl } from './SegmentedControl.vue'
 /**
  * The control's outline (brand/design-system/project/components/SegmentedControl): a 1px control
  * border with radius-md, 44px tall overall with no inset, wrapping onto a second line on a
- * narrow phone rather than shrinking its type. Disabled fades the whole control to 40%.
+ * narrow phone rather than shrinking its type. Disabled fades the control with its label to 40%
+ * (K241), on the wrapper (SegmentedControl.vue), as TextField's does.
  */
 export const segmentedControlVariants = cva([
   'inline-flex max-w-full flex-wrap rounded-md border border-control-border',
-  'aria-disabled:opacity-40',
 ])
 
 /**

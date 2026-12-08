@@ -197,12 +197,13 @@ function view(column: Column, key: string): View {
     return { ...out, state: 'paused', main: 'Paused', lines: cell.reason ? [cell.reason] : [] }
   }
   // An activity planned by its goal alone leads with the goal: "3 a week".
-  const value = lead ? valueText(lead, values[lead]!) : goalText(cell.target)
+  // Steps (K238) word the reps as steps, when the server's values say so.
+  const value = lead ? valueText(lead, values[lead]!, values.measure) : goalText(cell.target)
   const splits = cell.splits[lead ?? 'target']
   const split = splits && splits.length > 1 ? splits : null
   const splitLines = split
     ? [
-        `${split[0]!.value} → ${valueText(lead!, split.at(-1)!.value)}`,
+        `${split[0]!.value} → ${valueText(lead!, split.at(-1)!.value, values.measure)}`,
         `from ${weekdayText(split.at(-1)!.from)}`,
       ]
     : []

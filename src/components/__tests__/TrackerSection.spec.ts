@@ -186,6 +186,37 @@ describe('TrackerSection: the week (K123)', () => {
     expect(trackerView('exercise').totalFor(trackerView('exercise').items[0]!.id)).toBe(0)
   })
 
+  it('counts a run’s days of recovery on its box, and steps lunges in steps (K238–K240)', async () => {
+    const state = emptyState()
+    state.sections.exercise.plans = {
+      [WEEK]: [
+        { id: 'rn', name: 'Run', measure: 'run', reps: 0, target: 3 },
+        { id: 'wl', name: 'Walking lunges', measure: 'steps', sets: 3, reps: 20, target: 2 },
+      ],
+    }
+    mountApp(state)
+    const chips = grid('exercise')
+      .findAll('[role="rowheader"]')
+      .map((r) => r.findAll('[data-testid="item-detail"]').map((c) => c.text()))
+    expect(chips).toEqual([['Run'], ['3 × 20 steps']])
+    const box = () => cells('exercise', 'Run')[1]!
+    const number = () => box().find('[data-slot="day-mark-count"]')
+    const seen: (string | null)[] = []
+    for (let i = 0; i < 5; i++) {
+      await box().trigger('click')
+      seen.push(number().exists() ? number().text() : null)
+    }
+    expect(seen).toEqual(['0', '1', '2', '3', null])
+    await box().trigger('click')
+    await box().trigger('click')
+    expect(box().attributes('aria-label')).toBe('Run, Tuesday 20 October, 1 day of recovery')
+    expect(box().get('[data-slot="day-mark-stroke"]').classes()).toContain('text-pen')
+    await cells('exercise', 'Walking lunges')[1]!.trigger('click')
+    expect(cells('exercise', 'Walking lunges')[1]!.attributes('aria-label')).toBe(
+      'Walking lunges, Tuesday 20 October, 1 of 3 sets',
+    )
+  })
+
   it('shows the default foods with no chips, and ticks one', async () => {
     mountApp()
     expect(names('diet')).toEqual(['Vegetables', 'Fruit', 'Fish', 'Nuts'])
@@ -474,7 +505,6 @@ describe('TrackerSection: adding items by kind', () => {
     await add.get('[data-testid="new-name-field"]').setValue('Swimming')
     await add.get('input[data-field="minutes"]').setValue('45x')
     await add.get('input[data-field="distance"]').setValue('1,5')
-    await add.get('[data-testid="new-notes-button"]').trigger('click')
     await add.get('textarea').setValue('Front crawl')
     await add.get('form').trigger('submit')
     await settle()
@@ -739,11 +769,11 @@ describe('Add tracker and the new tracker page (K124)', () => {
         .get('[data-testid="new-tracker-kind-line"]')
         .findAll('p')
         .map((p) => p.text())
-    expect(lines()).toEqual(['Log sets, reps, time and weight.'])
+    expect(lines()).toEqual(['Log sets, reps, steps, time, runs and weight.'])
     await kinds[2]!.trigger('click')
     expect(lines()).toEqual(['Log portions.'])
     await kinds[3]!.trigger('click')
-    expect(lines()).toEqual(['Log sets, reps or hold time, each side.'])
+    expect(lines()).toEqual(['Log sets, reps, steps or hold time, each side, and runs.'])
   })
 
   it('asks for a name before adding anything', async () => {

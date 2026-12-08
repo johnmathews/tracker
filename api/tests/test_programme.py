@@ -181,6 +181,20 @@ def test_activity_text_fields_are_kept() -> None:
         programme.activity("bench-press")
 
 
+def test_an_activity_keeps_its_measure_and_a_run_only_target_and_weight() -> None:
+    """K238-K241: `measure` is a flag, as perSide is; a run's values are its target and weight."""
+    programme = parse_programme(load(FIXTURES / "valid" / "steps-and-run.json"))
+    lunges, park_run, ruck = programme.activities
+    assert (lunges.measure, lunges.per_side, set(lunges.values)) == (
+        "steps",
+        True,
+        {"target", "sets", "reps"},
+    )
+    assert (park_run.measure, park_run.per_side, set(park_run.values)) == ("run", None, {"target"})
+    assert (ruck.measure, set(ruck.values)) == ("run", {"target", "weight"})
+    assert parse_programme(spec_example()).activities[0].measure is None
+
+
 def test_the_format_string_is_the_first_version() -> None:
     assert FORMAT == "tracker-programme/1"
 

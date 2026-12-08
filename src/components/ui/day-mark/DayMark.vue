@@ -41,6 +41,11 @@ const props = withDefaults(
     /** The item's sets, which the name counts against: "1 of 2 sets". */
     sets?: number
     /**
+     * A run's day (K240): the count is days of recovery plus one, drawn and named as the days:
+     * "0" and "Easy run, 0 days of recovery" for a count of 1.
+     */
+    recovery?: boolean
+    /**
      * What the marker drawing's turn and tilt follow (K203): the row and the day, such as
      * "<item id>|<date>", so a box keeps its scribble. None draws it upright, as the card does.
      */
@@ -64,6 +69,7 @@ const props = withDefaults(
     set: 'squiggles',
     count: 0,
     sets: 0,
+    recovery: false,
     seed: undefined,
     fill: false,
     animation: 'none',
@@ -110,7 +116,8 @@ const on = pressHandlers((press) => {
   solid with the symbol in paper. The ink runs a little past the box, and the box is drawn over it,
   as a pen line shows through marker, and each box turns and tilts its drawing by its `seed` (K203).
   A counted day (K198) is the solid fill in its pen in any set, with the count on it in paper at 700
-  (K202). A press steps the day on, a long press steps it back and a triple press empties it; on
+  (K202); a run's day draws its days of recovery there, its count less one (K240). A press steps
+  the day on, a long press steps it back and a triple press empties it; on
   the keyboard Enter or Space, Backspace and Delete (K201). A press that adds plays the device's
   press animation over the box, in its pen (K204). The rest of the cell is quiet space, so the 2px focus
   ring at 2px offset never touches a neighbour. With `fill`, on screen the whole thing scales to its cell
@@ -153,6 +160,7 @@ const on = pressHandlers((press) => {
         :mark="mark"
         :set="set"
         :count="count"
+        :recovery="recovery"
         :seed="seed"
         :class="fill && 'screen:size-[94%]'"
       />

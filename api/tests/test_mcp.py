@@ -1045,6 +1045,157 @@ def test_mark_day_refuses_a_count_it_cannot_keep(
     assert conn.execute("SELECT count(*) FROM ticks").fetchone()[0] == before
 
 
+def test_a_run_marks_recovery_days_and_the_readers_report_them(
+    agent: TestClient, client: TestClient, uid: int, writer: str
+) -> None:
+    """K238-K241: `recovery_days` on a run stores the day's count as days + 1, and the day is
+    `great-solid` whatever the number. The readers give `recovery_days`, never the raw count, and
+    an item's `measure`."""
+    run = write(agent, writer, "add_item", {"name": "Park run", "measure": "run", "weight_kg": 5})
+    assert run["item"] == {
+        "id": run["item"]["id"],
+        "name": "Park run",
+        "measure": "run",
+        "reps": 0,
+        "weight_kg": 5,
+        "times_a_week": 3,
+    }
+    run_id = run["item"]["id"]
+    out = tool(agent, writer, "mark_day", item_id=run_id, recovery_days=0, mark=None)
+    assert (out["after"], out["recovery_days"], "counts" in out) == (
+        "great-solid",
+        [None, None, None, None, 0, None, None],
+        False,
+    )
+    out = tool(
+        agent, writer, "mark_day", item_id=run_id, recovery_days=3, date=THIS_WEEK, mark=None
+    )
+    assert out["recovery_days"] == [3, None, None, None, 0, None, None]
+    summary = tool(agent, writer, "week_summary")
+    (shown,) = [it for it in summary["items"] if it["id"] == run_id]
+    assert (shown["measure"], shown["recovery_days"], "counts" in shown) == (
+        "run",
+        [3, None, None, None, 0, None, None],
+        False,
+    )
+    history = tool(agent, writer, "item_history", item_id=run_id, weeks=1)
+    assert history["weeks"][0]["recovery_days"] == [3, None, None, None, 0, None, None]
+    (strength,) = [t for t in tool(agent, writer, "goals")["trackers"] if t["id"] == "exercise"]
+    assert [it["measure"] for it in strength["items"] if it["id"] == run_id] == ["run"]
+    login = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
+    assert login.status_code == 200
+    counts = client.get("/api/state").json()["sections"]["exercise"]["counts"]
+    assert counts == {THIS_WEEK: {run_id: [4, 0, 0, 0, 1, 0, 0]}}
+    # A mark alone keeps no count, and the readers then give none.
+    out = tool(agent, writer, "mark_day", item_id=run_id, date=THIS_WEEK, mark="great")
+    out = tool(agent, writer, "mark_day", item_id=run_id, mark="great")
+    assert ("recovery_days" in out, "counts" in out) == (False, False)
+
+
+def test_steps_count_sets_as_reps_do(agent: TestClient, uid: int, writer: str) -> None:
+    """K238-K241: steps are reps in every way: `reps` holds the steps a set, and sets count."""
+    lunges = write(
+        agent,
+        writer,
+        "add_item",
+        {"name": "Walking lunges", "measure": "steps", "sets": 3, "reps": 20, "per_side": True},
+    )["item"]
+    assert (lunges["measure"], lunges["sets"], lunges["reps"], lunges["per_side"]) == (
+        "steps",
+        3,
+        20,
+        True,
+    )
+    out = tool(agent, writer, "mark_day", item_id=lunges["id"], sets=2, mark=None)
+    assert (out["after"], out["counts"]) == ("partial-solid", [0, 0, 0, 0, 2, 0, 0])
+    summary = tool(agent, writer, "week_summary")
+    (shown,) = [it for it in summary["items"] if it["id"] == lunges["id"]]
+    assert (shown["measure"], shown["counts"]) == ("steps", [0, 0, 0, 0, 2, 0, 0])
+
+
+def test_update_item_changes_what_an_exercise_counts(
+    agent: TestClient, uid: int, writer: str
+) -> None:
+    """K238-K241: `measure` run clears sets, reps, seconds and per-side; steps keep the sets and
+    reps; time needs seconds; reps takes the measure away."""
+    rows = write(
+        agent, writer, "add_item", {"name": "Rows", "sets": 3, "reps": 8, "per_side": True}
+    )["item"]
+
+    def update(**fields: object) -> dict[str, Any]:
+        item: dict[str, Any] = write(
+            agent, writer, "update_item", {"item_id": rows["id"], **fields}
+        )["item"]
+        return item
+
+    assert update(measure="steps") == {**rows, "measure": "steps"}
+    assert update(measure="run", weight_kg=20) == {
+        "id": rows["id"],
+        "name": "Rows",
+        "measure": "run",
+        "reps": 0,
+        "weight_kg": 20,
+        "times_a_week": 3,
+    }
+    timed = update(measure="time", seconds=30, sets=2)
+    assert (timed.get("measure"), timed["sets"], timed["reps"], timed["seconds"]) == (
+        None,
+        2,
+        0,
+        30,
+    )
+    back = update(measure="reps", reps=12)
+    assert (back.get("measure"), back["reps"], "seconds" in back) == (None, 12, False)
+    assert update(measure="steps", reps=24)["measure"] == "steps"
+
+
+@pytest.mark.parametrize(
+    ("arguments", "words"),
+    [
+        ({"measure": "run", "sets": 3}, "sets: a run has no sets"),
+        ({"measure": "run", "per_side": True}, "per_side: a run has no per_side"),
+        ({"measure": "steps", "seconds": 30}, "seconds: steps take no seconds"),
+        ({"measure": "reps", "seconds": 30}, "seconds: reps take no seconds"),
+        ({"measure": "time"}, "seconds: measure time needs seconds"),
+        ({"measure": "walk"}, "measure"),
+    ],
+)
+def test_add_item_refuses_fields_its_measure_has_not(
+    agent: TestClient, uid: int, writer: str, arguments: dict[str, Any], words: str
+) -> None:
+    assert words in write_error(agent, writer, "add_item", {"name": "Lunges", **arguments})
+
+
+@pytest.mark.parametrize(
+    ("arguments", "words"),
+    [
+        ({"item_id": "pr", "sets": 1, "mark": None}, "sets: Park run is a run"),
+        ({"item_id": "pr", "recovery_days": 4, "mark": None}, "from 0 to 3"),
+        ({"item_id": "pr", "recovery_days": -1, "mark": None}, "from 0 to 3"),
+        ({"item_id": "pr", "recovery_days": 1, "mark": "partial-solid"}, "not partial-solid"),
+        ({"item_id": "rows", "recovery_days": 1, "mark": None}, "Rows is not a run"),
+        ({"item_id": "pr", "seconds": 30}, "a run has no seconds"),
+    ],
+)
+def test_a_run_refuses_sets_and_other_items_refuse_recovery_days(
+    agent: TestClient,
+    conn: sqlite3.Connection,
+    uid: int,
+    writer: str,
+    arguments: dict[str, Any],
+    words: str,
+) -> None:
+    items = [
+        {"id": "pr", "name": "Park run", "measure": "run", "target": 2},
+        {"id": "rows", "name": "Rows", "sets": 3, "reps": 8, "target": 3},
+    ]
+    data.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)
+    before = conn.execute("SELECT count(*) FROM ticks").fetchone()[0]
+    name = "update_item" if "seconds" in arguments else "mark_day"
+    assert words in write_error(agent, writer, name, arguments)
+    assert conn.execute("SELECT count(*) FROM ticks").fetchone()[0] == before
+
+
 def test_mark_day_refuses_sets_on_a_cardio_item(agent: TestClient, uid: int, writer: str) -> None:
     cycling = write(agent, writer, "add_item", {"section": "cardio", "name": "Cycling"})["item"]
     arguments = {"section": "cardio", "item_id": cycling["id"], "sets": 2, "mark": None}
@@ -1430,6 +1581,8 @@ def test_an_agent_saves_starts_and_changes_a_programme_through_mcp_alone(
     assert targets(tool(agent, writer, "week_summary", tracker=tracker, week=NEXT_MONDAY)) == {
         "squat": 3,
         "plank": 3,
+        "lunges": 2,
+        "park-run": 2,
     }
     applied = change(
         agent,
@@ -1452,10 +1605,18 @@ def test_an_agent_saves_starts_and_changes_a_programme_through_mcp_alone(
 
     week = tool(agent, writer, "week_summary", tracker=tracker, week=NEXT_MONDAY)
     assert week["tracker"] == tracker
-    assert targets(week) == {"squat": 0, "plank": 3}
+    assert targets(week) == {"squat": 0, "plank": 3, "lunges": 2, "park-run": 2}
     # This week, before the change's from day, is as it was: started on a Friday, so each goal
-    # at 3 counts Friday to Sunday, 3 x 3 / 7 rounded up (K163).
-    assert targets(tool(agent, writer, "week_summary", tracker=tracker)) == {"squat": 2, "plank": 2}
+    # at 3 counts Friday to Sunday, 3 x 3 / 7 rounded up (K163), and at 2, 2 x 3 / 7: 1.
+    this_week = tool(agent, writer, "week_summary", tracker=tracker)
+    assert targets(this_week) == {"squat": 2, "plank": 2, "lunges": 1, "park-run": 1}
+    # The steps and the run keep their measure as the run's items (K238-K241), and today's run
+    # takes its recovery days.
+    measures = {it["id"]: it.get("measure") for it in this_week["items"]}
+    assert (measures["lunges"], measures["park-run"], measures["squat"]) == ("steps", "run", None)
+    arguments = {"tracker": tracker, "item_id": "park-run", "recovery_days": 1, "mark": None}
+    out = write(agent, writer, "mark_day", arguments)
+    assert (out["after"], out["recovery_days"][4]) == ("great-solid", 1)
 
 
 #: Wednesday of the week of NEXT_MONDAY.
@@ -1534,11 +1695,14 @@ def test_every_read_tool_counts_a_split_weeks_goal_by_its_days(
 def test_programme_format_gives_the_schema_a_worked_example_and_the_changes(
     agent: TestClient, token: str
 ) -> None:
-    """A read token may read the format; the example is the spec's, kept in the package."""
+    """A read token may read the format; the example is the spec's with a steps activity and a
+    run added (K238-K241), kept in the package."""
     out = tool(agent, token, "programme_format")
     assert out["format"] == FORMAT
     assert out["schema"] == programme_schema()
-    assert out["example"] == EXAMPLE == mcp_server.EXAMPLE
+    assert out["example"] == doc("format-example") == mcp_server.EXAMPLE
+    assert out["example"]["activities"][:2] == EXAMPLE["activities"]
+    assert [a.get("measure") for a in out["example"]["activities"]] == [None, None, "steps", "run"]
     assert check_programme(out["example"]) == []
     assert [c["type"] for c in out["changes"]] == list(CHANGE_TYPES)
     for c in out["changes"]:

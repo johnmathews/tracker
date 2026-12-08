@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=330 subtitle="Two or three choices, one selected in ink; theme and per-side" -->
+<!-- @dsCard group="Forms" height=330 subtitle="Two to five choices, one selected in ink; theme, measure and per-side" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -16,7 +16,10 @@
   .seg button:hover, .seg button.is-hover { background: var(--tile); }
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
   .seg button:focus-visible, .seg button.is-focus { z-index: 1; outline: 2px solid var(--focus); outline-offset: 2px; }
-  .seg[aria-disabled="true"] { opacity: .4; }
+  .seg[aria-disabled="true"], .field.is-disabled { opacity: .4; }
+  .field.is-disabled .seg[aria-disabled="true"] { opacity: 1; }
+  .seg[aria-disabled="true"] button:hover { background: transparent; }
+  .seg[aria-disabled="true"] button[aria-pressed="true"]:hover { background: var(--ink); }
   .seg[aria-disabled="true"] button { cursor: not-allowed; }
   @media (prefers-reduced-motion: no-preference) {
     .seg button { transition: background-color 120ms ease-out, color 120ms ease-out; }
@@ -45,8 +48,13 @@
       <div class="seg" role="group" aria-labelledby="l4">
         <button type="button" tabindex="-1" aria-pressed="false">Per set</button><button type="button" tabindex="0" aria-pressed="true">Each side</button>
       </div></div></div>
-  <div class="cell"><p class="caption state">Disabled</p>
-    <div class="field"><span class="label" id="l5">Sides</span>
+  <div class="cell"><p class="caption state">Four choices: what a set is counted in (K238, K239)</p>
+    <div class="field"><span class="label" id="l6">Measure</span>
+      <div class="seg" role="group" aria-labelledby="l6">
+        <button type="button" tabindex="-1" aria-pressed="false">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="0" aria-pressed="true">Run</button>
+      </div></div></div>
+  <div class="cell"><p class="caption state">Disabled: a run's Sides (K241)</p>
+    <div class="field is-disabled"><span class="label" id="l5">Sides</span>
       <div class="seg" role="group" aria-labelledby="l5" aria-disabled="true">
         <button type="button" tabindex="0" aria-pressed="true" disabled>Per set</button><button type="button" tabindex="-1" aria-pressed="false" disabled>Each side</button>
       </div></div></div>

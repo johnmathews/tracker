@@ -2,7 +2,7 @@
 import { reactive } from 'vue'
 import { Plus } from '@lucide/vue'
 import ExceptionWeekEditor, { type OverrideProblem } from '@/components/ExceptionWeekEditor.vue'
-import { setDocField, type ProgrammeDoc } from '@/lib/programmeDraft'
+import { setDocField, setMeasure, type ProgrammeDoc } from '@/lib/programmeDraft'
 import { Button } from '@/components/ui/button'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -17,6 +17,23 @@ const make = (doc: ProgrammeDoc, open: number | null, problems: OverrideProblem[
 function pastTheEnd(): ProgrammeDoc {
   const doc = builderDoc()
   doc.overrides![0]!.weeks = [4, 9]
+  return doc
+}
+
+/**
+ * Beginner 5×5 with Barbell row as Walking lunges in steps (K238) and Bench press as a Park run
+ * (K239), and a week that changes both: 20 steps, and the run once a week.
+ */
+function stepsAndRun(): ProgrammeDoc {
+  const doc = builderDoc()
+  const [, bench, row] = doc.activities
+  row!.name = 'Walking lunges'
+  setMeasure(doc, row!, 'steps')
+  bench!.name = 'Park run'
+  setMeasure(doc, bench!, 'run')
+  doc.overrides = [
+    { weeks: [5], label: 'Easy', activities: { row: { reps: 20 }, bench: { target: 1 } } },
+  ]
   return doc
 }
 
@@ -39,6 +56,12 @@ const STATES: { id: string; state: string; example: Example }[] = [
     state:
       'Week 3 rests the legs, open: Back squat and Deadlift ticked under Rest these activities, so Back squat has no group of its own, and Deadlift’s keeps its 1 set. Closed, it reads “Rest: Back squat, Deadlift.”',
     example: make(legsRestDoc(), 1),
+  },
+  {
+    id: 'steps-and-run',
+    state:
+      'Week 5, open: Walking lunges counts steps, so its value reads Steps (“20 steps” closed). Park run is a run: Add a value offers only Times a week and Weight (K239).',
+    example: make(stepsAndRun(), 0),
   },
   {
     id: 'error',

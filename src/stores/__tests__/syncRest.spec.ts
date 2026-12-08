@@ -119,7 +119,7 @@ describe('moving a -v8 cache and outbox (F1)', () => {
     expect(cached().sections.exercise.revs).toEqual({ [WEEK]: 2 })
   })
 
-  it('keeps a -v9 cache over a -v8 one, and still sends the -v8 outbox', async () => {
+  it('keeps the current cache over a -v8 one, and still sends the -v8 outbox', async () => {
     const newer = v8()
     newer.sections.exercise.plans = { [WEEK]: [SQUATS] }
     localStorage.setItem(CACHE_PREFIX + USER, JSON.stringify(newer))

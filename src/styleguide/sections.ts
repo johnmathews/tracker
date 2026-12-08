@@ -138,7 +138,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-segmented-control',
     title: 'SegmentedControl',
     summary:
-      'A row of two or three toggle buttons, exactly one chosen, for a setting whose options all fit on screen at once.',
+      'A row of two to five toggle buttons, exactly one chosen, for a setting whose options all fit on screen at once.',
     component: SegmentedControlSection,
   },
   {

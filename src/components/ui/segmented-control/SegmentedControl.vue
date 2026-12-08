@@ -10,9 +10,11 @@ type Naming = { label: string; ariaLabel?: undefined } | { ariaLabel: string; la
 
 const props = defineProps<
   Naming & {
-    /** Two or three short options, in sentence case. */
-    options: { value: string; label: string }[]
-    /** Only when the setting cannot change. */
+    /** Two or three short options, in sentence case; four or five one-word ones when the row
+     * fits a 375px phone (Measure, K241). */
+    options: readonly { value: string; label: string }[]
+    /** Only when the setting cannot change or does not apply (a run's Sides, K239). The control
+     * and its label fade to 40% (K241). */
     disabled?: boolean
     /** Classes for the wrapper, for layout. */
     class?: HTMLAttributes['class']
@@ -38,7 +40,7 @@ function onValue(value: unknown): void {
   <div
     v-if="label || ariaLabel"
     data-slot="segmented-control"
-    :class="cn('flex max-w-full flex-col items-start gap-1', props.class)"
+    :class="cn('flex max-w-full flex-col items-start gap-1', disabled && 'opacity-40', props.class)"
   >
     <span v-if="label" :id="labelId" data-slot="segmented-control-label" class="label text-ink">
       {{ label }}

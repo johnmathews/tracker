@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, useId, useTemplateRef } from 'vue'
-import { ChevronLeft, Pencil } from '@lucide/vue'
+import { ChevronLeft } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -65,7 +65,6 @@ const cardioForm = useCardioForm()
 const target = ref(type.value.newTarget)
 const planErrors = reactive<PlanErrors>({})
 
-const notesOpen = ref(false)
 const notes = ref('')
 const notesError = ref<string | undefined>()
 const notesCount = computed(() =>
@@ -94,11 +93,6 @@ function onName(value: string | number | undefined): void {
 function onPlanChange(): void {
   Object.assign(planErrors, { sets: undefined, reps: undefined, weight: undefined })
   Object.assign(planErrors, { minutes: undefined, distance: undefined })
-}
-async function openNotes(): Promise<void> {
-  notesOpen.value = true
-  await nextTick()
-  root.value!.querySelector<HTMLTextAreaElement>('textarea[data-testid="new-notes-field"]')!.focus()
 }
 function onNotes(text: string | undefined): void {
   notes.value = text ?? ''
@@ -242,9 +236,10 @@ async function add(): Promise<void> {
           data-testid="item-notes"
         >
           <h2 :id="ids.notes" :class="H2">Notes</h2>
-          <div :class="BODY">
+          <!-- Open from the start, ready to type in, as the details are: the short box, 3 lines;
+               a longer note scrolls, and the corner drags it taller (K237, main.css). -->
+          <div :class="BODY" data-notes="short">
             <TextArea
-              v-if="notesOpen"
               :id="`${ids.notes}-field`"
               :model-value="notes"
               label="Notes"
@@ -252,14 +247,11 @@ async function add(): Promise<void> {
               :hint="NOTES_HINT"
               :error="notesError"
               :max-length="notesCount"
-              rows="8"
+              rows="3"
               class="[&>label]:sr-only"
               data-testid="new-notes-field"
               @update:model-value="onNotes"
             />
-            <Button v-else class="self-start" data-testid="new-notes-button" @click="openNotes"
-              ><Pencil :stroke-width="1.5" />Add notes</Button
-            >
           </div>
         </section>
 

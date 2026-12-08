@@ -91,8 +91,8 @@ Each activity has a `key` and a `name`, then the plan fields of its kind:
 
 | Kind     | Plan fields                                                 |
 | -------- | ----------------------------------------------------------- |
-| strength | `target`, `sets`, `reps` or `duration`, `perSide`, `weight` |
-| mobility | `target`, `sets`, `reps` or `duration`, `perSide`           |
+| strength | `target`, `measure`, `sets`, `reps` or `duration`, `perSide`, `weight` |
+| mobility | `target`, `measure`, `sets`, `reps` or `duration`, `perSide`           |
 | cardio   | `target`, `duration`, `distance`                            |
 
 | Field      | Rule                                                                                           |
@@ -106,6 +106,7 @@ Each activity has a `key` and a `name`, then the plan fields of its kind:
 | `reps`     | 1 to 1,000. An activity has `reps` or `duration`, not both.                                    |
 | `duration` | Seconds: 1 to 3,600 for a strength or mobility hold, 1 to 86,400 for a cardio session.         |
 | `perSide`  | `true` or `false`.                                                                             |
+| `measure`  | Optional: `"steps"` (reps, in steps, K238) or `"run"` (K239). A run has only `target` and `weight`. An override never changes it. |
 | `weight`   | kg, above 0 and at most 500.                                                                   |
 | `distance` | km, above 0 and at most 1,000.                                                                 |
 

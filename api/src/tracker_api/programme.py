@@ -52,8 +52,10 @@ from .validate import (
     MAX_TARGET,
     MAX_TRACKER_NAME,
     MAX_WEIGHT,
+    MEASURES,
     MIN_DAILY_PICK,
     MIN_TARGET,
+    Measure,
     whole,
 )
 
@@ -203,8 +205,13 @@ KIND_FIELDS: dict[Kind, dict[Field, FieldRule]] = {
     "mobility": {r.name: r for r in (TARGET, SETS, REPS, DURATION)},
     "cardio": {r.name: r for r in (TARGET, CARDIO_DURATION, DISTANCE)},
 }
-#: The kinds whose activities can be done each side.
+#: The kinds whose activities can be done each side, and count steps or be a run.
 PER_SIDE_KINDS: tuple[Kind, ...] = ("strength", "mobility")
+#: An activity's flags: they hold for every week, so they don't progress and no override
+#: changes them. `measure` is `steps` or `run` (K238-K241), absent for reps or time.
+_FLAGS = ("perSide", "measure")
+#: What a run leaves out (K238-K241): it keeps `target` and `weight` only.
+_NOT_IN_A_RUN = ("sets", "reps", "duration", "perSide")
 
 _TOP_KEYS = (
     "format",
@@ -317,6 +324,8 @@ class Activity:
     #: document leaves it out.
     values: Mapping[Field, Value]
     per_side: bool | None = None
+    #: `steps` or `run` (K238-K241); None for reps or time.
+    measure: Measure | None = None
     notes: str | None = None
     link: str | None = None
 
@@ -486,7 +495,7 @@ class Resolved:
 
 
 #: One activity's plan fields for a week, as an item holds them (no id or name).
-type PlanValues = dict[str, int | float | bool]
+type PlanValues = dict[str, int | float | bool | str]
 
 
 # ---- Helpers ----
@@ -560,6 +569,7 @@ class _Draft:
     #: The plan fields that parsed.
     values: dict[Field, Value]
     per_side: bool | None = None
+    measure: Measure | None = None
     notes: str | None = None
     link: str | None = None
 
@@ -570,6 +580,7 @@ class _Draft:
             name=self.name,
             values=self.values,
             per_side=self.per_side,
+            measure=self.measure,
             notes=self.notes,
             link=self.link,
         )
@@ -760,11 +771,11 @@ class _Checker:
         for name in raw:
             if name in _TEXT_KEYS or name in rules:
                 continue
-            if name == "perSide" and (kind is None or kind in PER_SIDE_KINDS):
+            if name in _FLAGS and (kind is None or kind in PER_SIDE_KINDS):
                 continue
-            if kind is not None and (name in FIELDS or name == "perSide"):
+            if kind is not None and (name in FIELDS or name in _FLAGS):
                 self.error(json_path(path, name), f"a {kind} activity has no {name}.")
-            elif name not in FIELDS and name != "perSide":
+            elif name not in FIELDS and name not in _FLAGS:
                 self.error(json_path(path, name), UNKNOWN)
         key = raw.get("key")
         if not isinstance(key, str) or not KEY_RE.fullmatch(key):
@@ -781,7 +792,8 @@ class _Checker:
             draft.link = text_in(raw["link"], 0, MAX_FIELD)
             if draft.link is None:
                 self.error(f"{path}.link", f"give text of up to {MAX_FIELD:,} characters.")
-        if "perSide" in raw and kind in PER_SIDE_KINDS:
+        left_out = self.measure(raw, path, kind, draft)
+        if "perSide" in raw and kind in PER_SIDE_KINDS and "perSide" not in left_out:
             if isinstance(raw["perSide"], bool):
                 draft.per_side = raw["perSide"]
             else:
@@ -790,14 +802,35 @@ class _Checker:
         if kind is not None:
             values["target"] = Value(start=Decimal(TYPES[kind].new_target), step=_ONE)
             for name, rule in rules.items():
-                if name in raw:
+                if name in raw and name not in left_out:
                     has.add(name)
                     value = self.value(raw[name], f"{path}.{name}", rule)
                     if value is not None:
                         values[name] = value
-            if kind in PER_SIDE_KINDS and "reps" in raw and "duration" in raw:
+            if kind in PER_SIDE_KINDS and not left_out and "reps" in raw and "duration" in raw:
                 self.error(f"{path}.duration", "give reps or duration, not both.")
         return draft
+
+    def measure(
+        self, raw: Mapping[str, Any], path: str, kind: Kind | None, draft: _Draft
+    ) -> tuple[str, ...]:
+        """The activity's `measure` (K238-K241) into `draft`, and the keys it leaves out: a run
+        has no sets, reps, duration or perSide, and steps no duration. Each one given is an
+        error, and is not read further."""
+        if "measure" not in raw or kind not in PER_SIDE_KINDS:
+            return ()
+        measure = raw["measure"]
+        if measure not in MEASURES:
+            self.error(
+                f"{path}.measure", 'give "steps" or "run", or leave it out for reps or time.'
+            )
+            return ()
+        draft.measure = measure
+        left_out = _NOT_IN_A_RUN if measure == "run" else ("duration",)
+        for name in left_out:
+            if name in raw:
+                self.error(json_path(path, name), f"a {measure} activity has no {name}.")
+        return left_out
 
     def value(self, raw: object, path: str, rule: FieldRule) -> Value | None:
         if isinstance(raw, Mapping):
@@ -946,9 +979,9 @@ class _Checker:
     ) -> tuple[Field, OverrideValue] | None:
         rule = KIND_FIELDS[kind].get(cast(Field, name))
         if rule is None:
-            if name == "perSide" and kind in PER_SIDE_KINDS:
-                self.error(path, "an override can't change perSide.")
-            elif name in FIELDS or name == "perSide":
+            if name in _FLAGS and kind in PER_SIDE_KINDS:
+                self.error(path, f"an override can't change {name}.")
+            elif name in FIELDS or name in _FLAGS:
                 self.error(path, f"a {kind} activity has no {name}.")
             else:
                 self.error(path, UNKNOWN)
@@ -1203,6 +1236,8 @@ def expand_activity(
         out[name] = int(shown) if rules[name].is_whole else whole(float(shown))
     if activity.per_side is not None:
         out["perSide"] = activity.per_side
+    if activity.measure is not None:
+        out["measure"] = activity.measure
     return out
 
 
@@ -1293,6 +1328,11 @@ def _activity_schema(kind: Kind) -> dict[str, Any]:
     }
     if kind in PER_SIDE_KINDS:
         properties["perSide"] = {"type": "boolean"}
+        properties["measure"] = {
+            "description": "steps: reps that count steps. run: a run, with no sets, reps, "
+            "duration or perSide. Left out: reps, or time with a duration.",
+            "enum": list(MEASURES),
+        }
     for name in KIND_FIELDS[kind]:
         properties[name] = {"$ref": f"#/$defs/{kind}.{name}.value"}
     schema: dict[str, Any] = {
@@ -1303,6 +1343,13 @@ def _activity_schema(kind: Kind) -> dict[str, Any]:
     }
     if kind in PER_SIDE_KINDS:
         schema["not"] = {"required": ["reps", "duration"]}
+        schema["allOf"] = [
+            {
+                "if": {"required": ["measure"], "properties": {"measure": {"const": measure}}},
+                "then": {"properties": dict.fromkeys(left_out, False)},
+            }
+            for measure, left_out in (("steps", ("duration",)), ("run", _NOT_IN_A_RUN))
+        ]
     return schema
 
 

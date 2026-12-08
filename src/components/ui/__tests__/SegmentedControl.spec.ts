@@ -137,16 +137,52 @@ describe('SegmentedControl', () => {
     expect(all).not.toMatch(/pen|ring|outline-none|overflow-hidden|font-medium|text-xs/)
   })
 
-  it('fades the whole control to 40% only when disabled, and ignores presses then', async () => {
+  it('fades the control and its label to 40% only when disabled, and ignores presses then', async () => {
     const wrapper = mountControl({ label: 'Theme', modelValue: 'system', disabled: true })
     const group = wrapper.get('[role="group"]')
     expect(group.attributes('aria-disabled')).toBe('true')
-    expect(group.classes()).toContain('aria-disabled:opacity-40')
+    // The wrapper fades, so the label fades with the segments, as TextField's does (K241); the
+    // group itself doesn't fade again.
+    const root = wrapper.get('[data-slot="segmented-control"]')
+    expect(root.classes()).toContain('opacity-40')
+    expect(
+      root.element.contains(wrapper.get('[data-slot="segmented-control-label"]').element),
+    ).toBe(true)
+    expect(group.classes().join(' ')).not.toContain('opacity')
+    // No hover on a disabled segment; the chosen one keeps its fill, faded.
     for (const button of wrapper.findAll('button')) {
       expect(button.attributes('disabled')).toBeDefined()
+      expect(button.classes()).toContain('hover:not-aria-pressed:not-disabled:bg-tile')
     }
+    expect(pressed(wrapper)).toEqual(['true', 'false', 'false'])
     await wrapper.findAll('button')[1]!.trigger('click')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.setProps({ disabled: false })
+    expect(wrapper.get('[data-slot="segmented-control"]').classes()).not.toContain('opacity-40')
+  })
+
+  it('takes four or five one-word options in one row (K241)', () => {
+    const wrapper = mountControl({
+      label: 'Measure',
+      modelValue: 'run',
+      options: [
+        { value: 'reps', label: 'Reps' },
+        { value: 'time', label: 'Time' },
+        { value: 'steps', label: 'Steps' },
+        { value: 'run', label: 'Run' },
+        { value: 'neither', label: 'None' },
+      ],
+    })
+    expect(wrapper.findAll('button').map((b) => b.text())).toEqual([
+      'Reps',
+      'Time',
+      'Steps',
+      'Run',
+      'None',
+    ])
+    expect(pressed(wrapper)).toEqual(['false', 'false', 'false', 'true', 'false'])
+    // On a phone narrower than the row, it wraps rather than shrinking its type.
+    expect(wrapper.get('[role="group"]').classes()).toContain('flex-wrap')
   })
 
   it('puts a consumer class on the wrapper', () => {

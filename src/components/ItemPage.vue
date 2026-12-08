@@ -32,7 +32,7 @@ import {
   type Cardio,
   type Exercise,
 } from '@/lib/storage'
-import type { Item } from '@/lib/trackerTypes'
+import { MEASURE_LABELS, measureOf, type Item } from '@/lib/trackerTypes'
 import { ARRANGE_ROW, BODY, FIELDS, H2, LEDE, MOVE, ROW } from '@/lib/itemPage'
 import { moveSection, showSection, shownSections, type SectionKey } from '@/lib/itemSections'
 import ItemProgramme from '@/components/ItemProgramme.vue'
@@ -214,12 +214,15 @@ const latestRows = computed<[string, string][]>(() => {
   const rows: [string, string][] = []
   if (isExercise.value) {
     const e = item as Exercise
-    if (e.sets) rows.push(['Sets', String(e.sets)])
-    rows.push(['Measure', e.duration ? 'Time' : 'Reps'])
-    if (e.duration) rows.push(['Seconds', String(e.duration)])
-    else if (e.reps) rows.push(['Reps', String(e.reps)])
+    const measure = measureOf(e)
+    // A run has no sets, amount or sides (K239): its Measure, weight and goal.
+    const run = measure === 'run'
+    if (e.sets && !run) rows.push(['Sets', String(e.sets)])
+    rows.push(['Measure', MEASURE_LABELS[measure]])
+    if (e.duration && !run) rows.push(['Seconds', String(e.duration)])
+    else if (e.reps && !run) rows.push([measure === 'steps' ? 'Steps' : 'Reps', String(e.reps)])
     if (type.value.weighted) rows.push(['Weight in kg', e.weight ? String(e.weight) : 'Bodyweight'])
-    rows.push(['Sides', e.perSide ? 'Each side' : 'Per set'])
+    if (!run) rows.push(['Sides', e.perSide ? 'Each side' : 'Per set'])
   }
   if (isCardio.value) {
     const c = item as Cardio

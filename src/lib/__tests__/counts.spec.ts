@@ -8,12 +8,16 @@ import {
   countedSets,
   cycleDay,
   fewerCount,
+  isRecovery,
+  isRecoveryItem,
   nextCount,
   prevMark,
+  recoveryDays,
   setCount,
   type CountedDay,
 } from '@/lib/tracker'
 import {
+  RECOVERY_MAX,
   normaliseCount,
   normaliseCounts,
   withCounts,
@@ -107,6 +111,78 @@ describe('nextCount', () => {
       mark: 'partial-solid',
       count: 3,
     })
+  })
+})
+
+describe('a run’s day (K240)', () => {
+  const empty: CountedDay = { mark: null, count: 0 }
+  const run: Item = { id: 'rn', name: 'Run', measure: 'run', reps: 0, target: 3 }
+
+  it('counts as one set on strength and mobility, whatever else it holds', () => {
+    expect(countedSets('strength', run)).toBe(1)
+    expect(countedSets('mobility', run)).toBe(1)
+    // A run stored with sets (by hand, or an older client) still counts one.
+    expect(countedSets('strength', { ...run, sets: 3 } as Item)).toBe(1)
+    expect(countedSets('cardio', run)).toBe(0)
+  })
+
+  it('is a run only on a strength or mobility tracker', () => {
+    expect(isRecovery('strength', run)).toBe(true)
+    expect(isRecovery('mobility', run)).toBe(true)
+    expect(isRecovery('cardio', run)).toBe(false)
+    expect(isRecovery('strength', undefined)).toBe(false)
+    expect(isRecovery('strength', { ...run, measure: 'steps' } as Item)).toBe(false)
+    expect(isRecoveryItem({ measure: 'run' })).toBe(true)
+    expect(isRecoveryItem(null)).toBe(false)
+    expect(isRecoveryItem({ id: 'pu' })).toBe(false)
+  })
+
+  it('steps empty → 1 → 2 → 3 → 4 → empty, every count green', () => {
+    let day = empty
+    const seen: CountedDay[] = []
+    for (let i = 0; i < 5; i++) seen.push((day = nextCount(day, 1, true)))
+    expect(seen).toEqual([
+      { mark: 'great-solid', count: 1 },
+      { mark: 'great-solid', count: 2 },
+      { mark: 'great-solid', count: 3 },
+      { mark: 'great-solid', count: RECOVERY_MAX + 1 },
+      empty,
+    ])
+  })
+
+  it('empties a run’s day marked without a count, or past its most, on a press', () => {
+    expect(nextCount({ mark: 'great', count: 0 }, 1, true)).toEqual(empty)
+    expect(nextCount({ mark: 'great-solid', count: 9 }, 1, true)).toEqual(empty)
+  })
+
+  it('steps one fewer on a long press, and to empty below 1, as a set does (K201)', () => {
+    expect(fewerCount({ mark: 'great-solid', count: 4 }, 1)).toEqual({
+      mark: 'great-solid',
+      count: 3,
+    })
+    expect(fewerCount({ mark: 'great-solid', count: 1 }, 1)).toEqual(empty)
+  })
+
+  it('counts a run’s day in place with countDay, and wraps to empty', () => {
+    const log: Log = {}
+    const c: Counts = {}
+    for (let i = 0; i < 4; i++) countDay(log, c, WEEK, 'rn', 2, 1, 'add', true)
+    expect(log[WEEK]!.rn![2]).toBe('great-solid')
+    expect(countOf(c[WEEK], 'rn', 2)).toBe(4)
+    countDay(log, c, WEEK, 'rn', 2, 1, 'back', true)
+    expect(countOf(c[WEEK], 'rn', 2)).toBe(3)
+    countDay(log, c, WEEK, 'rn', 2, 1, 'add', true)
+    countDay(log, c, WEEK, 'rn', 2, 1, 'add', true)
+    expect(log[WEEK]!.rn![2]).toBeNull()
+    expect(c).toEqual({})
+    countDay(log, c, WEEK, 'rn', 2, 1, 'add', true)
+    countDay(log, c, WEEK, 'rn', 2, 1, 'empty', true)
+    expect(log[WEEK]!.rn![2]).toBeNull()
+    expect(c).toEqual({})
+  })
+
+  it('shows its count less one as days of recovery, 0 for an empty day', () => {
+    expect([0, 1, 2, 3, 4].map(recoveryDays)).toEqual([0, 0, 1, 2, 3])
   })
 })
 

@@ -89,7 +89,15 @@ null. `mark` is still required: a call without it is refused. A `mark` given bes
 must be that mark, or the call is refused with a sentence naming both. Any other item refuses
 `sets`. A mark without `sets` keeps no count for the day, so it clears one the day had.
 
-`week_summary`, `weeks` and `item_history` give an item's `counts` when any day of the week has
+A run (`measure: "run"`, K239, K240) counts days of recovery instead: give `recovery_days`, 0
+to 3, and the day is `great-solid` with that count. A run refuses `sets`, and any other item
+refuses `recovery_days`. `add_item` and `update_item` take `measure`: `reps`, `time`, `steps`
+(counted as reps, in steps, K238) or `run`. Setting `run` clears sets, reps, seconds and
+per-side, and refuses any of them given in the same call; `time` needs `seconds`.
+
+`week_summary`, `weeks`, `item_history` and `mark_day`'s result give a run's days as
+`recovery_days` (null for a day without one) in place of `counts`, and an item's `measure` when
+it has one. Otherwise they give an item's `counts` when any day of the week has
 counted sets: seven numbers, Monday first, 0 for a day without a count. The marks and every
 other number read as before, and a counted day counts as one marked day.
 

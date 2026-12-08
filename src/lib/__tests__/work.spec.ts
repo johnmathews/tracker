@@ -93,6 +93,21 @@ describe('what the total leaves out', () => {
     expect(leftOutLine([])).toBeNull()
   })
 
+  it('says a run counts days of recovery: a left-out name with no chart (K240)', () => {
+    // Plank has a chart of its own (seconds held); Park run, a run, has none, weighted or not.
+    expect(leftOutLine(['Plank', 'Park run'], ['Back squat', 'Plank'])).toBe(
+      'Plank has no weight, so it is not in the total. ' +
+        'Park run counts days of recovery, not work, so it is not in the total.',
+    )
+    expect(leftOutLine(['Park run', 'Hill run'], ['Back squat'])).toBe(
+      'Park run and Hill run count days of recovery, not work, so they are not in the total.',
+    )
+    expect(leftOutLine(['Plank'], ['Back squat', 'Plank'])).toBe(
+      'Plank has no weight, so it is not in the total.',
+    )
+    expect(leftOutLine([], ['Back squat'])).toBeNull()
+  })
+
   it('joins names naturally', () => {
     expect(listText([])).toBe('')
     expect(listText(['Plank'])).toBe('Plank')
@@ -106,8 +121,9 @@ describe('a chart’s names', () => {
     expect(activityTitle(activity('plank'))).toBe('Plank, seconds held')
     const as = (measure: WorkActivity['measure']) =>
       activityTitle({ ...activity('plank'), measure })
-    expect([as('reps'), as('distance'), as('time')]).toEqual([
+    expect([as('reps'), as('steps'), as('distance'), as('time')]).toEqual([
       'Plank, total reps',
+      'Plank, total steps',
       'Plank, distance in km',
       'Plank, time in minutes',
     ])

@@ -278,6 +278,44 @@ describe('ExceptionWeekEditor, open', () => {
     expect(Object.keys(doc.overrides![0]!.activities['*']!)).toEqual(['sets', 'duration', 'weight'])
   })
 
+  it('words a steps activity’s reps as steps, and offers a run only Times a week and Weight', async () => {
+    const doc = withOverride({
+      weeks: [4],
+      activities: { bench: { reps: 20 }, row: { target: 1 } },
+    })
+    doc.activities[1] = {
+      key: 'bench',
+      name: 'Walking lunges',
+      measure: 'steps',
+      sets: 3,
+      reps: 10,
+    }
+    // A run keeps no sets (K239); one left in a loaded document is still not offered.
+    doc.activities[2] = {
+      key: 'row',
+      name: 'Park run',
+      measure: 'run',
+      target: 2,
+      sets: 3,
+      weight: 10,
+    }
+    const { wrapper } = editor({ doc })
+    expect(value(wrapper, 'bench', 'reps').get('[data-slot="exception-value-name"]').text()).toBe(
+      'Steps',
+    )
+    await press(group(wrapper, 'bench').get('[data-testid="exception-value-add"]').element)
+    expect(items()).toEqual(['Times a week', 'Sets'])
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await settle()
+    await press(group(wrapper, 'row').get('[data-testid="exception-value-add"]').element)
+    expect(items()).toEqual(['Weight'])
+    await wrapper.setProps({ open: false })
+    expect(wrapper.findAll('[data-slot="exception-line"]').map((l) => l.text())).toEqual([
+      'Walking lunges: 20 steps.',
+      'Park run: 1 time a week.',
+    ])
+  })
+
   it('hides Add a value once the group sets every field', () => {
     const doc = withOverride({
       weeks: [4],

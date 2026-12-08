@@ -88,12 +88,15 @@ export function publishTitle(name: string, again: boolean): string {
 }
 
 /**
- * An activity's chip in the preview, from plain numbers only: "5 × 5", "3 × 8 each side". A
- * progression or a parameter changes week by week, so it has no one chip.
+ * An activity's chip in the preview, from plain numbers only: "5 × 5", "3 × 8 each side", "3 × 20
+ * steps" (K238). A progression or a parameter changes week by week, so it has no one chip. A run
+ * (K239) is "Run", as an item's chip says it.
  */
 export function activityChip(a: DocActivity): string | null {
+  if (a.measure === 'run') return 'Run'
   if (typeof a.sets !== 'number' || typeof a.reps !== 'number') return null
-  return `${a.sets} × ${a.reps}${a.perSide === true ? ' each side' : ''}`
+  const steps = a.measure === 'steps' ? ' steps' : ''
+  return `${a.sets} × ${a.reps}${steps}${a.perSide === true ? ' each side' : ''}`
 }
 
 /** An activity's link, when it is a web address: where it goes, and the site that names it. */

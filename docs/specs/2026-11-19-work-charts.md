@@ -80,6 +80,8 @@ The run (`GET /api/runs/{tracker}`, and every reply that carries a run) gains `w
 - The total's line: "Week 4: **3,150 kg** of 4,725 kg planned. 12,400 kg done so far."
 - An activity without weight: "Week 4: **180 s** of 270 s planned."
 - Left out: "Plank and Run have no weight, so they are not in the total."
+- A run (K240) is left out on its own line: "Park run counts days of recovery, not work, so it is
+  not in the total." Steps (K238) count as reps, in "steps".
 - Amounts use a thousands separator and no decimals for kg, reps and seconds; km keeps one
   decimal.
 

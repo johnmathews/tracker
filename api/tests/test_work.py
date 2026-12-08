@@ -120,7 +120,70 @@ def test_each_activity_counts_one_measure(kind: str, raw: dict[str, Any], measur
 
 
 def test_the_units() -> None:
-    assert UNITS == {"work": "kg", "reps": "reps", "seconds": "s", "distance": "km", "time": "min"}
+    assert UNITS == {
+        "work": "kg",
+        "reps": "reps",
+        "steps": "steps",
+        "seconds": "s",
+        "distance": "km",
+        "time": "min",
+    }
+
+
+#: K238-K241: walking lunges count steps as reps; a weighted pair is work. A run counts nothing.
+LUNGES = {
+    "key": "lunges",
+    "name": "Walking lunges",
+    "target": 2,
+    "measure": "steps",
+    "sets": 3,
+    "reps": 20,
+}
+PARK_RUN = {"key": "park-run", "name": "Park run", "target": 2, "measure": "run"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "raw", "measure"),
+    [
+        ("strength", LUNGES, "steps"),
+        ("mobility", LUNGES, "steps"),
+        ("strength", {**LUNGES, "weight": 10}, "work"),
+        ("strength", PARK_RUN, None),
+        ("strength", {**PARK_RUN, "weight": 10}, None),
+        ("mobility", PARK_RUN, None),
+    ],
+)
+def test_steps_count_steps_and_a_run_counts_nothing(
+    kind: str, raw: dict[str, Any], measure: str | None
+) -> None:
+    programme = parse_programme(document(kind, raw))
+    assert measure_of(programme.kind, programme.activities[0]) == measure
+
+
+def test_a_run_has_no_chart_and_the_total_leaves_it_out() -> None:
+    """K238-K241: a run is no activity in `work` and is named in `leftOut`; steps chart steps,
+    and a run's stored recovery counts (up to 4) never reach a share of anything."""
+    rp = run_of_doc(document("strength", SQUAT, LUNGES, PARK_RUN))
+    log: Log = {WEEK_1: {"lunges": marks(mon="great-solid"), "park-run": marks(tue="great-solid")}}
+    counts: CountLog = {
+        WEEK_1: {"lunges": [2, 0, 0, 0, 0, 0, 0], "park-run": [0, 4, 0, 0, 0, 0, 0]}
+    }
+    out = work(rp, log, counts=counts)
+    assert [(a["key"], a["measure"], a["unit"]) for a in out["activities"]] == [
+        ("squat", "work", "kg"),
+        ("lunges", "steps", "steps"),
+    ]
+    # 2 a week of 3 x 20 steps; Monday's 2 of 3 sets is 40 steps.
+    assert amounts(activity(out, "lunges")["weeks"]) == [(120, 40), (120, 0), (120, None)]
+    assert out["total"]["leftOut"] == ["Walking lunges", "Park run"]
+    alone = work(run_of_doc(document("strength", PARK_RUN)), log, counts=counts)
+    assert alone == {"total": None, "activities": []}
+
+
+def test_a_value_that_is_no_number_counts_nothing() -> None:
+    """A `measure` beside the numbers never reaches the arithmetic as one."""
+    assert session_amount("steps", {"sets": 3, "reps": 20, "measure": "steps"}) == 60
+    assert done_share(2, {"sets": "3", "measure": "steps"}) == 1
 
 
 @pytest.mark.parametrize(

@@ -66,6 +66,8 @@ const props = defineProps<{
   counts?: number[]
   /** The item's sets, which a counted day's name counts against: "1 of 2 sets". */
   sets?: number
+  /** A run (K240): its counted days are days of recovery, drawn and named as such. */
+  recovery?: boolean
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
@@ -206,6 +208,7 @@ const pausedStops = computed(() => restStops(props.rest))
         :mark="marks[i] ?? null"
         :count="counts?.[i] ?? 0"
         :sets="sets ?? 0"
+        :recovery="recovery ?? false"
         :set="markSet"
         :animation="animation"
         :locked="locked?.[i] ?? false"

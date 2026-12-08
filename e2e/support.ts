@@ -422,7 +422,7 @@ export async function openApp(
       if (sessionStorage.getItem('e2e-seeded')) return
       sessionStorage.setItem('e2e-seeded', '1')
       localStorage.setItem('tracker-session-v1', JSON.stringify({ user: 'alice' }))
-      localStorage.setItem('tracker-cache-v9:alice', JSON.stringify(st))
+      localStorage.setItem('tracker-cache-v10:alice', JSON.stringify(st))
       localStorage.setItem('tracker-settings-v1', JSON.stringify({ theme }))
     },
     [cacheOf(s), theme] as const,
@@ -434,7 +434,7 @@ export async function openApp(
 }
 
 /**
- * The app's cache as it writes it (`tracker-cache-v9`): the state with each tracker's data whole,
+ * The app's cache as it writes it (`tracker-cache-v10`): the state with each tracker's data whole,
  * its rest days as seven flags per week (K218).
  */
 function cacheOf(s: MockState) {

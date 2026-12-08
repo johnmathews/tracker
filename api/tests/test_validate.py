@@ -12,7 +12,10 @@ from tracker_api.validate import (
     check_item_id,
     check_plan_body,
     counted_sets,
+    is_recovery,
+    is_steps,
     keep_counted,
+    keeps_count,
     merge_settings,
     merge_summary,
     merge_tracked,
@@ -20,9 +23,12 @@ from tracker_api.validate import (
     normalise_count,
     normalise_counts,
     normalise_distance,
+    normalise_exercise,
+    normalise_mobility,
     normalise_portable,
     pack_counts,
     parse_export,
+    recovery_days,
     strict_item,
     tick_mark,
     tick_sets,
@@ -399,6 +405,96 @@ def test_keep_counted_reads_each_weeks_plan_source() -> None:
     }
     assert keep_counted(counts, "food", plans) == {}
     assert keep_counted(counts, "strength", {}) == {}
+
+
+# --- steps and run (K238-K241) -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("normalise", [normalise_exercise, normalise_mobility])
+def test_steps_keep_an_exercises_fields_but_seconds(normalise: Any) -> None:
+    raw = {"id": "wl", "name": "Walking lunges", "measure": "steps", "sets": 3, "reps": 20}
+    raw |= {"perSide": True, "duration": 30, "target": 2}
+    assert normalise(raw) == {
+        "id": "wl",
+        "name": "Walking lunges",
+        "measure": "steps",
+        "sets": 3,
+        "reps": 20,
+        "perSide": True,
+        "target": 2,
+    }
+
+
+def test_a_run_keeps_its_weight_and_target_and_drops_the_rest() -> None:
+    raw = {"id": "pr", "name": "Park run", "measure": "run", "sets": 3, "reps": 10}
+    raw |= {"duration": 60, "perSide": True, "weight": 10, "target": 2}
+    run = {"id": "pr", "name": "Park run", "measure": "run", "reps": 0, "target": 2}
+    assert normalise_exercise(raw) == {**run, "weight": 10}
+    # A mobility item has no weight anyway.
+    assert normalise_mobility(raw) == run
+
+
+@pytest.mark.parametrize("measure", ["reps", "time", "RUN", 1, None, ["run"]])
+def test_a_measure_that_is_none_drops_out(measure: object) -> None:
+    raw = {"id": "pu", "name": "Push-ups", "measure": measure, "sets": 3, "reps": 10}
+    assert normalise_exercise(raw) == {
+        "id": "pu",
+        "name": "Push-ups",
+        "sets": 3,
+        "reps": 10,
+        "target": 3,
+    }
+
+
+def test_strict_item_names_what_a_measure_gets_wrong() -> None:
+    def problems(**raw: Any) -> list[str]:
+        return strict_item("exercise", {"id": "a", "name": "A", **raw}).problems
+
+    assert problems(measure="run", sets=3, reps=5, duration=30, perSide=True) == [
+        "a run has no sets, reps, seconds, per_side"
+    ]
+    assert problems(measure="run", reps=0, perSide=False, weight=10) == []
+    assert problems(measure="steps", reps=20, duration=30) == ["steps take no seconds"]
+    assert problems(measure="steps", sets=3, reps=20, perSide=True) == []
+    assert problems(measure="walk") == [
+        "measure must be steps or run, or left out for reps or time"
+    ]
+    assert strict_item("exercise", {"id": "a", "name": "A", "measure": "run"}).item == {
+        "id": "a",
+        "name": "A",
+        "measure": "run",
+        "reps": 0,
+        "target": 3,
+    }
+
+
+def test_a_run_counts_one_set_and_keeps_a_count_up_to_4() -> None:
+    """A run's count is recovery days + 1: 1 to 4. A higher one is dropped, its mark kept."""
+    run = {"id": "pr", "measure": "run"}
+    steps = {"id": "wl", "measure": "steps", "sets": 3}
+    assert (counted_sets("strength", run), counted_sets("mobility", run)) == (1, 1)
+    assert counted_sets("cardio", run) == 0
+    assert counted_sets("strength", steps) == 3
+    assert is_recovery(run) and not is_recovery(steps) and not is_recovery(None)
+    assert is_steps(steps) and not is_steps(run) and not is_steps(None)
+    assert [keeps_count("strength", run, n) for n in (0, 1, 4, 5, 20)] == [
+        True,
+        True,
+        True,
+        False,
+        False,
+    ]
+    assert [keeps_count("strength", steps, n) for n in (0, 1, 20, 21)] == [True, True, True, False]
+    assert keeps_count("food", {"id": "veg"}, 0)
+    assert not keeps_count("food", {"id": "veg"}, 1)
+    assert recovery_days([1, 2, 3, 4, 5, 0, 20]) == [0, 1, 2, 3, None, None, None]
+    plans: Any = {"2026-10-19": [run, steps]}
+    counts: Any = {"2026-10-19": {"pr": [1, 4, 5, 0, 0, 0, 0], "wl": [5, 0, 0, 0, 0, 0, 2]}}
+    assert keep_counted(counts, "strength", plans) == {
+        "2026-10-19": {"pr": [1, 4, 0, 0, 0, 0, 0], "wl": [5, 0, 0, 0, 0, 0, 2]}
+    }
+    gone: Any = {"2026-10-19": {"pr": [5, 0, 0, 0, 0, 0, 0]}}
+    assert keep_counted(gone, "strength", plans) == {}
 
 
 def test_a_files_counts_parse_beside_its_log() -> None:

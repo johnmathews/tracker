@@ -465,6 +465,79 @@ describe('this week’s plan', () => {
     expect(trackerView('exercise').plans['2026-10-12']![0]!.sets).toBe(3)
   })
 
+  it('offers Reps, Time, Steps and Run, and counts steps under their own word (K238)', async () => {
+    mountPage()
+    const measure = section('plan').get('[data-field="measure"]')
+    expect(measure.findAll('button').map((b) => b.text())).toEqual(['Reps', 'Time', 'Steps', 'Run'])
+    await measure
+      .findAll('button')
+      .find((b) => b.text() === 'Steps')!
+      .trigger('click')
+    expect(stored()).toMatchObject({ measure: 'steps', sets: 3, reps: 15 })
+    expect(wrapper!.get(`label[for="${field('reps').attributes('id')}"]`).text()).toBe('Steps')
+    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
+      '3 × 15 steps',
+      '16 kg',
+    ])
+  })
+
+  it('greys out Sets, the amount and Sides on a run, keeping Weight and Times a week (K239)', async () => {
+    mountPage()
+    const segment = (label: string) =>
+      section('plan')
+        .findAll('button')
+        .find((b) => b.text() === label)!
+    await segment('Each side').trigger('click')
+    await segment('Run').trigger('click')
+    // The store keeps a run's weight and goal alone.
+    expect(stored()).toEqual({
+      id: 'ks',
+      name: 'Kettlebell swings',
+      measure: 'run',
+      reps: 0,
+      weight: 16,
+      target: 3,
+    })
+    for (const key of ['sets', 'reps']) {
+      expect(field(key).element.value).toBe('')
+      expect(field(key).attributes('disabled')).toBeDefined()
+      expect(field(key).element.closest('[data-slot="text-field"]')!.className).toContain(
+        'has-disabled:opacity-40',
+      )
+    }
+    const sides = section('plan').get('[data-field="sides"]')
+    expect(sides.classes()).toContain('opacity-40')
+    expect(sides.findAll('button').every((b) => b.attributes('disabled') !== undefined)).toBe(true)
+    expect(segment('Per set').attributes('aria-pressed')).toBe('true')
+    expect(field('weight').attributes('disabled')).toBeUndefined()
+    await type(field('weight'), '20')
+    expect(stored().weight).toBe(20)
+    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
+      'Run',
+      '20 kg',
+    ])
+    // Back to Reps: the sets, reps and sides the run emptied come back.
+    await segment('Reps').trigger('click')
+    expect(field('sets').element.value).toBe('3')
+    expect(field('reps').attributes('disabled')).toBeUndefined()
+    expect(stored()).toMatchObject({ sets: 3, reps: 15, perSide: true, weight: 20 })
+    expect(stored()).not.toHaveProperty('measure')
+  })
+
+  it('opens a run as a run, and starts it at one set of one rep as Reps (K104)', async () => {
+    trackerView('exercise').plans['2026-10-19'] = [
+      { id: 'ks', name: 'Park run', measure: 'run', reps: 0, target: 2 },
+    ]
+    mountPage()
+    expect(field('sets').attributes('disabled')).toBeDefined()
+    await section('plan')
+      .findAll('button')
+      .find((b) => b.text() === 'Reps')!
+      .trigger('click')
+    expect([field('sets').element.value, field('reps').element.value]).toEqual(['1', '1'])
+    expect(stored()).toMatchObject({ sets: 1, reps: 1, perSide: false, target: 2 })
+  })
+
   it('shows the TextField’s error for a number that isn’t valid, and changes nothing', async () => {
     mountPage()
     await type(field('sets'), '25')
@@ -658,6 +731,39 @@ describe('a mobility item (W8)', () => {
       ['Times a week', '3'],
     ])
     expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['2 × 45 s'])
+  })
+})
+
+describe('an item not in the week, by measure', () => {
+  it('words a steps item’s amount as Steps, and a run without sets, an amount or sides', () => {
+    trackerView('exercise').plans['2026-10-19'] = [{ ...PU }]
+    trackerView('exercise').plans['2026-10-12'] = [
+      { id: 'ks', name: 'Walking lunges', measure: 'steps', sets: 3, reps: 20, target: 2 },
+    ]
+    mountPage()
+    const rows = () =>
+      section('plan')
+        .get('dl')
+        .findAll('div')
+        .map((d) => [d.get('dt').text(), d.get('dd').text()])
+    expect(rows()).toEqual([
+      ['Sets', '3'],
+      ['Measure', 'Steps'],
+      ['Steps', '20'],
+      ['Weight in kg', 'Bodyweight'],
+      ['Sides', 'Per set'],
+      ['Times a week', '2'],
+    ])
+    wrapper!.unmount()
+    trackerView('exercise').plans['2026-10-12'] = [
+      { id: 'ks', name: 'Park run', measure: 'run', reps: 0, weight: 8, target: 2 },
+    ]
+    mountPage()
+    expect(rows()).toEqual([
+      ['Measure', 'Run'],
+      ['Weight in kg', '8'],
+      ['Times a week', '2'],
+    ])
   })
 })
 

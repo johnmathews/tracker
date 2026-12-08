@@ -33,6 +33,7 @@ export function tickText(value: number): string {
 const MEASURE_WORDS: Record<WorkMeasure, string> = {
   work: 'work in kg',
   reps: 'total reps',
+  steps: 'total steps',
   seconds: 'seconds held',
   distance: 'distance in km',
   time: 'time in minutes',
@@ -84,13 +85,27 @@ export function listText(names: string[]): string {
 
 /**
  * The sentence under the total naming what it leaves out (spec §5): "Plank has no weight, so it is
- * not in the total.", "Plank and Run have no weight, so they are not in the total."; null when it
- * leaves nothing out.
+ * not in the total.", "Plank and Dead hang have no weight, so they are not in the total."; null
+ * when it leaves nothing out. A run (K240) is left out whatever its weight, as it has no amount, so
+ * it has its own sentence: "Park run counts days of recovery, not work, so it is not in the
+ * total." `charted` names the activities with a chart of their own: a name left out without one
+ * is a run, which has none. Without `charted`, every name reads as having no weight.
  */
-export function leftOutLine(names: string[]): string | null {
-  if (!names.length) return null
-  const one = names.length === 1
-  return `${listText(names)} ${one ? 'has' : 'have'} no weight, so ${one ? 'it is' : 'they are'} not in the total.`
+export function leftOutLine(names: string[], charted?: string[]): string | null {
+  const runs = charted ? names.filter((n) => !charted.includes(n)) : []
+  const light = names.filter((n) => !runs.includes(n))
+  const sentence = (group: string[], verb: [string, string], why: string) => {
+    if (!group.length) return []
+    const one = group.length === 1
+    return [
+      `${listText(group)} ${one ? verb[0] : verb[1]} ${why}, so ${one ? 'it is' : 'they are'} not in the total.`,
+    ]
+  }
+  const lines = [
+    ...sentence(light, ['has', 'have'], 'no weight'),
+    ...sentence(runs, ['counts', 'count'], 'days of recovery, not work'),
+  ]
+  return lines.length ? lines.join(' ') : null
 }
 
 /** This week's Monday in the run's grid, which picks each chart's band; null when no week is. */

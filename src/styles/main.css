@@ -576,6 +576,11 @@
   font-size: var(--set-label);
   line-height: 1.3;
 }
+/* Measure's four options (K238, K239) keep to one row in the plan's column: 14u a side, at least
+   12px, never more than the page's own padding. */
+[data-slot='item-page'] [data-field='measure'] button {
+  padding-inline: min(var(--set-control-pad), max(12px, calc(var(--u) * 14)));
+}
 :is(
     [data-slot='settings-page'],
     [data-slot='item-page'],
@@ -682,6 +687,13 @@
   font-style: italic;
   font-size: var(--set-text);
   line-height: 1.55;
+}
+/*
+ * The new item page's Notes (K237): open from the start as the short box, its 3 rows tall, where
+ * an item's notes being edited start at 240u. The corner still drags it taller.
+ */
+[data-slot='item-page'] [data-notes='short'] [data-slot='text-area-input'] {
+  min-height: 0;
 }
 /* The band while "View current week" shows (K130). Folded, it sits under the title as a link
    (option P2 of the mockup's round 2, made a link by K235), so the band is a line taller while it

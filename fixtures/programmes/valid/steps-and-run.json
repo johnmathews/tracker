@@ -1,0 +1,55 @@
+{
+  "format": "tracker-programme/1",
+  "name": "Legs and lungs",
+  "description": "Walking lunges that add steps, and two runs a week.",
+  "kind": "strength",
+  "weeks": 4,
+  "dailyTarget": 2,
+  "activities": [
+    {
+      "key": "lunges",
+      "name": "Walking lunges",
+      "target": 2,
+      "measure": "steps",
+      "perSide": true,
+      "sets": 3,
+      "reps": {
+        "start": 20,
+        "add": 4,
+        "every": 2
+      }
+    },
+    {
+      "key": "park-run",
+      "name": "Park run",
+      "notes": "Easy pace: count the days it takes to feel fresh again.",
+      "target": 2,
+      "measure": "run"
+    },
+    {
+      "key": "ruck",
+      "name": "Ruck",
+      "target": 1,
+      "measure": "run",
+      "weight": {
+        "start": 5,
+        "add": 2.5,
+        "max": 10
+      }
+    }
+  ],
+  "overrides": [
+    {
+      "weeks": [4],
+      "label": "Easy week",
+      "activities": {
+        "*": {
+          "target": 1
+        },
+        "lunges": {
+          "sets": 2
+        }
+      }
+    }
+  ]
+}

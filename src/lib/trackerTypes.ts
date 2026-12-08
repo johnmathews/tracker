@@ -15,6 +15,7 @@ import {
   normaliseMobility,
   type Cardio,
   type Exercise,
+  type ExerciseMeasure,
   type Food,
   type Mark,
   type MarkSet,
@@ -128,17 +129,48 @@ export function cardioDetails(c: Cardio): string[] {
 }
 
 /**
+ * What an exercise counts, as the Measure control names it (K238, K239): its `measure`, else time
+ * when it has a `duration`, else reps.
+ */
+export type MeasureChoice = 'reps' | 'time' | ExerciseMeasure
+
+export function measureOf(e: Pick<Exercise, 'measure' | 'duration'>): MeasureChoice {
+  if (e.measure) return e.measure
+  return e.duration ? 'time' : 'reps'
+}
+
+/** The Measure control's options on an exercise, in its order, with its words (K238, K239). */
+export const MEASURE_OPTIONS: readonly { value: MeasureChoice; label: string }[] = [
+  { value: 'reps', label: 'Reps' },
+  { value: 'time', label: 'Time' },
+  { value: 'steps', label: 'Steps' },
+  { value: 'run', label: 'Run' },
+]
+
+/** Each measure's name, as the item page's Measure row says it: "Steps". */
+export const MEASURE_LABELS: Readonly<Record<MeasureChoice, string>> = {
+  reps: 'Reps',
+  time: 'Time',
+  steps: 'Steps',
+  run: 'Run',
+}
+
+/**
  * The chips under an exercise name, in the Chip card's words: "3 × 12" or "3 × 8 each side" with
  * sets, "10 reps a set" or "8 each side" without, "3 sets" without reps, then "16 kg" when
- * weighted. None at all when it has none of these (no dash).
+ * weighted. Steps (K238) say so: "3 × 20 steps", "20 steps a set", "20 steps each side". A run
+ * (K239) is "Run", then its weight. None at all when it has none of these (no dash).
  */
 export function exerciseDetails(e: Exercise): string[] {
   const chips: string[] = []
   const side = e.perSide ? ' each side' : ''
-  if (e.duration) {
+  const steps = e.measure === 'steps'
+  if (e.measure === 'run') chips.push('Run')
+  else if (e.duration) {
     const time = durationText(e.duration)
     chips.push(e.sets ? `${e.sets} × ${time}${side}` : `${time}${side}`)
-  } else if (e.reps && e.sets) chips.push(`${e.sets} × ${e.reps}${side}`)
+  } else if (e.reps && e.sets) chips.push(`${e.sets} × ${e.reps}${steps ? ' steps' : ''}${side}`)
+  else if (e.reps && steps) chips.push(`${e.reps} steps ${e.perSide ? 'each side' : 'a set'}`)
   else if (e.reps) chips.push(e.perSide ? `${e.reps} each side` : `${e.reps} reps a set`)
   else if (e.sets) chips.push(`${e.sets} sets`)
   if (e.weight) chips.push(`${e.weight} kg`)
@@ -149,7 +181,7 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
   strength: {
     id: 'strength',
     label: 'Strength',
-    settings: 'Log sets, reps, time and weight.',
+    settings: 'Log sets, reps, steps, time, runs and weight.',
     itemLabel: 'Exercise',
     itemsLabel: 'Exercises',
     addLabel: 'Add exercise',
@@ -214,7 +246,7 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
   mobility: {
     id: 'mobility',
     label: 'Mobility',
-    settings: 'Log sets, reps or hold time, each side.',
+    settings: 'Log sets, reps, steps or hold time, each side, and runs.',
     itemLabel: 'Exercise',
     itemsLabel: 'Exercises',
     addLabel: 'Add exercise',

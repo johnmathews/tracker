@@ -1,4 +1,5 @@
 import type { Field, ProgrammeKind } from '@/lib/programmes'
+import type { ExerciseMeasure } from '@/lib/storage'
 import { durationText } from '@/lib/words'
 
 /**
@@ -36,6 +37,8 @@ export type Activity = {
   notes?: string
   link?: string
   target?: Value
+  /** Steps or a run (K238, K239); absent for reps, a hold or neither. */
+  measure?: ExerciseMeasure
   sets?: Value
   perSide?: boolean
   reps?: Value
@@ -71,8 +74,22 @@ export type ProgrammeDoc = {
 export type Shape = 'absent' | 'number' | 'param' | 'progression'
 /** What a field offers: None, Stays the same (a number or a parameter) or Grows. */
 export type Choice = 'none' | 'stays' | 'grows'
-/** Whether an activity counts reps, holds for a time, or neither. */
-export type Measure = 'reps' | 'time' | 'neither'
+/**
+ * Whether an activity counts reps, holds for a time, counts steps (K238), is a run (K239), or
+ * neither. Steps and a run are stored as the activity's `measure`; the others follow its fields.
+ */
+export type Measure = 'reps' | 'time' | 'steps' | 'run' | 'neither'
+/**
+ * The builder's Measure options, in order, with their words (K242): "None" says `neither`, the
+ * stored value unchanged.
+ */
+export const MEASURE_OPTIONS: readonly { value: Measure; label: string }[] = [
+  { value: 'reps', label: 'Reps' },
+  { value: 'time', label: 'Time' },
+  { value: 'steps', label: 'Steps' },
+  { value: 'run', label: 'Run' },
+  { value: 'neither', label: 'None' },
+]
 export type GrowsBy = 'add' | 'rate'
 /** An exception value: Set to a number, or a percentage of the planned value. */
 export type OverrideMode = 'set' | 'percent'
@@ -112,6 +129,7 @@ const ACTIVITY_ORDER = [
   'notes',
   'link',
   'target',
+  'measure',
   'sets',
   'perSide',
   'reps',
@@ -217,17 +235,30 @@ export function newSession(): DraftSession {
 
 // -- fields --
 
-/** The plan fields each kind has (programmes.md §2.1), `perSide` included. */
-type PlanKey = Field | 'perSide'
-const PLAN_KEYS: PlanKey[] = ['target', 'sets', 'perSide', 'reps', 'duration', 'weight', 'distance']
+/**
+ * The plan fields each kind has (programmes.md §2.1), `perSide` included, and `measure` (Steps or
+ * Run, K238, K239), which only strength and mobility have.
+ */
+type PlanKey = Field | 'perSide' | 'measure'
+const PLAN_KEYS: PlanKey[] = [
+  'target',
+  'measure',
+  'sets',
+  'perSide',
+  'reps',
+  'duration',
+  'weight',
+  'distance',
+]
 const VALUE_FIELDS: Field[] = ['target', 'sets', 'reps', 'duration', 'weight', 'distance']
 const KIND_KEYS: Record<ProgrammeKind, PlanKey[]> = {
-  strength: ['target', 'sets', 'perSide', 'reps', 'duration', 'weight'],
-  mobility: ['target', 'sets', 'perSide', 'reps', 'duration'],
+  strength: ['target', 'measure', 'sets', 'perSide', 'reps', 'duration', 'weight'],
+  mobility: ['target', 'measure', 'sets', 'perSide', 'reps', 'duration'],
   cardio: ['target', 'duration', 'distance'],
 }
 const LABELS: Record<PlanKey, string> = {
   target: 'Times a week',
+  measure: 'Measure',
   sets: 'Sets',
   perSide: 'Sides',
   reps: 'Reps',
@@ -236,8 +267,12 @@ const LABELS: Record<PlanKey, string> = {
   distance: 'Distance',
 }
 
-/** A field's label in the form: "Weight", "Hold" (a cardio session's duration is "Time"). */
-export function fieldLabel(kind: ProgrammeKind, field: PlanKey): string {
+/**
+ * A field's label in the form: "Weight", "Hold" (a cardio session's duration is "Time"), and
+ * "Steps" for the reps of an activity in steps (`measure`, K238).
+ */
+export function fieldLabel(kind: ProgrammeKind, field: PlanKey, measure?: Measure): string {
+  if (field === 'reps' && measure === 'steps') return 'Steps'
   return field === 'duration' && kind === 'cardio' ? 'Time' : LABELS[field]
 }
 
@@ -350,19 +385,35 @@ export function setGrowsBy(p: Progression, by: GrowsBy): void {
 // -- measure --
 
 export function measureOf(activity: Activity): Measure {
+  if (activity.measure === 'run' || activity.measure === 'steps') return activity.measure
   if ('reps' in activity) return 'reps'
   return 'duration' in activity ? 'time' : 'neither'
 }
 
+/** The fields each measure leaves out (K239: a run has no sets, reps or hold). */
+const LOSES: Record<Measure, Field[]> = {
+  reps: ['duration'],
+  steps: ['duration'],
+  time: ['reps'],
+  neither: ['reps', 'duration'],
+  run: ['sets', 'reps', 'duration'],
+}
+
 /**
- * Sets an activity's measure. The field it loses goes, with the activity's own exception values
- * for it. The field it gains starts at a default; one it already has is kept.
+ * Sets an activity's measure. The fields it loses go, with the activity's own exception values
+ * for them; a run loses its sides too (K239). The field it gains starts at a default; one it
+ * already has is kept. Steps and a run write `measure`; the others remove it.
  */
 export function setMeasure(doc: ProgrammeDoc, activity: Activity, measure: Measure): void {
-  const lose: Field[] =
-    measure === 'reps' ? ['duration'] : measure === 'time' ? ['reps'] : ['reps', 'duration']
+  const lose = LOSES[measure]
   for (const f of lose) delete activity[f]
-  if (measure === 'reps' && activity.reps === undefined) {
+  if (measure === 'run') delete activity.perSide
+  setActivityField(
+    activity,
+    'measure',
+    measure === 'steps' || measure === 'run' ? measure : undefined,
+  )
+  if ((measure === 'reps' || measure === 'steps') && activity.reps === undefined) {
     setActivityField(activity, 'reps', START.reps)
   }
   if (measure === 'time' && activity.duration === undefined) {
@@ -723,9 +774,16 @@ export function problemPlace(doc: ProgrammeDoc, path: string): ProblemPlace {
 
 /**
  * A number in a field's unit: "40 kg", "3 km"; reps and sets bare, or counted. A hold is in
- * seconds ("90 s"); a cardio session reads as the Chip card does ("1 min 30 s").
+ * seconds ("90 s"); a cardio session reads as the Chip card does ("1 min 30 s"). An activity in
+ * steps (`steps`, K238) counts its reps as steps: "20 steps".
  */
-function amount(kind: ProgrammeKind, field: Field, n: number, counted: boolean): string {
+function amount(
+  kind: ProgrammeKind,
+  field: Field,
+  n: number,
+  counted: boolean,
+  steps = false,
+): string {
   switch (field) {
     case 'weight':
       return `${n} kg`
@@ -735,7 +793,7 @@ function amount(kind: ProgrammeKind, field: Field, n: number, counted: boolean):
       return kind === 'cardio' ? durationText(n) : `${n} s`
     default: {
       if (!counted) return String(n)
-      const noun = field === 'sets' ? 'set' : 'rep'
+      const noun = field === 'sets' ? 'set' : steps ? 'step' : 'rep'
       return `${n} ${n === 1 ? noun : `${noun}s`}`
     }
   }
@@ -748,36 +806,62 @@ function scalarText(
   v: Scalar,
   counted: boolean,
   rate = false,
+  steps = false,
 ): string {
-  const show = (n: number) => (rate ? `${n}%` : amount(doc.kind, field, n, counted))
+  const show = (n: number) => (rate ? `${n}%` : amount(doc.kind, field, n, counted, steps))
   if (typeof v === 'number') return show(v)
   const param = doc.params?.[v.slice(1)]
   return param ? `${show(param.default)} (${param.label})` : v
 }
 
 /** An increase with its sign: "+2.5 kg", "−10%", "+5% (Weekly increase)". */
-function signed(doc: ProgrammeDoc, field: Field, v: Scalar, counted: boolean, rate: boolean) {
-  if (typeof v !== 'number') return `+${scalarText(doc, field, v, counted, rate)}`
-  return `${v < 0 ? '−' : '+'}${scalarText(doc, field, Math.abs(v), counted, rate)}`
+function signed(
+  doc: ProgrammeDoc,
+  field: Field,
+  v: Scalar,
+  counted: boolean,
+  rate: boolean,
+  steps = false,
+) {
+  if (typeof v !== 'number') return `+${scalarText(doc, field, v, counted, rate, steps)}`
+  return `${v < 0 ? '−' : '+'}${scalarText(doc, field, Math.abs(v), counted, rate, steps)}`
 }
 
 /** How a progression grows and its cap: "+5 s every 2 weeks, up to 90 s". */
-function growthText(doc: ProgrammeDoc, field: Field, p: Progression, counted: boolean): string {
+function growthText(
+  doc: ProgrammeDoc,
+  field: Field,
+  p: Progression,
+  counted: boolean,
+  steps = false,
+): string {
   const parts: string[] = []
   const every = (p.every ?? 1) > 1 ? `every ${p.every} weeks` : 'a week'
-  if (p.add !== undefined) parts.push(`${signed(doc, field, p.add, counted, false)} ${every}`)
-  else if (p.rate !== undefined) parts.push(`${signed(doc, field, p.rate, counted, true)} ${every}`)
-  if (p.max !== undefined) parts.push(`up to ${amount(doc.kind, field, p.max, counted)}`)
+  if (p.add !== undefined) {
+    parts.push(`${signed(doc, field, p.add, counted, false, steps)} ${every}`)
+  } else if (p.rate !== undefined) {
+    parts.push(`${signed(doc, field, p.rate, counted, true)} ${every}`)
+  }
+  if (p.max !== undefined) parts.push(`up to ${amount(doc.kind, field, p.max, counted, steps)}`)
   return parts.join(', ')
 }
 
-function valueText(doc: ProgrammeDoc, field: Field, value: Value, counted: boolean): string {
-  if (!isProgression(value)) return scalarText(doc, field, value, counted)
-  const start = scalarText(doc, field, value.start, counted)
-  return [start, growthText(doc, field, value, counted)].filter(Boolean).join(', ')
+function valueText(
+  doc: ProgrammeDoc,
+  field: Field,
+  value: Value,
+  counted: boolean,
+  steps = false,
+): string {
+  if (!isProgression(value)) return scalarText(doc, field, value, counted, false, steps)
+  const start = scalarText(doc, field, value.start, counted, false, steps)
+  return [start, growthText(doc, field, value, counted, steps)].filter(Boolean).join(', ')
 }
 
-/** One value's line in an open card: "30 s, +5 s every 2 weeks, up to 90 s", or "None". */
+/**
+ * One value's line in an open card: "30 s, +5 s every 2 weeks, up to 90 s", or "None". Reps (and
+ * steps) are bare, under their field's label.
+ */
 export function valueLine(doc: ProgrammeDoc, field: Field, value: Value | undefined): string {
   return value === undefined ? 'None' : valueText(doc, field, value, false)
 }
@@ -796,8 +880,9 @@ function startOf(value: Value | undefined): Scalar | undefined {
 
 /**
  * A closed card's rule line: "5 × 5 · 40 kg, +2.5 kg a week", "3 × 30 s · +5 s every 2 weeks, up
- * to 90 s". Sets and reps (or the hold) lead, then how they grow, then the weight. A cardio
- * session is its time, then its distance. Times a week has its own place on the card.
+ * to 90 s". Sets and reps (or the hold) lead, then how they grow, then the weight. Steps say so
+ * (K238): "3 × 20 steps · +2 steps a week". A run (K239) is its weight alone. A cardio session is
+ * its time, then its distance. Times a week has its own place on the card.
  */
 export function ruleLine(doc: ProgrammeDoc, activity: Activity): string {
   const parts: string[] = []
@@ -808,25 +893,29 @@ export function ruleLine(doc: ProgrammeDoc, activity: Activity): string {
     }
     return parts.join(' · ') || 'No values yet.'
   }
-  const sets = startOf(activity.sets)
-  const reps = startOf(activity.reps)
+  // A run (K239) has no sets, reps or hold: its weight alone.
+  const run = activity.measure === 'run'
+  const steps = activity.measure === 'steps'
+  const sets = run ? undefined : startOf(activity.sets)
+  const reps = run ? undefined : startOf(activity.reps)
   const per: [Field, Scalar] | null =
     reps !== undefined
       ? ['reps', reps]
-      : activity.duration !== undefined
+      : !run && activity.duration !== undefined
         ? ['duration', startOf(activity.duration)!]
         : null
   let head: string | null = null
   if (sets !== undefined && per) {
-    head = `${scalarText(doc, 'sets', sets, false)} × ${scalarText(doc, per[0], per[1], false)}`
+    const each = scalarText(doc, per[0], per[1], false)
+    head = `${scalarText(doc, 'sets', sets, false)} × ${each}${steps && per[0] === 'reps' ? ' steps' : ''}`
   } else if (sets !== undefined) head = scalarText(doc, 'sets', sets, true)
-  else if (per) head = scalarText(doc, per[0], per[1], true)
-  if (activity.perSide) head = head ? `${head} each side` : 'Each side'
+  else if (per) head = scalarText(doc, per[0], per[1], true, false, steps)
+  if (activity.perSide && !run) head = head ? `${head} each side` : 'Each side'
   if (head) parts.push(head)
   for (const f of ['sets', 'reps', 'duration'] as const) {
     const v = activity[f]
-    if (!isProgression(v)) continue
-    const growth = growthText(doc, f, v, true)
+    if (run || !isProgression(v)) continue
+    const growth = growthText(doc, f, v, true, steps && f === 'reps')
     if (growth) parts.push(growth)
   }
   if (activity.weight !== undefined) parts.push(valueText(doc, 'weight', activity.weight, false))

@@ -1,6 +1,7 @@
 import { DAY_NAMES } from '@/lib/dates'
 import {
   MAX_SETS,
+  RECOVERY_MAX,
   markKind,
   type Counts,
   type Days,
@@ -129,14 +130,37 @@ export function cycleDay(
     press === 'add' ? nextMark(mark, cycle) : press === 'back' ? prevMark(mark, cycle) : null
 }
 
+/** Whether a plan item is a run (K239): `measure: "run"`, whatever else it holds. */
+export function isRecoveryItem(item: unknown): boolean {
+  return (item as { measure?: unknown } | null | undefined)?.measure === 'run'
+}
+
+/**
+ * Whether a press on an item counts days of recovery (K240): a run on a strength or mobility
+ * tracker. Its day is a counted day of one set, so every number is green.
+ */
+export function isRecovery(type: TrackerTypeId, item: Item | undefined): boolean {
+  return TRACKER_TYPES[type].plan === 'exercise' && isRecoveryItem(item)
+}
+
+/**
+ * The days of recovery a run's day shows (K240): its stored count less one, since a count of 0 is
+ * none. 0 for an empty day. The one place the count becomes days: the box, its name, Recent weeks
+ * and print all read it here.
+ */
+export function recoveryDays(count: number): number {
+  return Math.max(0, count - 1)
+}
+
 /**
  * The sets a press counts on an item (K198, K207): its sets, when it has 1 or more on a strength
- * or mobility tracker, timed or by reps; 0 otherwise, where a press steps the marks as it always
- * has (cardio, a food, an exercise with no sets). `fixtures/counted-sets.json` holds the API's
- * `counted_sets` to the same cases.
+ * or mobility tracker, timed or by reps; 1 for a run (K240), whose day is always met; 0 otherwise,
+ * where a press steps the marks as it always has (cardio, a food, an exercise with no sets).
+ * `fixtures/counted-sets.json` holds the API's `counted_sets` to the same cases.
  */
 export function countedSets(type: TrackerTypeId, item: Item | undefined): number {
   if (TRACKER_TYPES[type].plan !== 'exercise' || !item) return 0
+  if (isRecoveryItem(item)) return 1
   const sets: unknown = (item as { sets?: unknown }).sets
   return typeof sets === 'number' && Number.isInteger(sets) && sets >= 1 ? sets : 0
 }
@@ -159,11 +183,13 @@ function counted(count: number, sets: number): CountedDay {
  * The day after a press on an item with `sets` sets (K198, K201): empty → 1 → … → `sets` and on
  * past them, up to `MAX_SETS`, where a press changes nothing. The mark is set at the press, from
  * the item's sets as they are now. A day marked without a count (before counting, or by another
- * set's press) empties, so the next press counts 1.
+ * set's press) empties, so the next press counts 1. A run's day (`recovery`, K240) steps empty →
+ * 1 → … → `RECOVERY_MAX + 1` (0 to 3 days of recovery) and back to empty.
  */
-export function nextCount(day: CountedDay, sets: number): CountedDay {
+export function nextCount(day: CountedDay, sets: number, recovery = false): CountedDay {
   if (day.mark === null) return counted(1, sets)
   if (day.count <= 0) return EMPTY_DAY
+  if (recovery) return day.count > RECOVERY_MAX ? EMPTY_DAY : counted(day.count + 1, sets)
   return counted(Math.min(day.count + 1, MAX_SETS), sets)
 }
 
@@ -211,7 +237,7 @@ export function setCount(
 /**
  * Change the sets counted on a day of an item with `sets` sets in place, as `press` says (K201):
  * one more (`nextCount`), one fewer (`fewerCount`) or none. Its mark goes in the log and its count
- * beside it.
+ * beside it. A run's day (`recovery`, K240) wraps to empty after its most days of recovery.
  */
 export function countDay(
   log: Log,
@@ -221,6 +247,7 @@ export function countDay(
   day: number,
   sets: number,
   press: Press = 'add',
+  recovery = false,
 ): void {
   log[weekKey] ??= {}
   const week = log[weekKey]!
@@ -228,7 +255,11 @@ export function countDay(
   const days = week[id]!
   const now: CountedDay = { mark: days[day] ?? null, count: countOf(counts[weekKey], id, day) }
   const next =
-    press === 'add' ? nextCount(now, sets) : press === 'back' ? fewerCount(now, sets) : EMPTY_DAY
+    press === 'add'
+      ? nextCount(now, sets, recovery)
+      : press === 'back'
+        ? fewerCount(now, sets)
+        : EMPTY_DAY
   days[day] = next.mark
   setCount(counts, weekKey, id, day, next.count)
 }

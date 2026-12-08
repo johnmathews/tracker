@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  MEASURE_OPTIONS,
   addActivity,
   addParam,
   applyKind,
@@ -322,6 +323,102 @@ describe('measure', () => {
     setMeasure(doc, dl, 'time')
     expect(deload(doc).activities.deadlift).toEqual({ sets: 1 })
     expect(deload(doc).activities['*']).toEqual({ sets: 3, weight: { scale: 0.9 } })
+  })
+})
+
+describe('Steps and Run (K238, K239)', () => {
+  it('reads Steps and Run from the activity’s measure', () => {
+    expect(measureOf({ key: 'x', name: 'X', measure: 'steps', sets: 3, reps: 20 })).toBe('steps')
+    expect(measureOf({ key: 'x', name: 'X', measure: 'run', weight: 10 })).toBe('run')
+  })
+
+  it('swaps reps for steps, writing the measure before the sets and keeping the reps', () => {
+    const doc = fixture('beginner-5x5')
+    const squat = act(doc, 'squat')
+    setMeasure(doc, squat, 'steps')
+    expect(Object.keys(squat)).toEqual([
+      'key',
+      'name',
+      'notes',
+      'target',
+      'measure',
+      'sets',
+      'reps',
+      'weight',
+    ])
+    expect([squat.measure, squat.reps]).toEqual(['steps', 5])
+    setMeasure(doc, squat, 'reps')
+    expect('measure' in squat).toBe(false)
+    expect(squat.reps).toBe(5)
+  })
+
+  it('gives steps reps from a hold, and Time takes the measure away', () => {
+    const doc = fixture('beginner-5x5')
+    const plank = act(doc, 'plank')
+    setMeasure(doc, plank, 'steps')
+    expect([plank.measure, plank.reps, 'duration' in plank]).toEqual(['steps', 10, false])
+    setMeasure(doc, plank, 'time')
+    expect('measure' in plank || 'reps' in plank).toBe(false)
+    expect(plank.duration).toBe(30)
+  })
+
+  it('leaves a run its goal and weight, dropping sets, reps, hold, sides and their exceptions', () => {
+    const doc = fixture('beginner-5x5')
+    const dl = act(doc, 'deadlift')
+    setActivityField(dl, 'perSide', true)
+    setOverrideValue(deload(doc), 'deadlift', 'reps', 3)
+    setMeasure(doc, dl, 'run')
+    expect(Object.keys(dl)).toEqual(['key', 'name', 'notes', 'target', 'measure', 'weight'])
+    expect(dl.measure).toBe('run')
+    expect(deload(doc).activities.deadlift).toBeUndefined()
+    setMeasure(doc, dl, 'neither')
+    expect('measure' in dl).toBe(false)
+  })
+
+  it('offers Reps, Time, Steps, Run and None, None meaning neither (K242)', () => {
+    expect(MEASURE_OPTIONS.map((o) => [o.value, o.label])).toEqual([
+      ['reps', 'Reps'],
+      ['time', 'Time'],
+      ['steps', 'Steps'],
+      ['run', 'Run'],
+      ['neither', 'None'],
+    ])
+  })
+
+  it('labels the reps of an activity in steps Steps', () => {
+    expect(fieldLabel('strength', 'reps', 'steps')).toBe('Steps')
+    expect(fieldLabel('strength', 'reps', 'reps')).toBe('Reps')
+    expect(fieldLabel('mobility', 'reps')).toBe('Reps')
+  })
+
+  it('drops the measure when the programme turns cardio, and says so', () => {
+    const doc = fixture('beginner-5x5')
+    setMeasure(doc, act(doc, 'plank'), 'steps')
+    expect(kindChangeLines(doc, 'cardio')).toContain('Measure goes from 1 activity.')
+    applyKind(doc, 'cardio')
+    expect(doc.activities.some((a) => 'measure' in a)).toBe(false)
+    const mob = fixture('beginner-5x5')
+    setMeasure(mob, act(mob, 'plank'), 'run')
+    applyKind(mob, 'mobility')
+    expect(act(mob, 'plank').measure).toBe('run')
+  })
+
+  it('words steps in the rule line, and a run by its weight alone', () => {
+    const doc = fixture('beginner-5x5')
+    const line = (a: Omit<Activity, 'key' | 'name'>) => ruleLine(doc, { key: 'x', name: 'X', ...a })
+    expect(line({ measure: 'steps', sets: 3, reps: 20 })).toBe('3 × 20 steps')
+    expect(line({ measure: 'steps', sets: 3, reps: 10, perSide: true })).toBe(
+      '3 × 10 steps each side',
+    )
+    expect(line({ measure: 'steps', reps: 20 })).toBe('20 steps')
+    expect(line({ measure: 'steps', reps: 1 })).toBe('1 step')
+    expect(line({ measure: 'steps', sets: 2, reps: { start: 20, add: 2, max: 30 } })).toBe(
+      '2 × 20 steps · +2 steps a week, up to 30 steps',
+    )
+    expect(line({ measure: 'run', weight: 10 })).toBe('10 kg')
+    expect(line({ measure: 'run' })).toBe('No values yet.')
+    // A run with sets or reps left in it by hand says only its weight.
+    expect(line({ measure: 'run', sets: 3, reps: 5, perSide: true, weight: 8 })).toBe('8 kg')
   })
 })
 

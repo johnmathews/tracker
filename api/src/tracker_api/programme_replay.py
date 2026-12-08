@@ -279,10 +279,10 @@ class WeekPlan:
         weeks = weeks or [day.programme_week for day in self.days if day.status == "paused"]
         return tuple(dict.fromkeys(n for n in weeks if n is not None))
 
-    def splits(self, key: str, name: str) -> tuple[tuple[date, int | float | bool], ...]:
+    def splits(self, key: str, name: str) -> tuple[tuple[date, int | float | bool | str], ...]:
         """A field's value on the days the activity runs, as (first day, value) for each run of
         equal values: two entries for "35 → 32.5 kg from Wed"."""
-        out: list[tuple[date, int | float | bool]] = []
+        out: list[tuple[date, int | float | bool | str]] = []
         for day in self.days:
             act = day.activities.get(key)
             if act is None or act.state != "running" or act.values is None:
@@ -834,12 +834,16 @@ class _Sim:
             edit = self._hand_at(act, name, day)
             if edit is not None:
                 values[name] = _plain(rule, edit.value)
-                hand[name] = HandMark(seq=edit.seq, made_on=edit.made_on, rule=base[name])
+                plain = _plain(rule, self.series_at(act, name, week).value(week))
+                hand[name] = HandMark(seq=edit.seq, made_on=edit.made_on, rule=plain)
                 continue
             override = self.programme.override_at(self.pw, act.key, name)
             values[name] = _plain(rule, self.series_at(act, name, week).value(week, override))
         if act.activity.per_side is not None:
             values["perSide"] = act.activity.per_side
+        # A flag, as perSide is: steps or a run (K238-K241).
+        if act.activity.measure is not None:
+            values["measure"] = act.activity.measure
         return ActivityDay(state="running", activity_week=week, values=values, base=base, hand=hand)
 
     def _emit(self, day: date) -> DayPlan:
@@ -867,6 +871,9 @@ class _Sim:
                     acts[key] = ActivityDay(state="not-started")
                     continue
                 values = self._values(act, week)
+                # A paused week's item stays a run, or steps (K238-K241).
+                if act.activity.measure is not None:
+                    values["measure"] = act.activity.measure
                 act.appeared, act.shown = True, week
                 acts[key] = ActivityDay(
                     state="paused",

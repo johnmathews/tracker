@@ -6,6 +6,7 @@ import {
   type MarkKind,
   type MarkSet,
 } from '@/lib/storage'
+import { recoveryDays } from '@/lib/tracker'
 
 export { default as DayMark } from './DayMark.vue'
 export { default as DayMarkDrawing } from './DayMarkDrawing.vue'
@@ -165,13 +166,27 @@ export interface DayMarkDay {
   count?: number
   /** The item's sets now, which the name counts against: "1 of 2 sets". */
   sets?: number
+  /** A run's day (K240): its count is days of recovery, said as such. */
+  recovery?: boolean
+}
+
+/**
+ * A run's day in words (K240), from its stored count: "Easy run, 0 days of recovery", "1 day of
+ * recovery", "3 days of recovery".
+ */
+export function recoveryWords(count: number): string {
+  const days = recoveryDays(count)
+  if (days === 0) return 'Easy run, 0 days of recovery'
+  return `${days} ${days === 1 ? 'day' : 'days'} of recovery`
 }
 
 /**
  * A counted day's words (K198, K207): "1 of 2 sets", "1 of 1 set" and past it "2 of 1 set" (the
- * noun follows the item's sets), or "2 sets" against an item now without sets.
+ * noun follows the item's sets), or "2 sets" against an item now without sets. A run's day
+ * (`recovery`, K240) says its days of recovery (`recoveryWords`).
  */
-export function countWords(count: number, sets = 0): string {
+export function countWords(count: number, sets = 0, recovery = false): string {
+  if (recovery) return recoveryWords(count)
   if (sets >= 1) return `${count} of ${sets} ${sets === 1 ? 'set' : 'sets'}`
   return `${count} ${count === 1 ? 'set' : 'sets'}`
 }
@@ -181,7 +196,8 @@ export function countWords(count: number, sets = 0): string {
  * which day, then "today", "locked" and "has a note" when they apply. Whether the day is marked is
  * aria-pressed's to say; the name adds only a partial or missed day's kind:
  * "Squats, Thursday 22 October, today, partly done". A counted day (K198) says its count in the
- * kind's place: "Push-ups, Thursday 22 October, today, 1 of 2 sets".
+ * kind's place: "Push-ups, Thursday 22 October, today, 1 of 2 sets", and a run's its days of
+ * recovery (K240): "Run, Thursday 22 October, 1 day of recovery".
  */
 export function dayMarkLabel({
   name,
@@ -192,13 +208,14 @@ export function dayMarkLabel({
   mark = null,
   count = 0,
   sets = 0,
+  recovery = false,
 }: DayMarkDay): string {
   return [
     `${name}, ${date}`,
     today && 'today',
     locked && 'locked',
     note && 'has a note',
-    mark && (count > 0 ? countWords(count, sets) : MARK_WORDS[markKind(mark)]),
+    mark && (count > 0 ? countWords(count, sets, recovery) : MARK_WORDS[markKind(mark)]),
   ]
     .filter(Boolean)
     .join(', ')

@@ -48,6 +48,37 @@ describe('the chart’s data, from the run’s grid', () => {
     expect(c.label).toBe('Back squat: planned weight for each week, with the weeks done so far')
   })
 
+  it('charts an activity in steps in steps, from its document (K238)', () => {
+    const run = runWith((r) => {
+      const row = r.doc.activities.find((a) => a.key === 'row')!
+      row.measure = 'steps'
+      delete row.weight
+      for (const w of r.grid.weeks) delete w.cells.row?.values?.weight
+    })
+    const c = chart('row', run)
+    expect([c.field, c.unit]).toEqual(['reps', 'steps'])
+    expect(c.label).toBe('Barbell row: planned steps for each week, with the weeks done so far')
+    expect(c.weeks[0]!.plan).toBe('5 steps, 5 sets')
+    expect(c.lede.value).toBe('5 steps')
+    // Without a measure, the same activity charts reps.
+    const plain = runWith((r) => {
+      delete r.doc.activities.find((a) => a.key === 'row')!.weight
+      for (const w of r.grid.weeks) delete w.cells.row?.values?.weight
+    })
+    expect(chart('row', plain).unit).toBe('reps')
+    // The values' own measure, when the server sends one, says the same.
+    const sent = runWith((r) => {
+      for (const w of r.grid.weeks) {
+        const values = w.cells.row?.values
+        if (values) {
+          delete values.weight
+          values.measure = 'steps'
+        }
+      }
+    })
+    expect(chart('row', sent).unit).toBe('steps')
+  })
+
   it('counts the weeks done so far against each week’s goal, any mark counting', () => {
     const c = chart('squat')
     // Week 1 started on a Friday, so its goal counts Friday to Sunday: 3 x 3 / 7, rounded up (K163).

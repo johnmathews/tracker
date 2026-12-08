@@ -1341,6 +1341,42 @@ def test_week_items_use_sundays_values_and_the_ids_given() -> None:
     assert validate.normalise_exercise(bench) == bench
 
 
+def test_steps_and_a_run_keep_their_measure_running_paused_and_as_items() -> None:
+    """K238-K241: a day's values carry the activity's measure, as they carry perSide, paused
+    days too, so a week's items stay steps and a run whatever the week holds."""
+    pause = {"type": "pause-activity", "activity": "park-run", "weeks": 2}
+    rp = replay(plain_run("steps-and-run.json"), [change(1, d("2026-11-30"), pause)])
+    running = rp.day(d("2026-11-24")).activities
+    assert running["lunges"].values == {
+        "target": 2,
+        "sets": 3,
+        "reps": 20,
+        "perSide": True,
+        "measure": "steps",
+    }
+    assert running["ruck"].values == {"target": 1, "weight": 5, "measure": "run"}
+    paused = rp.day(d("2026-12-07")).activities["park-run"]
+    assert (paused.state, paused.values) == ("paused", {"target": 2, "measure": "run"})
+    ids = {a.key: a.key for a in rp.activities}
+    items = {i["id"]: i for i in week_items(rp, rp.week(d("2026-12-07")), ids)}
+    assert items["park-run"] == {
+        "id": "park-run",
+        "name": "Park run",
+        "measure": "run",
+        "reps": 0,
+        "target": 0,
+    }
+    assert items["lunges"]["measure"] == "steps"
+    assert items["ruck"] == {
+        "id": "ruck",
+        "name": "Ruck",
+        "measure": "run",
+        "reps": 0,
+        "weight": 10,
+        "target": 1,
+    }
+
+
 def test_a_split_weeks_goal_counts_the_days_the_activity_ran() -> None:
     """John's squat (K163): 3 a week, paused from Wednesday. Its goal is 3 x 2 / 7, rounded up:
     1. Its values stay the last it ran with, as before."""

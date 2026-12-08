@@ -3,12 +3,27 @@ import type { Plans } from '@/lib/plans'
 import { normaliseItemSections, type ItemSections } from '@/lib/itemSections'
 import { isPressAnimation, type PressAnimation } from '@/lib/pressAnimation'
 
+/**
+ * What an exercise counts when it isn't reps or time (K238, K239): `steps` is reps under its own
+ * word ("3 × 20 steps"), and `run` counts the days of recovery a run needs, with no sets, reps,
+ * time or sides. An item without one counts reps, or time when it has a `duration`.
+ */
+export type ExerciseMeasure = 'steps' | 'run'
+export const EXERCISE_MEASURES: readonly ExerciseMeasure[] = ['steps', 'run']
+
+export function isExerciseMeasure(v: unknown): v is ExerciseMeasure {
+  return typeof v === 'string' && (EXERCISE_MEASURES as readonly string[]).includes(v)
+}
+
 export type Exercise = {
   id: string
   name: string
-  /** Sets per session; absent when not set. */
+  /** Steps or a run (K238, K239); absent for reps, or time when it has a `duration`. */
+  measure?: ExerciseMeasure
+  /** Sets per session; absent when not set, and on a run. */
   sets?: number
-  /** Reps per set; 0 for a timed exercise, which has a `duration` instead. */
+  /** Reps per set (steps per set for steps); 0 for a timed exercise, which has a `duration`
+   * instead, and for a run. */
   reps: number
   /** Seconds per set for a timed exercise (a plank); absent when it counts reps. */
   duration?: number
@@ -239,6 +254,11 @@ export const MAX_DAILY_PICK = 8
 export const NEW_EXERCISE_TARGET = 3
 export const MAX_WEIGHT = 500
 export const MAX_SETS = 20
+/**
+ * The most days of recovery a run's day counts (K240). Its stored count is the days plus one, 1 to
+ * `RECOVERY_MAX + 1`, since a count of 0 is none.
+ */
+export const RECOVERY_MAX = 3
 export const MAX_DURATION = 3600
 export const NEW_FOOD_TARGET = 3
 export const NEW_CARDIO_TARGET = 3
@@ -543,21 +563,40 @@ export function liftNotes(v: unknown, normalise: (item: unknown) => object | nul
   return out
 }
 
+/**
+ * An exercise as stored: a strength or mobility item. Steps (K238) keeps every field reps does,
+ * and no time; a run (K239) keeps its weight and goal and drops its sets, time and sides, with
+ * reps 0. As the API's `normalise_exercise`.
+ */
 export function normaliseExercise(v: unknown): Exercise | null {
   if (!isRecord(v) || typeof v.id !== 'string' || typeof v.name !== 'string') return null
   const weight = normaliseWeight(v.weight)
+  const target = clamp(toInt(v.target, NEW_EXERCISE_TARGET), MIN_TARGET, MAX_TARGET)
+  const measure = isExerciseMeasure(v.measure) ? v.measure : undefined
+  if (measure === 'run') {
+    return {
+      id: v.id,
+      name: v.name,
+      measure,
+      reps: 0,
+      ...(weight !== undefined ? { weight } : {}),
+      target,
+    }
+  }
   const sets = toInt(v.sets, 0)
-  const duration = toInt(v.duration, 0)
+  // Steps counts reps under its own word, so it has no time.
+  const duration = measure ? 0 : toInt(v.duration, 0)
   // An item keeps no `notes` (D3): they are the item's details, kept by week.
   return {
     id: v.id,
     name: v.name,
+    ...(measure ? { measure } : {}),
     ...(sets > 0 ? { sets: Math.min(MAX_SETS, sets) } : {}),
     reps: Math.max(0, toInt(v.reps, 0)),
     ...(duration > 0 ? { duration: Math.min(MAX_DURATION, duration) } : {}),
     ...(typeof v.perSide === 'boolean' ? { perSide: v.perSide } : {}),
     ...(weight !== undefined ? { weight } : {}),
-    target: clamp(toInt(v.target, NEW_EXERCISE_TARGET), MIN_TARGET, MAX_TARGET),
+    target,
   }
 }
 

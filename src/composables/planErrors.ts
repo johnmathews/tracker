@@ -16,7 +16,10 @@ function overLimit(value: number | undefined, max: number, unit: string): string
   return `This is ${fmt(value)} ${unit}. Enter ${fmt(max)} or fewer.`
 }
 
-/** An exercise's plan fields over their limits (ItemPage card), each with its message. */
+/**
+ * An exercise's plan fields over their limits (ItemPage card), each with its message. A run (K239)
+ * sends no sets or amount, so only its weight can have one.
+ */
 export function exercisePlanErrors(form: ReturnType<typeof useExerciseForm>): PlanErrors {
   const input = form.value()
   return {

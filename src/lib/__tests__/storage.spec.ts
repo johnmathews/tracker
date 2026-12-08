@@ -10,10 +10,13 @@ import {
   defaultExercises,
   defaultFoods,
   migrateKeyPrefix,
+  isExerciseMeasure,
   normaliseCardio,
   normaliseDistance,
+  normaliseExercise,
   normaliseGoals,
   normaliseLimits,
+  normaliseMobility,
   normaliseWeight,
   parseDietData,
   parsePlannerData,
@@ -205,6 +208,69 @@ describe('exercise sets and weight', () => {
     )
     expect(exercises.map((e) => e.sets)).toEqual([3, 20, undefined, undefined])
     expect(exercises.slice(2).every((e) => !('sets' in e))).toBe(true)
+  })
+})
+
+describe('Steps and Run (K238, K239)', () => {
+  const full = {
+    id: 'x',
+    name: 'Walking lunges',
+    sets: 3,
+    reps: 20,
+    duration: 30,
+    perSide: true,
+    weight: 12,
+    target: 4,
+  }
+
+  it('keeps steps as reps, with its measure and no time', () => {
+    expect(normaliseExercise({ ...full, measure: 'steps' })).toEqual({
+      id: 'x',
+      name: 'Walking lunges',
+      measure: 'steps',
+      sets: 3,
+      reps: 20,
+      perSide: true,
+      weight: 12,
+      target: 4,
+    })
+  })
+
+  it('keeps a run’s weight and goal, and drops its sets, reps, time and sides', () => {
+    expect(normaliseExercise({ ...full, name: 'Run', measure: 'run' })).toEqual({
+      id: 'x',
+      name: 'Run',
+      measure: 'run',
+      reps: 0,
+      weight: 12,
+      target: 4,
+    })
+    expect(normaliseExercise({ id: 'r', name: 'Run', measure: 'run' })).toEqual({
+      id: 'r',
+      name: 'Run',
+      measure: 'run',
+      reps: 0,
+      target: 3,
+    })
+  })
+
+  it('gives a mobility run no weight', () => {
+    expect(normaliseMobility({ ...full, name: 'Run', measure: 'run' })).toEqual({
+      id: 'x',
+      name: 'Run',
+      measure: 'run',
+      reps: 0,
+      target: 4,
+    })
+  })
+
+  it('drops a measure it doesn’t know, which reads as reps or time as before', () => {
+    const item = normaliseExercise({ ...full, measure: 'laps' })!
+    expect(item).not.toHaveProperty('measure')
+    expect(item.duration).toBe(30)
+    expect(isExerciseMeasure('steps')).toBe(true)
+    expect(isExerciseMeasure('reps')).toBe(false)
+    expect(isExerciseMeasure(undefined)).toBe(false)
   })
 })
 

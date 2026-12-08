@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { NEW_EXERCISE_TARGET, type Exercise } from '@/lib/storage'
-import type { NewExercise } from '@/stores/trackers'
+import { MEASURE_OPTIONS, measureOf, type MeasureChoice } from '@/lib/trackerTypes'
+import type { NewItem } from '@/stores/trackers'
 
 /** Keeps the DOM in step even when the cleaned value didn't change (e.g. typing a letter). */
 function clean(ev: Event, fn: (text: string) => string): string {
@@ -26,18 +27,26 @@ export function decimalOnly(text: string): string {
 /** A new exercise's sets and reps (K104). */
 export const NEW_EXERCISE_AMOUNT = 1
 
-/** What a set is counted in: reps, or seconds for a timed exercise such as a plank. */
-export type Measure = 'reps' | 'time'
+/** The amount field's label by measure (ItemPage card): a run's field is empty and disabled. */
+const AMOUNT_LABELS: Record<MeasureChoice, string> = {
+  reps: 'Reps',
+  time: 'Seconds',
+  steps: 'Steps',
+  run: 'Reps',
+}
 
-/** The Measure SegmentedControl's options, in the Dialog card's words. */
-export const MEASURE_OPTIONS = [
-  { value: 'reps', label: 'Reps' },
-  { value: 'time', label: 'Time' },
-]
+function isMeasureChoice(v: string): v is MeasureChoice {
+  return MEASURE_OPTIONS.some((o) => o.value === v)
+}
+
+/** What a run blanks (K239): the fields as they were, given back when the measure leaves Run. */
+type Blanked = { sets: string; reps: string; perSide: boolean }
 
 /**
  * State and input handling for the exercise's dialog, adding or editing (K54). `reps` holds the
- * amount field's digits whichever the measure: reps per set, or seconds per set when timed.
+ * amount field's digits whichever the measure: reps per set, steps per set (K238), or seconds per
+ * set when timed. A run (K239) has none: choosing it empties Sets, the amount and Sides, which the
+ * form shows disabled, and leaving it gives them back as they were, or one set of one (K104).
  * `notes` holds the Note field: the item's notes, from its details (every week), which the dialog
  * saves apart from this week's plan, so `value()` leaves them out.
  */
@@ -47,15 +56,40 @@ export function useExerciseForm() {
   const reps = ref('')
   const weight = ref('')
   const perSide = ref(false)
-  const measure = ref<Measure>('reps')
+  const measure = ref<MeasureChoice>('reps')
   const target = ref(NEW_EXERCISE_TARGET)
   const notes = ref('')
+  /** A run (K239): Sets, the amount and Sides don't apply, and show disabled. */
+  const run = computed(() => measure.value === 'run')
   /** The amount field's label. */
-  const amountLabel = computed(() => (measure.value === 'time' ? 'Seconds' : 'Reps'))
-  /** The SegmentedControl's v-model is a string; anything but "time" counts reps. */
+  const amountLabel = computed(() => AMOUNT_LABELS[measure.value])
+  /** What choosing Run emptied, for leaving it; null when it emptied nothing. */
+  let blanked: Blanked | null = null
+
+  /**
+   * Changes the measure. Run empties Sets, the amount and Sides; leaving Run gives back what it
+   * emptied, and a field that was empty, or a run loaded as one, starts at one (K104), so the form
+   * is never left without an amount.
+   */
+  function setMeasure(next: MeasureChoice): void {
+    if (next === measure.value) return
+    if (next === 'run') {
+      blanked = { sets: sets.value, reps: reps.value, perSide: perSide.value }
+      sets.value = reps.value = ''
+      perSide.value = false
+    } else if (measure.value === 'run') {
+      sets.value = blanked?.sets || String(NEW_EXERCISE_AMOUNT)
+      reps.value = blanked?.reps || String(NEW_EXERCISE_AMOUNT)
+      perSide.value = blanked?.perSide ?? false
+      blanked = null
+    }
+    measure.value = next
+  }
+
+  /** The SegmentedControl's v-model is a string; one it doesn't offer counts reps. */
   const measureChoice = computed({
     get: () => measure.value,
-    set: (v: string) => (measure.value = v === 'time' ? 'time' : 'reps'),
+    set: (v: string) => setMeasure(isMeasureChoice(v) ? v : 'reps'),
   })
 
   function onSetsInput(ev: Event): void {
@@ -76,16 +110,25 @@ export function useExerciseForm() {
     perSide.value = value
   }
 
-  function value(): NewExercise {
+  /**
+   * The plan as the store takes it. Steps and a run send their `measure` (K238, K239); reps and
+   * time leave it out. A run sends no sets, reps or sides: its weight and goal alone.
+   */
+  function value(): NewItem {
+    const weightValue = parseFloat(weight.value) || undefined
+    if (run.value) {
+      return { name: name.value, measure: 'run', weight: weightValue, target: target.value }
+    }
     const amount = parseInt(reps.value, 10) || 0
     const timed = measure.value === 'time'
     return {
       name: name.value,
+      ...(measure.value === 'steps' ? { measure: 'steps' as const } : {}),
       sets: parseInt(sets.value, 10) || undefined,
       reps: timed ? 0 : amount,
       ...(timed ? { duration: amount } : {}),
       perSide: perSide.value,
-      weight: parseFloat(weight.value) || undefined,
+      weight: weightValue,
       target: target.value,
     }
   }
@@ -93,11 +136,12 @@ export function useExerciseForm() {
   /**
    * Fill the form from an exercise and its notes. Nothing given, a new exercise: the name empty,
    * one set of one rep (K104), so a quick add needs only the name. An exercise saved without sets
-   * or reps loads them empty, as it has them.
+   * or reps loads them empty, as it has them, and so does a run, which has neither.
    */
   function load(e?: Exercise, itemNotes = ''): void {
     name.value = e?.name ?? ''
-    measure.value = e?.duration ? 'time' : 'reps'
+    measure.value = e ? measureOf(e) : 'reps'
+    blanked = null
     const amount = e ? (e.duration ?? e.reps) : NEW_EXERCISE_AMOUNT
     sets.value = e ? (e.sets ? String(e.sets) : '') : String(NEW_EXERCISE_AMOUNT)
     reps.value = amount ? String(amount) : ''
@@ -115,6 +159,7 @@ export function useExerciseForm() {
     perSide,
     measure,
     measureChoice,
+    run,
     amountLabel,
     target,
     notes,

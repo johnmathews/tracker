@@ -55,10 +55,13 @@ from .validate import (
     DetailsMap,
     Item,
     MarkKind,
+    Measure,
     Portable,
     Tracked,
     Tracker,
+    is_recovery,
     is_week,
+    recovery_days,
 )
 from .validate import plan_source as plan_source
 
@@ -190,6 +193,8 @@ class ItemWeek(TypedDict):
     #: duration in seconds and its distance in km.
     seconds: NotRequired[int]
     distance_km: NotRequired[int | float]
+    #: An exercise that counts steps or is a run (K238-K241); left out for reps or time.
+    measure: NotRequired[Measure]
     #: "" when the item has none.
     notes: str
     #: Each day's mark kind, Monday first; the drawing is left out.
@@ -201,8 +206,11 @@ class ItemWeek(TypedDict):
     missed: int
     goal_met: bool
     #: The sets counted each day (K198), Monday first, 0 for a day without a count; only when a
-    #: day has one.
+    #: day has one, and never for a run.
     counts: NotRequired[Counts]
+    #: A run's recovery days each day (K238-K241), Monday first, None for a day without; only
+    #: when a day has some, in place of `counts`.
+    recovery_days: NotRequired[list[int | None]]
 
 
 class WeekSummary(TypedDict):
@@ -242,6 +250,8 @@ class HistoryWeek(TypedDict):
     goal_met: bool
     #: The sets counted each day (K198), as in `ItemWeek`; only when a day has one.
     counts: NotRequired[Counts]
+    #: A run's recovery days each day (K238-K241), as in `ItemWeek`.
+    recovery_days: NotRequired[list[int | None]]
 
 
 class ItemHistory(TypedDict):
@@ -266,6 +276,8 @@ class GoalItem(TypedDict):
     #: As ItemWeek's: a cardio item's session, when it has them.
     seconds: NotRequired[int]
     distance_km: NotRequired[int | float]
+    #: As ItemWeek's: steps or a run.
+    measure: NotRequired[Measure]
     notes: str
 
 
@@ -464,6 +476,20 @@ def session_of(kind: TypeId, item: Item) -> Session:
     return out
 
 
+class MeasureOf(TypedDict, total=False):
+    """An exercise's measure (K238-K241), when it counts steps or is a run."""
+
+    measure: Measure
+
+
+def measure_of(item: Item) -> MeasureOf:
+    """The item's `measure` when it has one; reps and time give nothing, as the item stores."""
+    out: MeasureOf = {}
+    if "measure" in item:
+        out["measure"] = item["measure"]
+    return out
+
+
 def _item_week(
     kind: TypeId,
     item: Item,
@@ -481,6 +507,7 @@ def _item_week(
         "name": _cut(item["name"], MAX_NAME),
         "target": item["target"],
         **session_of(kind, item),
+        **measure_of(item),
         # The item's notes as the week shows them (its details), not the week's plan's.
         "notes": _cut_note(notes_of(details, item["id"])),
         "marks": marks,
@@ -492,7 +519,11 @@ def _item_week(
     }
     counted = counts.get(item["id"])
     if counted is not None and any(counted):
-        out["counts"] = list(counted)
+        # A run's count is its recovery days + 1 (K238-K241): read as recovery days.
+        if is_recovery(item):
+            out["recovery_days"] = recovery_days(counted)
+        else:
+            out["counts"] = list(counted)
     return cast(ItemWeek, out)
 
 
@@ -673,6 +704,8 @@ def item_history(
         }
         if "counts" in shown:
             row["counts"] = shown["counts"]
+        if "recovery_days" in shown:
+            row["recovery_days"] = shown["recovery_days"]
         rows.append(row)
     return {
         "tracker": found["id"],
@@ -697,6 +730,7 @@ def _goal_tracker(
             "name": _cut(it["name"], MAX_NAME),
             "target": it["target"],
             **session_of(tracker["kind"], it),
+            **measure_of(it),
             "notes": _cut_note(notes_of(tracked["details"], it["id"])),
         }
         for it in week_items(tracker["id"], tracked["plans"], week)

@@ -75,7 +75,7 @@
       <div class="content">
         <div class="kind">
           <div class="seg-field"><div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button></div></div>
-          <div class="kind-line" aria-live="polite"><p class="v">Log sets, reps, time and weight.</p></div>
+          <div class="kind-line" aria-live="polite"><p class="v">Log sets, reps, steps, time, runs and weight.</p></div>
         </div>
       </div>
     </section>
@@ -104,10 +104,10 @@
 (() => {
   // The Kind control works: one kind chosen, and its line under the control.
   const LINES = {
-    strength: 'Log sets, reps, time and weight.',
+    strength: 'Log sets, reps, steps, time, runs and weight.',
     cardio: 'Log time and distance.',
     food: 'Log portions.',
-    mobility: 'Log sets, reps or hold time, each side.',
+    mobility: 'Log sets, reps, steps or hold time, each side, and runs.',
   }
   for (const form of document.querySelectorAll('form[data-page]')) {
     const line = form.querySelector('.kind-line')

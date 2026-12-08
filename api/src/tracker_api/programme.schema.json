@@ -633,6 +633,13 @@
         "perSide": {
           "type": "boolean"
         },
+        "measure": {
+          "description": "steps: reps that count steps. run: a run, with no sets, reps, duration or perSide. Left out: reps, or time with a duration.",
+          "enum": [
+            "steps",
+            "run"
+          ]
+        },
         "target": {
           "$ref": "#/$defs/strength.target.value"
         },
@@ -654,7 +661,46 @@
           "reps",
           "duration"
         ]
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "measure"
+            ],
+            "properties": {
+              "measure": {
+                "const": "steps"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "duration": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "measure"
+            ],
+            "properties": {
+              "measure": {
+                "const": "run"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sets": false,
+              "reps": false,
+              "duration": false,
+              "perSide": false
+            }
+          }
+        }
+      ]
     },
     "strength.override": {
       "type": "object",
@@ -1099,6 +1145,13 @@
         "perSide": {
           "type": "boolean"
         },
+        "measure": {
+          "description": "steps: reps that count steps. run: a run, with no sets, reps, duration or perSide. Left out: reps, or time with a duration.",
+          "enum": [
+            "steps",
+            "run"
+          ]
+        },
         "target": {
           "$ref": "#/$defs/mobility.target.value"
         },
@@ -1117,7 +1170,46 @@
           "reps",
           "duration"
         ]
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "measure"
+            ],
+            "properties": {
+              "measure": {
+                "const": "steps"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "duration": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "measure"
+            ],
+            "properties": {
+              "measure": {
+                "const": "run"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sets": false,
+              "reps": false,
+              "duration": false,
+              "perSide": false
+            }
+          }
+        }
+      ]
     },
     "mobility.override": {
       "type": "object",

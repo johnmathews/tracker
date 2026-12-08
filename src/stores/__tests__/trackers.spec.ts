@@ -652,6 +652,114 @@ describe('counting sets (K198, K207)', () => {
   })
 })
 
+describe('Steps and Run (K238–K240)', () => {
+  const state = (t: ReturnType<typeof store>, tracker: string, id: string, day = 0) => [
+    t.markOf(tracker, id, day),
+    t.countOf(tracker, id, day),
+  ]
+
+  it('stores steps as reps with their measure, and no time', () => {
+    const t = store()
+    const id = t.addItem(EX, {
+      name: 'Walking lunges',
+      measure: 'steps',
+      sets: 3,
+      reps: 20,
+      duration: 30,
+      perSide: true,
+      weight: 10,
+    })!
+    expect(items(EX).find((it) => it.id === id)).toEqual({
+      id,
+      name: 'Walking lunges',
+      measure: 'steps',
+      sets: 3,
+      reps: 20,
+      perSide: true,
+      weight: 10,
+      target: 3,
+    })
+    // Steps count sets as reps do.
+    expect(t.setsOf(EX, id)).toBe(3)
+    expect(t.recoveryOf(EX, id)).toBe(false)
+    t.toggle(EX, id, 0)
+    expect(state(t, EX, id)).toEqual(['partial-solid', 1])
+  })
+
+  it('stores a run with its weight and goal alone', () => {
+    const t = store()
+    const id = t.addItem(EX, {
+      name: 'Run',
+      measure: 'run',
+      sets: 3,
+      reps: 10,
+      duration: 60,
+      perSide: true,
+      weight: 8,
+      target: 2,
+    })!
+    expect(items(EX).find((it) => it.id === id)).toEqual({
+      id,
+      name: 'Run',
+      measure: 'run',
+      reps: 0,
+      weight: 8,
+      target: 2,
+    })
+  })
+
+  it('counts a run’s days of recovery: empty → 0 → 1 → 2 → 3 → empty, all green', () => {
+    const t = store()
+    const id = t.addItem(EX, { name: 'Run', measure: 'run' })!
+    expect(t.setsOf(EX, id)).toBe(1)
+    expect(t.recoveryOf(EX, id)).toBe(true)
+    const seen = []
+    for (let i = 0; i < 5; i++) {
+      t.toggle(EX, id, 2)
+      seen.push(state(t, EX, id, 2))
+    }
+    expect(seen).toEqual([
+      ['great-solid', 1],
+      ['great-solid', 2],
+      ['great-solid', 3],
+      ['great-solid', 4],
+      [null, 0],
+    ])
+  })
+
+  it('steps a run one fewer with a long press, and empties it with a triple press (K201)', () => {
+    const t = store()
+    const id = t.addItem(EX, { name: 'Run', measure: 'run' })!
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, EX, id)).toEqual(['great-solid', 1])
+    t.toggle(EX, id, 0, 'back')
+    expect(state(t, EX, id)).toEqual([null, 0])
+    t.toggle(EX, id, 0)
+    t.toggle(EX, id, 0, 'empty')
+    expect(state(t, EX, id)).toEqual([null, 0])
+  })
+
+  it('keeps a mobility run without weight, and counts its recovery the same way', () => {
+    const t = store()
+    const mob = t.createTracker({ name: 'Mobility', kind: 'mobility' })!
+    const id = t.addItem(mob, { name: 'Easy jog', measure: 'run', weight: 5 })!
+    expect(items(mob)).toEqual([{ id, name: 'Easy jog', measure: 'run', reps: 0, target: 3 }])
+    t.toggle(mob, id, 0)
+    expect(state(t, mob, id)).toEqual(['great-solid', 1])
+  })
+
+  it('turns a run back to reps on an edit, with its sets', () => {
+    const t = store()
+    const id = t.addItem(EX, { name: 'Run', measure: 'run' })!
+    t.updateItem(EX, id, { name: 'Run drills', sets: 2, reps: 10, perSide: false })
+    expect(items(EX).find((it) => it.id === id)).not.toHaveProperty('measure')
+    expect(t.recoveryOf(EX, id)).toBe(false)
+    expect(t.setsOf(EX, id)).toBe(2)
+  })
+})
+
 describe('a mobility tracker (W8)', () => {
   it('plans by hold time or by reps, each side, and keeps no weight', () => {
     const t = store()

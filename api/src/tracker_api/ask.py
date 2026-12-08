@@ -138,6 +138,10 @@ week it was deleted in, but its earlier weeks keep it.
 missed day count too.
 - The tools give great, partial and missed days separately. Report missed and partial days as \
 what they are, never as days done well.
+- An exercise's counts are the sets done each day. One with measure steps counts steps a set \
+where others count reps. One with measure run is a run: it has recovery_days instead of counts, \
+the days of recovery that day's run needs, from 0 for an easy run to 3. Every run day is marked \
+great, however many days it needs.
 - A day is met when the items marked that day reach the tracker's daily target. Each strength, \
 food and mobility tracker has its own. Cardio has none, so its tools give no met days.
 - When daily_goal is false or a strength, food or mobility daily target is null, the person \

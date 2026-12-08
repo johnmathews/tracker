@@ -7,7 +7,9 @@ calendar weeks, as the grid shows them, and its marks, and gives the run's `work
 - Each activity counts one **measure** (§1): `work` (kg, weight x reps x sets) when it has a
   weight and reps; else `reps` (reps x sets) when it has reps, or `seconds` (seconds held x sets)
   for a hold. A cardio activity counts `distance` (km), or `time` (min) when it has no distance.
-  An activity done on each side (`perSide`) doubles its reps and seconds.
+  An activity done on each side (`perSide`) doubles its reps and seconds. An activity that counts
+  steps (K238-K241) is reps in every way, but counts `steps` where it would count `reps`. A run
+  has no amount: it has no chart, and the total names it in `leftOut`.
 - A week's **planned** is the sum over its days of (the day's goal / 7) x the day's amount for one
   session, on the days the activity runs (W2, W6). A day after the run's last adds nothing.
 - A week's **done** is the sum over its marked days of the day's amount for one session (W1, W3):
@@ -32,11 +34,12 @@ from .programme import Activity, Kind, PlanValues
 from .programme_replay import Replay, WeekPlan
 from .validate import NO_COUNTS, CountLog, Log
 
-type Measure = Literal["work", "reps", "seconds", "distance", "time"]
+type Measure = Literal["work", "reps", "steps", "seconds", "distance", "time"]
 #: Each measure's unit, as the reply names it.
 UNITS: dict[Measure, str] = {
     "work": "kg",
     "reps": "reps",
+    "steps": "steps",
     "seconds": "s",
     "distance": "km",
     "time": "min",
@@ -44,22 +47,28 @@ UNITS: dict[Measure, str] = {
 _HALF = Fraction(1, 2)
 
 
-def measure_of(kind: Kind, activity: Activity) -> Measure:
+def measure_of(kind: Kind, activity: Activity) -> Measure | None:
     """What an activity's chart counts, from the fields it has. A weighted hold has no reps, so
-    it counts its seconds."""
+    it counts its seconds. Steps count as reps do, in their own word; a run counts nothing, so
+    None (K238-K241)."""
     fields = activity.values.keys()
     if kind == "cardio":
         return "distance" if "distance" in fields else "time"
+    if activity.measure == "run":
+        return None
     if "weight" in fields and "reps" in fields:
         return "work"
-    return "seconds" if "duration" in fields else "reps"
+    if "duration" in fields:
+        return "seconds"
+    return "steps" if activity.measure == "steps" else "reps"
 
 
-def _exact(value: int | float | bool | None) -> Fraction:
-    """A plan value as an exact number: 52.5 is 105/2, 0.1 km is 1/10. None counts 0."""
-    if value is None:
-        return Fraction(0)
-    return Fraction(str(value)) if isinstance(value, float) else Fraction(value)
+def _exact(value: object) -> Fraction:
+    """A plan value as an exact number: 52.5 is 105/2, 0.1 km is 1/10. None, or anything that is
+    no number (a `measure`), counts 0."""
+    if isinstance(value, float):
+        return Fraction(str(value))
+    return Fraction(value) if isinstance(value, int) else Fraction(0)
 
 
 def session_amount(measure: Measure, values: PlanValues) -> Fraction:
@@ -182,6 +191,10 @@ def work_json(
         if activity.deleted:
             continue
         measure = measure_of(kind, activity.activity)
+        if measure is None:
+            # A run has no amount to chart (K238-K241), and the total leaves it out.
+            left_out.append(activity.name)
+            continue
         amounts = [
             _activity_week(
                 week,

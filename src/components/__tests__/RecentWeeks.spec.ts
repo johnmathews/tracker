@@ -104,6 +104,22 @@ describe('RecentWeeks', () => {
     )
   })
 
+  it('draws a run’s days of recovery, and says them aloud (K240)', () => {
+    const run: RecentWeek = {
+      ...week(19, 3, ['great-solid', _, 'great-solid', _, _, _, _]),
+      counts: [1, 0, 3, 0, 0, 0, 0],
+      sets: 0,
+      recovery: true,
+    }
+    mountWeeks([run], 'squiggles')
+    const marks = lines()[0]!.get('[data-testid="recent-week-marks"]')
+    const numbers = marks.findAll('[data-slot="day-mark-count"]')
+    expect(numbers.map((t) => t.text())).toEqual(['0', '2'])
+    expect(lines()[0]!.text()).toContain(
+      'Marked Monday (Easy run, 0 days of recovery) and Wednesday (2 days of recovery).',
+    )
+  })
+
   it('reads a count against a week without sets as a number of sets', () => {
     const counted: RecentWeek = {
       ...week(19, 3, ['great-solid', _, _, _, _, _, _]),

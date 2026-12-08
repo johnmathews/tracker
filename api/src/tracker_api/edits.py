@@ -88,11 +88,14 @@ from .validate import (
     MAX_DISTANCE,
     MAX_DURATION,
     MAX_ITEM_ID,
+    MAX_RECOVERY_COUNT,
     MAX_SETS,
     MAX_TARGET,
     MAX_WEIGHT,
+    MEASURES,
     MIN_DAILY_PICK,
     MIN_TARGET,
+    RECOVERY_MAX,
     Counts,
     Days,
     Item,
@@ -100,8 +103,10 @@ from .validate import (
     Tracked,
     Tracker,
     is_mark,
+    is_recovery,
     is_week,
     normalise_kind_items,
+    recovery_days,
     strict_kind_item,
 )
 
@@ -109,6 +114,7 @@ from .validate import (
 #: but `notes` in the item's details.
 WORDS: dict[str, str] = {
     "name": "name",
+    "measure": "measure",
     "sets": "sets",
     "reps": "reps",
     "seconds": "duration",
@@ -136,6 +142,9 @@ AN_ITEM: dict[TypeId, str] = {
     FOOD.id: "a food",
     MOBILITY.id: "a mobility item",
 }
+#: What an exercise counts, in the tools' words (K238-K241): reps and time are stored as no
+#: `measure` at all, time read from the seconds; steps and run as their `measure`.
+TOOL_MEASURES = ("reps", "time", "steps", "run")
 #: The app's Reps field takes four digits.
 MAX_REPS = 9999
 #: Whole-number fields and their bounds: the app's forms allow no more. 0 clears sets and seconds.
@@ -202,8 +211,11 @@ class MarkEdit(TypedDict):
     #: A programme tracker's mark only: whether it was entered the day after the day it marks.
     late: NotRequired[bool]
     #: The item's sets counted each day of the week (K198), Monday first, 0 for none; only when
-    #: a day has a count.
+    #: a day has a count, and never for a run.
     counts: NotRequired[Counts]
+    #: A run's recovery days each day of the week (K238-K241), Monday first, None for a day
+    #: without; in place of `counts`.
+    recovery_days: NotRequired[list[int | None]]
 
 
 class RestEdit(TypedDict):
@@ -321,6 +333,11 @@ def _field(kind: TypeId, word: str, value: object) -> object:
         if word == "note" and len(value.strip(BLANK)) > MAX_DETAILS_NOTES:
             raise EditError(word, f"is over {MAX_DETAILS_NOTES:,} characters")
         return value
+    if word == "measure":
+        if value not in TOOL_MEASURES:
+            raise EditError(word, f"must be one of {', '.join(TOOL_MEASURES)}")
+        # Reps and time are no measure at all: None takes the item's away.
+        return value if value in MEASURES else None
     if word == "per_side":
         if not isinstance(value, bool):
             raise EditError(word, "must be true or false")
@@ -359,6 +376,8 @@ def _changes(kind: TypeId, fields: Mapping[str, object]) -> Item:
             has = ", ".join(TYPE_WORDS[kind])
             raise EditError(word, f"{AN_ITEM[kind]} has no {word}; it has {has}")
         out[WORDS[word]] = _field(kind, word, value)
+    if "measure" in out:
+        _measure_changes(fields["measure"], out)
     # An exercise counts reps or seconds: giving one sets the other aside, as the app's form does.
     if kind in (STRENGTH.id, MOBILITY.id):
         if out.get("duration", 0) > 0 and "reps" not in out:
@@ -366,6 +385,27 @@ def _changes(kind: TypeId, fields: Mapping[str, object]) -> Item:
         if out.get("reps", 0) > 0 and "duration" not in out:
             out["duration"] = 0
     return out
+
+
+def _measure_changes(measure: object, out: Item) -> None:
+    """A new measure's changes to the other fields (K238-K241), as the app's form makes them. A
+    run clears sets, reps, seconds and per-side; steps and reps clear seconds; time needs them.
+    A None in `out` takes the key away from the item."""
+    if measure == "run":
+        given = [KEYS[k] for k in ("sets", "reps", "duration") if out.get(k)]
+        given += ["per_side"] if out.get("perSide") is True else []
+        if given:
+            raise EditError(
+                given[0], f"a run has no {', '.join(given)}: it counts recovery days instead"
+            )
+        out |= {"sets": 0, "reps": 0, "duration": 0, "perSide": None}
+    elif measure == "time":
+        if not out.get("duration"):
+            raise EditError("seconds", "measure time needs seconds a set, 1 to 3600")
+    else:
+        if out.get("duration"):
+            raise EditError("seconds", f"{measure} take no seconds; leave seconds out")
+        out["duration"] = 0
 
 
 def _not_programme(conn: sqlite3.Connection, user_id: int, tracker: Tracker) -> None:
@@ -649,6 +689,7 @@ def mark_day(
     *,
     source: str = APP,
     sets: int | None = None,
+    recovery: int | None = None,
 ) -> MarkEdit:
     """Set one item's mark on one date, or clear it with None: the stores' `toggle`, landing on
     a chosen mark. The week is the date's Monday, and must show the tracker. It is owned first,
@@ -658,6 +699,10 @@ def mark_day(
     that week has 1 or more sets. The mark then follows from it (`counted_mark`), and `mark` may be
     None. Without `sets` the day keeps no count, as a press on such an item in the app before
     K198 left none.
+
+    `recovery` is a run's recovery days, 0 to RECOVERY_MAX (K238-K241), stored as the day's
+    count + 1; the mark follows from it as from `sets`. A run refuses `sets`, and any other item
+    `recovery`.
 
     On a programme tracker the lock decides (spec §8): a day before yesterday is refused, naming
     the date; yesterday's mark is stored as late. The week is the engine's, so it is never owned
@@ -677,6 +722,7 @@ def mark_day(
     tracked = load_tracked(conn, user_id, tracker_id, week)
     items = week_items(tracker_id, tracked["plans"], week)
     item = items[_find(items, item_id, week)]
+    sets = _day_count(found, item, sets, recovery)
     if sets is not None:
         mark = counted_mark(found, item, sets, mark)
     programme = has_run(conn, user_id, tracker_id)
@@ -722,7 +768,10 @@ def mark_day(
         "copied_from": owned["copied_from"],
     }
     if any(counts):
-        edit["counts"] = counts
+        if is_recovery(item):
+            edit["recovery_days"] = recovery_days(counts)
+        else:
+            edit["counts"] = counts
     if programme:
         edit["late"] = day == when.today - timedelta(days=1)
     return edit
@@ -781,10 +830,45 @@ def set_rest_day(
     }
 
 
+def _day_count(tracker: Tracker, item: Item, sets: int | None, recovery: object) -> int | None:
+    """The day's count from `mark_day`'s `sets` or `recovery_days` (K238-K241): a run's recovery
+    days + 1, or the sets as given; None for neither. A run refuses `sets`, and any other item
+    `recovery_days`."""
+    run = tracker["kind"] in COUNTED_KINDS and is_recovery(item)
+    if run and sets is not None:
+        raise EditError(
+            "sets",
+            f"{item['name']} is a run, which counts recovery days, not sets: send "
+            f"`recovery_days` (0 to {RECOVERY_MAX}), or `mark` alone",
+        )
+    if recovery is None:
+        return sets
+    if not run:
+        raise EditError(
+            "recovery_days", f"{item['name']} is not a run; only a run counts recovery days"
+        )
+    if type(recovery) is not int or not 0 <= recovery <= RECOVERY_MAX:
+        raise EditError("recovery_days", f"must be a whole number from 0 to {RECOVERY_MAX}")
+    return recovery + 1
+
+
 def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) -> Mark:
     """The mark a day with `sets` counted takes (K198): `great-solid` once the count reaches the
     item's sets, `partial-solid` below them. Only a strength or mobility item with 1 or more sets
-    counts sets (K207). A `mark` sent beside the count must be that mark."""
+    counts sets (K207). A `mark` sent beside the count must be that mark.
+
+    A run's count is its recovery days + 1, 1 to MAX_RECOVERY_COUNT, and its day is always
+    `great-solid` (K238-K241)."""
+    if tracker["kind"] in COUNTED_KINDS and is_recovery(item):
+        if type(sets) is not int or not 1 <= sets <= MAX_RECOVERY_COUNT:
+            raise EditError("recovery_days", f"must be a whole number from 0 to {RECOVERY_MAX}")
+        if mark is not None and mark != "great-solid":
+            raise EditError(
+                "mark",
+                f"a run's day is marked great-solid, not {mark}. Send `mark` as null and "
+                "`recovery_days` sets it",
+            )
+        return "great-solid"
     if type(sets) is not int or not 1 <= sets <= MAX_COUNT:
         raise EditError("sets", f"must be a whole number from 1 to {MAX_COUNT}")
     if tracker["kind"] not in COUNTED_KINDS:

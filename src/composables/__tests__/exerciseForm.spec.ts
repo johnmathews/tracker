@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decimalOnly, digitsOnly, useExerciseForm } from '@/composables/exerciseForm'
+import { exercisePlanErrors, hasPlanErrors } from '@/composables/planErrors'
 
 describe('input cleaning', () => {
   it('keeps only digits for reps', () => {
@@ -93,5 +94,112 @@ describe('useExerciseForm', () => {
     expect(form.amountLabel.value).toBe('Reps')
     expect(form.value()).toMatchObject({ reps: 45 })
     expect(form.value()).not.toHaveProperty('duration')
+  })
+
+  it('counts steps as reps under its own word, and sends the measure (K238)', () => {
+    const form = useExerciseForm()
+    form.load({
+      id: 'wl',
+      name: 'Walking lunges',
+      measure: 'steps',
+      sets: 3,
+      reps: 20,
+      perSide: true,
+      target: 2,
+    })
+    expect(form.measure.value).toBe('steps')
+    expect(form.amountLabel.value).toBe('Steps')
+    expect(form.run.value).toBe(false)
+    expect(form.reps.value).toBe('20')
+    expect(form.value()).toEqual({
+      name: 'Walking lunges',
+      measure: 'steps',
+      sets: 3,
+      reps: 20,
+      perSide: true,
+      weight: undefined,
+      target: 2,
+    })
+    // Reps and time send no measure: an item without one reads as reps, or time with a duration.
+    form.onMeasure('reps')
+    expect(form.value()).not.toHaveProperty('measure')
+    form.onMeasure('time')
+    expect(form.value()).not.toHaveProperty('measure')
+    expect(form.value()).toMatchObject({ reps: 0, duration: 20 })
+  })
+
+  it('empties Sets, the amount and Sides on a run, and sends its weight and goal alone (K239)', () => {
+    const form = useExerciseForm()
+    form.load({ id: 'pu', name: 'Push-ups', sets: 3, reps: 12, perSide: true, target: 4 })
+    form.weight.value = '10'
+    form.onMeasure('run')
+    expect(form.run.value).toBe(true)
+    expect([form.sets.value, form.reps.value, form.perSide.value]).toEqual(['', '', false])
+    expect(form.value()).toStrictEqual({
+      name: 'Push-ups',
+      measure: 'run',
+      weight: 10,
+      target: 4,
+    })
+    // No sets or amount, so no message asks for them.
+    expect(hasPlanErrors(exercisePlanErrors(form))).toBe(false)
+  })
+
+  it('gives back what a run emptied when the measure leaves Run', () => {
+    const form = useExerciseForm()
+    form.load({ id: 'pu', name: 'Push-ups', sets: 3, reps: 12, perSide: true, target: 4 })
+    form.onMeasure('run')
+    form.onMeasure('steps')
+    expect([form.sets.value, form.reps.value, form.perSide.value]).toEqual(['3', '12', true])
+    expect(form.value()).toMatchObject({ measure: 'steps', sets: 3, reps: 12, perSide: true })
+  })
+
+  it('starts a run loaded as one at one set of one when it becomes reps (K104)', () => {
+    const form = useExerciseForm()
+    form.load({ id: 'pr', name: 'Park run', measure: 'run', reps: 0, weight: 8, target: 2 })
+    expect(form.measure.value).toBe('run')
+    expect(form.run.value).toBe(true)
+    expect([form.sets.value, form.reps.value]).toEqual(['', ''])
+    expect(form.value()).toStrictEqual({
+      name: 'Park run',
+      measure: 'run',
+      weight: 8,
+      target: 2,
+    })
+    form.onMeasure('reps')
+    expect([form.sets.value, form.reps.value, form.perSide.value]).toEqual(['1', '1', false])
+    expect(form.value()).toStrictEqual({
+      name: 'Park run',
+      sets: 1,
+      reps: 1,
+      perSide: false,
+      weight: 8,
+      target: 2,
+    })
+  })
+
+  it('starts an emptied field at one, and forgets a run’s blanks on load', () => {
+    const form = useExerciseForm()
+    form.load()
+    form.sets.value = ''
+    form.onMeasure('run')
+    form.load({ id: 'pr', name: 'Park run', measure: 'run', reps: 0, target: 2 })
+    form.onMeasure('time')
+    expect([form.sets.value, form.reps.value]).toEqual(['1', '1'])
+    form.load()
+    form.sets.value = ''
+    form.onMeasure('run')
+    form.onMeasure('reps')
+    expect([form.sets.value, form.reps.value]).toEqual(['1', '1'])
+  })
+
+  it('reads a measure it doesn’t offer as reps, and changes nothing on the same one', () => {
+    const form = useExerciseForm()
+    form.load({ id: 'pl', name: 'Plank', sets: 3, reps: 0, duration: 45, target: 2 })
+    form.onMeasure('time')
+    expect(form.reps.value).toBe('45')
+    form.onMeasure('swim')
+    expect(form.measure.value).toBe('reps')
+    expect(form.amountLabel.value).toBe('Reps')
   })
 })

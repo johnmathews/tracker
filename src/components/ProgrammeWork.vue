@@ -20,7 +20,11 @@ const total = computed(() =>
     ? {
         series: work.value.total,
         line: workLine(work.value.total, current.value, true),
-        leftOut: leftOutLine(work.value.total.leftOut),
+        // A run has no chart (K240): the line says why it is left out.
+        leftOut: leftOutLine(
+          work.value.total.leftOut,
+          work.value.activities.map((a) => a.name),
+        ),
       }
     : null,
 )

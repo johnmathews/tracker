@@ -176,6 +176,11 @@ that counts sets in the plan its week shows: a strength or mobility item with 1 
 (`validate.counted_sets`, K200, K207). The tick write and the import drop any other count and keep the
 mark. Every reader of marks reads the masks alone, so the count changes nothing they see.
 
+**A run's days of recovery** (K240). A run (`measure: "run"`) counts as one set, so its day is
+always `great-solid`. Its count is the days of recovery plus one, 1 to 4, since 0 is no count;
+`validate.recovery_days` takes the one away for every reader, and a count above 4 is dropped
+with the mark kept. **Steps** (`measure: "steps"`, K238) count sets exactly as reps do.
+
 The schema version lives in `PRAGMA user_version`, and `db.migrate` applies each step in order at
 startup inside a transaction. Version 1 is the first six tables; version 2 adds `partial` and
 `missed` (default 0), so every tick stored before marks had kinds reads as `great`; version 3 adds
@@ -561,7 +566,7 @@ day). An optional `sets`, a whole number from 1 to 20, is the day's counted sets
 beside a mark, it replaces the day's count. Left out or null, it clears the day's count, and so
 does a null mark. A `sets` beside a null mark, or one that is not a whole number from 1 to 20 (a
 boolean included), gets 400 `invalid`. The server keeps a count only on a strength or mobility item with 1 or more
-sets in the plan its week shows (K200, K207): any other `sets` is dropped and the mark kept, with no
+sets in the plan its week shows, or on a run from 1 to 4 (K200, K207, K240): any other `sets` is dropped and the mark kept, with no
 error. The response is
 `{"days": [...], "counts": [...]}`: the item's seven marks and its seven counts, 0 for a day
 without one. The old `{"done": bool}` body, from a
@@ -905,6 +910,12 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   `great-solid` once it reaches the item's sets, `partial-solid` below them. `mark` may then be
   null, but it is still required. A `mark` sent beside the count must be that mark, or the call
   is refused with both named. Without `sets` the day keeps no count, so a mark alone clears one.
+- **`mark_day` counts a run's days of recovery** (K240). `recovery_days`, 0 to 3, is for a run
+  alone, stored plus one; a run refuses `sets`. The readers give a run's `recovery_days` in place
+  of `counts`.
+- **`measure`** (K238, K239) on `add_item` and `update_item`: `reps`, `time`, `steps` or `run`.
+  Steps keep reps; a run drops sets, reps, seconds and per-side and refuses them in the same
+  call; `time` needs `seconds`. The item stores `measure` only for steps and a run.
 - **Ids are made by the server**, in the app's shape: `x`, the time in milliseconds in base 36, and
   four random base-36 characters. An id already used in the tracker is never reused.
 - **`mark_day`** marks one item on one date. The week is that date's Monday and the day its
@@ -1815,7 +1826,10 @@ cleared row counts as the account's own), so a second run adds nothing, and an e
 has. The demo uses the default plan's ids, and shows every kind in every drawing, met and unmet
 goals, and a day over the pick. This week's squats (3 sets) count sets (K198): 1 of 3 on Monday
 and 3 of 3 on Tuesday and Friday, each beside the mark the count sets. A day after today has no
-mark and no count, and a day the account has marked keeps its mark with no count. Push-ups,
+mark and no count, and a day the account has marked keeps its mark with no count. Walking lunges
+(3 × 20 steps, K238) and a Park run (K239) join the strength tracker, with marks and a run's days
+of recovery (K240); an account seeded before them gets the two added to the demo weeks' plans,
+unless the tracker has had them before. Push-ups,
 Running and Fish get details, so the item page has something to show.
 It stays local-only because it makes a fixed, confirmed account with a known password, which must
 never exist on a public host. A visitor to a public host uses Try the demo instead (§4, guest

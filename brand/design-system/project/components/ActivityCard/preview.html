@@ -108,7 +108,7 @@
   <div class="form" data-draw="closed"></div>
 
   <div class="gap"></div>
-  <p class="variant label">Plank, open in place in 2px ink: Name, Measure (Reps, Time or Neither), Sides, a line per value, then More. One card is open at a time</p>
+  <p class="variant label">Plank, open in place in 2px ink: Name, Measure (Reps, Time, Steps, Run or None), Sides, a line per value, then More. One card is open at a time</p>
   <div class="form" data-draw="open"></div>
 
   <div class="gap"></div>
@@ -166,7 +166,7 @@
   }
 
   const plankBody = (moreOpen) => `${field('Name', tf('Plank'), '', 'activity-name')}
-    ${seg('Measure', ['Reps', 'Time', 'Neither'], 'Time', 'activity-measure')}
+    ${seg('Measure', ['Reps', 'Time', 'Steps', 'Run', 'None'], 'Time', 'activity-measure')}
     ${seg('Sides', ['Per set', 'Each side'], 'Per set', 'activity-sides')}
     <ul class="vlist" aria-label="Plank’s values">${line('target', 'Times a week', '3')}${line('sets', 'Sets', '3')}${line('duration', 'Hold', '30 s, +5 s every 2 weeks, up to 90 s')}${line('weight', 'Weight', 'None', true)}</ul>
     ${more('More: key, notes, link', moreOpen)}

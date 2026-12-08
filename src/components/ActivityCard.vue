@@ -10,6 +10,7 @@ import {
   Trash2,
 } from '@lucide/vue'
 import {
+  MEASURE_OPTIONS,
   measureOf,
   renameActivity,
   ruleLine,
@@ -61,14 +62,22 @@ const cardio = computed(() => props.doc.kind === 'cardio')
 const last = computed(() => props.index === props.doc.activities.length - 1)
 const named = computed(() => activity.value.name || 'this activity')
 
-/** The value lines, by kind and measure; and which of them the activity can go without (M2). */
+/** Reps, Time, Steps, Run or None (K242). */
+const measureNow = computed(() => measureOf(activity.value))
+/** A run (K239): no Sets line, no Reps or Hold, and its Sides greyed out (K241). */
+const run = computed(() => measureNow.value === 'run')
+/**
+ * The value lines, by kind and measure; and which of them the activity can go without (M2). Steps
+ * keep their count in `reps`, under the label "Steps" (K238).
+ */
 const fields = computed<Field[]>(() => {
   if (cardio.value) return ['target', 'duration', 'distance']
-  const measure = measureOf(activity.value)
-  const per: Field[] = measure === 'reps' ? ['reps'] : measure === 'time' ? ['duration'] : []
+  const measure = measureNow.value
+  const per: Field[] =
+    measure === 'reps' || measure === 'steps' ? ['reps'] : measure === 'time' ? ['duration'] : []
   return [
     'target',
-    'sets',
+    ...(run.value ? [] : (['sets'] as Field[])),
     ...per,
     ...(props.doc.kind === 'strength' ? (['weight'] as Field[]) : []),
   ]
@@ -107,18 +116,13 @@ const name = computed({
   set: (v: string) => renameActivity(props.doc, props.session, props.index, v),
 })
 const measure = computed({
-  get: () => measureOf(activity.value),
+  get: () => measureNow.value,
   set: (v: string) => setMeasure(props.doc, activity.value, v as Measure),
 })
 const sides = computed({
   get: () => (activity.value.perSide ? 'each' : 'set'),
   set: (v: string) => setActivityField(activity.value, 'perSide', v === 'each' ? true : undefined),
 })
-const MEASURES = [
-  { value: 'reps', label: 'Reps' },
-  { value: 'time', label: 'Time' },
-  { value: 'neither', label: 'Neither' },
-]
 const SIDES = [
   { value: 'set', label: 'Per set' },
   { value: 'each', label: 'Each side' },
@@ -193,8 +197,8 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
 <!--
   The ActivityCard card (brand/design-system/project/components/ActivityCard): one activity in the
   programme builder. Closed, its name and its rule in a line, with any problem under it; open in
-  place in 2px ink (K147), its fields: Name, Measure, Sides, a ValueField line per value, then More
-  (key, notes, link). The ⋯ Menu moves or removes it. It reads and writes the draft (spec F1).
+  place in 2px ink (K147), its fields: Name, Measure (Reps, Time, Steps, Run or None, K242), Sides
+  (greyed out on a run, K241), a ValueField line per value, then More (key, notes, link). The ⋯ Menu moves or removes it. It reads and writes the draft (spec F1).
 -->
 <template>
   <li
@@ -296,13 +300,14 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
         <SegmentedControl
           v-model="measure"
           label="Measure"
-          :options="MEASURES"
+          :options="MEASURE_OPTIONS"
           data-testid="activity-measure"
         />
         <SegmentedControl
           v-model="sides"
           label="Sides"
           :options="SIDES"
+          :disabled="run"
           data-testid="activity-sides"
         />
       </template>
@@ -313,6 +318,7 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
           ref="values"
           :doc="doc"
           :field="f"
+          :measure="measureNow"
           :value="activity[f]"
           :optional="optional(f)"
           :activity="activity.name"

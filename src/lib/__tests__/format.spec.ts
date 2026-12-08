@@ -145,10 +145,25 @@ const FORMATS: Record<string, Format> = {
     cachedItem: ['2026-10-19'],
     tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
   },
+  // Steps and Run (K238, K239): an exercise may keep a `measure`, which an older tab would strip.
+  'tracker-cache-v10:': {
+    marks: MARK_NAMES,
+    exercise: ['duration', 'id', 'measure', 'name', 'perSide', 'reps', 'sets', 'target', 'weight'],
+    cardio: ['distance', 'duration', 'id', 'name', 'target'],
+    food: ['id', 'name', 'target'],
+    sections: ['sections', 'settings', 'trackers'],
+    section: ['counts', 'detailRevs', 'details', 'log', 'plans', 'rest', 'revs'],
+    details: ['fields', 'notes'],
+    cachedItem: ['2026-10-19'],
+    tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
+  },
 }
 
-/** The fields a normaliser keeps from an item with every field set, and one it should drop. */
-function keptFields(normalise: (v: unknown) => object | null): string[] {
+/**
+ * The fields a normaliser keeps from an item with every field set, and one it should drop, then
+ * from the same item with each of `measures` (K238): the keys any of them keeps.
+ */
+function keptFields(normalise: (v: unknown) => object | null, measures: string[] = []): string[] {
   const full = {
     id: 'x',
     name: 'Squats',
@@ -162,7 +177,10 @@ function keptFields(normalise: (v: unknown) => object | null): string[] {
     notes: 'a note',
     probe: 'not a field',
   }
-  return Object.keys(normalise(full) ?? {}).sort()
+  const keys = [full, ...measures.map((measure) => ({ ...full, measure }))].flatMap((item) =>
+    Object.keys(normalise(item) ?? {}),
+  )
+  return [...new Set(keys)].sort()
 }
 
 describe('the stored format (K14)', () => {
@@ -193,7 +211,7 @@ describe('the stored format (K14)', () => {
     })!
     const now = {
       marks: [...MARKS],
-      exercise: keptFields(normaliseExercise),
+      exercise: keptFields(normaliseExercise, ['steps', 'run']),
       cardio: keptFields(normaliseCardio),
       food: keptFields(normaliseFood),
       sections: Object.keys(state).sort(),

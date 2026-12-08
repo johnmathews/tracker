@@ -167,6 +167,15 @@ type Counts = list[int]
 #: Each week's counted items by item id; a row with no count is left out.
 type CountLog = dict[str, dict[str, Counts]]
 NO_COUNTS: Counts = [0] * 7
+#: What a strength or mobility item counts besides reps and time (K238-K241, Steps and Run).
+#: Absent, an item counts reps, or time when it has a duration. `steps` is reps in every way but
+#: its word; `run` has no sets, reps, duration or per-side, and its day's count is recovery days.
+type Measure = Literal["steps", "run"]
+MEASURES: tuple[Measure, ...] = ("steps", "run")
+#: A run's most days of recovery (K238-K241). A run's day stores recovery days + 1, so 0 still
+#: means no count: 1 to MAX_RECOVERY_COUNT.
+RECOVERY_MAX = 3
+MAX_RECOVERY_COUNT = RECOVERY_MAX + 1
 #: A tracker's rest days (K218): each Monday to a 7-bit mask of its rest days, Monday in bit 0,
 #: as `rest_days` stores them. A week with no rest day is left out.
 type RestLog = dict[str, int]
@@ -667,14 +676,19 @@ def normalise_exercise(v: object) -> Item | None:
     ):
         return None
     out: Item = {"id": v["id"], "name": v["name"]}
-    sets = to_int(v.get("sets"), 0)
+    measure = v.get("measure")
+    if measure in MEASURES:
+        out["measure"] = measure
+    # A run keeps no sets, reps, duration or per-side, and steps no duration (K238-K241).
+    run = measure == "run"
+    sets = 0 if run else to_int(v.get("sets"), 0)
     if sets > 0:
         out["sets"] = min(MAX_SETS, sets)
-    out["reps"] = max(0, to_int(v.get("reps"), 0))
-    duration = to_int(v.get("duration"), 0)
+    out["reps"] = 0 if run else max(0, to_int(v.get("reps"), 0))
+    duration = 0 if measure in MEASURES else to_int(v.get("duration"), 0)
     if duration > 0:
         out["duration"] = min(MAX_DURATION, duration)
-    if isinstance(v.get("perSide"), bool):
+    if isinstance(v.get("perSide"), bool) and not run:
         out["perSide"] = v["perSide"]
     weight = normalise_weight(v.get("weight"))
     if weight is not None:
@@ -706,7 +720,7 @@ def normalise_cardio(v: object) -> Item | None:
 
 def normalise_mobility(v: object) -> Item | None:
     """A mobility item: an exercise's sets, reps or hold time and each side, with no weight
-    (W8). As the web app's `normaliseMobility`."""
+    (W8), and steps or a run as an exercise has them. As the web app's `normaliseMobility`."""
     item = normalise_exercise(v)
     if item is not None:
         item.pop("weight", None)
@@ -963,18 +977,37 @@ def strict_kind_item(kind: TypeId, raw: object) -> StrictItem:
         problems.append("name is empty")
     elif len(name) > MAX_NAME:
         problems.append(f"name is over {MAX_NAME} characters")
-    if (
-        kind in (STRENGTH.id, MOBILITY.id)
-        and to_int(raw.get("reps"), 0) > 0
-        and to_int(raw.get("duration"), 0) > 0
-    ):
-        problems.append("give reps or seconds, not both")
+    if kind in (STRENGTH.id, MOBILITY.id):
+        problems += _measure_problems(raw)
     if problems:
         return StrictItem(None, problems)
     item = KIND_NORMALISERS[kind]({**raw, "name": name})
     # The checks above cover what the normaliser rejects, so it never returns None here.
     assert item is not None
     return StrictItem(item)
+
+
+def _measure_problems(raw: Mapping[str, Any]) -> list[str]:
+    """What an exercise's fields get wrong for its measure (K238-K241): a measure that is none,
+    sets, reps, seconds or per-side on a run, seconds on steps, and reps and seconds both."""
+    measure = raw.get("measure")
+    reps, duration = to_int(raw.get("reps"), 0), to_int(raw.get("duration"), 0)
+    if measure is not None and measure not in MEASURES:
+        return ["measure must be steps or run, or left out for reps or time"]
+    if measure == "run":
+        given = {
+            "sets": to_int(raw.get("sets"), 0) > 0,
+            "reps": reps > 0,
+            "seconds": duration > 0,
+            "per_side": raw.get("perSide") is True,
+        }
+        has = [word for word, yes in given.items() if yes]
+        return [f"a run has no {', '.join(has)}"] if has else []
+    if measure == "steps" and duration > 0:
+        return ["steps take no seconds"]
+    if reps > 0 and duration > 0:
+        return ["give reps or seconds, not both"]
+    return []
 
 
 def is_mark(v: object) -> TypeIs[Mark]:
@@ -1036,26 +1069,61 @@ def plan_source(plans: Mapping[str, object], week: str) -> str | None:
 COUNTED_KINDS: tuple[TypeId, ...] = (STRENGTH.id, MOBILITY.id)
 
 
+def is_recovery(item: Mapping[str, object] | None) -> bool:
+    """Whether `item` is a run (K238-K241), whose day's count is recovery days + 1."""
+    return item is not None and item.get("measure") == "run"
+
+
+def is_steps(item: Mapping[str, object] | None) -> bool:
+    """Whether `item` counts steps (K238-K241): reps in every way but the word."""
+    return item is not None and item.get("measure") == "steps"
+
+
 def counted_sets(kind: str, item: Mapping[str, object] | None) -> int:
     """The sets a day of `item` counts against (K198, K207): its sets when it has 1 or more on a
-    strength or mobility tracker, timed or by reps, else 0, as the app's `countedSets`
+    strength or mobility tracker, timed, by reps or by steps, else 0, as the app's `countedSets`
     (`fixtures/counted-sets.json` holds both to the same cases). 0 means the item never keeps a
-    count."""
+    count. A run counts 1 (K238-K241), so its day is always `great-solid`, and its count is
+    recovery days + 1 (`recovery_days`)."""
     if kind not in COUNTED_KINDS or item is None:
         return 0
+    if is_recovery(item):
+        return 1
     sets = item.get("sets", 0)
     return sets if type(sets) is int and sets >= 1 else 0
 
 
+def keeps_count(kind: str, item: Mapping[str, object] | None, count: int) -> bool:
+    """Whether a day of `item` keeps `count` (K200): an item that counts sets keeps 1 to
+    MAX_COUNT, and a run 1 to MAX_RECOVERY_COUNT (K238-K241). 0, no count, fits any item."""
+    if count == 0:
+        return True
+    if not counted_sets(kind, item):
+        return False
+    return count <= (MAX_RECOVERY_COUNT if is_recovery(item) else MAX_COUNT)
+
+
+def recovery_days(counts: Sequence[int]) -> list[int | None]:
+    """A run's days as recovery days (K238-K241): each stored count less 1, so an easy run reads
+    0, and None for a day without a count or with one no run keeps. The one place the stored +1
+    comes off."""
+    return [n - 1 if 1 <= n <= MAX_RECOVERY_COUNT else None for n in counts]
+
+
 def keep_counted(counts: CountLog, kind: str, plans: Plans) -> CountLog:
     """`counts` left only on items that count sets (`counted_sets`) in the plan each week shows
-    (`plan_source`), as a tick write keeps them (JOH-15). A week with no plan shows the defaults,
-    which have no sets, so it keeps none. A row or week left with nothing drops out."""
+    (`plan_source`), as a tick write keeps them (JOH-15), and on a run only from 1 to
+    MAX_RECOVERY_COUNT (`keeps_count`). A week with no plan shows the defaults, which have no
+    sets, so it keeps none. A row or week left with nothing drops out."""
     out: CountLog = {}
     for week, rows in counts.items():
         source = plan_source(plans, week)
         items = {it["id"]: it for it in plans[source]} if source is not None else {}
-        kept = {i: row for i, row in rows.items() if counted_sets(kind, items.get(i))}
+        kept: dict[str, Counts] = {}
+        for i, row in rows.items():
+            days = [n if keeps_count(kind, items.get(i), n) else 0 for n in row]
+            if any(days):
+                kept[i] = days
         if kept:
             out[week] = kept
     return out

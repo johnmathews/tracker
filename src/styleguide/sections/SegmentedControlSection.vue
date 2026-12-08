@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { MEASURE_OPTIONS } from '@/lib/trackerTypes'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -18,6 +19,7 @@ const REPS_COUNT = [
 const theme = ref('system')
 const themeFocus = ref('light')
 const repsCount = ref('each-side')
+const measure = ref('run')
 </script>
 
 <!-- The card's states (components/SegmentedControl/preview.html). The ids sit on the control's
@@ -48,7 +50,15 @@ const repsCount = ref('each-side')
         :options="REPS_COUNT"
       />
     </StateExample>
-    <StateExample state="Disabled">
+    <StateExample state="Four choices: what a set is counted in (K238, K239)">
+      <SegmentedControl
+        id="sg-segmented-control-measure"
+        v-model="measure"
+        label="Measure"
+        :options="MEASURE_OPTIONS"
+      />
+    </StateExample>
+    <StateExample state="Disabled: a run’s Sides, its label faded with it (K241)">
       <SegmentedControl
         id="sg-segmented-control-reps-disabled"
         model-value="per-set"

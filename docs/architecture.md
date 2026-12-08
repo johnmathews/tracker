@@ -29,7 +29,7 @@ the old section names as their ids: `SECTIONS` maps `exercise`, `cardio` and `di
 and `FIRST_NAMES` names them Strength, Cardio and Food. Each kind gives:
 
 - its name on the new tracker page's Kind control and the two lines under it (`label`,
-  `settings`: "Strength", "Log sets, reps, time and weight."; K128), the label of one item and of several (`itemLabel`, `itemsLabel`: "Exercise",
+  `settings`: "Strength", "Log sets, reps, steps, time, runs and weight."; K128, K238, K239), the label of one item and of several (`itemLabel`, `itemsLabel`: "Exercise",
   "Exercises", as in "Exercises a day"), and the Add button's words (`addLabel`: "Add exercise",
   "Add cardio", "Add food", and "Add exercise" again for mobility, K140);
 - the plan fields an item has (`plan`: an exercise's for strength and mobility, cardio's or a
@@ -138,7 +138,9 @@ scrolling or Esc hides the button, and so does a new week or Edit plan. Back fro
 page, the button shows again with focus on it (`rememberBlankAdd`), as Edit plan's Add takes
 focus back (K104). A programme tracker has none.
 The item page and the new item page share the plan's controls, `PlanFields.vue`, which shows the
-fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. It takes an
+fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. Measure offers
+Reps, Time, Steps and Run (`MEASURE_OPTIONS` in `trackerTypes.ts`, K238, K239): Steps names the
+amount "Steps", and a run disables Sets, the amount and Sides in place. It takes an
 exercise's field state and input cleaning through
 `useExerciseForm` (`src/composables/exerciseForm.ts`) and the `PerSideToggle` segmented control,
 and a cardio item's Minutes and Distance in km through `useCardioForm`
@@ -507,10 +509,11 @@ with storage blocked or full the app keeps working in memory.
 | Key                                            | Holds                                                                           | Written |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------- |
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
-| `tracker-cache-v9:<user>`                      | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
-| `tracker-outbox-v9:<user>`                     | writes not yet sent (§7)                                                        | yes     |
+| `tracker-cache-v10:<user>`                     | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
+| `tracker-outbox-v10:<user>`                    | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`; a `pressAnimation` written before K206 is read once, for the account (§3) | both    |
+| `tracker-cache-v9:<user>`, `-outbox-v9:<user>` | the cache and outbox from before Steps and Run; moved at sign-in as they are    | never   |
 | `tracker-cache-v8:<user>`, `-outbox-v8:<user>` | the cache and outbox from before rest days; moved at sign-in as they are        | never   |
 | `tracker-cache-v7:<user>`, `-outbox-v7:<user>` | the cache and outbox from before counted sets; moved at sign-in as they are     | never   |
 | `tracker-cache-v6:<user>`, `-outbox-v6:<user>` | the cache and outbox from before details had weeks; moved at sign-in (below)    | never   |
@@ -616,6 +619,13 @@ Monday first, read by `normaliseRest`, which drops a key that isn't a real Monda
 no rest day. A `-v8` cache and outbox move as they are, whole, and read as having no rest days,
 since none in them has one. A tab still open on `-v8` code would write the cache back without its
 rest days.
+
+The names went to `-v10` on 2026-12-08, when an exercise could be counted in steps or be a run
+(K238, K239). A `-v10` cache keeps the `-v9` shape, and an exercise or mobility item may carry
+`measure`, `"steps"` or `"run"`, which `normaliseExercise` and `normaliseMobility` keep. A run
+keeps only its weight and goal, with reps 0. A `-v9` cache and outbox move as they are, and their
+items read as reps or time, as before. A tab still open on `-v9` code would write the cache back
+without the measure, so a steps item would read as reps and a run as an empty exercise.
 
 **Migration.** Before weekly plans, one list served every week: `{ exercises, log }` under
 `tracker-v1` (the design prototype's shape, under its key renamed) and `{ foods, log }` under
@@ -889,7 +899,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   opens. It shares the item page's `data-slot`, so it takes the same sizes. The head's first line
   has Back to the week, then Cancel and "Add exercise"; then "New exercise" (the `<h1>`, in `label`
   style) and an empty Name field, which takes focus. The plan always shows and Recent weeks never;
-  Notes and Details follow the type's arrangement. A new exercise starts at one set of one rep
+  Notes and Details follow the type's arrangement. Notes is an open TextArea, 3 lines tall, from
+  the start (K237). A new exercise starts at one set of one rep
   (`NEW_EXERCISE_AMOUNT`), three times a week. The page is a form: nothing reaches a store until Add,
   which checks every field (focus on the first error), then calls the store's `add…` action, sets
   the notes and fields on the new id, and leaves for the week.

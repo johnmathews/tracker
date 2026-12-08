@@ -155,6 +155,30 @@ describe('itemHistory', () => {
     expect(weeks[2]).not.toHaveProperty('sets')
   })
 
+  it('marks a run’s counted week as days of recovery, and a week of reps not (K240)', () => {
+    const run = { id: 'rn', name: 'Run', measure: 'run', reps: 0, target: 3 } as Tracked
+    const weeks = itemHistory({
+      plans: { '2026-10-19': [run] },
+      log: { '2026-10-19': { rn: ['great-solid', _, 'great-solid', _, _, _, _] } },
+      counts: { '2026-10-19': { rn: [1, 0, 4, 0, 0, 0, 0] } },
+      id: 'rn',
+      week: '2026-10-19',
+      currentWeek: '2026-10-19',
+      fallback: [],
+    })
+    expect(weeks[0]).toMatchObject({ counts: [1, 0, 4, 0, 0, 0, 0], sets: 0, recovery: true })
+    const reps = itemHistory({
+      plans: { '2026-10-19': [{ ...PU, sets: 2 } as Tracked] },
+      log: { '2026-10-19': { pu: ['great-solid', _, _, _, _, _, _] } },
+      counts: { '2026-10-19': { pu: [2, 0, 0, 0, 0, 0, 0] } },
+      id: 'pu',
+      week: '2026-10-19',
+      currentWeek: '2026-10-19',
+      fallback: [],
+    })
+    expect(reps[0]).not.toHaveProperty('recovery')
+  })
+
   it('shows a week with no log as seven empty boxes', () => {
     const weeks = itemHistory({
       plans: PLANS,

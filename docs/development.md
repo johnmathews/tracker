@@ -332,7 +332,11 @@ listed in [api.md](api.md) §10):
   normal form. `src/lib/__tests__/itemSections.spec.ts` and the API's `test_item_sections.py` both
   run every case, and the web spec also covers showing, hiding and moving a section.
 - `fixtures/counted-sets.json`: which items count sets (K198, K207): a strength or mobility item
-  with 1 set or more, and none with 0 sets, a non-number, cardio, a food or no item.
+  with 1 set or more, and none with 0 sets, a non-number, cardio, a food or no item; steps as
+  reps, and a run as 1 (K238, K240). Its `recovery` block holds a run's press cycle (0 to 4, then
+  empty), its long press, and what a write keeps and reads as days, for `test_parity.py`.
+- `fixtures/programmes/valid/steps-and-run.json` (with its expansion) and `format-example.json`
+  (the MCP's `programme_format` example: the spec example plus a steps activity and a run).
   `src/lib/__tests__/counts.spec.ts` (`countedSets`) and the API's `test_parity.py`
   (`counted_sets`) both run every case.
 - `src/lib/__tests__/trackerTypes.spec.ts`: also each type's cycle, which `cycleFor` reads, its

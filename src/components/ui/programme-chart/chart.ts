@@ -1,4 +1,6 @@
+import type { ExerciseMeasure } from '@/lib/storage'
 import {
+  activityMeasure,
   dayText,
   increaseOf,
   madeOnText,
@@ -90,6 +92,11 @@ const UNITS: Record<Field, string> = {
   target: 'a week',
 }
 
+/** A field's unit for an activity of `measure`: an activity in steps counts steps (K238). */
+function unitOf(field: Field, measure: ExerciseMeasure | undefined): string {
+  return field === 'reps' && measure === 'steps' ? 'steps' : UNITS[field]
+}
+
 type Clock = { state: string; until: string | null; reason: string | null }
 
 /** The activity's clock today, from the run's; none for an activity not in the run today. */
@@ -103,17 +110,20 @@ function dayIndex(monday: string, day: string): number {
   return Math.round((at(day) - at(monday)) / 86_400_000)
 }
 
+/** The activity as the run's document writes it, or as the change that added it does. */
+function docActivity(run: Run, key: string): DocActivity | undefined {
+  const added = run.log.find(
+    (e) => e.change.type === 'add-activity' && (e.change.activity as DocActivity).key === key,
+  )
+  return run.doc.activities.find((a) => a.key === key) ?? (added?.change.activity as DocActivity)
+}
+
 /**
  * The progression a field follows, from the run's document or the change that added the activity.
  * Asked only of a field `increaseOf` says progresses, so there is one.
  */
 function ruleOf(run: Run, key: string, field: Field): Record<string, unknown> {
-  const added = run.log.find(
-    (e) => e.change.type === 'add-activity' && (e.change.activity as DocActivity).key === key,
-  )
-  const activity =
-    run.doc.activities.find((a) => a.key === key) ?? (added!.change.activity as DocActivity)
-  return activity[field] as Record<string, unknown>
+  return docActivity(run, key)![field] as Record<string, unknown>
 }
 
 /** A number, or a parameter's value in the run. */
@@ -121,9 +131,15 @@ function numberOf(run: Run, v: unknown): number {
   return typeof v === 'string' && v.startsWith('$') ? run.params[v.slice(1)]! : Number(v)
 }
 
-/** "7.5% a week", "2.5 kg a week", "5 s every 2 weeks". */
-function increaseWords(change: Record<string, unknown>, field: Field, every = 1): string {
-  const how = typeof change.rate === 'number' ? `${change.rate}%` : `${change.add} ${UNITS[field]}`
+/** "7.5% a week", "2.5 kg a week", "5 s every 2 weeks", "2 steps a week". */
+function increaseWords(
+  change: Record<string, unknown>,
+  field: Field,
+  every = 1,
+  measure?: ExerciseMeasure,
+): string {
+  const unit = unitOf(field, measure)
+  const how = typeof change.rate === 'number' ? `${change.rate}%` : `${change.add} ${unit}`
   return `${how} ${every > 1 ? `every ${every} weeks` : 'a week'}`
 }
 
@@ -144,15 +160,20 @@ function increases(run: Run, key: string, field: Field): LogEntry[] {
  * How the field goes up as of today: the latest Set increase in force, else the document's rule.
  * A Set increase keeps the rule's cadence (§8.1).
  */
-function increaseNow(run: Run, key: string, field: Field): string {
+function increaseNow(
+  run: Run,
+  key: string,
+  field: Field,
+  measure: ExerciseMeasure | undefined,
+): string {
   const rule = ruleOf(run, key, field)
   const every = Number(rule.every ?? 1)
   const latest = increases(run, key, field)
     .filter((e) => e.from <= run.today)
     .at(-1)
-  if (latest) return increaseWords(latest.change, field, every)
+  if (latest) return increaseWords(latest.change, field, every, measure)
   const how = 'rate' in rule ? { rate: numberOf(run, rule.rate) } : { add: numberOf(run, rule.add) }
-  return increaseWords(how, field, every)
+  return increaseWords(how, field, every, measure)
 }
 
 /** The field to chart: the one the activity progresses, else its first of weight, reps, time,
@@ -165,7 +186,12 @@ function fieldOf(run: Run, key: string, cells: Cell[]): Field {
 }
 
 /** The change lines: the charted field's Set value and Set increase, not undone, in the grid. */
-function changesOf(run: Run, key: string, field: Field): ActivityChart['changes'] {
+function changesOf(
+  run: Run,
+  key: string,
+  field: Field,
+  measure: ExerciseMeasure | undefined,
+): ActivityChart['changes'] {
   const out: ActivityChart['changes'] = []
   for (const e of run.log) {
     const c = e.change
@@ -174,7 +200,9 @@ function changesOf(run: Run, key: string, field: Field): ActivityChart['changes'
     const column = run.grid.weeks.findIndex((w) => w.monday === weekOf(run.grid, e.from)?.monday)
     if (column < 0) continue
     const what =
-      c.type === 'set-value' ? valueText(field, Number(c.value)) : increaseWords(c, field)
+      c.type === 'set-value'
+        ? valueText(field, Number(c.value), measure)
+        : increaseWords(c, field, 1, measure)
     out.push({
       at: column + dayIndex(run.grid.weeks[column]!.monday, e.from) / 7,
       label: `${what}, from ${madeOnText(e.from)}`,
@@ -199,6 +227,9 @@ export function activityChart(run: Run, key: string): ActivityChart | null {
   if (!activity) return null
   const cells = run.grid.weeks.map((w) => w.cells[key]).filter((c): c is Cell => !!c)
   const field = fieldOf(run, key, cells)
+  // Steps (K238) word the reps as steps: from the document, else the values the server sent.
+  const measure =
+    activityMeasure(docActivity(run, key)) ?? cells.find((c) => c.values?.measure)?.values?.measure
   // A cardio session's time reads in minutes; every other value as the server sends it.
   const minutes = field === 'duration' && run.kind === 'cardio'
   const shown = (v: number) => (minutes ? v / 60 : v)
@@ -233,7 +264,7 @@ export function activityChart(run: Run, key: string): ActivityChart | null {
       state: cell.state,
       value: segments.at(-1)?.value ?? null,
       segments,
-      plan: planText(run, cell, field),
+      plan: planText(run, cell, field, measure),
       done,
       doneText: done
         ? `${done.done} of ${done.target}${i === now && week.current ? ' so far' : done.met ? ', goal met' : ''}`
@@ -250,22 +281,29 @@ export function activityChart(run: Run, key: string): ActivityChart | null {
     else pauses.push({ from: i, to: i, reason: run.grid.weeks[i]!.cells[key]!.reason })
   })
 
+  const noun =
+    field === 'duration' ? 'time' : field === 'reps' && measure === 'steps' ? 'steps' : field
   return {
     name: activity.name,
     field,
-    unit: minutes ? 'min' : UNITS[field],
-    label: `${activity.name}: planned ${field === 'duration' ? 'time' : field} for each week, with the weeks done so far`,
+    unit: minutes ? 'min' : unitOf(field, measure),
+    label: `${activity.name}: planned ${noun} for each week, with the weeks done so far`,
     weeks,
     now,
-    changes: changesOf(run, key, field),
+    changes: changesOf(run, key, field, measure),
     pauses,
-    lede: ledeOf(run, key, field, activity.endedOn),
+    lede: ledeOf(run, key, field, activity.endedOn, measure),
     endsShort: run.endsShort.find((e) => e.key === key)?.message ?? null,
   }
 }
 
 /** A week's plan in words: the value (each, when a change split the week), then the sets line. */
-function planText(run: Run, cell: Cell, field: Field): string {
+function planText(
+  run: Run,
+  cell: Cell,
+  field: Field,
+  measure: ExerciseMeasure | undefined,
+): string {
   if (cell.state === 'paused') {
     return cell.reason ? `Paused, ${cell.reason.toLowerCase()}` : 'Paused'
   }
@@ -276,12 +314,12 @@ function planText(run: Run, cell: Cell, field: Field): string {
     ? splits
         .map((s, i) =>
           i === 0
-            ? valueText(field, s.value)
-            : `then ${valueText(field, s.value)} from ${weekdayText(s.from)}`,
+            ? valueText(field, s.value, measure)
+            : `then ${valueText(field, s.value, measure)} from ${weekdayText(s.from)}`,
         )
         .join(', ')
-    : valueText(field, cell.values[field]!)
-  return [value, setsLine(cell.values, run.kind)].filter(Boolean).join(', ')
+    : valueText(field, cell.values[field]!, measure)
+  return [value, setsLine(cell.values, run.kind, measure)].filter(Boolean).join(', ')
 }
 
 /** The line over the chart (ProgrammeChart card): this week's plan and how it goes up, or why
@@ -291,6 +329,7 @@ function ledeOf(
   key: string,
   field: Field,
   endedOn: string | null,
+  measure?: ExerciseMeasure,
 ): ActivityChart['lede'] {
   const none = (before: string) => ({ lead: null, before, value: null, after: '' })
   // An end reads by its last day, "Ended Sun 15 Nov.", as the overview's line says it (K168).
@@ -312,7 +351,7 @@ function ledeOf(
   }
   const value = (cell: Cell | undefined) => {
     const v = cell?.values?.[field]
-    return v === undefined ? null : valueText(field, v)
+    return v === undefined ? null : valueText(field, v, measure)
   }
   const thisWeek = run.grid.weeks.find((w) => w.current)
   const clock = clockOf(run, key)
@@ -332,8 +371,8 @@ function ledeOf(
   const cell = thisWeek?.cells[key]
   if (cell?.state === 'running') {
     const progresses = increaseOf(run.doc, run.log, key)?.field === field
-    const goes = progresses ? ` It goes up ${increaseNow(run, key, field)}.` : ''
-    const sets = setsLine(cell.values!, run.kind)
+    const goes = progresses ? ` It goes up ${increaseNow(run, key, field, measure)}.` : ''
+    const sets = setsLine(cell.values!, run.kind, measure)
     return {
       lead: null,
       before: thisWeek!.label ? `This week is a ${thisWeek!.label.toLowerCase()}: ` : 'This week: ',

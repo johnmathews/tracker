@@ -75,6 +75,27 @@ function count(press: Press): void {
         : { mark: null, count: 0 }
   Object.assign(counting, next)
 }
+/**
+ * A run's day (K240): its box counts days of recovery, empty, 0, 1, 2, 3, then empty again, every
+ * number on the green fill. Each state is stored as the days plus one.
+ */
+const RECOVERY: { state: string; count: number }[] = [
+  { state: 'Easy run, 0 days', count: 1 },
+  { state: '1 day of recovery', count: 2 },
+  { state: '2 days of recovery', count: 3 },
+  { state: '3 days of recovery', count: 4 },
+]
+/** A run's specimen that counts as the week does: a press adds a day, and wraps to empty past 3. */
+const recovering = reactive<CountedDay>({ mark: null, count: 0 })
+function recover(press: Press): void {
+  const next =
+    press === 'add'
+      ? nextCount(recovering, 1, true)
+      : press === 'back'
+        ? fewerCount(recovering, 1)
+        : { mark: null, count: 0 }
+  Object.assign(recovering, next)
+}
 /** One counting specimen per press animation (K204): a press adds a set and plays it. */
 const animated = reactive(
   Object.fromEntries(
@@ -254,6 +275,35 @@ const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
           :count="c.count"
           :sets="c.sets"
           :set="set"
+          @toggle="() => {}"
+        />
+      </StateExample>
+    </ExampleGroup>
+
+    <ExampleGroup title="A run: days of recovery (K240)">
+      <StateExample
+        state="Run: press to add a day, past 3 back to empty; hold to take one off, press three times quickly to empty"
+      >
+        <DayMark
+          id="sg-day-mark-recovery"
+          name="Run"
+          date="Monday 19 October"
+          :mark="recovering.mark"
+          :count="recovering.count"
+          :sets="1"
+          recovery
+          @toggle="recover"
+        />
+      </StateExample>
+      <StateExample v-for="r in RECOVERY" :key="r.count" :state="`Run, ${r.state}`">
+        <DayMark
+          :id="`sg-day-mark-recovery-${r.count - 1}`"
+          name="Run"
+          date="Monday 19 October"
+          mark="great-solid"
+          :count="r.count"
+          :sets="1"
+          recovery
           @toggle="() => {}"
         />
       </StateExample>

@@ -1,0 +1,44 @@
+{
+  "name": "steps-and-run",
+  "note": "Steps that add 4 every second week, each side, and two runs (K238-K241): a run keeps only its target and weight, and every week's values carry the measure, as they carry perSide.",
+  "programme": "valid/steps-and-run.json",
+  "params": {},
+  "weeks": [
+    {
+      "programmeWeek": 1,
+      "label": null,
+      "activities": {
+        "lunges": { "target": 2, "sets": 3, "reps": 20, "perSide": true, "measure": "steps" },
+        "park-run": { "target": 2, "measure": "run" },
+        "ruck": { "target": 1, "weight": 5, "measure": "run" }
+      }
+    },
+    {
+      "programmeWeek": 2,
+      "label": null,
+      "activities": {
+        "lunges": { "target": 2, "sets": 3, "reps": 20, "perSide": true, "measure": "steps" },
+        "park-run": { "target": 2, "measure": "run" },
+        "ruck": { "target": 1, "weight": 7.5, "measure": "run" }
+      }
+    },
+    {
+      "programmeWeek": 3,
+      "label": null,
+      "activities": {
+        "lunges": { "target": 2, "sets": 3, "reps": 24, "perSide": true, "measure": "steps" },
+        "park-run": { "target": 2, "measure": "run" },
+        "ruck": { "target": 1, "weight": 10, "measure": "run" }
+      }
+    },
+    {
+      "programmeWeek": 4,
+      "label": "Easy week",
+      "activities": {
+        "lunges": { "target": 1, "sets": 2, "reps": 24, "perSide": true, "measure": "steps" },
+        "park-run": { "target": 1, "measure": "run" },
+        "ruck": { "target": 1, "weight": 10, "measure": "run" }
+      }
+    }
+  ]
+}

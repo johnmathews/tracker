@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { MAX_TARGET, MIN_TARGET } from '@/lib/storage'
 import { FIELDS } from '@/lib/itemPage'
-import { MEASURE_OPTIONS, type useExerciseForm } from '@/composables/exerciseForm'
+import type { useExerciseForm } from '@/composables/exerciseForm'
 import type { useCardioForm } from '@/composables/cardioForm'
-import type { PlanKind } from '@/lib/trackerTypes'
+import { MEASURE_OPTIONS, type PlanKind } from '@/lib/trackerTypes'
 import PerSideToggle from '@/components/PerSideToggle.vue'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper } from '@/components/ui/stepper'
@@ -56,8 +56,10 @@ function onPerSide(value: boolean): void {
 </script>
 
 <!-- This week's plan's controls (ItemPage card), as the item's page and the new item page show
-     them (K104): an exercise's Sets, Measure, the amount, Weight, Sides and Times a week, a
-     mobility item's the same without Weight; a cardio item's Minutes, Distance and Times a week (K90); a food's Times a week. -->
+     them (K104): an exercise's Sets, Measure (Reps, Time, Steps or Run, K238, K239), the amount,
+     Weight, Sides and Times a week, a mobility item's the same without Weight; a cardio item's
+     Minutes, Distance and Times a week (K90); a food's Times a week. A run greys out Sets, the
+     amount and Sides in place, empty (K239, K241), and keeps Weight and Times a week. -->
 <template>
   <div :class="FIELDS">
     <template v-if="kind === 'exercise'">
@@ -68,6 +70,7 @@ function onPerSide(value: boolean): void {
         maxlength="2"
         inputmode="numeric"
         :error="errors.sets"
+        :disabled="form.run.value"
         class="[&_input]:max-w-[max(5rem,calc(var(--u)*96))]"
         data-field="sets"
         @input="onInput(form.onSetsInput, $event)"
@@ -76,6 +79,7 @@ function onPerSide(value: boolean): void {
         :model-value="form.measureChoice.value"
         label="Measure"
         :options="MEASURE_OPTIONS"
+        data-field="measure"
         @update:model-value="onMeasure"
       />
       <TextField
@@ -85,6 +89,7 @@ function onPerSide(value: boolean): void {
         inputmode="numeric"
         maxlength="4"
         :error="errors.reps"
+        :disabled="form.run.value"
         class="[&_input]:max-w-[max(5rem,calc(var(--u)*96))]"
         data-field="reps"
         @input="onInput(form.onRepsInput, $event)"
@@ -101,7 +106,12 @@ function onPerSide(value: boolean): void {
         data-field="weight"
         @input="onInput(form.onWeightInput, $event)"
       />
-      <PerSideToggle :model-value="form.perSide.value" @update:model-value="onPerSide" />
+      <PerSideToggle
+        :model-value="form.perSide.value"
+        :disabled="form.run.value"
+        data-field="sides"
+        @update:model-value="onPerSide"
+      />
     </template>
     <!-- A cardio item's time and distance (K90): either may stay blank. -->
     <template v-else-if="kind === 'cardio'">

@@ -204,7 +204,13 @@ def test_counts_this_weeks_squat_sets(local: Config, conn: sqlite3.Connection) -
     section = tracked(conn, local, uid, "exercise")
     week = max(section["log"])
     assert today(local).weekday() >= 4  # the test clock's Friday, so every counted day is past
-    assert section["counts"] == {week: {"sq": [1, 3, 0, 0, 3, 0, 0]}}
+    assert section["counts"][week]["sq"] == [1, 3, 0, 0, 3, 0, 0]
+    # The steps and the run count each week; the squats this week only.
+    assert [sorted(rows) for rows in section["counts"].values()] == [
+        ["lunges", "parkrun"],
+        ["lunges", "parkrun"],
+        ["lunges", "parkrun", "sq"],
+    ]
     assert section["log"][week]["sq"][:5] == [
         "partial-solid",
         "great-solid",
@@ -228,16 +234,82 @@ def test_counts_only_the_days_an_account_left_empty(
     seed.seed(conn, local, "alice@example.com", None)
     section = tracked(conn, local, uid, "exercise")
     assert section["log"][week]["sq"][:2] == ["partial-solid", "great"]
-    assert section["counts"] == {week: {"sq": [1, 0, 0, 0, 3, 0, 0]}}
+    assert section["counts"][week]["sq"] == [1, 0, 0, 0, 3, 0, 0]
 
 
 def test_a_counted_day_after_today_stays_empty() -> None:
     """The demo file blanks a count after today with its mark, so Monday's file counts only
-    Monday."""
+    Monday, and a row with no count left drops out."""
     monday = date(2026, 11, 30)
     file = json.loads(seed.demo_file(monday))
     counts = file["sections"]["exercise"]["counts"]
-    assert counts == {monday.isoformat(): {"sq": [1, 0, 0, 0, 0, 0, 0]}}
+    assert counts[monday.isoformat()] == {"sq": [1, 0, 0, 0, 0, 0, 0]}
+
+
+def test_the_demo_has_steps_and_a_run_with_recovery_days(
+    local: Config, conn: sqlite3.Connection
+) -> None:
+    """K238-K241: Walking lunges count steps, 3 sets of 20, and the Park run's days store
+    recovery days + 1, each `great-solid`."""
+    seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    section = tracked(conn, local, user_id(conn, seed.DEMO_EMAIL), "exercise")
+    week = max(section["plans"])
+    items = {it["id"]: it for it in section["plans"][week]}
+    assert items["lunges"] == {
+        "id": "lunges",
+        "name": "Walking lunges",
+        "measure": "steps",
+        "sets": 3,
+        "reps": 20,
+        "target": 2,
+    }
+    assert items["parkrun"] == {
+        "id": "parkrun",
+        "name": "Park run",
+        "measure": "run",
+        "reps": 0,
+        "target": 2,
+    }
+    assert section["counts"][week]["parkrun"] == [0, 4, 0, 0, 0, 0, 0]  # Saturday is to come
+    runs = [m for days in section["log"].values() for m in days["parkrun"] if m is not None]
+    assert set(runs) == {"great-solid"}
+
+
+def test_adds_steps_and_a_run_to_an_account_from_before_them(
+    local: Config, conn: sqlite3.Connection
+) -> None:
+    """An account seeded before K238-K241 has the demo weeks' own plans without the lunges and
+    the run: a seed now appends them, and the import fills their days and counts. A second run
+    changes nothing, and an item the person removed from one week stays removed."""
+    seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    uid = user_id(conn, seed.DEMO_EMAIL)
+    rows = conn.execute(
+        "SELECT week, items_json FROM plans WHERE user_id = ? AND section = 'exercise'", (uid,)
+    ).fetchall()
+    for row in rows:
+        items = [it for it in json.loads(row["items_json"]) if it["id"] not in seed.NEW_EXERCISES]
+        conn.execute(
+            "UPDATE plans SET items_json = ? WHERE user_id = ? AND section = 'exercise'"
+            " AND week = ?",
+            (json.dumps(items), uid, row["week"]),
+        )
+    conn.execute("DELETE FROM ticks WHERE item_id IN ('lunges', 'parkrun')")
+    again = seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    assert (again["weeks"], again["ticks"] > 0) == (0, True)
+    section = tracked(conn, local, uid, "exercise")
+    for items in section["plans"].values():
+        assert [it["id"] for it in items][-2:] == ["lunges", "parkrun"]
+    week = max(section["plans"])
+    assert section["counts"][week]["parkrun"] == [0, 4, 0, 0, 0, 0, 0]  # Saturday is to come
+    # Taken out of this week by hand: a seed leaves it out, since the tracker has had it.
+    this_week = [it for it in section["plans"][week] if it["id"] != "parkrun"]
+    conn.execute(
+        "UPDATE plans SET items_json = ? WHERE user_id = ? AND section = 'exercise' AND week = ?",
+        (json.dumps(this_week), uid, week),
+    )
+    assert seed.seed(conn, local, seed.DEMO_EMAIL, None)["ticks"] == 0
+    after = tracked(conn, local, uid, "exercise")["plans"][week]
+    assert [it["id"] for it in after] == [it["id"] for it in this_week]
 
 
 def test_cli_prints_the_login_and_what_it_added(

@@ -2,7 +2,9 @@
 only (docs/api.md §5). It goes through the same parser and merge as Settings → Import, so it
 adds a week's plan only where the account has none, fills only empty days, and gives details only
 to items with no rows, a cleared row counting as the account's own: a second run changes nothing,
-and nothing the person wrote, cleared or marked by hand is ever overwritten.
+and nothing the person wrote, cleared or marked by hand is ever overwritten. The one addition to
+a plan the account has is NEW_EXERCISES, the steps and the run (K238-K241): each goes on the end
+of the demo weeks' own plans when the tracker has never had it.
 
 It also gives the account a running programme (docs/programmes.md): the beginner programme of
 `fixtures/programmes/valid/beginner-5x5.json` in the library, and a run of it that started three
@@ -40,9 +42,11 @@ from .data import (
     import_data,
     load_programme,
     load_tracker,
+    put_plan,
     seal_runs,
     set_tick,
     start_programme,
+    stored_items,
 )
 from .db import transaction
 from .validate import EXPORT_FORMAT, EXPORT_VERSION, Mark, parse_export
@@ -77,7 +81,19 @@ EXERCISES: list[dict[str, object]] = [
     {"id": "plank", "name": "Plank", "sets": 3, "reps": 0, "duration": 45, "target": 3},
     {"id": "kh", "name": "Kettlebell halos", "reps": 8, "perSide": True, "weight": 12, "target": 2},
     {"id": "pl", "name": "Pull-ups", "sets": 3, "reps": 5, "target": 3},
+    # Steps and a run (K238-K241): NEW_EXERCISES, added to an account seeded before them.
+    {
+        "id": "lunges",
+        "name": "Walking lunges",
+        "measure": "steps",
+        "sets": 3,
+        "reps": 20,
+        "target": 2,
+    },
+    {"id": "parkrun", "name": "Park run", "measure": "run", "target": 2},
 ]
+#: The demo exercises an account seeded before them gains in its own plans (`_add_new_exercises`).
+NEW_EXERCISES = ("lunges", "parkrun")
 #: Cardio (K90): one item timed, one measured, as the sample export has them.
 CARDIO: list[dict[str, object]] = [
     {"id": "cy", "name": "Cycling", "duration": 1800, "target": 2},
@@ -126,6 +142,8 @@ EXERCISE_WEEKS: list[Week] = [
         "plank": [G, E, M, E, G, E, E],
         "kh": [E, G, E, E, GS, E, E],
         "pl": [P, E, E, G, E, E, E],
+        "lunges": [E, GS, E, E, PS, E, E],
+        "parkrun": [E, E, GS, E, E, GS, E],
     },
     {
         "pu": [G, GS, E, GH, E, G, E],
@@ -133,6 +151,8 @@ EXERCISE_WEEKS: list[Week] = [
         "plank": [E, G, E, MH, E, E, G],
         "kh": [GH, E, E, G, E, E, E],
         "pl": [E, P, G, E, MS, E, E],
+        "lunges": [GS, E, E, GS, E, E, E],
+        "parkrun": [GS, E, E, E, GS, E, E],
     },
     {
         "pu": [G, E, G, P, GS, E, E],
@@ -140,12 +160,23 @@ EXERCISE_WEEKS: list[Week] = [
         "plank": [G, PH, E, G, E, G, E],
         "kh": [E, E, GS, E, E, E, E],
         "pl": [M, G, E, E, P, E, E],
+        "lunges": [E, PS, E, GS, E, E, E],
+        "parkrun": [E, GS, E, E, E, GS, E],
     },
 ]
 #: Counted sets (K198) by week, as EXERCISE_WEEKS: this week's squats (3 sets) count 1 of 3 on
 #: Monday and 3 of 3 on Tuesday and Friday, each beside the mark the count sets. Wednesday's
-#: mark is from before counting, so it has none.
-EXERCISE_COUNTS: list[dict[str, list[int]]] = [{}, {}, {"sq": [1, 3, 0, 0, 3, 0, 0]}]
+#: mark is from before counting, so it has none. The lunges (3 sets of 20 steps) count every
+#: marked day; the park run's count is its recovery days + 1 (K238-K241): 0 to 3 days.
+EXERCISE_COUNTS: list[dict[str, list[int]]] = [
+    {"lunges": [0, 3, 0, 0, 1, 0, 0], "parkrun": [0, 0, 2, 0, 0, 1, 0]},
+    {"lunges": [3, 0, 0, 3, 0, 0, 0], "parkrun": [3, 0, 0, 0, 1, 0, 0]},
+    {
+        "sq": [1, 3, 0, 0, 3, 0, 0],
+        "lunges": [0, 2, 0, 3, 0, 0, 0],
+        "parkrun": [0, 4, 0, 0, 0, 1, 0],
+    },
+]
 # Cardio takes every kind, as an exercise does; its goals are met in the first and last weeks.
 CARDIO_WEEKS: list[Week] = [
     {"cy": [E, G, E, E, E, GS, E], "ru": [G, E, E, P, E, E, E]},
@@ -352,12 +383,17 @@ def require_local(config: Config) -> None:
         )
 
 
+def demo_weeks(today: date) -> list[date]:
+    """The three demo weeks' Mondays, oldest first, ending with `today`'s week."""
+    monday = today - timedelta(days=today.weekday())
+    return [monday - timedelta(weeks=2), monday - timedelta(weeks=1), monday]
+
+
 def demo_file(today: date) -> str:
     """The demo weeks as an export file of the current version, ending this week; days after
     `today` stay empty. It fills the first three trackers, which every account has. Each demo
     item's details are one row, at the first demo week, so every week shows them (D3)."""
-    monday = today - timedelta(days=today.weekday())
-    weeks = [monday - timedelta(weeks=2), monday - timedelta(weeks=1), monday]
+    weeks = demo_weeks(today)
 
     def rows(docs: dict[str, dict[str, object]]) -> dict[str, object]:
         return {item: {weeks[0].isoformat(): doc} for item, doc in docs.items()}
@@ -378,9 +414,9 @@ def demo_file(today: date) -> str:
                 for item, days in days_by_item.items()
             }
             for item, days in (counted or [{}] * len(weeks))[w].items():
-                counts.setdefault(week, {})[item] = [
-                    c if start + timedelta(days=i) <= today else 0 for i, c in enumerate(days)
-                ]
+                row = [c if start + timedelta(days=i) <= today else 0 for i, c in enumerate(days)]
+                if any(row):
+                    counts.setdefault(week, {})[item] = row
         out: dict[str, object] = {"plans": {w.isoformat(): items for w in weeks}, "log": log}
         if counts:
             out["counts"] = counts
@@ -425,6 +461,7 @@ def seed(conn: sqlite3.Connection, config: Config, email: str, password: str | N
         user_id = int(row["id"])
     # The machine's own date, as the browser on it reads "today".
     today = datetime.fromtimestamp(config.clock()).date()
+    _add_new_exercises(conn, user_id, today, config.user_quota_bytes)
     added = import_data(
         conn, user_id, parse_export(demo_file(today)), quota=config.user_quota_bytes
     )
@@ -462,6 +499,24 @@ def seed_guest(conn: sqlite3.Connection, config: Config, user_id: int) -> SeedRe
     }
     _seed_programme(conn, config, user_id, result)
     return result
+
+
+def _add_new_exercises(conn: sqlite3.Connection, user_id: int, today: date, quota: int) -> None:
+    """Append each of NEW_EXERCISES the exercise tracker has never had, in any week's plan, to
+    each demo week's own plan, so an account seeded before them gains them; the import then
+    fills their days and counts. A demo week without a plan of its own gets them from the
+    import, and an item the tracker has had stays as the person left it."""
+    rows = conn.execute(
+        "SELECT week, items_json, rev FROM plans WHERE user_id = ? AND section = 'exercise'",
+        (user_id,),
+    ).fetchall()
+    had = {item["id"] for row in rows for item in stored_items(row["items_json"])}
+    new = [item for item in EXERCISES if item["id"] in NEW_EXERCISES and item["id"] not in had]
+    weeks = {w.isoformat() for w in demo_weeks(today)}
+    for row in rows:
+        if new and row["week"] in weeks:
+            items = [*stored_items(row["items_json"]), *new]
+            put_plan(conn, user_id, "exercise", row["week"], items, row["rev"], quota=quota)
 
 
 def _seed_shared(conn: sqlite3.Connection, config: Config) -> int:

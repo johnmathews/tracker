@@ -69,8 +69,8 @@ import { useTrackersStore } from '@/stores/trackers'
  * is waiting to go out, so a refresh can never undo an edit that hasn't reached the server yet.
  */
 
-export const CACHE_PREFIX = 'tracker-cache-v9:'
-export const OUTBOX_PREFIX = 'tracker-outbox-v9:'
+export const CACHE_PREFIX = 'tracker-cache-v10:'
+export const OUTBOX_PREFIX = 'tracker-outbox-v10:'
 /**
  * The server's today and the runs, as `/api/state` last gave them (programmes spec §8): kept
  * apart from the cache, so its format stays as it is, and read at start so a device offline still
@@ -79,7 +79,8 @@ export const OUTBOX_PREFIX = 'tracker-outbox-v9:'
  */
 export const RUNS_PREFIX = 'tracker-runs-v1:'
 /**
- * The names of earlier formats, newest first (K14): `-v8` from before rest days (K218), whose
+ * The names of earlier formats, newest first (K14): `-v9` from before Steps and Run (K238, K239),
+ * whose exercises have no `measure`; `-v8` from before rest days (K218), whose
  * sections have none; `-v7` from before a day counted sets (K198),
  * whose ticks carry no count; `-v6` from before details belonged to weeks,
  * which holds one document per item; `-v5` from before trackers were the account's own (K123),
@@ -94,6 +95,7 @@ export const RUNS_PREFIX = 'tracker-runs-v1:'
  * (`migrateKeyPrefix`), so the earlier versions are found under the new prefix.
  */
 export const OLD_CACHE_PREFIXES = [
+  'tracker-cache-v9:',
   'tracker-cache-v8:',
   'tracker-cache-v7:',
   'tracker-cache-v6:',
@@ -104,6 +106,7 @@ export const OLD_CACHE_PREFIXES = [
   'tracker-cache-v1:',
 ] as const
 export const OLD_OUTBOX_PREFIXES = [
+  'tracker-outbox-v9:',
   'tracker-outbox-v8:',
   'tracker-outbox-v7:',
   'tracker-outbox-v6:',
@@ -114,10 +117,15 @@ export const OLD_OUTBOX_PREFIXES = [
   'tracker-outbox-v1:',
 ] as const
 /**
- * The caches in the current format, short of what came after them, which read as none: `-v8` from
- * before rest days (K218), and `-v7` from before counted sets (K198) too.
+ * The caches in the current format, short of what came after them, which read as none: `-v9` from
+ * before Steps and Run (K238, K239), `-v8` from before rest days (K218) too, and `-v7` from before
+ * counted sets (K198) as well.
  */
-const CURRENT_SHAPE: readonly string[] = ['tracker-cache-v8:', 'tracker-cache-v7:']
+const CURRENT_SHAPE: readonly string[] = [
+  'tracker-cache-v9:',
+  'tracker-cache-v8:',
+  'tracker-cache-v7:',
+]
 /** The cache from before details belonged to weeks: it holds the trackers already (K123). */
 const V6_CACHE = 'tracker-cache-v6:'
 /**
@@ -125,6 +133,8 @@ const V6_CACHE = 'tracker-cache-v6:'
  * documents of those before `-v7` have no week, so each moves to its tracker's first week (D3).
  */
 const WITH_DETAILS: readonly string[] = [
+  'tracker-cache-v9:',
+  'tracker-outbox-v9:',
   'tracker-cache-v8:',
   'tracker-outbox-v8:',
   'tracker-cache-v7:',
@@ -1631,8 +1641,9 @@ export const useSyncStore = defineStore('sync', () => {
    * cache under a newer name wins; queued writes from all of them are kept, the newer for the same
    * cell. The old keys go, so an old tab still open finds nothing of this tab's to overwrite.
    *
-   * A `-v8` cache is this format without rest days (K218), and a `-v7` one without counted sets
-   * (K198) too: both move as they are, reading as none. A `-v6` cache holds the trackers already;
+   * A `-v9` cache is this format without Steps and Run (K238, K239), a `-v8` one without rest days
+   * (K218) too, and a `-v7` one without counted sets (K198) as well: each moves as it is, reading
+   * as none. A `-v6` cache holds the trackers already;
    * every older one holds the first three under fixed keys, and moves as their sections
    * (`legacyState`). Every old outbox's operations name those trackers' ids already, so they move
    * as they are and are sent as they were queued: offline changes made on older code still reach
@@ -1662,8 +1673,8 @@ export const useSyncStore = defineStore('sync', () => {
       if (oldCache === null) continue
       const lift = !WITH_DETAILS.includes(prefix)
       const raw = parseJson(oldCache)
-      // `-v8` is this format without rest days and `-v7` without counts too, which read as none;
-      // `-v6` has no weeks on details.
+      // `-v9` is this format without Steps and Run, `-v8` without rest days and `-v7` without
+      // counts too, which read as none; `-v6` has no weeks on details.
       const state = CURRENT_SHAPE.includes(prefix)
         ? readState(raw)
         : prefix === V6_CACHE

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FIELD_WORDS,
   activityKey,
+  activityMeasure,
   activityOptions,
   changeWords,
   increaseLabel,
@@ -13,6 +15,7 @@ import {
   dayText,
   emptyForm,
   failureText,
+  fieldWords,
   fieldsOf,
   goalText,
   increaseOf,
@@ -108,6 +111,38 @@ describe('values as the cells write them (spec P4: the server computes, the app 
 
   it('writes the goal', () => {
     expect(goalText(3)).toBe('3 a week')
+  })
+
+  it('words steps as steps, and gives a run no sets line (K238, K239)', () => {
+    expect(setsLine({ sets: 3, reps: 20, weight: 10, measure: 'steps' }, 'strength')).toBe(
+      '3 × 20 steps',
+    )
+    expect(setsLine({ sets: 3, reps: 10, perSide: true }, 'mobility', 'steps')).toBe(
+      '3 sets, each side',
+    )
+    expect(setsLine({ sets: 3, reps: 10, weight: 5, perSide: true }, 'strength', 'steps')).toBe(
+      '3 × 10 steps each side',
+    )
+    expect(setsLine({ reps: 20, weight: 10 }, 'strength', 'steps')).toBe('20 steps')
+    expect(setsLine({ weight: 10, measure: 'run' }, 'strength')).toBeNull()
+    expect(valueText('reps', 20, 'steps')).toBe('20 steps')
+    expect(valueText('reps', 1, 'steps')).toBe('1 step')
+    expect(valueText('reps', 8, 'run')).toBe('8 reps')
+    expect(valueText('reps', 8)).toBe('8 reps')
+  })
+
+  it('names the reps field Steps for an activity in steps (K238)', () => {
+    expect(fieldWords('reps', 'steps')).toEqual({
+      set: 'Set steps',
+      input: 'Steps',
+      noun: 'Steps',
+    })
+    expect(fieldWords('reps')).toBe(FIELD_WORDS.reps)
+    expect(fieldWords('weight', 'steps')).toBe(FIELD_WORDS.weight)
+    expect(activityMeasure({ key: 'rn', name: 'Run', measure: 'run' })).toBe('run')
+    expect(activityMeasure({ key: 'wl', name: 'Lunges', measure: 'steps' })).toBe('steps')
+    expect(activityMeasure({ key: 'sq', name: 'Squat', measure: 'laps' })).toBeUndefined()
+    expect(activityMeasure(undefined)).toBeUndefined()
   })
 
   it('counts a past week as RecentWeeks does: any mark, against the week’s goal', () => {

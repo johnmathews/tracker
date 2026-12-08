@@ -1,5 +1,5 @@
 import type { ApiError, Problem } from '@/lib/api'
-import { isRecord } from '@/lib/storage'
+import { isExerciseMeasure, isRecord, type ExerciseMeasure } from '@/lib/storage'
 import { goalMet } from '@/lib/tracker'
 import { countOf, durationText, numberWord } from '@/lib/words'
 
@@ -15,8 +15,14 @@ export type { Problem } from '@/lib/api'
 export type ProgrammeKind = 'strength' | 'mobility' | 'cardio'
 /** A plan field a programme's activity has (spec §3.1). */
 export type Field = 'weight' | 'reps' | 'duration' | 'distance' | 'sets' | 'target'
-/** The plan values of one activity in one week, as the server expanded them. */
-export type Values = Partial<Record<Field, number>> & { perSide?: boolean }
+/**
+ * The plan values of one activity in one week, as the server expanded them, with its Steps or Run
+ * (K238, K239) when it has one: steps word its reps as steps, and a run has no sets or reps.
+ */
+export type Values = Partial<Record<Field, number>> & {
+  perSide?: boolean
+  measure?: ExerciseMeasure
+}
 
 /** A library programme in the list (`GET /api/programmes`). */
 export type ProgrammeSummary = {
@@ -227,8 +233,11 @@ export type WorkWeek = {
 }
 /** What a work chart draws: one measure, in its unit, a week per entry in the grid's order. */
 export type WorkSeries = { unit: string; weeks: WorkWeek[] }
-/** What an activity's chart counts (spec §1): work in kg, reps, seconds held, km or minutes. */
-export type WorkMeasure = 'work' | 'reps' | 'seconds' | 'distance' | 'time'
+/**
+ * What an activity's chart counts (spec §1): work in kg, reps, steps (K238), seconds held, km or
+ * minutes. A run (K239) has no amount, so it has no chart.
+ */
+export type WorkMeasure = 'work' | 'reps' | 'steps' | 'seconds' | 'distance' | 'time'
 export type WorkActivity = WorkSeries & { key: string; name: string; measure: WorkMeasure }
 /** The programme's total: the work of its weighted activities, naming the others it leaves out. */
 export type WorkTotal = WorkSeries & { leftOut: string[] }
@@ -356,13 +365,31 @@ export function weekName(week: { programmeWeeks: number[] }): string {
 // -- values --
 
 /** Each field's words: what Set calls it, its input's label, and its unit. */
-export const FIELD_WORDS: Record<Field, { set: string; input: string; noun: string }> = {
+export type FieldWords = { set: string; input: string; noun: string }
+export const FIELD_WORDS: Record<Field, FieldWords> = {
   weight: { set: 'Set weight', input: 'Weight in kg', noun: 'Weight' },
   reps: { set: 'Set reps', input: 'Reps', noun: 'Reps' },
   duration: { set: 'Set time', input: 'Time in seconds', noun: 'Time' },
   distance: { set: 'Set distance', input: 'Distance in km', noun: 'Distance' },
   sets: { set: 'Set sets', input: 'Sets', noun: 'Sets' },
   target: { set: 'Set goal', input: 'Sessions a week', noun: 'Goal' },
+}
+
+/** Steps' words for the reps field (K238): an activity counted in steps says so. */
+const STEPS_WORDS: FieldWords = { set: 'Set steps', input: 'Steps', noun: 'Steps' }
+
+/** A field's words for an activity of `measure`: steps word its reps as steps (K238). */
+export function fieldWords(field: Field, measure?: ExerciseMeasure): FieldWords {
+  return field === 'reps' && measure === 'steps' ? STEPS_WORDS : FIELD_WORDS[field]
+}
+
+/**
+ * An activity's Steps or Run (K238, K239), from its document: its `measure` when it is one, else
+ * none (reps, time or neither).
+ */
+export function activityMeasure(activity: DocActivity | undefined): ExerciseMeasure | undefined {
+  const measure = activity?.measure
+  return isExerciseMeasure(measure) ? measure : undefined
 }
 
 /** The unit an increase of a field is in: "kg", "s". */
@@ -375,8 +402,11 @@ const INCREASE_UNIT: Record<Field, string> = {
   target: 'sessions',
 }
 
-/** A field's value with its unit: "42.5 kg", "1 min 30 s", "8 reps", "3 a week". */
-export function valueText(field: string, n: number): string {
+/**
+ * A field's value with its unit: "42.5 kg", "1 min 30 s", "8 reps", "3 a week". An activity in
+ * steps (K238) says its reps as steps: "20 steps".
+ */
+export function valueText(field: string, n: number, measure?: ExerciseMeasure): string {
   switch (field) {
     case 'weight':
       return `${n} kg`
@@ -385,7 +415,7 @@ export function valueText(field: string, n: number): string {
     case 'distance':
       return `${n} km`
     case 'reps':
-      return `${n} reps`
+      return measure === 'steps' ? `${n} ${n === 1 ? 'step' : 'steps'}` : `${n} reps`
     case 'sets':
       return `${n} sets`
     case 'target':
@@ -404,22 +434,30 @@ export function primaryField(values: Values): Field | null {
 /**
  * The line under a cell's value: "5 × 5" with sets and reps, "3 sets" when the value is the time
  * or the reps, "8 reps" when only reps go with a weight; a cardio session's distance under its time.
+ * Steps say so (K238): "3 × 20 steps", "20 steps". A run (K239) has none. `measure` is the
+ * activity's, from its document; the values' own when not given.
  */
-export function setsLine(values: Values, kind: ProgrammeKind): string | null {
+export function setsLine(
+  values: Values,
+  kind: ProgrammeKind,
+  measure: ExerciseMeasure | undefined = values.measure,
+): string | null {
   if (kind === 'cardio') {
     return values.duration !== undefined && values.distance !== undefined
       ? valueText('distance', values.distance)
       : null
   }
+  if (measure === 'run') return null
   const lead = primaryField(values)
   const { sets, reps } = values
   if (sets !== undefined && reps !== undefined && lead !== 'reps') {
-    return `${sets} × ${reps}${values.perSide ? ' each side' : ''}`
+    const steps = measure === 'steps' ? ' steps' : ''
+    return `${sets} × ${reps}${steps}${values.perSide ? ' each side' : ''}`
   }
   if (sets !== undefined && lead !== 'sets') {
     return `${valueText('sets', sets)}${values.perSide ? ', each side' : ''}`
   }
-  if (reps !== undefined && lead !== 'reps') return valueText('reps', reps)
+  if (reps !== undefined && lead !== 'reps') return valueText('reps', reps, measure)
   return null
 }
 

@@ -78,6 +78,8 @@
   /* The notes being edited: NoteEditor's skin (tile, the note style) at the notes' size. */
   .area { display: block; width: 100%; min-height: 240px; padding: 14px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--tile); color: var(--ink); font-family: var(--font-serif); font-style: italic; font-size: 19px; line-height: 29px; resize: vertical; }
   .area:hover { border-color: var(--ink); }
+  /* The new item page's Notes, open from the start (K237): the short box, 3 lines. */
+  .area.short { min-height: 116px; }
   .notes .edit { display: none; }
   .notes[data-editing="true"] .read { display: none; }
   .notes[data-editing="true"] .edit { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -213,7 +215,7 @@
       <div class="content">
         <div class="fields">
         <div class="field"><label class="label" for="p-sets">Sets</label><input id="p-sets" class="num" inputmode="numeric" maxlength="2" value="3"></div>
-        <div class="field"><span class="label" id="p-measure">Measure</span><div class="seg" role="group" aria-labelledby="p-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button></div></div>
+        <div class="field"><span class="label" id="p-measure">Measure</span><div class="seg" role="group" aria-labelledby="p-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="-1" aria-pressed="false">Run</button></div></div>
         <div class="field"><label class="label" for="p-reps">Reps</label><input id="p-reps" class="num" inputmode="numeric" maxlength="4" value="15"></div>
         <div class="field"><label class="label" for="p-kg">Weight in kg</label><input id="p-kg" class="weight" inputmode="decimal" placeholder="Bodyweight" value="16"></div>
         <div class="field"><span class="label" id="p-count">Sides</span><div class="seg" role="group" aria-labelledby="p-count"><button type="button" aria-pressed="true">Per set</button><button type="button" tabindex="-1" aria-pressed="false">Each side</button></div></div>
@@ -302,7 +304,7 @@ Move to 20 kg once all three sets feel easy. [Form video](https://youtube.com/wa
       <div class="content">
         <div class="fields">
         <div class="field"><label class="label" for="n-sets">Sets</label><input id="n-sets" class="num" inputmode="numeric" maxlength="2" value="1"></div>
-        <div class="field"><span class="label" id="n-measure">Measure</span><div class="seg" role="group" aria-labelledby="n-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button></div></div>
+        <div class="field"><span class="label" id="n-measure">Measure</span><div class="seg" role="group" aria-labelledby="n-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="-1" aria-pressed="false">Run</button></div></div>
         <div class="field"><label class="label" for="n-reps">Reps</label><input id="n-reps" class="num" inputmode="numeric" maxlength="4" value="1"></div>
         <div class="field"><label class="label" for="n-kg">Weight in kg</label><input id="n-kg" class="weight" inputmode="decimal" placeholder="Bodyweight" value=""></div>
         <div class="field"><span class="label" id="n-count">Sides</span><div class="seg" role="group" aria-labelledby="n-count"><button type="button" aria-pressed="true">Per set</button><button type="button" tabindex="-1" aria-pressed="false">Each side</button></div></div>
@@ -314,7 +316,7 @@ Move to 20 kg once all three sets feel easy. [Form video](https://youtube.com/wa
     <section class="sec" aria-labelledby="n-notes">
       <h2 class="title-2" id="n-notes">Notes</h2>
       <div class="content">
-        <button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg><span>Add notes</span></button>
+        <div class="field"><textarea class="area short" id="n-notes-field" aria-labelledby="n-notes" aria-describedby="n-notes-hint" rows="3"></textarea><p class="hint caption" id="n-notes-hint">Markdown works: **bold**, *italic*, lists, links.</p></div>
       </div>
     </section>
 

@@ -90,6 +90,31 @@ describe('ActivityCardSection', () => {
   })
 })
 
+describe('ActivityCardSection’s measures (K238, K239, K242)', () => {
+  it('draws the five measures, a steps card and a run card greyed out', () => {
+    const wrapper = mount(ActivityCardSection, { attachTo: document.body })
+    const open = wrapper.get('#sg-activity-card-open [data-testid="activity-measure"]')
+    expect(open.findAll('button').map((b) => b.text())).toEqual([
+      'Reps',
+      'Time',
+      'Steps',
+      'Run',
+      'None',
+    ])
+    const lines = (id: string) =>
+      wrapper
+        .findAll(`#sg-activity-card-${id} [data-testid="value-line"]`)
+        .map((l) => l.attributes('data-field'))
+    const steps = wrapper.get('#sg-activity-card-steps')
+    expect(lines('steps')).toEqual(['target', 'sets', 'reps', 'weight'])
+    expect(steps.get('[data-testid="value-line"][data-field="reps"]').text()).toContain('Steps')
+    expect(lines('run')).toEqual(['target', 'weight'])
+    expect(wrapper.get('#sg-activity-card-run [data-testid="activity-sides"]').classes()).toContain(
+      'opacity-40',
+    )
+  })
+})
+
 describe('ValueFieldSection', () => {
   it('draws each state the card shows, in its own list', async () => {
     const wrapper = mount(ValueFieldSection, { attachTo: document.body })
@@ -155,6 +180,19 @@ describe('ExceptionWeekEditorSection', () => {
     await closed.get('[data-testid="exception-add"]').trigger('click')
     expect(closed.findAll('[data-testid="exception-week"]')).toHaveLength(1)
     expect(open.findAll('[data-testid="exception-week"]')).toHaveLength(1)
+  })
+})
+
+describe('ExceptionWeekEditorSection’s steps and run', () => {
+  it('words the steps as steps, and offers the run only Times a week and Weight', async () => {
+    const wrapper = mount(ExceptionWeekEditorSection, { attachTo: document.body })
+    const week = wrapper.get('#sg-exception-week-editor-steps-and-run')
+    expect(week.get('[data-testid="exception-group"][data-activity="row"]').text()).toContain(
+      'Steps',
+    )
+    await week.get('[data-slot="exception-toggle"]').trigger('click')
+    expect(week.text()).toContain('Walking lunges: 20 steps.')
+    expect(week.text()).toContain('Park run: 1 time a week.')
   })
 })
 

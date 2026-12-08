@@ -1,5 +1,5 @@
 {
-  "about": "Which items count sets (K198, K207): on a strength or mobility tracker, an item with 1 set or more counts its sets, timed or by reps; any other item counts none (0), and a press steps its marks. src/lib/tracker.ts `countedSets` and api/src/tracker_api/validate.py `counted_sets` both give each case's `sets`.",
+  "about": "Which items count sets (K198, K207): on a strength or mobility tracker, an item with 1 set or more counts its sets, timed, by reps or by steps; a run counts 1 (K238-K241); any other item counts none (0), and a press steps its marks. src/lib/tracker.ts `countedSets` and api/src/tracker_api/validate.py `counted_sets` both give each case's `sets`. `recovery` holds a run's day: its press cycle, the counts a write keeps, and the recovery days each count reads as.",
   "cases": [
     {
       "name": "strength, 3 sets",
@@ -86,6 +86,103 @@
       "kind": "food",
       "item": { "id": "veg", "name": "Vegetables", "sets": 1, "target": 3 },
       "sets": 0
+    },
+    {
+      "name": "strength, steps, 3 sets",
+      "kind": "strength",
+      "item": {
+        "id": "wl",
+        "name": "Walking lunges",
+        "measure": "steps",
+        "sets": 3,
+        "reps": 20,
+        "target": 2
+      },
+      "sets": 3
+    },
+    {
+      "name": "mobility, steps, 1 set each side",
+      "kind": "mobility",
+      "item": {
+        "id": "bc",
+        "name": "Bear crawl",
+        "measure": "steps",
+        "sets": 1,
+        "reps": 30,
+        "perSide": true,
+        "target": 3
+      },
+      "sets": 1
+    },
+    {
+      "name": "strength, steps, sets left out",
+      "kind": "strength",
+      "item": { "id": "cc", "name": "Crab crawl", "measure": "steps", "reps": 20, "target": 3 },
+      "sets": 0
+    },
+    {
+      "name": "strength, a run",
+      "kind": "strength",
+      "item": { "id": "pr", "name": "Park run", "measure": "run", "reps": 0, "target": 2 },
+      "sets": 1
+    },
+    {
+      "name": "mobility, a run",
+      "kind": "mobility",
+      "item": { "id": "jr", "name": "Jog", "measure": "run", "reps": 0, "target": 2 },
+      "sets": 1
+    },
+    {
+      "name": "strength, a run with weight",
+      "kind": "strength",
+      "item": {
+        "id": "rk",
+        "name": "Ruck",
+        "measure": "run",
+        "reps": 0,
+        "weight": 10,
+        "target": 1
+      },
+      "sets": 1
+    },
+    {
+      "name": "strength, a run with sets left from before",
+      "kind": "strength",
+      "item": { "id": "pr", "name": "Park run", "measure": "run", "sets": 3, "target": 2 },
+      "sets": 1
+    },
+    {
+      "name": "cardio, a run measure",
+      "kind": "cardio",
+      "item": { "id": "run", "name": "Run", "measure": "run", "target": 3 },
+      "sets": 0
     }
-  ]
+  ],
+  "recovery": {
+    "about": "A run's day (K238-K241): its count is recovery days + 1, so 0 is still no count. A press steps empty (0) → 1 → 2 → 3 → 4 → empty, and a long press one back (K201), from 1 to empty. Every counted day is great-solid. A write keeps a count from 1 to 4 and drops a higher one, keeping the mark (K200); `recoveryDays` is what each count reads as, null for none.",
+    "max": 3,
+    "item": { "id": "pr", "name": "Park run", "measure": "run", "reps": 0, "target": 2 },
+    "press": [
+      { "count": 0, "next": 1, "mark": "great-solid" },
+      { "count": 1, "next": 2, "mark": "great-solid" },
+      { "count": 2, "next": 3, "mark": "great-solid" },
+      { "count": 3, "next": 4, "mark": "great-solid" },
+      { "count": 4, "next": 0, "mark": null }
+    ],
+    "back": [
+      { "count": 4, "next": 3, "mark": "great-solid" },
+      { "count": 3, "next": 2, "mark": "great-solid" },
+      { "count": 2, "next": 1, "mark": "great-solid" },
+      { "count": 1, "next": 0, "mark": null }
+    ],
+    "keep": [
+      { "count": 0, "kept": 0, "recoveryDays": null },
+      { "count": 1, "kept": 1, "recoveryDays": 0 },
+      { "count": 2, "kept": 2, "recoveryDays": 1 },
+      { "count": 3, "kept": 3, "recoveryDays": 2 },
+      { "count": 4, "kept": 4, "recoveryDays": 3 },
+      { "count": 5, "kept": 0, "recoveryDays": null },
+      { "count": 20, "kept": 0, "recoveryDays": null }
+    ]
+  }
 }

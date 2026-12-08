@@ -28,14 +28,16 @@ function shortDate(d: Date): string {
 
 /**
  * What the drawings show, for a screen reader: "Marked Monday, Wednesday (partly done)…". A
- * counted day (K198) says its count in the kind's place: "Monday (2 of 3 sets)".
+ * counted day (K198) says its count in the kind's place: "Monday (2 of 3 sets)", and a run's day
+ * its days of recovery (K240): "Monday (1 day of recovery)".
  */
 function marked(week: RecentWeek): string {
   const days = week.marks.flatMap((mark, d) => {
     if (!mark) return []
     const day = addDays(week.monday, d).toLocaleDateString('en-GB', { weekday: 'long' })
     const count = week.counts?.[d] ?? 0
-    const kind = count > 0 ? countWords(count, week.sets) : MARK_WORDS[markKind(mark)]
+    const kind =
+      count > 0 ? countWords(count, week.sets, week.recovery) : MARK_WORDS[markKind(mark)]
     return [kind ? `${day} (${kind})` : day]
   })
   return days.length ? `Marked ${listed(days)}.` : 'Nothing marked.'
@@ -94,7 +96,13 @@ function count(week: RecentWeek): string {
             :key="d"
             class="grid size-[max(20px,calc(var(--u)*24))] shrink-0 place-items-center folded:size-[min(calc(var(--n)*24),5.4vw)] [&_svg]:size-full"
           >
-            <DayMarkDrawing :mark="mark" :set="markSet" :count="week.counts?.[d] ?? 0" small />
+            <DayMarkDrawing
+              :mark="mark"
+              :set="markSet"
+              :count="week.counts?.[d] ?? 0"
+              :recovery="week.recovery"
+              small
+            />
           </span>
         </span>
         <span class="sr-only">{{ ` ${marked(week)} ` }}</span>

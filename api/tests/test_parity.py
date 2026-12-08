@@ -9,14 +9,18 @@ from typing import Any
 
 import pytest
 
+from tracker_api.edits import counted_mark
 from tracker_api.insights import details_source
 from tracker_api.validate import (
     MARKS,
+    RECOVERY_MAX,
     Days,
     ExportError,
     counted_sets,
     days_to_masks,
     first_week,
+    keep_counted,
+    keeps_count,
     masks_to_days,
     merge_conversations,
     merge_settings,
@@ -24,6 +28,7 @@ from tracker_api.validate import (
     merge_tracked,
     normalise_mark,
     parse_export,
+    recovery_days,
 )
 
 from .fixtures import fixture_cases, read_fixture
@@ -39,11 +44,14 @@ DETAILS_SOURCE: list[tuple[str, Any]] = [
     (p.name, json.loads(p.read_text(encoding="utf-8")))
     for p in sorted(DETAILS_SOURCE_DIR.glob("*.json"))
 ]
-COUNTED_SETS: list[dict[str, Any]] = json.loads(
+COUNTED_SETS_FILE: dict[str, Any] = json.loads(
     (Path(__file__).resolve().parents[2] / "fixtures" / "counted-sets.json").read_text(
         encoding="utf-8"
     )
-)["cases"]
+)
+COUNTED_SETS: list[dict[str, Any]] = COUNTED_SETS_FILE["cases"]
+#: A run's day (K238-K241): its press cycle, the counts a write keeps, and their recovery days.
+RECOVERY: dict[str, Any] = COUNTED_SETS_FILE["recovery"]
 
 
 def run_parse(text: str, week: str | None = None) -> dict[str, Any]:
@@ -93,6 +101,35 @@ def test_details_source(name: str, case: dict[str, Any]) -> None:
 def test_counted_sets(case: dict[str, Any]) -> None:
     """K198, K207: a strength or mobility item with 1 or more sets counts them, as `countedSets`."""
     assert counted_sets(case["kind"], case["item"]) == case["sets"]
+
+
+@pytest.mark.parametrize("case", RECOVERY["keep"], ids=lambda c: f"count {c['count']}")
+def test_a_runs_count_is_kept_up_to_4_and_reads_as_recovery_days(case: dict[str, Any]) -> None:
+    """K238-K241: a write keeps a run's count from 1 to 4, dropping a higher one (K200), and the
+    readers give each count less 1, so the stored +1 never shows."""
+    item = RECOVERY["item"]
+    assert RECOVERY["max"] == RECOVERY_MAX
+    kept = case["count"] if keeps_count("strength", item, case["count"]) else 0
+    assert kept == case["kept"]
+    assert recovery_days([case["count"]]) == [case["recoveryDays"]]
+    week = "2026-10-19"
+    counts = {week: {item["id"]: [case["count"], 0, 0, 0, 0, 0, 0]}}
+    expected = {week: {item["id"]: [kept, 0, 0, 0, 0, 0, 0]}} if kept else {}
+    assert keep_counted(counts, "mobility", {week: [item]}) == expected
+
+
+def test_a_runs_press_cycle_lands_on_counts_it_keeps_each_great_solid() -> None:
+    """K238-K241: the app steps the cycle; every count it lands on is one a write keeps, and
+    `mark_day` gives it the same mark (`edits.counted_mark`)."""
+    item = RECOVERY["item"]
+    tracker: Any = {"id": "exercise", "name": "Exercise", "kind": "strength"}
+    assert [c["count"] for c in RECOVERY["press"]] == list(range(RECOVERY_MAX + 2))
+    for step in RECOVERY["press"] + RECOVERY["back"]:
+        assert keeps_count("strength", item, step["next"])
+        if step["next"]:
+            assert counted_mark(tracker, item, step["next"], None) == step["mark"]
+        else:
+            assert step["mark"] is None
 
 
 @pytest.mark.parametrize(("name", "case"), MERGE, ids=[n for n, _ in MERGE])

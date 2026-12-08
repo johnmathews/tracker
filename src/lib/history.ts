@@ -1,7 +1,7 @@
 import { addDays, dateKey } from '@/lib/dates'
 import { planSource, type Plans } from '@/lib/plans'
 import type { Counts, Log, Mark } from '@/lib/storage'
-import { countOf, goalMet, markOf, type Tracked } from '@/lib/tracker'
+import { countOf, goalMet, isRecoveryItem, markOf, type Tracked } from '@/lib/tracker'
 import { numberWord } from '@/lib/words'
 
 /**
@@ -27,6 +27,11 @@ export type RecentWeek = {
   counts?: number[]
   /** The item's sets in that week's plan, which a count reads against; absent with `counts`. */
   sets?: number
+  /**
+   * Whether that week's plan holds the item as a run (K240), whose counts are days of recovery
+   * plus one; absent with `counts`, and for an item that isn't one.
+   */
+  recovery?: true
 }
 
 /** A week key as its local Monday at midnight. */
@@ -67,7 +72,7 @@ export function latestPlanWith<T extends Tracked>(
  * plan that holds it (a newer item shows only the weeks since it appeared). Each week's goal comes
  * from the plan it shows (`planSource`), or `fallback` (the default items) when nothing is planned.
  * A week with a counted day (K198) carries its counts and the sets they read against, from the
- * same plan, so the page draws the number as the week does.
+ * same plan, so the page draws the number as the week does, and a run's days of recovery (K240).
  */
 export function itemHistory<T extends Tracked>({
   plans,
@@ -108,7 +113,11 @@ export function itemHistory<T extends Tracked>({
       marks,
       goal: item ? item.target : null,
       ...(counted.some((n) => n > 0)
-        ? { counts: counted, sets: (item as { sets?: number } | undefined)?.sets ?? 0 }
+        ? {
+            counts: counted,
+            sets: (item as { sets?: number } | undefined)?.sets ?? 0,
+            ...(isRecoveryItem(item) ? { recovery: true as const } : {}),
+          }
         : {}),
     })
   }

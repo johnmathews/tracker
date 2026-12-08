@@ -13,6 +13,7 @@ import {
   valueLine,
   type Choice,
   type GrowsBy,
+  type Measure,
   type ProgrammeDoc,
   type Progression,
   type Scalar,
@@ -40,6 +41,8 @@ const props = defineProps<{
   optional: boolean
   /** The activity's name, for None's hint. */
   activity: string
+  /** The activity's measure: Steps label their reps "Steps", in steps (K238). */
+  measure?: Measure
   open: boolean
   problems: ValueProblem[]
 }>()
@@ -80,11 +83,13 @@ const STEP: Record<Field, number> = {
 const WHOLE: Field[] = ['target', 'sets', 'reps']
 const MEASURES = ['kg', 'km', 's', 'min', '%']
 
-const label = computed(() => fieldLabel(props.doc.kind, props.field))
+const label = computed(() => fieldLabel(props.doc.kind, props.field, props.measure))
+/** Steps count their reps as steps (K238). */
+const steps = computed(() => props.field === 'reps' && props.measure === 'steps')
 /** A cardio session's time is typed in minutes; the document keeps seconds. */
 const minutes = computed(() => props.doc.kind === 'cardio' && props.field === 'duration')
 const scale = computed(() => (minutes.value ? 60 : 1))
-const unit = computed(() => (minutes.value ? 'min' : UNIT[props.field]))
+const unit = computed(() => (minutes.value ? 'min' : steps.value ? 'steps' : UNIT[props.field]))
 /** A field the activity can't go without, left out, shows the number the format gives it. */
 const shown = computed<Value | undefined>(() =>
   props.value === undefined && !props.optional

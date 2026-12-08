@@ -47,6 +47,11 @@ describe('the shared library’s words (shared library spec §7)', () => {
       '3 × 8 each side',
     )
     expect(activityChip({ key: 'plank', name: 'Plank', sets: 3 })).toBeNull()
+    // Steps say so, and a run is "Run" (K238, K239).
+    expect(
+      activityChip({ key: 'wl', name: 'Walking lunges', measure: 'steps', sets: 3, reps: 20 }),
+    ).toBe('3 × 20 steps')
+    expect(activityChip({ key: 'rn', name: 'Run', measure: 'run', weight: 10 })).toBe('Run')
     expect(
       activityChip({ key: 'pu', name: 'Push-ups', sets: 3, reps: { start: 8, add: 1 } }),
     ).toBeNull()

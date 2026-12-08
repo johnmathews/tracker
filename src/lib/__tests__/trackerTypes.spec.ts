@@ -20,6 +20,8 @@ import {
 } from '@/lib/tracker'
 import {
   FIRST_NAMES,
+  MEASURE_LABELS,
+  MEASURE_OPTIONS,
   SECTIONS,
   SECTION_NAMES,
   TRACKER_KINDS,
@@ -29,6 +31,7 @@ import {
   exerciseDetails,
   isSection,
   isTrackerKind,
+  measureOf,
   type TrackerType,
 } from '@/lib/trackerTypes'
 import { defaultExercises, defaultFoods } from '@/lib/storage'
@@ -181,7 +184,7 @@ describe('the tracker-type registry', () => {
       'Exercises',
       'Add exercise',
     ])
-    expect(m.settings).toBe('Log sets, reps or hold time, each side.')
+    expect(m.settings).toBe('Log sets, reps, steps or hold time, each side, and runs.')
     expect([m.plan, m.weighted]).toEqual(['exercise', false])
     expect([TRACKER_TYPES.strength.plan, TRACKER_TYPES.strength.weighted]).toEqual([
       'exercise',
@@ -227,5 +230,46 @@ describe('the tracker-type registry', () => {
     ]) {
       expect(isSection(v)).toBe(false)
     }
+  })
+})
+
+describe('Steps and Run on an exercise (K238, K239)', () => {
+  const e = { id: 'a', name: 'Walking lunges', measure: 'steps' as const, target: 3 }
+
+  it('words steps as steps: with sets, alone and each side', () => {
+    expect(exerciseDetails({ ...e, sets: 3, reps: 20 })).toEqual(['3 × 20 steps'])
+    expect(exerciseDetails({ ...e, sets: 3, reps: 10, perSide: true })).toEqual([
+      '3 × 10 steps each side',
+    ])
+    expect(exerciseDetails({ ...e, reps: 20 })).toEqual(['20 steps a set'])
+    expect(exerciseDetails({ ...e, reps: 10, perSide: true })).toEqual(['10 steps each side'])
+    expect(exerciseDetails({ ...e, sets: 2, reps: 0 })).toEqual(['2 sets'])
+    expect(exerciseDetails({ ...e, sets: 3, reps: 20, weight: 10 })).toEqual([
+      '3 × 20 steps',
+      '10 kg',
+    ])
+  })
+
+  it('calls a run "Run", then its weight', () => {
+    const run: Exercise = { id: 'r', name: 'Run', measure: 'run', reps: 0, target: 3 }
+    expect(exerciseDetails(run)).toEqual(['Run'])
+    expect(exerciseDetails({ ...run, weight: 12 })).toEqual(['Run', '12 kg'])
+    expect(TRACKER_TYPES.mobility.details(run)).toEqual(['Run'])
+  })
+
+  it('reads an item’s measure: its own, else time with a duration, else reps', () => {
+    expect(measureOf({ measure: 'run' })).toBe('run')
+    expect(measureOf({ measure: 'steps' })).toBe('steps')
+    expect(measureOf({ duration: 30 })).toBe('time')
+    expect(measureOf({})).toBe('reps')
+  })
+
+  it('offers Reps, Time, Steps and Run, in that order', () => {
+    expect(MEASURE_OPTIONS.map((o) => o.label)).toEqual(['Reps', 'Time', 'Steps', 'Run'])
+    for (const o of MEASURE_OPTIONS) expect(MEASURE_LABELS[o.value]).toBe(o.label)
+  })
+
+  it('says what strength and mobility log', () => {
+    expect(TRACKER_TYPES.strength.settings).toBe('Log sets, reps, steps, time, runs and weight.')
   })
 })

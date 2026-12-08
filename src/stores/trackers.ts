@@ -14,6 +14,7 @@ import {
   normaliseWeight,
   type Counts,
   type Exercise,
+  type ExerciseMeasure,
   type Log,
   type Mark,
   type Rest,
@@ -53,6 +54,11 @@ export type NewItem = {
   name: string
   /** The weekly goal; left out, an added item gets its kind's, and an edited one keeps its own. */
   target?: number
+  /**
+   * A strength or mobility item's Steps or Run (K238, K239); left out for reps, or time with a
+   * `duration`. Steps keeps reps' fields; a run keeps only its weight and goal.
+   */
+  measure?: ExerciseMeasure
   sets?: number
   /** Reps per set; ignored when `duration` is set. */
   reps?: number
@@ -72,11 +78,17 @@ export type NewCardio = Pick<NewItem, 'name' | 'duration' | 'distance' | 'target
 
 /**
  * A strength item's stored fields from form input. An exercise counts reps or time, never both:
- * a duration keeps reps at 0.
+ * a duration keeps reps at 0. Steps (K238) counts reps under its own word, so it has no time. A
+ * run (K239) has no sets, reps, time or sides: only its weight.
  */
 function exerciseFields(input: NewItem, name: string): Omit<Exercise, 'id' | 'target'> {
+  const weight = normaliseWeight(input.weight)
+  if (input.measure === 'run') {
+    return { name, measure: 'run', reps: 0, ...(weight !== undefined ? { weight } : {}) }
+  }
+  const steps = input.measure === 'steps'
   const duration =
-    input.duration !== undefined && Number.isFinite(input.duration) && input.duration > 0
+    !steps && input.duration !== undefined && Number.isFinite(input.duration) && input.duration > 0
       ? Math.min(MAX_DURATION, Math.floor(input.duration))
       : 0
   const reps =
@@ -84,9 +96,9 @@ function exerciseFields(input: NewItem, name: string): Omit<Exercise, 'id' | 'ta
       ? Math.floor(input.reps)
       : 0
   const sets = Math.min(MAX_SETS, Math.floor(input.sets ?? 0))
-  const weight = normaliseWeight(input.weight)
   return {
     name,
+    ...(steps ? { measure: 'steps' as const } : {}),
     ...(sets > 0 ? { sets } : {}),
     reps,
     ...(duration ? { duration } : {}),
@@ -230,6 +242,14 @@ export const useTrackersStore = defineStore('trackers', () => {
     )
   }
 
+  /** Whether an item of the visible week is a run, whose day counts days of recovery (K240). */
+  function recoveryOf(id: string, item: string): boolean {
+    return tracker.isRecovery(
+      kindOf(id),
+      itemsOf(id).find((it) => it.id === item),
+    )
+  }
+
   /**
    * The visible week's items: its own plan, the one it carries forward, or, with no plan at all,
    * the default items (on the `exercise` and `diet` trackers only, spec §4).
@@ -293,9 +313,10 @@ export const useTrackersStore = defineStore('trackers', () => {
    * Steps the day to its next mark in the kind's cycle: great, partial and missed in each drawing
    * for strength and cardio, eaten in each drawing for food, then empty; in a tick or face set,
    * the kinds once (K21). On an item with 1 set or more on a strength or mobility tracker, a press
-   * counts one set instead (K198, K207): empty → 1 → … → its sets and on past them, up to 20. `press`
-   * says which press it was (K201): a press (`add`), a long press (`back`: the mark before, or
-   * one set fewer) or a triple press (`empty`).
+   * counts one set instead (K198, K207): empty → 1 → … → its sets and on past them, up to 20. A
+   * run counts days of recovery (K240): empty → 0 → … → 3 days → empty, stored as the days plus
+   * one. `press` says which press it was (K201): a press (`add`), a long press (`back`: the mark
+   * before, or one set fewer) or a triple press (`empty`).
    */
   function toggle(id: string, item: string, day: number, press: tracker.Press = 'add'): void {
     // A programme's week is written by the server already, and is never this device's to copy.
@@ -305,7 +326,8 @@ export const useTrackersStore = defineStore('trackers', () => {
     const week = planner.weekKey
     if (sets) {
       section.counts ??= {}
-      tracker.countDay(section.log, section.counts, week, item, day, sets, press)
+      const recovery = recoveryOf(id, item)
+      tracker.countDay(section.log, section.counts, week, item, day, sets, press, recovery)
       return
     }
     const cycle = tracker.cycleFor(kindOf(id), planner.markSet)
@@ -479,6 +501,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     restOf,
     restDays,
     setsOf,
+    recoveryOf,
     itemsOf,
     markOf,
     isDone,

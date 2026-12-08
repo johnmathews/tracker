@@ -22,6 +22,8 @@ const props = defineProps<{
   countsFor?: (id: string) => number[]
   /** An item's sets, which a counted day's name counts against (K198). */
   setsFor?: (item: Tracked) => number
+  /** Whether an item is a run, whose counted days are days of recovery (K240). */
+  recoveryFor?: (item: Tracked) => boolean
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
@@ -223,6 +225,7 @@ useGridNav(table, {
         :marks="marksFor(it.id)"
         :counts="countsFor?.(it.id)"
         :sets="setsFor?.(it)"
+        :recovery="recoveryFor?.(it)"
         :mark-set="markSet"
         :animation="animation"
         :locked="lockedDays"

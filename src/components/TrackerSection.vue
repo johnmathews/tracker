@@ -10,10 +10,10 @@ import { useConfirm } from '@/composables/useConfirm'
 import { focusOnScreen, sprintToScreen } from '@/composables/screenSprint'
 import { rememberBlankAdd, useBlankSpaceAdd } from '@/composables/blankSpaceAdd'
 import { dayMonth } from '@/lib/dates'
-import { metDays as daysMet } from '@/lib/tracker'
+import { isRecovery, metDays as daysMet } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
 import { MAX_TRACKER_NAME, type TrackerInfo } from '@/lib/trackers'
-import { TRACKER_TYPES } from '@/lib/trackerTypes'
+import { TRACKER_TYPES, type Item } from '@/lib/trackerTypes'
 import { SCREEN, SCREEN_GRID } from '@/lib/screens'
 import { newItemHref, programmeHref } from '@/lib/routes'
 import { dayText, reasonText, weekName, weekOf } from '@/lib/programmes'
@@ -81,6 +81,11 @@ function countsFor(item: string): number[] {
 /** An item's sets, which a counted day's name counts against: "1 of 2 sets" (K198). */
 function setsFor(item: Tracked): number {
   return (item as { sets?: number }).sets ?? 0
+}
+
+/** Whether an item is a run, whose counted days are days of recovery (K240). */
+function recoveryFor(item: Tracked): boolean {
+  return isRecovery(type.value.id, item as Item)
 }
 
 function toggle(item: string, day: number, press: Press = 'add'): void {
@@ -456,6 +461,7 @@ async function remove(ev: MouseEvent): Promise<void> {
         :marks-for="marksFor"
         :counts-for="countsFor"
         :sets-for="setsFor"
+        :recovery-for="recoveryFor"
         :details-for="type.details"
         :note-for="noteFor"
         :met-days="metDays"

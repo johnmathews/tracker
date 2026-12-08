@@ -1,0 +1,81 @@
+{
+  "format": "tracker-programme/1",
+  "name": "Beginner 5×5",
+  "description": "Three full-body sessions a week, adding weight each week, with walking lunges and two runs.",
+  "kind": "strength",
+  "weeks": 8,
+  "dailyTarget": 2,
+  "params": {
+    "squat": {
+      "label": "Squat start",
+      "unit": "kg",
+      "default": 40
+    },
+    "rate": {
+      "label": "Weekly increase",
+      "unit": "%",
+      "default": 5
+    }
+  },
+  "activities": [
+    {
+      "key": "squat",
+      "name": "Back squat",
+      "notes": "Belt from week 5.",
+      "target": 3,
+      "sets": 5,
+      "reps": 5,
+      "weight": {
+        "start": "$squat",
+        "rate": "$rate",
+        "step": 2.5
+      }
+    },
+    {
+      "key": "plank",
+      "name": "Plank",
+      "target": 3,
+      "sets": 3,
+      "duration": {
+        "start": 30,
+        "add": 5,
+        "every": 2,
+        "max": 90
+      }
+    },
+    {
+      "key": "lunges",
+      "name": "Walking lunges",
+      "target": 2,
+      "measure": "steps",
+      "perSide": true,
+      "sets": 3,
+      "reps": {
+        "start": 10,
+        "add": 2,
+        "every": 2
+      }
+    },
+    {
+      "key": "park-run",
+      "name": "Park run",
+      "notes": "Mark the days of recovery it needs: 0 for an easy run.",
+      "target": 2,
+      "measure": "run"
+    }
+  ],
+  "overrides": [
+    {
+      "weeks": [4, 8],
+      "label": "Deload",
+      "activities": {
+        "*": {
+          "sets": 3,
+          "weight": {
+            "scale": 0.9
+          }
+        }
+      }
+    }
+  ]
+}

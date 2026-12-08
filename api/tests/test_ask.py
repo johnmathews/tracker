@@ -1450,6 +1450,15 @@ def test_the_system_prompt_is_frozen_and_holds_the_rules() -> None:
         assert rule in prompt, rule
 
 
+def test_the_prompt_says_what_steps_and_a_runs_recovery_days_are() -> None:
+    """K238-K241: the readers give a run's `recovery_days` and an exercise's `measure`."""
+    for prompt in (ask.system_prompt(plain_verdicts=True), ask.system_prompt(plain_verdicts=False)):
+        flat = " ".join(prompt.split())
+        assert "measure steps counts steps a set" in flat
+        assert "it has recovery_days instead of counts" in flat
+        assert "from 0 for an easy run to 3" in flat
+
+
 def test_the_prompt_says_how_a_rest_day_counts() -> None:
     """K219, K221: one rule beside the met-day rules, in both voices, so Ask reads a rest day
     as a day kept and never as a gap."""
