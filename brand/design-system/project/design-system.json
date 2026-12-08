@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-08T08:15:00Z",
+    "at": "2026-12-08T22:53:00Z",
     "via": "Claude Code",
-    "note": "K231-K236: a locked day has no lock by its name (K232; WeekGrid, PlannerScreen); the week band draws the handle (K233; Header, PlannerScreen) and the tracker on show rests under it after a week change (K234); folded, View current week is a quiet link under the title (K235; Button, PlannerScreen); Add from the blank space under a tracker's last row (K236; PlannerScreen)."
+    "note": "K237-K242: the new item page's Notes is an open 3-line box (K237; ItemPage); Measure gains Steps (K238) and Run, which greys Sets, Reps and Sides (K239; ItemPage, ActivityCard, NewTrackerPage); a run's box counts days of recovery 0 to 3, always green (K240; DayMark); SegmentedControl's Disabled state fades its label, and it takes 4 to 5 one-word options (K241); the builder's Measure is Reps, Time, Steps, Run, None (K242; ActivityCard)."
   },
   "layout": "files",
   "libraries": [],
