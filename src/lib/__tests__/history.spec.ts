@@ -159,8 +159,8 @@ describe('itemHistory', () => {
     const run = { id: 'rn', name: 'Run', measure: 'run', reps: 0, target: 3 } as Tracked
     const weeks = itemHistory({
       plans: { '2026-10-19': [run] },
-      log: { '2026-10-19': { rn: ['great-solid', _, 'great-solid', _, _, _, _] } },
-      counts: { '2026-10-19': { rn: [1, 0, 4, 0, 0, 0, 0] } },
+      log: { '2026-10-19': { rn: ['great-solid', _, 'great-solid', 'great-solid', _, _, _] } },
+      counts: { '2026-10-19': { rn: [1, 0, 4, 9, 0, 0, 0] } },
       id: 'rn',
       week: '2026-10-19',
       currentWeek: '2026-10-19',

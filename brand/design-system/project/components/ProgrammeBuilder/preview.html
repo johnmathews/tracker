@@ -280,7 +280,7 @@
   }
   const vline = (label, value) => `<li class="vr"><button type="button" class="vr-btn" aria-expanded="false"><span class="vr-txt"><span class="vr-l">${label}</span><span class="vr-v">${value}</span></span>${ic('right')}</button></li>`
   const squatBody = `${field('Name', '<input class="tf" id="%ID%" value="Back squat">')}
-    ${seg('Measure', ['Reps', 'Time', 'Neither'], 'Reps', 'activity-measure')}
+    ${seg('Measure', ['Reps', 'Time', 'Steps', 'Run', 'None'], 'Reps', 'activity-measure')}
     ${seg('Sides', ['Per set', 'Each side'], 'Per set', 'activity-sides')}
     <ul class="vlist" aria-label="Back squat’s values">${vline('Times a week', '3')}${vline('Sets', '5')}${vline('Reps', '5')}${vline('Weight', '40 kg chosen at start, +5% a week chosen at start')}</ul>
     <button type="button" class="more" aria-expanded="false">${ic('right')}More: key, notes, link</button>`

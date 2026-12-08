@@ -10,7 +10,7 @@ import {
   type BoxState,
   type PressAnimation,
 } from '@/lib/pressAnimation'
-import type { Press } from '@/lib/tracker'
+import { shownCount, type Press } from '@/lib/tracker'
 import { dayMarkLabel } from '.'
 import DayMarkDrawing from './DayMarkDrawing.vue'
 
@@ -79,7 +79,10 @@ const props = withDefaults(
 
 const emit = defineEmits<{ toggle: [press: Press] }>()
 
-const label = computed(() => dayMarkLabel(props))
+/** The count the box shows: a run's stray count above 3 days shows as none (K240). */
+const count = computed(() => shownCount(props.count, props.recovery))
+
+const label = computed(() => dayMarkLabel({ ...props, count: count.value }))
 
 const button = ref<HTMLButtonElement | null>(null)
 
@@ -91,7 +94,7 @@ const button = ref<HTMLButtonElement | null>(null)
  */
 async function animate(before: BoxState): Promise<void> {
   await nextTick()
-  const pen = animationPen(before, { mark: props.mark, count: props.count }, props.sets)
+  const pen = animationPen(before, { mark: props.mark, count: count.value }, props.sets)
   if (!pen || !button.value) return
   const kind = nextPressAnimation(props.animation)
   if (kind) playPressAnimation(button.value, kind, pen)
@@ -100,7 +103,7 @@ async function animate(before: BoxState): Promise<void> {
 // A press, a long press and a triple press (K201); a locked day takes none.
 const on = pressHandlers((press) => {
   if (props.locked) return
-  const before = { mark: props.mark, count: props.count }
+  const before = { mark: props.mark, count: count.value }
   emit('toggle', press)
   if (press === 'add' && props.animation !== 'none') void animate(before)
 })

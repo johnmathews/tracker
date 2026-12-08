@@ -153,6 +153,14 @@ export function recoveryDays(count: number): number {
 }
 
 /**
+ * The count a day shows: a run keeps only 1 to `RECOVERY_MAX + 1` (K240), so a larger one, left
+ * from when the item counted sets, shows as no count, as the API's `keeps_count` drops it.
+ */
+export function shownCount(count: number, recovery: boolean): number {
+  return recovery && count > RECOVERY_MAX + 1 ? 0 : count
+}
+
+/**
  * The sets a press counts on an item (K198, K207): its sets, when it has 1 or more on a strength
  * or mobility tracker, timed or by reps; 1 for a run (K240), whose day is always met; 0 otherwise,
  * where a press steps the marks as it always has (cardio, a food, an exercise with no sets).

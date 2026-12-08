@@ -441,6 +441,12 @@ describe('DayMark', () => {
       expect(name(4)).toBe('Run, Thursday 22 October, 3 days of recovery')
     })
 
+    it('shows a stray count above 3 days as no count, as the API drops it', () => {
+      const wrapper = mount(DayMark, { props: { ...run, count: 9 } })
+      expect(wrapper.find('[data-slot="day-mark-count"]').exists()).toBe(false)
+      expect(wrapper.get('button').attributes('aria-label')).not.toContain('recovery')
+    })
+
     it('words a count as days of recovery only for a run', () => {
       expect(recoveryWords(1)).toBe('Easy run, 0 days of recovery')
       expect(recoveryWords(3)).toBe('2 days of recovery')

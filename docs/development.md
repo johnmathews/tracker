@@ -306,7 +306,7 @@ listed in [api.md](api.md) §10):
   cleared keeps them, and the summary doesn't count an item the file brings only cleared rows for.
 - `fixtures/transfer/sample/`: three pairs of a realistic `localStorage` snapshot and the export it
   makes. `storage-v7.json` is alice's cache under the `-v7` key, `tracker-cache-v7:alice`, which
-  moves to the current `-v8` key at sign-in as it is, since no day in it has a count (K198), and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
+  moves through each later key to the current `-v10` at sign-in as it is, since no day in it has a count (K198), and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
   version 7 export it must produce. It has the first three trackers and two of the account's own
   (Upper body, and Swimming, ended), each tracker's `plans`, `log`, `details`, `revs` and
   `detailRevs`, the details by item and week. Push-ups has a second row with other notes, and the
@@ -319,7 +319,7 @@ listed in [api.md](api.md) §10):
   108 ticks, a diet with an added food, cardio (Cycling with a time, Running with a distance and a
   Route, K90), details for Push-ups (notes and two fields), Fish (one field) and Running, and
   non-default settings. A cache format that changes the shape needs a new snapshot pair; `-v8` only
-  added an optional `counts`, so the `-v7` pair stayed the sample. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
+  added an optional `counts`, and `-v10` an optional `measure` (K238, K239), so the `-v7` pair stayed the sample. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
   `export-v7.json`. It also imports each export into an empty account and checks the cache and the
   (fake) server both end up holding the sample, with the theme left on the device. To see the app
   populated while developing, import `fixtures/transfer/sample/export-v7.json` from Settings →

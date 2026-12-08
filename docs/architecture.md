@@ -361,7 +361,8 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
   unless the input names one; the new id, or `null` for an empty name), `updateItem` (keeps the id,
   the history and, when the input names none, the goal; `false` for an empty name or an item not
   in the week) and `removeItem`. An exercise counts reps or time, never both: a duration stores reps
-  as 0; sets are whole and at most 20, a weight positive and at most 500 kg; a cardio item's time is
+  as 0, steps count as reps (`measure: "steps"`, K238), and a run (`measure: "run"`, K239) keeps
+  no sets, reps, time or sides; sets are whole and at most 20, a weight positive and at most 500 kg; a cardio item's time is
   whole seconds up to 86,400 and its distance km to 2 places up to 1,000, each left out at zero.
 - **Changing a tracker:** `createTracker({ name, kind })` (after every other, empty, with its kind's
   daily target, from the week on screen; the id is made here with `newId`; `null` for a blank name

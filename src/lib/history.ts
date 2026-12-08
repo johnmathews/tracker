@@ -1,7 +1,7 @@
 import { addDays, dateKey } from '@/lib/dates'
 import { planSource, type Plans } from '@/lib/plans'
 import type { Counts, Log, Mark } from '@/lib/storage'
-import { countOf, goalMet, isRecoveryItem, markOf, type Tracked } from '@/lib/tracker'
+import { countOf, goalMet, isRecoveryItem, markOf, shownCount, type Tracked } from '@/lib/tracker'
 import { numberWord } from '@/lib/words'
 
 /**
@@ -105,7 +105,10 @@ export function itemHistory<T extends Tracked>({
     const item = (source ? plans[source]! : fallback).find((it) => it.id === id)
     const days = log[key] ?? {}
     const marks = Array.from({ length: 7 }, (_, d) => (item ? markOf(days, id, d) : null))
-    const counted = marks.map((m, d) => (m === null ? 0 : countOf(counts[key], id, d)))
+    const recovery = isRecoveryItem(item)
+    const counted = marks.map((m, d) =>
+      m === null ? 0 : shownCount(countOf(counts[key], id, d), recovery),
+    )
     weeks.push({
       week: key,
       monday,
@@ -116,7 +119,7 @@ export function itemHistory<T extends Tracked>({
         ? {
             counts: counted,
             sets: (item as { sets?: number } | undefined)?.sets ?? 0,
-            ...(isRecoveryItem(item) ? { recovery: true as const } : {}),
+            ...(recovery ? { recovery: true as const } : {}),
           }
         : {}),
     })

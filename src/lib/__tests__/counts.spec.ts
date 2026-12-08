@@ -13,6 +13,7 @@ import {
   nextCount,
   prevMark,
   recoveryDays,
+  shownCount,
   setCount,
   type CountedDay,
 } from '@/lib/tracker'
@@ -183,6 +184,11 @@ describe('a run’s day (K240)', () => {
 
   it('shows its count less one as days of recovery, 0 for an empty day', () => {
     expect([0, 1, 2, 3, 4].map(recoveryDays)).toEqual([0, 0, 1, 2, 3])
+  })
+
+  it('shows a run’s count above 3 days as none, as the API drops it, and any other count as is', () => {
+    expect([0, 1, 4, 5, 9].map((n) => shownCount(n, true))).toEqual([0, 1, 4, 0, 0])
+    expect([0, 1, 4, 5, 9].map((n) => shownCount(n, false))).toEqual([0, 1, 4, 5, 9])
   })
 })
 

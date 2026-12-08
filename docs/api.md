@@ -569,7 +569,7 @@ boolean included), gets 400 `invalid`. The server keeps a count only on a streng
 sets in the plan its week shows, or on a run from 1 to 4 (K200, K207, K240): any other `sets` is dropped and the mark kept, with no
 error. The response is
 `{"days": [...], "counts": [...]}`: the item's seven marks and its seven counts, 0 for a day
-without one. The old `{"done": bool}` body, from a
+without one. A run's counts are as stored, days of recovery plus one. The old `{"done": bool}` body, from a
 tab or a queued write from before marks had kinds, still works: true is `great`, false clears.
 A `mark` key is read first; any other value of it, or a `done` that is not a boolean, gets 400
 `invalid`. The app sends both keys (`{"mark": m, "done": m !== null}`), so an API from

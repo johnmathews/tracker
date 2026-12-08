@@ -110,7 +110,7 @@ The layout and copy follow the mockup's option A. Sections, top to bottom:
      problem under it in `error-ink`.
    - One card opens at a time, in place, framed in 2px `ink` (K147).
    - Open, it holds the kind's fields (programmes.md §2.1): Name, Times a week, Sets, Measure
-     (Reps, Time or Neither), Reps or Hold, Sides (Per set or Each side), Weight, and for cardio
+     (Reps, Time or Neither; since K242, Reps, Time, Steps, Run or None), Reps or Hold, Sides (Per set or Each side), Weight, and for cardio
      Time and Distance.
    - Each value is one line that says its shape in words, and opens on a press (K186). Open, it
      is one of the three shapes in programmes.md §3: **Stays the same** (a number or a

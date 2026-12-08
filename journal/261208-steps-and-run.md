@@ -70,3 +70,36 @@ round 2.
   The lead did the cards, docs, decisions, e2e and checks.
 - The worktree's isolation kept the session from writing the run directory in the main checkout,
   so the run's report and plan were kept in the session's scratchpad until the end.
+
+## 6. Checks and wrap-up
+
+- **Local CI, before the push (confirmed).** Every step passed: lint, format, type-check, 2767 Vitest
+  tests with coverage, build, the design gate, tokens, the app icon, ruff, mypy, and pytest at 99%
+  coverage. The full e2e run found one axe failure in the style guide: the 0-day name "Easy run,
+  no recovery" left out the "0" drawn on the box (label-content-name-mismatch). The name became
+  "Easy run, 0 days of recovery", and the rerun passed 208 e2e tests.
+- **John's look.** He tried the stack at localhost:5173 and said "looks good". On the new item
+  page Measure wrapped Run onto a second row in the plan's narrower column, so its segments went
+  from 22u to 14u a side (K238).
+- **Shipped by direct push** as ba02fe4, then 5fc73d2, which records the design system's
+  `lastChange` as published (version 124).
+- **`/done` ran after the push**, not before it, which is the wrong order. Its docs audit found
+  five stale lines:
+  - the builder card's preview and spec still said "Neither";
+  - ValueField's card said "Neither" too;
+  - architecture's sentence on what an exercise stores lacked steps and runs;
+  - development named `-v8` as the current cache key.
+
+  The ticks paragraph now says a run's counts come back as stored.
+- **The code review found nothing serious.** One finding was fixed: the app drew a run's stray
+  count above 4 as "8 days of recovery", where the API drops it. `shownCount` now shows it as no
+  count, in the box, its name and Recent weeks.
+
+## 7. What is deliberately not done
+
+- **A day's counts survive a change to or from Run** (JOH-30). The same gap exists today when an
+  item's sets go to none, and fixing it means pruning on a plan edit on both sides.
+- **No shared fixture holds the web and API normalisers to the same Steps and Run fields**
+  (JOH-31). Both sides agree today, by their own tests.
+- **`update_item(measure="time")` asks for `seconds` even when the item already has them.** The
+  rule is documented and simple, so it stays.
