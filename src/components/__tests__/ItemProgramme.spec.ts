@@ -139,7 +139,7 @@ describe('the Programme row (K145)', () => {
     expect(rows).toEqual(['programme-section', 'item-notes', 'item-details', 'item-weeks'])
     expect(byTestId('programme-section').get('h2').text()).toBe('Programme')
     // Its plan is the programme's: no plan fields, no rename and no Remove (spec §9.5).
-    expect(page().find('[data-testid="item-rename"]').exists()).toBe(false)
+    expect(page().find('[data-testid="item-name-field"]').exists()).toBe(false)
     expect(page().find('[data-testid="item-remove"]').exists()).toBe(false)
   })
 

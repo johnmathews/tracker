@@ -14,10 +14,9 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await page.getByTestId('add-exercise').click()
   await expect(page.getByTestId('new-add')).toHaveText('Add exercise')
 
-  // Notes: a text box from the start, no button to open it.
+  // Notes: the open box from the start, no button to open it (K237, K254).
   const notes = page.getByRole('textbox', { name: 'Notes' })
   await expect(notes).toBeVisible()
-  await expect(notes).toHaveAttribute('rows', '3')
   await expect(page.getByRole('button', { name: 'Add notes' })).toHaveCount(0)
 
   // Run: Sets, Reps and Sides disabled and empty; Weight and Times a week stay.

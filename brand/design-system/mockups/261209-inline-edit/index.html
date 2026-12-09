@@ -1,0 +1,191 @@
+<title>Click to edit an activity's name and notes</title>
+<meta name="claude:search" content="A design mockup of a weekly training tracker's activity page, where the name and the notes are edited in place with one click, as in Linear. Options for a formatting toolbar that appears over selected words: a light panel or a dark pill, and on a phone, docked above the keyboard or under the selection. Each frame is a live prototype at laptop and phone size, in light and dark.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Three questions, each with its options as
+  live prototypes (proto.js, proto.css): the notes, the name, and the new activity page's name.
+  The proposed values are proto.css's --candidate-* properties; everything else is the system's.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2, .question h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p, .question > p { margin: 0; max-width: 75ch; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .question { display: grid; gap: var(--space-8, 32px); padding-top: var(--space-6, 24px); border-top: 2px solid var(--ink); }
+  .question-head { display: grid; gap: var(--space-2, 8px); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .panes { display: grid; grid-template-columns: 1fr; gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.42fr); gap: var(--space-4, 16px); align-items: start; }
+  .stage.phones { grid-template-columns: minmax(0, 340px); }
+  .panes:has(.phones) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  @media (max-width: 899px) { .stage { grid-template-columns: 1fr; } .stage .phone { max-width: 300px; } }
+  .try { margin: var(--space-3, 12px) 0 0; }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  .same, .how { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 75ch; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px) var(--space-6, 24px); }
+  .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; }
+  .seg label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--ink); color: var(--on-ink); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -4px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-09 · Tracker · Round 2</p>
+    <h1 class="title-1">Click to edit an activity’s name and notes</h1>
+    <p class="body">How an activity’s page edits its name and its notes with one click, as Linear does with an issue’s title and description. Round 1 is settled: the notes stay formatted while you type (1B), the name is the field (2A), and the new page’s name sits where the title goes (3A).</p>
+    <p class="body">Round 2 adds the formatting bar: select words in the notes, and a bar offers Bold, Italic, Bulleted list, Numbered list, Link and Code. Those are the formats the notes already store. You never need to type markdown, but “- ” and **bold** still work as you type.</p>
+    <p class="body">Every frame is live. Each still shows “hip snap” selected with its bar, until you click in the frame.</p>
+  </header>
+
+  <!-- ===================== Question 4: the bar's look ===================== -->
+  <section class="question" aria-labelledby="q4-h">
+    <div class="question-head">
+      <h2 class="title-2" id="q4-h">4. The formatting bar’s look</h2>
+      <p class="body">On a laptop, the bar shows over the words you select and goes when the selection does. A pressed button shows which formats the words already have, and pressing it again removes that format. Link turns the bar into a “Paste a link” field.</p>
+    </div>
+    <section class="option" id="f-a" data-recommended aria-labelledby="f-a-h">
+      <div class="option-head"><h2 class="title-3" id="f-a-h">A. The Menu card’s panel</h2><span class="label option-tag">Option 4A</span></div>
+      <p class="body">A panel fill, a line border, radius-lg and the overlay shadow, as the account menu has. A pressed format is ink with on-ink, as SegmentedControl’s choice. Buttons are 44px.</p>
+      <p class="body">Recommended: built from a card the app already has, and calm on the page.</p>
+      <div class="panes" data-mount='{"notes":"b","bar":"a","demo":true}'></div>
+    </section>
+    <section class="option" id="f-b" aria-labelledby="f-b-h">
+      <div class="option-head"><h2 class="title-3" id="f-b-h">B. An ink pill, as Linear’s</h2><span class="label option-tag">Option 4B</span></div>
+      <p class="body">An ink fill with on-ink icons and round ends, so the bar stands out from the page. A pressed format turns on-ink. In the dark theme the pill is light.</p>
+      <div class="panes" data-mount='{"notes":"b","bar":"b","demo":true}'></div>
+    </section>
+  </section>
+
+  <!-- ===================== Question 5: on a phone ===================== -->
+  <section class="question" aria-labelledby="q5-h">
+    <div class="question-head">
+      <h2 class="title-2" id="q5-h">5. The bar on a phone</h2>
+      <p class="body">On an iPhone, selecting words brings up the phone’s own Copy and Paste menu above them, so a bar there would clash with it. The striped block stands in for the phone’s keyboard. Open full size on the iPhone to try it with the real one.</p>
+    </div>
+    <section class="option" id="m-b" data-recommended aria-labelledby="m-b-h">
+      <div class="option-head"><h2 class="title-3" id="m-b-h">A. Above the keyboard</h2><span class="label option-tag">Option 5A</span></div>
+      <p class="body">The bar sits on top of the keyboard the whole time you edit the notes, full width, as in Apple’s Notes. You can start a list or press Bold before you type, with no selection.</p>
+      <p class="body">Recommended: always in the same place, never under your thumb or under the phone’s own menu.</p>
+      <div class="panes" data-devices="phone" data-mount='{"notes":"b","bar":"a","phone":"b","demo":true}'></div>
+    </section>
+    <section class="option" id="m-a" aria-labelledby="m-a-h">
+      <div class="option-head"><h2 class="title-3" id="m-a-h">B. Under the selection</h2><span class="label option-tag">Option 5B</span></div>
+      <p class="body">As on a laptop, the bar shows only once you select words. It shows under them, below the phone’s own menu, and can end up behind the keyboard when the words are low on the screen.</p>
+      <div class="panes" data-devices="phone" data-mount='{"notes":"b","bar":"a","phone":"a","demo":true}'></div>
+    </section>
+  </section>
+
+  <!-- ===================== Decided ===================== -->
+  <section class="question" aria-labelledby="qd-h">
+    <div class="question-head">
+      <h2 class="title-2" id="qd-h">Decided in round 1</h2>
+      <ul class="how body">
+        <li><strong>1. The notes: B,</strong> formatted while you type, as Linear’s. A click puts the cursor in the formatted words. No notes yet: a 3-line space to type in.</li>
+        <li><strong>2. The name: A,</strong> the name is the field. A click puts the cursor where you clicked. Enter or a click away saves, and Esc puts the old name back. The pen goes.</li>
+        <li><strong>3. The new page’s name: A,</strong> where the title goes, with “Name” in it until you type, and the cursor there on arrival.</li>
+      </ul>
+      <p class="body">Stays as it is: Details and the plan keep their boxes, print keeps the formatted notes, and an activity not in the week stays read-only.</p>
+    </div>
+    <div class="controls">
+      <span class="seg" role="radiogroup" aria-label="The activity’s notes">
+        <label><input type="radio" name="empty" value="" checked> With notes</label>
+        <label><input type="radio" name="empty" value="1"> No notes yet</label>
+      </span>
+    </div>
+    <section class="option" aria-labelledby="d1-h">
+      <h2 class="title-3" id="d1-h">An activity’s page</h2>
+      <div class="panes" data-mount='{"notes":"b","name":"a"}'></div>
+    </section>
+    <section class="option" aria-labelledby="d2-h">
+      <h2 class="title-3" id="d2-h">The new activity page</h2>
+      <div class="panes" data-mount='{"page":"new","newName":"a"}'></div>
+    </section>
+  </section>
+
+  <section class="option" aria-labelledby="c-h">
+    <h2 class="title-2" id="c-h">Contrast</h2>
+    <ul class="measures caption">
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">The name and the notes on their fill</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">“Name” before you type</li>
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="3">4A: an icon on the panel</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--ink)" data-min="3">4A’s pressed format, and 4B’s icons on the pill</li>
+      <li data-fg="var(--line)" data-bg="var(--canvas)" data-min="0">4A: the panel’s border on the page (decoration; the shadow and fill carry it)</li>
+    </ul>
+  </section>
+</main>
+<script src="proto.js"></script>
+<script>
+  // Each .panes[data-mount] gets a light and a dark pane, each with a laptop and a phone frame.
+  let empty = false
+  const frames = []
+  for (const panes of document.querySelectorAll('.panes[data-mount]')) {
+    const opts = JSON.parse(panes.dataset.mount)
+    const qs = new URLSearchParams({ page: opts.page || 'item', n: opts.notes || 'b', t: opts.name || 'a', p: opts.newName || 'a', f: opts.bar || 'a', m: opts.phone || 'b' })
+    const phoneOnly = panes.dataset.devices === 'phone'
+    for (const theme of ['light', 'dark']) {
+      const pane = document.createElement('div')
+      pane.className = 'pane'
+      pane.dataset.theme = theme
+      pane.innerHTML = `<p class="label pane-label">${theme === 'light' ? 'Light' : 'Dark'}</p>
+        <div class="stage${phoneOnly ? ' phones' : ''}">${phoneOnly ? '' : '<div class="device desk"></div>'}<div class="device phone"></div></div>
+        <p class="caption try"><a href="try.html?${qs}&th=${theme}">Open full size</a>, on the iPhone too</p>`
+      panes.append(pane)
+      if (!phoneOnly) frames.push([pane.querySelector('.desk'), { ...opts, w: 1280, h: 800 }])
+      frames.push([pane.querySelector('.phone'), { ...opts, w: 390, h: 844 }])
+    }
+  }
+  const mountAll = () => { for (const [el, o] of frames) IE.mount(el, { ...o, empty }) }
+  mountAll()
+  for (const r of document.querySelectorAll('input[name="empty"]'))
+    r.addEventListener('change', () => { empty = !!r.value; mountAll()
+      for (const a of document.querySelectorAll('.try a')) { const u = new URL(a.href); u.searchParams.set('e', empty ? '1' : ''); a.href = u.pathname.split('/').pop() + u.search } })
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

@@ -14,9 +14,11 @@ import { backToWeek, leaveForWeek } from '@/lib/routes'
 import { MAX_DETAILS_NOTES, MAX_FIELD, NOTES_COUNT_FROM, codePoints } from '@/lib/storage'
 import PlanFields, { type PlanErrors } from '@/components/PlanFields.vue'
 import { Button } from '@/components/ui/button'
-import { TextArea } from '@/components/ui/text-area'
+import { InlineMessage } from '@/components/ui/inline-message'
+import { NotesEditor } from '@/components/ui/notes-editor'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
+import { TitleField } from '@/components/ui/title-field'
 
 const props = defineProps<{
   /** The tracker id the item goes into. */
@@ -26,7 +28,8 @@ const props = defineProps<{
 }>()
 
 /** The notes' hint, as on an item's page. */
-const NOTES_HINT = 'Markdown works: **bold**, *italic*, lists, links.'
+const NOTES_HINT =
+  'Select words to format them. “- ” starts a list, and **bold** works as you type.'
 /** Notes within 20,000 characters that the API still can't store (32 KB). */
 const NOTES_TOO_BIG = 'These notes are too long to save. Shorten them, then add again.'
 
@@ -34,6 +37,8 @@ const planner = usePlannerStore()
 const trackers = useTrackersStore()
 const details = useDetailsStore()
 const root = useTemplateRef<HTMLElement>('root')
+const formEl = useTemplateRef<HTMLFormElement>('formEl')
+const titleField = useTemplateRef<InstanceType<typeof TitleField>>('titleField')
 const ids = { form: useId(), name: useId(), plan: useId(), notes: useId(), details: useId() }
 
 /** The tracker's kind: its names, its fields and its plan's fields (src/lib/trackerTypes.ts). */
@@ -75,27 +80,32 @@ const fieldDrafts = reactive<Record<string, string>>(
 )
 const fieldErrors = reactive<Record<string, string | undefined>>({})
 
-// Arriving here opens at the top, where Add is, with the cursor in Name, the one field a new item
-// needs. The week it came from may have been scrolled to its Add button.
+// Arriving here opens at the top, where Add is, with the cursor in the name, the one field a new
+// item needs (K258). The week it came from may have been scrolled to its Add button.
 onMounted(() => {
   if (props.example) return
   document.documentElement.scrollTop = 0
   focusName()
 })
 function focusName(): void {
-  root.value!.querySelector<HTMLInputElement>(`#${CSS.escape(ids.name)}`)!.focus()
+  titleField.value!.focus()
 }
 
-function onName(value: string | number | undefined): void {
-  name.value = String(value ?? '')
+function onName(value: string): void {
+  name.value = value
   if (name.value.trim()) nameError.value = undefined
+}
+
+/** Enter in the name adds the item, as in any of the page's fields (K258). */
+function onNameEnter(): void {
+  formEl.value!.requestSubmit()
 }
 function onPlanChange(): void {
   Object.assign(planErrors, { sets: undefined, reps: undefined, weight: undefined })
   Object.assign(planErrors, { minutes: undefined, distance: undefined })
 }
-function onNotes(text: string | undefined): void {
-  notes.value = text ?? ''
+function onNotes(text: string): void {
+  notes.value = text
   notesError.value = undefined
 }
 function onField(key: string, value: string | number | undefined): void {
@@ -165,7 +175,7 @@ async function add(): Promise<void> {
   is an item's page (ItemPage card) for an item that doesn't exist yet, so it shares the item
   page's slot and with it the page's control sizes (main.css). The head's first line has
   Back to the week at its left and Cancel and Add exercise at its right, so Add is in view while
-  the page fills. Then the type and the Name field, where an item's page has its name. The
+  the page fills. Then the type and the name's TitleField, where an item's page has its name (K258). The
   sections follow the type's arrangement, the plan always shown, Recent weeks never. Nothing is
   saved until Add, which adds the item with its notes and details and goes back to the week.
 -->
@@ -176,7 +186,7 @@ async function add(): Promise<void> {
     data-slot="item-page"
     data-testid="new-item-page"
   >
-    <form :id="ids.form" novalidate @submit.prevent="add">
+    <form :id="ids.form" ref="formEl" novalidate @submit.prevent="add">
       <div class="flex flex-wrap items-center justify-between gap-x-[calc(var(--u)*16)] gap-y-2">
         <TextLink
           href="#/"
@@ -196,15 +206,29 @@ async function add(): Promise<void> {
       >
         New {{ type.itemLabel.toLowerCase() }}
       </h1>
-      <TextField
-        :id="ids.name"
-        :model-value="name"
-        label="Name"
-        :error="nameError"
-        class="mt-[calc(var(--u)*12)] mb-[calc(var(--u)*28)] w-full max-w-[max(20rem,calc(var(--u)*560))]"
-        data-testid="new-name-field"
-        @update:model-value="onName"
-      />
+      <!-- The name, where an item's page has its title (K258): empty, with "Name" in it. -->
+      <div class="mt-[calc(var(--u)*12)] mb-[calc(var(--u)*28)] flex flex-col gap-2">
+        <p class="title-1 min-w-0 text-(length:--fs-title) leading-tight break-words text-ink">
+          <TitleField
+            :id="ids.name"
+            ref="titleField"
+            :model-value="name"
+            placeholder="Name"
+            :error="!!nameError"
+            :describedby="nameError ? `${ids.name}-error` : undefined"
+            data-testid="new-name-field"
+            @update:model-value="onName"
+            @enter="onNameEnter"
+          />
+        </p>
+        <InlineMessage
+          v-if="nameError"
+          :id="`${ids.name}-error`"
+          tone="error"
+          class="text-(length:--set-caption)"
+          >{{ nameError }}</InlineMessage
+        >
+      </div>
 
       <template v-for="key in sections" :key="key">
         <section
@@ -236,19 +260,16 @@ async function add(): Promise<void> {
           data-testid="item-notes"
         >
           <h2 :id="ids.notes" :class="H2">Notes</h2>
-          <!-- Open from the start, ready to type in, as the details are: the short box, 3 lines;
-               a longer note scrolls, and the corner drags it taller (K237, main.css). -->
-          <div :class="BODY" data-notes="short">
-            <TextArea
+          <!-- Open from the start, ready to type in, as the details are: the empty box, 3 lines
+               (K237), formatting as it goes (K254). -->
+          <div :class="BODY">
+            <NotesEditor
               :id="`${ids.notes}-field`"
               :model-value="notes"
-              label="Notes"
-              :aria-labelledby="ids.notes"
+              :labelledby="ids.notes"
               :hint="NOTES_HINT"
               :error="notesError"
               :max-length="notesCount"
-              rows="3"
-              class="[&>label]:sr-only"
               data-testid="new-notes-field"
               @update:model-value="onNotes"
             />

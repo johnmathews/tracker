@@ -771,11 +771,60 @@ table[data-slide-copy] > tbody > tr > th {
   line-height: 1.55;
 }
 /*
- * The new item page's Notes (K237): open from the start as the short box, its 3 rows tall, where
- * an item's notes being edited start at 240u. The corner still drags it taller.
+ * The NotesEditor (K254): the notes in the note style, editable where they stand. Under the
+ * pointer and while editing a tile fill shows behind them, reaching 12u past the words (8px
+ * folded), so nothing moves; the keyboard's ring shows only for keyboard focus. With no notes it
+ * is the open 3-line box (K237). The words' own styles (lists, links, code) are .note-body's.
  */
-[data-slot='item-page'] [data-notes='short'] [data-slot='text-area-input'] {
-  min-height: 0;
+[data-slot='notes-editor-input'] {
+  --notes-pad: max(8px, calc(var(--u) * 12));
+  /* Above and beside the words only: below, the fill keeps clear of the hint. */
+  margin: -8px calc(-1 * var(--notes-pad)) 0;
+  padding: 8px var(--notes-pad);
+  max-width: calc(66ch + 2 * var(--notes-pad));
+  min-height: calc(1.55em + 16px);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--set-text);
+  line-height: 1.55;
+  color: var(--ink);
+  caret-color: var(--ink);
+  cursor: text;
+  outline: none;
+}
+[data-slot='notes-editor-input']:hover,
+[data-slot='notes-editor-input']:focus {
+  background: var(--tile);
+}
+[data-slot='notes-editor-input']:focus-visible:not([data-pointer]) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+[data-slot='notes-editor'][data-empty] [data-slot='notes-editor-input'] {
+  margin: 0;
+  padding: 14px;
+  max-width: 66ch;
+  min-height: calc(3 * 1.55 * var(--set-text) + 30px);
+  border: 1px solid var(--control-border);
+  background: var(--tile);
+}
+[data-slot='notes-editor'][data-empty] [data-slot='notes-editor-input']:hover {
+  border-color: var(--ink);
+}
+[data-slot='notes-editor-input'][aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px var(--error-ink);
+}
+[data-slot='notes-editor'][data-empty] [data-slot='notes-editor-input'][aria-invalid='true'] {
+  border-color: var(--error-ink);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='notes-editor-input'] {
+    transition:
+      background-color 120ms ease-out,
+      border-color 120ms ease-out;
+  }
 }
 /* The band while "View current week" shows (K130). Folded, it sits under the title as a link
    (option P2 of the mockup's round 2, made a link by K235), so the band is a line taller while it
@@ -1250,6 +1299,14 @@ table[data-slide-copy] > tbody > tr > th {
  * are the only literal colours the system allows; a test holds them to tokens.json's light values.
  */
 @media print {
+  /* The notes print as they read (NotesEditor, K254): no fill, and no empty box. */
+  [data-slot='notes-editor'][data-empty] {
+    display: none;
+  }
+  [data-slot='notes-editor-input'] {
+    background: none !important;
+    outline: none !important;
+  }
   @page {
     size: landscape;
     margin: 12mm;

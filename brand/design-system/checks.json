@@ -55,7 +55,10 @@
     "ActivityCard",
     "ValueField",
     "ExceptionWeekEditor",
-    "StartValueEditor"
+    "StartValueEditor",
+    "TitleField",
+    "NotesEditor",
+    "FormatBar"
   ],
   "extra_contrast_pairs": [
     [

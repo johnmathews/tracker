@@ -1,0 +1,54 @@
+<!-- @dsCard group="Forms" height=520 subtitle="Bold, Italic, lists, Link and Code for the selected notes: over the selection, or above a phone's keyboard (K255, K256)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FormatBar — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .state { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
+  .cell { margin: 0 0 var(--space-6); }
+  .bar { display: inline-flex; align-items: center; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line);
+         border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); max-width: 100%; }
+  .b { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--ink); }
+  .b.is-hover { background: var(--tile); }
+  .b.on { background: var(--ink); color: var(--on-ink); }
+  .b.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .b svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .link { display: inline-flex; align-items: center; gap: 4px; }
+  .input { display: flex; align-items: center; width: 260px; max-width: 60vw; height: 44px; padding: 0 12px; border: 1px solid var(--control-border);
+           border-radius: var(--radius-md); background: var(--panel); color: var(--ink-secondary); font-size: 16px; }
+  .add { padding: 0 14px; height: 44px; display: inline-flex; align-items: center; font-weight: 600; border-radius: var(--radius-md); }
+  /* Docked above a phone's keyboard. */
+  .phone { width: 100%; max-width: 390px; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+  .docked { display: flex; justify-content: space-between; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); }
+  .keys { height: 120px; background: var(--tile); color: var(--ink-secondary); display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+  <div class="cell"><p class="caption state">Over the selection: Italic pressed, Bold under the pointer</p>
+    <div class="bar" role="toolbar" aria-label="Format">
+      <span class="b is-hover" title="Bold"><svg viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg></span>
+      <span class="b on" title="Italic"><svg viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg></span>
+      <span class="b" title="Bulleted list"><svg viewBox="0 0 24 24"><path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/></svg></span>
+      <span class="b" title="Numbered list"><svg viewBox="0 0 24 24"><path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></span>
+      <span class="b" title="Link"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+      <span class="b is-focus" title="Code"><svg viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span>
+    </div></div>
+  <div class="cell"><p class="caption state">Link</p>
+    <div class="bar"><span class="link"><span class="input">Paste a link</span><span class="add">Add</span></span></div></div>
+  <div class="cell"><p class="caption state">On a phone: docked above the keyboard</p>
+    <div class="phone">
+      <div class="docked" role="toolbar" aria-label="Format">
+        <span class="b"><svg viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg></span>
+        <span class="b"><svg viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg></span>
+        <span class="b on"><svg viewBox="0 0 24 24"><path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/></svg></span>
+        <span class="b"><svg viewBox="0 0 24 24"><path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></span>
+        <span class="b"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+        <span class="b"><svg viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span>
+      </div>
+      <div class="keys caption">The phone’s keyboard</div>
+    </div></div>
+</body>
+</html>

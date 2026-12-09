@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Click to edit: full size</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<style>
+  html, body { margin: 0; height: 100%; background: var(--canvas); overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage > .fs { border: 0; }
+  .switch { position: fixed; z-index: 20; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 4px;
+            max-width: calc(100% - 16px); justify-content: flex-end;
+            background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md);
+            padding: 4px; box-shadow: var(--shadow-overlay); font: 600 14px/1 var(--font-sans); }
+  .switch button { font: inherit; color: inherit; background: transparent; border: 0; min-width: 44px; min-height: 44px;
+                   border-radius: var(--radius-sm); cursor: pointer; padding: 0 8px; }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .switch .sep { width: 1px; background: var(--line); margin: 4px 2px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<nav class="switch" aria-label="Mockup">
+  <button type="button" data-k="f" data-v="a">4A</button><button type="button" data-k="f" data-v="b">4B</button>
+  <span class="sep"></span>
+  <button type="button" data-k="m" data-v="b">5A</button><button type="button" data-k="m" data-v="a">5B</button>
+  <span class="sep"></span>
+  <button type="button" data-page>New</button><button type="button" data-e>No notes</button><button type="button" data-th>Dark</button>
+</nav>
+<script src="proto.js"></script>
+<script>
+  const q = new URLSearchParams(location.search)
+  const s = { page: q.get('page') || 'item', n: q.get('n') || 'b', t: q.get('t') || 'a', p: q.get('p') || 'a', f: q.get('f') || 'a', m: q.get('m') || 'b', e: q.get('e') || '', th: q.get('th') || 'light' }
+  const stage = document.getElementById('stage')
+  const draw = () => {
+    document.documentElement.dataset.theme = s.th
+    IE.mount(stage, { page: s.page, notes: s.n, name: s.t, newName: s.p, bar: s.f, phone: s.m, input: matchMedia('(pointer: coarse)').matches ? 'touch' : undefined, empty: !!s.e, w: innerWidth, h: innerHeight, full: true, autofocus: true })
+    for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', s[b.dataset.k] === b.dataset.v)
+    document.querySelector('[data-page]').setAttribute('aria-pressed', s.page === 'new')
+    document.querySelector('[data-e]').setAttribute('aria-pressed', !!s.e)
+    document.querySelector('[data-th]').setAttribute('aria-pressed', s.th === 'dark')
+    history.replaceState(null, '', '?' + new URLSearchParams(s))
+  }
+  for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => { s[b.dataset.k] = b.dataset.v; draw() }
+  document.querySelector('[data-page]').onclick = () => { s.page = s.page === 'new' ? 'item' : 'new'; draw() }
+  document.querySelector('[data-e]').onclick = () => { s.e = s.e ? '' : '1'; draw() }
+  document.querySelector('[data-th]').onclick = () => { s.th = s.th === 'dark' ? 'light' : 'dark'; draw() }
+  let w = innerWidth, h = innerHeight
+  addEventListener('resize', () => { if (innerWidth !== w || Math.abs(innerHeight - h) > 120) { w = innerWidth; h = innerHeight; draw() } })
+  draw()
+</script>
+</body>
+</html>

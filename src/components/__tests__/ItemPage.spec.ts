@@ -8,6 +8,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
+import { editorOf, typeNotes } from '@/components/ui/__tests__/notesKit'
 import type { Cardio, Exercise, Food } from '@/lib/storage'
 import type { Section } from '@/lib/trackerTypes'
 
@@ -81,8 +82,7 @@ function mountPage(section: Section = 'exercise', itemId = 'ks', example = false
 
 const page = () => wrapper!.get('[data-testid="item-page"]')
 const section = (id: string) => wrapper!.get(`[data-testid="item-${id}"]`)
-const button = () => wrapper!.get<HTMLButtonElement>('[data-testid="item-notes-button"]')
-const area = () => wrapper!.find<HTMLTextAreaElement>('textarea')
+const notesField = () => wrapper!.get('[data-testid="item-notes-field"]')
 const field = (key: string) => wrapper!.get<HTMLInputElement>(`input[data-field="${key}"]`)
 const stored = () => trackerView('exercise').plans['2026-10-19']!.find((e) => e.id === 'ks')!
 
@@ -147,105 +147,96 @@ describe('the head', () => {
 })
 
 describe('notes', () => {
-  it('reads as written, markdown shown and links opening a new tab', () => {
+  it('read as written, formatted, and a click is in them: no Add or Edit notes (K254)', async () => {
     mountPage()
-    const body = wrapper!.get('[data-testid="item-notes-body"]')
-    expect(body.html()).toContain('<strong>Hinge, don’t squat.</strong>')
-    expect(body.findAll('li').map((li) => li.text())).toEqual(['Brace'])
-    const link = body.get('a')
-    expect(link.attributes('target')).toBe('_blank')
-    expect(link.attributes('rel')).toBe('noopener noreferrer')
-    expect(button().text()).toBe('Edit notes')
-    expect(area().exists()).toBe(false)
-  })
-
-  it('turns into a field labelled by the heading, saving as you type, and Done turns it back', async () => {
-    mountPage()
-    await button().trigger('click')
-    const ta = area()
-    expect(document.activeElement).toBe(ta.element)
-    expect(ta.element.selectionStart).toBe(ta.element.value.length)
-    expect(ta.attributes('aria-labelledby')).toBe(section('notes').get('h2').attributes('id'))
-    expect(section('notes').text()).toContain('Markdown works: **bold**, *italic*, lists, links.')
-    expect(button().text()).toBe('Done')
-    // Read view stays for paper only while editing.
-    expect(wrapper!.get('[data-testid="item-notes-body"]').classes()).toContain('hidden')
-
-    await type(ta, 'Hips drive the bell. ')
-    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Hips drive the bell.')
-    // The draft keeps its trailing space while the stored copy is trimmed.
-    expect(ta.element.value).toBe('Hips drive the bell. ')
-    await type(ta, 'Hips drive the bell. Breathe')
-    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Hips drive the bell. Breathe')
-
-    await button().trigger('click')
-    expect(area().exists()).toBe(false)
-    expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toBe(
-      'Hips drive the bell. Breathe',
+    await flushPromises()
+    const notes = notesField()
+    expect(notes.attributes('contenteditable')).toBe('true')
+    expect(notes.html()).toContain('<strong>Hinge, don’t squat.</strong>')
+    expect(notes.findAll('li').map((li) => li.text())).toEqual(['Brace'])
+    expect(notes.get('a').attributes('href')).toBe('https://example.com/ks')
+    expect(notes.attributes('aria-labelledby')).toBe(section('notes').get('h2').attributes('id'))
+    expect(section('notes').text()).toContain(
+      'Select words to format them. “- ” starts a list, and **bold** works as you type.',
     )
-    expect(document.activeElement).toBe(button().element)
+    expect(section('notes').find('button').exists()).toBe(false)
+    expect(section('notes').text()).not.toContain('Edit notes')
   })
 
-  it('turns back on Escape in the field, with focus on Edit notes', async () => {
+  it('save as you type, as markdown', async () => {
     mountPage()
-    await button().trigger('click')
-    await area().trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    typeNotes(notesField().element, '**Hips** drive the bell.')
     await nextTick()
-    expect(area().exists()).toBe(false)
-    expect(document.activeElement).toBe(button().element)
-    expect(button().text()).toBe('Edit notes')
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('**Hips** drive the bell.')
+    // A bold made with the FormatBar is saved the same way.
+    const ed = editorOf(notesField().element)
+    ed.chain().setTextSelection({ from: 16, to: 20 }).toggleItalic().run()
+    await nextTick()
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('**Hips** drive the *bell*.')
   })
 
-  it('holds only “Add notes” when there are none, and the field opens empty', async () => {
+  it('are the open box when there are none, and clearing them saves nothing (K237)', async () => {
     mountPage('exercise', 'pu')
-    expect(wrapper!.find('[data-testid="item-notes-body"]').exists()).toBe(false)
-    expect(button().text()).toBe('Add notes')
-    await button().trigger('click')
-    expect(area().element.value).toBe('')
-    expect(area().attributes('placeholder')).toBeUndefined()
-    await type(area(), 'Elbows in')
-    await button().trigger('click')
-    expect(button().text()).toBe('Edit notes')
-    // Clearing them leaves only the button again.
-    await button().trigger('click')
-    await type(area(), '  ')
-    await button().trigger('click')
-    expect(button().text()).toBe('Add notes')
+    await flushPromises()
+    expect(wrapper!.get('[data-slot="notes-editor"]').attributes('data-empty')).toBe('true')
+    typeNotes(notesField().element, 'Elbows in')
+    await nextTick()
+    expect(useDetailsStore().notesOf('exercise', 'pu', WEEK)).toBe('Elbows in')
+    typeNotes(notesField().element, '')
+    await nextTick()
     expect(useDetailsStore().get('exercise', 'pu', WEEK)).toEqual({})
   })
 
-  it('counts from 19,000, and over 20,000 says so and saves nothing until they fit', async () => {
+  it('read only, as written, for an item not in the week', () => {
+    trackerView('exercise').plans['2026-10-19'] = [{ ...PU }]
     mountPage()
-    await button().trigger('click')
-    await type(area(), 'a'.repeat(18_999))
+    expect(wrapper!.find('[data-testid="item-notes-field"]').exists()).toBe(false)
+    const body = wrapper!.get('[data-testid="item-notes-body"]')
+    expect(body.html()).toContain('<strong>Hinge, don’t squat.</strong>')
+    const link = body.get('a')
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('rel')).toBe('noopener noreferrer')
+  })
+
+  it('count from 19,000, and over 20,000 say so and save nothing until they fit', async () => {
+    mountPage()
+    await flushPromises()
+    typeNotes(notesField().element, 'a'.repeat(18_999))
+    await nextTick()
     expect(section('notes').text()).not.toContain('of 20,000 characters')
-    await type(area(), 'a'.repeat(19_620))
+    typeNotes(notesField().element, 'a'.repeat(19_620))
+    await nextTick()
     expect(section('notes').text()).toContain('19,620 of 20,000 characters')
-    await type(area(), 'b'.repeat(20_140))
+    typeNotes(notesField().element, 'b'.repeat(20_140))
+    await nextTick()
     expect(section('notes').text()).toContain(
       'These notes are 20,140 characters. Shorten them to 20,000 or fewer to save them.',
     )
-    expect(area().attributes('aria-invalid')).toBe('true')
+    expect(notesField().attributes('aria-invalid')).toBe('true')
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('a'.repeat(19_620))
-    await type(area(), 'b'.repeat(20_000))
-    expect(area().attributes('aria-invalid')).toBeUndefined()
+    typeNotes(notesField().element, 'b'.repeat(20_000))
+    await nextTick()
+    expect(notesField().attributes('aria-invalid')).toBeUndefined()
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('b'.repeat(20_000))
   })
 
-  it('says when notes within the limit are still too big to save (32 KB)', async () => {
+  it('say when notes within the limit are still too big to save (32 KB)', async () => {
     mountPage()
-    await button().trigger('click')
+    await flushPromises()
     // 12,000 characters of three bytes each: within 20,000, over the API's 32 KB.
-    await type(area(), '€'.repeat(12_000))
+    typeNotes(notesField().element, '€'.repeat(12_000))
+    await nextTick()
     expect(section('notes').text()).toContain('These notes are too long to save. Shorten them.')
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toContain('Hinge')
   })
 
-  it('says an item whose id has a slash can’t keep notes, and saves nothing', async () => {
+  it('say an item whose id has a slash can’t keep notes, and save nothing', async () => {
     trackerView('exercise').plans['2026-10-19']!.push({ ...PU, id: 'a/b', name: 'Slashed' })
     mountPage('exercise', 'a/b')
-    await button().trigger('click')
-    await type(area(), 'Elbows in')
+    await flushPromises()
+    typeNotes(notesField().element, 'Elbows in')
+    await nextTick()
     expect(section('notes').text()).toContain(
       'This item’s notes can’t be saved: its id has a slash in it.',
     )
@@ -256,27 +247,30 @@ describe('notes', () => {
     )
   })
 
-  it('takes the stored copy when it changes from elsewhere while being edited (a 409)', async () => {
+  it('take the stored copy when it changes from elsewhere while being edited (a 409)', async () => {
     mountPage()
-    await button().trigger('click')
-    await type(area(), 'Mine')
-    // The server's copy comes in after a conflict (sync's adoptTheirDetails).
-    useDetailsStore().adoptItem('exercise', 'ks', WEEK, { notes: 'Theirs' })
+    await flushPromises()
+    typeNotes(notesField().element, 'Mine')
     await nextTick()
-    expect(area().element.value).toBe('Theirs')
+    // The server's copy comes in after a conflict (sync's adoptTheirDetails).
+    useDetailsStore().adoptItem('exercise', 'ks', WEEK, { notes: '*Theirs*' })
+    await nextTick()
+    expect(notesField().get('em').text()).toBe('Theirs')
     // The next keystroke builds on the server's version rather than overwriting it.
-    await type(area(), 'Theirs, and more')
-    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Theirs, and more')
-    // An error from a draft too long goes when the stored copy replaces it: a cleared one here.
-    await type(area(), 'x'.repeat(20_001))
+    editorOf(notesField().element).commands.insertContentAt(7, ', and more')
+    await nextTick()
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('*Theirs, and more*')
+    // An error from notes too long goes when the stored copy replaces them: a cleared one here.
+    typeNotes(notesField().element, 'x'.repeat(20_001))
+    await nextTick()
     useDetailsStore().adoptItem('exercise', 'ks', WEEK, {})
     await nextTick()
-    expect(area().element.value).toBe('')
-    expect(area().attributes('aria-invalid')).toBeUndefined()
+    expect(notesField().text()).toBe('')
+    expect(notesField().attributes('aria-invalid')).toBeUndefined()
   })
 })
 
-describe('details', () => {
+describe('details', async () => {
   it('shows the type’s fields from the registry, each saving as you type', async () => {
     mountPage()
     const labels = section('details')
@@ -390,17 +384,18 @@ describe('another week’s notes and details', () => {
     usePlannerStore().prevWeek()
   })
 
-  it('reads the notes, the details and the printed details of the week it was opened from', () => {
+  it('reads the notes, the details and the printed details of the week it was opened from', async () => {
     mountPage()
-    expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toBe('The week before')
+    await flushPromises()
+    expect(notesField().text()).toBe('The week before')
     expect(field('equipment').element.value).toBe('16 kg')
     expect(section('details').get('dl').get('dd').text()).toBe('16 kg')
   })
 
   it('saves an edit there to that week only: this week keeps its notes and details', async () => {
     mountPage()
-    await button().trigger('click')
-    await type(area(), 'Edited')
+    await flushPromises()
+    typeNotes(notesField().element, 'Edited')
     await type(field('equipment'), '20 kg')
     const details = useDetailsStore()
     expect(details.get('exercise', 'ks', '2026-10-12')).toEqual({
@@ -415,7 +410,7 @@ describe('another week’s notes and details', () => {
   })
 })
 
-describe('this week’s plan', () => {
+describe('this week’s plan', async () => {
   it('has the Edit dialog’s controls without Name and Note, and no line under its heading', () => {
     mountPage()
     const plan = section('plan')
@@ -796,7 +791,7 @@ describe('an item not in the week', () => {
     // Notes and details are read-only too, from the latest plan's week: an edit here would land
     // on a week whose plan doesn't hold the item (F4).
     expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toContain('Hinge, don’t squat.')
-    expect(section('notes').findAll('button, textarea')).toHaveLength(0)
+    expect(section('notes').findAll('button, textarea, [contenteditable]')).toHaveLength(0)
     expect(section('details').findAll('input')).toHaveLength(0)
     expect(
       section('details')
@@ -1091,7 +1086,7 @@ describe('arranging the sections (K66)', () => {
   })
 })
 
-describe('the name’s pen and Remove, the same in both modes (K120, K121)', () => {
+describe('the name as its field, and Remove, the same in both modes (K120, K257)', () => {
   let host: VueWrapper | undefined
   beforeEach(() => {
     host = mount(ConfirmHost, { attachTo: document.body })
@@ -1102,13 +1097,22 @@ describe('the name’s pen and Remove, the same in both modes (K120, K121)', () 
     history.replaceState(null, '', '/')
   })
 
-  const pen = () => wrapper!.get<HTMLButtonElement>('[data-testid="item-rename"]')
-  const nameField = () => wrapper!.get<HTMLInputElement>('[data-testid="item-name-field"]')
-  const done = () => wrapper!.get('[data-testid="item-rename-done"]')
+  const nameField = () => wrapper!.get<HTMLElement>('[data-testid="item-name-field"]')
   const chipTexts = () => wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())
+  /** Types a name as a person does: the words in the field, then the input event. */
+  async function typeName(text: string): Promise<void> {
+    nameField().element.textContent = text
+    await nameField().trigger('input')
+  }
   /** Presses a key in the name field, as a person does. */
   async function key(name: string): Promise<void> {
     await nameField().trigger('keydown', { key: name })
+    await flushPromises()
+  }
+  /** A click away from the name. */
+  async function away(): Promise<void> {
+    nameField().element.blur()
+    await nameField().trigger('blur')
     await flushPromises()
   }
   /** Answers the open question with the button of this name. */
@@ -1120,24 +1124,20 @@ describe('the name’s pen and Remove, the same in both modes (K120, K121)', () 
   }
 
   for (const configMode of [false, true]) {
-    it(`shows the title, the pen right after it, the chips and Remove last, Edit plan ${configMode ? 'on' : 'off'}`, () => {
+    it(`shows the name as its own field in the title, the chips beside it and Remove last, Edit plan ${configMode ? 'on' : 'off'} (K257)`, () => {
       usePlannerStore().setConfigMode(configMode)
       mountPage()
       const h1 = wrapper!.get('h1')
       expect(h1.text()).toBe('Kettlebell swings')
       expect(h1.classes()).toContain('title-1')
-      expect(h1.classes()).not.toContain('sr-only')
-      // The pen sits between the name and the chips (option A).
-      expect(h1.element.nextElementSibling).toBe(pen().element)
-      expect(pen().element.nextElementSibling!.getAttribute('data-testid')).toBe('item-chip')
-      expect(pen().attributes('aria-label')).toBe('Rename Kettlebell swings')
-      expect(pen().attributes('data-slot')).toBe('icon-button')
-      expect(pen().classes()).toEqual(
-        expect.arrayContaining(['text-ink-secondary', 'hover:text-ink', 'size-(--edit-ib)']),
-      )
-      expect(pen().classes()).not.toContain('text-ink')
+      // The field is the title's words, inside the page's one <h1>: no pen, no Done.
+      expect(nameField().element.parentElement).toBe(h1.element)
+      expect(nameField().attributes('contenteditable')).toBe('plaintext-only')
+      expect(nameField().attributes('aria-label')).toBe('Name')
+      expect(wrapper!.find('[data-testid="item-rename"]').exists()).toBe(false)
+      expect(wrapper!.find('[data-testid="item-rename-done"]').exists()).toBe(false)
+      expect(h1.element.nextElementSibling!.getAttribute('data-testid')).toBe('item-chip')
       expect(chipTexts()).toEqual(['3 × 15', '16 kg'])
-      expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(false)
       const sections = page().findAll('section')
       expect(sections.at(-1)!.attributes('data-testid')).toBe('item-remove')
       expect(section('remove').find('p').exists()).toBe(false)
@@ -1145,9 +1145,10 @@ describe('the name’s pen and Remove, the same in both modes (K120, K121)', () 
     })
   }
 
-  it('has no pen and no Remove for an item not in the week, nor Remove while arranging', async () => {
+  it('has no field and no Remove for an item not in the week, nor Remove while arranging', async () => {
     mountPage('diet', 'nuts') // in an older week's plan only
-    expect(wrapper!.find('[data-testid="item-rename"]').exists()).toBe(false)
+    expect(wrapper!.get('h1').text()).toBe('Nuts')
+    expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(false)
     expect(wrapper!.find('[data-testid="item-remove"]').exists()).toBe(false)
     wrapper!.unmount()
     mountPage()
@@ -1155,111 +1156,90 @@ describe('the name’s pen and Remove, the same in both modes (K120, K121)', () 
     expect(wrapper!.find('[data-testid="item-remove"]').exists()).toBe(false)
   })
 
-  it('turns the title into a field in its own type, the name selected, with Done; the chips hide', async () => {
+  it('saves on Enter, not as you type, and leaves the field', async () => {
     mountPage()
-    await pen().trigger('click')
-    await flushPromises()
-    const input = nameField()
-    expect(input.element.value).toBe('Kettlebell swings')
-    expect(document.activeElement).toBe(input.element)
-    expect(input.element.selectionStart).toBe(0)
-    expect(input.element.selectionEnd).toBe('Kettlebell swings'.length)
-    expect(input.attributes('aria-label')).toBe('Name')
-    expect(input.classes()).toEqual(
-      expect.arrayContaining([
-        'title-1',
-        'text-(length:--fs-title)',
-        'leading-tight',
-        'bg-panel',
-        'border-control-border',
-        'rounded-sm',
-      ]),
-    )
-    expect(done().text()).toBe('Done')
-    expect(done().attributes('data-variant')).toBe('quiet')
-    expect(chipTexts()).toEqual([])
-    expect(wrapper!.find('[data-testid="item-rename"]').exists()).toBe(false)
-    // The page keeps its one <h1>, out of sight, while the field shows.
-    expect(wrapper!.findAll('h1')).toHaveLength(1)
-    expect(wrapper!.get('h1').classes()).toContain('sr-only')
-  })
-
-  it('saves on Enter, not as you type, and puts focus back on the pen', async () => {
-    mountPage()
-    await pen().trigger('click')
-    await nameField().setValue('Swings')
+    nameField().element.focus()
+    await typeName('Swings')
     expect(stored().name).toBe('Kettlebell swings')
     await key('Enter')
     expect(stored()).toEqual({ ...KS, name: 'Swings' })
-    expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(false)
     expect(wrapper!.get('h1').text()).toBe('Swings')
-    expect(document.activeElement).toBe(pen().element)
-    expect(pen().attributes('aria-label')).toBe('Rename Swings')
+    expect(document.activeElement).not.toBe(nameField().element)
     expect(chipTexts()).toEqual(['3 × 15', '16 kg'])
   })
 
-  it('saves on Done, trimmed, in Edit plan too', async () => {
+  it('saves on a click away, trimmed, in Edit plan too', async () => {
     usePlannerStore().setConfigMode(true)
     mountPage()
-    await pen().trigger('click')
-    await nameField().setValue('  Two-hand swings ')
-    await done().trigger('click')
-    await flushPromises()
+    nameField().element.focus()
+    await typeName('  Two-hand swings ')
+    await away()
     expect(stored()).toEqual({ ...KS, name: 'Two-hand swings' })
-    expect(document.activeElement).toBe(pen().element)
+    expect(nameField().text()).toBe('Two-hand swings')
+  })
+
+  it('runs a pasted line break into a space', async () => {
+    mountPage()
+    await typeName('Kettlebell\nswings')
+    await key('Enter')
+    expect(stored().name).toBe('Kettlebell swings')
   })
 
   it('puts the old name back on Escape, saving nothing, and keeps arranging on', async () => {
     mountPage()
     await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
-    await pen().trigger('click')
-    await nameField().setValue('Swings')
+    nameField().element.focus()
+    await typeName('Swings')
     await key('Escape')
+    await away()
     expect(stored().name).toBe('Kettlebell swings')
-    expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(false)
-    expect(wrapper!.get('h1').text()).toBe('Kettlebell swings')
-    expect(document.activeElement).toBe(pen().element)
+    expect(nameField().text()).toBe('Kettlebell swings')
     // The field's Escape is its own: the page stays in arranging.
     expect(wrapper!.find('[data-testid="item-arrange-line"]').exists()).toBe(true)
-    // The next rename starts from the stored name.
-    await pen().trigger('click')
-    expect(nameField().element.value).toBe('Kettlebell swings')
   })
 
-  it('says “Enter a name.” for an empty name and saves nothing, until there is one', async () => {
+  it('says “Enter a name.” for an empty name on Enter, and a click away puts the old name back', async () => {
     mountPage()
-    await pen().trigger('click')
-    await nameField().setValue('   ')
+    nameField().element.focus()
+    await typeName('   ')
     await key('Enter')
     expect(stored().name).toBe('Kettlebell swings')
     expect(wrapper!.text()).toContain('Enter a name.')
-    const input = nameField()
-    expect(input.attributes('aria-invalid')).toBe('true')
-    const error = document.getElementById(input.attributes('aria-describedby')!)!
+    expect(nameField().attributes('aria-invalid')).toBe('true')
+    const error = document.getElementById(nameField().attributes('aria-describedby')!)!
     expect(error.textContent!.trim()).toBe('Enter a name.')
-    expect(document.activeElement).toBe(input.element)
-    await done().trigger('click')
+    expect(document.activeElement).toBe(nameField().element)
+    await away()
     expect(stored().name).toBe('Kettlebell swings')
-    await nameField().setValue('Swings')
-    await done().trigger('click')
-    await flushPromises()
+    expect(nameField().text()).toBe('Kettlebell swings')
+    expect(wrapper!.text()).not.toContain('Enter a name.')
+    expect(nameField().attributes('aria-invalid')).toBeUndefined()
+  })
+
+  it('clears “Enter a name.” once there is one, and saves it', async () => {
+    mountPage()
+    nameField().element.focus()
+    await typeName('')
+    await key('Enter')
+    expect(wrapper!.text()).toContain('Enter a name.')
+    await typeName('Swings')
+    await key('Enter')
     expect(stored().name).toBe('Swings')
     expect(wrapper!.text()).not.toContain('Enter a name.')
   })
 
   it('saves nothing on an Enter that ends an input method’s composition', async () => {
     mountPage()
-    await pen().trigger('click')
-    await nameField().setValue('Swings')
+    nameField().element.focus()
+    await typeName('Swings')
     await nameField().trigger('keydown', { key: 'Enter', isComposing: true })
     expect(stored().name).toBe('Kettlebell swings')
-    expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(nameField().element)
   })
 
   it('renames a cardio item and a food the same way', async () => {
     mountPage('cardio', 'ru')
-    await pen().trigger('click')
-    await nameField().setValue('Jogging')
+    await typeName('Jogging')
     await key('Enter')
     expect(trackerView('cardio').items.find((c) => c.id === 'ru')).toEqual({
       ...RUN,
@@ -1267,8 +1247,7 @@ describe('the name’s pen and Remove, the same in both modes (K120, K121)', () 
     })
     wrapper!.unmount()
     mountPage('diet', 'fish')
-    await pen().trigger('click')
-    await nameField().setValue('Salmon')
+    await typeName('Salmon')
     await key('Enter')
     expect(trackerView('diet').items).toEqual([{ ...FISH, name: 'Salmon' }])
   })
@@ -1277,42 +1256,36 @@ describe('the name’s pen and Remove, the same in both modes (K120, K121)', () 
     const { perSide: _, ...bare } = KS
     trackerView('exercise').plans['2026-10-19'] = [bare as Exercise]
     mountPage()
-    await pen().trigger('click')
-    await nameField().setValue('Swings')
+    await typeName('Swings')
     await key('Enter')
     expect(stored()).toEqual({ ...KS, name: 'Swings' })
   })
 
-  it('shows the store’s name in the title, and a rename from elsewhere replaces an untouched draft', async () => {
+  it('shows the store’s name, and a rename from elsewhere replaces an untouched name', async () => {
     mountPage()
     trackerView('exercise').updateItem('ks', { ...KS, perSide: false, name: 'KB swings' })
     await nextTick()
-    expect(wrapper!.get('h1').text()).toBe('KB swings')
-    await pen().trigger('click')
-    trackerView('exercise').updateItem('ks', { ...KS, perSide: false, name: 'Swings' })
-    await nextTick()
-    expect(nameField().element.value).toBe('Swings')
-    // Once typed in, the draft is the person's own.
-    await nameField().setValue('My swings')
+    expect(nameField().text()).toBe('KB swings')
+    // Once typed in, the name is the person's own.
+    nameField().element.focus()
+    await typeName('My swings')
     trackerView('exercise').updateItem('ks', { ...KS, perSide: false, name: 'Other swings' })
     await nextTick()
-    expect(nameField().element.value).toBe('My swings')
+    expect(nameField().text()).toBe('My swings')
     // A change to something else leaves the field alone.
     trackerView('exercise').changeTarget('ks', 1)
     await nextTick()
-    expect(nameField().element.value).toBe('My swings')
+    expect(nameField().text()).toBe('My swings')
   })
 
-  it('leaves renaming when another tab takes the item out of the week', async () => {
+  it('shows the plain title when another tab takes the item out of the week', async () => {
     mountPage()
-    await pen().trigger('click')
+    nameField().element.focus()
     trackerView('exercise').removeItem('ks')
     await nextTick()
-    // The page shows its latest plan now, read-only, with no field and no pen.
+    // The page shows its latest plan now, read-only, with no field.
     expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(false)
-    expect(wrapper!.find('[data-testid="item-rename"]').exists()).toBe(false)
     expect(wrapper!.get('h1').text()).toBe('Kettlebell swings')
-    expect(wrapper!.get('h1').classes()).not.toContain('sr-only')
   })
 
   it('asks before Remove outside Edit plan; Cancel keeps the item, Remove takes it off', async () => {

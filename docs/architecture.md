@@ -202,8 +202,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       Conversation, kept per device), the Transcript and the question box with
 │                       the QuotaChip; deleting asks in a ConfirmDialog of its own
 ├── ItemPage.vue        the ItemPage card, at #/item/<tracker>/<id> (K64, K65): Back to the week
-│   │                   and Arrange sections, the type, the name with its pen (renaming in
-│   │                   a field in the title's type, K121) and its chips; then rows like
+│   │                   and Arrange sections, the type, the name as its own field (a
+│   │                   TitleField, K257) and its chips; then rows like
 │   │                   Settings: the week's plan (or the latest, read-only), Notes, Details
 │   │                   and Recent weeks, as the type's arrangement shows them (K66, K104);
 │   │                   Remove last, in both modes (K120)
@@ -897,8 +897,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   (`--grid-name-w`), its content to the right and a `line` rule above it, in this order (K104 put
   the plan first):
   - the plan, its controls (`PlanFields.vue`) in columns at least 300u wide;
-  - Notes, at the page's text size (`--set-text`), read as markdown, with Add notes or Edit notes
-    turning them into a field that saves as you type, and Done or Escape turning it back;
+  - Notes, at the page's text size (`--set-text`), formatted and editable where they stand: a
+    NotesEditor (K254), saving markdown as you type (below);
   - Details, the type's fields, saving as you type, where a web address in Link adds "Open
     youtube.com in a new tab";
   - Recent weeks (`RecentWeeks.vue`), up to eight weeks ending with the opened week, never before
@@ -927,16 +927,32 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   or before the week opened, else the earliest after it (K196). Its notes and details are read
   from that plan's week, not the week opened.
 
-  **The name and Remove** (K120, K121) are the same in Edit plan and outside it, for an item in the
-  week the page shows: the page is the one place an item changes. The `<h1>` (`title-1` at
-  `--fs-title`) is followed by the pen, an IconButton named "Rename <name>" (`data-testid=
-  "item-rename"`), then the chips. The pen swaps the title for an input in the title's own type
-  with "Done" beside it, the `<h1>` staying visually hidden and the chips hiding; focus goes to the
-  input with its text selected. Enter or Done saves the trimmed name into the week's plan
-  (`updateItem`) on commit, not per keystroke; Escape puts the old
-  name back (and stops there, so arranging stays on); either way focus returns to the pen. An empty
-  name shows "Enter a name." and saves nothing. Outside renaming the title is the store's name; a
-  rename from elsewhere replaces the draft only while it is untouched. A Remove row ends the page,
+  **The notes** (K254–K256, mockup `261209-inline-edit`) are a NotesEditor
+  (`src/components/ui/notes-editor/`), for an item in the week the page shows; an item not in it
+  shows them read-only, rendered by `renderNote`. The editor is Tiptap (pinned exactly, with
+  `marked`) set up in `src/lib/notesEditor.ts`: the starter kit without headings, rules and
+  underline, and a `marked` instance of the notes' own that reads with `breaks` on (as
+  markdown-it renders them) and reads a heading's "#", a rule, raw HTML, a table and an image's
+  "!" as the words they are. A note read and written back renders the same under `renderNote`
+  (`src/lib/__tests__/notesEditor.spec.ts`). Each edit emits markdown, its trailing space trimmed;
+  the page saves it through the details store with the same limits and messages as before (20,000
+  characters, the count from 19,000, the 32 KB check). A change from elsewhere replaces the text
+  without being written back. Selected words get the FormatBar (`src/components/ui/format-bar/`):
+  Bold, Italic, Bulleted list, Numbered list, Link and Code, over the selection on a laptop and,
+  on a touch screen (`pointer: coarse`), full width above the keyboard for as long as the notes
+  have focus, placed by the visual viewport (K256). Its buttons keep focus in the notes. Link
+  takes a web address only (`safeLink`). ⌘-click opens a link in the notes; a plain click edits.
+
+  **The name and Remove** (K120, K257) are the same in Edit plan and outside it, for an item in
+  the week the page shows: the page is the one place an item changes. The `<h1>` (`title-1` at
+  `--fs-title`) holds a TitleField (`src/components/ui/title-field/`, `data-testid=
+  "item-name-field"`): a `contenteditable="plaintext-only"` span named "Name", so a click puts the
+  cursor in the name where it lands. The chips follow it. Enter or a click away saves the trimmed
+  name into the week's plan (`updateItem`), not per keystroke; Escape puts the old name back (and
+  stops there, so arranging stays on). Enter on an empty name shows "Enter a name." under the
+  title and keeps the field; a click away from an empty name puts the old name back. A rename
+  from elsewhere replaces the name only while it is untouched. An item not in the week, or a
+  programme's, has the plain title. A Remove row ends the page,
   outside the arrangement and hidden while arranging: a line saying what it does and "Remove from
   this week", which asks through `useConfirm`, notes the week, and removes the item and leaves for
   the week (`leaveForWeek`) only when that week still shows.
@@ -944,9 +960,10 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   **The new item page** (`NewItemPage.vue`, K104), at `#/new/<section>`, is what Edit plan's Add
   opens. It shares the item page's `data-slot`, so it takes the same sizes. The head's first line
   has Back to the week, then Cancel and "Add exercise"; then "New exercise" (the `<h1>`, in `label`
-  style) and an empty Name field, which takes focus. The plan always shows and Recent weeks never;
-  Notes and Details follow the type's arrangement. Notes is an open TextArea, 3 lines tall, from
-  the start (K237). A new exercise starts at one set of one rep
+  style) and the name where an item's page has its title: an empty TitleField with "Name" in it,
+  which takes focus, and whose Enter adds the item (K258). The plan always shows and Recent weeks
+  never; Notes and Details follow the type's arrangement. Notes is the NotesEditor's empty box, 3
+  lines tall, from the start (K237, K254). A new exercise starts at one set of one rep
   (`NEW_EXERCISE_AMOUNT`), three times a week. The page is a form: nothing reaches a store until Add,
   which checks every field (focus on the first error), then calls the store's `add…` action, sets
   the notes and fields on the new id, and leaves for the week.
@@ -992,7 +1009,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   has the week's columns. The mode is not saved, so the
   app always opens ready for ticking.
 - **Exercises and foods are editable.** The handoff had no way to change an item after adding it.
-  The item's page changes everything about it, the same in both modes: its name (the pen, K121),
+  The item's page changes everything about it, the same in both modes: its name (its title, K257),
   its plan, and Remove (K104, K120). The Edit dialogs of K54 are gone. Sets and
   weight can be left empty (an empty weight shows a grey "Bodyweight" placeholder; no field is
   marked optional), weight in kg; the sets/reps chip and the weight chip are separate so they
@@ -1268,7 +1285,7 @@ the title moves into the grid's corner; a folded phone on its side keeps the tit
   type class, so the class keeps the font and weight and the size follows the screen. The other
   families: `--bar-*` sizes the Header and its BarActions (K47); `--set-*` the Settings and Ask
   pages' and the dialogs' type and controls (K51, K55); `--edit-ib` and `--edit-ib-icon` the
-  pages' IconButtons: the item name's pen (K121), a dialog's Close, arranging's moves (K54's row
+  pages' IconButtons: a dialog's Close, arranging's moves (K54's row
   button; K104 dropped the edit button's `--grid-edit-w`, K120 the Remove column's
   `--grid-remove-w`). Outside the planner's screens
   (Edit plan) `--grid-row-min` and `--grid-row-max` are a fixed max(76px, 100u), since that page

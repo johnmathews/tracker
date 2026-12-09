@@ -1,0 +1,40 @@
+<!-- @dsCard group="Forms" height=620 subtitle="The page's title as its field: click the name and type, no box and no pen (K257, K258)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TitleField — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .state { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
+  .cell { margin: 0 0 var(--space-6); }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  /* The field: the title's own type; the fill reaches 12px past the words, so nothing moves. */
+  .name { display: inline-block; margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); font: 600 40px/46px var(--font-serif); color: var(--ink); }
+  .name.is-hover, .name.is-edit, .name.is-focus { background: var(--tile); }
+  .name.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .name.is-empty { color: var(--ink-secondary); }
+  .caret { display: inline-block; width: 2px; height: 36px; margin: 0 1px; vertical-align: -6px; background: var(--ink); }
+  .chip { background: var(--tile); color: var(--ink-secondary); border-radius: var(--radius-sm); padding: 2px var(--space-2); font-size: 19px; line-height: 26px; }
+  .error { display: flex; gap: var(--space-1); align-items: flex-start; margin: var(--space-2) 0 0; color: var(--error-ink); }
+  .error svg { flex: none; width: 16px; height: 16px; margin-top: 3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  @media (max-width: 480px) { .name { font-size: 30px; line-height: 36px; margin: 0 -8px; padding: 0 8px; } .caret { height: 28px; } }
+</style>
+</head>
+<body>
+  <div class="cell"><p class="caption state">Rest</p>
+    <div class="line"><span class="name">Kettlebell swings</span><span class="label chip">3 × 15</span><span class="label chip">16 kg</span></div></div>
+  <div class="cell"><p class="caption state">Hover</p>
+    <div class="line"><span class="name is-hover">Kettlebell swings</span><span class="label chip">3 × 15</span><span class="label chip">16 kg</span></div></div>
+  <div class="cell"><p class="caption state">Editing, the cursor where the click landed</p>
+    <div class="line"><span class="name is-edit">Kettlebell<span class="caret"></span> swings</span><span class="label chip">3 × 15</span><span class="label chip">16 kg</span></div></div>
+  <div class="cell"><p class="caption state">Keyboard focus</p>
+    <div class="line"><span class="name is-focus">Kettlebell swings</span></div></div>
+  <div class="cell"><p class="caption state">New page, empty</p>
+    <div class="line"><span class="name is-edit is-empty"><span class="caret"></span>Name</span></div></div>
+  <div class="cell"><p class="caption state">Error</p>
+    <div class="line"><span class="name is-edit"><span class="caret"></span></span></div>
+    <p class="body error"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Enter a name.</p></div>
+</body>
+</html>

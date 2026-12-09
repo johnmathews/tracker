@@ -147,7 +147,7 @@ clock is fixed to Wednesday 21 October 2026, so every run sees the same week. Th
 mark and details writes, so a later read returns what the app wrote.
 
 - `a11y.spec.ts`: axe (WCAG 2.0–2.2 A and AA plus best practice) on the style guide in both themes,
-  and on the app's (its mocked week holds every kind of mark) week view, the bar called up, Edit plan, another week with "View current week" in the bar and the band (K130), Settings on each of its tabs (K119), an item's page (desktop with its notes being edited, folded at 390px, and while arranging at both sizes, with nothing scrolling sideways), a cardio item's page with its pen and Remove, and renaming one in Edit plan (K120, K121), the new item page (K104), the new tracker page with Mobility chosen and its name asked for (desktop and folded at 390px, K124), the Delete tracker dialog (K122), a tracker being renamed in Edit plan, the Ask page (an answer with the history beside it, its Delete all question open, and at 375px with the history drawer open), the folded week at 375px,
+  and on the app's (its mocked week holds every kind of mark) week view, the bar called up, Edit plan, another week with "View current week" in the bar and the band (K130), Settings on each of its tabs (K119), an item's page (desktop with words selected in its notes and the FormatBar over them, folded at 390px, and while arranging at both sizes, with nothing scrolling sideways), a cardio item's page with its name field and Remove, and renaming one in Edit plan (K120, K257), the new item page (K104), the new tracker page with Mobility chosen and its name asked for (desktop and folded at 390px, K124), the Delete tracker dialog (K122), a tracker being renamed in Edit plan, the Ask page (an answer with the history beside it, its Delete all question open, and at 375px with the history drawer open), the folded week at 375px,
   sign-in, and create an account (empty and with errors showing), in light and dark. The style
   guide's run first finds its tracker sections on the page: SectionHeader in Edit plan with its
   pen and Delete tracker, and the new tracker page's four kinds; and the focus ring's shape, a solid 2px outline at 2px offset. Two
@@ -195,7 +195,10 @@ mark and details writes, so a later read returns what the app wrote.
 - `item-page.spec.ts`: a press on a name opens its page, laid out in rows (This week's plan, Notes,
   Details, Recent weeks, each heading in the 320px name column, K65, K104), and Back returns with
   focus on the name. Enter on a name's cell opens it in one press. A note typed on the page shows
-  in the row on every week, and a plan change in this week's row. Recent weeks match the log, print
+  in the row on every week (markdown typed turning into its format), words selected get the
+  FormatBar and Bold reaches the row (K255), the name renames with a click, Enter and Escape
+  (K257), and on a touch phone the FormatBar sits full width along the bottom while the notes are
+  edited (K256). A plan change shows in this week's row. Recent weeks match the log, print
   keeps the head, the notes and the details only, and at 390px the page folds to one column in the
   same order, each heading over its content, with nothing scrolling sideways. Arranging (K66),
   by keyboard: Space on Show Details hides it, Enter on Move Recent weeks up three times takes it to
@@ -300,6 +303,9 @@ listed in [api.md](api.md) §10):
 - `src/lib/__tests__/markdown.spec.ts`: a note's markdown (K43): emphasis, code, lists and links
   opening a new tab; raw HTML, script links and images never rendered; headings and rules left as
   text; and the row's one line, where a link is its text.
+- `src/lib/__tests__/notesEditor.spec.ts`: the notes editor's markdown (K254): every sample note
+  read and written back renders the same under `renderNote` (headings, rules, raw HTML, images and
+  tables kept as their words), and `safeLink` takes web addresses only.
 - `src/lib/__tests__/format.spec.ts`: K14 as a test (K41). Each cache key version has a row
   recording what it stores (the marks, the fields an exercise, a cardio item and a food keep, the
   keys a cache holds, a cached section's and a cached tracker's; `-v5` added Cardio, K90; `-v6` the
@@ -447,14 +453,19 @@ listed in [api.md](api.md) §10):
   that is a link (its cell's widget, Enter its own in one press, Space doing nothing, F2 into the
   cell's other controls and Escape back to the link).
 - `src/components/ui/__tests__/`: one spec per primitive (AnswerProgress, BarAction, Banner,
-  BrandMark, Button, ChangeSheet, Checkbox, Chip, ConfirmDialog, DayMark, Dialog, HistoryList, IconButton,
-  InlineMessage, Menu, Popover, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, SidePanel, Stepper, Switch,
-  Tabs, TextArea, TextField, TextLink, Transcript, WorkChart), each checking its
+  BrandMark, Button, ChangeSheet, Checkbox, Chip, ConfirmDialog, DayMark, Dialog, FormatBar, HistoryList, IconButton,
+  InlineMessage, Menu, NotesEditor, Popover, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, SidePanel, Stepper, Switch,
+  Tabs, TextArea, TextField, TextLink, TitleField, Transcript, WorkChart), each checking its
   roles, accessible names, sizes, states and the role colours its card names. Examples: an
   IconButton renders nothing without a label, the Popover closes when focus leaves it (F14), the
   Stepper's limits stay focusable with `aria-disabled`.
   `transitions.spec.ts` checks no primitive animates `outline-color`, so the focus ring never fades
-  in. `setup.ts` fills the jsdom gaps Reka UI's overlays reach for.
+  in. `setup.ts` fills the jsdom gaps Reka UI's overlays reach for, and `notesKit.ts` drives a
+  NotesEditor (Tiptap) and a TitleField under jsdom: the editor behind the element, notes typed as
+  markdown, a name typed. NotesEditor's spec covers the formatted notes, markdown written back on
+  each change and not on a change from elsewhere, the empty box, the count and error, and the
+  FormatBar over a selection (each format, a link added and taken off, Escape, losing focus) and
+  docked on a touch screen.
 - `src/lib/__tests__/programmes.spec.ts`: the words around programmes (the app computes no plan
   value, P4): dates and a week's dates, each field's value and unit, the line under a value, the
   run's line (Started, paused, upcoming; K161), the validator's and the requests' problems, and
@@ -698,20 +709,24 @@ listed in [api.md](api.md) §10):
   with no Remove column or header (K120), and a day's press emitted as the item, the day and the
   press: `add`, `back` (Backspace) or `empty` (Delete) (K201).
 - `src/components/__tests__/ItemPage.spec.ts`: the item page on its own: the head and focus on the
-  name, layout A's rows in order, each labelled by its heading (K65), notes (markdown, Add or Edit notes, saving
-  as you type, Done and Escape, the count from 19,000, over 20,000 and over 32 KB, the server's copy
+  name, layout A's rows in order, each labelled by its heading (K65), notes (formatted and
+  editable where they stand, K254, saving markdown as you type, the open box with none, read-only
+  for an item not in the week, the count from 19,000, over 20,000 and over 32 KB, the server's copy
   arriving while editing), details (the type's fields, the 500 limit, the Link's "Open … in a new
   tab", printing filled fields), this week's plan (each change applied at once, a number that isn't
   valid, another week, a food's goal, a cardio item's Minutes and Distance in km with their limits,
-  K90, a mobility item's fields without Weight, K126), an item not in the week (its closest plan, read-only), the name's pen and Remove
-  (K120, K121: the same title, pen and chips with Edit plan on and off; the pen turning the title
-  into a field in its type with the name selected, saving on Enter and on Done for every type,
-  Escape putting the old name back, "Enter a name." for an empty name, a rename from elsewhere, and
+  K90, a mobility item's fields without Weight, K126), an item not in the week (its closest plan, read-only), the name as its field and Remove
+  (K120, K257: the TitleField in the <h1> and the chips with Edit plan on and off, saving on Enter
+  and on a click away for every type, a pasted line break run into a space, Escape putting the
+  old name back, "Enter a name." for an empty name on Enter and the old name back on a click
+  away, a rename from elsewhere, and
   Remove outside Edit plan too, asking first, going back to the week, and doing nothing when the
   week changes while it asks),
   recent weeks, and arranging (K66: the shown sections in the type's order, Show, Move up and
   Move down, focus kept on the moved section's button, the ends, Escape, every section hidden).
-- `src/components/__tests__/NewItemPage.spec.ts`: the new item page (K104): an empty Name, one set
+- `src/components/__tests__/NewItemPage.spec.ts`: the new item page (K104): an empty name where
+  the title goes, with "Name" in it, and Enter in it adding the item (K258), Notes as the
+  NotesEditor's empty box (K237, K254), one set
   of one rep three times a week, the type's arrangement with the plan always shown, another week's
   heading and line, adding an exercise (timed and each side too), a mobility item by hold time
   with no Weight field (K126), a cardio item and a food with

@@ -192,7 +192,10 @@ test.describe('the app passes axe', () => {
       await page.getByRole('heading', { level: 1, name: 'Push-ups' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
-      await page.getByRole('button', { name: 'Edit notes' }).click()
+      // In the notes, words selected: the FormatBar over them (K254, K255).
+      await page.getByRole('textbox', { name: 'Notes' }).click()
+      await page.keyboard.press('ControlOrMeta+A')
+      await page.getByRole('toolbar', { name: 'Format' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
     })
@@ -207,7 +210,7 @@ test.describe('the app passes axe', () => {
       await expectNoAxeViolations(page)
     })
 
-    test(`a cardio item’s page, its pen and Remove, then renaming in Edit plan (K90, K120, K121), ${theme}`, async ({
+    test(`a cardio item’s page, its name field and Remove, then renaming in Edit plan (K90, K120, K257), ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
@@ -221,8 +224,7 @@ test.describe('the app passes axe', () => {
       await page.getByTestId('cardio-grid').waitFor()
       await callUpBar(page)
       await page.getByTestId('cardio-grid').getByRole('link', { name: 'Cycling' }).click()
-      await page.getByRole('button', { name: 'Rename Cycling' }).click()
-      await page.getByRole('textbox', { name: 'Name' }).waitFor()
+      await page.getByRole('textbox', { name: 'Name' }).click()
       await settle(page)
       await expectNoAxeViolations(page)
     })

@@ -1,0 +1,77 @@
+<!-- @dsCard group="Forms" height=1180 subtitle="Notes that stay formatted while you type: click the words, select to format, no Edit notes (K254)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NotesEditor — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .state { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
+  .cell { position: relative; margin: 0 0 var(--space-8); max-width: 640px; }
+  .notes { display: flex; flex-direction: column; gap: var(--space-3); }
+  /* The notes: the note style; the fill reaches 12px past the words, so nothing moves. */
+  .body-n { margin: -8px -12px; padding: 8px 12px; border-radius: var(--radius-sm); max-width: calc(66ch + 24px);
+            font-family: var(--font-serif); font-style: italic; font-size: 19px; line-height: 1.55; color: var(--ink); }
+  .body-n p, .body-n ul { margin: 0 0 12px; }
+  .body-n > :last-child { margin-bottom: 0; }
+  .body-n ul { padding-left: 1.2em; }
+  .body-n strong { font-weight: 600; }
+  .body-n a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .body-n.is-hover, .body-n.is-edit, .body-n.is-focus { background: var(--tile); }
+  .body-n.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .sel { background: color-mix(in srgb, var(--focus) 28%, transparent); border-radius: 2px; }
+  .caret { display: inline-block; width: 2px; height: 22px; vertical-align: -5px; background: var(--ink); }
+  /* No notes: the open 3-line box (K237). */
+  .box { min-height: calc(3 * 1.55 * 19px + 30px); padding: 14px; border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+         background: var(--tile); max-width: 66ch; }
+  .box[aria-invalid="true"] { border-color: var(--error-ink); }
+  .hint { margin: 0; color: var(--ink-secondary); display: flex; justify-content: space-between; gap: var(--space-2); }
+  .count { font-variant-numeric: tabular-nums; }
+  .error { display: flex; gap: var(--space-1); align-items: flex-start; margin: 0; color: var(--error-ink); }
+  .error svg { flex: none; width: 16px; height: 16px; margin-top: 3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  /* The FormatBar over the selection (its own card). */
+  .bar { position: absolute; z-index: 1; display: flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line);
+         border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .bar span { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-md); }
+  .bar span.on { background: var(--ink); color: var(--on-ink); }
+  .bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 480px) { .body-n { font-size: 18px; margin: -6px -8px; padding: 6px 8px; } .bar { left: 0 !important; } }
+</style>
+</head>
+<body>
+  <div class="cell"><p class="caption state">Rest</p>
+    <div class="notes"><div class="body-n"><p>Hinge from the hips, not the knees. Let the bell float to chest height, no higher.</p><ul><li><strong>Breathe out</strong> at the top</li><li>Grip loose, wrists straight</li></ul><p>The <a href="#">RKC video</a> shows the hip snap well.</p></div>
+    <p class="caption hint"><span>Select words to format them. “- ” starts a list, and **bold** works as you type.</span></p></div></div>
+
+  <div class="cell"><p class="caption state">Hover</p>
+    <div class="notes"><div class="body-n is-hover"><p>Hinge from the hips, not the knees. Let the bell float to chest height, no higher.</p></div></div></div>
+
+  <div class="cell"><p class="caption state">Editing, words selected, with the FormatBar</p>
+   <div style="position: relative; padding-top: 60px">
+    <div class="bar" style="top: 0; left: 140px" role="toolbar" aria-label="Format">
+      <span><svg viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg></span>
+      <span class="on"><svg viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span>
+    </div>
+    <div class="notes"><div class="body-n is-edit"><p>Hinge from the hips, not the knees. Let the bell float to chest height, no higher.</p><p>The RKC video shows the <span class="sel">hip snap</span> well.</p></div></div></div></div>
+
+  <div class="cell"><p class="caption state">Keyboard focus</p>
+    <div class="notes"><div class="body-n is-focus"><p>Hinge from the hips<span class="caret"></span>, not the knees.</p></div></div></div>
+
+  <div class="cell"><p class="caption state">No notes</p>
+    <div class="notes"><div class="body-n box"></div>
+    <p class="caption hint"><span>Select words to format them. “- ” starts a list, and **bold** works as you type.</span></p></div></div>
+
+  <div class="cell"><p class="caption state">Count, near the limit</p>
+    <div class="notes"><div class="body-n is-edit"><p>Week 1: …</p></div>
+    <p class="caption hint"><span>Select words to format them. “- ” starts a list, and **bold** works as you type.</span><span class="count">19,620 of 20,000 characters</span></p></div></div>
+
+  <div class="cell"><p class="caption state">Error</p>
+    <div class="notes"><div class="body-n is-edit"><p>Week 1: …</p></div>
+    <p class="body error"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>These notes are 20,140 characters. Shorten them to 20,000 or fewer to save them.</p></div></div>
+</body>
+</html>

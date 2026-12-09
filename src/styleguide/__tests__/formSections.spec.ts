@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ItemPageSection from '../sections/ItemPageSection.vue'
 import SegmentedControlSection from '../sections/SegmentedControlSection.vue'
 
@@ -39,12 +39,17 @@ describe('ItemPageSection', () => {
     expect(run.get('input[data-field="weight"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('shows the new item page with Notes open, 3 lines (K237)', async () => {
+  it('shows the new item page with Notes open as the empty box (K237, K254)', async () => {
     wrapper = mount(ItemPageSection, { attachTo: document.body })
     await show('New')
     const page = wrapper.get('#sg-item-page-new')
     expect(page.find('[data-testid="new-item-page"]').exists()).toBe(true)
-    expect(page.get('textarea[data-testid="new-notes-field"]').attributes('rows')).toBe('3')
+    await flushPromises()
+    const notes = page.get('[data-testid="new-notes-field"]')
+    expect(notes.attributes('contenteditable')).toBe('true')
+    expect(notes.element.closest('[data-slot="notes-editor"]')!.getAttribute('data-empty')).toBe(
+      'true',
+    )
     expect(page.text()).not.toContain('Add notes')
   })
 })

@@ -9,6 +9,9 @@ import TextLinkSection from './sections/TextLinkSection.vue'
 import TabsSection from './sections/TabsSection.vue'
 import TextFieldSection from './sections/TextFieldSection.vue'
 import TextAreaSection from './sections/TextAreaSection.vue'
+import TitleFieldSection from './sections/TitleFieldSection.vue'
+import NotesEditorSection from './sections/NotesEditorSection.vue'
+import FormatBarSection from './sections/FormatBarSection.vue'
 import SegmentedControlSection from './sections/SegmentedControlSection.vue'
 import RadioCardSection from './sections/RadioCardSection.vue'
 import SwitchSection from './sections/SwitchSection.vue'
@@ -133,6 +136,27 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       "A multi-line input that follows TextField's label, hint and error rules, for text longer than a line.",
     component: TextAreaSection,
+  },
+  {
+    id: 'sg-title-field',
+    title: 'TitleField',
+    summary:
+      "A page's title that is also its field: a click puts the cursor in the name where it landed (K257).",
+    component: TitleFieldSection,
+  },
+  {
+    id: 'sg-notes-editor',
+    title: 'NotesEditor',
+    summary:
+      'An activity’s notes that stay formatted while you type: a click puts the cursor in the formatted words (K254).',
+    component: NotesEditorSection,
+  },
+  {
+    id: 'sg-format-bar',
+    title: 'FormatBar',
+    summary:
+      'Six formats for the words selected in the notes, over the selection or above a phone’s keyboard (K255, K256).',
+    component: FormatBarSection,
   },
   {
     id: 'sg-segmented-control',

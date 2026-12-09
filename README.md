@@ -70,7 +70,8 @@
   - **Add tracker** in the bar opens the new tracker page: a name, a kind with a line saying what
     it records, and when it starts ("This week, empty.");
   - pressing a name opens that item's page, where everything about it changes, in either mode:
-    its pen renames it, and **Remove** at the foot takes it off the week after a confirmation (its
+    a click on its name renames it, its notes edit where they stand, formatted, with a bar for
+    selected words, and **Remove** at the foot takes it off the week after a confirmation (its
     marks stay stored). A note is markdown and belongs to its week, as the plan does; it shows under the
     item's name, and pressing it opens the whole note with its links. New items start with a goal
     of 3.

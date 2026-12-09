@@ -71,17 +71,69 @@ test.describe('desktop', () => {
   test('a note typed on the page shows in this week’s row', async ({ page }) => {
     await openApp(page)
     await nameOf(page, 'Squats').click()
-    await page.getByRole('button', { name: 'Add notes' }).click()
+    // The notes are the box itself (K254): a click, and the cursor is in them.
     const field = page.getByRole('textbox', { name: 'Notes' })
+    await field.click()
     await expect(field).toBeFocused()
-    await field.fill('Knees **out**, chest up.')
-    await page.getByRole('button', { name: 'Done' }).click()
-    await expect(page.getByTestId('item-notes-body').locator('strong')).toHaveText('out')
+    // Markdown typed turns into its format as it goes.
+    await field.pressSequentially('Knees **out**, chest up.')
+    await expect(field.locator('strong')).toHaveText('out')
     await page.getByRole('link', { name: 'Back to the week' }).click()
     const note = grid(page)
       .getByRole('row', { name: /Squats/ })
       .getByTestId('item-note')
     await expect(note).toHaveText('Knees out, chest up.')
+  })
+
+  test('selected words get the FormatBar, and Bold shows in this week’s row (K255)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await nameOf(page, 'Squats').click()
+    const field = page.getByRole('textbox', { name: 'Notes' })
+    await field.click()
+    await field.pressSequentially('Knees out, chest up.')
+    const bar = page.getByRole('toolbar', { name: 'Format' })
+    await expect(bar).toHaveCount(0)
+    await field.getByText('Knees out, chest up.').dblclick({ position: { x: 4, y: 8 } })
+    await expect(bar).toBeVisible()
+    // Over the selection, inside the window.
+    const box = (await bar.boundingBox())!
+    const notes = (await field.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(notes.y + 12)
+    await bar.getByRole('button', { name: 'Bold' }).click()
+    await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(field.locator('strong')).toHaveText('Knees')
+    await expect(field).toBeFocused()
+    await page.getByRole('link', { name: 'Back to the week' }).click()
+    const note = grid(page)
+      .getByRole('row', { name: /Squats/ })
+      .getByTestId('item-note')
+    await expect(note.locator('strong')).toHaveText('Knees')
+  })
+
+  test('the name is its field: a click, a new name, Enter, and the week shows it (K257)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await nameOf(page, 'Squats').click()
+    const name = page.getByRole('textbox', { name: 'Name' })
+    await expect(page.getByRole('heading', { level: 1, name: 'Squats' })).toBeVisible()
+    // The cursor goes where the click lands: here, after the last letter.
+    const box = (await name.boundingBox())!
+    await name.click({ position: { x: box.width - 2, y: box.height / 2 } })
+    await expect(name).toBeFocused()
+    await page.keyboard.type(' (goblet)')
+    await page.keyboard.press('Enter')
+    await expect(name).not.toBeFocused()
+    await expect(page.getByRole('heading', { level: 1, name: 'Squats (goblet)' })).toBeVisible()
+    // Escape puts the name back as it was.
+    await name.click()
+    await page.keyboard.type('xx')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('heading', { level: 1, name: 'Squats (goblet)' })).toBeVisible()
+    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await expect(nameOf(page, 'Squats (goblet)')).toBeVisible()
   })
 
   test('a note edited on last week stays there: this week keeps its own', async ({ page }) => {
@@ -92,9 +144,7 @@ test.describe('desktop', () => {
     await expect(page.getByTestId('item-week-line')).toHaveText(
       /^Notes and details for the week of .+\. An edit changes only that week\.$/,
     )
-    await page.getByRole('button', { name: 'Edit notes' }).click()
     await page.getByRole('textbox', { name: 'Notes' }).fill('Last week, on the knees.')
-    await page.getByRole('button', { name: 'Done' }).click()
     await page.getByRole('link', { name: 'Back to the week' }).click()
     const note = () =>
       grid(page)
@@ -132,7 +182,12 @@ test.describe('desktop', () => {
     await openApp(page)
     await nameOf(page, 'Push-ups').click()
     await page.emulateMedia({ media: 'print' })
-    await expect(page.getByTestId('item-notes-body')).toBeVisible()
+    // The notes as they read, no fill and no hint (K254).
+    await expect(page.getByTestId('item-notes-field')).toBeVisible()
+    await expect(page.getByTestId('item-notes-field')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    )
     await expect(page.getByRole('link', { name: 'Back to the week' })).toBeHidden()
     await expect(page.getByTestId('item-plan')).toBeHidden()
     await expect(page.getByTestId('item-weeks')).toBeHidden()
@@ -232,7 +287,7 @@ test.describe('phone, 390px', () => {
     expect(sets.y).toBeGreaterThan(plan.y + plan.height)
     expect(Math.abs(sets.x - plan.x)).toBeLessThan(2)
     await expectNoSidewaysScroll(page)
-    await page.getByRole('button', { name: 'Edit notes' }).click()
+    await page.getByRole('textbox', { name: 'Notes' }).click()
     await expectNoSidewaysScroll(page)
   })
 
@@ -252,6 +307,34 @@ test.describe('phone, 390px', () => {
     expect(down.x + down.width).toBeLessThanOrEqual(390)
     // The one-word state goes: the switch says it.
     await expect(page.getByTestId('item-arrange-state').first()).toBeHidden()
+    await expectNoSidewaysScroll(page)
+  })
+})
+
+test.describe('phone, touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('the FormatBar sits full width along the bottom while the notes are edited (K256)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await nameOf(page, 'Squats').tap()
+    const field = page.getByRole('textbox', { name: 'Notes' })
+    const bar = page.getByRole('toolbar', { name: 'Format' })
+    await expect(bar).toHaveCount(0)
+    await field.tap()
+    await expect(bar).toBeVisible()
+    await expect(bar).toHaveAttribute('data-docked', 'true')
+    const box = (await bar.boundingBox())!
+    expect(box.x).toBe(0)
+    expect(box.width).toBe(390)
+    expect(Math.round(box.y + box.height)).toBe(844)
+    // A tap on a format keeps the notes in focus, so the keyboard stays up.
+    await field.pressSequentially('Brace')
+    await page.keyboard.press('ControlOrMeta+A')
+    await bar.getByRole('button', { name: 'Bold' }).tap()
+    await expect(field.locator('strong')).toHaveText('Brace')
+    await expect(field).toBeFocused()
     await expectNoSidewaysScroll(page)
   })
 })

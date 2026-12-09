@@ -15,6 +15,7 @@ import { CACHE_PREFIX, type SyncState } from '@/stores/sync'
 import { MAX_TRACKERS, type Tracker } from '@/lib/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
+import { typeNotes, typeTitle } from '@/components/ui/__tests__/notesKit'
 import {
   USER,
   emptySection,
@@ -330,7 +331,7 @@ describe('TrackerSection: four trackers', () => {
     const page = byId('new-item-page')
     expect(page.get('h1').text()).toBe('New exercise')
     expect(page.get('[data-testid="new-add"]').text()).toBe('Add exercise')
-    await page.get('[data-testid="new-name-field"]').setValue('Rows')
+    await typeTitle(page.get('[data-testid="new-name-field"]'), 'Rows')
     await page.get('form').trigger('submit')
     await settle()
     expect(names('xup')).toEqual(['Dips', 'Rows'])
@@ -394,7 +395,7 @@ describe('TrackerSection: Add from the blank space (K236)', () => {
     await settle()
     expect(location.hash).toBe('#/new/xup')
     expect(byId('new-item-page').get('h1').text()).toBe('New exercise')
-    await byId('new-name-field').setValue('Rows')
+    await typeTitle(byId('new-name-field'), 'Rows')
     await wrapper.get('form').trigger('submit')
     await settle()
     expect(names('xup')).toEqual(['Dips', 'Rows'])
@@ -501,11 +502,13 @@ describe('TrackerSection: adding items by kind', () => {
     const labels = add
       .findAll('input')
       .map((i) => add.get(`label[for="${i.attributes('id')}"]`).text())
-    expect(labels).toEqual(['Name', 'Minutes', 'Distance in km', 'Times a week', 'Route', 'Link'])
-    await add.get('[data-testid="new-name-field"]').setValue('Swimming')
+    expect(labels).toEqual(['Minutes', 'Distance in km', 'Times a week', 'Route', 'Link'])
+    // The name is the page's title field (K258), named by its aria-label.
+    expect(add.get('[data-testid="new-name-field"]').attributes('aria-label')).toBe('Name')
+    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Swimming')
     await add.get('input[data-field="minutes"]').setValue('45x')
     await add.get('input[data-field="distance"]').setValue('1,5')
-    await add.get('textarea').setValue('Front crawl')
+    typeNotes(add.get('[data-testid="new-notes-field"]').element, 'Front crawl')
     await add.get('form').trigger('submit')
     await settle()
     const swim = trackerView('cardio').items.at(-1)!
@@ -528,7 +531,7 @@ describe('TrackerSection: adding items by kind', () => {
     await settle()
     const add = byId('new-item-page')
     expect(add.get('[data-testid="new-add"]').text()).toBe('Add food')
-    await add.get('[data-testid="new-name-field"]').setValue('Beans')
+    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Beans')
     await add.get('form').trigger('submit')
     await settle()
     expect(names('diet').at(-1)).toBe('Beans')

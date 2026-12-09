@@ -5,13 +5,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import NewItemPage from '@/components/NewItemPage.vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { useDetailsStore } from '@/stores/details'
+import { typeNotes } from '@/components/ui/__tests__/notesKit'
 import { markFromWeek } from '@/lib/routes'
 import { MAX_DETAILS_NOTES, MAX_FIELD, type Exercise } from '@/lib/storage'
 import type { Section } from '@/lib/trackerTypes'
@@ -46,7 +47,22 @@ function mountPage(section: Section = 'exercise', example = false): VueWrapper {
   return wrapper
 }
 
-const nameField = () => wrapper!.get<HTMLInputElement>('[data-testid="new-name-field"]')
+const nameField = () => wrapper!.get<HTMLElement>('[data-testid="new-name-field"]')
+/** Types a name as a person does: the words in the field, then the input event. */
+async function typeName(text: string): Promise<void> {
+  nameField().element.textContent = text
+  await nameField().trigger('input')
+}
+/** The notes' editable element, once the editor has built it. */
+async function notesEl(): Promise<Element> {
+  await flushPromises()
+  return wrapper!.get('[data-testid="new-notes-field"]').element
+}
+/** Types the notes, written back as markdown as the editor does. */
+async function typeIn(markdown: string): Promise<void> {
+  typeNotes(await notesEl(), markdown)
+  await nextTick()
+}
 const field = (key: string) => wrapper!.get<HTMLInputElement>(`input[data-field="${key}"]`)
 const headings = () => wrapper!.findAll('h2').map((h) => h.text())
 async function add(): Promise<void> {
@@ -65,7 +81,7 @@ describe('the new item page (K104)', () => {
     expect(wrapper!.get('[data-testid="back-to-week"]').attributes('href')).toBe('#/')
     expect(wrapper!.get('[data-testid="new-cancel"]').text()).toBe('Cancel')
     expect(wrapper!.get('[data-testid="new-add"]').text()).toBe('Add exercise')
-    expect(nameField().element.value).toBe('')
+    expect(nameField().text()).toBe('')
     expect(document.activeElement).toBe(nameField().element)
     expect(field('sets').element.value).toBe('1')
     expect(field('reps').element.value).toBe('1')
@@ -75,31 +91,41 @@ describe('the new item page (K104)', () => {
     expect(wrapper!.find('[data-testid="item-plan-line"]').exists()).toBe(false)
   })
 
-  it('shows Notes open from the start as the short box, focus staying in Name (K237)', () => {
+  it('shows Notes open from the start as the empty box, focus staying in Name (K237, K254)', async () => {
     mountPage()
-    const notes = wrapper!.get<HTMLTextAreaElement>('textarea[data-testid="new-notes-field"]')
-    expect(notes.element.value).toBe('')
-    expect(notes.attributes('rows')).toBe('3')
-    expect(notes.element.closest('[data-notes="short"]')).not.toBeNull()
+    const el = await notesEl()
+    expect(el.textContent).toBe('')
+    expect(el.getAttribute('contenteditable')).toBe('true')
+    expect(el.closest('[data-slot="notes-editor"]')!.getAttribute('data-empty')).toBe('true')
     // Named by the section's heading, with the hint under it; no Add notes button to press.
     const heading = wrapper!.get('[data-testid="item-notes"] h2')
-    expect(notes.attributes('aria-labelledby')).toBe(heading.attributes('id'))
+    expect(el.getAttribute('aria-labelledby')).toBe(heading.attributes('id'))
     expect(wrapper!.get('[data-testid="item-notes"]').text()).toContain(
-      'Markdown works: **bold**, *italic*, lists, links.',
+      'Select words to format them. “- ” starts a list, and **bold** works as you type.',
     )
     expect(wrapper!.text()).not.toContain('Add notes')
     expect(document.activeElement).toBe(nameField().element)
   })
 
-  it('reads a field the control clears to nothing as empty', async () => {
+  it('has the name where the title goes, empty with “Name” in it (K258)', () => {
     mountPage()
-    for (const c of wrapper!.findAllComponents({ name: 'TextField' }))
-      c.vm.$emit('update:modelValue', undefined)
-    wrapper!.findComponent({ name: 'TextArea' }).vm.$emit('update:modelValue', undefined)
-    await nextTick()
-    expect(nameField().element.value).toBe('')
-    expect(wrapper!.get('textarea').element.value).toBe('')
-    expect(field('equipment').element.value).toBe('')
+    expect(nameField().attributes()).toMatchObject({
+      contenteditable: 'plaintext-only',
+      role: 'textbox',
+      'aria-label': 'Name',
+      'data-placeholder': 'Name',
+      'data-empty': '',
+    })
+    expect(nameField().element.parentElement!.classList).toContain('title-1')
+  })
+
+  it('adds the item on Enter in the name, as in any of the page’s fields', async () => {
+    mountPage()
+    await typeName('Goblet squats')
+    await nameField().trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(added().name).toBe('Goblet squats')
+    expect(location.hash).toBe('#/')
   })
 
   it('takes no focus as a style-guide example', () => {
@@ -124,13 +150,13 @@ describe('the new item page (K104)', () => {
 
   it('adds an exercise with its plan, notes and details, then goes back to the week', async () => {
     mountPage()
-    await nameField().setValue('  Kettlebell swings ')
+    await typeName('  Kettlebell swings ')
     await field('sets').setValue('3x')
     expect(field('sets').element.value).toBe('3')
     await field('reps').setValue('15')
     await field('weight').setValue('16,5')
     await wrapper!.get('button[aria-label="More times a week"]').trigger('click')
-    await wrapper!.get('textarea').setValue('**Hinge.**')
+    await typeIn('**Hinge.**')
     await field('equipment').setValue('16 kg kettlebell')
     await add()
     expect(added()).toEqual({
@@ -152,8 +178,8 @@ describe('the new item page (K104)', () => {
   it('adds an item on an earlier week with its notes and details at that week alone', async () => {
     usePlannerStore().prevWeek()
     mountPage()
-    await nameField().setValue('Kettlebell swings')
-    await wrapper!.get('textarea').setValue('**Hinge.**')
+    await typeName('Kettlebell swings')
+    await typeIn('**Hinge.**')
     await field('equipment').setValue('16 kg kettlebell')
     await add()
     const id = trackerView('exercise').plans['2026-10-12']!.at(-1)!.id
@@ -165,7 +191,7 @@ describe('the new item page (K104)', () => {
 
   it('adds a timed exercise counted each side', async () => {
     mountPage()
-    await nameField().setValue('Side plank')
+    await typeName('Side plank')
     await wrapper!
       .findAll('button')
       .find((r) => r.text() === 'Time')!
@@ -194,7 +220,7 @@ describe('the new item page (K104)', () => {
     expect(wrapper.get('[data-testid="item-type"]').text()).toBe('New exercise')
     expect(wrapper.find('input[data-field="weight"]').exists()).toBe(false)
     expect(wrapper.find('input[data-field="sets"]').exists()).toBe(true)
-    await nameField().setValue('Hip hold')
+    await typeName('Hip hold')
     await wrapper
       .findAll('button')
       .find((r) => r.text() === 'Time')!
@@ -220,7 +246,7 @@ describe('the new item page (K104)', () => {
 
   it('adds a steps item, its amount labelled Steps (K238)', async () => {
     mountPage()
-    await nameField().setValue('Walking lunges')
+    await typeName('Walking lunges')
     await wrapper!
       .findAll('button')
       .find((b) => b.text() === 'Steps')!
@@ -242,7 +268,7 @@ describe('the new item page (K104)', () => {
 
   it('adds a run with its weight and goal, Sets, Reps and Sides greyed out (K239)', async () => {
     mountPage()
-    await nameField().setValue('Park run')
+    await typeName('Park run')
     await wrapper!
       .findAll('button')
       .find((b) => b.text() === 'Run')!
@@ -271,7 +297,7 @@ describe('the new item page (K104)', () => {
     wrapper = mount(NewItemPage, { props: { section: id }, attachTo: document.body })
     const measure = wrapper.get('[data-field="measure"]')
     expect(measure.findAll('button').map((b) => b.text())).toEqual(['Reps', 'Time', 'Steps', 'Run'])
-    await nameField().setValue('Easy jog')
+    await typeName('Easy jog')
     await measure
       .findAll('button')
       .find((b) => b.text() === 'Run')!
@@ -284,19 +310,19 @@ describe('the new item page (K104)', () => {
 
   it('adds nothing without a name, and says so with focus on the field', async () => {
     mountPage()
-    await nameField().setValue('   ')
+    await typeName('   ')
     await add()
     expect(trackerView('exercise').items).toHaveLength(1)
     expect(wrapper!.text()).toContain('Enter a name.')
     expect(document.activeElement).toBe(nameField().element)
     expect(location.hash).toBe('#/new/exercise')
-    await nameField().setValue('Squats')
+    await typeName('Squats')
     expect(nameField().attributes('aria-invalid')).toBeUndefined()
   })
 
   it('adds nothing while a number is over its limit, until it changes', async () => {
     mountPage()
-    await nameField().setValue('Squats')
+    await typeName('Squats')
     await field('sets').setValue('25')
     await add()
     expect(trackerView('exercise').items).toHaveLength(1)
@@ -310,8 +336,8 @@ describe('the new item page (K104)', () => {
 
   it('adds nothing while the notes or a detail are too long', async () => {
     mountPage()
-    await nameField().setValue('Squats')
-    await wrapper!.get('textarea').setValue('x'.repeat(MAX_DETAILS_NOTES + 1))
+    await typeName('Squats')
+    await typeIn('x'.repeat(MAX_DETAILS_NOTES + 1))
     await field('works').setValue('y'.repeat(MAX_FIELD + 40))
     await add()
     expect(trackerView('exercise').items).toHaveLength(1)
@@ -322,13 +348,13 @@ describe('the new item page (K104)', () => {
       'This is 540 characters. Shorten it to 500 or fewer to add it.',
     )
     // Within the count, but more bytes than the API stores (32 KB).
-    await wrapper!.get('textarea').setValue('€'.repeat(MAX_DETAILS_NOTES))
+    await typeIn('€'.repeat(MAX_DETAILS_NOTES))
     await field('works').setValue('')
     await add()
     expect(wrapper!.text()).toContain(
       'These notes are too long to save. Shorten them, then add again.',
     )
-    await wrapper!.get('textarea').setValue('Deep')
+    await typeIn('Deep')
     await add()
     expect(added().name).toBe('Squats')
   })
@@ -337,7 +363,7 @@ describe('the new item page (K104)', () => {
     mountPage('cardio')
     expect(wrapper!.get('h1').text()).toBe('New cardio')
     expect(wrapper!.get('[data-testid="new-add"]').text()).toBe('Add cardio')
-    await nameField().setValue('Swimming')
+    await typeName('Swimming')
     await field('minutes').setValue('45')
     await field('distance').setValue('1,5')
     await add()
@@ -353,7 +379,7 @@ describe('the new item page (K104)', () => {
 
   it('adds no cardio item while a number is over its limit', async () => {
     mountPage('cardio')
-    await nameField().setValue('Swimming')
+    await typeName('Swimming')
     await field('distance').setValue('2000')
     await add()
     expect(trackerView('cardio').items).toEqual([])
@@ -363,7 +389,7 @@ describe('the new item page (K104)', () => {
   it('adds a food with its goal and nothing else in its plan', async () => {
     mountPage('diet')
     expect(wrapper!.find('input[data-field="sets"]').exists()).toBe(false)
-    await nameField().setValue('Beans')
+    await typeName('Beans')
     await wrapper!.get('button[aria-label="Fewer times a week"]').trigger('click')
     await add()
     const beans = trackerView('diet').items.at(-1)!
@@ -379,7 +405,7 @@ describe('the new item page (K104)', () => {
     try {
       markFromWeek()
       mountPage()
-      await nameField().setValue('Squats')
+      await typeName('Squats')
       await wrapper!.get('[data-testid="new-cancel"]').trigger('click')
       expect(went).toBe(true)
       expect(trackerView('exercise').items).toHaveLength(1)

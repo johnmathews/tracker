@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=6500 subtitle="An item's own page, in rows like Settings: the name with its pen, the week line, this week's plan, notes, details and recent weeks, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and the new item page (K104)" -->
+<!-- @dsCard group="Screens" height=6500 subtitle="An item's own page, in rows like Settings: the name as its own field, the week line, this week's plan, notes, details and recent weeks, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and the new item page (K104)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -75,14 +75,19 @@
   .note-body ul { padding-left: 1.2em; }
   .note-body strong { font-weight: 600; }
   .note-body a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-  /* The notes being edited: NoteEditor's skin (tile, the note style) at the notes' size. */
-  .area { display: block; width: 100%; min-height: 240px; padding: 14px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--tile); color: var(--ink); font-family: var(--font-serif); font-style: italic; font-size: 19px; line-height: 29px; resize: vertical; }
-  .area:hover { border-color: var(--ink); }
-  /* The new item page's Notes, open from the start (K237): the short box, 3 lines. */
-  .area.short { min-height: 116px; }
-  .notes .edit { display: none; }
-  .notes[data-editing="true"] .read { display: none; }
-  .notes[data-editing="true"] .edit { display: flex; flex-direction: column; gap: var(--space-2); }
+  /* NotesEditor (K254): the notes stay formatted while you type; a tile fill under the pointer and
+     while editing, reaching 12px past the words so nothing moves. No notes: the open box (K237). */
+  .note-body.editable { margin: -8px -12px; padding: 8px 12px; border-radius: var(--radius-sm); max-width: calc(66ch + 24px); cursor: text; }
+  .note-body.editable:hover, .note-body.editable:focus, .note-body.editable.is-edit { background: var(--tile); outline: none; }
+  .note-body.box { margin: 0; min-height: 116px; padding: 14px; border: 1px solid var(--control-border); background: var(--tile); max-width: 66ch; }
+  .note-body.box:hover { border-color: var(--ink); }
+  .sel { background: color-mix(in srgb, var(--focus) 28%, transparent); border-radius: 2px; }
+  /* FormatBar (K255) over the selection. */
+  .fmt { position: absolute; z-index: 1; display: flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .fmt span { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-md); }
+  .fmt span.on { background: var(--ink); color: var(--on-ink); }
+  .fmt svg { width: 22px; height: 22px; }
+  .notes { position: relative; }
 
   /* The read-only plan: each label over its value, in the controls' columns. */
   dl.plan { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px 28px; }
@@ -116,22 +121,14 @@
   .btn.primary:hover { background: color-mix(in srgb, var(--ink) 82%, var(--canvas)); }
   .acts { display: flex; align-items: center; gap: 12px; }
 
-  /* The name's pen (K121): an IconButton right after the name, in ink-secondary (ink under the
-     pointer), at the page's 52px with a 28px icon. */
-  .pen { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); cursor: pointer; }
-  .pen svg { width: 28px; height: 28px; }
-  .pen:hover { background: var(--tile); color: var(--ink); }
-  /* Renaming (K121, option E1): a field in the title's own type (title-1 at 40px), the panel fill,
-     the control border and radius-sm, up to 640px, with Done (a quiet Button) beside it. */
-  .renamebox { display: flex; flex-direction: column; gap: 8px; width: min(100%, 640px); min-width: 0; }
-  input.rename { height: auto; padding: 6px 14px; font-family: var(--font-serif); font-size: 40px; line-height: 46px; font-weight: 600; font-variant-numeric: normal; }
-  input.rename[aria-invalid="true"] { border-color: var(--error-ink); }
-  .err { display: flex; align-items: flex-start; gap: var(--space-2); margin: 4px 0 0; color: var(--error-ink); font-size: 16px; line-height: 22px; }
+  /* TitleField (K257): the name is the field, in the title's own type; a tile fill under the pointer
+     and while editing, reaching 12px past the words. The new page's empty one says "Name". */
+  .namefield { display: inline-block; margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); cursor: text; outline: none; }
+  .namefield:hover, .namefield:focus, .namefield.is-edit { background: var(--tile); }
+  .namefield:empty::before { content: attr(data-placeholder); color: var(--ink-secondary); }
+  h1.newname { margin: 4px 0 28px; }
+  .err { display: flex; align-items: flex-start; gap: var(--space-2); margin: -20px 0 28px; color: var(--error-ink); font-size: 16px; line-height: 22px; }
   .err svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
-  .renaming .chip, .renaming .pen, .titleline .renamebox, .titleline .done { display: none; }
-  .renaming .renamebox { display: flex; }
-  .renaming .done { display: inline-flex; }
-  .renaming h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* The new item page (K104): the Name field where the name is, up to 560px. */
   .namefield { width: 100%; max-width: 560px; }
@@ -166,6 +163,11 @@
   /* Folded: one column in the same order, each heading over its content, at the system's sizes on
      n (1 on a phone). */
   @media (max-width: 639px) {
+    /* Folded: the fills reach 8px past the words, and the FormatBar keeps inside the page. */
+    .note-body.editable { margin: -6px -8px; padding: 6px 8px; max-width: calc(100% + 16px); }
+    .namefield { margin: 0 -8px; padding: 0 8px; }
+    .fmt { left: 0 !important; }
+    .fmt span { width: 40px; height: 40px; }
     body { padding: var(--space-4); }
     .page { padding: 20px 16px 48px; }
     .back, .lede, .link, dl.plan dd, .wk { font-size: 18px; line-height: 26px; }
@@ -173,8 +175,6 @@
     .type.label, .field > .label, dl.plan dt { font-size: 16px; line-height: 22px; }
     .chip.label { font-size: 16px; line-height: 22px; }
     h1.title-1, input.rename { font-size: 30px; line-height: 36px; }
-    .pen { width: 44px; height: 44px; }
-    .pen svg { width: 24px; height: 24px; }
     .titleline { margin-bottom: 20px; }
     h2.title-2 { font-size: 22px; line-height: 28px; }
     .sec { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; }
@@ -207,7 +207,7 @@
   <main class="page">
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button></div>
     <p class="type label">Exercise</p>
-    <div class="titleline" data-rename><h1 class="title-1" tabindex="-1">Kettlebell swings</h1><button type="button" class="pen" aria-label="Rename Kettlebell swings" data-pen><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><span class="chip label">3 × 15</span><span class="chip label">16 kg</span><div class="renamebox"><input class="rename" aria-label="Name" value="Kettlebell swings"></div><button type="button" class="btn quiet done" data-done><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
+    <div class="titleline"><h1 class="title-1" tabindex="-1"><span class="namefield" contenteditable="plaintext-only" role="textbox" aria-label="Name" spellcheck="false" data-name>Kettlebell swings</span></h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div><button type="button" class="btn quiet done" data-done><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
     <p class="lede weekline">Notes and details for this week. An edit carries on into the weeks after it.</p>
 
     <section class="sec" aria-labelledby="s-plan">
@@ -226,23 +226,13 @@
 
     <section class="sec" aria-labelledby="s-notes">
       <h2 class="title-2" id="s-notes">Notes</h2>
-      <div class="content notes" data-editing="false">
-        <div class="read note-body">
+      <div class="content notes">
+        <div class="note-body editable" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="s-notes" aria-describedby="notes-hint">
           <p><strong>Hinge, don’t squat.</strong> The hips drive the bell. The arms only guide it.</p>
           <ul><li>Brace before each swing</li><li>The bell stops at chest height, no higher</li><li>Breathe out hard at the top</li></ul>
           <p>Move to 20 kg once all three sets feel easy. <a href="#" target="_blank">Form video</a></p>
         </div>
-        <div class="edit">
-          <textarea class="area" id="notes-ta" aria-labelledby="s-notes" aria-describedby="notes-hint" rows="8">**Hinge, don’t squat.** The hips drive the bell. The arms only guide it.
-
-- Brace before each swing
-- The bell stops at chest height, no higher
-- Breathe out hard at the top
-
-Move to 20 kg once all three sets feel easy. [Form video](https://youtube.com/watch?v=swing-form)</textarea>
-          <p class="caption hint" id="notes-hint">Markdown works: **bold**, *italic*, lists, links.</p>
-        </div>
-        <button type="button" class="btn" data-notes><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg><span>Edit notes</span></button>
+        <p class="caption hint" id="notes-hint">Select words to format them. “- ” starts a list, and **bold** works as you type.</p>
       </div>
     </section>
 
@@ -272,22 +262,23 @@ Move to 20 kg once all three sets feel easy. [Form video](https://youtube.com/wa
 </div>
 
 <div class="gap"></div>
-<p class="variant label">Renaming, after the pen (K121): the name in a field in its own type, with Done. Enter or Done saves, Escape puts the old name back; the chips come back after it. The same in Edit plan</p>
+<p class="variant label">Renaming (K257): a click puts the cursor in the name, with the tile fill behind it; the chips stay. Enter or a click away saves, Escape puts the old name back. The same in Edit plan</p>
 <div class="stage">
   <div class="page">
-    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button></div>
+    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a></div>
     <p class="type label">Exercise</p>
-    <div class="titleline renaming"><h1 class="title-1" tabindex="-1">Kettlebell swings</h1><div class="renamebox"><input class="rename" aria-label="Name" value="Kettlebell swings"></div><button type="button" class="btn quiet done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
+    <div class="titleline"><h1 class="title-1"><span class="namefield is-edit" role="textbox" aria-label="Name">Kettlebell swings, heavy</span></h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div>
   </div>
 </div>
 
 <div class="gap"></div>
-<p class="variant label">Renaming, an empty name: Enter or Done saves nothing, and the item keeps its last name</p>
+<p class="variant label">Renaming, an empty name: Enter saves nothing and the field stays open; a click away puts the old name back</p>
 <div class="stage">
   <div class="page">
-    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button></div>
+    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a></div>
     <p class="type label">Exercise</p>
-    <div class="titleline renaming"><h1 class="title-1" tabindex="-1">Kettlebell swings</h1><div class="renamebox"><input class="rename" aria-label="Name" value="" aria-invalid="true" aria-describedby="rn-err"><p class="err" id="rn-err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Enter a name.</span></p></div><button type="button" class="btn quiet done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
+    <div class="titleline"><h1 class="title-1"><span class="namefield is-edit" role="textbox" aria-label="Name" aria-invalid="true" aria-describedby="rn-err">&#8203;</span></h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div>
+    <p class="err" id="rn-err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Enter a name.</span></p>
   </div>
 </div>
 
@@ -296,8 +287,8 @@ Move to 20 kg once all three sets feel easy. [Form video](https://youtube.com/wa
 <div class="stage">
   <form class="page" onsubmit="return false">
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><div class="acts"><button type="button" class="btn quiet">Cancel</button><button type="submit" class="btn primary">Add exercise</button></div></div>
-    <h1 class="type label">New exercise</h1>
-    <div class="field namefield"><label class="label" for="n-name">Name</label><input id="n-name" value=""></div>
+    <p class="type label">New exercise</p>
+    <h1 class="title-1 newname"><span class="namefield" contenteditable="plaintext-only" role="textbox" aria-label="Name" spellcheck="false" data-placeholder="Name"></span></h1>
 
     <section class="sec" aria-labelledby="n-plan">
       <h2 class="title-2" id="n-plan">This week’s plan</h2>
@@ -316,7 +307,7 @@ Move to 20 kg once all three sets feel easy. [Form video](https://youtube.com/wa
     <section class="sec" aria-labelledby="n-notes">
       <h2 class="title-2" id="n-notes">Notes</h2>
       <div class="content">
-        <div class="field"><textarea class="area short" id="n-notes-field" aria-labelledby="n-notes" aria-describedby="n-notes-hint" rows="3"></textarea><p class="hint caption" id="n-notes-hint">Markdown works: **bold**, *italic*, lists, links.</p></div>
+        <div class="notes"><div class="note-body box" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-notes" aria-describedby="n-notes-hint"></div><p class="hint caption" id="n-notes-hint">Select words to format them. “- ” starts a list, and **bold** works as you type.</p></div>
       </div>
     </section>
 
@@ -334,19 +325,22 @@ Move to 20 kg once all three sets feel easy. [Form video](https://youtube.com/wa
 </div>
 
 <div class="gap"></div>
-<p class="variant label">Notes, being edited: they save as you type, and Done turns them back</p>
+<p class="variant label">Notes, being edited (K254, K255): formatted as you type; select words and the FormatBar offers Bold, Italic, lists, Link and Code</p>
 <div class="stage">
   <div class="page">
     <section class="sec" aria-labelledby="e-notes">
       <h2 class="title-2" id="e-notes">Notes</h2>
-      <div class="content notes" data-editing="true">
-        <div class="edit">
-          <textarea class="area" aria-labelledby="e-notes" aria-describedby="e-hint" rows="6">A handful, not the bag. Unsalted where there’s a choice.
-
-Good with yoghurt in the morning, or on their own after training.</textarea>
-          <p class="caption hint" id="e-hint">Markdown works: **bold**, *italic*, lists, links.</p>
+      <div class="content notes" style="padding-top: 56px">
+        <div class="fmt" style="top: 0; left: 120px" role="toolbar" aria-label="Format">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg></span>
+          <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/></svg></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span>
         </div>
-        <button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button>
+        <div class="note-body editable is-edit"><p>A handful, not the bag. <span class="sel"><em>Unsalted</em></span> where there’s a choice.</p><p>Good with yoghurt in the morning, or on their own after training.</p></div>
+        <p class="caption hint">Select words to format them. “- ” starts a list, and **bold** works as you type.</p>
       </div>
     </section>
   </div>
@@ -391,7 +385,7 @@ Good with yoghurt in the morning, or on their own after training.</textarea>
   <div class="page">
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet" data-arranging="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
     <p class="type label">Exercise</p>
-    <div class="titleline"><h1 class="title-1" tabindex="-1">Kettlebell swings</h1><button type="button" class="pen" aria-label="Rename Kettlebell swings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div>
+    <div class="titleline"><h1 class="title-1" tabindex="-1">Kettlebell swings</h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div>
     <p class="lede ar-lede">Choose which sections every exercise page shows, and their order.</p>
     <div id="arrange"></div>
   </div>
@@ -402,7 +396,7 @@ Good with yoghurt in the morning, or on their own after training.</textarea>
 <div class="stage">
   <div class="page">
     <p class="type label">Food</p>
-    <div class="titleline"><h1 class="title-1" tabindex="-1">Fish</h1><button type="button" class="pen" aria-label="Rename Fish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></div>
+    <div class="titleline"><h1 class="title-1" tabindex="-1">Fish</h1></div>
     <p class="lede">Every section is hidden. Arrange sections to show one.</p>
     <div class="gap"></div>
     <section class="sec" aria-labelledby="h-remove">
@@ -509,9 +503,73 @@ Good with yoghurt in the morning, or on their own after training.</textarea>
       const out = step.parentElement.querySelector('.value')
       out.textContent = Math.min(7, Math.max(0, Number(out.textContent) + Number(step.dataset.step)))
     }
-    // Edit notes and Done: the notes turn into the field and back; focus follows.
-    const nb = e.target.closest('[data-notes]')
-    if (nb) toggleNotes(nb)
+  })
+  // TitleField (K257): Enter saves and leaves the field; Escape puts the name back.
+  for (const field of document.querySelectorAll('[data-name]')) {
+    let was = field.textContent
+    field.addEventListener('focus', () => { was = field.textContent })
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); if (field.textContent.trim()) field.blur() }
+      if (e.key === 'Escape') { e.preventDefault(); field.textContent = was; field.blur() }
+    })
+    field.addEventListener('blur', () => { if (!field.textContent.trim()) field.textContent = was })
+  }
+})()
+</script>
+<script>
+(() => {
+  // Recent weeks, drawn as the RecentWeeks card draws them (Stamped ticks).
+  const BOX = 'M6.5 4.8C12.5 4.3 23.5 4.6 30.2 4.9C31.4 5 31.6 6.1 31.5 7.2C31.2 13.5 31.4 22.5 31.2 29.4C31.2 30.6 30.3 31.3 29.1 31.3C22.5 31.6 13 31.2 6.6 31.4C5.4 31.4 4.7 30.6 4.7 29.4C4.6 22.8 4.9 13 4.6 6.8C4.6 5.6 5.4 4.9 6.5 4.8Z'
+  const STAMP = 'M5.8 33.2C5.2 33 4.9 32.7 4.9 32.4C4.9 31.9 4.6 31.8 3.3 31.7C2 31.6 1.9 31.6 1.6 31.1C1.4 30.8 1.3 30.2 1.3 29.7C1.2 29.4 1.6 29.1 2.2 29C2.5 29 2.7 29 2.8 28.9C2.9 28.8 3.1 28.7 3.2 28.7C3.6 28.7 3.7 28.5 3.5 27.6C3.4 26.8 3.5 23.7 3.6 23.3C3.6 23.3 3.7 23 3.7 22.7C3.8 22.2 3.8 22 3.9 21.3C4 20.8 4.1 20.7 4.3 20.6C4.4 20.5 4.5 20.4 4.5 20.1C4.5 19.8 4.5 19.7 4.8 19.6C5.2 19.4 5.2 17.9 4.8 17.3C4.7 17.1 4.6 16.2 4.6 16C4.7 15.9 4.7 15.8 4.6 15.7C4.6 15.5 4.6 15.2 4.6 14C4.6 12.5 4.5 12.3 4.3 12.3C4 12.3 3.4 9.5 3.5 8.4C3.5 8.2 3.5 7.9 3.4 7.2C3.3 6.3 3.3 6 3.5 5.6C3.7 5 4.1 4.8 4.5 5C4.8 5.3 6 5.3 6.2 5C6.4 4.9 6.4 4.9 6.7 4.8C6.9 4.8 7 4.8 7.2 4.7C7.4 4.6 7.4 4.6 7.9 4.6C8.2 4.6 9 4.7 9.7 4.7C10.3 4.7 11 4.7 11.2 4.7C11.4 4.7 11.9 4.8 12.3 4.8C12.7 4.8 13.3 4.8 13.6 4.8C14 4.9 14.4 4.9 14.9 4.9C15.6 4.8 16.1 4.9 16.3 5.1C16.4 5.1 16.6 5.2 16.7 5.2C16.9 5.2 17 5.3 17.1 5.3C17.4 5.5 18.1 5.5 18.3 5.3C18.6 5.1 18.8 5.1 19.1 5.3C19.4 5.5 21.7 5.5 23.8 5.2C25.2 5.1 25.5 5.1 26.9 5.1C27.8 5.1 28.9 5.1 29.5 5.1C30.5 5.1 30.5 5.1 30.8 5.2C30.9 5.3 31.1 5.4 31.2 5.4C31.2 5.3 31.4 5.4 31.5 5.5C31.6 5.6 31.7 5.8 31.8 5.8C32.1 6 32.2 6.9 32.1 7.6C31.9 8.1 31.9 8.3 32 8.6C32.1 8.6 32.2 8.9 32.3 9.1C32.7 9.9 33.2 12.2 33.1 13.3C33.1 13.8 33 14.8 33 15.4C32.9 16.1 32.9 16.7 32.9 16.9C32.8 17 32.8 17.6 32.7 18.1C32.6 18.7 32.6 19.2 32.5 19.3C32.5 19.4 32.4 20.2 32.3 21C32.2 21.9 32.1 22.6 32.1 22.7C32.1 22.8 32 23.3 32 23.8C32 24.2 31.9 24.7 31.9 24.8C31.8 25 31.7 25.5 31.7 26.1C31.6 26.5 31.6 26.8 31.5 27C31.2 27.7 31.2 27.7 31 27.8C30.6 27.9 30.5 28.6 30.7 29.1C31.1 29.8 31 31.1 30.5 31.1C30.4 31.1 30.3 31.3 30.2 31.5C30.2 31.6 30 32.1 29.9 32.2C29.4 32.5 27.6 32.4 26.2 32.1C25.9 32 25.6 32 25.4 31.9C24.5 31.8 24.3 31.8 23.8 31.8C23.4 31.7 23 31.7 22.9 31.7C22.7 31.6 22.3 31.6 22 31.6C21.6 31.6 21.2 31.5 21.1 31.5C20.9 31.4 20.8 31.4 20.3 31.5C19.9 31.5 19.7 31.5 19.4 31.5C18.9 31.3 18.7 31.3 18.1 31.4C17.3 31.5 17.2 31.5 16.8 31.3C16.5 31.2 16.5 31.2 15.6 31.2C14.4 31.3 14.4 31.3 14.2 31.1C14 31 12.6 30.9 11.6 31.1C11.3 31.1 10.7 31.1 10.3 31.2C9.3 31.2 8.9 31.2 8.6 31.4C8.5 31.4 8.3 31.5 8.2 31.5C8 31.5 8 31.5 7.7 31.8C7.7 31.9 7.6 31.9 7.6 32C7.6 32 7.5 32.1 7.5 32.2C7.4 32.6 7.1 33 6.7 33.2C6.3 33.4 6.3 33.4 5.8 33.2Z'
+  const TICKS = {
+    great: 'M8.6 18.2C10.6 19.9 12.6 22.4 14.6 25.9C15 26.6 15.6 26.6 16 25.9C19.4 19.2 24.6 11.6 31.6 5.2',
+    partial: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
+    missed: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
+  }
+  const mark = (kind) => `<span class="mk"${kind ? ` data-mark="${kind}"` : ''}><svg viewBox="0 0 36 36" fill="none" stroke-linecap="round" stroke-linejoin="round">${kind ? `<path class="ink" d="${STAMP}" fill-rule="evenodd"/><path class="sym" d="${TICKS[kind]}" stroke-width="3.25"/>` : ''}<path class="bx" d="${BOX}" stroke-width="1.75"/></svg></span>`
+  const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const KIND = { great: '', partial: ' (partly done)', missed: " (too difficult)" }
+  const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+  const g = 'great', p = 'partial', x = 'missed', _ = null
+  const weeks = [
+    ['26 Oct', '26 October', 3, [g, _, g, _, _, _, _]],
+    ['19 Oct', '19 October', 3, [g, _, p, _, g, _, _]],
+    ['12 Oct', '12 October', 3, [_, g, _, _, g, _, g]],
+    ['5 Oct', '5 October', 3, [g, _, _, x, _, _, _]],
+    ['28 Sep', '28 September', 3, [_, g, _, g, _, g, _]],
+    ['21 Sep', '21 September', null, [_, _, _, _, _, _, _]],
+    ['14 Sep', '14 September', 3, [g, _, g, _, _, g, _]],
+    ['7 Sep', '7 September', 3, [_, p, _, _, g, _, _]],
+  ]
+  const done = (w) => w[3].filter(Boolean).length
+  const isMet = (w) => w[2] > 0 && done(w) >= w[2]
+  const met = weeks.filter(isMet).length
+  const rows = weeks.map((w, i) => {
+    const n = done(w)
+    const ok = isMet(w)
+    const count = w[2] === null ? 'Not planned' : `${n} of ${w[2]}`
+    const marked = w[3].map((k, d) => (k ? DAYS[d] + KIND[k] : null)).filter(Boolean)
+    const said = marked.length ? `Marked ${list(marked)}.` : 'Nothing marked.'
+    const when = i === 0
+      ? `<span class="wk-when">This week<span class="vh">.</span></span>`
+      : `<span class="wk-when"><span aria-hidden="true">${w[0]}</span><span class="vh">Week of ${w[1]}.</span></span>`
+    return `<li class="wk"${i === 0 ? ' aria-current="date"' : ''}>${when}<span class="wk-marks" aria-hidden="true">${w[3].map(mark).join('')}</span><span class="vh"> ${said} </span><span class="wk-count"${ok ? ' data-met' : ''}>${count}${ok ? '<span class="vh">, goal met</span>' : ''}</span></li>`
+  }).join('')
+  document.getElementById('weeks').innerHTML =
+    `<p class="lede">You met the goal in <strong>${WORDS[met]} of the last ${WORDS[weeks.length]} weeks</strong>.</p><ol class="weeks" aria-labelledby="s-weeks">${rows}</ol>`
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('a')) e.preventDefault()
+    // SegmentedControl: one choice, one tab stop.
+    const seg = e.target.closest('.seg button')
+    if (seg) seg.parentElement.querySelectorAll('button').forEach((b) => { b.setAttribute('aria-pressed', String(b === seg)); b.tabIndex = b === seg ? 0 : -1 })
+    // Stepper: 0 to 7.
+    const step = e.target.closest('[data-step]')
+    if (step) {
+      const out = step.parentElement.querySelector('.value')
+      out.textContent = Math.min(7, Math.max(0, Number(out.textContent) + Number(step.dataset.step)))
+    }
   })
   function toggleNotes(nb, editing) {
     const box = nb.closest('.notes')

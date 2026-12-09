@@ -10,7 +10,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { ArrowDown, ArrowUp, Check, ChevronLeft, List, Pencil, Trash2 } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Check, ChevronLeft, List, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -43,9 +43,10 @@ import { Chip } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Switch } from '@/components/ui/switch'
-import { TextArea } from '@/components/ui/text-area'
+import { NotesEditor } from '@/components/ui/notes-editor'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
+import { TitleField } from '@/components/ui/title-field'
 
 const props = defineProps<{
   /** The item's tracker id. */
@@ -57,7 +58,8 @@ const props = defineProps<{
 }>()
 
 /** The notes' hint (ItemPage card). */
-const NOTES_HINT = 'Markdown works: **bold**, *italic*, lists, links.'
+const NOTES_HINT =
+  'Select words to format them. “- ” starts a list, and **bold** works as you type.'
 /** Notes within 20,000 characters that the API still can't store (32 KB), as the dialogs say. */
 const NOTES_TOO_BIG = 'These notes are too long to save. Shorten them.'
 /** A field within 500 characters whose document the API can't store, beside long notes. */
@@ -233,23 +235,19 @@ const latestRows = computed<[string, string][]>(() => {
   return rows
 })
 
-/* ---- The name's pen and Remove, the same in Edit plan and outside it (K120, K121). ---- */
+/* ---- The name as its field (K257), and Remove, the same in Edit plan and outside it (K120). ---- */
 
-const pen = useTemplateRef<InstanceType<typeof IconButton>>('pen')
-const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
-/** Renaming: the title is a field in its own type, with Done (K121). */
-const renaming = ref(false)
-const nameDraft = ref('')
+const titleField = useTemplateRef<InstanceType<typeof TitleField>>('titleField')
+/** The name in the title's field: the stored name, until it is typed in. */
+const nameDraft = ref(inWeek.value?.name ?? '')
 const nameError = ref<string | undefined>()
-/** The name renaming started from: a change from elsewhere replaces a draft still the same. */
-let nameFrom = ''
+/** The stored name the field last showed: a change from elsewhere replaces a draft still the same. */
+let nameFrom = nameDraft.value
 watch(
   () => inWeek.value?.name,
   (now) => {
-    if (!renaming.value) return
-    // Another tab took the item out of the week: there is nothing left to rename.
+    // Another tab took the item out of the week: the title is the plain name again.
     if (now === undefined) {
-      renaming.value = false
       nameError.value = undefined
       return
     }
@@ -258,53 +256,39 @@ watch(
   },
 )
 
-function focusPen(): void {
-  ;(pen.value?.$el as HTMLElement | undefined)?.focus()
-}
-
-/** The pen: the title becomes the field, with the name selected. */
-async function rename(): Promise<void> {
-  nameDraft.value = nameFrom = inWeek.value!.name
-  nameError.value = undefined
-  renaming.value = true
-  await nextTick()
-  nameInput.value!.focus()
-  nameInput.value!.select()
-}
-
-/** Leaves renaming with focus back on the pen. */
-async function stopRenaming(): Promise<void> {
-  renaming.value = false
-  nameError.value = undefined
-  await nextTick()
-  focusPen()
-}
-
-/** Enter or Done: saves the name into this week's plan; an empty name shows an error and waits. */
-function commitName(): void {
+/** Saves the name, trimmed, into this week's plan; an empty name saves nothing (false). */
+function saveName(): boolean {
   const name = nameDraft.value.trim()
-  if (!name) {
+  if (!name) return false
+  const item = inWeek.value
+  if (!item) return true
+  nameDraft.value = name
+  if (name !== item.name) trackers.updateItem(props.section, item.id, { ...(item as Item), name })
+  nameError.value = undefined
+  return true
+}
+
+/** Enter saves and leaves the field; an empty name says so, and the field stays. */
+function onNameEnter(): void {
+  if (!saveName()) {
     nameError.value = 'Enter a name.'
-    nameInput.value?.focus()
     return
   }
-  const item = inWeek.value!
-  if (name !== item.name) trackers.updateItem(props.section, item.id, { ...(item as Item), name })
-  void stopRenaming()
+  titleField.value?.blur()
 }
 
-/** Enter in the field saves, unless it ends an input method's composition. */
-function onNameEnter(ev: KeyboardEvent): void {
-  if (ev.isComposing) return
-  ev.preventDefault()
-  commitName()
+/** Escape: the old name back, and out of the field. Arranging keeps on. */
+function onNameEscape(): void {
+  nameDraft.value = nameFrom
+  nameError.value = undefined
+  titleField.value?.blur()
 }
 
-/** Escape: the old name back, and the title again. Arranging keeps on (the page's Escape). */
-function cancelName(ev: KeyboardEvent): void {
-  ev.preventDefault()
-  ev.stopPropagation()
-  void stopRenaming()
+/** A click away saves; from an empty name, it puts the old name back. */
+function onNameBlur(): void {
+  if (saveName()) return
+  nameDraft.value = nameFrom
+  nameError.value = undefined
 }
 
 const { confirm } = useConfirm()
@@ -352,12 +336,12 @@ const weeks = computed(() =>
  */
 const detailsWeek = computed(() => (absent.value ? latest.value!.week : planner.weekKey))
 const storedNotes = computed(() => details.notesOf(props.section, props.itemId, detailsWeek.value))
-const editing = ref(false)
-/** The text being typed: kept here, so a trailing space stays while the stored copy is trimmed. */
-const draft = ref('')
+/** The notes as the editor last wrote them (K254): the stored copy is trimmed. */
+const draft = ref(storedNotes.value)
 const notesError = ref<string | undefined>()
 /** The stored notes as this page last left them: any other change came from elsewhere. */
 let notesSeen = storedNotes.value
+/** For an item not in the week: its notes read-only, as written. */
 const notesHtml = computed(() => renderNote(storedNotes.value))
 const notesCount = computed(() =>
   draft.value.length >= NOTES_COUNT_FROM ? MAX_DETAILS_NOTES : undefined,
@@ -385,25 +369,6 @@ function onNotes(text: string): void {
     (n > MAX_DETAILS_NOTES
       ? `These notes are ${n.toLocaleString('en-US')} characters. Shorten them to ${MAX_DETAILS_NOTES.toLocaleString('en-US')} or fewer to save them.`
       : NOTES_TOO_BIG)
-}
-
-async function editNotes(): Promise<void> {
-  draft.value = notesSeen = storedNotes.value
-  notesError.value = undefined
-  editing.value = true
-  await nextTick()
-  const area = root.value!.querySelector<HTMLTextAreaElement>(
-    'textarea[data-testid="item-notes-field"]',
-  )!
-  area.focus()
-  area.setSelectionRange(area.value.length, area.value.length)
-}
-
-async function doneNotes(): Promise<void> {
-  editing.value = false
-  notesError.value = undefined
-  await nextTick()
-  root.value!.querySelector<HTMLElement>('[data-testid="item-notes-button"]')!.focus()
 }
 
 /* ---- Details: the type's fields for the week, saved as you type. ---- */
@@ -575,67 +540,41 @@ const filled = computed(() =>
     <div
       class="mt-[calc(var(--u)*4)] mb-[calc(var(--u)*28)] flex flex-wrap items-center gap-x-[calc(var(--u)*14)] gap-y-2"
     >
+      <!-- The name is the title's own field (K257): a click puts the cursor in it. Not in the
+           week (or a programme's), it is the plain title. -->
       <h1
         ref="heading"
         tabindex="-1"
         class="title-1 min-w-0 text-(length:--fs-title) leading-tight break-words text-ink focus:outline-none"
-        :class="renaming && 'sr-only'"
       >
-        {{ shown!.name }}
-      </h1>
-      <!-- Renaming (K121): a field in the title's own type where the name was, with Done. The
-           <h1> stays, visually hidden. -->
-      <template v-if="renaming">
-        <div
-          class="flex w-[min(100%,max(20rem,calc(var(--u)*640)))] min-w-0 flex-col gap-1"
-          data-noprint
-        >
-          <input
-            :id="ids.name"
-            ref="nameInput"
-            v-model="nameDraft"
-            type="text"
-            aria-label="Name"
-            autocomplete="off"
-            :aria-invalid="nameError ? 'true' : undefined"
-            :aria-describedby="nameError ? `${ids.name}-error` : undefined"
-            class="title-1 w-full min-w-0 rounded-sm border border-control-border bg-panel px-[max(10px,calc(var(--u)*14))] py-[calc(var(--u)*6)] text-(length:--fs-title) leading-tight text-ink hover:not-aria-invalid:border-ink aria-invalid:border-error-ink motion-safe:transition-[border-color] motion-safe:duration-120 motion-safe:ease-out"
-            data-testid="item-name-field"
-            @keydown.enter="onNameEnter"
-            @keydown.esc="cancelName"
-          />
-          <InlineMessage
-            v-if="nameError"
-            :id="`${ids.name}-error`"
-            tone="error"
-            class="mt-1 text-(length:--set-caption)"
-            >{{ nameError }}</InlineMessage
-          >
-        </div>
-        <Button variant="quiet" data-noprint data-testid="item-rename-done" @click="commitName"
-          ><Check :stroke-width="1.5" />Done</Button
-        >
-      </template>
-      <template v-else>
-        <!-- The pen renames the item in the week on show, in both modes (K121). -->
-        <IconButton
+        <TitleField
           v-if="inWeek"
-          ref="pen"
-          :label="`Rename ${shown!.name}`"
-          class="size-(--edit-ib) text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)"
-          data-noprint
-          data-testid="item-rename"
-          @click="rename"
-          ><Pencil
-        /></IconButton>
-        <Chip
-          v-for="chip in chips"
-          :key="chip"
-          class="text-(length:--set-label) leading-normal"
-          data-testid="item-chip"
-          >{{ chip }}</Chip
-        >
-      </template>
+          ref="titleField"
+          v-model="nameDraft"
+          :error="!!nameError"
+          :describedby="nameError ? `${ids.name}-error` : undefined"
+          data-testid="item-name-field"
+          @enter="onNameEnter"
+          @escape="onNameEscape"
+          @blur="onNameBlur"
+        />
+        <template v-else>{{ shown!.name }}</template>
+      </h1>
+      <Chip
+        v-for="chip in chips"
+        :key="chip"
+        class="text-(length:--set-label) leading-normal"
+        data-testid="item-chip"
+        >{{ chip }}</Chip
+      >
+      <InlineMessage
+        v-if="nameError"
+        :id="`${ids.name}-error`"
+        tone="error"
+        class="basis-full text-(length:--set-caption)"
+        data-noprint
+        >{{ nameError }}</InlineMessage
+      >
     </div>
 
     <!-- Whose notes and details these are, and how far an edit reaches (option B). Arranging has
@@ -708,7 +647,7 @@ const filled = computed(() =>
     </p>
     <!-- The shown sections, in the type's order. -->
     <template v-for="key in arranging ? [] : visible" :key="key">
-      <!-- Notes: the person's own words, read by default. -->
+      <!-- Notes: the person's own words, formatted, edited where they stand (K254). -->
       <section
         v-if="key === 'notes'"
         :aria-labelledby="ids.notes"
@@ -717,46 +656,30 @@ const filled = computed(() =>
       >
         <h2 :id="ids.notes" :class="H2">Notes</h2>
         <div :class="BODY">
-          <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
-          <div
-            v-if="storedNotes"
-            :class="editing && 'hidden print:block'"
-            class="note-body max-w-[66ch] font-serif text-(length:--set-text) leading-[1.55] text-ink italic"
-            data-testid="item-notes-body"
-            v-html="notesHtml"
-          ></div>
-          <!-- eslint-enable vue/no-v-html -->
-          <p v-if="absent && !storedNotes" :class="LEDE">No notes.</p>
-          <div v-if="editing && !absent" data-noprint>
-            <TextArea
-              :id="`${ids.notes}-field`"
-              :model-value="draft"
-              label="Notes"
-              :aria-labelledby="ids.notes"
-              :hint="NOTES_HINT"
-              :error="notesError"
-              :max-length="notesCount"
-              rows="8"
-              class="[&>label]:sr-only"
-              data-testid="item-notes-field"
-              @update:model-value="onNotes($event!)"
-              @keydown.esc.prevent="doneNotes"
-            />
-          </div>
-          <Button
-            v-if="!absent"
-            class="self-start"
-            data-noprint
-            data-testid="item-notes-button"
-            @click="editing ? doneNotes() : editNotes()"
-          >
-            <template v-if="editing"><Check :stroke-width="1.5" />Done</template>
-            <template v-else
-              ><Pencil :stroke-width="1.5" />{{
-                storedNotes ? 'Edit notes' : 'Add notes'
-              }}</template
-            >
-          </Button>
+          <!-- Not in the week: the notes read-only, as written. -->
+          <template v-if="absent">
+            <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+            <div
+              v-if="storedNotes"
+              class="note-body max-w-[66ch] font-serif text-(length:--set-text) leading-[1.55] text-ink italic"
+              data-testid="item-notes-body"
+              v-html="notesHtml"
+            ></div>
+            <!-- eslint-enable vue/no-v-html -->
+            <p v-else :class="LEDE">No notes.</p>
+          </template>
+          <!-- In the week: formatted, and a click is in them (K254). -->
+          <NotesEditor
+            v-else
+            :id="`${ids.notes}-field`"
+            :model-value="draft"
+            :labelledby="ids.notes"
+            :hint="NOTES_HINT"
+            :error="notesError"
+            :max-length="notesCount"
+            data-testid="item-notes-field"
+            @update:model-value="onNotes"
+          />
         </div>
       </section>
 

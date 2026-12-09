@@ -23,6 +23,7 @@ import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { readFixture } from '@/lib/__tests__/fixtures'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, cached, emptyState, signedIn, signedInGuest } from '@/lib/__tests__/signedIn'
+import { typeNotes, typeTitle } from '@/components/ui/__tests__/notesKit'
 import type { SettingsTab } from '@/lib/routes'
 
 /** A row's week as the stores hold it, "N of M": the grid shows no total since K33. */
@@ -508,7 +509,7 @@ describe('the addresses that name a tracker (K123, K124)', () => {
     await settle()
     const page = wrapper.get('[data-testid="new-item-page"]')
     expect(page.get('h1').text()).toBe('New exercise')
-    await page.get('[data-testid="new-name-field"]').setValue('Rows')
+    await typeTitle(page.get('[data-testid="new-name-field"]'), 'Rows')
     await submit(page)
     // Back on the week, outside Edit plan: there is no Add button to take focus.
     expect(location.hash).toBe('#/')
@@ -713,8 +714,8 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     await settle()
     expect(note().text()).toBe('Old')
     await openItem('Squats')
-    await wrapper.get('[data-testid="item-notes-button"]').trigger('click')
-    await wrapper.get('textarea').setValue('Knees **out**')
+    await settle()
+    typeNotes(wrapper.get('[data-testid="item-notes-field"]').element, 'Knees **out**')
     await back()
     expect(note().html()).toContain('<strong>out</strong>')
     await next()
@@ -731,8 +732,8 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     await prev()
     await openItem('Squats')
     expect(wrapper.get(PAGE).text()).toContain('Plan for the week of 5 October')
-    await wrapper.get('[data-testid="item-notes-button"]').trigger('click')
-    await wrapper.get('textarea').setValue('Two weeks back')
+    await settle()
+    typeNotes(wrapper.get('[data-testid="item-notes-field"]').element, 'Two weeks back')
     await back()
     expect(note().text()).toBe('Two weeks back')
     await prev()
@@ -1827,7 +1828,7 @@ describe('config mode and weekly plans', () => {
     expect(location.hash).toBe('#/new/diet')
     expect(wrapper.find('[data-slot="bar"]').exists()).toBe(false)
     expect(add.get('h1').text()).toBe('New food')
-    await add.get('[data-testid="new-name-field"]').setValue('Beans')
+    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Beans')
     await submit(add)
     expect(location.hash).toBe('')
     expect(document.activeElement).toBe(wrapper.get('[data-testid="add-diet"]').element)
@@ -1846,7 +1847,7 @@ describe('config mode and weekly plans', () => {
   it('adds an exercise with sets from the new item page (K104)', async () => {
     await mountConfig()
     const add = await openAdd()
-    await add.get('[data-testid="new-name-field"]').setValue('Swings')
+    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Swings')
     await add.get('input[data-field="sets"]').setValue('4x')
     await add.get('input[data-field="reps"]').setValue('20')
     await submit(add)
