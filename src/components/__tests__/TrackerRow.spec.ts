@@ -9,6 +9,9 @@ const DAYS: Day[] = Array.from({ length: 7 }, (_, i) => ({
   date: String(19 + i),
   full: `Day ${i + 1}`,
   key: `2026-10-${19 + i}`,
+  week: '2026-10-19',
+  index: i,
+  shade: false,
   isToday: false,
   isFuture: false,
 }))
@@ -133,10 +136,103 @@ describe('TrackerRow on a rest day (K218, K224)', () => {
     )
   })
 
+  it('bands a paused stretch’s own rest columns only, measured across the stretch (K243)', () => {
+    const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b` }))]
+    const line = { lead: 'Paused.', reason: null }
+    mountRow(undefined, {
+      days,
+      marks: Array(14).fill(null),
+      rest: [...REST, ...REST],
+      paused: [...Array(7).fill(null), ...Array(7).fill(line)],
+    })
+    const cells = [...document.querySelectorAll<HTMLElement>('[data-testid="paused-row"]')]
+    expect(cells).toHaveLength(1)
+    expect(cells[0]!.style.getPropertyValue('--rest-stops')).toContain('28.5714%')
+  })
+
   it('paints nothing on a paused row in a week without a rest day', () => {
     mountRow(undefined, { paused: { lead: 'Paused.', reason: null } })
     const cell = document.querySelector<HTMLElement>('[data-testid="paused-row"]')!
     expect(cell.hasAttribute('data-rest')).toBe(false)
     expect(cell.style.getPropertyValue('--rest-stops')).toBe('')
+  })
+})
+
+describe('TrackerRow in a rolling window (K243, K244)', () => {
+  const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b`, full: `${d.full}b` }))]
+
+  it('has a cell per day, and no box on a day whose week doesn’t plan the item', () => {
+    const planned = [...Array(7).fill(true), ...Array(7).fill(false)]
+    mountRow(undefined, { days, marks: Array(14).fill(null), planned })
+    expect(document.querySelectorAll('td')).toHaveLength(14)
+    expect(document.querySelectorAll('[data-slot="day-mark-button"]')).toHaveLength(7)
+    const off = document.querySelectorAll('[data-testid="day-off"]')
+    expect(off).toHaveLength(7)
+    expect(off[0]!.textContent).toBe('Day 1b, not in this week’s plan')
+  })
+
+  it('passes a press up as its column, counted across the window', async () => {
+    mountRow(undefined, { days, marks: Array(14).fill(null) })
+    document.querySelectorAll<HTMLElement>('[data-slot="day-mark-button"]')[9]!.click()
+    await settle()
+    const row = wrapper!.findComponent(TrackerRow)
+    expect(row.emitted('toggle')?.[0]?.[0]).toBe(9)
+  })
+
+  it('reads each paused week’s sentence across that week’s days only', () => {
+    const knee = { lead: 'Paused until Mon 14 Dec.', reason: 'Knee.' }
+    const rest = { lead: 'Paused.', reason: null }
+    mountRow(undefined, {
+      days,
+      marks: Array(14).fill(null),
+      paused: [...Array(3).fill(null), ...Array(4).fill(knee), ...Array(7).fill(rest)],
+    })
+    const cells = [...document.querySelectorAll<HTMLElement>('[data-testid="paused-row"]')]
+    expect(cells.map((c) => c.getAttribute('colspan'))).toEqual(['4', '7'])
+    expect(cells.map((c) => c.style.gridColumn)).toEqual(['span 4', 'span 7'])
+    expect(cells[0]!.textContent).toContain('Paused until Mon 14 Dec. Knee.')
+    expect(document.querySelectorAll('[data-slot="day-mark-button"]')).toHaveLength(3)
+  })
+})
+
+describe('TrackerRow’s shade on an even week’s days (K248)', () => {
+  const days = [
+    ...DAYS.map((d) => ({ ...d, shade: true })),
+    ...DAYS.map((d) => ({ ...d, key: `${d.key}b`, full: `${d.full}b`, shade: false })),
+  ]
+
+  it('marks a shaded day’s cell, with a box or without one', () => {
+    const planned = [...Array(6).fill(true), false, ...Array(7).fill(true)]
+    mountRow(undefined, { days, marks: Array(14).fill(null), planned })
+    const shaded = [...document.querySelectorAll('td')].map((td) => td.hasAttribute('data-shade'))
+    expect(shaded).toEqual([...Array(7).fill(true), ...Array(7).fill(false)])
+    expect(document.querySelector('[data-testid="day-off"]')!.hasAttribute('data-shade')).toBe(true)
+  })
+
+  it('shades a paused stretch in its shaded days’ columns only', () => {
+    const knee = { lead: 'Paused.', reason: 'Knee.' }
+    mountRow(undefined, {
+      days,
+      marks: Array(14).fill(null),
+      paused: [...Array(3).fill(null), ...Array(11).fill(knee)],
+    })
+    const cell = document.querySelector<HTMLElement>('[data-testid="paused-row"]')!
+    // Days 4 to 7 of its 11 are shaded: the first 36.3636%.
+    expect(cell.hasAttribute('data-shade')).toBe(true)
+    const stops = cell.style.getPropertyValue('--shade-stops')
+    expect(stops.startsWith('transparent 0.0000%, var(--tile) 0, var(--tile) 9.0909%')).toBe(true)
+    expect(stops.endsWith('var(--tile) 36.3636%, transparent 0')).toBe(true)
+  })
+
+  it('leaves a paused stretch with no shaded day unshaded', () => {
+    const knee = { lead: 'Paused.', reason: 'Knee.' }
+    mountRow(undefined, {
+      days,
+      marks: Array(14).fill(null),
+      paused: [...Array(7).fill(null), ...Array(7).fill(knee)],
+    })
+    const cell = document.querySelector<HTMLElement>('[data-testid="paused-row"]')!
+    expect(cell.hasAttribute('data-shade')).toBe(false)
+    expect(cell.style.getPropertyValue('--shade-stops')).toBe('')
   })
 })

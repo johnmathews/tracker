@@ -352,3 +352,23 @@ describe('Edit plan on a programme tracker (spec §9.5)', () => {
     expect(screen('exercise').find('[data-testid="add-exercise"]').exists()).toBe(true)
   })
 })
+
+describe('a paused activity in a rolling window (K243)', () => {
+  it('reads its sentence across the paused week’s days only, its boxes on the others', async () => {
+    await mountWeek()
+    const planner = usePlannerStore()
+    planner.setWeekView('last7')
+    // Friday 13 to Thursday 19 November: this week's last three days, then next week's first four,
+    // where the deadlift is paused.
+    planner.nextWeek()
+    await settle()
+    const row = screen('t1').get('[data-testid="paused-row"]')
+    expect(row.text()).toBe('Paused until Thu 26 Nov. Knee.')
+    expect(row.attributes('colspan')).toBe('4')
+    expect(marks('t1', 'Deadlift').map((b) => b.attributes('aria-label'))).toEqual([
+      'Deadlift, Friday 13 November',
+      'Deadlift, Saturday 14 November',
+      'Deadlift, Sunday 15 November',
+    ])
+  })
+})

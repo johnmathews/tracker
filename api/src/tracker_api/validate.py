@@ -42,8 +42,9 @@ OLD_EXPORT_FORMATS = ("fitness-planner-export", "exercise-planner-export")
 #: as `foodPick` came: a reader from before them drops the key, and a file without them reads as
 #: none. Ask's conversations (`conversations`) came the same way, and so did Daily goal
 #: (`dailyGoal`, K85): a file without it reads as on, Cardio (`cardio`, K90): a file without it
-#: has none, the week title (`weekTitle`, K131): a file without it reads as dates, and the press
-#: animation (`pressAnimation`, K206): a file without it has none picked. The
+#: has none, the week title (`weekTitle`, K131): a file without it reads as dates, the press
+#: animation (`pressAnimation`, K206): a file without it has none picked, and the week view
+#: (`weekView`): a file without it reads as Mon-Sun. The
 #: programme library (`programmes`) and the programme runs (`runs`: each with its log, sealed days
 #: and mark events) came the same way: a reader from before them drops the keys, and the runs'
 #: trackers then read as ordinary ones, with their plans and marks.
@@ -298,6 +299,12 @@ type RestColour = Literal["green", "blue", "violet", "sand"]
 REST_COLOURS: tuple[RestColour, ...] = ("green", "blue", "violet", "sand")
 DEFAULT_REST_COLOUR: RestColour = "green"
 
+#: The days the week shows: Mon-Sun (`week`), or today and the 6 or 13 days before it (`last7`,
+#: `last14`). Saved with the account; Mon-Sun until it is set. Only the app reads it.
+type WeekView = Literal["week", "last7", "last14"]
+WEEK_VIEWS: tuple[WeekView, ...] = ("week", "last7", "last14")
+DEFAULT_WEEK_VIEW: WeekView = "week"
+
 
 class Portable(TypedDict):
     """The settings that belong to the person rather than the device: everything but the theme."""
@@ -327,6 +334,9 @@ class Portable(TypedDict):
     #: Rest day colour (K218). Left out where it isn't known, which reads as Green; settings the
     #: API has saved always have it.
     restColour: NotRequired[RestColour]
+    #: The week view: Mon-Sun, Last 7 days or Last 14 days. Left out where it isn't known (a file
+    #: or a tab from before it), which reads as Mon-Sun; settings the API has saved always have it.
+    weekView: NotRequired[WeekView]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -1211,6 +1221,10 @@ def is_rest_colour(v: object) -> TypeIs[RestColour]:
     return isinstance(v, str) and v in REST_COLOURS
 
 
+def is_week_view(v: object) -> TypeIs[WeekView]:
+    return isinstance(v, str) and v in WEEK_VIEWS
+
+
 def normalise_portable(v: dict[str, Any]) -> Portable:
     accent = v.get("accent")
     out: Portable = {
@@ -1244,6 +1258,10 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
         out["restLook"] = rest_look
     if is_rest_colour(rest_colour):
         out["restColour"] = rest_colour
+    # Kept only when it is one of the three views: anything else is not known.
+    week_view = v.get("weekView")
+    if is_week_view(week_view):
+        out["weekView"] = week_view
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections
@@ -1780,8 +1798,8 @@ def merge_summary(existing: SectionData, incoming: SectionData) -> Summary:
 
 def merge_settings(existing: Portable | None, incoming: Portable | None) -> Portable | None:
     """Saved settings win; the file's apply only where none are saved, the rest look and colour
-    (K218) included. The exceptions are My goals and the limits note: each of the file's fills a
-    saved one that is empty, and never replaces one that isn't."""
+    (K218) and the week view included. The exceptions are My goals and the limits note: each of
+    the file's fills a saved one that is empty, and never replaces one that isn't."""
     if existing is None:
         return incoming
     merged = existing

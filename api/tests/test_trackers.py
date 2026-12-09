@@ -26,8 +26,9 @@ from .test_api import (
     sign_up,
 )
 
-#: What saved settings carry for the rest look and colour until they are picked (K218).
-REST_DEFAULTS = {"restLook": "band", "restColour": "green"}
+#: What saved settings carry for the rest look and colour (K218) and the week view until they are
+#: picked.
+REST_DEFAULTS = {"restLook": "band", "restColour": "green", "weekView": "week"}
 #: The conftest clock's day, 2026-10-23, is a Friday: its week starts on this Monday.
 THIS_WEEK = "2026-10-19"
 NEXT_WEEK = "2026-10-26"

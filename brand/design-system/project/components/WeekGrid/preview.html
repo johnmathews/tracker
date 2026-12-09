@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=1900 subtitle="One week Mon–Sun: days that meet the daily pick, each name a link to its item's page, rest days (Band or Name only, four colours) toggled from the day's name, folded when narrow, and print" -->
+<!-- @dsCard group="Planner" height=1900 subtitle="One week Mon–Sun, or the last 7 or 14 days: days that meet the daily pick, each name a link to its item's page, rest days (Band or Name only, four colours) toggled from the day's name, folded when narrow, and print" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -86,6 +86,13 @@
   [data-rest-look="band"] tbody tr:last-child td.d.rest { position: relative; }
   [data-rest-look="band"] tbody tr:last-child td.d.rest::after { content: ""; position: absolute; top: calc(100% + 1px); left: 6px; right: 6px;
     height: 9px; background: var(--rest-band); border-radius: 0 0 12px 12px; pointer-events: none; }
+  /* An even week's days in a rolling window take tile down the column (K248), under a rest day's
+     band, which paints as an image from the content box here. A shaded day's name takes tile-hover
+     under the pointer. */
+  .d.shade { background-color: var(--tile); }
+  [data-rest-look="band"] .d.rest.shade { background-image: linear-gradient(var(--rest-band), var(--rest-band)); background-origin: content-box; background-clip: border-box; background-repeat: no-repeat; padding-inline: 6px; }
+  [data-rest-look="band"] thead th.d.rest.shade { border-radius: 0; }
+  th.d.shade:not(.rest) .day-btn:hover, th.d.shade:not(.rest) .day-btn.is-hover { background: var(--tile-hover); }
   /* Under the pointer a rest day's name takes rest-hover-<colour>: the rest ink at 8% over the band (K229). */
   [data-rest-look="band"] th.d.rest .day-btn:hover, [data-rest-look="band"] th.d.rest .day-btn.is-hover { background: var(--rest-hover); }
   /* Rest day colour: the account's pick maps its tokens to --rest, --rest-band and --rest-hover. */
@@ -241,6 +248,10 @@
 <div class="specimens" id="rest-states" inert></div>
 
 <div class="gap"></div>
+<p class="variant label">A rolling window, Last 7 or Last 14 days (K243): each day its own week's, no box where that week doesn't plan the item (K244), and an even week shaded (K248)</p>
+<div class="specimens" id="rolling" inert></div>
+
+<div class="gap"></div>
 <p class="variant label">Printed, from either theme</p>
 <div class="print" id="print" data-rest-look="band" data-rest-colour="green" inert></div>
 <p class="sheet-note caption">Words, boxes and marks in the light theme’s colours on white paper; chips outlined. A rest day prints its name and “rest” in the light rest ink, without the band. The hint line and buttons don't print.</p>
@@ -378,10 +389,10 @@
 
   // Specimens: a few days of a week, drawn as the grid draws them, in each look and colour, and the
   // day's button in its states. Not pressable.
-  const DAYS = { Mon: 'Mon 19 October', Wed: 'Wed 21 October', Thu: 'Thu 22 October', Fri: 'Fri 23 October' };
+  const DAYS = { Mon: 'Mon 19 October', Wed: 'Wed 21 October', Thu: 'Thu 22 October', Fri: 'Fri 23 October', Sat: 'Sat 17 October', Sun: 'Sun 18 October' };
   function mini({ look = 'band', colour = 'green', caption, heads, marks }) {
-    const th = heads.map((h) => `<th scope="col" class="d${h.rest ? ' rest' : ''}${h.met ? ' day-met' : ''}"><button type="button" class="day-btn${h.state ? ` is-${h.state}` : ''}" tabindex="-1" aria-pressed="${Boolean(h.rest)}"${h.locked ? ' aria-disabled="true"' : ''} aria-label="${DAYS[h.d]}${h.locked ? ', locked' : ''}${h.met && !h.rest ? ', daily goal met' : ''}, rest day"><span class="label">${h.d}</span><span class="rest-word" aria-hidden="true">rest</span></button></th>`).join('');
-    const td = heads.map((h, i) => `<td class="d${h.rest ? ' rest' : ''}"><div class="day"><span class="mark"${marks[i] ? ` data-mark="great" data-drawing="${marks[i]}"` : ''} aria-hidden="true"></span></div></td>`).join('');
+    const th = heads.map((h) => `<th scope="col" class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}${h.met ? ' day-met' : ''}"><button type="button" class="day-btn${h.state ? ` is-${h.state}` : ''}" tabindex="-1" aria-pressed="${Boolean(h.rest)}"${h.locked ? ' aria-disabled="true"' : ''} aria-label="${DAYS[h.d]}${h.locked ? ', locked' : ''}${h.met && !h.rest ? ', daily goal met' : ''}, rest day"><span class="label">${h.d}</span><span class="rest-word" aria-hidden="true">rest</span></button></th>`).join('');
+    const td = heads.map((h, i) => marks[i] === 'off' ? `<td class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}"></td>` : `<td class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}"><div class="day"><span class="mark"${marks[i] ? ` data-mark="great" data-drawing="${marks[i]}"` : ''} aria-hidden="true"></span></div></td>`).join('');
     return `<div class="specimen" data-rest-look="${look}" data-rest-colour="${colour}"><table class="grid" aria-label="${caption}"><colgroup><col class="c-day" span="${heads.length}"></colgroup><thead><tr>${th}</tr></thead><tbody><tr>${td}</tr></tbody></table><span class="caption variant">${caption}</span></div>`;
   }
   const week = [{ d: 'Wed', rest: true }, { d: 'Thu', met: true }, { d: 'Fri' }];
@@ -399,6 +410,14 @@
     mini({ caption: 'A rest day, under the pointer', heads: [{ d: 'Mon', rest: true, state: 'hover' }], marks: [null] }),
     mini({ caption: 'A rest day, keyboard focus', heads: [{ d: 'Mon', rest: true, state: 'focus' }], marks: [null] }),
     mini({ caption: 'Locked: it doesn’t toggle', heads: [{ d: 'Mon', locked: true }], marks: ['solid'] }),
+  ].join('');
+  // A rolling window crosses weeks (K243): Saturday and Sunday are last week's, Monday this week's,
+  // whose plan dropped the item, so its day has no box (K244).
+  document.getElementById('rolling').innerHTML = [
+    mini({ caption: 'Planned in both weeks', heads: [{ d: 'Sat' }, { d: 'Sun', rest: true }, { d: 'Mon' }], marks: ['zigzag', null, 'hatch'] }),
+    mini({ caption: 'Dropped this week: no box from Monday', heads: [{ d: 'Sat' }, { d: 'Sun', rest: true }, { d: 'Mon' }], marks: ['solid', null, 'off'] }),
+    mini({ caption: 'An even week shaded (K248), its rest day banded over the shade', heads: [{ d: 'Sat', shade: true }, { d: 'Sun', rest: true, shade: true }, { d: 'Mon' }], marks: ['zigzag', null, 'hatch'] }),
+    mini({ caption: 'A shaded day’s name under the pointer: tile-hover', heads: [{ d: 'Sat', shade: true, state: 'hover' }, { d: 'Mon' }], marks: [null, null] }),
   ].join('');
 })();
 </script>

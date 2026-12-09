@@ -912,3 +912,52 @@ describe('a rest day, from the day’s name (K218, K223)', () => {
     expect(names('exercise')[0]!.attributes('aria-pressed')).toBe('true')
   })
 })
+
+describe('a rolling window (K243, K244)', () => {
+  const LAST = '2026-10-12'
+  /** Upper body: Dips this week; Dips and Pull-ups the week before. */
+  function withWindow(): CachedState {
+    const state = withFour()
+    state.sections.xup!.plans[LAST] = [
+      { id: 'dips', name: 'Dips', reps: 8, target: 3 },
+      { id: 'pu', name: 'Pull-ups', reps: 5, target: 2 },
+    ]
+    return state
+  }
+
+  it('ends on today, with every item the window’s weeks plan, and no box where a week doesn’t', async () => {
+    mountApp(withWindow())
+    usePlannerStore().setWeekView('last7')
+    await settle()
+    // Saturday 17 to Friday 23 October.
+    expect(grid('xup').attributes('aria-label')).toBe('Upper body, Last 7 days')
+    const heads = grid('xup').findAll('[data-testid="day-head"] [data-slot="day-name"]')
+    expect(heads.map((h) => h.text())).toEqual(['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+    expect(names('xup')).toEqual(['Dips', 'Pull-ups'])
+    expect(cells('xup', 'Dips')).toHaveLength(7)
+    // Pull-ups left the plan this week: boxes on Saturday and Sunday only.
+    expect(cells('xup', 'Pull-ups').map((c) => c.attributes('aria-label'))).toEqual([
+      'Pull-ups, Saturday 17 October',
+      'Pull-ups, Sunday 18 October',
+    ])
+    const off = grid('xup').findAll('[data-testid="day-off"]')
+    expect(off).toHaveLength(5)
+    expect(off[0]!.text()).toBe('Monday 19 October, not in this week’s plan')
+  })
+
+  it('saves a press and a rest day to the day’s own week', async () => {
+    mountApp(withWindow())
+    usePlannerStore().setWeekView('last7')
+    await settle()
+    const trackers = useTrackersStore()
+    await cells('xup', 'Dips')[0]!.trigger('click')
+    await settle()
+    // Saturday is the week before's sixth day.
+    expect(trackers.markOf('xup', 'dips', 5, LAST)).not.toBeNull()
+    expect(trackers.markOf('xup', 'dips', 5, WEEK)).toBeNull()
+    await grid('xup').findAll('[data-slot="rest-day-button"]')[1]!.trigger('click')
+    await settle()
+    expect(trackers.restDays('xup', LAST)[6]).toBe(true)
+    expect(trackers.restDays('xup', WEEK).some(Boolean)).toBe(false)
+  })
+})

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { Day } from '@/stores/planner'
-import { DAY_NAMES, addDays, dateKey, fullDate } from '@/lib/dates'
+import { DAY_NAMES, addDays, dateKey, dayName, fullDate, isoWeek, mondayOf } from '@/lib/dates'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { Button } from '@/components/ui/button'
 import { EXERCISE_CYCLE, cycleDay, type Tracked } from '@/lib/tracker'
 import type { Log, Mark } from '@/lib/storage'
 import TrackerGrid from '@/components/TrackerGrid.vue'
@@ -21,6 +23,9 @@ const days: Day[] = DAY_NAMES.map((name, i) => {
     date: String(d.getDate()),
     full: fullDate(d),
     key: dateKey(d),
+    week: dateKey(MONDAY),
+    index: i,
+    shade: false,
     isToday: i === TODAY,
     isFuture: i > TODAY,
   }
@@ -98,6 +103,73 @@ const programmeLocked = days.map((_, i) => i < TODAY - 1)
 const programmeRest = days.map((_, i) => i === TODAY - 1)
 function pausedFor(item: Tracked): PausedLine | null {
   return item.id === 'bs' ? { lead: 'Paused until Mon 28 Dec.', reason: 'Knee.' } : null
+}
+
+/*
+ * Last 7 days (K243) ending on Wednesday 21 October: Thursday to Sunday fall in week 42, even, so
+ * they are shaded (K248); Sunday rests, its band over the shade. The arrows move it 7 days and the
+ * days slide (K249), or fade in under reduced motion (K250).
+ */
+const windowWeeks = ref(0)
+const windowShift = ref({ by: 0, n: 0 })
+const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const windowDays = computed<Day[]>(() =>
+  Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(new Date(2026, 9, 15), 7 * windowWeeks.value + i)
+    return {
+      name: dayName(d),
+      date: String(d.getDate()),
+      full: fullDate(d),
+      key: dateKey(d),
+      week: dateKey(mondayOf(d)),
+      index: (d.getDay() + 6) % 7,
+      shade: isoWeek(mondayOf(d)).week % 2 === 0,
+      isToday: windowWeeks.value === 0 && i === 6,
+      isFuture: windowWeeks.value > 0,
+    }
+  }),
+)
+const windowRest = computed(() => windowDays.value.map((d) => d.index === 6))
+function moveWindow(weeks: number): void {
+  windowWeeks.value += weeks
+  windowShift.value = { by: 7 * weeks, n: windowShift.value.n + 1 }
+}
+
+/**
+ * A phone's strip of days (K252): four weeks from Monday 28 September to today, Wednesday 21
+ * October, a week's worth on show. Folded it scrolls sideways a day at a time; the line above it
+ * says the last day on show, as the page heading would. The arrows scroll it 7 days, and Today goes
+ * back to its end. Earlier weeks don't load here.
+ */
+const stripDays = computed<Day[]>(() =>
+  Array.from({ length: 24 }, (_, i) => {
+    const d = addDays(new Date(2026, 8, 28), i)
+    return {
+      name: dayName(d),
+      date: String(d.getDate()),
+      full: fullDate(d),
+      key: dateKey(d),
+      week: dateKey(mondayOf(d)),
+      index: (d.getDay() + 6) % 7,
+      shade: isoWeek(mondayOf(d)).week % 2 === 0,
+      isToday: i === 23,
+      isFuture: false,
+    }
+  }),
+)
+const stripRest = computed(() => stripDays.value.map((d) => d.index === 6))
+const strip = reactive({
+  shown: 7,
+  last: null as string | null,
+  move: { by: 0 as number | null, n: 0 },
+})
+const stripLive = ref<string | null>(null)
+const stripLine = computed(() => {
+  const key = stripLive.value
+  return key === null ? 'Last day on show: today' : `Last day on show: ${key}`
+})
+function stripAsk(by: number | null): void {
+  strip.move = { by, n: strip.move.n + 1 }
 }
 </script>
 
@@ -213,6 +285,60 @@ function pausedFor(item: Tracked): PausedLine | null {
           :marks-for="marksFor"
           :details-for="(item) => (item as Row).chips"
           :rest-days="otherRest"
+        />
+      </div>
+    </StateExample>
+  </ExampleGroup>
+  <ExampleGroup title="Last 7 days: an even week’s shade and the sliding days">
+    <StateExample
+      state="Thursday to Sunday are week 42’s, an even week, shaded tile; Sunday rests, its band over the shade (K248). The arrows move the window 7 days and the days slide while the names stay still (K249); under reduced motion the new days fade in (K250)."
+      class="w-full"
+    >
+      <div id="sg-week-grid-window" class="flex w-full flex-col gap-4">
+        <div class="flex gap-2">
+          <Button data-testid="sg-window-back" @click="moveWindow(-1)">7 days back</Button>
+          <Button data-testid="sg-window-on" @click="moveWindow(1)">7 days on</Button>
+        </div>
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises, last 7 days"
+          :items="rows"
+          :days="windowDays"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :rest-days="windowRest"
+          :shift="windowShift"
+          :reduced="reducedMotion"
+        />
+      </div>
+    </StateExample>
+  </ExampleGroup>
+  <ExampleGroup title="A phone’s strip of days">
+    <StateExample
+      state="On a phone, folded, the days are one strip that scrolls sideways and snaps to a day, a week’s worth on show, ending at today (K252). Each week’s days keep their shade. The arrows scroll 7 days; Today goes back to the end. Wider, every day shows."
+      class="w-full"
+    >
+      <div id="sg-week-grid-strip" class="flex w-full flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <Button data-testid="sg-strip-back" @click="stripAsk(-7)">7 days back</Button>
+          <Button data-testid="sg-strip-on" @click="stripAsk(7)">7 days on</Button>
+          <Button data-testid="sg-strip-today" @click="stripAsk(null)">Today</Button>
+          <span class="text-base text-ink" data-testid="sg-strip-line">{{ stripLine }}</span>
+        </div>
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises, the last four weeks"
+          :items="rows"
+          :days="stripDays"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :rest-days="stripRest"
+          :strip="strip"
+          :reduced="reducedMotion"
+          @strip-live="(key) => (stripLive = key)"
+          @strip-rest="(key) => ((stripLive = key), (strip.last = key))"
         />
       </div>
     </StateExample>

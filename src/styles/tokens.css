@@ -3,6 +3,7 @@
   --canvas: #faf8f3;
   --panel: #fffefb;
   --tile: #f1ede4;
+  --tile-hover: #e0dcd4;
   --line: #e4dfd5;
   --control-border: #888175;
   --ink: #1f1d1a;
@@ -35,6 +36,7 @@
   --canvas: #1b1a18;
   --panel: #23221f;
   --tile: #2b2926;
+  --tile-hover: #3b3835;
   --line: #3a3733;
   --control-border: #8f887c;
   --ink: #ede9e2;

@@ -342,6 +342,36 @@
       "paused-ink",
       "rest-band-sand",
       4.5
+    ],
+    [
+      "ink",
+      "tile-hover",
+      4.5
+    ],
+    [
+      "control-border",
+      "tile",
+      3
+    ],
+    [
+      "pen",
+      "tile",
+      3
+    ],
+    [
+      "pen-missed",
+      "tile",
+      3
+    ],
+    [
+      "ink-secondary",
+      "tile",
+      4.5
+    ],
+    [
+      "paused-ink",
+      "tile",
+      4.5
     ]
   ],
   "forbidden_words": [

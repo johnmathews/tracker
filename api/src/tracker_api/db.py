@@ -596,6 +596,14 @@ MIGRATIONS = [
     ALTER TABLE settings ADD COLUMN rest_look TEXT NOT NULL DEFAULT 'band';
     ALTER TABLE settings ADD COLUMN rest_colour TEXT NOT NULL DEFAULT 'green';
     """,
+    # The week view: the days the week shows, Mon-Sun (`week`), Last 7 days (`last7`) or Last 14
+    # days (`last14`), saved with the account. Saved settings take Mon-Sun, the week the app
+    # showed, as a file without one reads. It only adds a column, so older code reads the table
+    # unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN week_view TEXT NOT NULL DEFAULT 'week'
+        CHECK (week_view IN ('week', 'last7', 'last14'));
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

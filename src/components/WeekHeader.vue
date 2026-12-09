@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useWindowScroll } from '@vueuse/core'
 import { usePlannerStore } from '@/stores/planner'
+import { weekTitle } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
 import { bandHandle } from '@/composables/barReveal'
 
@@ -23,7 +24,8 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
   (SectionHeader, K97).
 
   While another week is on screen, "View current week" follows the title, the two centred together
-  (K130). It shows only on the planner's screens, never on a short one or on paper, so it is
+  (K130); in a rolling window (K243) it says "View today" and the title is "Last 7 days" or "Last 14
+  days" on today's window, the window's dates on another (K246). It shows only on the planner's screens, never on a short one or on paper, so it is
   never focusable out of sight. Folded, it sits under the title as a quiet link (K235): 15px in
   ink-secondary, underlined, no frame, on a 24px line, its target 44px tall; the band is a line
   taller while it shows (main.css, the week band).
@@ -63,7 +65,9 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
       class="display whitespace-nowrap text-ink full:text-(length:--fs-title) full:leading-[1.1]"
     >
       {{ store.label
-      }}<span v-if="store.weekTitle === 'number'" class="sr-only">, {{ store.dates }}</span>
+      }}<span v-if="store.numberedWeek" class="sr-only"
+        >, {{ weekTitle(store.numberedWeek, store.now) }}</span
+      >
     </h1>
     <Button
       v-if="showButton"
@@ -71,7 +75,7 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
       data-testid="band-this-week-button"
       data-noprint
       @click="store.thisWeek"
-      >View current week</Button
+      >{{ store.nowLabel }}</Button
     >
   </div>
 </template>

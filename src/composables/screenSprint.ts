@@ -382,6 +382,17 @@ export function tallAbove(
 }
 
 /**
+ * A copy's grids at their screen's sideways scroll. A clone starts at the left, so a folded Last 14
+ * days (K247), which opens at today on the right, would show its first days instead.
+ */
+function sameScroll(copy: HTMLElement, of: HTMLElement): void {
+  const from = of.querySelectorAll('[role="grid"]')
+  copy.querySelectorAll('[role="grid"]').forEach((grid, i) => {
+    grid.scrollLeft = from[i]!.scrollLeft
+  })
+}
+
+/**
  * A copy of a screen to show beyond an end (K92, K100): the same to look at, but inert, hidden
  * from a screen reader, never printed, with no ids, and not a screen to the script.
  */
@@ -438,6 +449,7 @@ export function wrapAround(way: 1 | -1, done?: () => void): boolean {
     const at = copy.getBoundingClientRect()
     to = Math.max(at.top + window.scrollY - band, at.bottom + window.scrollY - window.innerHeight)
   }
+  sameScroll(copy, target)
   wrapping = true
   sprintTo(to, () => {
     wrapping = false
@@ -587,6 +599,7 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       for (const end of ends) end.copy.dataset.snapCopy = ''
       if (!above) screens[0]!.before(ends[0]!.copy)
       if (!below) screens.at(-1)!.after(ends[1]!.copy)
+      for (const end of ends) sameScroll(end.copy, end.of)
     }
     if (!shown) return
     const entered = on && swiped && shown !== restingOn && into > 1

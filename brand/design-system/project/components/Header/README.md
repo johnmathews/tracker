@@ -31,4 +31,5 @@ The app bar: the week first, set as the page's title, and the actions at the end
 ## You provide
 
 - The week label for the week on screen (its dates or its number, K131), and whether it is this week (to hide "View current week").
+- With Week view on Last 7 or Last 14 days (K243): the window's title, "Last 7 days" on the window ending today, else its dates (K246), and "View today" in place of "View current week". The arrows move the window 7 days (K247). Edit plan shows the Mon–Sun week holding the window's last day, with the week's label.
 - Handlers for previous, next and this week, the way to the SettingsPage and the ProfilePage, the signed-in email, and the sign-out handler.

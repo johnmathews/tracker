@@ -1,0 +1,29 @@
+{
+  "description": "Week view, Last 14 days, reads as it was.",
+  "input": {
+    "format": "tracker-export",
+    "version": 7,
+    "trackers": [],
+    "sections": {},
+    "settings": { "accent": "#30d158", "weekView": "last14" }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [],
+      "sections": {
+        "exercise": { "plans": {}, "log": {}, "details": {} },
+        "cardio": { "plans": {}, "log": {}, "details": {} },
+        "diet": { "plans": {}, "log": {}, "details": {} }
+      },
+      "settings": {
+        "accent": "#30d158",
+        "dailyPick": 3,
+        "foodPick": 2,
+        "goals": "",
+        "limits": "",
+        "weekView": "last14"
+      }
+    }
+  }
+}

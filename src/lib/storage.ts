@@ -223,6 +223,18 @@ export function isRestLook(v: unknown): v is RestLook {
 export const DEFAULT_REST_LOOK: RestLook = 'band'
 
 /**
+ * The days the week shows: Mon–Sun (`week`), or today and the 6 or 13 days before it (`last7`,
+ * `last14`). Saved with the account; the API's WEEK_VIEWS.
+ */
+export const WEEK_VIEWS = ['week', 'last7', 'last14'] as const
+export type WeekView = (typeof WEEK_VIEWS)[number]
+export function isWeekView(v: unknown): v is WeekView {
+  return (WEEK_VIEWS as readonly unknown[]).includes(v)
+}
+/** Mon–Sun until the account's view is known, as the API's default. */
+export const DEFAULT_WEEK_VIEW: WeekView = 'week'
+
+/**
  * A rest day's colour (K218): one of the four measured pairs of ink and band (K225), each the
  * tokens `rest-<colour>` and `rest-band-<colour>`. Saved with the account; the API's REST_COLOURS.
  */
@@ -835,6 +847,12 @@ export type PortableSettings = Pick<
    */
   restLook?: RestLook
   restColour?: RestColour
+  /**
+   * The week view, Mon–Sun, Last 7 days or Last 14 days, saved with the account. Left out where it
+   * isn't known (a cache, file or tab from before it): it then shows Mon–Sun, and a body without
+   * it keeps the account's.
+   */
+  weekView?: WeekView
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -854,8 +872,9 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * Any `#rrggbb` accent, daily picks for exercises and foods clamped to 1–8, each falling back to
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
  * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
- * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), My goals and Your limits as `normaliseGoals` and
- * `normaliseLimits` read them, and the item pages' arrangement as
+ * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
+ * it is one of WEEK_VIEWS, My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
+ * them, and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
 export function normalisePortableSettings(v: Record<string, unknown>): PortableSettings {
@@ -883,6 +902,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(isPressAnimation(v.pressAnimation) ? { pressAnimation: v.pressAnimation } : {}),
     ...(isRestLook(v.restLook) ? { restLook: v.restLook } : {}),
     ...(isRestColour(v.restColour) ? { restColour: v.restColour } : {}),
+    ...(isWeekView(v.weekView) ? { weekView: v.weekView } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

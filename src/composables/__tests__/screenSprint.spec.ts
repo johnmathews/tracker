@@ -560,7 +560,7 @@ describe('useScreenSprint', () => {
      */
     function layout(): void {
       document.body.innerHTML =
-        '<main><section data-planner-screen id="ex" aria-labelledby="ex-h"><h2 id="ex-h">Exercises</h2></section>' +
+        '<main><section data-planner-screen id="ex" aria-labelledby="ex-h"><h2 id="ex-h">Exercises</h2><table role="grid"></table></section>' +
         '<section data-planner-screen><h2>Cardio</h2></section>' +
         '<section data-planner-screen><h2>Food</h2></section></main>'
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -628,6 +628,14 @@ describe('useScreenSprint', () => {
         expect(copy.querySelector('[id]')).toBeNull()
       }
       expect(document.documentElement.style.scrollSnapType).toBe('') // snapping back on
+    })
+
+    it('scrolls a copy’s grid sideways as its screen’s is, so Last 14 days shows today (K247)', async () => {
+      document.querySelector('[role="grid"]')!.scrollLeft = 120
+      holder()
+      await frame()
+      const copy = copies().find((c) => c.textContent === 'Exercises')!
+      expect(copy.querySelector('[role="grid"]')!.scrollLeft).toBe(120)
     })
 
     it('waits for the page to finish easing before it steps off a copy (K210)', async () => {

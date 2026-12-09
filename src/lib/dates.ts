@@ -15,6 +15,18 @@ export function dateKey(d: Date): string {
   return `${d.getFullYear()}-${month}-${day}`
 }
 
+/** A `YYYY-MM-DD` key back as its local midnight. */
+export function fromKey(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y!, m! - 1, d!)
+}
+
+/** Calendar days from `a` to `b`, negative when `b` is earlier, whatever the clocks did between. */
+export function daysBetween(a: Date, b: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  return Math.round((day(b) - day(a)) / 86_400_000)
+}
+
 export function addDays(d: Date, days: number): Date {
   const out = new Date(d)
   out.setDate(d.getDate() + days)
@@ -32,14 +44,38 @@ export function dayMonth(d: Date): string {
 }
 
 /**
+ * The `length` days that end on `last`, earliest first, each at local midnight: a rolling window
+ * (Week view, K243). Counted by the calendar, so a clock change moves no day.
+ */
+export function windowDates(last: Date, length: number): Date[] {
+  const end = new Date(last)
+  end.setHours(0, 0, 0, 0)
+  return Array.from({ length }, (_, i) => addDays(end, i - length + 1))
+}
+
+/** A day's short name, "Mon" to "Sun", as a column heading shows it. */
+export function dayName(d: Date): string {
+  return DAY_NAMES[(d.getDay() + 6) % 7]!
+}
+
+/**
+ * A run of days as the Header words a week: "3–9 December" within a month, and
+ * "26 Nov – 2 Dec" across one, short enough for a 320px screen.
+ */
+export function dayRange(first: Date, last: Date): string {
+  if (last.getMonth() === first.getMonth() && last.getFullYear() === first.getFullYear()) {
+    return `${first.getDate()}–${dayMonth(last)}`
+  }
+  const short = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return `${short(first)} – ${short(last)}`
+}
+
+/**
  * The Header's week label (components/Header): "19–25 October" within a month, and
  * "28 Sep – 4 Oct" across one, short enough for a 320px screen.
  */
 export function weekRange(monday: Date): string {
-  const sunday = addDays(monday, 6)
-  if (sunday.getMonth() === monday.getMonth()) return `${monday.getDate()}–${dayMonth(sunday)}`
-  const short = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  return `${short(monday)} – ${short(sunday)}`
+  return dayRange(monday, addDays(monday, 6))
 }
 
 /** The year, after a space, when `d` is not in `now`'s year; otherwise nothing. */
@@ -52,7 +88,16 @@ function otherYear(d: Date, now: Date): string {
  * than today's ("19–25 October", "28 Dec – 3 Jan 2027"). The year is the Sunday's.
  */
 export function weekTitle(monday: Date, now: Date): string {
-  return weekRange(monday) + otherYear(addDays(monday, 6), now)
+  return windowTitle(monday, addDays(monday, 6), now)
+}
+
+/**
+ * A run of days as the page heading words it: its range, plus the last day's year when that is
+ * not `now`'s ("26 Nov – 2 Dec", "28 Dec – 3 Jan 2027"). A rolling window's title away from
+ * today (K246), and a week's.
+ */
+export function windowTitle(first: Date, last: Date, now: Date): string {
+  return dayRange(first, last) + otherYear(last, now)
 }
 
 /**

@@ -384,6 +384,66 @@
         "restLook": "name",
         "restColour": "violet"
       }
+    },
+    {
+      "description": "Nothing saved: the file's week view applies.",
+      "existing": null,
+      "incoming": {
+        "accent": "#0a84ff",
+        "dailyPick": 4,
+        "foodPick": 5,
+        "goals": "",
+        "weekView": "last14"
+      },
+      "expected": {
+        "accent": "#0a84ff",
+        "dailyPick": 4,
+        "foodPick": 5,
+        "goals": "",
+        "weekView": "last14"
+      }
+    },
+    {
+      "description": "Saved settings keep their week view over the file's.",
+      "existing": {
+        "accent": "#30d158",
+        "dailyPick": 3,
+        "foodPick": 2,
+        "goals": "",
+        "weekView": "last7"
+      },
+      "incoming": {
+        "accent": "#0a84ff",
+        "dailyPick": 4,
+        "foodPick": 5,
+        "goals": "",
+        "weekView": "last14"
+      },
+      "expected": {
+        "accent": "#30d158",
+        "dailyPick": 3,
+        "foodPick": 2,
+        "goals": "",
+        "weekView": "last7"
+      }
+    },
+    {
+      "description": "A file from before the week view changes nothing saved.",
+      "existing": {
+        "accent": "#30d158",
+        "dailyPick": 3,
+        "foodPick": 2,
+        "goals": "",
+        "weekView": "last14"
+      },
+      "incoming": { "accent": "#0a84ff", "dailyPick": 4, "foodPick": 5, "goals": "" },
+      "expected": {
+        "accent": "#30d158",
+        "dailyPick": 3,
+        "foodPick": 2,
+        "goals": "",
+        "weekView": "last14"
+      }
     }
   ]
 }

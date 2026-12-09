@@ -55,6 +55,7 @@ from .validate import (
     DEFAULT_REST_COLOUR,
     DEFAULT_REST_LOOK,
     DEFAULT_WEEK_TITLE,
+    DEFAULT_WEEK_VIEW,
     EXPORT_FORMAT,
     EXPORT_VERSION,
     MAX_REASON,
@@ -96,6 +97,7 @@ from .validate import (
     is_rest_colour,
     is_rest_look,
     is_week_title,
+    is_week_view,
     keep_counted,
     keeps_count,
     masks_to_days,
@@ -654,7 +656,8 @@ def load_rest(conn: sqlite3.Connection, user_id: int, section: str) -> RestLog:
 def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     row = conn.execute(
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " press_animation, rest_look, rest_colour, item_sections FROM settings WHERE user_id = ?",
+        " press_animation, rest_look, rest_colour, week_view, item_sections FROM settings"
+        " WHERE user_id = ?",
         (user_id,),
     ).fetchone()
     if row is None:
@@ -672,6 +675,8 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         "restColour": (
             row["rest_colour"] if is_rest_colour(row["rest_colour"]) else DEFAULT_REST_COLOUR
         ),
+        # The column's CHECK takes the three views only, as `week_title`'s takes its two.
+        "weekView": row["week_view"],
     }
     # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
     if is_press_animation(row["press_animation"]):
@@ -1244,7 +1249,9 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # when nothing gave one. A pressAnimation (K206) that isn't one of the choices keeps the saved
     # one too, but nothing gives it a default: unpicked stays unpicked (NULL). A restLook or
     # restColour (K218) that isn't one of its choices keeps the saved one (K222), each on its own;
-    # the result always has both, Band and Green when nothing gave them.
+    # the result always has both, Band and Green when nothing gave them. A weekView that isn't
+    # one of the three views keeps the saved one too; the result always has it, Mon-Sun when
+    # nothing gave one.
     saved = load_settings(conn, user_id)
     if saved is not None:
         if "foodPick" not in raw:
@@ -1259,6 +1266,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "restLook": saved.get("restLook")}
         if not is_rest_colour(raw.get("restColour")):
             raw = {**raw, "restColour": saved.get("restColour")}
+        if not is_week_view(raw.get("weekView")):
+            raw = {**raw, "weekView": saved.get("weekView")}
         if "itemSections" not in raw:
             raw = {**raw, "itemSections": saved.get("itemSections", {})}
         if not isinstance(raw.get("goals"), str):
@@ -1270,18 +1279,19 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     settings.setdefault("weekTitle", DEFAULT_WEEK_TITLE)
     settings.setdefault("restLook", DEFAULT_REST_LOOK)
     settings.setdefault("restColour", DEFAULT_REST_COLOUR)
+    settings.setdefault("weekView", DEFAULT_WEEK_VIEW)
     item_sections = settings.get("itemSections")
     conn.execute(
         "INSERT INTO settings"
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " press_animation, rest_look, rest_colour, item_sections)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " press_animation, rest_look, rest_colour, week_view, item_sections)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
         " week_title = excluded.week_title, press_animation = excluded.press_animation,"
         " rest_look = excluded.rest_look, rest_colour = excluded.rest_colour,"
-        " item_sections = excluded.item_sections",
+        " week_view = excluded.week_view, item_sections = excluded.item_sections",
         (
             user_id,
             settings["accent"],
@@ -1294,6 +1304,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             settings.get("pressAnimation"),
             settings["restLook"],
             settings["restColour"],
+            settings["weekView"],
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
         ),
     )

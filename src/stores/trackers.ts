@@ -165,7 +165,13 @@ export const useTrackersStore = defineStore('trackers', () => {
   /** Every tracker in the week's order: by position, then by id. */
   const ordered = computed(() => inOrder(list.value))
   /** The trackers the visible week shows (spec §2), in the week's order. */
-  const shown = computed(() => ordered.value.filter((t) => showsIn(t, planner.weekKey)))
+  /**
+   * The trackers the week shows: those shown in any of its weeks, so a rolling window (K243) keeps
+   * a programme that ended, or started, inside it.
+   */
+  const shown = computed(() =>
+    ordered.value.filter((t) => planner.weeks.some((week) => showsIn(t, week))),
+  )
 
   /** Whether the tracker is a programme tracker, whose plan only its programme changes. */
   function isProgramme(id: string): boolean {
@@ -207,8 +213,9 @@ export const useTrackersStore = defineStore('trackers', () => {
     return data.value[id]?.log ?? NO_LOG
   }
 
-  function weekOf(id: string): tracker.WeekLog {
-    return logOf(id)[planner.weekKey] ?? {}
+  /** A week's log: the visible week's, or `week`'s for a rolling window's column (K243). */
+  function weekOf(id: string, week = planner.weekKey): tracker.WeekLog {
+    return logOf(id)[week] ?? {}
   }
 
   /** The sets counted on the tracker's days (K198), by week and item. */
@@ -221,60 +228,91 @@ export const useTrackersStore = defineStore('trackers', () => {
     return data.value[id]?.rest ?? NO_REST
   }
 
-  /** The visible week's rest days (K218): seven flags, Monday first. */
-  function restDays(id: string): boolean[] {
-    return restOf(id)[planner.weekKey]?.slice() ?? Array<boolean>(7).fill(false)
+  /** The visible week's rest days (K218), or `week`'s: seven flags, Monday first. */
+  function restDays(id: string, week = planner.weekKey): boolean[] {
+    return restOf(id)[week]?.slice() ?? Array<boolean>(7).fill(false)
   }
 
-  /** The sets counted on a day of the visible week (K198); 0 for none. */
-  function countOf(id: string, item: string, day: number): number {
-    return tracker.countOf(countsOf(id)[planner.weekKey], item, day)
+  /** The sets counted on a day of the visible week (K198), or of `week`; 0 for none. */
+  function countOf(id: string, item: string, day: number, week = planner.weekKey): number {
+    return tracker.countOf(countsOf(id)[week], item, day)
   }
 
   /**
    * The sets a press counts on an item of the visible week (K198, K207): its sets when it has 1 or
    * more on a strength or mobility tracker, else 0.
    */
-  function setsOf(id: string, item: string): number {
+  function setsOf(id: string, item: string, week = planner.weekKey): number {
     return tracker.countedSets(
       kindOf(id),
-      itemsOf(id).find((it) => it.id === item),
+      itemsOf(id, week).find((it) => it.id === item),
     )
   }
 
   /** Whether an item of the visible week is a run, whose day counts days of recovery (K240). */
-  function recoveryOf(id: string, item: string): boolean {
+  function recoveryOf(id: string, item: string, week = planner.weekKey): boolean {
     return tracker.isRecovery(
       kindOf(id),
-      itemsOf(id).find((it) => it.id === item),
+      itemsOf(id, week).find((it) => it.id === item),
     )
   }
 
   /**
    * The visible week's items: its own plan, the one it carries forward, or, with no plan at all,
-   * the default items (on the `exercise` and `diet` trackers only, spec §4).
+   * the default items (on the `exercise` and `diet` trackers only, spec §4). `week` reads another
+   * week's the same way, for a rolling window's column (K243).
    */
-  function itemsOf(id: string): Item[] {
+  function itemsOf(id: string, week = planner.weekKey): Item[] {
     const plans = plansOf(id)
-    const week = planSource(plans, planner.weekKey)
-    return week ? plans[week]! : defaultItems(id)
+    const source = planSource(plans, week)
+    return source ? plans[source]! : defaultItems(id)
   }
 
-  function markOf(id: string, item: string, day: number): Mark | null {
-    return tracker.markOf(weekOf(id), item, day)
+  /**
+   * Whether `week`'s plan has the item, in a week the tracker shows in (spec §2). A rolling window's
+   * day whose week doesn't plan the item has no box (K244).
+   */
+  function plannedIn(id: string, item: string, week: string): boolean {
+    const t = get(id)
+    if (!t || !showsIn(t, week)) return false
+    return itemsOf(id, week).some((it) => it.id === item)
   }
 
-  function isDone(id: string, item: string, day: number): boolean {
-    return tracker.isDone(weekOf(id), item, day)
+  /**
+   * The rows of a rolling window across `weeks`, earliest first (K244): every item any of their
+   * plans has, once. The latest week's come first, in its order, then the items only earlier weeks
+   * plan, latest first. Each is its latest week's copy, so its chips are the newest.
+   */
+  function windowItems(id: string, weeks: readonly string[]): Item[] {
+    const t = get(id)
+    const seen = new Set<string>()
+    const out: Item[] = []
+    for (const week of [...weeks].reverse()) {
+      if (t && !showsIn(t, week)) continue
+      for (const it of itemsOf(id, week)) {
+        if (seen.has(it.id)) continue
+        seen.add(it.id)
+        out.push(it)
+      }
+    }
+    return out
+  }
+
+  function markOf(id: string, item: string, day: number, week = planner.weekKey): Mark | null {
+    return tracker.markOf(weekOf(id, week), item, day)
+  }
+
+  function isDone(id: string, item: string, day: number, week = planner.weekKey): boolean {
+    return tracker.isDone(weekOf(id, week), item, day)
   }
 
   function totalFor(id: string, item: string): number {
     return tracker.totalFor(weekOf(id), item)
   }
 
-  /** How many of the week's items are marked on each day. */
-  function dayCounts(id: string): number[] {
-    return tracker.dayCounts(itemsOf(id), weekOf(id))
+  /** How many of the week's items are marked on each day; `week`'s, for a window's column. */
+  function dayCounts(id: string, week = planner.weekKey): number[] {
+    return tracker.dayCounts(itemsOf(id, week), weekOf(id, week))
   }
 
   function grandTotal(id: string): number {
@@ -302,11 +340,11 @@ export const useTrackersStore = defineStore('trackers', () => {
 
   // Any change to a week, marks included, gives it its own plan, so later edits to the week it was
   // carried from no longer move it.
-  /** The visible week's own plan, copied from what it shows on its first change. */
-  function own(id: string): Item[] {
+  /** The visible week's own plan, or `week`'s, copied from what it shows on its first change. */
+  function own(id: string, week = planner.weekKey): Item[] {
     const plans = ensure(id).plans
-    if (!plans[planner.weekKey]) plans[planner.weekKey] = copyPlan(itemsOf(id))
-    return plans[planner.weekKey]!
+    if (!plans[week]) plans[week] = copyPlan(itemsOf(id, week))
+    return plans[week]!
   }
 
   /**
@@ -316,17 +354,23 @@ export const useTrackersStore = defineStore('trackers', () => {
    * counts one set instead (K198, K207): empty → 1 → … → its sets and on past them, up to 20. A
    * run counts days of recovery (K240): empty → 0 → … → 3 days → empty, stored as the days plus
    * one. `press` says which press it was (K201): a press (`add`), a long press (`back`: the mark
-   * before, or one set fewer) or a triple press (`empty`).
+   * before, or one set fewer) or a triple press (`empty`). `week` is the day's week, the visible
+   * one unless a rolling window's column says otherwise (K243).
    */
-  function toggle(id: string, item: string, day: number, press: tracker.Press = 'add'): void {
+  function toggle(
+    id: string,
+    item: string,
+    day: number,
+    press: tracker.Press = 'add',
+    week = planner.weekKey,
+  ): void {
     // A programme's week is written by the server already, and is never this device's to copy.
-    if (!isProgramme(id)) own(id)
-    const sets = setsOf(id, item)
+    if (!isProgramme(id)) own(id, week)
+    const sets = setsOf(id, item, week)
     const section = ensure(id)
-    const week = planner.weekKey
     if (sets) {
       section.counts ??= {}
-      const recovery = recoveryOf(id, item)
+      const recovery = recoveryOf(id, item, week)
       tracker.countDay(section.log, section.counts, week, item, day, sets, press, recovery)
       return
     }
@@ -337,15 +381,14 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
-   * Makes a day of the visible week a rest day, or clears it (K218). A rest day is the tracker's,
+   * Makes a day of the visible week (or `week`) a rest day, or clears it (K218). A rest day is the tracker's,
    * not an item's, so it never gives the week its own plan (F9): the week goes on carrying its
    * plan forward. Its marks stay as they are. A week left with no rest day drops from the map,
    * and a tracker left with none loses it.
    */
-  function toggleRest(id: string, day: number): void {
+  function toggleRest(id: string, day: number, week = planner.weekKey): void {
     if (!Number.isInteger(day) || day < 0 || day > 6) return
     const section = ensure(id)
-    const week = planner.weekKey
     const rest = (section.rest ??= {})
     const days = rest[week] ?? Array<boolean>(7).fill(false)
     days[day] = !days[day]
@@ -503,6 +546,8 @@ export const useTrackersStore = defineStore('trackers', () => {
     setsOf,
     recoveryOf,
     itemsOf,
+    plannedIn,
+    windowItems,
     markOf,
     isDone,
     totalFor,

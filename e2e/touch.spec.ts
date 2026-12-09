@@ -130,48 +130,54 @@ async function swipe(
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
-test('a sideways swipe goes to the next or the previous week, as ← and → do (K231)', async ({
-  page,
-}) => {
-  await openApp(page)
-  const cdp = await page.context().newCDPSession(page)
-  const week = page.getByTestId('week-label')
-  await expect(week).toHaveText('19–25 October')
-  // The first swipe starts on a day box: back on this week, the box is as it was, not marked.
-  const day = page.locator('[data-slot="day-mark-button"]').nth(6)
-  const label = await day.getAttribute('aria-label')
-  const box = (await day.boundingBox())!
-  const on: [number, number] = [box.x + box.width / 2, box.y + box.height / 2]
+// An iPad held upright folds the week too, but keeps it: the phone has a strip of days instead
+// (K252, rolling-days.spec.ts).
+test.describe('on an iPad held upright', () => {
+  test.use({ viewport: { width: 820, height: 1180 } })
 
-  // The tracker on show stays at rest just under the band, which is taller on another week, with
-  // "View current week" (K130, K234).
-  const rests = async () => {
-    await page.waitForTimeout(400)
-    return page.evaluate(() => {
-      const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
-      const screen = document.querySelector('[data-planner-screen]')!.getBoundingClientRect()
-      return Math.round(screen.top - band.bottom)
-    })
-  }
-  expect(await rests()).toBe(0)
+  test('a sideways swipe goes to the next or the previous week, as ← and → do (K231)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    const cdp = await page.context().newCDPSession(page)
+    const week = page.getByTestId('week-label')
+    await expect(week).toHaveText('19–25 October')
+    // The first swipe starts on a day box: back on this week, the box is as it was, not marked.
+    const day = page.locator('[data-slot="day-mark-button"]').nth(6)
+    const label = await day.getAttribute('aria-label')
+    const box = (await day.boundingBox())!
+    const on: [number, number] = [box.x + box.width / 2, box.y + box.height / 2]
 
-  // The finger moving left brings in the next week, moving right the previous one.
-  await swipe(page, cdp, on, [on[0] - 180, on[1] + 20])
-  await expect(week).toHaveText('26 Oct – 1 Nov')
-  expect(await rests()).toBe(0)
-  await swipe(page, cdp, [80, 400], [280, 380])
-  await expect(week).toHaveText('19–25 October')
-  expect(await rests()).toBe(0)
-  await expect(day).toHaveAttribute('aria-label', label!)
-  await swipe(page, cdp, [80, 400], [280, 400])
-  await expect(week).toHaveText('12–18 October')
-  expect(await rests()).toBe(0)
+    // The tracker on show stays at rest just under the band, which is taller on another week, with
+    // "View current week" (K130, K234).
+    const rests = async () => {
+      await page.waitForTimeout(400)
+      return page.evaluate(() => {
+        const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
+        const screen = document.querySelector('[data-planner-screen]')!.getBoundingClientRect()
+        return Math.round(screen.top - band.bottom)
+      })
+    }
+    expect(await rests()).toBe(0)
 
-  // A scroll up or down, and a short sideways movement, stay where they are.
-  await swipe(page, cdp, [195, 600], [215, 300])
-  await swipe(page, cdp, [200, 400], [160, 400])
-  await page.waitForTimeout(300)
-  await expect(week).toHaveText('12–18 October')
+    // The finger moving left brings in the next week, moving right the previous one.
+    await swipe(page, cdp, on, [on[0] - 180, on[1] + 20])
+    await expect(week).toHaveText('26 Oct – 1 Nov')
+    expect(await rests()).toBe(0)
+    await swipe(page, cdp, [80, 400], [280, 380])
+    await expect(week).toHaveText('19–25 October')
+    expect(await rests()).toBe(0)
+    await expect(day).toHaveAttribute('aria-label', label!)
+    await swipe(page, cdp, [80, 400], [280, 400])
+    await expect(week).toHaveText('12–18 October')
+    expect(await rests()).toBe(0)
+
+    // A scroll up or down, and a short sideways movement, stay where they are.
+    await swipe(page, cdp, [195, 600], [215, 300])
+    await swipe(page, cdp, [200, 400], [160, 400])
+    await page.waitForTimeout(300)
+    await expect(week).toHaveText('12–18 October')
+  })
 })
 
 test('along the top edge only the week band is pinned, the handle inside it, so iOS Safari fills the status bar with its canvas (K233)', async ({

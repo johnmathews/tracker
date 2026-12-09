@@ -1,0 +1,110 @@
+/* The prototype's screen: the band and the Strength tracker's grid, sized from its frame's box. A
+   frame is `container-type: size`; everything inside scales with --u (laptop) or n (folded). */
+.pf {
+  container-type: size;
+  position: relative;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  --u: min(100cqw / 1280, 100cqh / 800);
+}
+.pf *,
+.pf *::before,
+.pf *::after { box-sizing: border-box; }
+
+/* Candidates: the week shade (question 1). B and C share the fainter value. */
+.pf, .pf[data-theme] { --candidate-shade-a: var(--tile); --candidate-shade-b: #f5f2ea; }
+.pf[data-theme='dark'] { --candidate-shade-b: #22211e; }
+.pf[data-shade='a'] { --week-shade: var(--candidate-shade-a); }
+.pf[data-shade='b'],
+.pf[data-shade='c'] { --week-shade: var(--candidate-shade-b); }
+
+/* The band: the title centred, ‹ and › beside it (the bar's arrows, here at hand). */
+.pf .band {
+  display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 16);
+  height: calc(var(--u) * 96); border-bottom: 1px solid var(--line);
+}
+.pf .band h1 { margin: 0; font: 600 max(26px, calc(var(--u) * 40)) / 1.1 var(--font-serif); white-space: nowrap; min-width: 9ch; text-align: center; }
+.pf .arrow {
+  width: max(44px, calc(var(--u) * 56)); height: max(44px, calc(var(--u) * 56));
+  display: grid; place-items: center; border: 0; border-radius: var(--radius-md, 6px);
+  background: transparent; color: var(--ink); font: 600 max(24px, calc(var(--u) * 32)) / 1 var(--font-sans); cursor: pointer;
+}
+.pf .arrow:hover { background: var(--tile); }
+.pf .today-btn {
+  height: 40px; padding: 0 14px; border: 1px solid var(--control-border); border-radius: var(--radius-md, 6px);
+  background: transparent; color: var(--ink); font: 600 16px/1 var(--font-sans); cursor: pointer; visibility: hidden;
+}
+.pf .today-btn[data-on] { visibility: visible; }
+
+.pf .sec { padding: calc(var(--u) * 20) calc(var(--u) * 48) 0; }
+.pf .sec h2 { margin: 0 0 calc(var(--u) * 8); font: 600 max(24px, calc(var(--u) * 36)) / 1.15 var(--font-serif); }
+
+/* The grid: the names, still, then a window onto the strip of day columns, which slides. */
+.pf .g { position: relative; display: grid; grid-template-columns: calc(var(--u) * 300) 1fr; }
+.pf .names { position: relative; z-index: 2; background: var(--canvas); }
+.pf .names .hd { height: var(--head-h); border-bottom: 1px solid var(--ink); }
+.pf .nm {
+  height: var(--row-h); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--line); padding-right: 12px;
+  font: 600 max(18px, calc(var(--u) * 24)) / 1.2 var(--font-sans);
+}
+.pf .chip { font: 500 max(14px, calc(var(--u) * 16)) / 1 var(--font-sans); background: var(--tile); color: var(--ink-secondary); border-radius: 4px; padding: 4px 6px; }
+.pf .win { position: relative; overflow: hidden; }
+.pf .strip { display: flex; will-change: transform; }
+.pf .col { flex: none; width: var(--col-w); }
+.pf .col .hd {
+  height: var(--head-h); display: grid; place-items: end center; padding-bottom: calc(var(--u) * 14);
+  border-bottom: 1px solid var(--ink); font: 600 max(18px, calc(var(--u) * 26)) / 1 var(--font-sans);
+}
+.pf .col .hd.today span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+.pf .col .c { height: var(--row-h); display: grid; place-items: center; border-bottom: 1px solid var(--line); }
+
+/* Question 1: the shade on an even week's columns; C on its heading only. */
+/* Mon–Sun shows one week at a time, so it has no shade. */
+.pf:not([data-view='week'])[data-shade='a'] .col[data-even],
+.pf:not([data-view='week'])[data-shade='b'] .col[data-even] { background: var(--week-shade); }
+.pf:not([data-view='week'])[data-shade='c'] .col[data-even] .hd { background: var(--week-shade); }
+/* A rest day keeps its band, over the shade (Band look, green). */
+.pf .col[data-rest] .hd, .pf .col[data-rest] .c { background: var(--rest-band-green); }
+.pf .col[data-rest] .hd { color: var(--rest-green); }
+
+.pf .box {
+  width: var(--box); height: var(--box); border: 2px solid var(--control-border); border-radius: 7px;
+}
+.pf .box[data-m='g'] { background: var(--pen); border-color: var(--pen); }
+.pf .box[data-m='p'] { background: var(--pen-partial); border-color: var(--pen-partial); }
+.pf .box[data-m='m'] { background: var(--pen-missed); border-color: var(--pen-missed); }
+
+/* Folded (a phone held upright): each row's name on a line over its boxes. The names lie over the
+   strip at the left, still; the line's height is left free in every column. */
+.pf[data-folded] { --u: 1px; }
+.pf[data-folded] .band { height: 76px; }
+.pf[data-folded] .band h1 { font-size: 26px; }
+.pf[data-folded] .sec { padding: 12px 16px 0; }
+.pf[data-folded] .sec h2 { font-size: 24px; }
+.pf[data-folded] .g { display: block; }
+.pf[data-folded] .names { position: absolute; inset: 0 auto 0 0; width: 100%; background: none; pointer-events: none; }
+.pf[data-folded] .names .hd { border: 0; }
+.pf[data-folded] .nm { height: calc(var(--line-h) + var(--row-h)); align-items: flex-start; padding-top: 8px; border: 0; font-size: 18px; }
+
+.pf[data-folded] .col .hd { padding-bottom: 8px; font-size: 17px; }
+.pf[data-folded] .col .c { height: calc(var(--line-h) + var(--row-h)); place-items: end center; padding-bottom: 8px; }
+/* Folded, a name's line runs across the grid unshaded: the shade and a rest band fill the boxes'
+   part of each cell only. */
+.pf[data-folded] .col { background: none !important; }
+.pf[data-folded] .col .c { background-image: linear-gradient(var(--fold-fill, transparent), var(--fold-fill, transparent));
+  background-size: 100% var(--row-h); background-position: bottom; background-repeat: no-repeat; background-color: transparent; }
+.pf[data-folded] .col .hd { background: var(--fold-fill, transparent); }
+.pf[data-folded]:not([data-view='week'])[data-shade='a'] .col[data-even],
+.pf[data-folded]:not([data-view='week'])[data-shade='b'] .col[data-even] { --fold-fill: var(--week-shade); }
+.pf[data-folded]:not([data-view='week'])[data-shade='c'] .col[data-even] .hd { --fold-fill: var(--week-shade); }
+.pf[data-folded] .col[data-rest] { --fold-fill: var(--rest-band-green) !important; }
+.pf[data-folded] .col[data-rest] .c { background-color: transparent; }
+/* Folded, the band's View today is a quiet link under the title (K235). */
+.pf[data-folded] .band { flex-wrap: wrap; height: auto; min-height: 76px; padding: 10px 8px 6px; row-gap: 0; }
+.pf[data-folded] .band .today-btn { flex-basis: 100%; height: 24px; border: 0; padding: 0; color: var(--ink-secondary);
+  font: 600 15px/24px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; display: none; }
+.pf[data-folded] .band .today-btn[data-on] { display: block; }
+.pf[data-folded] .win.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }

@@ -178,8 +178,13 @@ useShortcuts(() => ({
 }))
 
 // On a touch screen a sideways swipe does what ← and → do (K231): the finger moving left brings in
-// the next week, moving right the previous one.
-useWeekSwipe((way) => (way < 0 ? store.prevWeek() : store.nextWeek()))
+// the next week, moving right the previous one. Not on a phone's strip of days (K252), which
+// scrolls under the finger itself; a swipe off it does nothing there.
+useWeekSwipe((way) => {
+  if (store.strip) return
+  if (way < 0) store.prevWeek()
+  else store.nextWeek()
+})
 
 /** Ask is a page of its own too (#/ask). */
 function openAsk(): void {
@@ -304,8 +309,8 @@ function skipToToday(): void {
           aria-live="polite"
           data-testid="week-label"
           >{{ store.barLabel
-          }}<span v-if="store.weekTitle === 'number'" class="sr-only"
-            >, {{ weekRange(store.monday) }}</span
+          }}<span v-if="store.numberedWeek" class="sr-only"
+            >, {{ weekRange(store.numberedWeek) }}</span
           ></span
         >
         <IconButton
@@ -322,7 +327,7 @@ function skipToToday(): void {
           class="ml-(--this-week-gap) h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text)"
           data-testid="this-week-button"
           @click="store.thisWeek"
-          >View current week</Button
+          >{{ store.nowLabel }}</Button
         >
       </nav>
       <!-- The actions: Ask (only

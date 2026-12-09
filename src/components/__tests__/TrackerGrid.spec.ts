@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import TrackerGrid from '@/components/TrackerGrid.vue'
+import { STRIP_REST_MS } from '@/lib/dayStrip'
 import type { Day } from '@/stores/planner'
 
 const DAYS: Day[] = Array.from({ length: 7 }, (_, i) => ({
@@ -8,6 +10,9 @@ const DAYS: Day[] = Array.from({ length: 7 }, (_, i) => ({
   date: String(19 + i),
   full: `Day ${i + 1}`,
   key: `2026-10-${19 + i}`,
+  week: '2026-10-19',
+  index: i,
+  shade: false,
   isToday: false,
   isFuture: false,
 }))
@@ -44,8 +49,11 @@ describe('TrackerGrid (K120)', () => {
     mountGrid()
     const table = wrapper!.get('table')
     expect(table.classes()).toContain(
-      'screen:grid-cols-[var(--grid-name-w)_repeat(7,minmax(0,1fr))]',
+      'screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))]',
     )
+    expect(table.attributes('style')).toContain('--days: 7')
+    // A week never scrolls sideways folded; only a 14-day window does (K247).
+    expect(table.classes().some((c) => c.includes('overflow-x-auto'))).toBe(false)
     expect(table.html()).not.toContain('--grid-remove-w')
     expect(table.findAll('col')).toHaveLength(8)
     const heads = table.findAll('thead th')
@@ -53,6 +61,22 @@ describe('TrackerGrid (K120)', () => {
     expect(heads.at(-1)!.get('[data-slot="day-name"]').text()).toBe('D7')
     expect(table.text()).not.toContain('Remove')
     for (const row of table.findAll('tbody tr')) expect(row.findAll('td')).toHaveLength(7)
+  })
+
+  it('draws a 14-day window: 14 columns, scrolling sideways folded, no box where unplanned (K247)', () => {
+    const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b` }))]
+    mountGrid({
+      days,
+      marksFor: () => Array(14).fill(null),
+      plannedFor: (it: { id: string }) => days.map((_, i) => it.id === 'pu' || i >= 7),
+    })
+    const table = wrapper!.get('table')
+    expect(table.attributes('style')).toContain('--days: 14')
+    expect(table.attributes('data-days')).toBe('14')
+    expect(table.classes()).toContain('folded:overflow-x-auto')
+    expect(table.classes()).toContain('folded:grid-cols-[repeat(var(--days),var(--fold-day-w))]')
+    expect(table.findAll('thead th')).toHaveLength(15)
+    expect(table.findAll('[data-testid="day-off"]')).toHaveLength(7)
   })
 
   it('passes a day’s press up as the item, the day and the press, and emits nothing else', async () => {
@@ -166,5 +190,269 @@ describe('TrackerGrid, a rest day (K218, K223, K224)', () => {
     await monday.trigger('keydown', { key: 'ArrowUp' })
     expect(document.activeElement).toBe(names()[0]!.element)
     expect(wrapper!.findAll('[tabindex="0"]')).toHaveLength(1)
+  })
+})
+
+describe('TrackerGrid, an even week’s shade (K248)', () => {
+  const days = DAYS.map((d, i) => ({ ...d, shade: i < 3 }))
+
+  it('marks a shaded day’s heading, and its name takes tile-hover under the pointer', () => {
+    mountGrid({ days, restDays: [false, true, false, false, false, false, false] })
+    const heads = wrapper!.findAll('[data-testid="day-head"]')
+    expect(heads.map((h) => h.attributes('data-shade') !== undefined)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ])
+    const buttons = wrapper!.findAll('[data-slot="rest-day-button"]')
+    expect(buttons[0]!.classes()).toContain('hover:bg-tile-hover')
+    expect(buttons[0]!.classes()).not.toContain('hover:bg-tile')
+    // A rest day keeps its own hover; an unshaded day keeps tile.
+    expect(buttons[1]!.classes()).toContain('hover:bg-(--rest-hover)')
+    expect(buttons[3]!.classes()).toContain('hover:bg-tile')
+  })
+})
+
+describe('TrackerGrid, the days sliding when the week moves (K249, K250)', () => {
+  const NEXT = DAYS.map((d) => ({ ...d, key: `${d.key}n` }))
+
+  function withAnimate(): void {
+    Element.prototype.animate = (() => ({ cancel() {} })) as unknown as Element['animate']
+  }
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).animate
+  })
+
+  it('slides the week’s days from a copy of the old ones on each move, and stops when it goes', async () => {
+    withAnimate()
+    mountGrid({ shift: { by: 0, n: 0 } })
+    await wrapper!.setProps({ days: NEXT, shift: { by: 7, n: 1 } })
+    await nextTick()
+    const box = document.querySelector('[data-slot="day-slide"]')!
+    expect(box.querySelectorAll('table')).toHaveLength(2)
+    expect(wrapper!.get('table').attributes('data-sliding')).toBe('')
+    // A move before it lands starts again from where the grid is.
+    await wrapper!.setProps({ days: DAYS, shift: { by: -7, n: 2 } })
+    await nextTick()
+    expect(document.querySelectorAll('[data-slot="day-slide"]')).toHaveLength(1)
+    wrapper!.unmount()
+    wrapper = undefined
+    expect(document.querySelector('[data-slot="day-slide"]')).toBeNull()
+  })
+
+  it('fades the new days in under reduced motion', async () => {
+    withAnimate()
+    mountGrid({ shift: { by: 0, n: 0 }, reduced: true })
+    await wrapper!.setProps({ days: NEXT, shift: { by: 7, n: 1 } })
+    await nextTick()
+    expect(document.querySelectorAll('[data-slot="day-slide"] table')).toHaveLength(1)
+  })
+
+  it('doesn’t slide when the days change without a move', async () => {
+    withAnimate()
+    mountGrid({ shift: { by: 0, n: 0 } })
+    await wrapper!.setProps({ days: NEXT })
+    await nextTick()
+    expect(document.querySelector('[data-slot="day-slide"]')).toBeNull()
+  })
+})
+
+describe('TrackerGrid, the days as one strip on a phone (K252)', () => {
+  /** A strip of `n` days, `k0` the first; 7 on show at 50px in a 350px grid. */
+  const strip = (n: number, from = 0): Day[] =>
+    Array.from({ length: n }, (_, i) => ({ ...DAYS[(from + i + 70) % 7]!, key: `k${from + i}` }))
+  const S38 = strip(38)
+  const moved: { left: number; behavior: string }[] = []
+  let observed: (() => void) | undefined
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    moved.length = 0
+    Object.defineProperty(HTMLTableElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 350,
+    })
+    Element.prototype.scrollTo = function (this: Element, opts?: ScrollToOptions | number) {
+      const o = opts as ScrollToOptions
+      moved.push({ left: o.left!, behavior: o.behavior ?? 'auto' })
+      this.scrollLeft = o.left!
+    } as Element['scrollTo']
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private callback: () => void) {}
+        observe(): void {
+          observed = this.callback
+        }
+        disconnect(): void {
+          observed = undefined
+        }
+      },
+    )
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(HTMLTableElement.prototype, 'clientWidth')
+    delete (Element.prototype as Partial<Element>).scrollTo
+  })
+
+  const on = (last: string | null = null, move = { by: 0 as number | null, n: 0 }) => ({
+    shown: 7,
+    last,
+    move,
+  })
+  /** Mounted, and placed once Vue has drawn the days at their measured width. */
+  async function mountStrip(props: Record<string, unknown> = {}): Promise<VueWrapper> {
+    const w = mountGrid({ days: S38, marksFor: () => Array(38).fill(null), strip: on(), ...props })
+    await nextTick()
+    return w
+  }
+  const scrollTo = async (left: number) => {
+    const el = wrapper!.get('table').element
+    el.scrollLeft = left
+    el.dispatchEvent(new Event('scroll'))
+    await nextTick()
+  }
+
+  it('scrolls sideways a day at a time, sized to show a week, and opens at its end', async () => {
+    await mountStrip()
+    const table = wrapper!.get('table')
+    expect(table.classes()).toEqual(
+      expect.arrayContaining([
+        'folded:overflow-x-auto',
+        'folded:snap-x',
+        'folded:snap-mandatory',
+        'folded:grid-cols-[repeat(var(--days),var(--strip-col))]',
+      ]),
+    )
+    expect(table.attributes('style')).toContain('--strip-col: 50px')
+    expect(table.attributes('style')).toContain('--strip-w: 350px')
+    expect(table.get('[data-testid="day-head"]').classes()).toContain('folded:snap-start')
+    expect(moved).toEqual([{ left: 1550, behavior: 'auto' }])
+  })
+
+  it('opens where the strip last rested', async () => {
+    await mountStrip({ strip: on('k20') })
+    expect(moved.at(-1)).toEqual({ left: 700, behavior: 'auto' })
+  })
+
+  it('says the last day on show as it scrolls, and once it rests; null at its end', async () => {
+    await mountStrip()
+    await scrollTo(700)
+    expect(wrapper!.emitted('strip-live')!.at(-1)).toEqual(['k20'])
+    expect(wrapper!.emitted('strip-rest')).toBeUndefined()
+    vi.advanceTimersByTime(STRIP_REST_MS)
+    expect(wrapper!.emitted('strip-rest')!.at(-1)).toEqual(['k20'])
+    expect(wrapper!.emitted('strip-more')).toBeUndefined()
+    await scrollTo(1550)
+    vi.advanceTimersByTime(STRIP_REST_MS)
+    expect(wrapper!.emitted('strip-live')!.at(-1)).toEqual([null])
+    expect(wrapper!.emitted('strip-rest')!.at(-1)).toEqual([null])
+  })
+
+  it('asks for more weeks when it rests near its start', async () => {
+    await mountStrip()
+    await scrollTo(100)
+    vi.advanceTimersByTime(STRIP_REST_MS)
+    expect(wrapper!.emitted('strip-more')).toHaveLength(1)
+  })
+
+  it('follows another tracker’s strip once it rests, and stays put when it is already there', async () => {
+    await mountStrip()
+    moved.length = 0
+    await wrapper!.setProps({ strip: on('k20') })
+    expect(moved).toEqual([{ left: 700, behavior: 'auto' }])
+    await wrapper!.setProps({ strip: on(null) })
+    moved.length = 0
+    await scrollTo(1550)
+    await wrapper!.setProps({ strip: on('k37') })
+    expect(moved).toEqual([])
+  })
+
+  it('scrolls 7 days for an arrow, held inside the strip, and to its end for View today', async () => {
+    await mountStrip()
+    await wrapper!.setProps({ strip: on(null, { by: -7, n: 1 }) })
+    expect(moved.at(-1)).toEqual({ left: 1200, behavior: 'smooth' })
+    // A finger takes it on from there; once it rests, the next arrow counts from where it is.
+    await scrollTo(100)
+    vi.advanceTimersByTime(STRIP_REST_MS)
+    await wrapper!.setProps({ strip: on(null, { by: -7, n: 2 }) })
+    expect(moved.at(-1)).toEqual({ left: 0, behavior: 'smooth' })
+    await wrapper!.setProps({ strip: on(null, { by: 7, n: 3 }) })
+    expect(moved.at(-1)).toEqual({ left: 350, behavior: 'smooth' })
+    await wrapper!.setProps({ strip: on(null, { by: null, n: 4 }) })
+    expect(moved.at(-1)).toEqual({ left: 1550, behavior: 'smooth' })
+    // Under reduced motion it jumps.
+    await wrapper!.setProps({ reduced: true, strip: on(null, { by: -7, n: 5 }) })
+    expect(moved.at(-1)!.behavior).toBe('auto')
+  })
+
+  it('keeps the last day on show where it was when earlier weeks load', async () => {
+    await mountStrip({ strip: on('k20') })
+    await wrapper!.setProps({ days: strip(45, -7), marksFor: () => Array(45).fill(null) })
+    await nextTick()
+    await nextTick()
+    // k20 is now 27 days in: 27 − 6 = 21 days scrolled.
+    expect(moved.at(-1)).toEqual({ left: 1050, behavior: 'auto' })
+  })
+
+  it('measures again and stays on its day when the screen turns', async () => {
+    await mountStrip({ strip: on('k20') })
+    Object.defineProperty(HTMLTableElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 700,
+    })
+    await wrapper!.setProps({ strip: { shown: 14, last: 'k20', move: { by: 0, n: 0 } } })
+    observed!()
+    await nextTick()
+    expect(wrapper!.get('table').attributes('style')).toContain('--strip-col: 50px')
+    expect(moved.at(-1)).toEqual({ left: 350, behavior: 'auto' })
+    wrapper!.unmount()
+    wrapper = undefined
+    expect(observed).toBeUndefined()
+  })
+
+  it('stays where it is when only its height changes, as iOS’s toolbar comes and goes', async () => {
+    await mountStrip()
+    observed!()
+    await nextTick()
+    await scrollTo(700)
+    moved.length = 0
+    observed!()
+    await nextTick()
+    expect(moved).toEqual([])
+  })
+
+  it('adds an arrow pressed before the last lands to where that one is going', async () => {
+    await mountStrip()
+    await wrapper!.setProps({ strip: on(null, { by: -7, n: 1 }) })
+    // Still on its way: the strip hasn't moved yet when the next press comes.
+    wrapper!.get('table').element.scrollLeft = 1550
+    await wrapper!.setProps({ strip: on(null, { by: -7, n: 2 }) })
+    expect(moved.at(-1)).toEqual({ left: 850, behavior: 'smooth' })
+  })
+
+  it('places nothing once it is gone', async () => {
+    mountGrid({ days: S38, marksFor: () => Array(38).fill(null), strip: on() })
+    wrapper!.unmount()
+    wrapper = undefined
+    moved.length = 0
+    await nextTick()
+    expect(moved).toEqual([])
+  })
+
+  it('is a week again in Edit plan: no snapping, no strip events', async () => {
+    await mountStrip()
+    await wrapper!.setProps({ strip: undefined, days: DAYS, marksFor: () => Array(7).fill(null) })
+    const table = wrapper!.get('table')
+    expect(table.classes()).not.toContain('folded:snap-x')
+    await scrollTo(10)
+    vi.advanceTimersByTime(STRIP_REST_MS)
+    expect(wrapper!.emitted('strip-rest')).toBeUndefined()
   })
 })

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<title>Week shading and sliding days in the rolling views</title>
+<meta name="claude:search" content="A design mockup for a training tracker app: in the rolling Last 7 days and Last 14 days views of the week grid, days of an even-numbered week get a faint background, and the day columns slide left or right when the window moves 7 days while the activity names stay still. A live prototype on a laptop and a phone, in light and dark, with options for the shade, the slide, the Monday to Sunday week and reduced motion.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md), a live prototype: proto.js draws the
+  band and the Strength grid of the week view (WeekGrid and PlannerScreen cards) into each frame,
+  sized from the frame's box. The laptop frames are a 1280×800 screen scaled to the pane; the
+  phone is 390 wide at real size. try.html is the same at full size, for a real laptop or iPhone.
+
+  Data: today is Wednesday 9 December 2026, ISO week 50 (even). Sundays 29 Nov and 6 Dec are rest
+  days (Band look, green). The marks are plain fills, as they don't change here.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-10, 40px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 75ch; }
+  .mockup-head h1, .question h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .question p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* The switches: one row per question, sticky so the stage stays in view under them. */
+  .controls { position: sticky; top: 0; z-index: 5; background: var(--canvas); border-bottom: 1px solid var(--line);
+              display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 12px 0; }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md, 6px); padding: 3px; gap: 3px; }
+  .seg button { border: 0; background: transparent; color: var(--ink); padding: 6px 10px; border-radius: 4px; font: 600 14px/1 var(--font-sans); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .rm { color: var(--ink-secondary); }
+
+  .stage { display: grid; gap: var(--space-6, 24px); }
+  .frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: var(--space-4, 16px); }
+  .cap { color: var(--ink-secondary); margin: 0 0 8px; }
+  .laptop { position: relative; width: 100%; aspect-ratio: 1280 / 800; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .laptop > .pf { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; transform-origin: 0 0; }
+  .phone { width: min(390px, calc(100vw - 32px)); height: 720px; border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+  .phone > .pf { width: 100%; height: 720px; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-6, 24px); align-items: flex-start; }
+  .note { max-width: 60ch; display: grid; gap: 8px; }
+
+  .question { border-top: 1px solid var(--ink); padding-top: var(--space-6, 24px); display: grid; gap: var(--space-4, 16px); }
+  .question ol { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; max-width: 75ch; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+  .sw { display: grid; gap: 6px; justify-items: start; }
+  .sw .pair { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .sw .pair span { width: 72px; height: 48px; display: grid; place-items: center; font: 600 13px/1 var(--font-sans); }
+  .cand-b { --candidate-shade-b: #f5f2ea; }
+  [data-theme="dark"] .cand-b, [data-theme="dark"].cand-b { --candidate-shade-b: #22211e; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-09 · Tracker</p>
+    <h1 class="title-1">Week shading and sliding days in the rolling views</h1>
+    <p class="body">In Last 7 days and Last 14 days, the days of an even-numbered week get a faint background, so you can see the weeks as the window moves. When the window moves 7 days, the day columns slide left or right and the activities' names stay still. Everything else stays as it is: the boxes, the marks, rest days, the title and the 7-day step.</p>
+    <p class="body"><strong>Decided 2026-12-09:</strong> 1 A, the tile column (K248). 2 A, slowed to 360ms (K249). 3 A, Mon–Sun slides with no shade (K249). 4 A, a 140ms fade (K250). The slide below now plays at 360ms.</p>
+    <p class="body">Press ‹ and › in a frame (or click into it and use ← and →). <a href="try.html">Open the full-size prototype</a> on your laptop or iPhone.</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Options">
+    <div class="ctl"><span class="label">1. Shade</span><div class="seg" data-q="shade"><button data-v="a">A</button><button data-v="b">B</button><button data-v="c">C</button></div></div>
+    <div class="ctl"><span class="label">2. Slide</span><div class="seg" data-q="slide"><button data-v="a">A</button><button data-v="b">B</button></div></div>
+    <div class="ctl"><span class="label">3. Mon–Sun</span><div class="seg" data-q="monSun"><button data-v="a">A</button><button data-v="b">B</button></div></div>
+    <div class="ctl"><span class="label">4. Reduced motion</span><div class="seg" data-q="still"><button data-v="a">A</button><button data-v="b">B</button></div></div>
+    <label class="ctl caption"><input type="checkbox" id="anyway"> Play the slide anyway</label>
+    <span class="caption rm" id="rm"></span>
+  </div>
+
+  <section class="stage" aria-label="The prototype">
+    <div class="frames">
+      <div><p class="label cap">Laptop · Last 7 days · Light</p><div class="laptop"><div data-theme="light" data-view="last7"></div></div></div>
+      <div><p class="label cap">Laptop · Last 14 days · Dark</p><div class="laptop"><div data-theme="dark" data-view="last14"></div></div></div>
+    </div>
+    <div class="row">
+      <div><p class="label cap">Phone held upright · Last 14 days · Light</p><div class="phone"><div data-theme="light" data-view="last14"></div></div></div>
+      <div><p class="label cap">Phone · Last 14 days · Dark</p><div class="phone"><div data-theme="dark" data-view="last14"></div></div></div>
+      <div class="note">
+        <p class="label cap">Laptop · Mon–Sun (question 3) · Light</p>
+        <div class="laptop" style="width: min(560px, 100%)"><div data-theme="light" data-view="week"></div></div>
+        <p class="caption">On the phone, Last 14 days scrolls sideways inside the grid, opening at today. A swipe on the band or the heading moves the window; a swipe on the days scrolls them.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="question" aria-labelledby="q1-h">
+    <h2 class="title-2" id="q1-h">1. The shade on an even week's days</h2>
+    <ol type="A">
+      <li><strong>Tile, the whole column.</strong> The system's quiet fill (<code>tile</code>, #f1ede4 light, #2b2926 dark), down the heading and every row. Easy to see; it is also the row and button hover colour.</li>
+      <li><strong>A fainter shade, the whole column.</strong> Recommended: half way from the canvas to tile (#f5f2ea light, #22211e dark), a new token <code>week-shade</code> used for this alone. Visible as a band across the grid without reading as a hover or a rest day.</li>
+      <li><strong>The fainter shade, the heading only.</strong> Only the day names sit on the shade; the rows stay plain.</li>
+    </ol>
+    <p class="body">A rest day keeps its band over the shade. The shade follows the week's number, so a week keeps its shade as the window moves. Not printed.</p>
+    <div class="swatches">
+      <div class="sw" data-theme="light"><span class="caption">Light: canvas, B, A (tile), rest band</span><div class="pair"><span style="background: var(--canvas)"></span><span class="cand-b" style="background: var(--candidate-shade-b)"></span><span style="background: var(--tile)"></span><span style="background: var(--rest-band-green)"></span></div></div>
+      <div class="sw" data-theme="dark"><span class="caption">Dark: canvas, B, A (tile), rest band</span><div class="pair"><span style="background: var(--canvas)"></span><span class="cand-b" style="background: var(--candidate-shade-b)"></span><span style="background: var(--tile)"></span><span style="background: var(--rest-band-green)"></span></div></div>
+    </div>
+    <ul class="measures caption cand-b">
+      <li data-fg="var(--ink)" data-bg="var(--candidate-shade-b)" data-min="4.5">Ink on B</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--candidate-shade-b)" data-min="4.5">Chip and secondary ink on B</li>
+      <li data-fg="var(--control-border)" data-bg="var(--candidate-shade-b)" data-min="3">A box's border on B</li>
+      <li data-fg="var(--pen)" data-bg="var(--candidate-shade-b)" data-min="3">A great mark on B</li>
+      <li data-fg="var(--control-border)" data-bg="var(--tile)" data-min="3">A box's border on A (tile)</li>
+      <li data-fg="var(--pen)" data-bg="var(--tile)" data-min="3">A great mark on A (tile)</li>
+      <li data-fg="var(--candidate-shade-b)" data-bg="var(--canvas)">B against the canvas</li>
+      <li data-fg="var(--tile)" data-bg="var(--canvas)">A against the canvas</li>
+    </ul>
+  </section>
+
+  <section class="question" aria-labelledby="q2-h">
+    <h2 class="title-2" id="q2-h">2. How the days move</h2>
+    <ol type="A">
+      <li><strong>Slide the whole 7 days.</strong> Recommended: the old days slide out and the new ones in, 260ms, easing out. Going back, they enter from the left; going on, from the right. In Last 14 days the 7 days both windows share slide across to their new place.</li>
+      <li><strong>A short nudge with a fade.</strong> The new days appear three quarters of a column to the side and fade in as they settle, 180ms. Gentler, but it says less about how far the window moved.</li>
+    </ol>
+  </section>
+
+  <section class="question" aria-labelledby="q3-h">
+    <h2 class="title-2" id="q3-h">3. Mon–Sun</h2>
+    <ol type="A">
+      <li><strong>Slides too.</strong> Recommended: the week moves the same way in every view. Mon–Sun gets no shade: it shows one week at a time.</li>
+      <li><strong>Stays as now.</strong> The week changes at once; only the rolling views slide.</li>
+    </ol>
+  </section>
+
+  <section class="question" aria-labelledby="q4-h">
+    <h2 class="title-2" id="q4-h">4. When the device asks for reduced motion</h2>
+    <p class="body">Your Chrome asks for reduced motion, so this decides what you see on the laptop. The app already turns the press animation off then (K205).</p>
+    <ol type="A">
+      <li><strong>A quick fade in place of the slide.</strong> Recommended: the new days fade in over 140ms where they land, with no movement.</li>
+      <li><strong>No change.</strong> The days swap at once, as they do now.</li>
+    </ol>
+    <p class="body">"Play the slide anyway" above shows the slide on a device that asks for reduced motion, to judge it. It is the mockup's switch, not a setting in the app.</p>
+  </section>
+</main>
+
+<script src="proto.js"></script>
+<script>
+  ;(() => {
+    const state = { shade: 'b', slide: 'a', monSun: 'a', still: 'a', playAnyway: false }
+    const frames = [...document.querySelectorAll('.laptop > div, .phone > div')].map((el) => ({
+      el,
+      p: Proto.draw(el, { ...state, view: el.dataset.view }),
+    }))
+    // The laptops are 1280×800 screens scaled to their pane.
+    const fit = () => {
+      for (const box of document.querySelectorAll('.laptop')) {
+        box.firstElementChild.style.transform = `scale(${box.clientWidth / 1280})`
+      }
+    }
+    new ResizeObserver(fit).observe(document.body)
+    fit()
+    const apply = () => {
+      for (const seg of document.querySelectorAll('.seg[data-q]')) {
+        for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(state[seg.dataset.q] === b.dataset.v))
+      }
+      for (const f of frames) f.p.set(state)
+    }
+    document.querySelector('.controls').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg button')
+      if (!b) return
+      state[b.closest('.seg').dataset.q] = b.dataset.v
+      apply()
+    })
+    document.getElementById('anyway').addEventListener('change', (e) => {
+      state.playAnyway = e.target.checked
+      apply()
+    })
+    document.getElementById('rm').textContent = matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'This device asks for reduced motion.'
+      : 'This device doesn’t ask for reduced motion.'
+    apply()
+  })()
+
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside its list (so the --candidate-* values apply), written after the label.
+  ;(() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.className = 'cand-b'
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.question') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(2)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

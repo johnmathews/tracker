@@ -12,11 +12,13 @@ import {
   MARK_SETS,
   REST_COLOURS,
   REST_LOOKS,
+  WEEK_VIEWS,
   isMarkSet,
   isWeekTitle,
   type MarkSet,
   type RestColour,
   type RestLook,
+  type WeekView,
 } from '@/lib/storage'
 import { THEMES, type Theme } from '@/lib/theme'
 import {
@@ -159,6 +161,20 @@ const weekTitle = computed({
   },
 })
 /**
+ * Week view: the days the week shows, saved with the account and synced like the week title. A
+ * SegmentedControl gives only its options' values, as Theme's does.
+ */
+const WEEK_VIEW_NAMES: Record<WeekView, string> = {
+  week: 'Mon–Sun',
+  last7: 'Last 7 days',
+  last14: 'Last 14 days',
+}
+const WEEK_VIEW_OPTIONS = WEEK_VIEWS.map((v) => ({ value: v, label: WEEK_VIEW_NAMES[v] }))
+const weekView = computed({
+  get: () => store.weekView,
+  set: (value: string) => store.setWeekView(value as WeekView),
+})
+/**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
  * RadioCard gives only its options' values, as Theme's SegmentedControl does.
  */
@@ -262,12 +278,12 @@ async function confirmImport(data: ExportData): Promise<void> {
 <!--
   The Settings page (brand/design-system/project/components/SettingsPage), at #/settings, with no
   Header (K52): a link back to the week, the heading, then a tab per section (K119, the Tabs card):
-  Appearance (Week title, Marks, Rest days and Rest day colour (K218), Press animation (K205), then
-  Theme, K136), Daily goal (K85), Your data and Connections
-  (ConnectionsSection), each at #/settings/<tab>. My goals, Your limits and the account are on the
-  Profile page (K106, K107). The daily targets are set in Edit plan (K56). Full width in rows like
-  the week (K51): the open section's heading in the week's name column, its settings beside it,
-  controls beside their words (K53). The tab bar's rule stands in for the row's top rule. Settings
+  Appearance (Week title, Week view, Marks, Rest days and Rest day colour (K218), Press animation
+  (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection),
+  each at #/settings/<tab>. My goals, Your limits and the account are on the Profile page (K106,
+  K107). The daily targets are set in Edit plan (K56). Full width in rows like the week (K51): the
+  open section's heading in the week's name column, its settings beside it, controls beside their
+  words (K53). The tab bar's rule stands in for the row's top rule. Settings
   take effect at once; there is no Save.
 -->
 <template>
@@ -318,6 +334,12 @@ async function confirmImport(data: ExportData): Promise<void> {
               label="Week title"
               :options="WEEK_TITLE_OPTIONS"
               data-testid="week-title-control"
+            />
+            <SegmentedControl
+              v-model="weekView"
+              label="Week view"
+              :options="WEEK_VIEW_OPTIONS"
+              data-testid="week-view-control"
             />
             <RadioCard v-model="markSet" label="Marks" :options="MARK_SET_OPTIONS">
               <template #picture="{ option }">

@@ -1,19 +1,26 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {
-  DAY_NAMES,
+  addDays,
   dateKey,
+  dayName,
+  daysBetween,
+  fromKey,
   fullDate,
+  isoWeek,
   mondayOf,
   weekDates,
   weekNumber,
   weekRange,
   weekTitle as weekTitleOf,
+  windowDates,
+  windowTitle,
 } from '@/lib/dates'
 import {
   DEFAULT_REST_COLOUR,
   DEFAULT_REST_LOOK,
   DEFAULT_SETTINGS,
+  DEFAULT_WEEK_VIEW,
   SETTINGS_KEY,
   isRecord,
   normaliseGoals,
@@ -27,6 +34,7 @@ import {
   type RestColour,
   type RestLook,
   type WeekTitle,
+  type WeekView,
   parsePressAnimation,
 } from '@/lib/storage'
 import { effectivePressAnimation, type PressAnimation } from '@/lib/pressAnimation'
@@ -43,13 +51,19 @@ import { useDetailsStore } from '@/stores/details'
 
 /**
  * One column of the week: `name` "Thu" and `date` "22" for the header, `full` "Thursday 22
- * October" for the DayMarks' names, and whether it is today or still to come.
+ * October" for the DayMarks' names, and whether it is today or still to come. `week` is the
+ * Monday of the day's own week and `index` its place there, 0 for Monday: in a rolling window
+ * (K243) the columns cross weeks, and every read and press goes to the day's own week.
  */
 export type Day = {
   name: string
   date: string
   full: string
   key: string
+  week: string
+  index: number
+  /** Whether a rolling window shades the day: its week's number is even (K248). */
+  shade: boolean
   isToday: boolean
   isFuture: boolean
 }
@@ -63,6 +77,14 @@ export type PlannerSettings = Omit<KnownSettings, 'dailyPick' | 'foodPick'>
 
 /** The chips under an exercise name: the strength kind's (src/lib/trackerTypes.ts). */
 export { exerciseDetails } from '@/lib/trackerTypes'
+
+/** How many weeks a phone's strip of days holds at first (K252), today's the last. */
+export const STRIP_WEEKS = 4
+/** How many more weeks it adds each time the person scrolls near its start. */
+export const STRIP_MORE = 4
+
+/** The arrows' asks of a phone's strip (K252): scroll `by` days, or to its end for null. */
+export type StripMove = { by: number | null; n: number }
 
 export const usePlannerStore = defineStore('planner', () => {
   /** "Now" as a ref so the today column moves when the tab is revisited after midnight. */
@@ -108,6 +130,13 @@ export const usePlannerStore = defineStore('planner', () => {
   const restColour = ref<RestColour>(DEFAULT_REST_COLOUR)
   /** Whether `restColour` is known, as `restLookKnown`. */
   const restColourKnown = ref(false)
+  /** The week view: Mon–Sun, Last 7 days or Last 14 days; the account's. */
+  const weekView = ref<WeekView>(DEFAULT_WEEK_VIEW)
+  /**
+   * Whether `weekView` came from the server, a cache that carried it, or the person. Until then it
+   * is a stand-in, never sent or cached: a tab that hasn't read it would reset the saved one.
+   */
+  const weekViewKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -157,51 +186,241 @@ export const usePlannerStore = defineStore('planner', () => {
   /** Config mode shows the plan-editing controls; normal mode only ticks cells. Not persisted. */
   const configMode = ref(false)
 
-  const monday = computed(() => mondayOf(now.value, weekOffset.value))
+  /** How many days a rolling window shows (K243): 7 or 14; null for the week, Mon–Sun. */
+  const windowLength = computed(() =>
+    weekView.value === 'last7' ? 7 : weekView.value === 'last14' ? 14 : null,
+  )
+  /**
+   * Whether the grid is a rolling window: Last 7 or 14 days, but not in Edit plan, which edits a
+   * week's plan and so shows the week (K243).
+   */
+  const rolling = computed(() => windowLength.value !== null && !configMode.value)
+  /**
+   * A phone, upright or on its side with the week folded (App's media query, K252): there the days
+   * are one strip that scrolls sideways, and the week swipe is gone. A laptop and an iPad keep the
+   * week or the window.
+   */
+  const stripScreen = ref(false)
+  /** The screen is on its side (App): Last 14 days then shows all fourteen on a phone (K251). */
+  const landscape = ref(false)
+  /** Whether the days are a strip: a phone, outside Edit plan, which edits a week's plan. */
+  const strip = computed(() => stripScreen.value && !configMode.value)
+  /** How many of the strip's days are on show: a week's, or on its side Last 14 days' fourteen. */
+  const stripShown = computed(() => (weekView.value === 'last14' && landscape.value ? 14 : 7))
+  /** How many weeks the strip holds; more load as the person scrolls back (`loadEarlier`). */
+  const stripWeeks = ref(STRIP_WEEKS)
+  /**
+   * The last day on show once the strip rests, null at its end: every tracker's strip rests there,
+   * and it comes back there after Edit plan or an item's page. `stripLive` follows the finger, for
+   * the title; the strips follow `stripLast` only, since moving one mid-scroll would snap it.
+   */
+  const stripLast = ref<string | null>(null)
+  const stripLive = ref<string | null>(null)
+  /** The arrows' last ask (K252): each strip scrolls `by` days when `n` counts one more. */
+  const stripMove = ref<StripMove>({ by: 0, n: 0 })
+  /** The strip's last day: today, or in Mon–Sun this Sunday. */
+  const stripEnd = computed(() =>
+    windowLength.value === null ? addDays(mondayOf(now.value, 0), 6) : now.value,
+  )
+  /** The strip's dates: from a Monday `stripWeeks` weeks back to its end. */
+  const stripDates = computed(() => {
+    const first = addDays(mondayOf(stripEnd.value), -7 * (stripWeeks.value - 1))
+    const count = daysBetween(first, stripEnd.value) + 1
+    return Array.from({ length: count }, (_, i) => addDays(first, i))
+  })
+  /** The days on show in the strip: the first and the last, and whether the last is its end. */
+  const onShow = computed(() => {
+    const dates = stripDates.value
+    const at = stripLive.value ? dates.findIndex((d) => dateKey(d) === stripLive.value) : -1
+    const last = at < 0 ? dates.length - 1 : at
+    const first = Math.max(0, last - stripShown.value + 1)
+    return { first: dates[first]!, last: dates[last]!, atEnd: last === dates.length - 1 }
+  })
+  /** Whether the days on show are one week, Monday to Sunday: Mon–Sun's title is then the week's. */
+  const wholeWeek = computed(
+    () =>
+      onShow.value.first.getDay() === 1 && daysBetween(onShow.value.first, onShow.value.last) === 6,
+  )
+  /** More weeks at the strip's start, as the person nears it. */
+  function loadEarlier(): void {
+    stripWeeks.value += STRIP_MORE
+  }
+  /** The last day on show as the strip moves, for the title. */
+  function setStripLive(key: string | null): void {
+    stripLive.value = key
+  }
+  /** The last day on show once the strip rests: the strips all follow it. */
+  function setStripRest(key: string | null): void {
+    stripLive.value = key
+    stripLast.value = key
+  }
+  /** Whole weeks from this week back to the one holding `d`, as `weekOffset` counts them. */
+  const weeksTo = (d: Date): number => daysBetween(mondayOf(now.value, 0), mondayOf(d)) / 7
+
+  /** A rolling window's last day: today, moved 7 days for each press back or on (K247). */
+  const lastDay = computed(() => addDays(now.value, 7 * weekOffset.value))
+  /**
+   * Monday of the week on screen: the week, or in a rolling view the week holding the window's
+   * last day, which Edit plan and the item pages show.
+   */
+  const monday = computed(() =>
+    windowLength.value === null ? mondayOf(now.value, weekOffset.value) : mondayOf(lastDay.value),
+  )
   const weekKey = computed(() => dateKey(monday.value))
-  /** Whether another week than this one is on screen: "This week" shows (K130). */
-  const otherWeek = computed(() => weekKey.value !== currentWeekKey.value)
+  /**
+   * Whether another week than this one is on screen: "View current week" shows (K130). In a
+   * rolling window, any window but the one ending today: "View today" (K246).
+   */
+  const otherWeek = computed(() => {
+    if (strip.value) {
+      if (rolling.value) return !onShow.value.atEnd
+      const today = dateKey(now.value)
+      return !(dateKey(onShow.value.first) <= today && today <= dateKey(onShow.value.last))
+    }
+    return rolling.value ? weekOffset.value !== 0 : weekKey.value !== currentWeekKey.value
+  })
+  /** What brings today back: "View current week", or "View today" in a rolling window (K246). */
+  const nowLabel = computed(() => (rolling.value ? 'View today' : 'View current week'))
+  /** The dates the columns show: the week's seven, or the window's 7 or 14 ending on its last day. */
+  const columnDates = computed(() =>
+    strip.value
+      ? stripDates.value
+      : rolling.value
+        ? windowDates(lastDay.value, windowLength.value!)
+        : weekDates(monday.value),
+  )
+  /**
+   * A rolling window's title (K246): "Last 7 days" or "Last 14 days" on the window ending today,
+   * else its dates, with the year when it ends in another; never the week's number.
+   */
+  const windowLabel = computed(() => {
+    const dates = columnDates.value
+    return weekOffset.value === 0
+      ? `Last ${dates.length} days`
+      : windowTitle(dates[0]!, dates.at(-1)!, now.value)
+  })
   /** The week's dates, with the year when it isn't this one: "19–25 October". */
   const dates = computed(() => weekTitleOf(monday.value, now.value))
+  /**
+   * The Monday of the week a title of "Week 46" stands for, so a screen reader hears its dates too:
+   * the week on screen, or on a phone's strip the whole week on show. Null when the title says its
+   * dates, as a window's and the strip's between weeks do.
+   */
+  const numberedWeek = computed<Date | null>(() => {
+    if (weekTitle.value !== 'number' || rolling.value) return null
+    if (!strip.value) return monday.value
+    return wholeWeek.value ? onShow.value.first : null
+  })
+  /** Whether the days on screen come from several weeks: a rolling window, or a phone's strip. */
+  const manyWeeks = computed(() => rolling.value || strip.value)
   /**
    * The page heading, in the band and on paper: the dates, or "Week 46" (K131), each with its
    * year when it isn't this one.
    */
-  const label = computed(() =>
-    weekTitle.value === 'number' ? weekNumber(monday.value, now.value) : dates.value,
-  )
-  /** The bar's label, without a year: "19–25 October" or "Week 46". */
-  const barLabel = computed(() =>
-    weekTitle.value === 'number'
-      ? weekNumber(monday.value, now.value, false)
-      : weekRange(monday.value),
-  )
+  const label = computed(() => {
+    if (strip.value) return stripLabel(true)
+    return rolling.value
+      ? windowLabel.value
+      : weekTitle.value === 'number'
+        ? weekNumber(monday.value, now.value)
+        : dates.value
+  })
+  /**
+   * The strip's title (K252): a rolling view's name at its end, Mon–Sun's week on a whole week,
+   * else the days on show. `withYear` gives the page heading's year where it isn't this one.
+   */
+  function stripLabel(withYear: boolean): string {
+    const { first, last, atEnd } = onShow.value
+    if (rolling.value)
+      return atEnd ? `Last ${windowLength.value} days` : windowTitle(first, last, now.value)
+    if (!wholeWeek.value) return windowTitle(first, last, now.value)
+    if (weekTitle.value === 'number') return weekNumber(first, now.value, withYear)
+    return withYear ? weekTitleOf(first, now.value) : weekRange(first)
+  }
+  /** The bar's label, without a year: "19–25 October" or "Week 46"; a rolling window's title. */
+  const barLabel = computed(() => {
+    if (strip.value) return stripLabel(false)
+    return rolling.value
+      ? windowLabel.value
+      : weekTitle.value === 'number'
+        ? weekNumber(monday.value, now.value, false)
+        : weekRange(monday.value)
+  })
 
   const days = computed<Day[]>(() => {
     const todayKey = dateKey(now.value)
-    return weekDates(monday.value).map((d, i) => ({
-      name: DAY_NAMES[i]!,
+    return columnDates.value.map((d) => ({
+      name: dayName(d),
       date: String(d.getDate()),
       full: fullDate(d),
       key: dateKey(d),
+      week: dateKey(mondayOf(d)),
+      index: (d.getDay() + 6) % 7,
+      shade: (rolling.value || strip.value) && isoWeek(mondayOf(d)).week % 2 === 0,
       isToday: dateKey(d) === todayKey,
       // Keys are YYYY-MM-DD, so they compare as dates.
       isFuture: dateKey(d) > todayKey,
     }))
   })
+  /** The weeks the columns fall in, earliest first: one, or two or three for a window. */
+  const weeks = computed(() => [...new Set(days.value.map((d) => d.week))])
 
+  /** Where the strip stood when Edit plan opened from it: the week, and the last day on show. */
+  let editFrom: { offset: number; last: string | null } | null = null
+  /**
+   * Edit plan on or off. From a phone's strip it edits the week holding the last day on show (the
+   * title's, even before the strip comes to rest), and the strip comes back there, or on the week
+   * Edit plan moved to: its window's last day, or in Mon–Sun its Sunday (K252).
+   */
   function setConfigMode(on: boolean): void {
+    if (on && strip.value) {
+      const last = stripLive.value
+      editFrom = { offset: weeksTo(last ? fromKey(last) : stripEnd.value), last }
+      weekOffset.value = editFrom.offset
+    } else if (!on && configMode.value && editFrom) {
+      const offset = weekOffset.value
+      setStripRest(
+        offset === editFrom.offset
+          ? editFrom.last
+          : offset === 0
+            ? null
+            : dateKey(
+                rolling.value || windowLength.value !== null
+                  ? addDays(now.value, 7 * offset)
+                  : addDays(mondayOf(now.value, offset), 6),
+              ),
+      )
+      editFrom = null
+    }
     configMode.value = on
   }
 
+  /**
+   * The last move of the week or the window (K249): `by` days, back negative, and `n` counting the
+   * moves, so the grid slides its days on each one. A view switch, Edit plan or signing out moves
+   * nothing here, so the days just change.
+   */
+  const shift = ref({ by: 0, n: 0 })
+  function moveTo(offset: number): void {
+    if (offset === weekOffset.value) return
+    shift.value = { by: (offset - weekOffset.value) * 7, n: shift.value.n + 1 }
+    weekOffset.value = offset
+  }
+  /** On a phone's strip the arrows ask it to scroll (K252); else they move the week. */
+  function ask(by: number | null): void {
+    stripMove.value = { by, n: stripMove.value.n + 1 }
+  }
   function prevWeek(): void {
-    weekOffset.value -= 1
+    if (strip.value) ask(-7)
+    else moveTo(weekOffset.value - 1)
   }
   function nextWeek(): void {
-    weekOffset.value += 1
+    if (strip.value) ask(7)
+    else moveTo(weekOffset.value + 1)
   }
   function thisWeek(): void {
-    weekOffset.value = 0
+    if (strip.value) ask(null)
+    else moveTo(0)
   }
   /** Moves "today" only when the calendar date has changed, so periodic calls are free. */
   function refreshNow(): void {
@@ -213,7 +432,8 @@ export const usePlannerStore = defineStore('planner', () => {
    * Replace the user's settings wholesale: from the cache, the server, or another tab. Settings
    * without goals (a tab from before My goals wrote them) keep the goals this tab has, those
    * without limits keep its limits (K107), and those without Daily goal its Daily goal (K85); the
-   * week title, the press animation and the rest look and colour (K218) the same way. The daily
+   * week title, the press animation, the rest look and colour (K218) and the week view the same
+   * way. The daily
    * picks they carry are the trackers' (K123), which the trackers store adopts.
    */
   function adopt(settings: KnownSettings | PlannerSettings | null): void {
@@ -246,6 +466,10 @@ export const usePlannerStore = defineStore('planner', () => {
       restColour.value = settings.restColour
       restColourKnown.value = true
     }
+    if (settings?.weekView !== undefined) {
+      weekView.value = settings.weekView
+      weekViewKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -271,9 +495,14 @@ export const usePlannerStore = defineStore('planner', () => {
     restLookKnown.value = false
     restColour.value = DEFAULT_REST_COLOUR
     restColourKnown.value = false
+    weekView.value = DEFAULT_WEEK_VIEW
+    weekViewKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
+    editFrom = null
+    stripWeeks.value = STRIP_WEEKS
+    setStripRest(null)
   }
 
   /**
@@ -323,6 +552,14 @@ export const usePlannerStore = defineStore('planner', () => {
     restColourKnown.value = true
     settingsSaved.value = true
   }
+  /** The week view, Mon–Sun, Last 7 days or Last 14 days, from Settings; it syncs. */
+  function setWeekView(next: WeekView): void {
+    if (weekViewKnown.value && next === weekView.value) return
+    if (next !== weekView.value) setStripRest(null)
+    weekView.value = next
+    weekViewKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -352,6 +589,7 @@ export const usePlannerStore = defineStore('planner', () => {
         : {}),
       ...(restLookKnown.value ? { restLook: restLook.value } : {}),
       ...(restColourKnown.value ? { restColour: restColour.value } : {}),
+      ...(weekViewKnown.value ? { weekView: weekView.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -388,6 +626,18 @@ export const usePlannerStore = defineStore('planner', () => {
     setPressAnimation,
     offerDevicePressAnimation,
     weekOffset,
+    numberedWeek,
+    manyWeeks,
+    stripScreen,
+    landscape,
+    strip,
+    stripShown,
+    stripLast,
+    stripLive,
+    stripMove,
+    loadEarlier,
+    setStripLive,
+    setStripRest,
     accent,
     goals,
     goalsKnown,
@@ -404,7 +654,14 @@ export const usePlannerStore = defineStore('planner', () => {
     restColour,
     restColourKnown,
     setRestColour,
+    weekView,
+    weekViewKnown,
+    setWeekView,
     otherWeek,
+    rolling,
+    weeks,
+    nowLabel,
+    shift,
     dates,
     barLabel,
     itemSections,

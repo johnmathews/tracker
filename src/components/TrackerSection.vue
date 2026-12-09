@@ -59,23 +59,41 @@ const dayTarget = computed({
   get: () => dailyTarget.value!,
   set: (value: number) => trackers.setDailyTarget(id.value, value),
 })
+/*
+ * Each column is a day of its own week (`Day.week`, `Day.index`): the week's seven, or a rolling
+ * window's 7 or 14 across two or three weeks (K243). Every read and every press goes to the day's
+ * own week, so a press on last Saturday marks last week.
+ */
+
+/** The grid's rows: every item the days' weeks plan (K244), the latest week's first. */
+const items = computed(() => trackers.windowItems(id.value, planner.weeks))
+
 /**
  * The days whose marked items reach the daily target (K30, K57): their names turn green,
- * underlined (K60). None for a kind without a target, or while Daily goal is off (K85).
+ * underlined (K60). None for a kind without a target, or while Daily goal is off (K85). Each day
+ * counts its own week's items.
  */
-const metDays = computed(() =>
-  planner.dailyGoal && dailyTarget.value !== null
-    ? daysMet(trackers.dayCounts(id.value), dailyTarget.value)
-    : planner.days.map(() => false),
-)
+const metDays = computed(() => {
+  const target = dailyTarget.value
+  if (!planner.dailyGoal || target === null) return planner.days.map(() => false)
+  const byWeek = new Map(
+    planner.weeks.map((w) => [w, daysMet(trackers.dayCounts(id.value, w), target)]),
+  )
+  return planner.days.map((d) => byWeek.get(d.week)![d.index]!)
+})
 
 function marksFor(item: string): (Mark | null)[] {
-  return planner.days.map((_, i) => trackers.markOf(id.value, item, i))
+  return planner.days.map((d) => trackers.markOf(id.value, item, d.index, d.week))
 }
 
 /** The sets counted on each day of an item (K198), Monday first; 0 for none. */
 function countsFor(item: string): number[] {
-  return planner.days.map((_, i) => trackers.countOf(id.value, item, i))
+  return planner.days.map((d) => trackers.countOf(id.value, item, d.index, d.week))
+}
+
+/** Whether each day's week plans the item (K244): a rolling window's only, else every day. */
+function plannedFor(item: Tracked): boolean[] {
+  return planner.days.map((d) => trackers.plannedIn(id.value, item.id, d.week))
 }
 
 /** An item's sets, which a counted day's name counts against: "1 of 2 sets" (K198). */
@@ -88,20 +106,26 @@ function recoveryFor(item: Tracked): boolean {
   return isRecovery(type.value.id, item as Item)
 }
 
-function toggle(item: string, day: number, press: Press = 'add'): void {
-  trackers.toggle(id.value, item, day, press)
+/** A press on a column: the day's own week, at its place in that week. */
+function toggle(item: string, column: number, press: Press = 'add'): void {
+  const d = planner.days[column]!
+  trackers.toggle(id.value, item, d.index, press, d.week)
 }
 
-/** The week's rest days (K218), Monday first: the grid shows each as rest, with the band. */
-const restDays = computed(() => trackers.restDays(id.value))
+/** Each day's rest flag (K218), from its own week: the grid shows each as rest, with the band. */
+const restDays = computed(() => {
+  const byWeek = new Map(planner.weeks.map((w) => [w, trackers.restDays(id.value, w)]))
+  return planner.days.map((d) => byWeek.get(d.week)![d.index]!)
+})
 
 /**
  * A press on a day's name: the day becomes a rest day, or stops being one (K218, K223). The grid
  * sends none for a programme's locked day (`lockedDays`), as its boxes send no press (K220); a
  * future day can be set.
  */
-function toggleRest(day: number): void {
-  trackers.toggleRest(id.value, day)
+function toggleRest(column: number): void {
+  const d = planner.days[column]!
+  trackers.toggleRest(id.value, d.index, d.week)
 }
 
 /** An item's notes, from its details for the week on screen (D2). */
@@ -143,14 +167,24 @@ const lockedDays = computed(() =>
 )
 
 /**
- * A paused activity's sentence for the week on screen, in its parts (K169): the lead "Paused
+ * A paused activity's sentence for a week of the run, in its parts (K169): the lead "Paused
  * until Mon 28 Dec." (or "Paused." with no end), then the reason, "Knee.".
  */
-function pausedFor(item: Tracked): PausedLine | null {
-  const cell = runWeek.value?.cells[item.id]
+function pausedIn(week: ReturnType<typeof weekOf>, item: Tracked): PausedLine | null {
+  const cell = week?.cells[item.id]
   if (cell?.state !== 'paused') return null
   const until = cell.until ? ` until ${dayText(cell.until)}` : ''
   return { lead: `Paused${until}.`, reason: reasonText(cell.reason) || null }
+}
+
+/**
+ * The week on screen's sentence, or in a rolling window each day's, from its own week (K243), so
+ * a paused week's days read its sentence and the others keep their boxes.
+ */
+function pausedFor(item: Tracked): PausedLine | null | (PausedLine | null)[] {
+  if (!planner.manyWeeks) return pausedIn(runWeek.value, item)
+  const run = programmes.byTracker[id.value]
+  return planner.days.map((d) => (run ? pausedIn(weekOf(run.grid, d.key), item) : null))
 }
 
 /** Edit plan's Add opens the new item page (K104), not a dialog. */
@@ -455,8 +489,12 @@ async function remove(ev: MouseEvent): Promise<void> {
         :mark-set="planner.markSet"
         :animation="planner.pressAnimation"
         :section="tracker.id"
-        :table-label="`${tracker.name}, week of ${dayMonth(planner.monday)}`"
-        :items="trackers.itemsOf(tracker.id)"
+        :table-label="
+          planner.manyWeeks
+            ? `${tracker.name}, ${planner.label}`
+            : `${tracker.name}, week of ${dayMonth(planner.monday)}`
+        "
+        :items="items"
         :days="planner.days"
         :marks-for="marksFor"
         :counts-for="countsFor"
@@ -467,7 +505,18 @@ async function remove(ev: MouseEvent): Promise<void> {
         :met-days="metDays"
         :locked-days="lockedDays"
         :paused-for="summary ? pausedFor : undefined"
+        :planned-for="planner.manyWeeks ? plannedFor : undefined"
         :rest-days="restDays"
+        :shift="planner.shift"
+        :reduced="planner.reducedMotion"
+        :strip="
+          planner.strip
+            ? { shown: planner.stripShown, last: planner.stripLast, move: planner.stripMove }
+            : undefined
+        "
+        @strip-live="planner.setStripLive"
+        @strip-rest="planner.setStripRest"
+        @strip-more="planner.loadEarlier"
         :data-testid="`${tracker.id}-grid`"
         @toggle="toggle"
         @toggle-rest="toggleRest"

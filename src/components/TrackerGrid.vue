@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { Day } from '@/stores/planner'
+import type { Day, StripMove } from '@/stores/planner'
 import type { Mark, MarkSet } from '@/lib/storage'
 import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Press, Tracked } from '@/lib/tracker'
 import { useGridNav } from '@/composables/gridNav'
-import { ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { playDaySlide, takeDays } from '@/lib/daySlide'
+import { STRIP_REST_MS, lastOnShow, leftFor, nearStart } from '@/lib/dayStrip'
 import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
 
@@ -41,20 +43,43 @@ const props = defineProps<{
    * day's name, and boxes that don't press. None on an ordinary tracker.
    */
   lockedDays?: boolean[]
-  /** A programme tracker's paused activity's sentence, read in place of its boxes; else null. */
-  pausedFor?: (item: Tracked) => PausedLine | null
+  /**
+   * A programme tracker's paused activity's sentence, read in place of its boxes; else null. In a
+   * rolling window, one per day (K243).
+   */
+  pausedFor?: (item: Tracked) => PausedLine | null | (PausedLine | null)[]
+  /** Whether each day's week plans an item (K244); every day when not given. */
+  plannedFor?: (item: Tracked) => boolean[]
   /**
    * The week's rest days (K218), Monday first; none when not given. A rest day's name and "rest"
    * take the rest ink, and its column the band (WeekGrid card); the look and colour come from the
    * nearest `data-rest-look` and `data-rest-colour` (main.css), <html>'s in the app.
    */
   restDays?: boolean[]
+  /**
+   * The planner's last move (K249): the days slide by `by` each time `n` counts one more. None in
+   * the style guide, where the days just change.
+   */
+  shift?: { by: number; n: number }
+  /** The device asks for reduced motion: the new days fade in instead (K250). */
+  reduced?: boolean
+  /**
+   * A phone's strip of days (K252): `shown` days on show, the day the strips rest on (null at the
+   * end), and the arrows' last ask. None on a laptop, in Edit plan and in the style guide.
+   */
+  strip?: { shown: number; last: string | null; move: StripMove }
 }>()
 
 const emit = defineEmits<{
   toggle: [id: string, day: number, press: Press]
   /** A press on a day's name (K218, K223): mark the day as a rest day, or unmark it. */
   'toggle-rest': [day: number]
+  /** The strip's last day on show as it scrolls (null at its end), for the title. */
+  'strip-live': [key: string | null]
+  /** The same once it rests: every tracker's strip follows it. */
+  'strip-rest': [key: string | null]
+  /** The strip rested near its start: load earlier weeks. */
+  'strip-more': []
 }>()
 
 /** A day shows as met only when it isn't a rest day: rest beats met on screen (K218, K219). */
@@ -92,10 +117,147 @@ useGridNav(table, {
   widget: '[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"]',
   start: '[data-slot="day-mark-button"][aria-current="date"]',
 })
+
+/**
+ * Folded with more than seven days (Last 14 days, K247), the days scroll sideways at a week's
+ * width. They open at the last day, today, and again each time the window moves.
+ */
+function toEnd(): void {
+  // Without overflow a browser holds scrollLeft at 0, so this needs no check for it. The strip
+  // places itself (below).
+  if (props.strip) return
+  const el = table.value!
+  el.scrollLeft = el.scrollWidth
+}
+onMounted(toEnd)
+watch(
+  () => props.days.at(-1)?.key,
+  () => void nextTick(toEnd),
+)
+
+/**
+ * On each move, a copy of the days before Vue draws the new ones, then the slide from it once
+ * they are drawn and, folded, scrolled to the end (src/lib/daySlide.ts). A move before the last
+ * lands stops it first, so the copy is of the grid as it stands.
+ */
+let stopSlide: (() => void) | null = null
+watch(
+  () => props.shift?.n,
+  () => {
+    stopSlide?.()
+    const el = table.value!
+    const before = takeDays(el)
+    void nextTick(() => {
+      stopSlide = playDaySlide(el, before, props.shift!.by, props.reduced ?? false)
+    })
+  },
+)
+onBeforeUnmount(() => stopSlide?.())
+
+/*
+ * A phone's strip of days (K252, src/lib/dayStrip.ts). It scrolls sideways and snaps to a day, a
+ * day the grid's width over `shown`. It says the last day on show as it moves and once it rests;
+ * the store keeps it, and every tracker's strip rests on the same day. It opens there, keeps it
+ * when earlier weeks load or the screen turns, and scrolls 7 days for each arrow, or to its end
+ * for View today.
+ */
+const col = ref(0)
+const stripStyle = computed(() =>
+  props.strip
+    ? { '--strip-col': `${col.value}px`, '--strip-w': `${col.value * props.strip.shown}px` }
+    : {},
+)
+/** The index of the last day on show now. */
+function lastNow(): number {
+  return lastOnShow(table.value!.scrollLeft, col.value, props.strip!.shown, props.days.length)
+}
+/** The index of a day by its key: the end for null or a day the strip doesn't hold. */
+function indexOf(key: string | null): number {
+  const i = key === null ? -1 : props.days.findIndex((d) => d.key === key)
+  return i < 0 ? props.days.length - 1 : i
+}
+/** Scroll so day `index` is the last on show. */
+function show(index: number, smooth = false): void {
+  table.value!.scrollTo({
+    left: leftFor(index, col.value, props.strip!.shown),
+    behavior: smooth ? 'smooth' : 'auto',
+  })
+}
+/**
+ * Measure, then stand on the day the strips rest on, once Vue has drawn the days at the new
+ * width: before that the browser holds the scroll inside the old one.
+ */
+function place(): void {
+  if (!props.strip) return
+  col.value = table.value!.clientWidth / props.strip.shown
+  void nextTick(() => {
+    if (props.strip && table.value) show(indexOf(props.strip.last))
+  })
+}
+/** The grid's width when last measured: only a new width moves the strip (not iOS's toolbar). */
+let width = -1
+function onResize(): void {
+  if (table.value!.clientWidth === width) return
+  width = table.value!.clientWidth
+  place()
+}
+/** Where the arrows' smooth scroll is going, so a press before it lands adds to it. */
+let aim: number | null = null
+let rest: ReturnType<typeof setTimeout> | undefined
+function onScroll(): void {
+  if (!props.strip) return
+  const i = lastNow()
+  const key = i === props.days.length - 1 ? null : props.days[i]!.key
+  emit('strip-live', key)
+  clearTimeout(rest)
+  rest = setTimeout(() => {
+    aim = null
+    emit('strip-rest', key)
+    if (nearStart(table.value!.scrollLeft, col.value, props.strip!.shown)) emit('strip-more')
+  }, STRIP_REST_MS)
+}
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  place()
+  // jsdom has no ResizeObserver; every browser the app supports has.
+  if (typeof ResizeObserver === 'function') {
+    observer = new ResizeObserver(onResize)
+    observer.observe(table.value!)
+  }
+})
+onBeforeUnmount(() => {
+  clearTimeout(rest)
+  observer?.disconnect()
+})
+// Earlier weeks, another view, a new day, the screen turned, Edit plan closed: stand on the day.
+watch(
+  [() => props.days[0]?.key, () => props.days.at(-1)?.key, () => props.strip?.shown],
+  () => void nextTick(place),
+)
+// Another tracker's strip came to rest: follow it, unless already there.
+watch(
+  () => props.strip?.last,
+  (key) => {
+    if (props.strip && indexOf(key ?? null) !== lastNow()) show(indexOf(key ?? null))
+  },
+)
+// An arrow: 7 days, held inside the strip; View today: the end.
+watch(
+  () => props.strip?.move.n,
+  () => {
+    const strip = props.strip
+    if (!strip) return
+    const to = strip.move.by === null ? props.days.length - 1 : (aim ?? lastNow()) + strip.move.by
+    const held = Math.min(props.days.length - 1, Math.max(strip.shown - 1, to))
+    aim = props.reduced ? null : held
+    show(held, !props.reduced)
+  },
+)
 </script>
 
 <!--
   One week (brand/design-system/project/components/WeekGrid): the name column, seven day columns
+  (or a rolling window's 7 or 14, the last today, K243)
   hairline rules between rows, an ink rule under the header, no boxes and no
   card around it. Today has no band (K36): only its name for a screen reader says it.
 
@@ -106,7 +268,10 @@ useGridNav(table, {
   day cell is a size
   container that its DayMark fills. Folded (held upright) the names leave their column: each row's
   name line spans the seven days above its boxes, placed by the row's --line-row and --box-row,
-  Nothing scrolls sideways. On paper it is a
+  Nothing scrolls sideways, but a 14-day window: folded, its days keep a week's width and scroll
+  sideways, opening at today, with each name held at the left edge (K247). The grid is then the
+  containing block of what sits absolute inside it (the names' screen-reader words), which would
+  otherwise widen the page past the screen. On paper it is a
   table again, at the colgroup's widths and DayMark's fixed size.
 
   Edit plan has the week's columns: no Edit button (K104) and no Remove column (K120). Its rows are
@@ -129,8 +294,17 @@ useGridNav(table, {
     ref="table"
     role="grid"
     :aria-label="tableLabel"
-    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(7,minmax(0,1fr))] screen:grid-rows-[auto_repeat(var(--rows),minmax(var(--grid-row-min),1fr))] screen:content-center full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-7 folded:grid-rows-none folded:content-start"
-    :style="{ '--rows': items.length }"
+    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_repeat(var(--rows),minmax(var(--grid-row-min),1fr))] screen:content-center full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
+    :class="
+      strip
+        ? 'folded:relative folded:snap-x folded:snap-mandatory folded:grid-cols-[repeat(var(--days),var(--strip-col))] folded:overflow-x-auto folded:overscroll-x-contain'
+        : days.length > 7 &&
+          'folded:relative folded:grid-cols-[repeat(var(--days),var(--fold-day-w))] folded:overflow-x-auto folded:overscroll-x-contain'
+    "
+    :style="{ '--rows': items.length, '--days': days.length, ...stripStyle }"
+    :data-days="days.length"
+    :data-strip="strip ? '' : undefined"
+    @scroll.passive="onScroll"
   >
     <!-- Paper's column widths; on screen the grid's template sets them, and a colgroup would be
          a grid item. -->
@@ -156,11 +330,13 @@ useGridNav(table, {
           scope="col"
           role="columnheader"
           class="p-0 text-center align-bottom font-normal screen:flex screen:flex-col screen:items-center screen:justify-end screen:border-b screen:border-ink"
+          :class="strip && 'folded:snap-start'"
           :aria-current="d.isToday ? 'date' : undefined"
           :data-today="d.isToday"
           :data-met="shownMet(i) ? 'true' : undefined"
           :data-locked="lockedDays?.[i] ? '' : undefined"
           :data-rest="restDays?.[i] ? '' : undefined"
+          :data-shade="d.shade ? '' : undefined"
           data-testid="day-head"
         >
           <!-- The day's name alone on screen (the owner's call, K29), a button that marks the day
@@ -175,7 +351,9 @@ useGridNav(table, {
                 ? 'cursor-default'
                 : restDays?.[i]
                   ? 'cursor-pointer hover:bg-(--rest-hover)'
-                  : 'cursor-pointer hover:bg-tile'
+                  : d.shade
+                    ? 'cursor-pointer hover:bg-tile-hover'
+                    : 'cursor-pointer hover:bg-tile'
             "
             :aria-pressed="Boolean(restDays?.[i])"
             :aria-disabled="lockedDays?.[i] ? 'true' : undefined"
@@ -230,6 +408,7 @@ useGridNav(table, {
         :animation="animation"
         :locked="lockedDays"
         :paused="pausedFor?.(it) ?? null"
+        :planned="plannedFor?.(it)"
         :rest="restDays"
         @toggle="(day: number, press: Press) => $emit('toggle', it.id, day, press)"
       />

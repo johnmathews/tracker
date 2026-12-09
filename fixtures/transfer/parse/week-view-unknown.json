@@ -1,0 +1,28 @@
+{
+  "description": "A week view other than \"week\", \"last7\" or \"last14\", in those words, is not known: its key is left out, so saved settings keep theirs.",
+  "input": {
+    "format": "tracker-export",
+    "version": 7,
+    "trackers": [],
+    "sections": {},
+    "settings": { "accent": "#30d158", "weekView": "Last7" }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [],
+      "sections": {
+        "exercise": { "plans": {}, "log": {}, "details": {} },
+        "cardio": { "plans": {}, "log": {}, "details": {} },
+        "diet": { "plans": {}, "log": {}, "details": {} }
+      },
+      "settings": {
+        "accent": "#30d158",
+        "dailyPick": 3,
+        "foodPick": 2,
+        "goals": "",
+        "limits": ""
+      }
+    }
+  }
+}

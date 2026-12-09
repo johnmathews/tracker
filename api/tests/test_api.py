@@ -894,6 +894,7 @@ def test_settings_are_normalised(client: TestClient, config: Config) -> None:
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     assert client.get("/api/state").json()["settings"] == {
         "accent": "#30d158",
@@ -905,6 +906,7 @@ def test_settings_are_normalised(client: TestClient, config: Config) -> None:
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
 
 
@@ -923,6 +925,7 @@ def test_settings_without_a_food_pick_keep_the_saved_one(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     client.put("/api/settings", json={"accent": "#bf5af2", "dailyPick": 4, "foodPick": 6})
     assert client.put("/api/settings", json={"accent": "#bf5af2", "dailyPick": 3}).json() == {
@@ -935,6 +938,7 @@ def test_settings_without_a_food_pick_keep_the_saved_one(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
 
 
@@ -943,7 +947,13 @@ def test_settings_carry_daily_goal_on_by_default(client: TestClient, config: Con
     trip either way with the targets kept."""
     sign_up(client, config)
     mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
-    mine_out = {**mine, "weekTitle": "dates", "restLook": "band", "restColour": "green"}
+    mine_out = {
+        **mine,
+        "weekTitle": "dates",
+        "restLook": "band",
+        "restColour": "green",
+        "weekView": "week",
+    }
     assert client.put("/api/settings", json=mine).json() == {**mine_out, "dailyGoal": True}
     assert client.put("/api/settings", json={**mine, "dailyGoal": False}).json() == {
         **mine_out,
@@ -969,6 +979,7 @@ def test_settings_without_daily_goal_keep_the_saved_one(client: TestClient, conf
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     # A value that isn't a boolean counts as not sent, as goals that aren't a string do.
     for other in (None, "false", 0):
@@ -1010,6 +1021,7 @@ def test_settings_carry_the_week_title_dates_by_default(client: TestClient, conf
         "weekTitle": "number",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     assert client.get("/api/state").json()["settings"]["weekTitle"] == "number"
     assert client.put("/api/settings", json={**mine, "weekTitle": "dates"}).json()["weekTitle"] == (
@@ -1078,6 +1090,7 @@ def test_settings_store_the_press_animation_and_leave_it_unpicked_until_then(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
         "pressAnimation": "ripple",
     }
     assert client.get("/api/state").json()["settings"]["pressAnimation"] == "ripple"
@@ -1150,6 +1163,7 @@ def test_settings_carry_the_rest_look_and_colour_band_and_green_by_default(
         **picked,
         "dailyGoal": True,
         "weekTitle": "dates",
+        "weekView": "week",
     }
     settings = client.get("/api/state").json()["settings"]
     assert (settings["restLook"], settings["restColour"]) == ("name", "violet")
@@ -1211,6 +1225,71 @@ def test_the_rest_look_and_colour_export_and_import_into_unsaved_settings_only(
     assert (settings["restLook"], settings["restColour"]) == ("band", "blue")
 
 
+def test_settings_carry_the_week_view_mon_to_sun_by_default(
+    client: TestClient, config: Config
+) -> None:
+    """Week view (Mon-Sun, Last 7 days or Last 14 days) is saved with the account, Mon-Sun until it
+    is set, and the state carries it, so a pick on one device shows on another."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    assert client.put("/api/settings", json=mine).json()["weekView"] == "week"
+    assert client.get("/api/state").json()["settings"]["weekView"] == "week"
+    for view in ("last14", "last7", "week"):
+        put = client.put("/api/settings", json={**mine, "weekView": view}).json()
+        assert put == {
+            **mine,
+            "dailyGoal": True,
+            "weekTitle": "dates",
+            "restLook": "band",
+            "restColour": "green",
+            "weekView": view,
+        }
+        assert client.get("/api/state").json()["settings"]["weekView"] == view
+
+
+def test_settings_without_a_week_view_keep_the_saved_one(
+    client: TestClient, config: Config
+) -> None:
+    """A tab from before Week view sends none. Saving its settings must not set the saved view back
+    to Mon-Sun. A value that isn't one of the three counts as not sent."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"accent": "#30d158", "dailyPick": 3, "weekView": "last14"})
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    assert client.put("/api/settings", json=old_tab).json()["weekView"] == "last14"
+    others: list[Any] = [None, "Week", "last", "last21", "fortnight", 7, True, "", [], {}]
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "weekView": other}).json()
+        assert put["weekView"] == "last14", other
+    assert client.get("/api/state").json()["settings"]["weekView"] == "last14"
+    assert client.get("/api/export").json()["settings"]["weekView"] == "last14"
+    # Sent, it changes; the other picks stay as saved.
+    put = client.put("/api/settings", json={**old_tab, "weekView": "last7"}).json()
+    assert (put["weekView"], put["accent"]) == ("last7", "#0a84ff")
+
+
+def test_the_week_view_exports_and_imports_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries it; an import applies it only where no settings are saved, and a file
+    without it reads as Mon-Sun."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"weekView": "last14"})
+    file = client.get("/api/export").json()
+    assert file["settings"]["weekView"] == "last14"
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["weekView"] == "last14"
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        assert carol.get("/api/state").json()["settings"]["weekView"] == "week"
+    client.put("/api/settings", json={"weekView": "last7"})
+    assert post_import(client, file).json()["settings"] is False
+    assert client.get("/api/state").json()["settings"]["weekView"] == "last7"
+
+
 def test_settings_without_goals_keep_the_saved_ones(client: TestClient, config: Config) -> None:
     """A tab still running the app from before My goals sends no `goals` (F1): it must not erase
     the saved text, and neither must a value that isn't a string."""
@@ -1224,6 +1303,7 @@ def test_settings_without_goals_keep_the_saved_ones(client: TestClient, config: 
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     old_tab = {"accent": "#30d158", "dailyPick": 5, "foodPick": 2}
     kept = {
@@ -1234,6 +1314,7 @@ def test_settings_without_goals_keep_the_saved_ones(client: TestClient, config: 
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     assert client.put("/api/settings", json=old_tab).json() == kept
     assert client.put("/api/settings", json={**old_tab, "goals": None}).json()["goals"] == (
@@ -1270,6 +1351,7 @@ def test_settings_store_limits_and_keep_them_when_a_body_omits_them(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     assert client.get("/api/state").json()["settings"] == stored
     old_tab = {"accent": "#0a84ff", "dailyPick": 5, "foodPick": 2}
@@ -1281,6 +1363,7 @@ def test_settings_store_limits_and_keep_them_when_a_body_omits_them(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     assert client.put("/api/settings", json=old_tab).json() == kept
     for other in (None, 0, ["x"], {"a": 1}):
@@ -1316,6 +1399,7 @@ SETTINGS = {
     "weekTitle": "dates",
     "restLook": "band",
     "restColour": "green",
+    "weekView": "week",
 }
 
 
@@ -1483,6 +1567,7 @@ def test_users_cannot_see_or_change_each_others_data(client: TestClient, config:
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
 
 
@@ -1563,6 +1648,7 @@ def test_sample_import_then_export_round_trips(client: TestClient, config: Confi
             "weekTitle": "dates",
             "restLook": "band",
             "restColour": "green",
+            "weekView": "week",
         },
         "conversations": [],
     }
@@ -1641,6 +1727,7 @@ def test_import_merges_without_deleting(client: TestClient, config: Config) -> N
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
 
 
@@ -1669,6 +1756,7 @@ def test_import_fills_empty_goals_only(client: TestClient, config: Config) -> No
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     again = {**file, "settings": {**settings, "goals": "Something else."}}
     assert post_import(client, again).json()["settings"] is False
@@ -1693,6 +1781,7 @@ def test_import_fills_empty_limits_only(client: TestClient, config: Config) -> N
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     again = {**file, "settings": {**settings, "limits": "Something else."}}
     assert post_import(client, again).json()["settings"] is False

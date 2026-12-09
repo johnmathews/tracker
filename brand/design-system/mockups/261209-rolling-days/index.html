@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<title>Last 7 days and Last 14 days in the week view</title>
+<meta name="claude:search" content="A design mockup for a training tracker app: the week grid as a rolling window of the last 7 days or the last 14 days, with today always the right-most column, on a laptop and on a phone, in light and dark. Options for how the day columns show their dates and where each week starts, how a day reads when an item was not in that week's plan, and the title over the window.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). The stage draws the WeekGrid card's
+  week as a rolling window: a laptop at 1120px and a phone held upright at 390px (folded: each
+  row's name on a line above its boxes), in light and dark. The marks are drawn as plain solid
+  fills, since they don't change here (DayMark card).
+
+  Data: today is Wednesday 9 December 2026. Three weeks' plans: 23 Nov and 30 Nov have Push-ups,
+  Squats, Plank and Walking lunges; 7 Dec swaps Walking lunges for Bear crawl. Sundays 29 Nov and
+  6 Dec are rest days (Band look, green). Daily pick 3: a day with 3 or more marks is met.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 75ch; }
+  .mockup-head h1, .option h2, .option h3 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-head ul, .option ul.body { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .question { border-top: 1px solid var(--ink); padding-top: var(--space-6, 24px); display: grid; gap: var(--space-8, 32px); }
+  .question > header { display: grid; gap: var(--space-2, 8px); max-width: 75ch; }
+  .question > header h2 { margin: 0; }
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .panes.wide { grid-template-columns: 1fr; }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .phones { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); align-items: flex-start; }
+  .cap { color: var(--ink-secondary); margin: 0 0 8px; }
+
+  /* ---- The laptop: the band and one tracker's screen (PlannerScreen card), 1120px wide. ---- */
+  .laptop { width: 1120px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--canvas); }
+  .band { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+          padding: 24px 16px 14px; text-align: center; border-bottom: 1px solid var(--line); }
+  .band h1 { margin: 0; font: 600 34px/1.1 var(--font-serif); white-space: nowrap; }
+  .band .link { height: 24px; padding: 0 8px; border: 0; background: transparent; color: var(--ink-secondary);
+                font: 600 15px/24px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; }
+  .band .btn { height: 40px; padding: 0 14px; border: 1px solid var(--control-border); border-radius: var(--radius-md, 6px); background: transparent; color: var(--ink); font: 600 16px/1 var(--font-sans); }
+  .band.inline { flex-direction: row; gap: 16px; }
+  .sec { padding: 18px 28px 24px; }
+  .sec h2 { margin: 0 0 6px; font: 600 30px/1.15 var(--font-serif); }
+
+  /* The grid: the name column, then one column per day. */
+  .grid { display: grid; grid-template-columns: 240px repeat(var(--n), minmax(0, 1fr)); }
+  .grid > * { min-width: 0; }
+  .hd { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 10px 0 10px; border-bottom: 1px solid var(--ink); text-align: center; }
+  .hd.corner { align-items: flex-start; }
+  .dn { font: 600 22px/1.15 var(--font-sans); white-space: nowrap; }
+  .dd { font: 400 15px/1.2 var(--font-sans); color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+  .dn.met { color: var(--pen); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.22em; }
+  .rw { font: italic 18px/22px var(--font-serif); color: var(--rest-green); }
+  .hd.rest .dn, .hd.rest .dd { color: var(--rest-green); }
+  .nm { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); min-height: 76px; box-sizing: border-box; }
+  .nm b { font: 600 19px/1.2 var(--font-sans); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: 500 13px/1 var(--font-sans); background: var(--tile); color: var(--ink-secondary); border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
+  .cell { display: grid; place-items: center; border-bottom: 1px solid var(--line); min-height: 76px; }
+  .rest { background: var(--rest-band-green); }
+  /* Where a week starts: an ink rule down the left of each Monday (question 1, A and C). */
+  [data-q1="a"] .mon, [data-q1="c"] .mon { box-shadow: inset var(--candidate-week-rule) 0 0 var(--ink); }
+  .box { width: var(--box, 44px); height: var(--box, 44px); box-sizing: border-box; border: 1.5px solid var(--control-border); border-radius: 7px; }
+  .box[data-m="g"] { background: var(--pen); border-color: var(--pen); }
+  .box[data-m="p"] { background: var(--pen-partial); border-color: var(--pen-partial); }
+  .box[data-m="m"] { background: var(--pen-missed); border-color: var(--pen-missed); }
+  /* A day the item wasn't in that week's plan (question 2). */
+  .off-b { font: 600 20px/1 var(--font-sans); color: var(--ink-secondary); }
+  .off-c { width: var(--box, 44px); height: var(--box, 44px); box-sizing: border-box; border: 1.5px dashed var(--candidate-off-line); border-radius: 7px; }
+
+  /* ---- The phone held upright: folded, each row's name on a line over its boxes. ---- */
+  .phone { width: 390px; flex: none; background: var(--canvas); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+  .status { height: 47px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; font: 600 16px/1 var(--font-sans); }
+  .phone .band { padding: 30px 16px 8px; }
+  .phone .band h1 { font-size: 30px; }
+  .handle { position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 999px; background: var(--control-border); }
+  .phone .sec { padding: 12px 0 16px; }
+  .phone .sec h2 { margin: 0 16px 8px; font-size: 26px; }
+  .scroller { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding: 0 16px; }
+  .fgrid { display: grid; grid-template-columns: repeat(var(--n), 51px); width: max-content; }
+  .fgrid.fill { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: auto; }
+  .fgrid .hd { padding: 6px 0 8px; }
+  .fgrid .dn { font-size: 17px; }
+  .fgrid .dd { font-size: 13px; }
+  .fgrid .rw { font-size: 15px; line-height: 18px; }
+  .fgrid .line { grid-column: 1 / -1; padding: 10px 0 6px; }
+  /* The name stays at the left edge while the days scroll under it. */
+  .fgrid .line > span { position: sticky; left: 0; display: inline-flex; gap: 8px; align-items: baseline; max-width: 358px; }
+  .fgrid .line b { font: 600 18px/1.2 var(--font-sans); }
+  .fgrid .cell { min-height: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); --box: 38px; }
+  .fgrid .rest { border-radius: 0; }
+  .more { color: var(--ink-secondary); margin: 8px 16px 0; font: 400 13px/1.3 var(--font-sans); }
+
+  /* Settings › Appearance (SettingsPage card): the heading in the name column, then the rows. */
+  .settings { width: 1120px; border: 1px solid var(--line); border-radius: 12px; padding: 28px; box-sizing: border-box; display: grid; grid-template-columns: 240px 1fr; }
+  .settings h3 { margin: 0; font: 600 24px/1.2 var(--font-serif); }
+  .srow { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .srow p { margin: 0; }
+  .srow .hint { color: var(--ink-secondary); font-size: 15px; }
+  .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md, 6px); padding: 3px; gap: 3px; }
+  .seg span { padding: 8px 14px; border-radius: 4px; font: 600 15px/1 var(--font-sans); white-space: nowrap; }
+  .seg span[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
+
+  /* Candidates. */
+  .question, .question [data-theme], #stage, #stage [data-theme] { --candidate-week-rule: 2px; --candidate-off-line: var(--control-border); }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-09 · Tracker</p>
+    <h1 class="title-1">Last 7 days and Last 14 days in the week view</h1>
+    <p class="body">Two new views beside the Monday-to-Sunday week, for a trial. Both end on today, so today is always the right-most column, and on a Monday you still see last weekend. Settled with John before this mockup:</p>
+    <ul class="body">
+      <li>A <strong>Week view</strong> choice in Settings › Appearance: Mon–Sun, Last 7 days, Last 14 days. Saved with the account, like Week title.</li>
+      <li>The rows are <strong>every item in the window</strong>: each week keeps its own plan, so a window across two plans shows both plans' items.</li>
+      <li>On a phone held upright, Last 14 days <strong>scrolls sideways</strong>, opening with today at the right edge.</li>
+      <li>The arrows and the swipe move the window <strong>7 days</strong> at a time, in both views.</li>
+    </ul>
+    <p class="body"><strong>Decided 2026-12-09:</strong> 1, none of these: the day's name alone, with no date and no rule (K245); 2A, no box (K244); 3B, "Last 7 days" on today's window (K246). Built in the app, and recorded in K243 to K247.</p>
+    <p class="body">Three looks were open, below the stage: how a day's column says its date and where a week starts (1), how a day reads when an item wasn't in that week's plan (2), and the title over the window (3). The stage draws the recommended answer to each. Marks, rest days and met days work as they do now.</p>
+  </header>
+
+  <section class="option" id="stage" aria-labelledby="stage-h">
+    <div class="option-head"><h2 class="title-2" id="stage-h">The two views, with 1A, 2A and 3A</h2></div>
+    <p class="body">Today is Wednesday 9 December. Walking lunges left the plan this week and Bear crawl joined it, so in Last 14 days Walking lunges has no boxes from Monday and Bear crawl none before it. Sundays are rest days.</p>
+    <h3 class="title-3">Laptop, Last 7 days</h3>
+    <div class="panes wide" data-stage="laptop" data-n="7"></div>
+    <h3 class="title-3">Laptop, Last 14 days</h3>
+    <div class="panes wide" data-stage="laptop" data-n="14"></div>
+    <h3 class="title-3">Phone held upright: Last 7 days, then Last 14 days</h3>
+    <p class="body">Last 14 days keeps the boxes at their 7-day size and opens scrolled to today; the first week is off to the left. Drag the days sideways in the second phone: the names stay put. A swipe on the days scrolls them; the arrows still move the window 7 days.</p>
+    <div class="panes" data-stage="phones"></div>
+  </section>
+
+  <section class="question" aria-labelledby="q1-h">
+    <header>
+      <h2 class="title-2" id="q1-h">1. A day's column: its date, and where a week starts</h2>
+      <p class="body">Today the heading says the day's name only (K29). In a window, "Mon" can appear twice and a week can start mid-grid.</p>
+    </header>
+    <section class="option" id="q1a" data-recommended aria-labelledby="q1a-h">
+      <div class="option-head"><h3 class="title-3" id="q1a-h">A. The date under the name, and a rule before Monday</h3><span class="label option-tag">Option 1A</span></div>
+      <p class="body">"Thu" with "26" under it in ink-secondary, and a 2px ink rule down the left of each Monday's column, heading and rows. Recommended: every column says which day it is, and the week's start shows at a glance.</p>
+      <div class="panes wide" data-stage="close" data-q1="a"></div>
+      <ul class="measures caption"><li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">The date</li><li data-fg="var(--rest-green)" data-bg="var(--rest-band-green)" data-min="4.5">A rest day's date on its band</li><li data-fg="var(--ink)" data-bg="var(--canvas)" data-min="3">The week rule</li></ul>
+    </section>
+    <section class="option" id="q1b" aria-labelledby="q1b-h">
+      <div class="option-head"><h3 class="title-3" id="q1b-h">B. The date under the name, no rule</h3><span class="label option-tag">Option 1B</span></div>
+      <p class="body">As A without the rule. Quieter; the week's start is read from "Mon".</p>
+      <div class="panes wide" data-stage="close" data-q1="b"></div>
+    </section>
+    <section class="option" id="q1c" aria-labelledby="q1c-h">
+      <div class="option-head"><h3 class="title-3" id="q1c-h">C. The name only, and a rule before Monday</h3><span class="label option-tag">Option 1C</span></div>
+      <p class="body">The heading as it is now, plus the rule. The dates stay for a screen reader only.</p>
+      <div class="panes wide" data-stage="close" data-q1="c"></div>
+    </section>
+  </section>
+
+  <section class="question" aria-labelledby="q2-h">
+    <header>
+      <h2 class="title-2" id="q2-h">2. A day the item wasn't in that week's plan</h2>
+      <p class="body">Walking lunges from Monday 7 December, and Bear crawl before it. These days can't be pressed: marking them would add the item to a week whose plan doesn't have it.</p>
+    </header>
+    <section class="option" id="q2a" data-recommended aria-labelledby="q2a-h">
+      <div class="option-head"><h3 class="title-3" id="q2a-h">A. No box</h3><span class="label option-tag">Option 2A</span></div>
+      <p class="body">The cell is empty. A screen reader hears "Monday 7 December, not in this week's plan". Recommended: the plain grid shows when the item started and stopped.</p>
+      <div class="panes wide" data-stage="close" data-q1="a" data-q2="a"></div>
+    </section>
+    <section class="option" id="q2b" aria-labelledby="q2b-h">
+      <div class="option-head"><h3 class="title-3" id="q2b-h">B. A dash</h3><span class="label option-tag">Option 2B</span></div>
+      <p class="body">A short dash in ink-secondary where the box would be. Says "nothing planned" more loudly than A.</p>
+      <div class="panes wide" data-stage="close" data-q1="a" data-q2="b"></div>
+      <ul class="measures caption"><li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="3">The dash</li></ul>
+    </section>
+    <section class="option" id="q2c" aria-labelledby="q2c-h">
+      <div class="option-head"><h3 class="title-3" id="q2c-h">C. A dashed box</h3><span class="label option-tag">Option 2C</span></div>
+      <p class="body">The box's outline, dashed in control-border, never filled. Keeps the grid's rhythm, but it can look like a box to press.</p>
+      <div class="panes wide" data-stage="close" data-q1="a" data-q2="c"></div>
+      <ul class="measures caption"><li data-fg="var(--candidate-off-line)" data-bg="var(--canvas)" data-min="3">The dashed outline</li></ul>
+    </section>
+  </section>
+
+  <section class="question" aria-labelledby="q3-h">
+    <header>
+      <h2 class="title-2" id="q3-h">3. The title over the window</h2>
+      <p class="body">Now the band says the week, "7–13 December" or "Week 50" (K131). Each phone shows today's window, then the window 7 days back. On another window the link under the title (K235) says "View today" in both options.</p>
+    </header>
+    <section class="option" id="q3a" data-recommended aria-labelledby="q3a-h">
+      <div class="option-head"><h3 class="title-3" id="q3a-h">A. The window's dates</h3><span class="label option-tag">Option 3A</span></div>
+      <p class="body">"3–9 December", or "26 Nov – 9 Dec" across a month, as the week's dates are written now. Week title's "Week number" doesn't apply: a window has no one number. Recommended: always true, on every window.</p>
+      <div class="panes" data-stage="titles" data-q3="a"></div>
+    </section>
+    <section class="option" id="q3b" aria-labelledby="q3b-h">
+      <div class="option-head"><h3 class="title-3" id="q3b-h">B. "Last 7 days" on today's window</h3><span class="label option-tag">Option 3B</span></div>
+      <p class="body">"Last 7 days" or "Last 14 days" while the window ends today; the dates on any other window.</p>
+      <div class="panes" data-stage="titles" data-q3="b"></div>
+    </section>
+  </section>
+
+  <section class="option" aria-labelledby="set-h">
+    <div class="option-head"><h2 class="title-2" id="set-h">The setting</h2><span class="label option-tag">Settled</span></div>
+    <p class="body">A SegmentedControl under Week title, in Settings › Appearance. While a rolling view is on, Week title applies to Mon–Sun only.</p>
+    <div class="panes wide" data-stage="settings"></div>
+  </section>
+
+  <section class="option" aria-labelledby="beh-h">
+    <div class="option-head"><h2 class="title-2" id="beh-h">What the views don't change</h2></div>
+    <ul class="body">
+      <li><strong>Edit plan</strong> edits a week's plan, so it shows the Mon–Sun week that holds the window's last day.</li>
+      <li><strong>Recent weeks</strong>, the item page and the programme overview keep counting Mon–Sun weeks.</li>
+      <li>A programme tracker's locked days and paused rows are per day, as now. A paused row's sentence covers the days of the week it is paused in.</li>
+      <li>Print shows the window on screen (changed at the plan).</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // The data: today is Wed 9 Dec 2026.
+  const TODAY = new Date(2026, 11, 9)
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
+  const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const monday = (d) => add(d, -((d.getDay() + 6) % 7))
+  const ITEMS = [
+    { id: 'push', name: 'Push-ups', chips: ['3 × 12'] },
+    { id: 'squat', name: 'Squats', chips: ['3 × 15', '20 kg'] },
+    { id: 'plank', name: 'Plank', chips: ['3 × 45 s'] },
+    { id: 'lunge', name: 'Walking lunges', chips: ['3 × 20 steps'] },
+    { id: 'bear', name: 'Bear crawl', chips: ['3 × 20 steps'] },
+  ]
+  const PLANS = {
+    '2026-11-23': ['push', 'squat', 'plank', 'lunge'],
+    '2026-11-30': ['push', 'squat', 'plank', 'lunge'],
+    '2026-12-07': ['push', 'squat', 'plank', 'bear'],
+  }
+  // Marks by item, by date: g great, p partial, m too difficult.
+  const MARKS = {
+    push:  { '2026-11-24': 'g', '2026-11-26': 'g', '2026-11-28': 'p', '2026-12-01': 'g', '2026-12-03': 'g', '2026-12-04': 'g', '2026-12-07': 'g', '2026-12-09': 'g' },
+    squat: { '2026-11-24': 'g', '2026-11-27': 'g', '2026-12-01': 'g', '2026-12-03': 'p', '2026-12-05': 'g', '2026-12-08': 'g' },
+    plank: { '2026-11-26': 'g', '2026-11-28': 'g', '2026-12-02': 'm', '2026-12-04': 'g', '2026-12-07': 'g', '2026-12-09': 'p' },
+    lunge: { '2026-11-25': 'g', '2026-11-28': 'g', '2026-12-01': 'p', '2026-12-04': 'g', '2026-12-05': 'g' },
+    bear:  { '2026-12-08': 'g' },
+  }
+  const REST = new Set(['2026-11-29', '2026-12-06'])
+  const planned = (id, d) => (PLANS[key(monday(d))] || []).includes(id)
+  const windowOf = (n, end = TODAY) => Array.from({ length: n }, (_, i) => add(end, i - n + 1))
+  const met = (d) => ITEMS.filter((it) => MARKS[it.id][key(d)]).length >= 3
+  const rows = (days) => ITEMS.filter((it) => days.some((d) => planned(it.id, d)))
+  const mon = (d) => d.getDay() === 1
+  const short = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  const long = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+  const range = (days) => {
+    const a = days[0], b = days[days.length - 1]
+    return a.getMonth() === b.getMonth() ? `${a.getDate()}–${long(b)}` : `${short(a)} – ${short(b)}`
+  }
+
+  function head(d, q1) {
+    const rest = REST.has(key(d))
+    const cls = ['hd', rest ? 'rest' : '', mon(d) ? 'mon' : ''].join(' ')
+    const date = q1 === 'c' ? '' : `<span class="dd">${d.getDate()}</span>`
+    return `<div class="${cls}"><span class="dn${met(d) && !rest ? ' met' : ''}">${DAY[d.getDay()]}</span>${date}${rest ? '<span class="rw">rest</span>' : ''}</div>`
+  }
+  function cell(it, d, q2) {
+    const cls = ['cell', REST.has(key(d)) ? 'rest' : '', mon(d) ? 'mon' : ''].join(' ')
+    if (!planned(it.id, d)) {
+      const off = q2 === 'b' ? '<span class="off-b" aria-hidden="true">–</span>' : q2 === 'c' ? '<span class="off-c"></span>' : ''
+      return `<div class="${cls}">${off}</div>`
+    }
+    const m = MARKS[it.id][key(d)]
+    return `<div class="${cls}"><span class="box"${m ? ` data-m="${m}"` : ''}></span></div>`
+  }
+  function grid(days, { q1 = 'a', q2 = 'a', limit } = {}) {
+    const its = rows(days).slice(0, limit)
+    return `<div class="grid" data-q1="${q1}" style="--n:${days.length}">
+      <div class="hd corner"></div>${days.map((d) => head(d, q1)).join('')}
+      ${its.map((it) => `<div class="nm"><b>${it.name}</b><span class="chips">${it.chips.map((c) => `<span class="chip">${c}</span>`).join('')}</span></div>${days.map((d) => cell(it, d, q2)).join('')}`).join('')}
+    </div>`
+  }
+  function title(days, q3, n, end) {
+    if (q3 === 'b' && key(end) === key(TODAY)) return `Last ${n} days`
+    return range(days)
+  }
+  function band(days, n, end, q3 = 'a', inline = false) {
+    const back = key(end) !== key(TODAY)
+    const link = back ? (inline ? '<button class="btn" type="button">View today</button>' : '<button class="link" type="button">View today</button>') : ''
+    return `<div class="band${inline ? ' inline' : ''}">${inline ? '' : '<span class="handle"></span>'}<h1>${title(days, q3, n, end)}</h1>${link}</div>`
+  }
+  function laptop(n) {
+    const days = windowOf(n)
+    return `<div class="laptop">${band(days, n, TODAY, 'a', true)}<div class="sec"><h2>Strength</h2>${grid(days)}</div></div>`
+  }
+  function fgrid(days, { fill, q1 = 'a', q2 = 'a' }) {
+    const its = rows(days)
+    return `<div class="fgrid${fill ? ' fill' : ''}" data-q1="${q1}" style="--n:${days.length}">${days.map((d) => head(d, q1)).join('')}
+      ${its.map((it) => `<div class="line"><span><b>${it.name}</b><span class="chip">${it.chips[0]}</span></span></div>${days.map((d) => cell(it, d, q2)).join('')}`).join('')}</div>`
+  }
+  function phone(n, { end = TODAY, q3 = 'a', short: cut } = {}) {
+    const days = windowOf(n, end)
+    const body = cut ? '' : `<div class="scroller"${n > 7 ? ' data-end' : ''}>${fgrid(days, { fill: n === 7 })}</div>`
+    return `<div class="phone"><div class="status"><span>09:41</span><span>●●● 82</span></div>${band(days, n, end, q3)}<div class="sec"><h2>Strength</h2>${body}</div></div>`
+  }
+  const pane = (t, inner) => `<div class="pane" data-theme="${t}"><p class="label pane-label">${t === 'light' ? 'Light' : 'Dark'}</p>${inner}</div>`
+  const THEMES = ['light', 'dark']
+
+  for (const s of document.querySelectorAll('[data-stage]')) {
+    const kind = s.dataset.stage
+    if (kind === 'laptop') s.innerHTML = THEMES.map((t) => pane(t, laptop(Number(s.dataset.n)))).join('')
+    if (kind === 'phones') s.innerHTML = THEMES.map((t) => pane(t, `<div class="phones">${phone(7)}${phone(14)}</div>`)).join('')
+    if (kind === 'close') {
+      const days = windowOf(14)
+      s.innerHTML = THEMES.map((t) => pane(t, `<div class="laptop"><div class="sec">${grid(days, { q1: s.dataset.q1, q2: s.dataset.q2 || 'a' })}</div></div>`)).join('')
+    }
+    if (kind === 'titles') {
+      const q3 = s.dataset.q3
+      s.innerHTML = THEMES.map((t) => pane(t, `<p class="caption cap">Last 7 days</p><div class="phones">${phone(7, { q3, short: true })}${phone(7, { q3, end: add(TODAY, -7), short: true })}</div>
+        <p class="caption cap" style="margin-top:16px">Last 14 days</p><div class="phones">${phone(14, { q3, short: true })}${phone(14, { q3, end: add(TODAY, -7), short: true })}</div>`)).join('')
+    }
+    if (kind === 'settings') {
+      s.innerHTML = THEMES.map((t) => pane(t, `<div class="settings"><h3>Appearance</h3><div>
+        <div class="srow"><p>Week title</p><span class="seg"><span aria-checked="true">Date</span><span>Week number</span></span></div>
+        <div class="srow"><div><p>Week view</p><p class="hint">Last 7 and Last 14 days end on today.</p></div><span class="seg" role="radiogroup" aria-label="Week view"><span>Mon–Sun</span><span aria-checked="true">Last 7 days</span><span>Last 14 days</span></span></div>
+        <div class="srow"><p>Marks</p><span class="hint">…</span></div></div></div>`)).join('')
+    }
+  }
+  // Open each 14-day phone scrolled to today.
+  for (const el of document.querySelectorAll('.scroller[data-end]')) el.scrollLeft = el.scrollWidth
+</script>
+
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

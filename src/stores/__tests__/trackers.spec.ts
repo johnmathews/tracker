@@ -78,6 +78,25 @@ describe('the trackers (K123)', () => {
     expect(t.shown.map((x) => x.id)).toEqual(['exercise', 'cardio', 'diet'])
   })
 
+  it('shows a tracker in a rolling window when any of the window’s weeks shows it (K243)', () => {
+    const t = useTrackersStore()
+    const planner = usePlannerStore()
+    t.adopt([...firstTrackers(null), swim], {})
+    planner.setWeekView('last7')
+    // Saturday 24 to Friday 30 October: the swim's last week, then the week it ended.
+    planner.nextWeek()
+    expect(t.shown.map((x) => x.id)).toContain('xswim')
+    // 31 October to 6 November: neither week shows it.
+    planner.nextWeek()
+    expect(t.shown.map((x) => x.id)).not.toContain('xswim')
+    // 10 to 16 October: the week before it started, then its first.
+    planner.thisWeek()
+    planner.prevWeek()
+    expect(t.shown.map((x) => x.id)).toContain('xswim')
+    planner.prevWeek()
+    expect(t.shown.map((x) => x.id)).not.toContain('xswim')
+  })
+
   it('knows each tracker’s kind and its registry entry', () => {
     const t = useTrackersStore()
     t.adopt([...firstTrackers(null), swim], {})
@@ -1067,5 +1086,58 @@ describe('rest days (K218)', () => {
     t.toggleRest(EX, 2)
     t.restDays(EX)[2] = false
     expect(t.restDays(EX)).toEqual(WED)
+  })
+})
+
+describe('any week, for a rolling window (K243, K244)', () => {
+  const LAST = '2026-10-12'
+
+  it('reads and writes the week it is given, leaving the week on screen alone', () => {
+    const t = store()
+    t.toggle(EX, 'pu', 5, 'add', LAST)
+    expect(t.isDone(EX, 'pu', 5, LAST)).toBe(true)
+    expect(t.markOf(EX, 'pu', 5, LAST)).not.toBeNull()
+    expect(t.isDone(EX, 'pu', 5)).toBe(false)
+    // The press gave last week its own plan, as a press on last week always has.
+    expect(Object.keys(t.plansOf(EX))).toEqual([LAST])
+    expect(t.dayCounts(EX, LAST)[5]).toBe(1)
+    expect(t.dayCounts(EX)[5]).toBe(0)
+  })
+
+  it('counts sets and marks rest days in the week it is given', () => {
+    const t = store()
+    const dips = t.addItem(EX, { name: 'Dips', sets: 3, reps: 8, perSide: false })!
+    t.toggle(EX, dips, 2, 'add', LAST)
+    expect(t.countOf(EX, dips, 2, LAST)).toBe(1)
+    expect(t.countOf(EX, dips, 2)).toBe(0)
+    t.toggleRest(EX, 6, LAST)
+    expect(t.restDays(EX, LAST)[6]).toBe(true)
+    expect(t.restDays(EX)[6]).toBe(false)
+  })
+
+  it('lists every item of the weeks given: the latest week’s in its order, then the dropped', () => {
+    const t = store()
+    const p = usePlannerStore()
+    p.prevWeek()
+    const lunges = t.addItem(EX, { name: 'Lunges', reps: 20, perSide: false })!
+    p.thisWeek()
+    t.removeItem(EX, lunges)
+    const bear = t.addItem(EX, { name: 'Bear crawl', reps: 20, perSide: false })!
+    const rows = t.windowItems(EX, [LAST, WEEK]).map((e) => e.name)
+    expect(rows.slice(-2)).toEqual(['Bear crawl', 'Lunges'])
+    expect(rows).toHaveLength(7)
+    expect(t.plannedIn(EX, lunges, LAST)).toBe(true)
+    expect(t.plannedIn(EX, lunges, WEEK)).toBe(false)
+    expect(t.plannedIn(EX, bear, LAST)).toBe(false)
+    expect(t.plannedIn(EX, bear, WEEK)).toBe(true)
+  })
+
+  it('plans nothing in a week the tracker doesn’t show in (spec §2)', () => {
+    const t = useTrackersStore()
+    const late = { ...firstTrackers(null)[0]!, startWeek: WEEK }
+    t.adopt([late], {})
+    expect(t.plannedIn(late.id, 'pu', LAST)).toBe(false)
+    expect(t.plannedIn(late.id, 'pu', WEEK)).toBe(true)
+    expect(t.plannedIn('nope', 'pu', WEEK)).toBe(false)
   })
 })

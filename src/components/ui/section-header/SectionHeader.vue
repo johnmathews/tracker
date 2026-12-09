@@ -27,13 +27,14 @@ defineProps<{
   section has a page of its own under it in display (K97). On paper the title
   is title-1 at its own size. No figure: the sections' weekly figures were removed (K31). On paper
   the heading never ends a page without its grid (F20) and the hint stays off the sheet (F24). On
-  the planner's screens the title grows with the screen; on a short screen the whole line moves
-  into the WeekGrid's corner, so here it stays only for a screen reader.
+  the planner's screens the title grows with the screen; on a short screen that doesn't fold the
+  whole line moves into the WeekGrid's corner, so here it stays only for a screen reader. Folded
+  (a phone on its side) the corner is gone, and the line stays (K251).
 -->
 <template>
   <header
     data-slot="section-header"
-    class="flex flex-wrap items-baseline gap-x-[max(24px,calc(var(--u)*28))] gap-y-3 pb-6 print:break-after-avoid print:pb-3 screen:grid screen:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] screen:items-center screen:pb-[calc(var(--u)*20)] folded:flex folded:pb-3 short:sr-only"
+    class="flex flex-wrap items-baseline gap-x-[max(24px,calc(var(--u)*28))] gap-y-3 pb-6 print:break-after-avoid print:pb-3 screen:grid screen:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] screen:items-center screen:pb-[calc(var(--u)*20)] folded:flex folded:pb-3 corner:sr-only"
   >
     <!-- On paper, the week over each section's page (K97); on screen, the fixed week has it. It
          repeats the page's h1, so it is hidden from a screen reader. -->

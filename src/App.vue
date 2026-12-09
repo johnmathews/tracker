@@ -438,10 +438,24 @@ watchEffect(() => {
   document.documentElement.setAttribute('data-rest-look', store.restLook)
   document.documentElement.setAttribute('data-rest-colour', store.restColour)
 })
+// How many days the week's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
+// width by it for the rows' tallest height.
+watchEffect(() => document.documentElement.style.setProperty('--days', String(store.days.length)))
 // Whether the device asks for reduced motion: unpicked, the press animation is None then (K205).
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 watchEffect(() => {
   store.reducedMotion = reducedMotion.value
+})
+// A phone (K252): a touch screen with the week folded, upright under 600px wide or on its side
+// under 541px tall. Its days are one strip that scrolls sideways; a laptop, an iPad and a narrow
+// window keep the week or the window. On its side Last 14 days shows all fourteen (K251).
+const phone = useMediaQuery(
+  '(pointer: coarse) and (orientation: portrait) and (width < 600px), (pointer: coarse) and (orientation: landscape) and (height <= 540px) and (width < 760px)',
+)
+const landscape = useMediaQuery('(orientation: landscape)')
+watchEffect(() => {
+  store.stripScreen = phone.value
+  store.landscape = landscape.value
 })
 
 // An open question (useConfirm) was about the signed-in user's data. When another tab signs in as

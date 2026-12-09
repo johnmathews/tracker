@@ -16,6 +16,7 @@ import {
   isRestColour,
   isRestLook,
   isWeekTitle,
+  isWeekView,
   normalisePortableSettings,
   withCounts,
   withRest,
@@ -715,6 +716,8 @@ export class FakeApi {
         // gives them defaults on reading (`load_settings`); an account here has none unless set.
         restLook: isRestLook(body.restLook) ? body.restLook : a.settings?.restLook,
         restColour: isRestColour(body.restColour) ? body.restColour : a.settings?.restColour,
+        // The week view the same way; the API reads it as Mon–Sun until it is set.
+        weekView: isWeekView(body.weekView) ? body.weekView : a.settings?.weekView,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

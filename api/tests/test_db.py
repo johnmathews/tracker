@@ -46,6 +46,7 @@ PRESS_ANIMATION_STEP = "ADD COLUMN press_animation"
 ASK_ACCESS_STEP = "ADD COLUMN ask INTEGER"
 GUEST_STEP = "ADD COLUMN guest_until"
 REST_DAYS_STEP = "CREATE TABLE IF NOT EXISTS rest_days"
+WEEK_VIEW_STEP = "ADD COLUMN week_view"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -62,9 +63,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
     week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
-    sets, 22 the press animation, 23 who may ask, 24 guest accounts and 25 rest days
-    (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 25
+    sets, 22 the press animation, 23 who may ask, 24 guest accounts, 25 rest days and 26 the
+    week view (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 26
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -86,8 +87,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         ASK_ACCESS_STEP,
         GUEST_STEP,
         REST_DAYS_STEP,
+        WEEK_VIEW_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 26)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 27)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -449,6 +451,7 @@ def test_item_sections_migration_adds_an_empty_column(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     c.close()
 
@@ -512,6 +515,7 @@ def test_goals_migration_gives_saved_settings_none(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     with pytest.raises(sqlite3.IntegrityError):
         c.execute("UPDATE settings SET goals = NULL")
@@ -550,6 +554,7 @@ def test_limits_migration_gives_saved_settings_none(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     with pytest.raises(sqlite3.IntegrityError):
         c.execute("UPDATE settings SET limits = NULL")
@@ -586,6 +591,7 @@ def test_daily_goal_migration_turns_it_on_for_saved_settings(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     for bad in ("NULL", "2", "'yes'"):
         with pytest.raises(sqlite3.IntegrityError):
@@ -624,6 +630,7 @@ def test_week_title_migration_gives_saved_settings_dates(
         "weekTitle": "dates",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     c.execute("UPDATE settings SET week_title = 'number'")
     number = load_settings(c, 1)
@@ -1912,6 +1919,7 @@ def test_press_animation_migration_leaves_saved_settings_unpicked(
         "weekTitle": "number",
         "restLook": "band",
         "restColour": "green",
+        "weekView": "week",
     }
     assert ("press_animation", "TEXT", 0) in columns_of(c, "settings")
     for choice in ("pop", "ripple", "random", "none"):
@@ -2030,7 +2038,7 @@ def test_rest_days_migration_keeps_every_row_of_a_production_shaped_database(
     assert sum(len(v) for v in before.values()) > 40
     assert len(settings_before) == 2
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 25
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert table_rows(c, *others) == before
     assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V23} FROM settings")) == (  # noqa: S608
         settings_before
@@ -2058,7 +2066,7 @@ def test_rest_days_migration_keeps_every_row_of_a_production_shaped_database(
     # Run again, the migration is a no-op.
     after = table_rows(c, *names, "rest_days")
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == 25
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert table_rows(c, *names, "rest_days") == after
     c.close()
 
@@ -2075,7 +2083,7 @@ def test_rest_days_migration_reruns_over_a_table_already_there(
     c.execute(table)
     c.execute("INSERT INTO rest_days VALUES (1, 'exercise', '2026-10-19', 4)")
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == 25
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert table_rows(c, "rest_days")["rest_days"] == [(1, "exercise", "2026-10-19", 4)]
     c.close()
 
@@ -2120,3 +2128,76 @@ def test_rest_days_table_is_keyed_checked_and_goes_with_its_user(
     conn.execute("DELETE FROM users WHERE id = 1")
     assert table_rows(conn, "rest_days")["rest_days"] == [(2, "exercise", "2026-10-19", 1)]
     assert conn.execute("SELECT count(*) FROM settings").fetchone()[0] == 0
+
+
+#: The settings columns from before step 26, in order.
+SETTINGS_V25 = f"{SETTINGS_V23}, rest_look, rest_colour"
+
+
+def test_week_view_migration_gives_saved_settings_mon_to_sun(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 26 adds `settings.week_view`. A production-shaped database at schema 25 keeps every row
+    of every table and every saved setting, each saved settings row reads as Mon-Sun (`week`), the
+    week the app showed, and a second run changes nothing. The CHECK takes the three views only."""
+    from tracker_api.data import load_settings
+
+    c = before_rest_days(tmp_path / "f.db", monkeypatch)
+    migrate_through(c, REST_DAYS_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 25
+    c.execute("UPDATE settings SET rest_look = 'name', rest_colour = 'sand' WHERE user_id = 1")
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "settings"]
+    before = table_rows(c, *others)
+    settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings"))  # noqa: S608
+    assert len(settings_before) == 2
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 26
+    assert table_rows(c, *others) == before
+    assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings")) == (  # noqa: S608
+        settings_before
+    )
+    assert [r[0] for r in c.execute("SELECT week_view FROM settings")] == ["week", "week"]
+    assert ("week_view", "TEXT", 1) in columns_of(c, "settings")
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    saved = load_settings(c, 1)
+    assert saved is not None
+    assert (saved["weekView"], saved["restLook"], saved["pressAnimation"]) == (
+        "week",
+        "name",
+        "ripple",
+    )
+    for view in ("last7", "last14", "week"):
+        c.execute("UPDATE settings SET week_view = ? WHERE user_id = 1", (view,))
+        picked = load_settings(c, 1)
+        assert picked is not None and picked["weekView"] == view
+    for bad in ("NULL", "'Week'", "'last'", "'last21'", "''", "7"):
+        with pytest.raises(sqlite3.IntegrityError):
+            c.execute(f"UPDATE settings SET week_view = {bad}")  # noqa: S608
+    # Run again, the migration is a no-op.
+    after = table_rows(c, *names)
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert table_rows(c, *names) == after
+    c.close()
+
+
+def test_a_fresh_database_gives_new_settings_mon_to_sun(conn: sqlite3.Connection) -> None:
+    """On a fresh schema `week_view` is there, TEXT and NOT NULL with `week` as its default, and a
+    settings row written without it reads as Mon-Sun."""
+    from tracker_api.data import load_settings
+
+    columns = {r["name"]: r for r in conn.execute("PRAGMA table_info(settings)")}
+    assert columns["week_view"]["type"] == "TEXT"
+    assert columns["week_view"]["notnull"] == 1
+    assert columns["week_view"]["dflt_value"] == "'week'"
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)"
+    )
+    conn.execute("INSERT INTO settings (user_id, accent, daily_pick) VALUES (1, '#30d158', 3)")
+    assert conn.execute("SELECT week_view FROM settings").fetchone()[0] == "week"
+    saved = load_settings(conn, 1)
+    assert saved is not None and saved["weekView"] == "week"
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE settings SET week_view = 'fortnight'")

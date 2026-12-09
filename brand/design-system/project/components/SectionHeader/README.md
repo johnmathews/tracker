@@ -19,7 +19,7 @@ The heading over a WeekGrid: the tracker's name in the serif a step under the we
 | In Edit plan | the tracker's name at 32u with its pen, the daily target centred on the line (none while Daily goal is off, none for cardio), and Add and Delete tracker at its end (K113, K122) |
 | Renaming | the field in the title's type and Done where the name and pen were; Add and Delete tracker stay (K124) |
 | Folded | the name (and its action under it) |
-| Short | moved into the WeekGrid's corner; here only for a screen reader |
+| Short | moved into the WeekGrid's corner, here only for a screen reader; a phone on its side, which folds, keeps the line (K251) |
 
 ## Accessibility
 

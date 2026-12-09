@@ -295,6 +295,7 @@ the settings.
 | `limits`, `limitsKnown`       | the sync store: server and per-user cache | Your limits (K107), `''` by default; read and sent like `goals`             |
 | `dailyGoal`, `dailyGoalKnown` | the sync store: server and per-user cache | Daily goal (K85), `true` by default; sent only once known, like `goals`     |
 | `weekTitle`, `weekTitleKnown` | the sync store: server and per-user cache | Week title (K131, K132), `dates` by default or `number`; sent once known    |
+| `weekView`, `weekViewKnown`   | the sync store: server and per-user cache | Week view (K243): `week` (Mon–Sun) by default, `last7` or `last14`; sent once known |
 | `pressAnimationPick`, `pressAnimationKnown` | the sync store: server and per-user cache | the press animation picked (K205, K206): `pop`, `wiggle`, `stardust`, `explosion`, `fireworks`, `whirlpool`, `stamp`, `splat`, `ripple`, `random` or `none`, or null unpicked; sent once known. Before the account's is known it is this device's pick from before K206 (`tracker-settings-v1`), sent once to an account whose settings have none. `pressAnimation` is what plays: the pick, else Pop, or None under reduced motion |
 | `restLook`, `restLookKnown`   | the sync store: server and per-user cache | Rest days (K218): `band` by default, or `name`; sent only once known (F3)   |
 | `restColour`, `restColourKnown` | the sync store: server and per-user cache | Rest day colour (K218, K225): `green` by default, `blue`, `violet` or `sand`; sent only once known |
@@ -302,7 +303,7 @@ the settings.
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
 | `configMode`                  | no                                        | `false` (normal mode) on every load                                         |
-| `weekOffset`                  | no                                        | `0` is the current week                                                     |
+| `weekOffset`                  | no                                        | `0` is the current week, or the window ending today; each step is 7 days    |
 | `now`                         | no                                        | a ref so "today" can move; see §5                                           |
 
 The stores start empty (showing the defaults) and never write the user's data themselves. The sync
@@ -311,13 +312,54 @@ store fills them with `adopt` and saves their changes (§7).
 **Derived:** `monday`, `weekKey`, `currentWeekKey`, `otherWeek` (another week is on screen, so
 "View current week" shows; K130), `dates` (the week's dates, with the year when it isn't this one),
 `label` (the band's and print's title: `dates`, or "Week 46" by `weekTitle`; K131), `barLabel`
-(the same without a year) and `days` (`name` "Thu", `date` "22",
-`full` "Thursday 22 October" for the DayMarks' names, `key`, `isToday`, and `isFuture` for days
-still to come).
+(the same without a year), `rolling`, `weeks`, `nowLabel` and `days` (`name` "Thu", `date` "22",
+`full` "Thursday 22 October" for the DayMarks' names, `key`, `week` and `index`, `isToday`, and
+`isFuture` for days still to come).
 
-**Actions:** `setConfigMode`, `prevWeek`, `nextWeek`, `thisWeek`, `refreshNow`, `setGoals` and
+**The columns (K243).** `days` are the grid's columns. With Week view on `week`, or in Edit plan,
+they are the week Mon–Sun. With `last7` or `last14` and outside Edit plan (`rolling`), they are
+the 7 or 14 days ending on today plus 7 × `weekOffset`. Each day carries its own week's Monday
+(`week`) and its place in that week (`index`, 0 for Monday), and `weeks` lists the weeks the
+columns fall in. The data stays keyed by week: `TrackerSection` passes each column's `week` and
+`index` to the trackers store's reads and writes (`markOf`, `countOf`, `restDays`, `dayCounts`,
+`toggle`, `toggleRest`, each with an optional `week` that defaults to `weekKey`), so a press on last
+Saturday saves to last week. `windowItems` gives a window's rows (every item its weeks plan, K244)
+and `plannedIn` whether a day's week plans an item; a day that doesn't has no box. `weekKey` is the
+week holding the last column, which Edit plan, the item pages and a programme's week link use. A
+rolling `label` is "Last 7 days" on the window ending today, else the window's dates (K246), and
+`nowLabel` says "View today" there. App sets `--days` on the root for the grid's row height.
+
+**Shade and slide (K248–K250).** In a rolling view each day's `shade` is true when its week's ISO
+number is even; the grid marks a shaded cell `data-shade` and main.css paints it `tile`, under a
+rest day's band (a paused stretch takes `--shade-stops` from TrackerRow). `prevWeek`, `nextWeek`
+and `thisWeek` go through `moveTo`, which records `shift`: the days moved (`by`, back negative) and
+a count (`n`). A view switch or Edit plan leaves `shift` alone. TrackerGrid watches `shift.n`:
+before Vue redraws it copies the table (`takeDays`), and after the redraw `playDaySlide`
+(src/lib/daySlide.ts) slides the old and new copies over the day columns while the real days are
+see-through (`data-sliding`). Under reduced motion it fades the new copy in instead.
+
+**A phone's strip (K252, K253).** App sets `stripScreen` from a media query (a coarse pointer,
+folded: upright under 600px wide, or on its side 540px tall or less and under 760px wide) and
+`landscape` from another. `strip` is `stripScreen` outside Edit plan; `manyWeeks` (`rolling` or
+`strip`) tells TrackerSection the columns span weeks. On the strip `days` run from a Monday
+`STRIP_WEEKS` (4) weeks back to today, or in Mon–Sun this Sunday, every day shaded by its week;
+`loadEarlier` adds `STRIP_MORE` (4). `stripShown` is 7, or 14 for Last 14 days on its side. The
+grid keeps the scroll (`src/lib/dayStrip.ts` holds its arithmetic): it measures its width with a
+ResizeObserver (a new width only, so iOS's toolbar doesn't move it), sets `--strip-col`, and says
+the last day on show as it moves (`setStripLive`) and once it rests (`setStripRest`, 160ms after
+the last scroll event; null at the end), asking for earlier weeks when it rests near its start.
+The store keeps `stripLive` for the title and `stripLast` for the strips: each grid follows
+`stripLast` only once it changes, since moving a strip mid-scroll would snap it. `label`,
+`barLabel`, `otherWeek` and `numberedWeek` (the week a "Week 46" title stands for, for a screen
+reader) read the days on show. On the strip `prevWeek`, `nextWeek` and `thisWeek` don't move
+`weekOffset`: they record `stripMove` (`by` 7, −7, or null for the end, and a count), and each
+grid scrolls there, smoothly unless reduced motion, adding to where a scroll still on its way is
+going. `setConfigMode` turns the last day the title names into `weekOffset` for Edit plan and,
+on Done, back into `stripLast`. AppNavbar's swipe does nothing on the strip.
+
+**Actions:** `setConfigMode`, `prevWeek`, `nextWeek`, `thisWeek` (each recording `shift`, or on a phone's strip `stripMove`), `loadEarlier`, `setStripLive`, `setStripRest`, `refreshNow`, `setGoals` and
 `setLimits` (normalised as the API stores them; the same text again changes nothing),
-`setDailyGoal`, `setWeekTitle`, `setRestLook`, `setRestColour`, `setPressAnimation`, `offerDevicePressAnimation` (the one-time upload, K206), `setTheme`, `arrangementFor` and `setArrangement` (by kind), `portableSettings`
+`setDailyGoal`, `setWeekTitle`, `setWeekView`, `setRestLook`, `setRestColour`, `setPressAnimation`, `offerDevicePressAnimation` (the one-time upload, K206), `setTheme`, `arrangementFor` and `setArrangement` (by kind), `portableSettings`
 (the accent and, once known, Daily goal, the week title, the rest look and colour, the press animation, the goals and the limits, and the arrangement),
 `savedSettings` (the same, or null while the user has none of their own), `adopt` (replace the
 settings wholesale) and `clear` (forget the user on sign-out, the details store included, keeping
@@ -933,7 +975,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   screen showing most under the bar (K109), and ← and → for the previous and the next week, unless
   focus is in a grid, a SegmentedControl, tabs, a menu, a list or a slider, which move by the
   arrows themselves (K133). On a touch screen `useWeekSwipe` (`src/composables/weekSwipe.ts`)
-  does the same for a sideways swipe (K231): passive touch listeners judge the finger when it
+  does the same for a sideways swipe (K231), but on a phone's strip of days, which scrolls (K252): passive touch listeners judge the finger when it
   lifts, at least 60px sideways and twice as far sideways as up or down, so the page's own scroll
   and snap are untouched; a swipe in a field, a dialog, a popover or a sideways scroller, or on a
   pinch-zoomed page, stays theirs. `App.vue` adds H or B for back and L for forward,
@@ -1211,14 +1253,15 @@ stay where they chose: `focusOnScreen()` rests the page on the focused element's
 (K111); `screenInView()` names the screen showing most under the band, and App.vue notes it the
 moment `configMode` flips (a sync watcher) and calls `restOnScreen()` once the new layout has
 rendered (a post watcher), so Edit plan on or off keeps the tracker on show (K115); AppNavbar's
-A key presses that screen's `[data-add]` (K109). Four custom variants in main.css carry
+A key presses that screen's `[data-add]` (K109). Custom variants in main.css carry
 the layout, all screen-only so paper keeps the table: `screen:` (the WeekGrid is a CSS grid),
 `full:`, `edit:` (Edit plan's screens, K99), `folded:` (upright under 1000px wide, or under 760px
-wide) and `short:` (landscape, 540px tall or less).
+wide), `short:` (landscape, 540px tall or less) and `corner:` (short and 760px wide or more, where
+the title moves into the grid's corner; a folded phone on its side keeps the title's line, K251).
 
 - **Sizes follow the screen.** `--u` in main.css is 1 at 1280×800, clamped between 0.75 and 1.6.
   The named sizes (`--fs-name`, `--grid-name-w`, `--screen-pad-x`, …) derive from it, and folded
-  they switch to `--n` (1 on a phone, up to 1.4). Components set `text-(length:--fs-name)` beside a
+  they switch to `--n` (1 on a phone, up to 1.4; 0.9 on a phone on its side, K251). Components set `text-(length:--fs-name)` beside a
   type class, so the class keeps the font and weight and the size follows the screen. The other
   families: `--bar-*` sizes the Header and its BarActions (K47); `--set-*` the Settings and Ask
   pages' and the dialogs' type and controls (K51, K55); `--edit-ib` and `--edit-ib-icon` the
@@ -1302,6 +1345,10 @@ literal colours the system allows (`src/styles/__tests__/print.spec.ts` holds th
   light ink, as Name only does. A paused row's single cell takes no band either.
 - A met day's name keeps its `pen` and its underline (K60). A table split across pages repeats its
   header.
+- A rolling window prints as it is on screen, titled "Last 7 days", "Last 14 days" or its dates
+  (K247). Fourteen days leave about 60px a column on A4 landscape, so a grid with
+  `data-days="14"` prints its boxes at 48px in a 52px cell, the drawing 45px.
+  `e2e/rolling-days.spec.ts` holds the fourteen days to the page's width.
 - After the first, each tracker's heading stays with its grid (`print:break-inside-avoid`), and a
   section header never ends a page (`print:break-after-avoid`). The trackers print in the week's
   order, each after the first set apart by a rule.

@@ -571,10 +571,15 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
   ).toEqual([])
 }
 
-/** No sideways scroll: the page is no wider than the viewport. A failure names what sticks out. */
+/**
+ * No sideways scroll: the page is no wider than the viewport. A failure names what sticks out. The
+ * width is the viewport the test set, since a phone's (`isMobile`) widens its layout to fit what
+ * sticks out, and `innerWidth` then grows with the page.
+ */
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
-  const size = await page.evaluate(() => {
-    const innerWidth = window.innerWidth
+  const viewport = page.viewportSize()!.width
+  const size = await page.evaluate((viewport) => {
+    const innerWidth = viewport
     // What sticks out past the viewport, leaving out what scrolls inside its own box (the grids).
     const clipped = (el: HTMLElement) => {
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
@@ -587,7 +592,7 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
       .slice(0, 3)
       .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}`)
     return { scrollWidth: document.documentElement.scrollWidth, innerWidth, wide }
-  })
+  }, viewport)
   expect(
     size.scrollWidth,
     `page is ${size.scrollWidth}px wide in a ${size.innerWidth}px viewport (${size.wide.join(', ')})`,

@@ -425,6 +425,7 @@ describe('Rest days and Rest day colour in Settings (K218)', () => {
       .map((l) => l.text())
     expect(labels).toEqual([
       'Week title',
+      'Week view',
       'Marks',
       'Rest days',
       'Rest day colour',
@@ -599,5 +600,67 @@ describe('Week title in Settings (K131, K132)', () => {
     await bandButton().trigger('click')
     expect(band().get('h1').text()).toBe('26 Oct – 1 Nov')
     expect(bandButton().exists()).toBe(false)
+  })
+})
+
+describe('Week view in Settings', () => {
+  const control = () => wrapper.get('[data-testid="week-view-control"]')
+  const segment = (name: string) =>
+    control()
+      .findAll('button')
+      .find((b) => b.text() === name)!
+
+  it('sits under Week title, Mon–Sun, Last 7 days or Last 14 days, Mon–Sun chosen and nothing sent', async () => {
+    await openSettings({ tab: 'appearance' })
+    const labels = wrapper
+      .get('[data-testid="settings-page"]')
+      .findAll('[data-slot="segmented-control-label"]')
+      .map((l) => l.text())
+    expect(labels.slice(0, 2)).toEqual(['Week title', 'Week view'])
+    expect(
+      control()
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Mon–Sun', 'Last 7 days', 'Last 14 days'])
+    expect(segment('Mon–Sun').attributes('aria-pressed')).toBe('true')
+    expect(segment('Last 7 days').attributes('aria-pressed')).toBe('false')
+    expect(segment('Last 14 days').attributes('aria-pressed')).toBe('false')
+    // Unknown until the server says or the person picks: nothing is sent for it.
+    expect(usePlannerStore().weekViewKnown).toBe(false)
+    expect(puts()).toEqual([])
+  })
+
+  it('picked, saves with the account; a reload from the server keeps it', async () => {
+    await openSettings({ tab: 'appearance' })
+    await segment('Last 14 days').trigger('click')
+    await settle()
+    expect(segment('Last 14 days').attributes('aria-pressed')).toBe('true')
+    expect(usePlannerStore().weekView).toBe('last14')
+    expect(puts()).toEqual([{ ...SENT, weekView: 'last14', goals: 'Ten pull-ups by March.' }])
+    expect(api.accounts.get(USER)!.settings!.weekView).toBe('last14')
+    // It isn't the device's.
+    expect(localStorage.getItem(SETTINGS_KEY)).toBeNull()
+
+    // A reload with nothing cached on this device: the server's word only.
+    wrapper.unmount()
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    await settle()
+    expect(segment('Last 14 days').attributes('aria-pressed')).toBe('true')
+    expect(usePlannerStore().weekView).toBe('last14')
+  })
+
+  it('shows the account’s view, sends nothing for it, and sends it back with the next write', async () => {
+    await openSettings({
+      saved: { ...PICKS, weekView: 'last7', goals: '', limits: '' },
+      tab: 'appearance',
+    })
+    expect(segment('Last 7 days').attributes('aria-pressed')).toBe('true')
+    expect(puts()).toEqual([])
+    await segment('Mon–Sun').trigger('click')
+    await settle()
+    expect(puts().at(-1)).toEqual({ ...SENT, weekView: 'week', goals: '', limits: '' })
   })
 })

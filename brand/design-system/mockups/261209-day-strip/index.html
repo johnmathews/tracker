@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The days as one strip</title>
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A live prototype (design-system skill, references/mockups.md): a phone's week as one strip of
+  days that scrolls sideways under the finger, the names still. Open it on the iPhone, upright and
+  on its side. Today is Wednesday 9 December 2026. Nothing here is the app's code.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  body { -webkit-text-size-adjust: 100%; }
+  button { font: inherit; color: inherit; }
+
+  /* The prototype's own switches, above the app's screen. Not part of the design. */
+  .panel { padding: 10px 16px 12px; border-bottom: 1px dashed var(--line); display: grid; gap: 8px;
+           font: 500 14px/1.3 var(--font-sans); color: var(--ink-secondary); }
+  .panel p { margin: 0; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .seg > span { min-width: 64px; }
+  .seg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 6px;
+                background: transparent; color: var(--ink); font: 600 14px/1 var(--font-sans); }
+  .seg button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .seg[hidden] { display: none; }
+
+  /* The week band: the title, ‹ and ›, and View today under it when the strip isn't at its end. */
+  .band { position: sticky; top: 0; z-index: 5; background: var(--canvas); border-bottom: 1px solid var(--line);
+          display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; padding: 8px 8px 6px; }
+  .band h1 { margin: 0; text-align: center; font: 600 26px/1.1 var(--font-serif); }
+  .band .arrow { width: 48px; height: 48px; border: 0; background: none; font: 600 26px/1 var(--font-sans); border-radius: 6px; }
+  .band .arrow:disabled { opacity: 0.3; }
+  .band .today { grid-column: 1 / -1; justify-self: center; height: 24px; border: 0; padding: 0; background: none;
+                 color: var(--ink-secondary); font: 600 15px/24px var(--font-sans); text-decoration: underline;
+                 text-underline-offset: 3px; visibility: hidden; }
+  .band .today[data-on] { visibility: visible; }
+
+  /* A tracker: its title, then the strip. */
+  .sec { padding: 14px 16px 24px; }
+  .sec h2 { margin: 0 0 6px; font: 600 24px/1.15 var(--font-serif); }
+  .grid { position: relative; }
+  /* The window onto the strip: it scrolls sideways and snaps to a day's edge. */
+  .win { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .win::-webkit-scrollbar { display: none; }
+  .strip { display: flex; width: max-content; }
+  .col { flex: none; width: var(--col-w); scroll-snap-align: start; }
+  /* Mon–Sun a week at a time: only a Monday is a place to rest. */
+  body[data-snap='week'] .col:not([data-mon]) { scroll-snap-align: none; }
+  .hd { height: 44px; display: grid; place-items: end center; padding-bottom: 8px; border-bottom: 1px solid var(--ink);
+        font: 600 17px/1 var(--font-sans); }
+  .hd.today span { color: var(--pen); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+  .c { height: calc(var(--line-h) + var(--row-h)); display: grid; place-items: end center; padding-bottom: 6px;
+       border-bottom: 1px solid var(--line); }
+  /* The shade on an even ISO week (K248): the heading and the boxes' part of each cell, not the
+     name's line. */
+  .col[data-even] .hd { background: var(--tile); }
+  .col[data-even] .c { background: linear-gradient(var(--tile), var(--tile)) bottom / 100% var(--row-h) no-repeat; }
+  .box { width: var(--box); height: var(--box); border: 2px solid var(--control-border); border-radius: 6px; }
+  .box[data-m='g'] { background: var(--pen); border-color: var(--pen); }
+  .box[data-m='p'] { background: var(--pen-partial); border-color: var(--pen-partial); }
+  .box[data-m='m'] { background: var(--pen-missed); border-color: var(--pen-missed); }
+  /* The names: a line over each row's boxes, still at the left while the days scroll under. */
+  .names { position: absolute; inset: 44px 0 auto 0; pointer-events: none; }
+  .nm { height: calc(var(--line-h) + var(--row-h)); padding-top: 6px; font: 600 18px/1.2 var(--font-sans); }
+  .nm span { background: var(--canvas); padding-right: 8px; box-shadow: 0 0 0 2px var(--canvas); }
+
+  :root { --line-h: 30px; --row-h: 52px; }
+  /* A phone on its side: the type a step smaller, shorter rows (K251). */
+  @media (orientation: landscape) and (max-height: 540px) {
+    :root { --line-h: 26px; --row-h: 46px; }
+    .sec h2 { font-size: 22px; }
+    .nm { font-size: 16px; }
+    .hd { font-size: 16px; }
+  }
+</style>
+</head>
+<body data-view="last14" data-snap="day">
+  <div class="panel" data-proto>
+    <p><strong>Prototype.</strong> Swipe the days sideways. They snap to a day's edge, stop at today, and load
+      further back as you go. ‹ and › move 7 days. Today is Wed 9 December.</p>
+    <div class="seg" data-set="view"><span>View</span>
+      <button data-v="last7">Last 7 days</button><button data-v="last14">Last 14 days</button><button data-v="week">Mon–Sun</button></div>
+    <div class="seg" data-set="snap"><span>Mon–Sun</span>
+      <button data-v="day">A. A day at a time</button><button data-v="week">B. A week at a time</button></div>
+    <div class="seg" data-set="theme"><span>Theme</span>
+      <button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  </div>
+
+  <header class="band">
+    <button class="arrow" data-way="-1" aria-label="Previous week">‹</button>
+    <h1></h1>
+    <button class="arrow" data-way="1" aria-label="Next week">›</button>
+    <button class="today">View today</button>
+  </header>
+
+  <main></main>
+
+<script>
+(() => {
+  const TODAY = new Date(2026, 11, 9)
+  const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const TRACKERS = [
+    ['Strength', ['Push-ups', 'Squats', 'Plank', 'Kettlebell halos']],
+    ['Food', ['Vegetables', 'Fruit', 'Fish', 'Nuts']],
+  ]
+  const CHUNK = 12 // weeks added at a time, further back
+  const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+  const same = (a, b) => a.getTime() === b.getTime()
+  const mondayOf = (d) => add(d, -((d.getDay() + 6) % 7))
+  const isoWeek = (d) => {
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7))
+    return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7)
+  }
+  const mark = (t, r, d) => {
+    if (d > TODAY) return ''
+    const h = (t * 131 + r * 7919 + d.getDate() * 104729 + d.getMonth() * 31) % 97
+    return h < 40 ? 'g' : h < 50 ? 'p' : h < 57 ? 'm' : ''
+  }
+  const body = document.body
+  const main = document.querySelector('main')
+  const h1 = document.querySelector('h1')
+  const todayBtn = document.querySelector('.today')
+
+  let first // the strip's first day
+  let last // its last: today, or this Sunday in Mon–Sun
+  let wins = []
+  // Where each other strip was last put to follow the one that moved: its scroll event for that is
+  // an echo, not a scroll of its own, and must not move the others back. They follow once the
+  // scroll rests (they are off screen meanwhile), since each snaps, and a strip put mid-scroll
+  // would snap and pull the moving one with it.
+  const echo = new Map()
+
+  const view = () => body.dataset.view
+  // How many days are on show: a week's worth upright (K247), all fourteen on its side (K251).
+  const n = () => (view() === 'last14' && matchMedia('(orientation: landscape)').matches ? 14 : 7)
+
+  function colsHtml(t, from, count) {
+    let html = ''
+    for (let i = 0; i < count; i++) {
+      const d = add(from, i)
+      const even = isoWeek(d) % 2 === 0
+      const mon = d.getDay() === 1
+      html += `<div class="col"${even ? ' data-even' : ''}${mon ? ' data-mon' : ''}>
+        <div class="hd${same(d, TODAY) ? ' today' : ''}"><div><span>${DAY[(d.getDay() + 6) % 7]}</span></div></div>
+        ${TRACKERS[t][1].map((_, r) => `<div class="c"><div class="box" data-m="${mark(t, r, d)}"></div></div>`).join('')}</div>`
+    }
+    return html
+  }
+
+  function sizes() {
+    const w = wins[0].clientWidth
+    const col = w / n()
+    document.documentElement.style.setProperty('--col-w', `${col}px`)
+    document.documentElement.style.setProperty('--box', `${Math.max(26, Math.min(40, col - 12))}px`)
+    return col
+  }
+
+  function build() {
+    last = view() === 'week' ? add(mondayOf(TODAY), 6) : TODAY
+    first = add(mondayOf(add(last, -7 * CHUNK)), 0)
+    const count = Math.round((last - first) / 86400000) + 1
+    main.innerHTML = TRACKERS.map(([name, rows], t) => `
+      <section class="sec"><h2>${name}</h2>
+        <div class="grid"><div class="win"><div class="strip">${colsHtml(t, first, count)}</div></div>
+          <div class="names">${rows.map((r) => `<div class="nm"><span>${r}</span></div>`).join('')}</div></div>
+      </section>`).join('')
+    wins = [...main.querySelectorAll('.win')]
+    sizes()
+    for (const w of wins) {
+      w.scrollLeft = w.scrollWidth
+      w.addEventListener('scroll', () => onScroll(w), { passive: true })
+    }
+    title()
+  }
+
+  // Further back: more weeks before the first, the view held where it is.
+  function more(w) {
+    if (w.scrollLeft > w.clientWidth * 2) return
+    const from = add(first, -7 * CHUNK)
+    const col = sizes()
+    wins.forEach((win, t) => {
+      const keep = win.scrollLeft
+      win.querySelector('.strip').insertAdjacentHTML('afterbegin', colsHtml(t, from, 7 * CHUNK))
+      win.scrollLeft = keep + 7 * CHUNK * col
+    })
+    first = from
+  }
+
+  let settle
+  function onScroll(w) {
+    const was = echo.get(w)
+    if (was !== undefined && Math.abs(w.scrollLeft - was) < 1) return
+    echo.delete(w)
+    title(w)
+    clearTimeout(settle)
+    settle = setTimeout(() => {
+      for (const o of wins)
+        if (o !== w && Math.abs(o.scrollLeft - w.scrollLeft) >= 1) {
+          echo.set(o, w.scrollLeft)
+          o.scrollLeft = w.scrollLeft
+        }
+      more(w)
+    }, 160)
+  }
+
+  // The title: "Last N days" while today shows at the right, the days on show otherwise.
+  function title(w = wins[0]) {
+    const col = w.clientWidth / n()
+    const i = Math.round(w.scrollLeft / col)
+    const a = add(first, i)
+    const b = add(a, n() - 1)
+    const atEnd = same(b, last)
+    let text
+    if (view() !== 'week' && atEnd) text = view() === 'last14' ? 'Last 14 days' : 'Last 7 days'
+    else if (a.getMonth() === b.getMonth()) text = `${a.getDate()}–${b.getDate()} ${MONTH[b.getMonth()]}`
+    else text = `${a.getDate()} ${MONTH[a.getMonth()].slice(0, 3)} – ${b.getDate()} ${MONTH[b.getMonth()].slice(0, 3)}`
+    h1.textContent = text
+    todayBtn.toggleAttribute('data-on', !(atEnd || (view() === 'week' && a <= TODAY && TODAY <= b)))
+    todayBtn.textContent = view() === 'week' ? 'View current week' : 'View today'
+    document.querySelector('[data-way="1"]').disabled = atEnd
+  }
+
+  // The strip on show: the tracker nearest the window's middle.
+  const onShow = () =>
+    wins.reduce((best, w) => {
+      const d = (el) => Math.abs(el.getBoundingClientRect().top + el.clientHeight / 2 - innerHeight / 2)
+      return d(w) < d(best) ? w : best
+    })
+  const smooth = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.arrow').forEach((b) =>
+    b.addEventListener('click', () => {
+      const w = onShow()
+      const col = w.clientWidth / n()
+      w.scrollBy({ left: Number(b.dataset.way) * 7 * col, behavior: smooth() ? 'smooth' : 'auto' })
+    }),
+  )
+  todayBtn.addEventListener('click', () => {
+    const w = onShow()
+    w.scrollTo({ left: w.scrollWidth, behavior: smooth() ? 'smooth' : 'auto' })
+  })
+
+  // The prototype's switches.
+  function pick(set, v) {
+    document.querySelectorAll(`[data-set="${set}"] button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)))
+    if (set === 'theme') document.documentElement.dataset.theme = v
+    else body.dataset[set] = v
+    document.querySelector('[data-set="snap"]').hidden = body.dataset.view !== 'week'
+    if (set === 'view') build()
+  }
+  document.querySelectorAll('[data-set] button').forEach((b) =>
+    b.addEventListener('click', () => pick(b.parentElement.dataset.set, b.dataset.v)),
+  )
+  pick('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  pick('snap', 'day')
+  pick('view', 'last14')
+  addEventListener('resize', () => {
+    const col0 = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--col-w'))
+    const i = Math.round(wins[0].scrollLeft / col0)
+    const col = sizes()
+    for (const w of wins) w.scrollLeft = i * col
+    title()
+  })
+})()
+</script>
+</body>
+</html>

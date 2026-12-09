@@ -30,7 +30,9 @@
  * - `folded:` held upright under 1000px wide, or any screen under 760px wide: the week folds,
  *   each row's name line above its seven boxes (K26).
  * - `short:` the planner's screens, landscape and 540px tall or less (a phone on its side): the
- *   title moves into the grid's corner and the chips drop out.
+ *   chips drop out.
+ * - `corner:` a short screen 760px wide or more, where the week doesn't fold: the title moves
+ *   into the grid's corner. Folded the corner is gone, so the title keeps its line (K251).
  *
  * Declared in this order, so a later one wins over an earlier one on the same property.
  */
@@ -56,6 +58,13 @@
 }
 @custom-variant short {
   @media screen and (orientation: landscape) and (height <= 540px) {
+    &:where(.planner-screens *) {
+      @slot;
+    }
+  }
+}
+@custom-variant corner {
+  @media screen and (orientation: landscape) and (height <= 540px) and (width >= 760px) {
     &:where(.planner-screens *) {
       @slot;
     }
@@ -164,12 +173,13 @@
 
   /* Rows share the screen's height, at least 56px each. The grid stops at 82u a row, about three
      times a row's name (K110), or 1.25 × a day's width where that is less (TrackerGrid's
-     max-height), so a tracker with few rows keeps John's row height, from the screen's top. */
+     max-height), so a tracker with few rows keeps John's row height, from the screen's top. A
+     rolling window's day count is `--days` on the root (App, K243). */
   :root.planner-screens {
     --grid-row-min: 56px;
     --grid-row-max: min(
       calc(var(--u) * 82),
-      calc((100vw - 2 * var(--screen-pad-x) - var(--grid-name-w)) / 7 * 1.25)
+      calc((100vw - 2 * var(--screen-pad-x) - var(--grid-name-w)) / var(--days, 7) * 1.25)
     );
   }
 }
@@ -246,6 +256,8 @@
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
   :root {
     --screen-pad-x: calc(var(--n) * 16);
+    /* A day's width in a week, held by a 14-day window's days, which scroll sideways (K247). */
+    --fold-day-w: calc((100vw - 2 * var(--screen-pad-x)) / 7);
     --screen-pad-top: calc(var(--n) * 34);
     --screen-pad-bottom: 12px;
     --week-pad-bottom: 8px;
@@ -290,6 +302,22 @@
     --rest-inset: 3px;
     --rest-box-y: 4px;
     --rest-foot-r: 8px;
+  }
+}
+
+/* A phone on its side (K251): an iPhone in landscape leaves the page under 760px, so the week
+   folds as upright. The type is a step under an upright phone's rather than growing with the
+   width as an iPad's does, the boxes' rows are 44px, and the window's days share the grid's own
+   width, so Last 14 days shows every day with no sideways scroll: the grid's, not 100vw, since
+   iOS Safari keeps the page clear of the notch there. The bar's arrows and Settings' marks keep
+   an upright phone's 44px and more. */
+@media screen and (orientation: landscape) and (height <= 540px) and (width < 760px) {
+  :root {
+    --n: 0.9px;
+    --grid-box-h: 44px;
+    --fold-day-w: minmax(0, 1fr);
+    --bar-arrow-box: 48px;
+    --set-mark: 44px;
   }
 }
 
@@ -430,6 +458,60 @@
   [role='grid'] tr:last-child > td[data-rest]::after {
     content: none;
   }
+}
+
+/*
+ * An even week's shade in Last 7 days and Last 14 days (WeekGrid card, K248), on screen only:
+ * `tile` as each shaded cell's background colour, under a rest day's band. These rules come after
+ * the band's, so a rest cell keeps the band's image and takes the shade's colour under it. A
+ * heading with a band paints the band as an image from its content box, so the shade fills the
+ * whole cell, and the band's top is square there. A paused stretch takes the shade from TrackerRow's
+ * `--shade-stops`, under its band's `--rest-stops`. Folded, a name's line has no shade, and a rest
+ * day's heading and box keep their rounded band over the shaded cell.
+ */
+@media screen {
+  [role='grid'] th[data-shade],
+  [role='grid'] td[data-shade] {
+    background-color: var(--tile);
+  }
+  [role='grid'] th[data-shade][data-rest] {
+    background-image: linear-gradient(var(--rest-paint), var(--rest-paint));
+    background-origin: content-box;
+    background-clip: border-box;
+    background-repeat: no-repeat;
+    border-radius: 0;
+  }
+  [role='grid'] td[data-shade][colspan] {
+    background-color: transparent;
+    background-image: linear-gradient(to right, var(--shade-stops));
+  }
+  [role='grid'] td[data-shade][data-rest][colspan] {
+    background-image:
+      linear-gradient(to right, var(--rest-stops)), linear-gradient(to right, var(--shade-stops));
+  }
+}
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  [role='grid'] th[data-shade][data-rest] {
+    background-image: none;
+  }
+  [role='grid'] td[data-shade][data-rest]:not([colspan]) {
+    background-color: var(--tile);
+  }
+}
+
+/*
+ * The days sliding when the week moves (WeekGrid card, K249, src/lib/daySlide.ts). While two
+ * copies of the grid slide over its day columns, the grid's own days are see-through, not hidden,
+ * so a focused cell keeps its focus. The copies hide their names, which stay still in the grid:
+ * the names' column on a laptop, a name's line on a phone.
+ */
+table[data-sliding] > thead > tr > th:not(:first-child),
+table[data-sliding] > tbody > tr > td {
+  opacity: 0;
+}
+table[data-slide-copy] > thead > tr > th:first-child,
+table[data-slide-copy] > tbody > tr > th {
+  visibility: hidden;
 }
 
 /*
@@ -1053,6 +1135,7 @@
   --color-canvas: var(--canvas);
   --color-panel: var(--panel);
   --color-tile: var(--tile);
+  --color-tile-hover: var(--tile-hover);
   --color-line: var(--line);
   --color-control-border: var(--control-border);
   --color-ink: var(--ink);
@@ -1231,6 +1314,22 @@
      stamped symbol takes it, since the canvas itself is transparent on paper. */
   [data-slot='day-mark-count'] {
     color: #faf8f3;
+  }
+
+  /* Last 14 days on paper (K247): fourteen columns beside the names leave about 60px each on A4
+     landscape, so the boxes print at 48px in a 52px cell, the drawing 45px, three quarters of a
+     week's. */
+  table[data-days='14'] [data-slot='day-mark'] {
+    width: 52px;
+    height: 52px;
+  }
+  table[data-days='14'] [data-slot='day-mark-button'] {
+    width: 48px;
+    height: 48px;
+  }
+  table[data-days='14'] [data-slot='day-mark-button'] > svg {
+    width: 45px;
+    height: 45px;
   }
 
   /* No shadows, and no colour transition caught halfway when the print colours switch in. */

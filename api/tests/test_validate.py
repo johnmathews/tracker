@@ -573,6 +573,24 @@ def test_the_rest_look_and_colour_are_kept_only_as_their_choices() -> None:
         assert "restLook" not in out and "restColour" not in out, other
 
 
+def test_the_week_view_is_kept_only_as_one_of_its_three_choices() -> None:
+    """Mon-Sun (`week`), Last 7 days (`last7`) or Last 14 days (`last14`), in those words, Mon-Sun
+    until it is set. Anything else, or nothing, leaves the key out (not known), so saved settings
+    keep theirs."""
+    from tracker_api.validate import DEFAULT_WEEK_VIEW, WEEK_VIEWS, is_week_view
+
+    assert WEEK_VIEWS == ("week", "last7", "last14")
+    assert DEFAULT_WEEK_VIEW == "week"
+    for view in WEEK_VIEWS:
+        assert is_week_view(view)
+        assert normalise_portable({"weekView": view})["weekView"] == view
+    assert "weekView" not in normalise_portable({})
+    others: list[Any] = [None, "Week", " week", "", "last", "last21", "7", 7, 14, True, [], {}]
+    for other in others:
+        assert not is_week_view(other), other
+        assert "weekView" not in normalise_portable({"weekView": other}), other
+
+
 def test_check_rest_body_takes_true_or_false_only() -> None:
     from tracker_api.validate import check_rest_body
 

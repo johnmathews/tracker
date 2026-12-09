@@ -882,6 +882,63 @@ describe('sync', () => {
     })
   })
 
+  describe('Week view', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+    const PUT = (c: { method: string; path: string }) =>
+      c.method === 'PUT' && c.path === '/settings'
+
+    it('sends Last 14 days in one settings write and caches it; another device then shows it', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setWeekView('last14')
+      await settle()
+      expect(api.paths('PUT')).toEqual(['PUT /settings'])
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, weekView: 'last14', itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, weekView: 'last14' })
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ weekView: 'last14' })
+
+      // Another device: nothing cached there, so the account's word only.
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect([other.planner.weekView, other.planner.weekViewKnown]).toEqual(['last14', true])
+      expect(api.calls.filter(PUT)).toHaveLength(1)
+    })
+
+    it('never sends a view it has not read, when it starts from an older tab’s cache', async () => {
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: '', limits: '', weekView: 'last7' }
+      api.offline = true // the cache is all this tab has
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      expect(planner.weekView).toBe('week')
+      planner.setDailyGoal(false)
+      await settle()
+      // Its cache doesn't claim a view it never had, so no other tab adopts the stand-in.
+      expect(cached().settings).toEqual({ ...PICKS, dailyGoal: false, goals: '', limits: '' })
+      api.offline = false
+      await sync.refresh()
+      expect('weekView' in (api.calls.find(PUT)!.body as object)).toBe(false)
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ weekView: 'last7' })
+      expect(planner.weekView).toBe('last7')
+    })
+
+    it('keeps its view when a tab on older code writes the cache without it', async () => {
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: '', limits: '', weekView: 'last14' }
+      const { sync, planner } = await start()
+      const other = emptyState()
+      other.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      localStorage.setItem(CACHE_PREFIX + USER, JSON.stringify(other))
+      sync.onStorage(CACHE_PREFIX + USER)
+      await settle()
+      expect(planner.weekView).toBe('last14')
+      planner.setDailyGoal(false)
+      await settle()
+      expect(api.calls.filter(PUT).at(-1)!.body).toMatchObject({ weekView: 'last14' })
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ weekView: 'last14' })
+    })
+  })
+
   it('ignores a tab still open on the code from before the solid and hatch drawings', async () => {
     api.accounts.get(USER)!.plans.exercise[WEEK] = { items: [SQUATS], rev: 1 }
     const { sync, trackers } = await start(emptyState())
@@ -2017,6 +2074,16 @@ describe('diff', () => {
     base.settings.restColour = 'green'
     expect(diff(base, colour)).toEqual([{ kind: 'settings' }])
     expect(diff(colour, structuredClone(colour))).toEqual([])
+  })
+
+  it('finds a changed Week view, and a first pick', () => {
+    const view = empty()
+    view.settings.weekView = 'last7'
+    expect(diff(empty(), view)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.weekView = 'last14'
+    expect(diff(base, view)).toEqual([{ kind: 'settings' }])
+    expect(diff(view, structuredClone(view))).toEqual([])
   })
 
   it('finds a changed item-page arrangement, and none when it is the same', () => {

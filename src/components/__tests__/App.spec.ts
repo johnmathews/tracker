@@ -334,6 +334,46 @@ describe('App', () => {
     expect(label()).toBe('12–18 October')
   })
 
+  it('on a phone, scrolls the strip of days for the arrows and does nothing on a swipe (K252)', async () => {
+    Element.prototype.scrollTo = (() => {}) as Element['scrollTo']
+    try {
+      mountApp()
+      const store = usePlannerStore()
+      store.stripScreen = true
+      await nextTick()
+      const grid = wrapper.get('table[role="grid"]')
+      expect(grid.attributes('data-strip')).toBe('')
+      expect(grid.attributes('data-days')).toBe(String(store.days.length))
+      const label = () => wrapper.get('[data-testid="week-label"]').text()
+      expect(label()).toBe('19–25 October')
+      const swipe = (x0: number, x1: number) => {
+        for (const [type, x, touches] of [
+          ['touchstart', x0, 1],
+          ['touchend', x1, 0],
+        ] as const) {
+          const event = new Event(type, { bubbles: true })
+          const point = { clientX: x, clientY: 400 }
+          Object.defineProperty(event, 'touches', { value: touches ? [point] : [] })
+          Object.defineProperty(event, 'changedTouches', { value: [point] })
+          wrapper.get('main').element.dispatchEvent(event)
+        }
+      }
+      swipe(300, 100)
+      swipe(100, 300)
+      expect(store.stripMove.n).toBe(0)
+      await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+      expect(store.stripMove).toEqual({ by: -7, n: 1 })
+      expect(store.weekOffset).toBe(0)
+      // The strip says where it rests, and the title follows.
+      grid.element.dispatchEvent(new Event('scroll'))
+      store.setStripRest(store.days.at(-8)!.key)
+      await nextTick()
+      expect(label()).toBe('12–18 October')
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollTo
+    }
+  })
+
   it('removes an exercise from its page only after confirmation, outside Edit plan too (K120)', async () => {
     mountApp()
     await askRemove('exercise', 'sq')
@@ -767,14 +807,22 @@ describe('the Settings page', () => {
         .findAll('h2')
         .map((h) => h.text()),
     ).toEqual(['Appearance'])
-    // Week title, Marks, Rest days and its colour (K218), Press animation, then Theme (K136); the
-    // daily targets are set in Edit plan (K56).
+    // Week title, Week view, Marks, Rest days and its colour (K218), Press animation, then Theme
+    // (K136); the daily targets are set in Edit plan (K56).
     expect(
       wrapper
         .get(PANEL)
         .findAll('[data-slot="radio-card-label"], [data-slot="segmented-control-label"]')
         .map((l) => l.text()),
-    ).toEqual(['Week title', 'Marks', 'Rest days', 'Rest day colour', 'Press animation', 'Theme'])
+    ).toEqual([
+      'Week title',
+      'Week view',
+      'Marks',
+      'Rest days',
+      'Rest day colour',
+      'Press animation',
+      'Theme',
+    ])
     expect(wrapper.get(PANEL).find('[data-slot="stepper"]').exists()).toBe(false)
     // The week is off screen, and the bar holds only the wordmark.
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
@@ -1531,7 +1579,8 @@ describe('theme', () => {
   function fakeColorScheme(dark: boolean): void {
     listeners = []
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: dark,
+      // Not the phone's query (K252): these tests are on a laptop.
+      matches: dark && !query.includes('pointer'),
       media: query,
       addEventListener: (_: string, fn: (ev: MediaQueryListEvent) => void) => listeners.push(fn),
       removeEventListener: (_: string, fn: (ev: MediaQueryListEvent) => void) =>

@@ -245,6 +245,46 @@ describe('planner store', () => {
     expect(s.savedSettings()).toMatchObject({ restLook: 'band', restColour: 'green' })
   })
 
+  it('shows Mon–Sun until the account’s Week view is known, and never sends the stand-in', () => {
+    const s = usePlannerStore()
+    expect([s.weekView, s.weekViewKnown]).toEqual(['week', false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect('weekView' in s.portableSettings()).toBe(false)
+    // A pick from Settings is known at once and goes with the account.
+    s.setWeekView('last14')
+    expect([s.weekView, s.weekViewKnown]).toEqual(['last14', true])
+    expect(s.savedSettings()).toMatchObject({ weekView: 'last14' })
+    // It isn't the device's: the settings key is untouched.
+    expect(stored(SETTINGS_KEY)).toBeNull()
+  })
+
+  it('keeps the saved Week view when settings come without one, and forgets it on sign-out', () => {
+    const s = usePlannerStore()
+    const saved = { accent: '#30d158', goals: '', limits: '' }
+    s.adopt({ ...saved, weekView: 'last7' })
+    expect([s.weekView, s.weekViewKnown]).toEqual(['last7', true])
+    // A cache or another tab from before Week view: the choice stays, and is still sent.
+    s.adopt(saved)
+    expect(s.weekView).toBe('last7')
+    expect(s.portableSettings()).toMatchObject({ weekView: 'last7' })
+    s.adopt({ ...saved, weekView: 'last14' })
+    expect(s.weekView).toBe('last14')
+    s.clear()
+    expect([s.weekView, s.weekViewKnown]).toEqual(['week', false])
+  })
+
+  it('counts the same Week view again as no change once it is known', () => {
+    const s = usePlannerStore()
+    s.adopt({ accent: '#30d158', goals: '', limits: '', weekView: 'week' })
+    s.adopt(null)
+    s.setWeekView('week')
+    expect(s.savedSettings()).toBeNull()
+    // Unknown, the same value as the stand-in is still a pick: it makes the value known.
+    s.clear()
+    s.setWeekView('week')
+    expect(s.savedSettings()).toMatchObject({ weekView: 'week' })
+  })
+
   it('plays nothing unpicked when the device asks for reduced motion; a pick plays anyway', () => {
     const s = usePlannerStore()
     s.reducedMotion = true

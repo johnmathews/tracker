@@ -17,10 +17,26 @@ export type PausedLine = { lead: string; reason: string | null }
 /**
  * The colour stops that carry a rest day's band across a paused row's single cell (K224): for each
  * rest day, the band between its column's edges, `--rest-inset` in from each, and nothing between.
- * main.css paints them as the cell's own background. Empty for a week without a rest day.
+ * main.css paints them as the cell's own background. `rest` is the cell's columns, seven for a
+ * week, or fewer for a paused stretch of a rolling window (K243). Empty without a rest day.
  */
+/**
+ * A paused stretch's week shade (K248): `tile` across its shaded days' columns, in the same form
+ * as `restStops`, for a gradient under the rest band; empty with no shaded day.
+ */
+export function shadeStops(shade: readonly boolean[]): string {
+  const at = (day: number) => `${((day * 100) / shade.length).toFixed(4)}%`
+  return shade
+    .flatMap((on, i) =>
+      on
+        ? [`transparent ${at(i)}`, 'var(--tile) 0', `var(--tile) ${at(i + 1)}`, 'transparent 0']
+        : [],
+    )
+    .join(', ')
+}
+
 export function restStops(rest: readonly boolean[] | undefined): string {
-  const at = (day: number) => `${((day * 100) / 7).toFixed(4)}%`
+  const at = (day: number) => `${((day * 100) / (rest?.length || 7)).toFixed(4)}%`
   return (rest ?? [])
     .flatMap((on, i) =>
       on
@@ -74,10 +90,18 @@ const props = defineProps<{
   animation?: PressAnimation
   /** Which days are locked (a programme tracker's, programmes spec §8): they don't press. */
   locked?: boolean[]
-  /** A paused activity's sentence (spec §9.5), read in place of its seven boxes. */
-  paused?: PausedLine | null
-  /** The week's rest days (K218), Monday first: their cells carry the band (main.css, K224). */
+  /**
+   * A paused activity's sentence (spec §9.5), read in place of its boxes: one for the whole week,
+   * or one per day in a rolling window (K243), where each paused week's days read its own.
+   */
+  paused?: PausedLine | null | (PausedLine | null)[]
+  /** The days' rest flags (K218), Monday first: their cells carry the band (main.css, K224). */
   rest?: boolean[]
+  /**
+   * Whether each day's week plans the item (K244); a day that doesn't has no box. Every day when
+   * not given.
+   */
+  planned?: boolean[]
 }>()
 const emit = defineEmits<{
   /** A press on a day (K201): a press, a long press or a triple press. */
@@ -97,8 +121,39 @@ const lines = computed(() => ({
   '--box-row': 3 + 2 * props.index,
 }))
 
-/** A paused row's band, across its rest days' columns only (K224); empty without a rest day. */
-const pausedStops = computed(() => restStops(props.rest))
+/**
+ * The row's cells, in order: a day's, or a paused stretch's, which takes the columns of the days
+ * that read the same sentence, one after another. A week's paused row is one stretch (K146).
+ */
+type Segment =
+  | { kind: 'day'; i: number }
+  | { kind: 'paused'; from: number; span: number; line: PausedLine; stops: string; shade: string }
+
+const sameLine = (a: PausedLine | null, b: PausedLine | null): boolean =>
+  a !== null && b !== null && a.lead === b.lead && a.reason === b.reason
+
+const segments = computed<Segment[]>(() => {
+  const paused = props.paused ?? null
+  const at = Array.isArray(paused) ? paused : props.days.map(() => paused)
+  const out: Segment[] = []
+  props.days.forEach((_, i) => {
+    const line = at[i] ?? null
+    const last = out.at(-1)
+    if (line === null) out.push({ kind: 'day', i })
+    else if (last?.kind === 'paused' && sameLine(last.line, line)) last.span += 1
+    else out.push({ kind: 'paused', from: i, span: 1, line, stops: '', shade: '' })
+  })
+  // A paused stretch's band, across its rest days' columns only (K224); empty without one.
+  for (const seg of out) {
+    if (seg.kind !== 'paused') continue
+    seg.stops = restStops(props.rest?.slice(seg.from, seg.from + seg.span))
+    seg.shade = shadeStops(props.days.slice(seg.from, seg.from + seg.span).map((d) => d.shade))
+  }
+  return out
+})
+
+/** A day whose week doesn't plan the item (K244): no box. */
+const off = (i: number): boolean => props.planned?.[i] === false
 </script>
 
 <!--
@@ -111,7 +166,9 @@ const pausedStops = computed(() => restStops(props.rest))
   the Tab order until F2 on its cell lets it in, and Escape leaves it (gridNav), so each grid stays
   one tab stop.
 
-  Folded, the name spans the seven days on the row's first line; the days take the second line.
+  Folded, the name spans the days on the row's first line; the days take the second line. In a
+  rolling window (K243) a day whose week doesn't plan the item has no box (K244), and a paused
+  stretch takes only its own week's days.
 
   A rest day (K218, K224): its cell carries `data-rest`, and main.css paints the band as the cell's
   own background. A paused row is one cell across the week, so it carries the band in its rest
@@ -128,7 +185,10 @@ const pausedStops = computed(() => restStops(props.rest))
         'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-[calc(var(--n)*10)] folded:pr-0 folded:pb-0.5',
       ]"
     >
-      <div class="flex min-h-11 min-w-0 items-center gap-2 folded:min-h-0">
+      <!-- Folded, held at the left edge while a 14-day window's days scroll under it (K247). -->
+      <div
+        class="flex min-h-11 min-w-0 items-center gap-2 folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
+      >
         <div class="flex min-w-0 flex-col gap-1 folded:gap-0.5">
           <!-- The name and its chips share a line, wrapping when they must (K43). -->
           <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -172,50 +232,70 @@ const pausedStops = computed(() => restStops(props.rest))
         </div>
       </div>
     </th>
-    <!-- A paused activity says so across its seven days (PlannerScreen card, K146). Its lead is
-         paused-ink at 600 (K169); the reason and the icon stay ink-secondary at 400. One span
-         holds the sentence, so it reads as one line beside the icon. -->
-    <td
-      v-if="paused"
-      role="gridcell"
-      colspan="7"
-      class="px-2 text-center align-middle text-[max(18px,calc(var(--u)*19))] leading-[1.4] text-ink-secondary screen:col-span-7 screen:flex screen:items-center screen:justify-center screen:gap-2 folded:col-[1/-1] folded:row-(--box-row) folded:min-h-12 folded:text-[16px]"
-      :class="CELL.rule"
-      :style="pausedStops ? { '--rest-stops': pausedStops } : undefined"
-      :data-rest="pausedStops ? '' : undefined"
-      data-testid="paused-row"
-    >
-      <Pause :stroke-width="1.5" aria-hidden="true" class="inline size-[18px] flex-none" />
-      <span
-        ><span class="font-semibold text-paused-ink" data-testid="paused-lead">{{
-          paused.lead
-        }}</span
-        >{{ paused.reason ? ` ${paused.reason}` : '' }}</span
+    <!-- A paused activity says so across its days (PlannerScreen card, K146): a week's seven, or in
+         a rolling window each paused week's days (K243). Its lead is paused-ink at 600 (K169); the
+         reason and the icon stay ink-secondary at 400. One span holds the sentence, so it reads as
+         one line beside the icon. -->
+    <template v-for="seg in segments" :key="seg.kind === 'day' ? days[seg.i]!.key : `p${seg.from}`">
+      <td
+        v-if="seg.kind === 'paused'"
+        role="gridcell"
+        :colspan="seg.span"
+        class="px-2 text-center align-middle text-[max(18px,calc(var(--u)*19))] leading-[1.4] text-ink-secondary screen:flex screen:items-center screen:justify-center screen:gap-2 folded:row-(--box-row) folded:min-h-12 folded:text-[16px]"
+        :class="CELL.rule"
+        :style="{
+          gridColumn: `span ${seg.span}`,
+          ...(seg.stops ? { '--rest-stops': seg.stops } : {}),
+          ...(seg.shade ? { '--shade-stops': seg.shade } : {}),
+        }"
+        :data-rest="seg.stops ? '' : undefined"
+        :data-shade="seg.shade ? '' : undefined"
+        data-testid="paused-row"
       >
-    </td>
-    <td
-      v-for="(d, i) in paused ? [] : days"
-      :key="d.key"
-      role="gridcell"
-      class="p-0 align-middle screen:[container-type:size] folded:row-(--box-row) folded:h-(--grid-box-h)"
-      :class="CELL.rule"
-      :data-rest="rest?.[i] ? '' : undefined"
-    >
-      <DayMark
-        :name="item.name"
-        :date="d.full"
-        :today="d.isToday"
-        :mark="marks[i] ?? null"
-        :count="counts?.[i] ?? 0"
-        :sets="sets ?? 0"
-        :recovery="recovery ?? false"
-        :set="markSet"
-        :animation="animation"
-        :locked="locked?.[i] ?? false"
-        :seed="`${item.id}|${d.key}`"
-        fill
-        @toggle="emit('toggle', i, $event)"
-      />
-    </td>
+        <Pause :stroke-width="1.5" aria-hidden="true" class="inline size-[18px] flex-none" />
+        <span
+          ><span class="font-semibold text-paused-ink" data-testid="paused-lead">{{
+            seg.line.lead
+          }}</span
+          >{{ seg.line.reason ? ` ${seg.line.reason}` : '' }}</span
+        >
+      </td>
+      <!-- A day whose week doesn't plan the item (K244): no box, and its name says so. -->
+      <td
+        v-else-if="off(seg.i)"
+        role="gridcell"
+        class="p-0 align-middle folded:row-(--box-row) folded:h-(--grid-box-h)"
+        :class="CELL.rule"
+        :data-rest="rest?.[seg.i] ? '' : undefined"
+        :data-shade="days[seg.i]!.shade ? '' : undefined"
+        data-testid="day-off"
+      >
+        <span class="sr-only">{{ days[seg.i]!.full }}, not in this week’s plan</span>
+      </td>
+      <td
+        v-else
+        role="gridcell"
+        class="p-0 align-middle screen:[container-type:size] folded:row-(--box-row) folded:h-(--grid-box-h)"
+        :class="CELL.rule"
+        :data-rest="rest?.[seg.i] ? '' : undefined"
+        :data-shade="days[seg.i]!.shade ? '' : undefined"
+      >
+        <DayMark
+          :name="item.name"
+          :date="days[seg.i]!.full"
+          :today="days[seg.i]!.isToday"
+          :mark="marks[seg.i] ?? null"
+          :count="counts?.[seg.i] ?? 0"
+          :sets="sets ?? 0"
+          :recovery="recovery ?? false"
+          :set="markSet"
+          :animation="animation"
+          :locked="locked?.[seg.i] ?? false"
+          :seed="`${item.id}|${days[seg.i]!.key}`"
+          fill
+          @toggle="emit('toggle', seg.i, $event)"
+        />
+      </td>
+    </template>
   </tr>
 </template>

@@ -1,0 +1,196 @@
+<title>A phone on its side</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* The stage here is the real app, photographed at a phone on its side (750 × 340, the width
+     an iPhone leaves the page in landscape) with each option's CSS applied. No new colours. */
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-md, 6px); }
+  .shots { display: grid; gap: var(--space-3, 12px); }
+  .values { margin: 0; padding-left: 1.2em; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-09 · Tracker</p>
+    <h1 class="title-1">A phone on its side</h1>
+    <p class="body">How big the week is on a phone held on its side. In landscape an iPhone leaves the
+      page about 750px wide, so the week folds as it does upright: each name on a line above its
+      boxes. The type then grows with the width, as it does on an iPad held upright (up to 1.25×
+      here), and each day is a seventh of the width. John (2026-12-09): "the ui elements are big
+      and too far apart. in portrait mode the text can be made smaller and the columns can be
+      closer together".</p>
+    <p class="body"><strong>Decided 2026-12-09:</strong> option C, “option C” (K251). Built with the bar’s arrows
+      kept at 48px and Settings’ marks at 44px, so no target drops under 44px.</p>
+    <p class="body">Each picture is the real app at 750 × 340 with the option applied: Last 14 days on
+      top, Last 7 days under it, scrolled to the Strength tracker with the bar out of the way. Only
+      a phone on its side changes. Upright, an iPad and a laptop stay as they are, and so do the
+      boxes, the colours and the rest-day look.</p>
+  </header>
+
+  <section class="option" id="now" aria-labelledby="now-h">
+    <div class="option-head">
+      <h2 class="title-2" id="now-h">As it is</h2>
+      <span class="label option-tag">Today</span>
+    </div>
+    <p class="body">Type at 1.25× a phone’s; a seventh of the width a day, so Last 14 days scrolls sideways.</p>
+    <ul class="values body"><li>Names 25px, days 25px</li><li>A day 102px wide</li><li>Last 14 days shows 7 days and scrolls to the rest</li></ul>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="shots">
+          <img class="shot" src="shots/now-14-light.png" width="750" height="340" alt="Last 14 days, As it is, light">
+          <img class="shot" src="shots/now-7-light.png" width="750" height="340" alt="Last 7 days, As it is, light">
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="shots">
+          <img class="shot" src="shots/now-14-dark.png" width="750" height="340" alt="Last 14 days, As it is, dark">
+          <img class="shot" src="shots/now-7-dark.png" width="750" height="340" alt="Last 7 days, As it is, dark">
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="option" id="a" aria-labelledby="a-h">
+    <div class="option-head">
+      <h2 class="title-2" id="a-h">A. Phone type, same columns</h2>
+      <span class="label option-tag">Option A</span>
+    </div>
+    <p class="body">The type as on a phone held upright; each day still a seventh of the width.</p>
+    <ul class="values body"><li>Names 20px, days 20px</li><li>A day 102px wide</li><li>Last 14 days still scrolls sideways</li></ul>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="shots">
+          <img class="shot" src="shots/a-14-light.png" width="750" height="340" alt="Last 14 days, Phone type, same columns, light">
+          <img class="shot" src="shots/a-7-light.png" width="750" height="340" alt="Last 7 days, Phone type, same columns, light">
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="shots">
+          <img class="shot" src="shots/a-14-dark.png" width="750" height="340" alt="Last 14 days, Phone type, same columns, dark">
+          <img class="shot" src="shots/a-7-dark.png" width="750" height="340" alt="Last 7 days, Phone type, same columns, dark">
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="option" id="b" data-recommended aria-labelledby="b-h">
+    <div class="option-head">
+      <h2 class="title-2" id="b-h">B. Phone type, every day across</h2>
+      <span class="label option-tag">Option B</span>
+    </div>
+    <p class="body">The type as upright, and the window’s days share the width, so all 14 fit with no sideways scroll.</p>
+    <ul class="values body"><li>Names 20px, days 20px</li><li>A day 51px wide in Last 14 days (about an upright phone’s), 102px in 7 days</li><li>Nothing scrolls sideways</li></ul>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="shots">
+          <img class="shot" src="shots/b-14-light.png" width="750" height="340" alt="Last 14 days, Phone type, every day across, light">
+          <img class="shot" src="shots/b-7-light.png" width="750" height="340" alt="Last 7 days, Phone type, every day across, light">
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="shots">
+          <img class="shot" src="shots/b-14-dark.png" width="750" height="340" alt="Last 14 days, Phone type, every day across, dark">
+          <img class="shot" src="shots/b-7-dark.png" width="750" height="340" alt="Last 7 days, Phone type, every day across, dark">
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="option" id="c" aria-labelledby="c-h">
+    <div class="option-head">
+      <h2 class="title-2" id="c-h">C. Smaller type, every day across</h2>
+      <span class="label option-tag">Option C</span>
+    </div>
+    <p class="body">B, with the type a step smaller and shorter rows, so one more row fits.</p>
+    <ul class="values body"><li>Names 18px, days 18px</li><li>Box rows 44px in place of 48px</li><li>A day 51px wide in Last 14 days, 102px in 7 days</li></ul>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p>
+        <div class="shots">
+          <img class="shot" src="shots/c-14-light.png" width="750" height="340" alt="Last 14 days, Smaller type, every day across, light">
+          <img class="shot" src="shots/c-7-light.png" width="750" height="340" alt="Last 7 days, Smaller type, every day across, light">
+        </div>
+      </div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p>
+        <div class="shots">
+          <img class="shot" src="shots/c-14-dark.png" width="750" height="340" alt="Last 14 days, Smaller type, every day across, dark">
+          <img class="shot" src="shots/c-7-dark.png" width="750" height="340" alt="Last 7 days, Smaller type, every day across, dark">
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="option" aria-labelledby="up-h">
+    <div class="option-head"><h2 class="title-2" id="up-h">For comparison: upright</h2>
+      <span class="label option-tag">Stays as it is</span></div>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light, Last 14 days</p>
+        <img class="shot" src="shots/upright-14-light.png" width="390" height="844" alt="Upright, Last 14 days, light" style="max-width:280px"></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark, Last 14 days</p>
+        <img class="shot" src="shots/upright-14-dark.png" width="390" height="844" alt="Upright, Last 14 days, dark" style="max-width:280px"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

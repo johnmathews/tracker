@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   dateKey,
+  daysBetween,
+  fromKey,
   dayMonth,
+  dayName,
+  dayRange,
   fullDate,
   isoWeek,
   mondayOf,
@@ -10,6 +14,8 @@ import {
   weekNumber,
   weekRange,
   weekTitle,
+  windowDates,
+  windowTitle,
 } from '@/lib/dates'
 
 describe('mondayOf', () => {
@@ -37,6 +43,23 @@ describe('mondayOf', () => {
 describe('dateKey', () => {
   it('zero-pads month and day', () => {
     expect(dateKey(new Date(2026, 0, 5))).toBe('2026-01-05')
+  })
+})
+
+describe('fromKey', () => {
+  it('reads a key back as its local midnight', () => {
+    const d = fromKey('2026-03-29')
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 2, 29, 0])
+    expect(dateKey(fromKey('2026-12-09'))).toBe('2026-12-09')
+  })
+})
+
+describe('daysBetween', () => {
+  it('counts calendar days, the clocks changing or not', () => {
+    expect(daysBetween(new Date(2026, 11, 3), new Date(2026, 11, 9))).toBe(6)
+    expect(daysBetween(new Date(2026, 11, 9, 23), new Date(2026, 11, 3, 1))).toBe(-6)
+    // Summer time starts on 29 March 2026 in Amsterdam: still 2 days.
+    expect(daysBetween(new Date(2026, 2, 28), new Date(2026, 2, 30))).toBe(2)
   })
 })
 
@@ -149,5 +172,61 @@ describe('untilText', () => {
 
   it('names the date when it is further off', () => {
     expect(untilText(at(new Date(2026, 11, 8, 7, 0)), now)).toBe('on 8 December at 07:00')
+  })
+})
+
+describe('windowDates', () => {
+  it('is the days that end on the last, earliest first (K243)', () => {
+    const days = windowDates(new Date(2026, 11, 9, 15, 30), 7).map(dateKey)
+    expect(days).toEqual([
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-05',
+      '2026-12-06',
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+    ])
+  })
+
+  it('crosses a month, a year and a clock change by the calendar', () => {
+    const days = windowDates(new Date(2027, 0, 3), 14).map(dateKey)
+    expect(days[0]).toBe('2026-12-21')
+    expect(days.at(-1)).toBe('2027-01-03')
+    // 25 October 2026 is the night the clocks go back in Europe.
+    expect(windowDates(new Date(2026, 9, 27), 3).map(dateKey)).toEqual([
+      '2026-10-25',
+      '2026-10-26',
+      '2026-10-27',
+    ])
+  })
+
+  it('starts each day at local midnight', () => {
+    expect(windowDates(new Date(2026, 11, 9, 23, 59), 1)[0]!.getHours()).toBe(0)
+  })
+})
+
+describe('dayName', () => {
+  it('is the short name a column heading shows, Monday to Sunday', () => {
+    expect(dayName(new Date(2026, 11, 7))).toBe('Mon')
+    expect(dayName(new Date(2026, 11, 13))).toBe('Sun')
+  })
+})
+
+describe('dayRange', () => {
+  it('words any run of days as the week is worded', () => {
+    expect(dayRange(new Date(2026, 11, 3), new Date(2026, 11, 9))).toBe('3–9 December')
+    expect(dayRange(new Date(2026, 10, 26), new Date(2026, 11, 9))).toBe('26 Nov – 9 Dec')
+  })
+})
+
+describe('windowTitle', () => {
+  const now = new Date(2026, 11, 9)
+
+  it('is the window’s dates, with the last day’s year when it isn’t this one', () => {
+    expect(windowTitle(new Date(2026, 10, 26), new Date(2026, 11, 2), now)).toBe('26 Nov – 2 Dec')
+    expect(windowTitle(new Date(2026, 11, 28), new Date(2027, 0, 3), now)).toBe(
+      '28 Dec – 3 Jan 2027',
+    )
   })
 })

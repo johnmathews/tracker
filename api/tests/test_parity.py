@@ -78,6 +78,8 @@ def test_finds_the_fixture_files() -> None:
     assert len([n for n, _ in MERGE if n.startswith("rest")]) >= 3
     assert "rest-settings.json" in [n for n, _ in PARSE]
     assert len([c for c in SETTINGS if "restLook" in json.dumps(c)]) >= 3
+    assert {"week-view.json", "week-view-unknown.json"} <= {n for n, _ in PARSE}
+    assert len([c for c in SETTINGS if "weekView" in json.dumps(c)]) >= 3
 
 
 @pytest.mark.parametrize(("name", "case"), PARSE, ids=[n for n, _ in PARSE])
