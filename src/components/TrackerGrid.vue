@@ -78,8 +78,8 @@ const emit = defineEmits<{
   'strip-live': [key: string | null]
   /** The same once it rests: every tracker's strip follows it. */
   'strip-rest': [key: string | null]
-  /** The strip rested near its start: load earlier weeks. */
-  'strip-more': []
+  /** The strip rested near its start: load weeks before `first`, its first day. */
+  'strip-more': [first: string]
 }>()
 
 /** A day shows as met only when it isn't a rest day: rest beats met on screen (K218, K219). */
@@ -185,10 +185,12 @@ function show(index: number, smooth = false): void {
 }
 /**
  * Measure, then stand on the day the strips rest on, once Vue has drawn the days at the new
- * width: before that the browser holds the scroll inside the old one.
+ * width: before that the browser holds the scroll inside the old one. An arrow's scroll still on
+ * its way stops there: its target counted the days as they were, before earlier weeks loaded.
  */
 function place(): void {
   if (!props.strip) return
+  aim = null
   col.value = table.value!.clientWidth / props.strip.shown
   void nextTick(() => {
     if (props.strip && table.value) show(indexOf(props.strip.last))
@@ -203,18 +205,36 @@ function onResize(): void {
 }
 /** Where the arrows' smooth scroll is going, so a press before it lands adds to it. */
 let aim: number | null = null
+/** The key of the last day on show, null at the strip's end. */
+function lastKey(): string | null {
+  const i = lastNow()
+  return i === props.days.length - 1 ? null : props.days[i]!.key
+}
+/**
+ * The strip comes to rest: on the browser's `scrollend` where it has one, which waits for a smooth
+ * scroll and its snap, else STRIP_REST_MS after the last scroll event (iOS Safari). Never while an
+ * arrow's scroll is still on its way, however long a slow frame takes: earlier weeks loading then
+ * would land it weeks out.
+ */
+const endsByItself = () => 'onscrollend' in window
 let rest: ReturnType<typeof setTimeout> | undefined
+function atRest(): void {
+  if (!props.strip) return
+  if (aim !== null && lastNow() !== aim) return
+  aim = null
+  emit('strip-rest', lastKey())
+  if (nearStart(table.value!.scrollLeft, col.value, props.strip.shown))
+    emit('strip-more', props.days[0]!.key)
+}
 function onScroll(): void {
   if (!props.strip) return
-  const i = lastNow()
-  const key = i === props.days.length - 1 ? null : props.days[i]!.key
-  emit('strip-live', key)
+  emit('strip-live', lastKey())
   clearTimeout(rest)
-  rest = setTimeout(() => {
-    aim = null
-    emit('strip-rest', key)
-    if (nearStart(table.value!.scrollLeft, col.value, props.strip!.shown)) emit('strip-more')
-  }, STRIP_REST_MS)
+  if (!endsByItself()) rest = setTimeout(atRest, STRIP_REST_MS)
+}
+/** A finger takes over from an arrow's scroll. */
+function onPointerDown(): void {
+  aim = null
 }
 let observer: ResizeObserver | undefined
 onMounted(() => {
@@ -305,6 +325,8 @@ watch(
     :data-days="days.length"
     :data-strip="strip ? '' : undefined"
     @scroll.passive="onScroll"
+    @scrollend="atRest"
+    @pointerdown="onPointerDown"
   >
     <!-- Paper's column widths; on screen the grid's template sets them, and a colgroup would be
          a grid item. -->

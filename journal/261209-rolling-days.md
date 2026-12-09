@@ -127,6 +127,17 @@ on its own, so its runs said nothing.
 
 The phone's K231 swipe test moved to an iPad held upright, which keeps the week and its swipe.
 
+CI's e2e job then failed on the arrows test, which had passed every local run. GitHub's slower
+runner was the difference: with the CPU throttled 6× it failed locally too. Three faults showed
+under load. The strip counted as at rest whenever 160ms passed with no scroll event, which a slow
+frame mid-arrow can do, so earlier weeks loaded under a scroll on its way and it landed weeks out.
+Every tracker's strip asked for more weeks as it rested, so one rest loaded four weeks per
+tracker. And an arrow's target, counted before weeks loaded, was used after. Now the strip rests on
+the browser's `scrollend` where it has one (the timer stays for iOS Safari), never while an arrow
+is still on its way, only the first ask from a start loads, and a load forgets the arrow's target.
+The test itself had assumed the strip stops at its first Monday on the third press; that held only
+when no pause let weeks load first, so it now waits for the load.
+
 ## 7. What is left open
 
 - On the iPhone: whether flings up and down feel as before with the strip, and whether four

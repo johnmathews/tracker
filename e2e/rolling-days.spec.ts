@@ -234,25 +234,23 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
     await expect(label).toHaveText('Last 7 days')
     const grid = strength(page)
     expect(await onShow(grid)).toBe(7)
-    await page.getByRole('button', { name: 'Previous week' }).click()
-    await expect(label).toHaveText('8–14 October')
-    await page.getByRole('button', { name: 'Previous week' }).click()
-    await expect(label).toHaveText('1–7 October')
-    // The strip holds four weeks at first, from Monday 28 September: it stops at its start, and
-    // once it rests there earlier weeks load, the same days still on show.
+    // The strip holds four weeks at first, from Monday 28 September. Resting within two weeks of
+    // its start, it loads earlier weeks, the same days still on show.
     const before = await grid.locator('[data-testid="day-head"]').count()
     await page.getByRole('button', { name: 'Previous week' }).click()
-    await expect(label).toHaveText('28 Sept – 4 Oct')
+    await expect(label).toHaveText('8–14 October')
     await expect
       .poll(() => grid.locator('[data-testid="day-head"]').count())
       .toBeGreaterThan(before)
-    await expect(label).toHaveText('28 Sept – 4 Oct')
+    await expect(label).toHaveText('8–14 October')
     await page.getByRole('button', { name: 'Previous week' }).click()
-    await expect(label).toHaveText('21–27 September')
+    await expect(label).toHaveText('1–7 October')
+    await page.getByRole('button', { name: 'Previous week' }).click()
+    await expect(label).toHaveText('24–30 September')
     // Presses before the strip lands add up.
     await page.getByRole('button', { name: 'Next week' }).click()
     await page.getByRole('button', { name: 'Next week' }).click()
-    await expect(label).toHaveText('5–11 October')
+    await expect(label).toHaveText('8–14 October')
     await expect(page.getByTestId('this-week-button')).toHaveText('View today')
     await page.getByTestId('this-week-button').click()
     await expect(label).toHaveText('Last 7 days')

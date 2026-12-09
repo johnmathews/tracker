@@ -241,8 +241,10 @@ export const usePlannerStore = defineStore('planner', () => {
     () =>
       onShow.value.first.getDay() === 1 && daysBetween(onShow.value.first, onShow.value.last) === 6,
   )
-  /** More weeks at the strip's start, as the person nears it. */
-  function loadEarlier(): void {
+  /** More weeks at the strip's start, as the person nears it; `first` is the asking strip's first day. */
+  function loadEarlier(first?: string): void {
+    // Every tracker's strip asks as it rests: the first ask from that start loads.
+    if (first !== undefined && first !== dateKey(stripDates.value[0]!)) return
     stripWeeks.value += STRIP_MORE
   }
   /** The last day on show as the strip moves, for the title. */

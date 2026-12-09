@@ -73,6 +73,15 @@ describe('the strip of days on a phone (K252)', () => {
     expect(p.days.at(-1)!.key).toBe('2026-12-09')
   })
 
+  it('loads once for each tracker’s ask from the same start', () => {
+    const p = phone('last7')
+    const first = p.days[0]!.key
+    p.loadEarlier(first)
+    p.loadEarlier(first)
+    p.loadEarlier(first)
+    expect(p.days[0]!.key).toBe(mondayBack(STRIP_WEEKS + STRIP_MORE - 1))
+  })
+
   it('follows today across midnight', () => {
     const p = phone('last7')
     vi.setSystemTime(new Date(2026, 11, 10, 0, 1))

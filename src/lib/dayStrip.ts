@@ -4,7 +4,10 @@
  * position is the first day on show times `col`, so the last is `shown - 1` days on.
  */
 
-/** How long after its last scroll event the strip counts as at rest: iOS fires none once it stops. */
+/**
+ * How long after its last scroll event the strip counts as at rest, where the browser has no
+ * `scrollend` (iOS Safari): it fires no event once a scroll stops.
+ */
 export const STRIP_REST_MS = 160
 
 /**

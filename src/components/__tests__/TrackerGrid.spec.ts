@@ -268,8 +268,17 @@ describe('TrackerGrid, the days as one strip on a phone (K252)', () => {
   const S38 = strip(38)
   const moved: { left: number; behavior: string }[] = []
   let observed: (() => void) | undefined
+  // jsdom has `scrollend`; iOS Safari, the strip's phone, hasn't: these tests rest on the timer.
+  let scrollEnd: { owner: object; desc: PropertyDescriptor } | undefined
 
   beforeEach(() => {
+    for (let o: object | null = window; o; o = Object.getPrototypeOf(o)) {
+      const desc = Object.getOwnPropertyDescriptor(o, 'onscrollend')
+      if (!desc) continue
+      scrollEnd = { owner: o, desc }
+      Reflect.deleteProperty(o, 'onscrollend')
+      break
+    }
     vi.useFakeTimers()
     moved.length = 0
     Object.defineProperty(HTMLTableElement.prototype, 'clientWidth', {
@@ -295,6 +304,7 @@ describe('TrackerGrid, the days as one strip on a phone (K252)', () => {
     )
   })
   afterEach(() => {
+    if (scrollEnd) Object.defineProperty(scrollEnd.owner, 'onscrollend', scrollEnd.desc)
     vi.useRealTimers()
     vi.unstubAllGlobals()
     Reflect.deleteProperty(HTMLTableElement.prototype, 'clientWidth')
@@ -355,11 +365,55 @@ describe('TrackerGrid, the days as one strip on a phone (K252)', () => {
     expect(wrapper!.emitted('strip-rest')!.at(-1)).toEqual([null])
   })
 
-  it('asks for more weeks when it rests near its start', async () => {
+  it('asks for more weeks when it rests near its start, naming its first day', async () => {
     await mountStrip()
     await scrollTo(100)
     vi.advanceTimersByTime(STRIP_REST_MS)
-    expect(wrapper!.emitted('strip-more')).toHaveLength(1)
+    expect(wrapper!.emitted('strip-more')).toEqual([['k0']])
+  })
+
+  it('isn’t at rest while an arrow’s scroll is on its way, however long a frame takes', async () => {
+    await mountStrip()
+    await wrapper!.setProps({ strip: on(null, { by: -7, n: 1 }) })
+    // A slow frame: the scroll is partway, and no event comes for longer than the rest.
+    wrapper!.get('table').element.scrollLeft = 1400
+    await scrollTo(1400)
+    vi.advanceTimersByTime(STRIP_REST_MS * 3)
+    expect(wrapper!.emitted('strip-rest')).toBeUndefined()
+    await scrollTo(1200)
+    vi.advanceTimersByTime(STRIP_REST_MS)
+    expect(wrapper!.emitted('strip-rest')!.at(-1)).toEqual(['k30'])
+  })
+
+  it('forgets where an arrow was going once earlier weeks load, its days counted afresh', async () => {
+    await mountStrip({ strip: on('k20') })
+    await wrapper!.setProps({ strip: on('k20', { by: -7, n: 1 }) })
+    // Weeks load before it rests: k20 is now 7 days further in, and placed there.
+    await wrapper!.setProps({ days: strip(45, -7), marksFor: () => Array(45).fill(null) })
+    await nextTick()
+    await nextTick()
+    expect(moved.at(-1)).toEqual({ left: 1050, behavior: 'auto' })
+    await wrapper!.setProps({ strip: on('k20', { by: -7, n: 2 }) })
+    expect(moved.at(-1)).toEqual({ left: 700, behavior: 'smooth' })
+  })
+
+  it('lets a finger take over from an arrow’s scroll', async () => {
+    await mountStrip()
+    await wrapper!.setProps({ strip: on(null, { by: -7, n: 1 }) })
+    wrapper!.get('table').element.dispatchEvent(new Event('pointerdown'))
+    await scrollTo(700)
+    vi.advanceTimersByTime(STRIP_REST_MS)
+    expect(wrapper!.emitted('strip-rest')!.at(-1)).toEqual(['k20'])
+  })
+
+  it('rests on the browser’s scrollend where it has one, not on a timer', async () => {
+    vi.stubGlobal('onscrollend', null)
+    await mountStrip()
+    await scrollTo(700)
+    vi.advanceTimersByTime(STRIP_REST_MS * 3)
+    expect(wrapper!.emitted('strip-rest')).toBeUndefined()
+    wrapper!.get('table').element.dispatchEvent(new Event('scrollend'))
+    expect(wrapper!.emitted('strip-rest')!.at(-1)).toEqual(['k20'])
   })
 
   it('follows another tracker’s strip once it rests, and stays put when it is already there', async () => {
@@ -379,6 +433,7 @@ describe('TrackerGrid, the days as one strip on a phone (K252)', () => {
     await wrapper!.setProps({ strip: on(null, { by: -7, n: 1 }) })
     expect(moved.at(-1)).toEqual({ left: 1200, behavior: 'smooth' })
     // A finger takes it on from there; once it rests, the next arrow counts from where it is.
+    wrapper!.get('table').element.dispatchEvent(new Event('pointerdown'))
     await scrollTo(100)
     vi.advanceTimersByTime(STRIP_REST_MS)
     await wrapper!.setProps({ strip: on(null, { by: -7, n: 2 }) })

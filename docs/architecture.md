@@ -346,8 +346,11 @@ folded: upright under 600px wide, or on its side 540px tall or less and under 76
 `loadEarlier` adds `STRIP_MORE` (4). `stripShown` is 7, or 14 for Last 14 days on its side. The
 grid keeps the scroll (`src/lib/dayStrip.ts` holds its arithmetic): it measures its width with a
 ResizeObserver (a new width only, so iOS's toolbar doesn't move it), sets `--strip-col`, and says
-the last day on show as it moves (`setStripLive`) and once it rests (`setStripRest`, 160ms after
-the last scroll event; null at the end), asking for earlier weeks when it rests near its start.
+the last day on show as it moves (`setStripLive`) and once it rests (`setStripRest`; null at the
+end), asking for earlier weeks when it rests near its start. It rests on the browser's `scrollend`
+where it has one, else 160ms after the last scroll event (iOS Safari), and never while an arrow's
+scroll is still on its way. Every tracker's strip asks with its first day, and only the first ask
+from that start loads (`loadEarlier(first)`), so four weeks load at a time, not four per tracker.
 The store keeps `stripLive` for the title and `stripLast` for the strips: each grid follows
 `stripLast` only once it changes, since moving a strip mid-scroll would snap it. `label`,
 `barLabel`, `otherWeek` and `numberedWeek` (the week a "Week 46" title stands for, for a screen
