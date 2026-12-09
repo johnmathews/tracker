@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-08T23:34:00Z",
+    "at": "2026-12-09T22:23:00Z",
     "via": "Claude Code",
-    "note": "K237-K242: the new item page's Notes is an open 3-line box (K237; ItemPage); Measure gains Steps (K238) and Run, which greys Sets, Reps and Sides (K239; ItemPage, ActivityCard, NewTrackerPage); a run's box counts days of recovery 0 to 3, always green (K240; DayMark); SegmentedControl's Disabled state fades its label, and it takes 4 to 5 one-word options (K241); the builder's Measure is Reps, Time, Steps, Run, None (K242; ActivityCard, ProgrammeBuilder, ValueField); a run's stray count above 3 days shows as none (K240; DayMark)."
+    "note": "K243-K253: Week view in Settings, Mon-Sun, Last 7 days or Last 14 days, the rolling views ending on today with each day its own week's (K243-K247; SettingsPage, WeekGrid, Header); an even week's shade and the sliding days (K248-K250; WeekGrid); a phone on its side folds at n 0.9 and keeps each tracker's title line, the handle in its middle (K251; WeekGrid, SectionHeader, PlannerScreen, Header); on a phone the days are one strip that scrolls and snaps to a day, ending at today, with no week swipe (K252; WeekGrid, PlannerScreen); Mon-Sun scrolls a day at a time there and is shaded too (K253; WeekGrid)."
   },
   "layout": "files",
   "libraries": [],
