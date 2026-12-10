@@ -222,10 +222,12 @@ mark and details writes, so a later read returns what the app wrote.
   flings through `Input.dispatchTouchEvent` (a touch start, ten moves a frame apart, and the lift
   while still moving; `Input.synthesizeScrollGesture` scrolls nothing in headless Linux): a fling up
   from Cardio onto a tall Strength ends at its top, in one movement, never turning back or setting
-  off again after slowing (K116, K118); Edit plan's frame is a 4px line along the top there (K117, K162);
+  off again after slowing (K116, K118), skipped on CI, where a fling stops short on GitHub's slow
+  runners (JOH-32); Edit plan's frame is a 4px line along the top there (K117, K162);
+  on an iPad held upright (820×1180), since a phone has the strip of days instead (K252),
   a sideways swipe goes to the next or the previous week, one starting on a day box marking
   nothing, the tracker on show resting just under the band each time (K234), while a scroll up or
-  down and a short sideways movement leave the week alone (K231); and along the top edge only the
+  down and a short sideways movement leave the week alone (K231); and, on the phone again, along the top edge only the
   week band is pinned, the handle inside it (K233).
 - `week-title.spec.ts`: "View current week" (K130) follows the bar's next-week arrow in Edit plan
   and the band's title in the week view, the two centred together, only on another week;
@@ -234,6 +236,15 @@ mark and details writes, so a later read returns what the app wrote.
   the title at its 30px as a quiet link (15px, `ink-secondary`, underlined, a 44px target; K235),
   the band 28px taller until this week is back, the first screen under
   it, nothing sticking out for "20–26 October 2025"; the bar puts it under the week.
+- `rolling-days.spec.ts`: the Week view (K243–K253). At 1280 wide, Last 7 days ends on today and a
+  press on last Saturday saves to last week; Last 14 days has 14 columns across three weeks, and
+  Mon–Sun is the week again; week 42 is shaded in Last 14 days and nothing in Mon–Sun (K248); the
+  days slide and the names hold still when the window moves, and fade in with nothing sliding under
+  reduced motion (K249, K250). At 390 wide a phone's strip of days (K252): Mon–Sun runs back a day
+  at a time to this Sunday with the title following; the arrows scroll 7 days, View today goes
+  back, and earlier weeks load; Edit plan opens on the week on show and the strip comes back to it.
+  On its side at 750×340, Last 14 days fits every day at 18px type and Last 7 days keeps a seventh
+  each (K251); on paper, Last 14 days prints all fourteen days across landscape A4 (K247).
 - `demo.spec.ts`: the visitor demo at 375px against the mocked API (K212–K217). Try the demo lands
   in the week with the DemoNotice line, and Keep this account turns it into a member; the sign-in
   card says an ended demo was deleted, and the device holds none of its data; and axe finds
@@ -255,7 +266,8 @@ CI (`.github/workflows/ci.yml`) runs three jobs on every pull request and every 
 "tokens.css is current" (`npm run tokens` followed by
 `git diff --exit-code src/styles/tokens.css`), and "App icon is current"
 (`python3 scripts/app_icon.py --check`). `e2e` installs Chromium and runs `npm run test:e2e`,
-keeping traces of a failure. `api` checks the Python service. One convention has no check yet: unit
+keeping traces of a failure, within 15 minutes; on CI (`process.env.CI`) it skips the touch fling
+tests (JOH-32). `api` checks the Python service. One convention has no check yet: unit
 tests should not query styling classes.
 
 ## 4. Tests
@@ -264,7 +276,14 @@ The app's tests sit in `__tests__/` next to the code they cover (the API's are i
 listed in [api.md](api.md) §10):
 
 - `src/lib/__tests__/dates.spec.ts`: Monday maths, offsets, year boundary, the 2026-10-25 week (a
-  DST change in EU timezones), labels, and the ISO week number across 2026's week 53 (K131).
+  DST change in EU timezones), labels, the ISO week number across 2026's week 53 (K131), and the
+  rolling windows' days and titles (K243, K246).
+- `src/lib/__tests__/daySlide.spec.ts`: the days sliding when the window moves (K249): out and in
+  by the days moved, no further than the days shown, a scrolled grid keeping its place, a fade
+  under reduced motion (K250), stopping when a new move starts, and nothing without `animate`.
+- `src/lib/__tests__/dayStrip.spec.ts`: a phone's strip of days (K252): the last day on show from
+  the scroll, the scroll that puts a day at the right edge, near its start within two screens, and
+  the rest a moment after the last scroll where the browser has no `scrollend`.
 - `src/lib/__tests__/storage.spec.ts`: v2 plan validation and round-trip, migration from the v1
   (prototype) format, log normalisation, sets and weight, diet parsing, settings parsing,
   skip-unchanged writes, storage that throws, a cardio item's time and distance and no default
@@ -496,6 +515,14 @@ listed in [api.md](api.md) §10):
   `savedSettings` (tracked in memory, set by adopting or changing settings, never by the theme),
   no note kept in the week (an exercise's notes are its details), and `clear` forgetting the
   details too.
+- `src/stores/__tests__/plannerWindow.spec.ts`: the Week view's columns (K243): Mon–Sun by
+  default, Last 7 days and Last 14 days ending on today, moving 7 days a press with a title by
+  dates (K246), Edit plan showing the week holding the last day, the shade on an even week's days
+  (K248) and the move the days slide by (K249).
+- `src/stores/__tests__/plannerStrip.spec.ts`: the strip of days on a phone (K252): on only on a
+  phone and out of Edit plan, its days back from today (Mon–Sun: this Sunday), more weeks loading
+  once per ask with the last day kept, midnight, its title, the arrows, Edit plan from it and back,
+  signing out, and the weeks it spans.
 - `src/stores/__tests__/trackers.spec.ts`: the trackers store (K123): the account's trackers in
   the week's order, the weeks a tracker shows in (spec §2), creating one last and empty in the week
   on screen, the name rules and the 100-tracker cap, renaming, ending from the week on screen while
@@ -600,7 +627,7 @@ listed in [api.md](api.md) §10):
   address; Daily goal, on by default, unknown until read
   (K85); turned off it saves with the account, hides both steppers and every met day (exercises and
   foods), and back on the numbers return; an off read from the account goes with the next settings
-  write. Then Export and Import with Ask's history (the server's conversations in the file, none
+  write. Week view (K243) saves with the account. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,

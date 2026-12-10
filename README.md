@@ -105,8 +105,11 @@
   screens wrap round: scrolling on past the last brings the first up from below, and scrolling up
   past the first brings the last down from above. Held upright, a phone or an iPad folds the week: each row's name
   above its seven boxes. A day that reaches its daily target turns green (while Daily goal is on).
+- **Week view.** Settings picks **Mon–Sun**, **Last 7 days** or **Last 14 days**. The last two end
+  on today, so on a Monday you still see last weekend, and every second week is shaded. On a phone
+  the days are one strip that scrolls sideways and snaps to a day, back as far as you scroll.
 - **Settings** is a page of its own. It sets how marks are drawn (Squiggles, Filled in, Ticks, Stamped ticks,
-  Faces or Stamped faces) and the theme (System, Light or Dark). It has the **Daily goal** switch,
+  Faces or Stamped faces), the theme (System, Light or Dark) and the Week view. It has the **Daily goal** switch,
   which turns the daily targets and green days on or off on every device. It also holds export and
   import, and the Claude connections. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data` and

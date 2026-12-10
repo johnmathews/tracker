@@ -25,7 +25,7 @@ A laptop keeps today's week at a time.
 
 **Status:** decided, A (K252, K253)
 
-**Link:** https://claude.ai/artifact/JrhfwXCssynhzqe4VNWUR3 (and on the local network, http://100.117.45.121:5182 while the server runs)
+**Link:** https://claude.ai/artifact/JrhfwXCssynhzqe4VNWUR3 (and on the local network, the Mac's Tailscale address, port 5182, while the server runs)
 
 ## Options
 

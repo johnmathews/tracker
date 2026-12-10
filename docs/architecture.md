@@ -173,7 +173,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       and Full screen (useFullscreen, where the browser has one), both left out
 │                       below 640px wide (K160), and Profile, which opens the profile Menu: Signed in
 │                       as, Profile and Sign out (useSignOut, K106); the week's keys E, Esc,
-│                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178), and a sideways swipe for the week (useWeekSwipe, K231); full width, sized by main.css's --bar-* (K47, K49); on the
+│                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178), and a sideways swipe for the week on a touch screen other than a phone's strip of days (useWeekSwipe, K231, K252); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until a long press or the handle opens
 │                       Edit plan (useBarReveal, §6.6)
 ├── DemoStatus.vue      the DemoNotice line under the header while a demo account is signed in,

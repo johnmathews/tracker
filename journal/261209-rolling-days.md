@@ -2,7 +2,7 @@
 
 > Purpose
 >
-> Records K243 to K247, built 2026-12-09 in engineering-team run manual-20261209T142632Z: a Week
+> Records K243 to K253, built 2026-12-09 in engineering-team run manual-20261209T142632Z: a Week
 > view setting with two rolling windows that end on today.
 
 ## 1. The request
@@ -138,7 +138,28 @@ is still on its way, only the first ask from a start loads, and a load forgets t
 The test itself had assumed the strip stops at its first Monday on the third press; that held only
 when no pause let weeks load first, so it now waits for the load.
 
-## 7. What is left open
+## 7. The wrap-up (2026-12-10)
+
+`/done` ran after the deploy, at 08:15 CET. A fresh review of the five commits found no important
+defect and four small ones:
+
+- Confirmed: `toEnd` could read a grid that had unmounted between a day change and its tick. A test
+  now unmounts in that gap; it failed on the old code with "Cannot read properties of null" and
+  passes with the guard.
+- Confirmed: a dead `rolling.value ||` in Edit plan's exit, where Edit plan is still on and
+  `rolling` is always false. Removed.
+- Strongly supported: 2026 has 53 ISO weeks, so weeks 53 and 1 are both odd and neither is shaded
+  (K248 shades even weeks). Filed as JOH-33, because the rule is John's decision.
+- Left as is: changing the Week view keeps the laptop's place (`weekOffset`), so three weeks back
+  in Mon–Sun becomes the window ending three weeks back. It reads as keeping your place.
+
+A docs audit found the e2e timeout still at 10 minutes in `docs/deployment.md`, the touch tests'
+swipe still on a phone, no entry for `rolling-days.spec.ts` or the five new unit specs, and the
+README without the Week view. All fixed. The mockup `261209-day-strip`'s README held the Mac's
+Tailscale address in a public repo; it now names the address without the number. It stays in git
+history, and only the tailnet can reach it.
+
+## 8. What is left open
 
 - On the iPhone: whether flings up and down feel as before with the strip, and whether four
   weeks loads smoothly as the strip nears its start.
