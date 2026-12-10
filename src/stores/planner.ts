@@ -387,7 +387,8 @@ export const usePlannerStore = defineStore('planner', () => {
           : offset === 0
             ? null
             : dateKey(
-                rolling.value || windowLength.value !== null
+                // Edit plan is still on here, so `rolling` reads false: ask the view itself.
+                windowLength.value !== null
                   ? addDays(now.value, 7 * offset)
                   : addDays(mondayOf(now.value, offset), 6),
               ),

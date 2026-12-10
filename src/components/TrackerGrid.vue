@@ -125,8 +125,9 @@ useGridNav(table, {
 function toEnd(): void {
   // Without overflow a browser holds scrollLeft at 0, so this needs no check for it. The strip
   // places itself (below).
-  if (props.strip) return
-  const el = table.value!
+  // The grid may be gone by the tick a day change queued this for.
+  const el = table.value
+  if (props.strip || !el) return
   el.scrollLeft = el.scrollWidth
 }
 onMounted(toEnd)

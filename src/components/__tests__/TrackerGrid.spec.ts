@@ -94,6 +94,20 @@ describe('TrackerGrid (K120)', () => {
   })
 })
 
+describe('TrackerGrid, gone before its scroll', () => {
+  it('scrolls nothing when it unmounts between a day change and the tick it queued', async () => {
+    mountGrid()
+    void wrapper!.setProps({ days: DAYS.map((d) => ({ ...d, key: `${d.key}n` })) })
+    // The flush runs the watcher, which queues the scroll after this await's own continuation.
+    await nextTick()
+    const table = wrapper!.get('table').element
+    wrapper!.unmount()
+    wrapper = undefined
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(table.scrollLeft).toBe(0)
+  })
+})
+
 describe('TrackerGrid, a rest day (K218, K223, K224)', () => {
   const REST = [false, false, true, false, false, false, false]
   const names = () => wrapper!.findAll('[data-slot="rest-day-button"]')
