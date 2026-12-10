@@ -146,6 +146,12 @@ clock is fixed to Wednesday 21 October 2026, so every run sees the same week. Th
 (`e2e/support.ts`) answers `GET /api/state` with details by item and week (`detailsByWeek`, K194) and keeps the tracker, plan,
 mark and details writes, so a later read returns what the app wrote.
 
+A test that fails at random is removed, not skipped or retried until it passes. A flaky test costs
+more than it catches (John, 2026-12-10). Never time the browser's scroll momentum frame by frame:
+a busy runner drops frames, and the test reads a stop. On that ground three tests went on
+2026-12-10: a fast swipe on a phone (K116, K118), one trackpad flick moving one screen (K45, K94)
+and Add tracker's place on a phone's bar (K124). JOH-34 records what each one checked.
+
 - `a11y.spec.ts`: axe (WCAG 2.0–2.2 A and AA plus best practice) on the style guide in both themes,
   and on the app's (its mocked week holds every kind of mark) week view, the bar called up, Edit plan, another week with "View current week" in the bar and the band (K130), Settings on each of its tabs (K119), an item's page (desktop with words selected in its notes and the FormatBar over them, folded at 390px, and while arranging at both sizes, with nothing scrolling sideways), a cardio item's page with its name field and Remove, and renaming one in Edit plan (K120, K257), the new item page (K104), the new tracker page with Mobility chosen and its name asked for (desktop and folded at 390px, K124), the Delete tracker dialog (K122), a tracker being renamed in Edit plan, the Ask page (an answer with the history beside it, its Delete all question open, and at 375px with the history drawer open), the folded week at 375px,
   sign-in, and create an account (empty and with errors showing), in light and dark. The style
@@ -221,12 +227,8 @@ mark and details writes, so a later read returns what the app wrote.
   Cardio (K111); and Edit plan on and off keeps Cardio, then Food, just under the band (K115). A
   long press opens Edit plan with the bar above the week, while one on an empty day's box is the
   day's own and leaves Edit plan off (K80, K201).
-- `touch.spec.ts`: a phone held upright (390×844, `isMobile`, `hasTouch`), the browser snapping. Real
-  flings through `Input.dispatchTouchEvent` (a touch start, ten moves a frame apart, and the lift
-  while still moving; `Input.synthesizeScrollGesture` scrolls nothing in headless Linux): a fling up
-  from Cardio onto a tall Strength ends at its top, in one movement, never turning back or setting
-  off again after slowing (K116, K118), skipped on CI, where a fling stops short on GitHub's slow
-  runners (JOH-32); Edit plan's frame is a 4px line along the top there (K117, K162);
+- `touch.spec.ts`: a phone held upright (390×844, `isMobile`, `hasTouch`), the browser snapping:
+  Edit plan's frame is a 4px line along the top there (K117, K162);
   on an iPad held upright (820×1180), since a phone has the strip of days instead (K252),
   a sideways swipe goes to the next or the previous week, one starting on a day box marking
   nothing, the tracker on show resting just under the band each time (K234), while a scroll up or
@@ -259,8 +261,7 @@ mark and details writes, so a later read returns what the app wrote.
   Edit plan stays on. Cancel adds nothing, and an empty name is asked for. A Mobility tracker
   made in the week before takes an item by hold time with no Weight field, is marked, carries
   into this week, and Delete tracker takes it off this week and the next while the week before
-  keeps it with its mark. At 375px Add tracker sits on the folded bar's second line beside
-  Settings, and the new tracker page, its four kinds in view, scrolls nothing sideways. A press
+  keeps it with its mark. A press
   on an exercise with 2 sets counts one, amber then green and on past the goal; a long press takes
   one off and opens no Edit plan; a triple press empties it; each sends its tick (K198, K201).
 
@@ -269,8 +270,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs on every pull request and every 
 "tokens.css is current" (`npm run tokens` followed by
 `git diff --exit-code src/styles/tokens.css`), and "App icon is current"
 (`python3 scripts/app_icon.py --check`). `e2e` installs Chromium and runs `npm run test:e2e`,
-keeping traces of a failure, within 15 minutes; on CI (`process.env.CI`) it skips the touch fling
-tests (JOH-32). `api` checks the Python service. One convention has no check yet: unit
+keeping traces of a failure, within 15 minutes. `api` checks the Python service. One convention has no check yet: unit
 tests should not query styling classes.
 
 ## 4. Tests

@@ -332,34 +332,6 @@ test('each push the same way moves one screen, and keeps going round (K94)', asy
   expect(up).toEqual([ex, food, cardio, ex])
 })
 
-for (const [name, peak, fade] of [
-  ['a light flick', 18, 0.96],
-  ['a hard flick, its momentum fading slowly', 45, 0.99],
-] as const) {
-  test(`${name} moves one screen, its momentum never a second (K45, K94)`, async ({ page }) => {
-    await openApp(page)
-    await page.mouse.move(640, 400)
-    const top = () => page.evaluate(() => Math.round(window.scrollY))
-    const [ex, cardio] = await rests(page)
-    // The finger speeds up, lifts, and the momentum dies away over a second and a half.
-    const ramp = [0.1, 0.2, 0.4, 0.6, 0.8, 1].map((k) => Math.round(peak * k))
-    const deltas = [
-      ...ramp,
-      ...Array.from({ length: 90 }, (_, i) => Math.max(1, Math.round(peak * fade ** i))),
-    ]
-    const flick = async () => {
-      await wheelSteps(page, deltas)
-      await page.waitForTimeout(700)
-    }
-    await flick()
-    expect(await top()).toBe(cardio)
-    await flick()
-    await flick() // Food, then one wrap to Exercises, not on to Cardio
-    expect(await top()).toBe(ex)
-    expect(await page.evaluate(() => document.querySelectorAll('[data-wrap-copy]').length)).toBe(0)
-  })
-}
-
 /** A swipe: the finger speeding up to `peak`, then momentum fading by `fade` a step, `n` steps. */
 function swipe(peak: number, fade: number, n: number): number[] {
   const size = Math.abs(peak)

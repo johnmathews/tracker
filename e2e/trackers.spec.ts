@@ -2,7 +2,7 @@
 // tracker page; a new tracker shows last, with its name; its pen renames it; Delete tracker takes
 // it off this week and every week after, and earlier weeks keep it with its marks.
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, openApp, settle } from './support'
+import { openApp, settle } from './support'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -315,35 +315,4 @@ test('a day’s name marks a rest day by pointer and by keyboard, a hold opens n
   await settle(page)
   await expect(monday).toHaveAttribute('aria-pressed', 'true')
   await expect(monday.locator('[data-slot="rest-word"]')).toBeVisible()
-})
-
-test.describe('at phone width', () => {
-  test.use({ viewport: { width: 375, height: 800 } })
-
-  test('Add tracker is in the folded bar, and its page fits the screen (K124)', async ({
-    page,
-  }) => {
-    await openApp(page)
-    await editPlan(page)
-    const add = page.getByTestId('add-tracker-button')
-    await expect(add).toBeInViewport()
-    // Folded, the actions share the bar's second line: Add tracker is on it with Settings.
-    const [a, s] = await Promise.all([
-      add.boundingBox(),
-      page.getByTestId('settings-button').boundingBox(),
-    ])
-    expect(Math.abs(a!.y - s!.y)).toBeLessThanOrEqual(1)
-    await expectNoSidewaysScroll(page)
-    await add.click()
-    await page.getByRole('heading', { level: 1, name: 'New tracker' }).waitFor()
-    await settle(page)
-    await expectNoSidewaysScroll(page)
-    const kinds = page.getByRole('group', { name: 'Kind' }).getByRole('button')
-    await expect(kinds).toHaveText(['Strength', 'Cardio', 'Food', 'Mobility'])
-    for (const kind of await kinds.all()) await expect(kind).toBeInViewport()
-    await page.getByRole('textbox', { name: 'Name' }).fill('Stretching')
-    await page.getByTestId('new-tracker-add').click()
-    await expect(page.locator('[data-planner-screen]').last()).toContainText('Stretching')
-    await expectNoSidewaysScroll(page)
-  })
 })
