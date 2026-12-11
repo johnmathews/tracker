@@ -158,9 +158,11 @@ async function openAdd(tracker = 'exercise') {
   return wrapper.get('[data-testid="new-item-page"]')
 }
 
-/** Adds the item on the new item page, as its Add button would, and goes back to the week. */
+/** Adds the item on the new item page, as Enter in its name does, and goes back to the week. */
 async function submit(page: Omit<DOMWrapper<Element>, 'exists'>): Promise<void> {
-  await page.get('form').trigger('submit')
+  await page.get('[data-testid="item-name-field"]').trigger('keydown', { key: 'Enter' })
+  await settle()
+  await page.get('[data-testid="back-to-week"]').trigger('click')
   await settle()
 }
 
@@ -239,11 +241,7 @@ describe('App', () => {
     expect(foodTotal(3)).toBe('1 of 3')
     location.hash = '#/item/diet/nuts'
     await settle()
-    const fewer = wrapper
-      .get('[data-testid="item-page"]')
-      .get('button[aria-label="Fewer times a week"]')
-    await fewer.trigger('click')
-    await fewer.trigger('click')
+    await wrapper.get('[data-testid="item-page"]').get('input[data-field="target"]').setValue('1')
     await backToWeek()
     expect(foodTotal(3)).toBe('1 of 1')
   })
@@ -508,8 +506,8 @@ describe('the addresses that name a tracker (K123, K124)', () => {
     location.hash = '#/new/xup'
     await settle()
     const page = wrapper.get('[data-testid="new-item-page"]')
-    expect(page.get('h1').text()).toBe('New exercise')
-    await typeTitle(page.get('[data-testid="new-name-field"]'), 'Rows')
+    expect(page.get('[data-testid="item-type"]').text()).toBe('New exercise')
+    await typeTitle(page.get('[data-testid="item-name-field"]'), 'Rows')
     await submit(page)
     // Back on the week, outside Edit plan: there is no Add button to take focus.
     expect(location.hash).toBe('#/')
@@ -1827,8 +1825,8 @@ describe('config mode and weekly plans', () => {
     const add = await openAdd('diet')
     expect(location.hash).toBe('#/new/diet')
     expect(wrapper.find('[data-slot="bar"]').exists()).toBe(false)
-    expect(add.get('h1').text()).toBe('New food')
-    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Beans')
+    expect(add.get('[data-testid="item-type"]').text()).toBe('New food')
+    await typeTitle(add.get('[data-testid="item-name-field"]'), 'Beans')
     await submit(add)
     expect(location.hash).toBe('')
     expect(document.activeElement).toBe(wrapper.get('[data-testid="add-diet"]').element)
@@ -1847,7 +1845,7 @@ describe('config mode and weekly plans', () => {
   it('adds an exercise with sets from the new item page (K104)', async () => {
     await mountConfig()
     const add = await openAdd()
-    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Swings')
+    await typeTitle(add.get('[data-testid="item-name-field"]'), 'Swings')
     await add.get('input[data-field="sets"]').setValue('4x')
     await add.get('input[data-field="reps"]').setValue('20')
     await submit(add)

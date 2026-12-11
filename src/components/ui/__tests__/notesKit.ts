@@ -27,3 +27,12 @@ export async function typeTitle(
   field.element.textContent = text
   await field.trigger('input')
 }
+
+/**
+ * Leaves the notes as a click elsewhere does: the editable's blur, then the turn the editor waits
+ * before it reports it (it first checks focus didn't go to the FormatBar).
+ */
+export async function leaveNotes(el: Element): Promise<void> {
+  el.dispatchEvent(new FocusEvent('blur'))
+  await new Promise((resolve) => setTimeout(resolve))
+}

@@ -564,7 +564,8 @@ test('after Add, the page stays on the tracker it was adding to (K111)', async (
   await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
   await page.getByTestId('add-exercise').click()
   await page.getByLabel('Name', { exact: true }).fill('Lunges')
-  await page.getByRole('button', { name: 'Add exercise' }).first().click()
+  await page.getByLabel('Name', { exact: true }).press('Enter')
+  await page.getByTestId('back-to-week').click()
   await expect(page.getByTestId('add-exercise')).toBeFocused()
   await page.waitForTimeout(700)
   const at = await page.evaluate(() => {

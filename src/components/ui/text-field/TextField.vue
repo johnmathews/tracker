@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, useAttrs, useId, type HTMLAttributes } from 'vue'
+import { computed, ref, useAttrs, useId, type HTMLAttributes } from 'vue'
 import { cn, joinIds } from '@/lib/utils'
 import { InlineMessage } from '@/components/ui/inline-message'
-import { textFieldVariants } from '.'
+import { plainFieldClass, textFieldVariants } from '.'
 
 // Every attribute but `class` (inputmode, autocomplete, name, type, required, data-*, …) belongs
 // to the <input>, not the wrapper.
@@ -22,6 +22,11 @@ const props = defineProps<{
   invalid?: boolean
   /** Classes for the wrapper, for layout. */
   class?: HTMLAttributes['class']
+  /**
+   * Plain words under the label, with no box, fill or border, as the page's title is (K262): the
+   * activity page's fields. A click puts the cursor there; the keyboard keeps the focus ring.
+   */
+  plain?: boolean
 }>()
 
 const model = defineModel<string | number>()
@@ -31,6 +36,8 @@ const generatedId = useId()
 const inputId = computed(() => props.id ?? generatedId)
 const hintId = computed(() => `${inputId.value}-hint`)
 const errorId = computed(() => `${inputId.value}-error`)
+/** A pointer put focus in a plain field: no ring (the cursor shows where it is). */
+const byPointer = ref(false)
 const describedBy = computed(() =>
   joinIds(
     attrs['aria-describedby'],
@@ -50,9 +57,13 @@ const describedBy = computed(() =>
       :id="inputId"
       v-model="model"
       data-slot="text-field-input"
-      :class="textFieldVariants()"
+      :data-plain="plain ? '' : undefined"
+      :data-pointer="plain && byPointer ? '' : undefined"
+      :class="plain ? plainFieldClass : textFieldVariants()"
       :aria-invalid="error || invalid ? 'true' : undefined"
       :aria-describedby="describedBy"
+      @pointerdown="byPointer = true"
+      @blur="byPointer = false"
     />
     <InlineMessage v-if="error" :id="errorId" tone="error" class="mt-1">{{ error }}</InlineMessage>
     <p v-else-if="hint" :id="hintId" class="caption text-ink-secondary">{{ hint }}</p>

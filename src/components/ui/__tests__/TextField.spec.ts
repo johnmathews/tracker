@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { TextField, textFieldVariants } from '@/components/ui/text-field'
+import { TextField, plainFieldClass, textFieldVariants } from '@/components/ui/text-field'
 
 type Props = InstanceType<typeof TextField>['$props']
 
@@ -156,6 +156,27 @@ describe('TextField', () => {
     const wrapper = mountField({ label: 'Username', id: 'u' }, { disabled: true })
     expect(wrapper.get('input').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-slot="text-field"]').classes()).toContain('has-disabled:opacity-40')
+  })
+
+  it('is plain words when plain: no box, and no ring after a pointer puts focus there (K262)', async () => {
+    const wrapper = mountField(
+      { label: 'Equipment', id: 'eq', plain: true },
+      { placeholder: 'Add equipment' },
+    )
+    const input = wrapper.get('input')
+    expect(input.attributes('data-plain')).toBe('')
+    expect(input.attributes('class')).toBe(plainFieldClass)
+    expect(input.attributes('placeholder')).toBe('Add equipment')
+    expect(input.attributes('data-pointer')).toBeUndefined()
+    await input.trigger('pointerdown')
+    expect(input.attributes('data-pointer')).toBe('')
+    await input.trigger('blur')
+    expect(input.attributes('data-pointer')).toBeUndefined()
+    // The boxed field never marks a pointer.
+    const boxed = mountField({ label: 'Name', id: 'n' }).get('input')
+    await boxed.trigger('pointerdown')
+    expect(boxed.attributes('data-pointer')).toBeUndefined()
+    expect(boxed.attributes('data-plain')).toBeUndefined()
   })
 
   it('round-trips v-model', async () => {

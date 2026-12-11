@@ -12,11 +12,12 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await openApp(page)
   await page.keyboard.press('e')
   await page.getByTestId('add-exercise').click()
-  await expect(page.getByTestId('new-add')).toHaveText('Add exercise')
+  await expect(page.getByTestId('item-type')).toHaveText('New exercise')
 
-  // Notes: the open box from the start, no button to open it (K237, K254).
+  // Notes: editable from the start, "Add notes" in them while empty, no button (K254, K262).
   const notes = page.getByRole('textbox', { name: 'Notes' })
   await expect(notes).toBeVisible()
+  await expect(notes).toHaveAttribute('data-placeholder', 'Add notes')
   await expect(page.getByRole('button', { name: 'Add notes' })).toHaveCount(0)
 
   // Run: Sets, Reps and Sides disabled and empty; Weight and Times a week stay.
@@ -27,18 +28,23 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await expect(page.locator('input[data-field="sets"]')).toHaveValue('')
   await expect(page.locator('input[data-field="reps"]')).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Each side', exact: true })).toBeDisabled()
-  await expect(page.locator('input[data-field="weight"]')).toBeEnabled()
+  await expect(page.getByRole('group', { name: 'Weight' })).toBeVisible()
 
   // Back to Reps: the fields come back as a new exercise's.
   await measure.getByRole('button', { name: 'Reps', exact: true }).click()
   await expect(page.locator('input[data-field="sets"]')).toBeEnabled()
   await expect(page.locator('input[data-field="sets"]')).toHaveValue('1')
 
-  // Add a run with a note.
+  // Add a run with a note: the name adds it, and the page becomes its page (K259).
   await measure.getByRole('button', { name: 'Run', exact: true }).click()
-  await page.getByTestId('new-name-field').fill('Park run')
   await notes.fill('Easy pace.')
-  await page.getByTestId('new-add').click()
+  await page.getByTestId('item-name-field').fill('Park run')
+  await page.getByTestId('item-name-field').press('Enter')
+  await expect(page).toHaveURL(/#\/item\/exercise\/[^/]+$/)
+  await expect(page.getByTestId('item-week-line')).toHaveText(
+    'Added to this week’s plan. An edit carries on into the weeks after it.',
+  )
+  await page.getByTestId('back-to-week').click()
   const grid = page.getByTestId('exercise-grid')
   await expect(grid.getByRole('link', { name: 'Park run' })).toBeVisible()
 })

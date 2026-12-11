@@ -15,6 +15,20 @@ export function digitsOnly(text: string): string {
   return text.replace(/\D/g, '')
 }
 
+/**
+ * A whole number's field as typed: digits, and a point or comma kept so "2.5" never turns into
+ * "25" unseen; `wholeNumberError` then says to enter a whole number (K269). Letters and other
+ * marks are dropped.
+ */
+export function wholeOnly(text: string): string {
+  return text.replace(/[^\d.,]/g, '')
+}
+
+/** "Enter a whole number." for a value with a point or comma in it, else nothing (K269). */
+export function wholeNumberError(text: string): string | undefined {
+  return /[.,]/.test(text) ? 'Enter a whole number.' : undefined
+}
+
 /** Digits and one decimal point; a comma counts as the point. */
 export function decimalOnly(text: string): string {
   const [whole = '', ...rest] = text
@@ -55,6 +69,8 @@ export function useExerciseForm() {
   const sets = ref('')
   const reps = ref('')
   const weight = ref('')
+  /** Weight's switch (K268): Bodyweight (false), or In kg (true) with the number in `weight`. */
+  const inKg = ref(false)
   const perSide = ref(false)
   const measure = ref<MeasureChoice>('reps')
   const target = ref(NEW_EXERCISE_TARGET)
@@ -93,10 +109,15 @@ export function useExerciseForm() {
   })
 
   function onSetsInput(ev: Event): void {
-    sets.value = clean(ev, digitsOnly)
+    sets.value = clean(ev, wholeOnly)
   }
   function onRepsInput(ev: Event): void {
-    reps.value = clean(ev, digitsOnly)
+    reps.value = clean(ev, wholeOnly)
+  }
+  /** Weight's switch: In kg keeps the number to type; Bodyweight clears it (K268). */
+  function onWeightMode(kg: boolean): void {
+    inKg.value = kg
+    if (!kg) weight.value = ''
   }
   function onWeightInput(ev: Event): void {
     weight.value = clean(ev, decimalOnly)
@@ -115,7 +136,7 @@ export function useExerciseForm() {
    * time leave it out. A run sends no sets, reps or sides: its weight and goal alone.
    */
   function value(): NewItem {
-    const weightValue = parseFloat(weight.value) || undefined
+    const weightValue = (inKg.value && parseFloat(weight.value)) || undefined
     if (run.value) {
       return { name: name.value, measure: 'run', weight: weightValue, target: target.value }
     }
@@ -146,6 +167,7 @@ export function useExerciseForm() {
     sets.value = e ? (e.sets ? String(e.sets) : '') : String(NEW_EXERCISE_AMOUNT)
     reps.value = amount ? String(amount) : ''
     weight.value = e?.weight ? String(e.weight) : ''
+    inKg.value = !!e?.weight
     perSide.value = e?.perSide ?? false
     target.value = e?.target ?? NEW_EXERCISE_TARGET
     notes.value = itemNotes
@@ -156,6 +178,7 @@ export function useExerciseForm() {
     sets,
     reps,
     weight,
+    inKg,
     perSide,
     measure,
     measureChoice,
@@ -166,6 +189,7 @@ export function useExerciseForm() {
     onSetsInput,
     onRepsInput,
     onWeightInput,
+    onWeightMode,
     onMeasure,
     onPerSide,
     value,

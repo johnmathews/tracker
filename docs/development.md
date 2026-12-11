@@ -168,8 +168,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   no Full screen, and no action overlaps another.
 - `blank-space-add.spec.ts`: Add from the blank space (K236) in a real layout. At 1280×800 a
   screen that fits takes no room for it, and a click under the grid shows Add exercise
-  under the last row, at the names' edge. It opens the new item page, and Cancel brings it back
-  with focus. A click on a day box shows nothing, and a click elsewhere hides it. A double-click
+  under the last row, at the names' edge. It opens the page for a new item, and Back to the week
+  brings it back with focus. A click on a day box shows nothing, and a click elsewhere hides it. A double-click
   on the space opens Edit plan (K193) and leaves no blank space. At 390px by touch, a tap under a
   short list shows Add cardio and a tap elsewhere hides it, and a long list keeps a space at least
   96px tall at its foot.
@@ -710,13 +710,15 @@ listed in [api.md](api.md) §10):
   press: `add`, `back` (Backspace) or `empty` (Delete) (K201).
 - `src/components/__tests__/ItemPage.spec.ts`: the item page on its own: the head and focus on the
   name, layout A's rows in order, each labelled by its heading (K65), notes (formatted and
-  editable where they stand, K254, saving markdown as you type, the open box with none, read-only
+  editable where they stand, K254, saving markdown when they lose focus or the page goes, K259,
+  "Add notes" with none, no hint, K262, K264, read-only
   for an item not in the week, the count from 19,000, over 20,000 and over 32 KB, the server's copy
-  arriving while editing), details (the type's fields, the 500 limit, the Link's "Open … in a new
-  tab", printing filled fields), this week's plan (each change applied at once, a number that isn't
-  valid, another week, a food's goal, a cardio item's Minutes and Distance in km with their limits,
+  arriving while editing), details (the type's fields, plain with their hints, Muscle groups, saved
+  when left, the 500 limit, the Link's "Open … in a new
+  tab", printing filled fields), this week's plan (three rows, K265; each change applied as it is left or pressed, a number that
+  isn't valid, whole numbers and Times a week typed 0 to 7, K269, the Weight switch, K268, another week, a food's goal, a cardio item's Minutes and Distance in km with their limits,
   K90, a mobility item's fields without Weight, K126), an item not in the week (its closest plan, read-only), the name as its field and Remove
-  (K120, K257: the TitleField in the <h1> and the chips with Edit plan on and off, saving on Enter
+  (K120, K257: the TitleField in the <h1> with nothing beside it, K261, with Edit plan on and off, saving on Enter
   and on a click away for every type, a pasted line break run into a space, Escape putting the
   old name back, "Enter a name." for an empty name on Enter and the old name back on a click
   away, a rename from elsewhere, and
@@ -724,14 +726,15 @@ listed in [api.md](api.md) §10):
   week changes while it asks),
   recent weeks, and arranging (K66: the shown sections in the type's order, Show, Move up and
   Move down, focus kept on the moved section's button, the ends, Escape, every section hidden).
-- `src/components/__tests__/NewItemPage.spec.ts`: the new item page (K104): an empty name where
-  the title goes, with "Name" in it, and Enter in it adding the item (K258), Notes as the
-  NotesEditor's empty box (K237, K254), one set
-  of one rep three times a week, the type's arrangement with the plan always shown, another week's
-  heading and line, adding an exercise (timed and each side too), a mobility item by hold time
-  with no Weight field (K126), a cardio item and a food with
-  their notes and details, nothing added without a name, over a number's limit or with notes or a
-  detail too long (focus on the field), and Cancel going back through history.
+- `src/components/__tests__/ItemPageNew.spec.ts`: the item page for a new item (K104, K259,
+  K260): the item page's head with no Add or Cancel, an empty name where the title goes, with
+  "Name" in it (K258), the line saying how it saves, every row with Recent weeks empty and no
+  Remove, Notes with "Add notes" (K262), one set of one rep three times a week and Bodyweight, the
+  type's arrangement with the plan always shown, another week's heading and line; Enter or a click
+  away from a name adding the item with the plan, notes and details typed before it, the page
+  becoming the item's at its address, each field then saving as it is left; nothing added without
+  a name or on Escape; a number with an error going in as the kind's start and kept to fix, notes
+  or a detail too long kept unsaved; a timed, each-side, steps, run, mobility, cardio and food item.
 - `src/components/__tests__/RecentWeeks.spec.ts`: the list labelled by its heading, newest first,
   "This week" and the dates read aloud, the marks as pictures hidden from a screen reader, each line
   as one sentence, a counted day's number at three quarters of the box and "Monday (2 of 3 sets)"

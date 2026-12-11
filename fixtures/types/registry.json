@@ -8,7 +8,7 @@
       "dailyTarget": 3,
       "fields": [
         { "key": "equipment", "label": "Equipment" },
-        { "key": "works", "label": "Works" },
+        { "key": "works", "label": "Muscle groups" },
         { "key": "link", "label": "Link" }
       ]
     },
@@ -36,7 +36,7 @@
       "dailyTarget": 3,
       "fields": [
         { "key": "equipment", "label": "Equipment" },
-        { "key": "works", "label": "Works" },
+        { "key": "works", "label": "Muscle groups" },
         { "key": "link", "label": "Link" }
       ]
     }

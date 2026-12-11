@@ -37,10 +37,11 @@ and `FIRST_NAMES` names them Strength, Cardio and Food. Each kind gives:
 - the marks a press steps through in each mark set (§6.2), and the sets a press counts on a
   strength or mobility item with 1 or more (`countedSets`, `nextCount`, K198, K207; the API's
   `counted_sets` is held to the same cases by `fixtures/counted-sets.json`);
-- the chips under a name (`exerciseDetails` lives here, and `planner.ts` re-exports it;
+- the chips beside a name in the week's rows (`exerciseDetails` lives here, and `planner.ts` re-exports it;
   `cardioDetails` gives a cardio item's time, then its distance: "30 min", "5 km");
-- the item page's fields, by key and label (strength and mobility: Equipment, Works, Link; cardio:
-  Route, Link; food: A serving, Examples);
+- the item page's fields, by key, label and the hint an empty one shows (strength and mobility:
+  Equipment, Muscle groups under the key `works` (K263), Link; cardio: Route, Link; food: A serving,
+  Examples);
 - the daily target a new tracker of the kind starts with (`dailyTarget`: 3 for strength and
   mobility, none for cardio, 2 for food), the setting the first tracker of the kind keeps it in
   step with (`pickKey`: none for cardio and mobility), and a new item's goal;
@@ -61,7 +62,7 @@ when `startWeek <= W` or it has none, and `endWeek > W` or it has none), `inOrde
 then id), `nextPosition` and `firstTrackers`, the three as the API's migration made them.
 
 **The item page.** `src/lib/routes.ts` reads and writes the item page's address,
-`#/item/<tracker>/<id>`, and the new item page's, `#/new/<tracker>`; it checks their shape only, and
+`#/item/<tracker>/<id>`, and a new item's, `#/new/<tracker>` (the same page, K259); it checks their shape only, and
 App checks the tracker against the loaded trackers once sync has loaded. `NEW_TRACKER_HREF`
 (`#/new-tracker`, K124) is the new tracker page's address. It does the page's Back (`backToWeek`) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
@@ -127,7 +128,7 @@ and `Popover` primitives) take props, emit `toggle`, and serve every section. Th
 Edit plan: no Remove column (K120).
 `TrackerGrid` runs the grid's keyboard model (`useGridNav`, §6.5) and links each name to its item's
 page, the one place an item is renamed or removed. `TrackerSection` wires them to the trackers
-store, one per tracker the week shows (K123), and its Add button opens the new item page (K104).
+store, one per tracker the week shows (K123), and its Add button opens the page for a new item (K104, K259).
 On the week, a press on the blank space under a tracker's grid shows that Add there too
 (`useBlankSpaceAdd`, `src/composables/blankSpaceAdd.ts`, K236). Empty space is `isEmptySpace` from
 `barReveal.ts`, K193's own test, and only a press below the grid's foot counts. A screen that
@@ -137,7 +138,7 @@ row of space at its foot, so a long list keeps one. A press elsewhere, a wheel, 
 scrolling or Esc hides the button, and so does a new week or Edit plan. Back from the new item
 page, the button shows again with focus on it (`rememberBlankAdd`), as Edit plan's Add takes
 focus back (K104). A programme tracker has none.
-The item page and the new item page share the plan's controls, `PlanFields.vue`, which shows the
+The item page, new item or not, draws the plan's controls with `PlanFields.vue`, which shows the
 fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. Measure offers
 Reps, Time, Steps and Run (`MEASURE_OPTIONS` in `trackerTypes.ts`, K238, K239): Steps names the
 amount "Steps", and a run disables Sets, the amount and Sides in place. It takes an
@@ -214,10 +215,6 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   └── ItemProgramme.vue  a programme activity's plan row (§8, K145): the step chart, the
 │                       activity's work chart under it (K180), and the activity's controls, in
 │                       place of PlanFields
-├── NewItemPage.vue     the new item page, at #/new/<tracker> (K104): Back to the week, Cancel and
-│                       the kind's Add ("Add exercise"); "New exercise" and the Name field; then the plan
-│                       (PlanFields), Notes and Details as the type's arrangement shows them;
-│                       nothing saved until Add
 ├── NewTrackerPage.vue  the NewTrackerPage card, at #/new-tracker (K124): Back to the week, Cancel
 │                       and Add tracker; "New tracker" and the Name field; Kind, a
 │                       SegmentedControl of the registry's kinds with the chosen kind's line;
@@ -479,7 +476,7 @@ The store offers:
 
 - `get(section, id, week)` (a frozen `{}` when that week shows none), `notesOf(section, id, week)`,
   `fieldOf(section, id, week, key)` and `rowsOf(section, id)` (the item's rows by week);
-- `canSetNotes(section, id, week, text)`, which the new item page asks before it adds anything
+- `canSetNotes(section, id, week, text)`, which the page asks of a new item's notes before it adds it
   (`id` null for an item not added yet);
 - `setNotes(section, id, week, text)` and `setField(section, id, week, key, text)`, which store the
   document as the API would and write `editWeek`'s rows, with `planner.currentWeekKey` as the
@@ -491,7 +488,7 @@ The store offers:
   `null` removes the row, `{}` keeps it cleared) and `clear`.
 
 Every reader passes the week on screen (`planner.weekKey`): the item page's Notes, Details and
-print, the week row's note (`TrackerSection`'s `noteFor`) and the new item page. The import
+print, the week row's note (`TrackerSection`'s `noteFor`) and a new item's add. The import
 summary reads every row (`docs`), since an import keeps an item with any.
 
 A page that saves as you type keeps its own draft of the text and calls a setter on each change,
@@ -714,13 +711,13 @@ API's replies, follow the API's rules exactly ([api.md](api.md) §3):
 - Any other key is dropped, and an empty `fields` is left out.
 - A document over 32 KB as compact UTF-8 JSON (`detailsFit`) drops out of a map, as does an item id
   over 128 characters or `__proto__`. 20,000 characters of a multi-byte script can pass 32 KB, so
-  the item page and the new item page say "These notes are too long to save" for that case.
+  the item page says "These notes are too long to save" for that case.
 
 The notes render with `src/lib/markdown.ts` (markdown-it, raw HTML off, no images, headings, tables
 or rules). The row shows one line of inline formatting, where a link is its underlined text. The
 whole note opens in a Popover that scrolls when it is taller than the window, and the item page
 shows it whole. Links there open in a new tab with `rel="noopener noreferrer"`. The notes are
-edited on the item page, and a new item's on the new item page (K104). The
+edited on the item page, a new item's included (K104, K259). The
 field counts from 19,000 characters (`NOTES_COUNT_FROM`), and a blank one clears the notes.
 
 `parseSettings` accepts any `#rrggbb` accent (K3a, K13), clamps the daily pick to
@@ -936,7 +933,10 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   "!" as the words they are. A note read and written back renders the same under `renderNote`
   (`src/lib/__tests__/notesEditor.spec.ts`). Each edit emits markdown, its trailing space trimmed;
   the page saves it through the details store with the same limits and messages as before (20,000
-  characters, the count from 19,000, the 32 KB check). A change from elsewhere replaces the text
+  characters, the count from 19,000, the 32 KB check) when the editor emits `blur`, and from
+  `onBeforeUnmount` or a hidden tab if they still have focus (K259). The page's notes are plain
+  words in the sans, upright, with "Add notes" (the editor's `placeholder`) while empty (K262,
+  K264, K267). A change from elsewhere replaces the text
   without being written back. Selected words get the FormatBar (`src/components/ui/format-bar/`):
   Bold, Italic, Bulleted list, Numbered list, Link and Code, over the selection on a laptop and,
   on a touch screen (`pointer: coarse`), full width above the keyboard for as long as the notes
@@ -947,7 +947,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   the week the page shows: the page is the one place an item changes. The `<h1>` (`title-1` at
   `--fs-title`) holds a TitleField (`src/components/ui/title-field/`, `data-testid=
   "item-name-field"`): a `contenteditable="plaintext-only"` span named "Name", so a click puts the
-  cursor in the name where it lands. The chips follow it. Enter or a click away saves the trimmed
+  cursor in the name where it lands, with no fill (K262) and nothing beside it (K261). Enter or a click away saves the trimmed
   name into the week's plan (`updateItem`), not per keystroke; Escape puts the old name back (and
   stops there, so arranging stays on). Enter on an empty name shows "Enter a name." under the
   title and keeps the field; a click away from an empty name puts the old name back. A rename
@@ -957,16 +957,24 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   this week", which asks through `useConfirm`, notes the week, and removes the item and leaves for
   the week (`leaveForWeek`) only when that week still shows.
 
-  **The new item page** (`NewItemPage.vue`, K104), at `#/new/<section>`, is what Edit plan's Add
-  opens. It shares the item page's `data-slot`, so it takes the same sizes. The head's first line
-  has Back to the week, then Cancel and "Add exercise"; then "New exercise" (the `<h1>`, in `label`
-  style) and the name where an item's page has its title: an empty TitleField with "Name" in it,
-  which takes focus, and whose Enter adds the item (K258). The plan always shows and Recent weeks
-  never; Notes and Details follow the type's arrangement. Notes is the NotesEditor's empty box, 3
-  lines tall, from the start (K237, K254). A new exercise starts at one set of one rep
-  (`NEW_EXERCISE_AMOUNT`), three times a week. The page is a form: nothing reaches a store until Add,
-  which checks every field (focus on the first error), then calls the store's `add…` action, sets
-  the notes and fields on the new id, and leaves for the week.
+  **A new item** (K104, K259, K260), at `#/new/<section>`, is the same `ItemPage.vue` with no
+  `itemId`: what Edit plan's Add opens. The head is the item page's (Back to the week, Arrange
+  sections); the type line says "New exercise" and the name is an empty TitleField with "Name" in
+  it, which takes focus (K258). Every row shows, the plan even when the type hides it, Recent weeks
+  saying "Nothing marked yet. Each week’s marks show here."; Remove waits. The plan, notes and
+  details are held on the page. Enter in the name, or a click away from a name, calls `add()`:
+  the trackers store's `addItem` with the plan (the kind's start for a plan with an error), then
+  the details store's `add` with the notes and fields that fit, then `history.replaceState` to the
+  item's address, so the same component stays mounted, focus stays put and Back still goes to the
+  week. From then on it is the item's page (`createdId`), saying "Added to this week’s plan."
+  until left. App keeps it as page `new`, so Back from it puts focus on the Add button.
+
+  **Saving** (K259): every typed field saves when it loses focus. TextField and the plan's fields
+  emit the native `change`; the notes the editor's `blur`; the switches save as they are pressed.
+  The fields are TextField's `plain` variant (K262). The plan's number rules (K269) live in
+  `exerciseForm.ts`: `wholeOnly` keeps digits and a point or comma as typed, and `wholeNumberError`
+  says "Enter a whole number."; Times a week (0 to 7, typed, K266) and Weight's Bodyweight | In kg
+  switch (`inKg`, K268) are in `PlanFields.vue`.
 
 - **The page's address and focus.** App opens the page for an address whose section is a registry
   section and whose id the API could name, once the data shows the item is in the visible week or

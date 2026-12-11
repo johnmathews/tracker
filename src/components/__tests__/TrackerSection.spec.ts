@@ -4,7 +4,7 @@
  * new tracker page that Add tracker opens (K124).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import NewTrackerPage from '@/components/NewTrackerPage.vue'
@@ -106,6 +106,19 @@ function headings(): string[] {
 /** Lets the hash change and the page it opens settle. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+/**
+ * Names the new item on its page, which adds it (Enter, K259), then goes Back to the week as the
+ * page's link does.
+ */
+async function addNamed(page: Omit<DOMWrapper<Element>, 'exists'>, name: string): Promise<void> {
+  const field = page.get('[data-testid="item-name-field"]')
+  await typeTitle(field, name)
+  await field.trigger('keydown', { key: 'Enter' })
+  await settle()
+  await page.get('[data-testid="back-to-week"]').trigger('click')
+  await settle()
 }
 
 /** The open ConfirmDialog, which Reka renders in a portal on document.body. */
@@ -329,11 +342,8 @@ describe('TrackerSection: four trackers', () => {
     await settle()
     expect(location.hash).toBe('#/new/xup')
     const page = byId('new-item-page')
-    expect(page.get('h1').text()).toBe('New exercise')
-    expect(page.get('[data-testid="new-add"]').text()).toBe('Add exercise')
-    await typeTitle(page.get('[data-testid="new-name-field"]'), 'Rows')
-    await page.get('form').trigger('submit')
-    await settle()
+    expect(page.get('[data-testid="item-type"]').text()).toBe('New exercise')
+    await addNamed(page, 'Rows')
     expect(names('xup')).toEqual(['Dips', 'Rows'])
     expect(document.activeElement).toBe(byId('add-xup').element)
   })
@@ -394,16 +404,14 @@ describe('TrackerSection: Add from the blank space (K236)', () => {
     await byId('blank-add-xup').trigger('click')
     await settle()
     expect(location.hash).toBe('#/new/xup')
-    expect(byId('new-item-page').get('h1').text()).toBe('New exercise')
-    await typeTitle(byId('new-name-field'), 'Rows')
-    await wrapper.get('form').trigger('submit')
-    await settle()
+    expect(byId('new-item-page').get('[data-testid="item-type"]').text()).toBe('New exercise')
+    await addNamed(byId('new-item-page'), 'Rows')
     expect(names('xup')).toEqual(['Dips', 'Rows'])
     expect(document.activeElement).toBe(byId('blank-add-xup').element)
     // Once only: the next visit to the week starts with the space blank again.
     await byId('blank-add-xup').trigger('click')
     await settle()
-    await byId('new-cancel').trigger('click')
+    await byId('back-to-week').trigger('click')
     await settle()
     expect(has('blank-add-xup')).toBe(true)
   })
@@ -498,19 +506,17 @@ describe('TrackerSection: adding items by kind', () => {
     await byId('add-cardio').trigger('click')
     await settle()
     const add = byId('new-item-page')
-    expect(add.get('[data-testid="new-add"]').text()).toBe('Add cardio')
+    expect(add.get('[data-testid="item-type"]').text()).toBe('New cardio')
     const labels = add
       .findAll('input')
       .map((i) => add.get(`label[for="${i.attributes('id')}"]`).text())
     expect(labels).toEqual(['Minutes', 'Distance in km', 'Times a week', 'Route', 'Link'])
     // The name is the page's title field (K258), named by its aria-label.
-    expect(add.get('[data-testid="new-name-field"]').attributes('aria-label')).toBe('Name')
-    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Swimming')
+    expect(add.get('[data-testid="item-name-field"]').attributes('aria-label')).toBe('Name')
     await add.get('input[data-field="minutes"]').setValue('45x')
     await add.get('input[data-field="distance"]').setValue('1,5')
-    typeNotes(add.get('[data-testid="new-notes-field"]').element, 'Front crawl')
-    await add.get('form').trigger('submit')
-    await settle()
+    typeNotes(add.get('[data-testid="item-notes-field"]').element, 'Front crawl')
+    await addNamed(add, 'Swimming')
     const swim = trackerView('cardio').items.at(-1)!
     expect(swim).toEqual({
       id: swim.id,
@@ -530,10 +536,8 @@ describe('TrackerSection: adding items by kind', () => {
     await byId('add-diet').trigger('click')
     await settle()
     const add = byId('new-item-page')
-    expect(add.get('[data-testid="new-add"]').text()).toBe('Add food')
-    await typeTitle(add.get('[data-testid="new-name-field"]'), 'Beans')
-    await add.get('form').trigger('submit')
-    await settle()
+    expect(add.get('[data-testid="item-type"]').text()).toBe('New food')
+    await addNamed(add, 'Beans')
     expect(names('diet').at(-1)).toBe('Beans')
     expect(trackerView('diet').items.at(-1)!.target).toBe(3)
     await flushPromises()

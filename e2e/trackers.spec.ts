@@ -90,13 +90,14 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
 
   // Add mobility: an exercise's plan without Weight.
   await page.getByTestId(`add-${id}`).click()
-  await expect(page.getByTestId('new-add')).toHaveText('Add exercise')
-  await expect(page.locator('input[data-field="weight"]')).toHaveCount(0)
-  await page.getByTestId('new-name-field').fill('Hip hold')
+  await expect(page.getByTestId('item-type')).toHaveText('New exercise')
+  await expect(page.getByRole('group', { name: 'Weight' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Time', exact: true }).click()
   await page.locator('input[data-field="reps"]').fill('45')
   await page.getByRole('button', { name: 'Each side', exact: true }).click()
-  await page.getByTestId('new-add').click()
+  await page.getByTestId('item-name-field').fill('Hip hold')
+  await page.getByTestId('item-name-field').press('Enter')
+  await page.getByTestId('back-to-week').click()
   const grid = page.getByTestId(`${id}-grid`)
   await expect(grid.getByRole('link', { name: 'Hip hold' })).toBeVisible()
   await expect(grid.getByTestId('item-detail')).toHaveText(['1 × 45 s each side'])

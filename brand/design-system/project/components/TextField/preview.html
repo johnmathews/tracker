@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=640 subtitle="Visible label, hint and error; 44px tall; every state" -->
+<!-- @dsCard group="Forms" height=880 subtitle="Visible label, hint and error; 44px tall; every state; and Plain, the value as words with no box (K262)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -23,6 +23,17 @@
   .hint { margin: 0; color: var(--ink-secondary); }
   .error { display: flex; gap: var(--space-1); align-items: flex-start; margin: var(--space-1) 0 0; color: var(--error-ink); }
   .error svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+  /* Plain (K262): the value as words under the label, no box, fill or border at rest, under the
+     pointer or while typing; the keyboard's ring stays, a click shows the cursor alone. */
+  .section { margin: var(--space-8) 0 var(--space-4); }
+  .plain { box-sizing: border-box; width: 100%; min-width: 0; padding: 2px 0; border: 0; background: transparent; color: var(--ink); font: 400 16px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; text-overflow: ellipsis; cursor: text; }
+  .plain::placeholder { color: var(--ink-secondary); opacity: 1; }
+  .plain:focus { outline: none; }
+  .plain:focus-visible:not([data-pointer]), .plain.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  .plain[aria-invalid="true"] { text-decoration: underline 2px var(--error-ink); text-underline-offset: 4px; }
+  .plain.narrow { max-width: 96px; }
+  .caret { display: inline-block; width: 2px; height: 20px; vertical-align: -4px; background: var(--ink); }
+  .typed { padding: 2px 0; font: 400 16px/1.5 var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
   @media (prefers-reduced-motion: no-preference) {
     .input { transition: border-color 120ms ease-out; }
   }
@@ -40,9 +51,9 @@
   <div class="cell"><p class="caption state">Hover</p>
     <div class="field"><label class="label" for="f3">Name</label>
       <input class="input is-hover" id="f3" value="Push-ups"></div></div>
-  <div class="cell"><p class="caption state">Focus, empty: the placeholder says what empty means</p>
-    <div class="field"><label class="label" for="f4">Weight in kg</label>
-      <input class="input num is-focus" id="f4" inputmode="decimal" placeholder="Bodyweight"></div></div>
+  <div class="cell"><p class="caption state">Focus, empty: the placeholder says what to add</p>
+    <div class="field"><label class="label" for="f4">Link</label>
+      <input class="input is-focus" id="f4" inputmode="url" placeholder="Add a link"></div></div>
   <div class="cell"><p class="caption state">With a hint</p>
     <div class="field"><label class="label" for="f6">New password</label>
       <input class="input" id="f6" type="password" value="correct-horse" aria-describedby="f6-hint">
@@ -60,9 +71,35 @@
       <p class="caption error" id="f-login-err" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Wrong email or password. Check them and try again.</span></p>
     </div></div>
   <div class="cell"><p class="caption state">Disabled</p>
-    <div class="field is-disabled"><label class="label" for="f6">Email</label>
-      <input class="input" id="f6" value="anna" disabled></div></div>
+    <div class="field is-disabled"><label class="label" for="f9">Email</label>
+      <input class="input" id="f9" value="anna" disabled></div></div>
 </div>
-<script></script>
+<h2 class="label section">Plain (<code>plain</code>): an activity page’s fields</h2>
+<div class="grid">
+  <div class="cell"><p class="caption state">Rest, and under the pointer: the words, no box</p>
+    <div class="field"><label class="label" for="g1">Equipment</label>
+      <input class="plain" id="g1" value="16 kg kettlebell"></div></div>
+  <div class="cell"><p class="caption state">Empty: the placeholder in ink-secondary</p>
+    <div class="field"><label class="label" for="g2">Muscle groups</label>
+      <input class="plain" id="g2" placeholder="Add muscle groups"></div></div>
+  <div class="cell"><p class="caption state">Typing, after a click: the cursor alone</p>
+    <div class="field"><span class="label" id="g3">Link</span>
+      <div class="typed" role="textbox" aria-labelledby="g3">https://youtube.com/watch<span class="caret"></span></div></div></div>
+  <div class="cell"><p class="caption state">Keyboard focus: the ring</p>
+    <div class="field"><label class="label" for="g4">Reps</label>
+      <input class="plain narrow is-focus" id="g4" inputmode="numeric" value="15"></div></div>
+  <div class="cell"><p class="caption state">Error: the value underlined, the message below</p>
+    <div class="field"><label class="label" for="g5">Sets</label>
+      <input class="plain narrow" id="g5" inputmode="numeric" value="2.5" aria-invalid="true" aria-describedby="g5-err">
+      <p class="caption error" id="g5-err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Enter a whole number.</span></p></div></div>
+  <div class="cell"><p class="caption state">Disabled: a run’s Sets, empty</p>
+    <div class="field is-disabled"><label class="label" for="g6">Sets</label>
+      <input class="plain narrow" id="g6" inputmode="numeric" value="" disabled></div></div>
+</div>
+<script>
+  // A pointer's focus in a plain field shows the cursor alone; the keyboard's shows the ring.
+  document.addEventListener('pointerdown', (e) => { if (e.target.matches?.('.plain')) e.target.setAttribute('data-pointer', '') })
+  document.addEventListener('focusout', (e) => e.target.removeAttribute?.('data-pointer'))
+</script>
 </body>
 </html>

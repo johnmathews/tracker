@@ -23,7 +23,7 @@ import { dayMonth } from '@/lib/dates'
 import { itemHistory, latestPlanWith, weekMonday } from '@/lib/history'
 import { renderNote } from '@/lib/markdown'
 import { detailsIdProblem } from '@/lib/problems'
-import { backToWeek, leaveForWeek, webHost } from '@/lib/routes'
+import { backToWeek, itemHref, leaveForWeek, webHost } from '@/lib/routes'
 import {
   MAX_DETAILS_NOTES,
   MAX_FIELD,
@@ -39,7 +39,6 @@ import ItemProgramme from '@/components/ItemProgramme.vue'
 import PlanFields, { type PlanErrors } from '@/components/PlanFields.vue'
 import RecentWeeks from '@/components/RecentWeeks.vue'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Switch } from '@/components/ui/switch'
@@ -51,15 +50,16 @@ import { TitleField } from '@/components/ui/title-field'
 const props = defineProps<{
   /** The item's tracker id. */
   section: string
-  /** The item's id; App opens the page only for an item in the week or in some week's plan. */
-  itemId: string
+  /**
+   * The item's id; App opens the page only for an item in the week or in some week's plan. None
+   * at `#/new/<section>`: the page of an item that doesn't exist yet, added once it has a name
+   * (K259).
+   */
+  itemId?: string
   /** A style-guide example: it doesn't take focus as it arrives. */
   example?: boolean
 }>()
 
-/** The notes' hint (ItemPage card). */
-const NOTES_HINT =
-  'Select words to format them. “- ” starts a list, and **bold** works as you type.'
 /** Notes within 20,000 characters that the API still can't store (32 KB), as the dialogs say. */
 const NOTES_TOO_BIG = 'These notes are too long to save. Shorten them.'
 /** A field within 500 characters whose document the API can't store, beside long notes. */
@@ -71,6 +71,13 @@ const details = useDetailsStore()
 const source = useItemSource()
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const root = useTemplateRef<HTMLElement>('root')
+/** The item's id: the address's, or the one a new item got when its name went in (K259). */
+const createdId = ref<string | null>(null)
+const itemId = computed(() => props.itemId ?? createdId.value)
+/** An item that doesn't exist yet, at `#/new/<section>`: nothing is saved until it has a name. */
+const isNew = computed(() => itemId.value === null)
+/** Added on this page: the week line says so until the page is left (K259). */
+const justAdded = ref(false)
 const ids = {
   notes: useId(),
   plan: useId(),
@@ -81,7 +88,7 @@ const ids = {
   remove: useId(),
 }
 
-/** The tracker's kind: its labels, fields and chips (src/lib/trackerTypes.ts). */
+/** The tracker's kind: its labels and fields (src/lib/trackerTypes.ts). */
 const type = computed(() => trackers.typeOf(props.section))
 /** A strength or mobility item: an exercise's plan fields (a mobility item's without weight). */
 const isExercise = computed(() => type.value.plan === 'exercise')
@@ -95,23 +102,29 @@ const programme = computed(() => trackers.isProgramme(props.section))
  * its programme changes (spec §9.5).
  */
 const inWeek = computed(() =>
-  programme.value ? null : (src.value.items.find((it) => it.id === props.itemId) ?? null),
+  programme.value ? null : (src.value.items.find((it) => it.id === itemId.value) ?? null),
 )
-/** The item in the week, a programme's too: its name and chips. */
-const ownItem = computed(() => src.value.items.find((it) => it.id === props.itemId) ?? null)
+/** The item in the week, a programme's too: its name. */
+const ownItem = computed(() => src.value.items.find((it) => it.id === itemId.value) ?? null)
 /** Its plan closest to the week opened (the latest before it, else the earliest after), shown
  * read-only when it isn't in the week (an old address, or an item since removed). */
-const latest = computed(() => latestPlanWith(src.value.plans, props.itemId, planner.weekKey))
+const latest = computed(() =>
+  itemId.value === null ? null : latestPlanWith(src.value.plans, itemId.value, planner.weekKey),
+)
 /**
- * The item as the page shows it: its name and chips. Null once no plan holds it (another tab
+ * The item as the page shows it: its name. Null once no plan holds it (another tab
  * removed it): App goes back to the week then, and until it does the page shows nothing.
  */
 const shown = computed(() => ownItem.value ?? latest.value?.item ?? null)
-const chips = computed(() => type.value.details(shown.value!))
 
 // Arriving here moves focus to the item's name, so a screen reader starts there (ItemPage card).
+// A new item opens at the top with the cursor in its name, the one thing it needs (K258).
 onMounted(() => {
-  if (!props.example) heading.value?.focus()
+  if (props.example) return
+  if (isNew.value) {
+    document.documentElement.scrollTop = 0
+    titleField.value?.focus()
+  } else heading.value?.focus()
 })
 
 /* ---- This week's plan: the Edit dialog's controls, each change applied at once (D4). ---- */
@@ -120,7 +133,7 @@ const isCurrent = computed(() => planner.weekKey === planner.currentWeekKey)
 const weekName = computed(() => dayMonth(planner.monday))
 const planHeading = computed(() => {
   if (programme.value) return 'Programme'
-  if (!inWeek.value) return 'Latest plan'
+  if (!inWeek.value && !isNew.value) return 'Latest plan'
   return isCurrent.value ? 'This week’s plan' : `Plan for the week of ${weekName.value}`
 })
 /**
@@ -136,6 +149,9 @@ const absent = computed(() => !ownItem.value && latest.value !== null)
  * For an item not in the week, it says whose plan, notes and details are showing instead.
  */
 const weekLine = computed(() => {
+  const plan = isCurrent.value ? 'this week’s plan' : `the plan for the week of ${weekName.value}`
+  // Not yet an item: how it is saved (K259, K260).
+  if (isNew.value) return `Name it to add it to ${plan}. The rest saves as you go.`
   // No plan holds it any more (another tab removed it): App leaves, and the page shows nothing.
   if (!shown.value) return ''
   if (absent.value) {
@@ -150,6 +166,7 @@ const weekLine = computed(() => {
     planner.weekKey < planner.currentWeekKey
       ? 'An edit changes only that week.'
       : 'An edit carries on into the weeks after it.'
+  if (justAdded.value) return `Added to ${plan}. ${reach}`
   return `Notes and details for ${which}. ${reach}`
 })
 
@@ -158,6 +175,8 @@ const form = useExerciseForm()
 const cardioForm = useCardioForm()
 const planKind = computed(() => type.value.plan)
 const planErrors = reactive<PlanErrors>({})
+/** A new item's Times a week, until it is added (the kind's starting goal). */
+const newTarget = ref(type.value.newTarget)
 /** The plan item as this page last left it: a change from anywhere else reloads the controls. */
 let planSeen = ''
 const planJson = () => JSON.stringify(inWeek.value)
@@ -165,6 +184,8 @@ const planJson = () => JSON.stringify(inWeek.value)
 function loadPlan(): void {
   if (inWeek.value && isCardio.value) cardioForm.load(inWeek.value as Cardio)
   else if (inWeek.value) form.load(inWeek.value as Exercise)
+  // A new exercise starts at one set of one rep, Reps, Per set, no weight (K104).
+  else if (isNew.value) form.load()
   planErrors.sets = planErrors.reps = planErrors.weight = undefined
   planErrors.minutes = planErrors.distance = undefined
   planSeen = planJson()
@@ -176,9 +197,10 @@ loadPlan()
 
 /** The cardio item's controls changed: this week's plan takes them, unless a number isn't valid. */
 function applyCardio(): void {
-  const item = inWeek.value!
   Object.assign(planErrors, cardioPlanErrors(cardioForm))
-  if (hasPlanErrors(planErrors)) return
+  // A new item keeps its plan in the form until it is added.
+  if (hasPlanErrors(planErrors) || isNew.value) return
+  const item = inWeek.value!
   trackers.updateItem(props.section, item.id, {
     ...cardioForm.value(),
     name: item.name,
@@ -189,9 +211,9 @@ function applyCardio(): void {
 
 /** The exercise's controls changed: this week's plan takes them, unless a number isn't valid. */
 function applyPlan(): void {
-  const item = inWeek.value!
   Object.assign(planErrors, exercisePlanErrors(form))
-  if (hasPlanErrors(planErrors)) return
+  if (hasPlanErrors(planErrors) || isNew.value) return
+  const item = inWeek.value!
   trackers.updateItem(props.section, item.id, {
     ...form.value(),
     name: item.name,
@@ -202,11 +224,15 @@ function applyPlan(): void {
 
 function onPlanChange(): void {
   if (isCardio.value) applyCardio()
-  else applyPlan()
+  else if (isExercise.value) applyPlan()
 }
 /** Times a week, through the dialog's goal action. */
 function onTarget(value: number): void {
-  src.value.changeTarget(props.itemId, value - inWeek.value!.target)
+  if (isNew.value) {
+    newTarget.value = value
+    return
+  }
+  src.value.changeTarget(itemId.value!, value - inWeek.value!.target)
   planSeen = planJson()
 }
 
@@ -238,9 +264,13 @@ const latestRows = computed<[string, string][]>(() => {
 /* ---- The name as its field (K257), and Remove, the same in Edit plan and outside it (K120). ---- */
 
 const titleField = useTemplateRef<InstanceType<typeof TitleField>>('titleField')
-/** The name in the title's field: the stored name, until it is typed in. */
+/** The name in the title's field: the stored name, until it is typed in; empty for a new item. */
 const nameDraft = ref(inWeek.value?.name ?? '')
 const nameError = ref<string | undefined>()
+// A name typed into an empty one clears "Enter a name.".
+watch(nameDraft, (now) => {
+  if (now.trim()) nameError.value = undefined
+})
 /** The stored name the field last showed: a change from elsewhere replaces a draft still the same. */
 let nameFrom = nameDraft.value
 watch(
@@ -268,8 +298,13 @@ function saveName(): boolean {
   return true
 }
 
-/** Enter saves and leaves the field; an empty name says so, and the field stays. */
+/** Enter saves and leaves the field (a new item's adds it); an empty name says so, and stays. */
 function onNameEnter(): void {
+  if (isNew.value) {
+    if (!nameDraft.value.trim()) nameError.value = 'Enter a name.'
+    else if (add()) titleField.value?.blur()
+    return
+  }
   if (!saveName()) {
     nameError.value = 'Enter a name.'
     return
@@ -279,13 +314,17 @@ function onNameEnter(): void {
 
 /** Escape: the old name back, and out of the field. Arranging keeps on. */
 function onNameEscape(): void {
-  nameDraft.value = nameFrom
+  nameDraft.value = isNew.value ? '' : nameFrom
   nameError.value = undefined
   titleField.value?.blur()
 }
 
-/** A click away saves; from an empty name, it puts the old name back. */
+/** A click away saves (a new item's adds it); from an empty name, it puts the old name back. */
 function onNameBlur(): void {
+  if (isNew.value) {
+    add()
+    return
+  }
   if (saveName()) return
   nameDraft.value = nameFrom
   nameError.value = undefined
@@ -310,7 +349,7 @@ async function remove(ev: MouseEvent): Promise<void> {
   })
   if (!yes || planner.weekKey !== week || !inWeek.value) return
   leaveForWeek()
-  trackers.removeItem(props.section, props.itemId)
+  trackers.removeItem(props.section, itemId.value!)
 }
 
 /* ---- Recent weeks ---- */
@@ -320,14 +359,14 @@ const weeks = computed(() =>
     plans: src.value.plans,
     log: src.value.log,
     counts: src.value.counts,
-    id: props.itemId,
+    id: itemId.value ?? '',
     week: planner.weekKey,
     currentWeek: planner.currentWeekKey,
     fallback: src.value.fallback,
   }),
 )
 
-/* ---- Notes: the week's, saved as you type (details store, D2). ---- */
+/* ---- Notes: the week's, saved when they lose focus (details store, D2; K259). ---- */
 
 /**
  * The week whose notes and details the page reads and writes: the one it was opened from, or for
@@ -335,7 +374,9 @@ const weeks = computed(() =>
  * (read-only then).
  */
 const detailsWeek = computed(() => (absent.value ? latest.value!.week : planner.weekKey))
-const storedNotes = computed(() => details.notesOf(props.section, props.itemId, detailsWeek.value))
+const storedNotes = computed(() =>
+  itemId.value === null ? '' : details.notesOf(props.section, itemId.value, detailsWeek.value),
+)
 /** The notes as the editor last wrote them (K254): the stored copy is trimmed. */
 const draft = ref(storedNotes.value)
 const notesError = ref<string | undefined>()
@@ -356,29 +397,50 @@ watch(storedNotes, (now) => {
   notesError.value = undefined
 })
 
+/** Each change to the notes, kept as the draft until they lose focus. */
 function onNotes(text: string): void {
   draft.value = text
-  if (details.setNotes(props.section, props.itemId, detailsWeek.value, text)) {
+}
+
+/** What is wrong with these notes for a new item, or undefined when they can go in with it. */
+function newNotesProblem(text: string): string | undefined {
+  const n = codePoints(text.trim())
+  if (n > MAX_DETAILS_NOTES)
+    return `These notes are ${n.toLocaleString('en-US')} characters. Shorten them to ${MAX_DETAILS_NOTES.toLocaleString('en-US')} or fewer to save them.`
+  return details.canSetNotes(props.section, null, planner.weekKey, text) ? undefined : NOTES_TOO_BIG
+}
+
+/** The notes lost focus: saved, or for a new item checked (K259). Unchanged, nothing happens. */
+function saveNotes(): void {
+  if (isNew.value) {
+    notesError.value = newNotesProblem(draft.value)
+    return
+  }
+  if (absent.value || draft.value === storedNotes.value) return
+  const text = draft.value
+  if (details.setNotes(props.section, itemId.value!, detailsWeek.value, text)) {
     notesError.value = undefined
     notesSeen = storedNotes.value
     return
   }
   const n = codePoints(text.trim())
   notesError.value =
-    detailsIdProblem(props.itemId, 'notes') ??
+    detailsIdProblem(itemId.value!, 'notes') ??
     (n > MAX_DETAILS_NOTES
       ? `These notes are ${n.toLocaleString('en-US')} characters. Shorten them to ${MAX_DETAILS_NOTES.toLocaleString('en-US')} or fewer to save them.`
       : NOTES_TOO_BIG)
 }
 
-/* ---- Details: the type's fields for the week, saved as you type. ---- */
+/* ---- Details: the type's fields for the week, saved when each loses focus (K259). ---- */
 
 const fieldDrafts = reactive<Record<string, string>>({})
 const fieldErrors = reactive<Record<string, string | undefined>>({})
 const fieldsSeen: Record<string, string> = {}
 const storedFields = computed(() =>
   type.value.fields.map((f) =>
-    details.fieldOf(props.section, props.itemId, detailsWeek.value, f.key),
+    itemId.value === null
+      ? ''
+      : details.fieldOf(props.section, itemId.value, detailsWeek.value, f.key),
   ),
 )
 for (const [i, f] of type.value.fields.entries()) {
@@ -392,29 +454,111 @@ watch(storedFields, (now) => {
   }
 })
 
+/** Each change to a field, kept as its draft until it loses focus. */
 function onField(key: string, value: string | number | undefined): void {
-  const text = String(value)
-  fieldDrafts[key] = text
-  if (details.setField(props.section, props.itemId, detailsWeek.value, key, text)) {
-    fieldErrors[key] = undefined
-    fieldsSeen[key] = details.fieldOf(props.section, props.itemId, detailsWeek.value, key)
+  fieldDrafts[key] = String(value ?? '')
+}
+
+/** A field over its limit says so; undefined when it fits. */
+function fieldLength(text: string): string | undefined {
+  const n = codePoints(text.trim())
+  return n > MAX_FIELD
+    ? `This is ${n.toLocaleString('en-US')} characters. Shorten it to ${MAX_FIELD} or fewer to save it.`
+    : undefined
+}
+
+/** A field lost focus: saved, or for a new item checked (K259). Unchanged, nothing happens. */
+function saveField(key: string): void {
+  const text = fieldDrafts[key]!
+  if (isNew.value) {
+    fieldErrors[key] = fieldLength(text)
     return
   }
-  const n = codePoints(text.trim())
+  if (absent.value || text === fieldsSeen[key]) return
+  if (details.setField(props.section, itemId.value!, detailsWeek.value, key, text)) {
+    fieldErrors[key] = undefined
+    fieldsSeen[key] = details.fieldOf(props.section, itemId.value!, detailsWeek.value, key)
+    return
+  }
   fieldErrors[key] =
-    detailsIdProblem(props.itemId, 'details') ??
-    (n > MAX_FIELD
-      ? `This is ${n.toLocaleString('en-US')} characters. Shorten it to ${MAX_FIELD} or fewer to save it.`
-      : DETAILS_TOO_BIG)
+    detailsIdProblem(itemId.value!, 'details') ?? fieldLength(text) ?? DETAILS_TOO_BIG
 }
+
+/* ---- A new item: added when its name goes in (K259). ---- */
+
+/**
+ * Adds the new item to the week the planner shows, with its plan, and its notes and details where
+ * they fit, and the page becomes its page in place: the address turns into the item's, with no new
+ * history entry, so Back still goes to the week. A plan or a field with an error goes in as the
+ * kind's start and stays a draft with its message; notes too long stay a draft too. False, and
+ * nothing added, with no name.
+ */
+function add(): boolean {
+  const name = nameDraft.value.trim()
+  if (!isNew.value) return true
+  if (!name) return false
+  nameDraft.value = nameFrom = name
+  nameError.value = undefined
+  let plan = {}
+  if (isCardio.value && !hasPlanErrors(cardioPlanErrors(cardioForm))) plan = cardioForm.value()
+  else if (isExercise.value) {
+    // A plan with an error goes in as the kind's start; the controls keep what was typed.
+    const start = useExerciseForm()
+    start.load()
+    plan = hasPlanErrors(exercisePlanErrors(form)) ? start.value() : form.value()
+  }
+  const id = trackers.addItem(props.section, { ...plan, name, target: newTarget.value })
+  // A programme's plan comes from its programme: no item is added here.
+  if (id === null) return false
+  const notesFit = newNotesProblem(draft.value) === undefined
+  const fields = Object.fromEntries(
+    type.value.fields.map((f) => {
+      const text = fieldDrafts[f.key]!
+      return [f.key, fieldLength(text) === undefined ? text : '']
+    }),
+  )
+  // One write at the week on screen: a new item has no rows, so nothing is pinned (D5).
+  details.add(props.section, id, planner.weekKey, { notes: notesFit ? draft.value : '', fields })
+  createdId.value = id
+  justAdded.value = true
+  // The plan the form shows is the item's now: the item arriving reloads nothing.
+  planSeen = planJson()
+  notesSeen = storedNotes.value
+  for (const [i, f] of type.value.fields.entries()) fieldsSeen[f.key] = storedFields.value[i]!
+  history.replaceState(history.state, '', itemHref(props.section, id))
+  return true
+}
+
+// Leaving the page with a field still focused (a link elsewhere, the tab hidden): what it holds is
+// saved, as a click away would.
+function flush(): void {
+  if (isNew.value) return
+  saveNotes()
+  for (const f of type.value.fields) saveField(f.key)
+}
+const onHidden = () => {
+  if (document.visibilityState === 'hidden') flush()
+}
+document.addEventListener('visibilitychange', onHidden)
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onHidden)
+  flush()
+})
 
 /* ---- Arranging: which sections every page of the type shows, and their order (K66). ---- */
 
 const arrangeButton = useTemplateRef<InstanceType<typeof Button>>('arrangeButton')
 const arranging = ref(false)
 const arrangement = computed(() => planner.arrangementFor(type.value.id))
-/** The sections the page shows outside arranging, in order. */
-const visible = computed(() => shownSections(arrangement.value))
+/**
+ * The sections the page shows outside arranging, in order. A new item shows its plan even when
+ * the type hides it: the plan is what it is added with (K104).
+ */
+const visible = computed(() =>
+  isNew.value
+    ? arrangement.value.order.filter((k) => k === 'plan' || !arrangement.value.hidden.includes(k))
+    : shownSections(arrangement.value),
+)
 /** Each section's heading, which also names its controls ("Show Notes", "Move Notes up"). */
 const titles = computed<Record<SectionKey, string>>(() => ({
   notes: 'Notes',
@@ -496,19 +640,21 @@ const filled = computed(() =>
 
 <!--
   An item's own page (brand/design-system/project/components/ItemPage), at #/item/<section>/<id>,
-  one of the Settings page's family: no Header (K52), Settings' sizes (K51). The head (Back to the
-  week, the type, the name with its pen and chips), then layout A (K65), rows like Settings: Notes,
-  Details, This week's plan and Recent weeks, each heading in the week's name column and its
-  content beside it, a line rule above each row. Folded, one column in the same order. On paper:
-  the head, the notes and the details.
+  and the same page for a new item at #/new/<section> (K259): one of the Settings page's family, no
+  Header (K52), Settings' sizes (K51). The head (Back to the week and Arrange sections, the type,
+  the name as its field), then layout A (K65), rows like Settings: This week's plan, Notes,
+  Details and Recent weeks, each heading in the week's name column and its content beside it, a
+  line rule above each row. Every typed field is plain words, saved when it loses focus (K259,
+  K262). A new item shows every row, empty where it has nothing yet (K260), and is added when its
+  name goes in. Folded, one column in the same order. On paper: the head, the notes and the details.
 -->
 <template>
   <div
-    v-if="shown"
+    v-if="shown || isNew"
     ref="root"
     class="flex flex-col pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)] print:pt-0"
     data-slot="item-page"
-    data-testid="item-page"
+    :data-testid="isNew ? 'new-item-page' : 'item-page'"
   >
     <div class="flex flex-wrap items-center justify-between gap-x-[calc(var(--u)*16)] gap-y-2">
       <TextLink
@@ -535,22 +681,21 @@ const filled = computed(() =>
       class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary print:mt-0"
       data-testid="item-type"
     >
-      {{ type.itemLabel }}
+      {{ isNew ? `New ${type.itemLabel.toLowerCase()}` : type.itemLabel }}
     </p>
-    <div
-      class="mt-[calc(var(--u)*4)] mb-[calc(var(--u)*28)] flex flex-wrap items-center gap-x-[calc(var(--u)*14)] gap-y-2"
-    >
-      <!-- The name is the title's own field (K257): a click puts the cursor in it. Not in the
-           week (or a programme's), it is the plain title. -->
+    <div class="mt-[calc(var(--u)*4)] mb-[calc(var(--u)*28)] flex flex-col gap-2">
+      <!-- The name is the title's own field (K257): a click puts the cursor in it. A new item's is
+           empty with "Name" in it (K258). Not in the week (or a programme's), the plain title. -->
       <h1
         ref="heading"
         tabindex="-1"
         class="title-1 min-w-0 text-(length:--fs-title) leading-tight break-words text-ink focus:outline-none"
       >
         <TitleField
-          v-if="inWeek"
+          v-if="inWeek || isNew"
           ref="titleField"
           v-model="nameDraft"
+          placeholder="Name"
           :error="!!nameError"
           :describedby="nameError ? `${ids.name}-error` : undefined"
           data-testid="item-name-field"
@@ -560,18 +705,11 @@ const filled = computed(() =>
         />
         <template v-else>{{ shown!.name }}</template>
       </h1>
-      <Chip
-        v-for="chip in chips"
-        :key="chip"
-        class="text-(length:--set-label) leading-normal"
-        data-testid="item-chip"
-        >{{ chip }}</Chip
-      >
       <InlineMessage
         v-if="nameError"
         :id="`${ids.name}-error`"
         tone="error"
-        class="basis-full text-(length:--set-caption)"
+        class="text-(length:--set-caption)"
         data-noprint
         >{{ nameError }}</InlineMessage
       >
@@ -661,24 +799,26 @@ const filled = computed(() =>
             <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
             <div
               v-if="storedNotes"
-              class="note-body max-w-[66ch] font-serif text-(length:--set-text) leading-[1.55] text-ink italic"
+              class="note-body max-w-[66ch] font-sans text-(length:--set-text) leading-[1.55] text-ink [&_em]:italic"
               data-testid="item-notes-body"
               v-html="notesHtml"
             ></div>
             <!-- eslint-enable vue/no-v-html -->
             <p v-else :class="LEDE">No notes.</p>
           </template>
-          <!-- In the week: formatted, and a click is in them (K254). -->
+          <!-- In the week, or a new item's: formatted, a click is in them (K254), plain words
+               like the other fields with "Add notes" when empty (K262), saved on leaving (K259). -->
           <NotesEditor
             v-else
             :id="`${ids.notes}-field`"
             :model-value="draft"
             :labelledby="ids.notes"
-            :hint="NOTES_HINT"
+            placeholder="Add notes"
             :error="notesError"
             :max-length="notesCount"
             data-testid="item-notes-field"
             @update:model-value="onNotes"
+            @blur="saveNotes"
           />
         </div>
       </section>
@@ -714,9 +854,12 @@ const filled = computed(() =>
                 :id="`${ids.details}-${f.key}`"
                 :model-value="fieldDrafts[f.key]"
                 :label="f.label"
+                :placeholder="f.placeholder"
+                plain
                 :error="fieldErrors[f.key]"
                 :data-field="f.key"
                 @update:model-value="onField(f.key, $event)"
+                @change="saveField(f.key)"
               />
               <TextLink
                 v-if="f.key === 'link' && linkHost"
@@ -750,7 +893,7 @@ const filled = computed(() =>
       >
         <h2 :id="ids.plan" :class="H2">Programme</h2>
         <div :class="BODY">
-          <ItemProgramme :tracker="section" :activity="itemId" />
+          <ItemProgramme :tracker="section" :activity="itemId!" />
         </div>
       </section>
 
@@ -765,12 +908,12 @@ const filled = computed(() =>
         <h2 :id="ids.plan" :class="H2">{{ planHeading }}</h2>
         <div :class="BODY">
           <PlanFields
-            v-if="inWeek"
+            v-if="inWeek || isNew"
             :kind="planKind"
             :weighted="type.weighted"
             :form="form"
             :cardio-form="cardioForm"
-            :target="inWeek.target"
+            :target="inWeek ? inWeek.target : newTarget"
             :errors="planErrors"
             :id-base="ids.form"
             @change="onPlanChange"
@@ -794,7 +937,11 @@ const filled = computed(() =>
       >
         <h2 :id="ids.weeks" :class="H2">Recent weeks</h2>
         <div :class="BODY">
-          <RecentWeeks :weeks="weeks" :mark-set="planner.markSet" :labelledby="ids.weeks" />
+          <!-- A new item has no weeks yet (K260). -->
+          <p v-if="isNew" :class="LEDE" data-testid="item-weeks-none">
+            Nothing marked yet. Each week’s marks show here.
+          </p>
+          <RecentWeeks v-else :weeks="weeks" :mark-set="planner.markSet" :labelledby="ids.weeks" />
         </div>
       </section>
     </template>

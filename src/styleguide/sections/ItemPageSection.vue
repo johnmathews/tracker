@@ -7,7 +7,6 @@ import { firstTrackers } from '@/lib/trackers'
 import type { Mark } from '@/lib/storage'
 import { useDetailsStore } from '@/stores/details'
 import ItemPage from '@/components/ItemPage.vue'
-import NewItemPage from '@/components/NewItemPage.vue'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -134,7 +133,7 @@ const PAGES = [
     id: 'sg-item-page-new',
     label: 'New',
     state:
-      'The new item page (K104): Notes open from the start, the short box, 3 lines, ready to type in (K237)',
+      'A new item (K259, K260): the same page, empty, "Name" in the title; added once it has a name',
     section: 'exercise',
     item: null,
   },
@@ -147,16 +146,20 @@ const page = computed(() => PAGES.find((p) => p.id === showing.value)!)
 </script>
 
 <!-- The app's own ItemPage, in a frame on the page's margins, for each state the card shows, one at
-     a time, and the new item page (NewItemPage, K104). Notes, details, the plan, the name's pen
-     (K121), Remove (K120) and Arrange sections (K66) work, in this page's store only; the new item
-     page's Add adds to it too. -->
+     a time, a new item's included (K259). Notes, details, the plan, the name (K257), Remove (K120)
+     and Arrange sections (K66) work, in this page's store only; naming the new item adds it there
+     too. -->
 <template>
   <ExampleGroup>
     <SegmentedControl v-model="showing" label="Example" :options="OPTIONS" />
     <StateExample :state="page.state" class="w-full">
       <div :id="page.id" class="w-full rounded-lg border border-line px-(--screen-pad-x)">
-        <NewItemPage v-if="page.item === null" :key="page.id" :section="page.section" example />
-        <ItemPage v-else :key="page.id" :section="page.section" :item-id="page.item" example />
+        <ItemPage
+          :key="page.id"
+          :section="page.section"
+          :item-id="page.item ?? undefined"
+          example
+        />
       </div>
     </StateExample>
   </ExampleGroup>

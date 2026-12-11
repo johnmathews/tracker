@@ -1,0 +1,196 @@
+<title>One page to add and edit an activity</title>
+<meta name="claude:search" content="A design mockup for a weekly training tracker: making the page that adds a new activity and the page that edits one the same page. Options for how a new activity is saved (as you go once it has a name, an Add button in the head, or an Add row at the bottom) and for what a new activity shows before it exists. Live prototypes at laptop and phone size, in light and dark, beside screenshots of today's two pages.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Two questions, each with its options as
+  live prototypes (proto.js, proto.css): how a new activity is saved, and what it shows before it
+  exists. No new colour or size is proposed: the page is built from the ItemPage card's own parts.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2, .question h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p, .question-head > p { margin: 0; max-width: 75ch; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .question { display: grid; gap: var(--space-8, 32px); padding-top: var(--space-6, 24px); border-top: 2px solid var(--ink); }
+  .question-head { display: grid; gap: var(--space-2, 8px); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .panes { display: grid; grid-template-columns: 1fr; gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.42fr); gap: var(--space-4, 16px); align-items: start; }
+  @media (max-width: 899px) { .stage { grid-template-columns: 1fr; } .stage .phone { max-width: 300px; } }
+  .try { margin: var(--space-3, 12px) 0 0; }
+  .today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space-4, 16px); align-items: start; }
+  .today figure { margin: 0; display: grid; gap: var(--space-2, 8px); }
+  .today img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-lg, 10px); display: block; }
+  .today figcaption { color: var(--ink-secondary); }
+  .diffs { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 75ch; }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px) var(--space-6, 24px); position: sticky; top: 0; z-index: 30;
+              background: var(--canvas); padding-block: var(--space-2, 8px); border-bottom: 1px solid var(--line); }
+  .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; }
+  .seg label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--ink); color: var(--on-ink); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -4px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-11 · Tracker · Round 1</p>
+    <h1 class="title-1">One page to add and edit an activity</h1>
+    <p class="body">Adding an activity and editing one should be the same page. Today they are close: the same head, the same rows and the same fields. They differ in how a new activity is saved, and in what a new one leaves out. Those are the two questions.</p>
+    <p class="body">Stays as it is: the rows and their order, the fields and their sizes, the name as its own field, the notes formatted while you type, arranging, and an activity not in the week staying read-only.</p>
+  </header>
+
+  <!-- ===================== Today ===================== -->
+  <section class="question" aria-labelledby="t-h">
+    <div class="question-head">
+      <h2 class="title-2" id="t-h">Today</h2>
+      <p class="body">Screenshots of the app at 1280px, on this morning’s main.</p>
+      <ul class="diffs body">
+        <li><strong>The head’s right side:</strong> Cancel and Add exercise on a new one, Arrange sections on an existing one.</li>
+        <li><strong>Saving:</strong> a new one saves nothing until Add, then goes back to the week. An existing one saves every change as you make it.</li>
+        <li><strong>Left out of a new one:</strong> the chips beside the name, the line under it, Recent weeks and Remove.</li>
+      </ul>
+    </div>
+    <div class="today">
+      <figure><img src="today-new.png" alt="Today's new exercise page: Back to the week, Cancel and Add exercise in the head, New exercise, an empty Name, then This week's plan, Notes and Details." width="1280" height="1203"><figcaption class="caption">New exercise, at #/new/exercise</figcaption></figure>
+      <figure><img src="today-item.png" alt="Today's page for Push-ups: Back to the week and Arrange sections in the head, Exercise, Push-ups with its 3 × 12 chip, the week line, then This week's plan, Notes, Details, Recent weeks and Remove." width="1280" height="1789"><figcaption class="caption">Push-ups, at #/item/exercise/pu</figcaption></figure>
+    </div>
+  </section>
+
+  <div class="controls">
+    <span class="label">Every frame starts as</span>
+    <span class="seg" role="radiogroup" aria-label="Every frame starts as">
+      <label><input type="radio" name="start" value="new" checked> A new activity</label>
+      <label><input type="radio" name="start" value="item"> An existing one</label>
+    </span>
+    <span class="caption mockup-meta">Every frame is live: type a name, press Enter, change a field, press Add or Back.</span>
+  </div>
+
+  <!-- ===================== Question 1: saving ===================== -->
+  <section class="question" aria-labelledby="q1-h">
+    <div class="question-head">
+      <h2 class="title-2" id="q1-h">1. How a new activity is saved</h2>
+      <p class="body">The one real difference between the two pages. Each option shows a new exercise; switch the frames to “An existing one” above to see that the page is the same.</p>
+    </div>
+    <section class="option" id="o1a" data-recommended aria-labelledby="o1a-h">
+      <div class="option-head"><h2 class="title-3" id="o1a-h">A. Saved as you go, from the name</h2><span class="label option-tag">Option 1A</span></div>
+      <p class="body">The head is the same on both: Back to the week and Arrange sections. There is no Add and no Cancel. Type a name and press Enter, or click away, and the exercise is in this week’s plan. The page is now its page: “New exercise” reads “Exercise”, the line under the name says “Added to this week’s plan”, and Recent weeks and Remove appear. From then on every change saves as you make it, as on any activity. Back to the week before it has a name adds nothing.</p>
+      <p class="body">Recommended: one page with one way of saving, the way the existing page and Linear already work. The cost: there is no Cancel once it has a name. Remove at the bottom takes it off again.</p>
+      <div class="panes" data-mount='{"save":"a","empties":"a"}'></div>
+    </section>
+    <section class="option" id="o1b" aria-labelledby="o1b-h">
+      <div class="option-head"><h2 class="title-3" id="o1b-h">B. Add and Cancel in the head, the rest the same</h2><span class="label option-tag">Option 1B</span></div>
+      <p class="body">As today: Cancel and Add exercise sit in the head where an existing one has Arrange sections, so Add stays in view while you fill the page. Nothing is saved until Add, which goes back to the week. Everything below the head is the same page.</p>
+      <div class="panes" data-mount='{"save":"b","empties":"a"}'></div>
+    </section>
+    <section class="option" id="o1c" aria-labelledby="o1c-h">
+      <div class="option-head"><h2 class="title-3" id="o1c-h">C. Add and Cancel at the bottom, where Remove is</h2><span class="label option-tag">Option 1C</span></div>
+      <p class="body">The head is the same on both. The last row of a new one is “Add”, with Add exercise and Cancel, in the place an existing one has Remove. Nothing is saved until Add. On a laptop Add is below the fold until you scroll; Enter in the name still adds it.</p>
+      <div class="panes" data-mount='{"save":"c","empties":"a"}'></div>
+    </section>
+  </section>
+
+  <!-- ===================== Question 2: before it exists ===================== -->
+  <section class="question" aria-labelledby="q2-h">
+    <div class="question-head">
+      <h2 class="title-2" id="q2-h">2. What a new activity shows before it exists</h2>
+      <p class="body">Shown with 1A. With 1B or 1C the line under the name says “Adds to this week’s plan and the weeks after it.” instead.</p>
+    </div>
+    <section class="option" id="o2a" data-recommended aria-labelledby="o2a-h">
+      <div class="option-head"><h2 class="title-3" id="o2a-h">A. Every row, empty where there is nothing yet</h2><span class="label option-tag">Option 2A</span></div>
+      <p class="body">The chips beside the name come from the plan from the start (“1 × 1”) and change as you set it. The line under the name says how it is saved. Recent weeks shows, with “Nothing marked yet. Each week’s marks show here.” Remove appears once there is something to remove.</p>
+      <p class="body">Recommended: the page you fill in is the page you will come back to, so nothing jumps when it becomes real.</p>
+      <div class="panes" data-mount='{"save":"a","empties":"a"}'></div>
+    </section>
+    <section class="option" id="o2b" aria-labelledby="o2b-h">
+      <div class="option-head"><h2 class="title-3" id="o2b-h">B. Leave them out until it exists</h2><span class="label option-tag">Option 2B</span></div>
+      <p class="body">As today: no chips, no line under the name and no Recent weeks until the activity is in the week. A shorter page, with less to read while you fill it in.</p>
+      <div class="panes" data-mount='{"save":"a","empties":"b"}'></div>
+    </section>
+  </section>
+
+  <section class="option" aria-labelledby="c-h">
+    <h2 class="title-2" id="c-h">Contrast</h2>
+    <p class="body">No new colour: every pairing is one the system already measures. Checked here for the parts a new activity now shows.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">“Name”, the line under it and “Nothing marked yet”</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--tile)" data-min="4.5">A chip’s words on its fill</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">The name and the notes on their fill while typing</li>
+    </ul>
+  </section>
+</main>
+<script src="proto.js"></script>
+<script>
+  // Each .panes[data-mount] gets a light and a dark pane, each with a laptop and a phone frame.
+  let start = 'new'
+  const frames = []
+  for (const panes of document.querySelectorAll('.panes[data-mount]')) {
+    const opts = JSON.parse(panes.dataset.mount)
+    for (const theme of ['light', 'dark']) {
+      const pane = document.createElement('div')
+      pane.className = 'pane'
+      pane.dataset.theme = theme
+      pane.innerHTML = `<p class="label pane-label">${theme === 'light' ? 'Light' : 'Dark'}</p>
+        <div class="stage"><div class="device desk"></div><div class="device phone"></div></div>
+        <p class="caption try"><a data-try href="try.html">Open full size</a>, on the iPhone too</p>`
+      panes.append(pane)
+      pane.querySelector('[data-try]').dataset.q = JSON.stringify({ s: opts.save, e: opts.empties, th: theme })
+      frames.push([pane.querySelector('.desk'), { ...opts, w: 1280, h: 800 }])
+      frames.push([pane.querySelector('.phone'), { ...opts, w: 390, h: 844 }])
+    }
+  }
+  const mountAll = () => {
+    for (const [el, o] of frames) OA.mount(el, { ...o, start })
+    for (const a of document.querySelectorAll('[data-try]')) a.href = 'try.html?' + new URLSearchParams({ ...JSON.parse(a.dataset.q), st: start })
+  }
+  mountAll()
+  for (const r of document.querySelectorAll('input[name="start"]')) r.addEventListener('change', () => { start = r.value; mountAll() })
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

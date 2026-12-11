@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=6500 subtitle="An item's own page, in rows like Settings: the name as its own field, the week line, this week's plan, notes, details and recent weeks, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and the new item page (K104)" -->
+<!-- @dsCard group="Screens" height=7000 subtitle="An item's own page, in rows like Settings: the name as its own field, the week line, this week's plan, notes, details and recent weeks, every typed field plain words saved as it is left, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -18,10 +18,9 @@
   .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 19px; line-height: 26px; text-decoration: underline; text-underline-offset: 4px; }
   .back svg { width: 26px; height: 26px; }
   .type.label { margin: 16px 0 0; color: var(--ink-secondary); font-size: 19px; line-height: 25px; }
+  /* The name alone on its line: no chips beside it (K261). */
   .titleline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 28px; }
-  h1.title-1 { margin: 0; font-size: 40px; line-height: 46px; }
-  /* Chip, as its card, at the page's label size. */
-  .chip.label { background: var(--tile); color: var(--ink-secondary); border-radius: var(--radius-sm); padding: 2px var(--space-2); font-size: 19px; line-height: 26px; white-space: nowrap; }
+  h1.title-1 { margin: 0; min-width: 0; font-size: 40px; line-height: 46px; }
 
   /* Layout A (K65): rows like Settings (K51). Each section is a row: a line rule above it, its
      heading in the week's 320px name column, its content to the right, 20px between its parts. */
@@ -33,20 +32,40 @@
   /* The week line (option B, 261129-week-notes): under the name, whose notes and details these are. */
   .page > .lede.weekline { margin: -12px 0 28px; }
 
-  /* Fields in columns at least 300px wide: two to a row on a laptop. Link takes a row of its own. */
+  /* Details: fields in columns at least 300px wide, two to a row on a laptop; Link on its own row. */
   .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px 28px; align-items: start; }
   .fields > .wide { grid-column: 1 / -1; }
-  .field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  /* A field: its label, 4px, then its value (TextField and SegmentedControl cards). */
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .field > .label { font-size: 19px; line-height: 25px; }
-  .hint { margin: 0; color: var(--ink-secondary); }
 
-  /* TextField at the page's size: its card's skin, 60px tall. */
-  input { height: 60px; width: 100%; padding: 0 15px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: inherit; font-size: 19px; font-variant-numeric: tabular-nums; }
-  input:hover { border-color: var(--ink); }
-  input.num { max-width: 96px; }
-  input.weight { max-width: 170px; }
+  /* TextField, Plain (K262): the value as words under the label, no box, fill or border at rest,
+     under the pointer or while typing. Empty, its hint in ink-secondary. A click shows the cursor
+     alone; the keyboard keeps the focus ring. Invalid, the words underline in error-ink. */
+  input { width: 100%; min-width: 0; padding: 2px 0; border: 0; border-radius: 0; background: transparent; color: var(--ink); font: inherit; font-size: 19px; line-height: 1.5; font-variant-numeric: tabular-nums; text-overflow: ellipsis; cursor: text; }
+  input::placeholder { color: var(--ink-secondary); opacity: 1; }
+  input[aria-invalid="true"] { text-decoration: underline 2px var(--error-ink); text-underline-offset: 4px; }
   .link { align-self: flex-start; color: var(--ink); font-size: 19px; line-height: 26px; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .link:hover { text-decoration-thickness: 2px; }
+
+  /* This week's plan in three rows (K265): Sets, Reps and Times a week; Measure and Sides; Weight.
+     A row wraps where it must. */
+  .prows { display: flex; flex-direction: column; gap: 24px; }
+  .prow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 48px; }
+  .prow .field.narrow { flex: 0 0 96px; }
+  .prow .field.times { flex: 0 0 auto; min-width: 96px; white-space: nowrap; }
+  .prow .field.times input { width: 0; min-width: 100%; }
+  /* Weight (K268): the switch, and In kg's number with "kg" beside it, plain like the fields. */
+  .wgt { display: flex; flex-direction: column; gap: 4px; }
+  .wrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+  .kg { display: inline-flex; align-items: center; gap: 4px; height: 60px; font-size: 19px; color: var(--ink); }
+  .kg[hidden] { display: none; }
+  .kg input { width: 4.5ch; }
+
+  /* InlineMessage (error) under a field: what is wrong and what to do. */
+  .err { display: flex; align-items: flex-start; gap: var(--space-2); margin: 4px 0 0; color: var(--error-ink); font-size: 16px; line-height: 22px; }
+  .err svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+  .titleline + .err { margin: -20px 0 28px; }
 
   /* SegmentedControl, drawn as its own card at the page's size. */
   .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
@@ -55,39 +74,32 @@
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
   .seg button:focus-visible { z-index: 1; }
 
-  /* Stepper, drawn as its own card at the page's size. */
-  .stepper { display: inline-flex; align-self: flex-start; align-items: stretch; height: 60px; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
-  .stepper button { display: inline-flex; align-items: center; justify-content: center; width: 60px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); cursor: pointer; }
-  .stepper button svg { width: 26px; height: 26px; }
-  .stepper button:hover { background: var(--tile); }
-  .value { display: flex; align-items: center; justify-content: center; min-width: 66px; padding: 0 var(--space-1); font: 600 24px/30px var(--font-sans); }
-
   /* Button (secondary) at the page's size. */
   .btn { align-self: flex-start; height: 60px; padding: 0 22px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; }
   .btn:hover { background: var(--tile); }
   .btn svg { width: 26px; height: 26px; }
 
-  /* Notes: the person's words in the note style, at the page's text size (K65). */
-  .notes { display: flex; flex-direction: column; gap: 20px; }
-  .note-body { max-width: 66ch; font-family: var(--font-serif); font-style: italic; font-size: 19px; line-height: 29px; color: var(--ink); }
+  /* Notes (K254, K267): the person's words in the sans, upright (emphasis italic inside), at the
+     page's text size, held to 66ch. NotesEditor: plain words like the fields (K262), no fill, box
+     or border at rest, under the pointer or while typing; no notes, "Add notes" in ink-secondary.
+     No hint under them (K264). */
+  .notes { position: relative; display: flex; flex-direction: column; gap: 4px; }
+  .note-body { max-width: 66ch; font-family: var(--font-sans); font-style: normal; font-size: 19px; line-height: 1.55; color: var(--ink); }
+  .note-body em { font-style: italic; }
   .note-body p, .note-body ul { margin: 0 0 12px; }
   .note-body > :last-child { margin-bottom: 0; }
   .note-body ul { padding-left: 1.2em; }
   .note-body strong { font-weight: 600; }
   .note-body a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-  /* NotesEditor (K254): the notes stay formatted while you type; a tile fill under the pointer and
-     while editing, reaching 12px past the words so nothing moves. No notes: the open box (K237). */
-  .note-body.editable { margin: -8px -12px; padding: 8px 12px; border-radius: var(--radius-sm); max-width: calc(66ch + 24px); cursor: text; }
-  .note-body.editable:hover, .note-body.editable:focus, .note-body.editable.is-edit { background: var(--tile); outline: none; }
-  .note-body.box { margin: 0; min-height: 116px; padding: 14px; border: 1px solid var(--control-border); background: var(--tile); max-width: 66ch; }
-  .note-body.box:hover { border-color: var(--ink); }
+  .note-body.editable { min-height: 1.55em; cursor: text; outline: none; }
+  .note-body.editable[data-empty]::before { content: attr(data-placeholder); color: var(--ink-secondary); pointer-events: none; }
   .sel { background: color-mix(in srgb, var(--focus) 28%, transparent); border-radius: 2px; }
+  .caret { display: inline-block; width: 2px; height: 22px; vertical-align: -5px; background: var(--ink); }
   /* FormatBar (K255) over the selection. */
   .fmt { position: absolute; z-index: 1; display: flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
   .fmt span { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-md); }
   .fmt span.on { background: var(--ink); color: var(--on-ink); }
   .fmt svg { width: 22px; height: 22px; }
-  .notes { position: relative; }
 
   /* The read-only plan: each label over its value, in the controls' columns. */
   dl.plan { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px 28px; }
@@ -116,25 +128,12 @@
   /* The head's first line: Back at the left, Arrange sections (a quiet Button) at the right. */
   .topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .btn.quiet { border-color: transparent; }
-  /* Button (primary): the ink fill (K8). */
-  .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  .btn.primary:hover { background: color-mix(in srgb, var(--ink) 82%, var(--canvas)); }
-  .acts { display: flex; align-items: center; gap: 12px; }
-
-  /* TitleField (K257): the name is the field, in the title's own type; a tile fill under the pointer
-     and while editing, reaching 12px past the words. The new page's empty one says "Name". */
-  .namefield { display: inline-block; margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); cursor: text; outline: none; }
-  .namefield:hover, .namefield:focus, .namefield.is-edit { background: var(--tile); }
-  .namefield:empty::before { content: attr(data-placeholder); color: var(--ink-secondary); }
-  h1.newname { margin: 4px 0 28px; }
-  .err { display: flex; align-items: flex-start; gap: var(--space-2); margin: -20px 0 28px; color: var(--error-ink); font-size: 16px; line-height: 22px; }
-  .err svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
-
-  /* The new item page (K104): the Name field where the name is, up to 560px. */
-  .namefield { width: 100%; max-width: 560px; }
-  .page > .namefield { margin: 12px 0 28px; }
-  h1.type.label { font-weight: 600; }
   .btn.quiet[data-arranging="true"] { border-color: var(--control-border); }
+
+  /* TitleField (K257, K262): the name is the field, in the title's own type, with no fill under
+     the pointer or while editing: the cursor alone shows it. The new page's empty one says "Name". */
+  .namefield { display: inline-block; min-width: 2ch; max-width: calc(100% + 24px); margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); cursor: text; outline: none; overflow-wrap: anywhere; caret-color: var(--ink); }
+  .namefield:empty::before, .namefield[data-empty]::before { content: attr(data-placeholder); color: var(--ink-secondary); }
 
   /* Arranging (K66): every section as its heading with Show, Move up and Move down under it, and
      one word beside it. Switch and IconButton as their cards, at Edit plan's 52px. */
@@ -156,16 +155,17 @@
   .summary { margin: 0; font-size: 19px; line-height: 28px; color: var(--ink-secondary); }
   .sec[data-shown="true"] .summary { color: var(--ink); }
 
-  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  /* Focus: the solid ring for the keyboard. A pointer's focus in a typed field shows the cursor
+     alone (data-pointer, as TextField, TitleField and NotesEditor set it). */
+  a:focus-visible, button:focus-visible, input:focus-visible, [contenteditable]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  [data-pointer]:focus-visible { outline: none; }
   h1:focus { outline: none; }
-  @media (prefers-reduced-motion: no-preference) { button, input, textarea { transition: background-color 120ms, border-color 120ms, color 120ms; } }
+  @media (prefers-reduced-motion: no-preference) { button { transition: background-color 120ms, border-color 120ms, color 120ms; } }
 
   /* Folded: one column in the same order, each heading over its content, at the system's sizes on
      n (1 on a phone). */
   @media (max-width: 639px) {
-    /* Folded: the fills reach 8px past the words, and the FormatBar keeps inside the page. */
-    .note-body.editable { margin: -6px -8px; padding: 6px 8px; max-width: calc(100% + 16px); }
-    .namefield { margin: 0 -8px; padding: 0 8px; }
+    .namefield { max-width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; }
     .fmt { left: 0 !important; }
     .fmt span { width: 40px; height: 40px; }
     body { padding: var(--space-4); }
@@ -173,19 +173,20 @@
     .back, .lede, .link, dl.plan dd, .wk { font-size: 18px; line-height: 26px; }
     .back svg, .btn svg { width: 22px; height: 22px; }
     .type.label, .field > .label, dl.plan dt { font-size: 16px; line-height: 22px; }
-    .chip.label { font-size: 16px; line-height: 22px; }
-    h1.title-1, input.rename { font-size: 30px; line-height: 36px; }
+    h1.title-1 { font-size: 30px; line-height: 36px; }
     .titleline { margin-bottom: 20px; }
+    .titleline + .err { margin-top: -12px; }
     h2.title-2 { font-size: 22px; line-height: 28px; }
     .sec { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; }
     .sec > .content { gap: 16px; }
-    .note-body, .area { font-size: 18px; line-height: 28px; }
+    .note-body { font-size: 18px; line-height: 28px; }
     .fields, dl.plan { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-    input, .stepper, .btn { height: 48px; }
-    input { font-size: 18px; }
+    .prow { gap: 20px 28px; }
+    .prow .field.narrow { flex-basis: 72px; }
+    .prow .field.times { min-width: 72px; }
+    input, .kg { font-size: 18px; }
+    .kg, .btn { height: 48px; }
     .seg button { height: 46px; padding: 0 16px; font-size: 16px; }
-    .stepper button { width: 48px; }
-    .value { min-width: 52px; font-size: 20px; }
     .btn { font-size: 16px; }
     .weeks { column-gap: 10px; }
     .wk-marks { gap: 3px; }
@@ -202,24 +203,33 @@
 </style>
 </head>
 <body>
-<p class="variant label">Kettlebell swings, opened from this week</p>
+<p class="variant label">Kettlebell swings, opened from this week: the name alone on its line (K261), every typed field plain words saved as it is left (K259, K262)</p>
 <div class="stage">
   <main class="page">
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button></div>
     <p class="type label">Exercise</p>
-    <div class="titleline"><h1 class="title-1" tabindex="-1"><span class="namefield" contenteditable="plaintext-only" role="textbox" aria-label="Name" spellcheck="false" data-name>Kettlebell swings</span></h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div><button type="button" class="btn quiet done" data-done><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
+    <div class="titleline"><h1 class="title-1" tabindex="-1"><span class="namefield" contenteditable="plaintext-only" role="textbox" tabindex="0" aria-label="Name" spellcheck="false" data-name>Kettlebell swings</span></h1></div>
     <p class="lede weekline">Notes and details for this week. An edit carries on into the weeks after it.</p>
 
     <section class="sec" aria-labelledby="s-plan">
       <h2 class="title-2" id="s-plan">This week’s plan</h2>
       <div class="content">
-        <div class="fields">
-        <div class="field"><label class="label" for="p-sets">Sets</label><input id="p-sets" class="num" inputmode="numeric" maxlength="2" value="3"></div>
-        <div class="field"><span class="label" id="p-measure">Measure</span><div class="seg" role="group" aria-labelledby="p-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="-1" aria-pressed="false">Run</button></div></div>
-        <div class="field"><label class="label" for="p-reps">Reps</label><input id="p-reps" class="num" inputmode="numeric" maxlength="4" value="15"></div>
-        <div class="field"><label class="label" for="p-kg">Weight in kg</label><input id="p-kg" class="weight" inputmode="decimal" placeholder="Bodyweight" value="16"></div>
-        <div class="field"><span class="label" id="p-count">Sides</span><div class="seg" role="group" aria-labelledby="p-count"><button type="button" aria-pressed="true">Per set</button><button type="button" tabindex="-1" aria-pressed="false">Each side</button></div></div>
-        <div class="field"><span class="label" id="p-goal">Times a week</span><div class="stepper" role="group" aria-labelledby="p-goal"><button type="button" aria-label="Fewer times a week" data-step="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output class="value" aria-live="polite">3</output><button type="button" aria-label="More times a week" data-step="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+        <div class="prows">
+          <div class="prow">
+            <div class="field narrow"><label class="label" for="p-sets">Sets</label><input id="p-sets" inputmode="numeric" maxlength="3" value="3" data-whole></div>
+            <div class="field narrow"><label class="label" for="p-reps">Reps</label><input id="p-reps" inputmode="numeric" maxlength="5" value="15" data-whole></div>
+            <div class="field times"><label class="label" for="p-goal">Times a week</label><input id="p-goal" inputmode="numeric" maxlength="3" value="3" data-whole data-max="7"></div>
+          </div>
+          <div class="prow">
+            <div class="field"><span class="label" id="p-measure">Measure</span><div class="seg" role="group" aria-labelledby="p-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="-1" aria-pressed="false">Run</button></div></div>
+            <div class="field"><span class="label" id="p-count">Sides</span><div class="seg" role="group" aria-labelledby="p-count"><button type="button" aria-pressed="true">Per set</button><button type="button" tabindex="-1" aria-pressed="false">Each side</button></div></div>
+          </div>
+          <div class="wgt" data-wgt>
+            <div class="wrow">
+              <div class="field"><span class="label" id="p-weight">Weight</span><div class="seg" role="group" aria-labelledby="p-weight"><button type="button" tabindex="-1" aria-pressed="false" data-mode="body">Bodyweight</button><button type="button" aria-pressed="true" data-mode="kg">In kg</button></div></div>
+              <span class="kg"><input id="p-kg" inputmode="decimal" maxlength="7" placeholder="0" aria-label="Weight in kg" value="16" data-kg><span aria-hidden="true">kg</span></span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -227,12 +237,7 @@
     <section class="sec" aria-labelledby="s-notes">
       <h2 class="title-2" id="s-notes">Notes</h2>
       <div class="content notes">
-        <div class="note-body editable" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="s-notes" aria-describedby="notes-hint">
-          <p><strong>Hinge, don’t squat.</strong> The hips drive the bell. The arms only guide it.</p>
-          <ul><li>Brace before each swing</li><li>The bell stops at chest height, no higher</li><li>Breathe out hard at the top</li></ul>
-          <p>Move to 20 kg once all three sets feel easy. <a href="#" target="_blank">Form video</a></p>
-        </div>
-        <p class="caption hint" id="notes-hint">Select words to format them. “- ” starts a list, and **bold** works as you type.</p>
+        <div class="note-body editable" contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-labelledby="s-notes" data-placeholder="Add notes"><p><strong>Hinge, don’t squat.</strong> The hips drive the bell. The arms only <em>guide</em> it.</p><ul><li>Brace before each swing</li><li>The bell stops at chest height, no higher</li><li>Breathe out hard at the top</li></ul><p>Move to 20 kg once all three sets feel easy. <a href="#" target="_blank">Form video</a></p></div>
       </div>
     </section>
 
@@ -240,9 +245,9 @@
       <h2 class="title-2" id="s-details">Details</h2>
       <div class="content">
         <div class="fields">
-          <div class="field"><label class="label" for="d-equipment">Equipment</label><input id="d-equipment" value="16 kg kettlebell"></div>
-          <div class="field"><label class="label" for="d-works">Works</label><input id="d-works" value="Glutes, hamstrings, grip"></div>
-          <div class="field wide"><label class="label" for="d-link">Link</label><input id="d-link" value="https://youtube.com/watch?v=swing-form"><a class="link" href="#" target="_blank">Open youtube.com in a new tab</a></div>
+          <div class="field"><label class="label" for="d-equipment">Equipment</label><input id="d-equipment" maxlength="500" placeholder="Add equipment" value="16 kg kettlebell"></div>
+          <div class="field"><label class="label" for="d-works">Muscle groups</label><input id="d-works" maxlength="500" placeholder="Add muscle groups" value="Glutes, hamstrings, grip"></div>
+          <div class="field wide"><label class="label" for="d-link">Link</label><input id="d-link" maxlength="500" placeholder="Add a link" value="https://youtube.com/watch?v=swing-form"><a class="link" href="#" target="_blank">Open youtube.com in a new tab</a></div>
         </div>
       </div>
     </section>
@@ -262,12 +267,12 @@
 </div>
 
 <div class="gap"></div>
-<p class="variant label">Renaming (K257): a click puts the cursor in the name, with the tile fill behind it; the chips stay. Enter or a click away saves, Escape puts the old name back. The same in Edit plan</p>
+<p class="variant label">Renaming (K257, K262): a click puts the cursor in the name, with no fill: the cursor alone shows it. Enter or a click away saves, Escape puts the old name back. The same in Edit plan</p>
 <div class="stage">
   <div class="page">
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a></div>
     <p class="type label">Exercise</p>
-    <div class="titleline"><h1 class="title-1"><span class="namefield is-edit" role="textbox" aria-label="Name">Kettlebell swings, heavy</span></h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div>
+    <div class="titleline"><h1 class="title-1"><span class="namefield" role="textbox" aria-label="Name">Kettlebell swings, heavy<span class="caret" style="height: 36px; vertical-align: -6px"></span></span></h1></div>
   </div>
 </div>
 
@@ -277,37 +282,47 @@
   <div class="page">
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a></div>
     <p class="type label">Exercise</p>
-    <div class="titleline"><h1 class="title-1"><span class="namefield is-edit" role="textbox" aria-label="Name" aria-invalid="true" aria-describedby="rn-err">&#8203;</span></h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div>
+    <div class="titleline"><h1 class="title-1"><span class="namefield" role="textbox" aria-label="Name" aria-invalid="true" aria-describedby="rn-err"><span class="caret" style="height: 36px; vertical-align: -6px"></span></span></h1></div>
     <p class="err" id="rn-err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Enter a name.</span></p>
   </div>
 </div>
 
 <div class="gap"></div>
-<p class="variant label">The new item page (K104)</p>
+<p class="variant label">A new item (K259, K260): the same page, empty. The name adds it to this week’s plan; the rest saves as it is left. Every row shows; Remove comes once it exists</p>
 <div class="stage">
-  <form class="page" onsubmit="return false">
-    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><div class="acts"><button type="button" class="btn quiet">Cancel</button><button type="submit" class="btn primary">Add exercise</button></div></div>
+  <div class="page">
+    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button></div>
     <p class="type label">New exercise</p>
-    <h1 class="title-1 newname"><span class="namefield" contenteditable="plaintext-only" role="textbox" aria-label="Name" spellcheck="false" data-placeholder="Name"></span></h1>
+    <div class="titleline"><h1 class="title-1" tabindex="-1"><span class="namefield" contenteditable="plaintext-only" role="textbox" tabindex="0" aria-label="Name" spellcheck="false" data-placeholder="Name" data-new></span></h1></div>
+    <p class="lede weekline">Name it to add it to this week’s plan. The rest saves as you go.</p>
 
     <section class="sec" aria-labelledby="n-plan">
       <h2 class="title-2" id="n-plan">This week’s plan</h2>
       <div class="content">
-        <div class="fields">
-        <div class="field"><label class="label" for="n-sets">Sets</label><input id="n-sets" class="num" inputmode="numeric" maxlength="2" value="1"></div>
-        <div class="field"><span class="label" id="n-measure">Measure</span><div class="seg" role="group" aria-labelledby="n-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="-1" aria-pressed="false">Run</button></div></div>
-        <div class="field"><label class="label" for="n-reps">Reps</label><input id="n-reps" class="num" inputmode="numeric" maxlength="4" value="1"></div>
-        <div class="field"><label class="label" for="n-kg">Weight in kg</label><input id="n-kg" class="weight" inputmode="decimal" placeholder="Bodyweight" value=""></div>
-        <div class="field"><span class="label" id="n-count">Sides</span><div class="seg" role="group" aria-labelledby="n-count"><button type="button" aria-pressed="true">Per set</button><button type="button" tabindex="-1" aria-pressed="false">Each side</button></div></div>
-        <div class="field"><span class="label" id="n-goal">Times a week</span><div class="stepper" role="group" aria-labelledby="n-goal"><button type="button" aria-label="Fewer times a week" data-step="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output class="value" aria-live="polite">3</output><button type="button" aria-label="More times a week" data-step="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+        <div class="prows">
+          <div class="prow">
+            <div class="field narrow"><label class="label" for="n-sets">Sets</label><input id="n-sets" inputmode="numeric" maxlength="3" value="1" data-whole></div>
+            <div class="field narrow"><label class="label" for="n-reps">Reps</label><input id="n-reps" inputmode="numeric" maxlength="5" value="1" data-whole></div>
+            <div class="field times"><label class="label" for="n-goal">Times a week</label><input id="n-goal" inputmode="numeric" maxlength="3" value="3" data-whole data-max="7"></div>
+          </div>
+          <div class="prow">
+            <div class="field"><span class="label" id="n-measure">Measure</span><div class="seg" role="group" aria-labelledby="n-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="-1" aria-pressed="false">Run</button></div></div>
+            <div class="field"><span class="label" id="n-count">Sides</span><div class="seg" role="group" aria-labelledby="n-count"><button type="button" aria-pressed="true">Per set</button><button type="button" tabindex="-1" aria-pressed="false">Each side</button></div></div>
+          </div>
+          <div class="wgt" data-wgt>
+            <div class="wrow">
+              <div class="field"><span class="label" id="n-weight">Weight</span><div class="seg" role="group" aria-labelledby="n-weight"><button type="button" aria-pressed="true" data-mode="body">Bodyweight</button><button type="button" tabindex="-1" aria-pressed="false" data-mode="kg">In kg</button></div></div>
+              <span class="kg" hidden><input id="n-kg" inputmode="decimal" maxlength="7" placeholder="0" aria-label="Weight in kg" value="" data-kg><span aria-hidden="true">kg</span></span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="sec" aria-labelledby="n-notes">
       <h2 class="title-2" id="n-notes">Notes</h2>
-      <div class="content">
-        <div class="notes"><div class="note-body box" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-notes" aria-describedby="n-notes-hint"></div><p class="hint caption" id="n-notes-hint">Select words to format them. “- ” starts a list, and **bold** works as you type.</p></div>
+      <div class="content notes">
+        <div class="note-body editable" contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-labelledby="n-notes" data-placeholder="Add notes" data-empty></div>
       </div>
     </section>
 
@@ -315,17 +330,48 @@
       <h2 class="title-2" id="n-details">Details</h2>
       <div class="content">
         <div class="fields">
-          <div class="field"><label class="label" for="n-equipment">Equipment</label><input id="n-equipment" value=""></div>
-          <div class="field"><label class="label" for="n-works">Works</label><input id="n-works" value=""></div>
-          <div class="field wide"><label class="label" for="n-link">Link</label><input id="n-link" value=""></div>
+          <div class="field"><label class="label" for="n-equipment">Equipment</label><input id="n-equipment" maxlength="500" placeholder="Add equipment" value=""></div>
+          <div class="field"><label class="label" for="n-works">Muscle groups</label><input id="n-works" maxlength="500" placeholder="Add muscle groups" value=""></div>
+          <div class="field wide"><label class="label" for="n-link">Link</label><input id="n-link" maxlength="500" placeholder="Add a link" value=""></div>
         </div>
       </div>
     </section>
-  </form>
+
+    <section class="sec" aria-labelledby="n-weeks">
+      <h2 class="title-2" id="n-weeks">Recent weeks</h2>
+      <div class="content"><p class="lede">Nothing marked yet. Each week’s marks show here.</p></div>
+    </section>
+  </div>
 </div>
 
 <div class="gap"></div>
-<p class="variant label">Notes, being edited (K254, K255): formatted as you type; select words and the FormatBar offers Bold, Italic, lists, Link and Code</p>
+<p class="variant label">The plan’s messages (K268, K269): a number that isn’t whole underlines in error-ink and says so under it; In kg left with no number says “Enter a weight.” under the switch. Nothing is saved until each is fixed</p>
+<div class="stage">
+  <div class="page">
+    <section class="sec" aria-labelledby="m-plan" style="border-top: 0">
+      <h2 class="title-2" id="m-plan">This week’s plan</h2>
+      <div class="content">
+        <div class="prows">
+          <div class="prow">
+            <div class="field narrow"><label class="label" for="m-sets">Sets</label><input id="m-sets" inputmode="numeric" maxlength="3" value="2.5" aria-invalid="true" aria-describedby="m-sets-error"><p class="err" id="m-sets-error"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Enter a whole number.</span></p></div>
+            <div class="field narrow"><label class="label" for="m-reps">Reps</label><input id="m-reps" inputmode="numeric" maxlength="5" value="15"></div>
+            <div class="field times"><label class="label" for="m-goal">Times a week</label><input id="m-goal" inputmode="numeric" maxlength="3" value="3"></div>
+          </div>
+          <div class="wgt">
+            <div class="wrow">
+              <div class="field"><span class="label" id="m-weight">Weight</span><div class="seg" role="group" aria-labelledby="m-weight"><button type="button" tabindex="-1" aria-pressed="false">Bodyweight</button><button type="button" aria-pressed="true">In kg</button></div></div>
+              <span class="kg"><input id="m-kg" inputmode="decimal" maxlength="7" placeholder="0" aria-label="Weight in kg" value="" aria-invalid="true" aria-describedby="m-kg-error"><span aria-hidden="true">kg</span></span>
+            </div>
+            <p class="err" id="m-kg-error"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Enter a weight.</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="gap"></div>
+<p class="variant label">Notes, being edited (K254, K255): formatted as you type, with no fill; select words and the FormatBar offers Bold, Italic, lists, Link and Code. No hint under them (K264)</p>
 <div class="stage">
   <div class="page">
     <section class="sec" aria-labelledby="e-notes">
@@ -339,8 +385,7 @@
           <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
           <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span>
         </div>
-        <div class="note-body editable is-edit"><p>A handful, not the bag. <span class="sel"><em>Unsalted</em></span> where there’s a choice.</p><p>Good with yoghurt in the morning, or on their own after training.</p></div>
-        <p class="caption hint">Select words to format them. “- ” starts a list, and **bold** works as you type.</p>
+        <div class="note-body"><p>A handful, not the bag. <span class="sel"><em>Unsalted</em></span> where there’s a choice.</p><p>Good with yoghurt in the morning, or on their own after training.</p></div>
       </div>
     </section>
   </div>
@@ -385,7 +430,7 @@
   <div class="page">
     <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><button type="button" class="btn quiet" data-arranging="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button></div>
     <p class="type label">Exercise</p>
-    <div class="titleline"><h1 class="title-1" tabindex="-1">Kettlebell swings</h1><span class="chip label">3 × 15</span><span class="chip label">16 kg</span></div>
+    <div class="titleline"><h1 class="title-1" tabindex="-1">Kettlebell swings</h1></div>
     <p class="lede ar-lede">Choose which sections every exercise page shows, and their order.</p>
     <div id="arrange"></div>
   </div>
@@ -492,129 +537,90 @@
   document.getElementById('weeks').innerHTML =
     `<p class="lede">You met the goal in <strong>${WORDS[met]} of the last ${WORDS[weeks.length]} weeks</strong>.</p><ol class="weeks" aria-labelledby="s-weeks">${rows}</ol>`
 
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('a')) e.preventDefault()
-    // SegmentedControl: one choice, one tab stop.
-    const seg = e.target.closest('.seg button')
-    if (seg) seg.parentElement.querySelectorAll('button').forEach((b) => { b.setAttribute('aria-pressed', String(b === seg)); b.tabIndex = b === seg ? 0 : -1 })
-    // Stepper: 0 to 7.
-    const step = e.target.closest('[data-step]')
-    if (step) {
-      const out = step.parentElement.querySelector('.value')
-      out.textContent = Math.min(7, Math.max(0, Number(out.textContent) + Number(step.dataset.step)))
-    }
-  })
-  // TitleField (K257): Enter saves and leaves the field; Escape puts the name back.
-  for (const field of document.querySelectorAll('[data-name]')) {
-    let was = field.textContent
-    field.addEventListener('focus', () => { was = field.textContent })
-    field.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); if (field.textContent.trim()) field.blur() }
-      if (e.key === 'Escape') { e.preventDefault(); field.textContent = was; field.blur() }
-    })
-    field.addEventListener('blur', () => { if (!field.textContent.trim()) field.textContent = was })
+  const ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>'
+  // InlineMessage (error) after `after`, tied to `input`; no text takes it away.
+  function message(input, after, text) {
+    const id = `${input.id}-error`
+    document.getElementById(id)?.remove()
+    input.removeAttribute('aria-invalid')
+    input.removeAttribute('aria-describedby')
+    if (!text) return
+    after.insertAdjacentHTML('afterend', `<p class="err" id="${id}">${ALERT}<span>${text}</span></p>`)
+    input.setAttribute('aria-invalid', 'true')
+    input.setAttribute('aria-describedby', id)
   }
-})()
-</script>
-<script>
-(() => {
-  // Recent weeks, drawn as the RecentWeeks card draws them (Stamped ticks).
-  const BOX = 'M6.5 4.8C12.5 4.3 23.5 4.6 30.2 4.9C31.4 5 31.6 6.1 31.5 7.2C31.2 13.5 31.4 22.5 31.2 29.4C31.2 30.6 30.3 31.3 29.1 31.3C22.5 31.6 13 31.2 6.6 31.4C5.4 31.4 4.7 30.6 4.7 29.4C4.6 22.8 4.9 13 4.6 6.8C4.6 5.6 5.4 4.9 6.5 4.8Z'
-  const STAMP = 'M5.8 33.2C5.2 33 4.9 32.7 4.9 32.4C4.9 31.9 4.6 31.8 3.3 31.7C2 31.6 1.9 31.6 1.6 31.1C1.4 30.8 1.3 30.2 1.3 29.7C1.2 29.4 1.6 29.1 2.2 29C2.5 29 2.7 29 2.8 28.9C2.9 28.8 3.1 28.7 3.2 28.7C3.6 28.7 3.7 28.5 3.5 27.6C3.4 26.8 3.5 23.7 3.6 23.3C3.6 23.3 3.7 23 3.7 22.7C3.8 22.2 3.8 22 3.9 21.3C4 20.8 4.1 20.7 4.3 20.6C4.4 20.5 4.5 20.4 4.5 20.1C4.5 19.8 4.5 19.7 4.8 19.6C5.2 19.4 5.2 17.9 4.8 17.3C4.7 17.1 4.6 16.2 4.6 16C4.7 15.9 4.7 15.8 4.6 15.7C4.6 15.5 4.6 15.2 4.6 14C4.6 12.5 4.5 12.3 4.3 12.3C4 12.3 3.4 9.5 3.5 8.4C3.5 8.2 3.5 7.9 3.4 7.2C3.3 6.3 3.3 6 3.5 5.6C3.7 5 4.1 4.8 4.5 5C4.8 5.3 6 5.3 6.2 5C6.4 4.9 6.4 4.9 6.7 4.8C6.9 4.8 7 4.8 7.2 4.7C7.4 4.6 7.4 4.6 7.9 4.6C8.2 4.6 9 4.7 9.7 4.7C10.3 4.7 11 4.7 11.2 4.7C11.4 4.7 11.9 4.8 12.3 4.8C12.7 4.8 13.3 4.8 13.6 4.8C14 4.9 14.4 4.9 14.9 4.9C15.6 4.8 16.1 4.9 16.3 5.1C16.4 5.1 16.6 5.2 16.7 5.2C16.9 5.2 17 5.3 17.1 5.3C17.4 5.5 18.1 5.5 18.3 5.3C18.6 5.1 18.8 5.1 19.1 5.3C19.4 5.5 21.7 5.5 23.8 5.2C25.2 5.1 25.5 5.1 26.9 5.1C27.8 5.1 28.9 5.1 29.5 5.1C30.5 5.1 30.5 5.1 30.8 5.2C30.9 5.3 31.1 5.4 31.2 5.4C31.2 5.3 31.4 5.4 31.5 5.5C31.6 5.6 31.7 5.8 31.8 5.8C32.1 6 32.2 6.9 32.1 7.6C31.9 8.1 31.9 8.3 32 8.6C32.1 8.6 32.2 8.9 32.3 9.1C32.7 9.9 33.2 12.2 33.1 13.3C33.1 13.8 33 14.8 33 15.4C32.9 16.1 32.9 16.7 32.9 16.9C32.8 17 32.8 17.6 32.7 18.1C32.6 18.7 32.6 19.2 32.5 19.3C32.5 19.4 32.4 20.2 32.3 21C32.2 21.9 32.1 22.6 32.1 22.7C32.1 22.8 32 23.3 32 23.8C32 24.2 31.9 24.7 31.9 24.8C31.8 25 31.7 25.5 31.7 26.1C31.6 26.5 31.6 26.8 31.5 27C31.2 27.7 31.2 27.7 31 27.8C30.6 27.9 30.5 28.6 30.7 29.1C31.1 29.8 31 31.1 30.5 31.1C30.4 31.1 30.3 31.3 30.2 31.5C30.2 31.6 30 32.1 29.9 32.2C29.4 32.5 27.6 32.4 26.2 32.1C25.9 32 25.6 32 25.4 31.9C24.5 31.8 24.3 31.8 23.8 31.8C23.4 31.7 23 31.7 22.9 31.7C22.7 31.6 22.3 31.6 22 31.6C21.6 31.6 21.2 31.5 21.1 31.5C20.9 31.4 20.8 31.4 20.3 31.5C19.9 31.5 19.7 31.5 19.4 31.5C18.9 31.3 18.7 31.3 18.1 31.4C17.3 31.5 17.2 31.5 16.8 31.3C16.5 31.2 16.5 31.2 15.6 31.2C14.4 31.3 14.4 31.3 14.2 31.1C14 31 12.6 30.9 11.6 31.1C11.3 31.1 10.7 31.1 10.3 31.2C9.3 31.2 8.9 31.2 8.6 31.4C8.5 31.4 8.3 31.5 8.2 31.5C8 31.5 8 31.5 7.7 31.8C7.7 31.9 7.6 31.9 7.6 32C7.6 32 7.5 32.1 7.5 32.2C7.4 32.6 7.1 33 6.7 33.2C6.3 33.4 6.3 33.4 5.8 33.2Z'
-  const TICKS = {
-    great: 'M8.6 18.2C10.6 19.9 12.6 22.4 14.6 25.9C15 26.6 15.6 26.6 16 25.9C19.4 19.2 24.6 11.6 31.6 5.2',
-    partial: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
-    missed: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6',
-  }
-  const mark = (kind) => `<span class="mk"${kind ? ` data-mark="${kind}"` : ''}><svg viewBox="0 0 36 36" fill="none" stroke-linecap="round" stroke-linejoin="round">${kind ? `<path class="ink" d="${STAMP}" fill-rule="evenodd"/><path class="sym" d="${TICKS[kind]}" stroke-width="3.25"/>` : ''}<path class="bx" d="${BOX}" stroke-width="1.75"/></svg></span>`
-  const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
-  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const KIND = { great: '', partial: ' (partly done)', missed: " (too difficult)" }
-  const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
-  const g = 'great', p = 'partial', x = 'missed', _ = null
-  const weeks = [
-    ['26 Oct', '26 October', 3, [g, _, g, _, _, _, _]],
-    ['19 Oct', '19 October', 3, [g, _, p, _, g, _, _]],
-    ['12 Oct', '12 October', 3, [_, g, _, _, g, _, g]],
-    ['5 Oct', '5 October', 3, [g, _, _, x, _, _, _]],
-    ['28 Sep', '28 September', 3, [_, g, _, g, _, g, _]],
-    ['21 Sep', '21 September', null, [_, _, _, _, _, _, _]],
-    ['14 Sep', '14 September', 3, [g, _, g, _, _, g, _]],
-    ['7 Sep', '7 September', 3, [_, p, _, _, g, _, _]],
-  ]
-  const done = (w) => w[3].filter(Boolean).length
-  const isMet = (w) => w[2] > 0 && done(w) >= w[2]
-  const met = weeks.filter(isMet).length
-  const rows = weeks.map((w, i) => {
-    const n = done(w)
-    const ok = isMet(w)
-    const count = w[2] === null ? 'Not planned' : `${n} of ${w[2]}`
-    const marked = w[3].map((k, d) => (k ? DAYS[d] + KIND[k] : null)).filter(Boolean)
-    const said = marked.length ? `Marked ${list(marked)}.` : 'Nothing marked.'
-    const when = i === 0
-      ? `<span class="wk-when">This week<span class="vh">.</span></span>`
-      : `<span class="wk-when"><span aria-hidden="true">${w[0]}</span><span class="vh">Week of ${w[1]}.</span></span>`
-    return `<li class="wk"${i === 0 ? ' aria-current="date"' : ''}>${when}<span class="wk-marks" aria-hidden="true">${w[3].map(mark).join('')}</span><span class="vh"> ${said} </span><span class="wk-count"${ok ? ' data-met' : ''}>${count}${ok ? '<span class="vh">, goal met</span>' : ''}</span></li>`
-  }).join('')
-  document.getElementById('weeks').innerHTML =
-    `<p class="lede">You met the goal in <strong>${WORDS[met]} of the last ${WORDS[weeks.length]} weeks</strong>.</p><ol class="weeks" aria-labelledby="s-weeks">${rows}</ol>`
 
   document.addEventListener('click', (e) => {
     if (e.target.closest('a')) e.preventDefault()
     // SegmentedControl: one choice, one tab stop.
     const seg = e.target.closest('.seg button')
-    if (seg) seg.parentElement.querySelectorAll('button').forEach((b) => { b.setAttribute('aria-pressed', String(b === seg)); b.tabIndex = b === seg ? 0 : -1 })
-    // Stepper: 0 to 7.
-    const step = e.target.closest('[data-step]')
-    if (step) {
-      const out = step.parentElement.querySelector('.value')
-      out.textContent = Math.min(7, Math.max(0, Number(out.textContent) + Number(step.dataset.step)))
+    if (!seg) return
+    seg.parentElement.querySelectorAll('button').forEach((b) => { b.setAttribute('aria-pressed', String(b === seg)); b.tabIndex = b === seg ? 0 : -1 })
+    // Weight (K268): In kg shows the number with the cursor in it; Bodyweight clears it.
+    const wgt = seg.closest('[data-wgt]')
+    if (!wgt || !seg.dataset.mode) return
+    const kg = wgt.querySelector('.kg')
+    const input = kg.querySelector('input')
+    kg.hidden = seg.dataset.mode !== 'kg'
+    if (kg.hidden) { input.value = ''; message(input, wgt.querySelector('.wrow'), '') }
+    else input.focus()
+  })
+
+  // A pointer's focus shows the cursor alone; the keyboard's shows the ring.
+  document.addEventListener('pointerdown', (e) => {
+    const f = e.target.closest('input, [contenteditable]')
+    if (f) f.setAttribute('data-pointer', '')
+  })
+  document.addEventListener('focusout', (e) => e.target.removeAttribute?.('data-pointer'))
+
+  // Whole numbers (K269): digits only, letters dropped as typed; a point or comma stays and says so.
+  // Times a week is 0 to 7, and left empty it takes the saved number back.
+  for (const input of document.querySelectorAll('input[data-whole]')) {
+    const check = () => {
+      if (/[.,]/.test(input.value)) return 'Enter a whole number.'
+      if (input.dataset.max && Number(input.value) > Number(input.dataset.max)) return `Enter ${input.dataset.max} or fewer.`
+      return ''
     }
-  })
-  function toggleNotes(nb, editing) {
-    const box = nb.closest('.notes')
-    const on = editing ?? box.dataset.editing !== 'true'
-    box.dataset.editing = String(on)
-    nb.innerHTML = on
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span>'
-      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg><span>Edit notes</span>'
-    if (on) { const ta = box.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length) }
-    else nb.focus()
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/[^0-9.,]/g, '')
+      message(input, input, check())
+    })
+    input.addEventListener('change', () => {
+      if (input.dataset.max && !input.value.trim()) { input.value = input.defaultValue; message(input, input, '') }
+    })
   }
-  // The name's pen (K121): the title becomes the field with the name selected; Enter or Done saves
-  // (an empty name says so and waits), Escape puts the old name back. Focus returns to the pen.
-  const line = document.querySelector('[data-rename]')
-  const h1 = line.querySelector('h1')
-  const field = line.querySelector('input.rename')
-  const penBtn = line.querySelector('[data-pen]')
-  const box = line.querySelector('.renamebox')
-  function setError(on) {
-    box.querySelector('.err')?.remove()
-    field.removeAttribute('aria-invalid')
-    field.removeAttribute('aria-describedby')
-    if (!on) return
-    box.insertAdjacentHTML('beforeend', '<p class="err" id="p-err"><span>Enter a name.</span></p>')
-    field.setAttribute('aria-invalid', 'true')
-    field.setAttribute('aria-describedby', 'p-err')
+  // Weight in kg: one decimal point, a comma counting as the point. In kg left empty says so.
+  for (const input of document.querySelectorAll('input[data-kg]')) {
+    const row = input.closest('.wrow')
+    input.addEventListener('input', () => {
+      const v = input.value.replace(',', '.').replace(/[^0-9.]/g, '')
+      input.value = v.replace(/(\..*)\./g, '$1')
+      if (input.value) message(input, row, '')
+    })
+    input.addEventListener('blur', () => { if (!input.closest('.kg').hidden && !input.value) message(input, row, 'Enter a weight.') })
   }
-  function leave() { setError(false); line.classList.remove('renaming'); penBtn.focus() }
-  function save() {
-    const name = field.value.trim()
-    if (!name) { setError(true); field.focus(); return }
-    h1.textContent = name
-    penBtn.setAttribute('aria-label', `Rename ${name}`)
-    leave()
+
+  // NotesEditor: "Add notes" holds the line while there are none.
+  for (const notes of document.querySelectorAll('.note-body.editable')) {
+    notes.addEventListener('input', () => {
+      const empty = !notes.textContent.trim()
+      notes.toggleAttribute('data-empty', empty)
+      if (empty) notes.replaceChildren()
+    })
   }
-  penBtn.addEventListener('click', () => { field.value = h1.textContent; line.classList.add('renaming'); field.focus(); field.select() })
-  line.querySelector('[data-done]').addEventListener('click', save)
-  field.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); save() }
-    if (e.key === 'Escape') { e.preventDefault(); leave() }
-  })
-  // Escape in the field does what Done does.
-  document.getElementById('notes-ta').addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); toggleNotes(document.querySelector('[data-notes]'), false) }
-  })
+
+  // TitleField (K257): Enter saves and leaves the field; Escape puts the name back. A new item's
+  // empty name shows "Name" until the first letter.
+  for (const field of document.querySelectorAll('[data-name], [data-new]')) {
+    let was = field.textContent
+    field.addEventListener('focus', () => { was = field.textContent })
+    field.addEventListener('input', () => { if (!field.textContent) field.replaceChildren() })
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); if (field.textContent.trim()) field.blur() }
+      if (e.key === 'Escape') { e.preventDefault(); field.textContent = was; field.blur() }
+    })
+    field.addEventListener('blur', () => { if (!field.textContent.trim() && field.hasAttribute('data-name')) field.textContent = was })
+  }
 })()
 </script>
 </body>

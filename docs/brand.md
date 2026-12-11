@@ -105,7 +105,9 @@ nothing in the app changes it; it is kept so older data and exports round-trip u
 ## 5. Type
 
 The type is set for the gym, not the desk (K19): big enough to read at arm's length, never
-delicate. Source Serif 4 sets the display date, section titles, the wordmark and notes (italic).
+delicate. Source Serif 4 sets the display date, section titles, the wordmark and notes (italic) where
+they are read, as in the week's popover; on the activity page, where they are typed, the notes are
+in the sans, upright, like every field there (K267).
 Source Sans 3 sets everything else, numbers included, with tabular figures (K4). Both are
 self-hosted from the Fontsource variable packages, because the CSP allows fonts only from `'self'`.
 
@@ -123,7 +125,7 @@ CSP is unchanged.
 | `body`       | 18/26                               | Running text, inputs, buttons                                                  |
 | `caption`    | 16/22                               | Goals, hints, dates                                                            |
 | `label`      | 16/22 600                           | Field labels, chips (18 in a row, K46); day names at the rows' name size (K60) |
-| `note`       | 18/26 serif italic                  | A person's note                                                                |
+| `note`       | 18/26 serif italic                  | A person's note, as read (not on the activity page, K267)                      |
 
 Labels are sentence case, never uppercase with letter-spacing.
 

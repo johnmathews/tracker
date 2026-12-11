@@ -20,7 +20,8 @@ test.describe('desktop', () => {
     const h1 = page.getByRole('heading', { level: 1, name: 'Push-ups' })
     await expect(h1).toBeFocused()
     await expect(page.getByText('Exercise', { exact: true })).toBeVisible()
-    await expect(page.getByTestId('item-chip')).toHaveText(['3 × 12'])
+    // No chips beside the name: the plan is right under it (K261).
+    await expect(page.getByTestId('item-chip')).toHaveCount(0)
     // Layout A (K65): rows like Settings, in the order This week's plan, Notes, Details, Recent
     // weeks (K104); each heading in the week's 320u name column, its content to the right of it.
     const heads = page.getByRole('heading', { level: 2 })

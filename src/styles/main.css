@@ -584,6 +584,19 @@ table[data-slide-copy] > tbody > tr > th {
   padding-inline: calc(var(--set-control) * 0.25);
   font-size: var(--set-text);
 }
+/* A plain field (K262) is its words: the line's own height, no inset. */
+:is(
+    [data-slot='settings-page'],
+    [data-slot='item-page'],
+    [data-slot='ask-page'],
+    [data-slot='dialog'],
+    [data-slot='confirm-dialog']
+  )
+  [data-slot='text-field-input'][data-plain] {
+  height: auto;
+  padding: 2px 0;
+  line-height: 1.5;
+}
 :is(
     [data-slot='settings-page'],
     [data-slot='item-page'],
@@ -771,21 +784,18 @@ table[data-slide-copy] > tbody > tr > th {
   line-height: 1.55;
 }
 /*
- * The NotesEditor (K254): the notes in the note style, editable where they stand. Under the
- * pointer and while editing a tile fill shows behind them, reaching 12u past the words (8px
- * folded), so nothing moves; the keyboard's ring shows only for keyboard focus. With no notes it
- * is the open 3-line box (K237). The words' own styles (lists, links, code) are .note-body's.
+ * The NotesEditor (K254): the notes editable where they stand, plain words like every field on the
+ * activity page (K262): no fill, box or border at rest, under the pointer or while typing, in the
+ * sans, upright, at the page's text size (K267). With no notes, "Add notes" in ink-secondary holds
+ * the line. The keyboard's ring shows only for keyboard focus; an error is the message under them.
+ * The words' own styles (lists, links, code) are .note-body's.
  */
 [data-slot='notes-editor-input'] {
-  --notes-pad: max(8px, calc(var(--u) * 12));
-  /* Above and beside the words only: below, the fill keeps clear of the hint. */
-  margin: -8px calc(-1 * var(--notes-pad)) 0;
-  padding: 8px var(--notes-pad);
-  max-width: calc(66ch + 2 * var(--notes-pad));
-  min-height: calc(1.55em + 16px);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-serif);
-  font-style: italic;
+  position: relative;
+  max-width: 66ch;
+  min-height: 1.55em;
+  font-family: var(--font-sans);
+  font-style: normal;
   font-size: var(--set-text);
   line-height: 1.55;
   color: var(--ink);
@@ -793,38 +803,20 @@ table[data-slide-copy] > tbody > tr > th {
   cursor: text;
   outline: none;
 }
-[data-slot='notes-editor-input']:hover,
-[data-slot='notes-editor-input']:focus {
-  background: var(--tile);
+/* Inside upright notes, emphasis is italic again. */
+[data-slot='notes-editor-input'] em {
+  font-style: italic;
 }
 [data-slot='notes-editor-input']:focus-visible:not([data-pointer]) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-[data-slot='notes-editor'][data-empty] [data-slot='notes-editor-input'] {
-  margin: 0;
-  padding: 14px;
-  max-width: 66ch;
-  min-height: calc(3 * 1.55 * var(--set-text) + 30px);
-  border: 1px solid var(--control-border);
-  background: var(--tile);
-}
-[data-slot='notes-editor'][data-empty] [data-slot='notes-editor-input']:hover {
-  border-color: var(--ink);
-}
-[data-slot='notes-editor-input'][aria-invalid='true'] {
-  box-shadow: inset 0 0 0 1px var(--error-ink);
-}
-[data-slot='notes-editor'][data-empty] [data-slot='notes-editor-input'][aria-invalid='true'] {
-  border-color: var(--error-ink);
-  box-shadow: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-slot='notes-editor-input'] {
-    transition:
-      background-color 120ms ease-out,
-      border-color 120ms ease-out;
-  }
+[data-slot='notes-editor'][data-empty] [data-slot='notes-editor-input']::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--ink-secondary);
+  pointer-events: none;
 }
 /* The band while "View current week" shows (K130). Folded, it sits under the title as a link
    (option P2 of the mockup's round 2, made a link by K235), so the band is a line taller while it

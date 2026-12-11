@@ -128,9 +128,43 @@ describe('useExerciseForm', () => {
     expect(form.value()).toMatchObject({ reps: 0, duration: 20 })
   })
 
+  it('keeps a typed point in Sets and Reps and asks for a whole number, dropping letters (K269)', () => {
+    const form = useExerciseForm()
+    form.load()
+    const typed = (text: string) => ({ target: { value: text } }) as unknown as Event
+    form.onSetsInput(typed('2.5x'))
+    form.onRepsInput(typed('1,5'))
+    expect([form.sets.value, form.reps.value]).toEqual(['2.5', '1,5'])
+    const errors = exercisePlanErrors(form)
+    expect(errors.sets).toBe('Enter a whole number.')
+    expect(errors.reps).toBe('Enter a whole number.')
+    form.onSetsInput(typed('3'))
+    expect(exercisePlanErrors(form).sets).toBeUndefined()
+  })
+
+  it('has Bodyweight or In kg: In kg sends the number, Bodyweight clears it (K268)', () => {
+    const form = useExerciseForm()
+    form.load({ id: 'ks', name: 'Swings', sets: 3, reps: 15, weight: 16, target: 3 })
+    expect(form.inKg.value).toBe(true)
+    expect(form.value().weight).toBe(16)
+    form.onWeightMode(false)
+    expect([form.inKg.value, form.weight.value, form.value().weight]).toEqual([
+      false,
+      '',
+      undefined,
+    ])
+    form.onWeightMode(true)
+    expect(form.value().weight).toBeUndefined()
+    form.weight.value = '12.5'
+    expect(form.value().weight).toBe(12.5)
+    form.load()
+    expect(form.inKg.value).toBe(false)
+  })
+
   it('empties Sets, the amount and Sides on a run, and sends its weight and goal alone (K239)', () => {
     const form = useExerciseForm()
     form.load({ id: 'pu', name: 'Push-ups', sets: 3, reps: 12, perSide: true, target: 4 })
+    form.onWeightMode(true)
     form.weight.value = '10'
     form.onMeasure('run')
     expect(form.run.value).toBe(true)

@@ -5,7 +5,7 @@ import {
   MAX_SETS,
   MAX_WEIGHT,
 } from '@/lib/storage'
-import type { useExerciseForm } from '@/composables/exerciseForm'
+import { wholeNumberError, type useExerciseForm } from '@/composables/exerciseForm'
 import type { useCardioForm } from '@/composables/cardioForm'
 import type { PlanErrors } from '@/components/PlanFields.vue'
 
@@ -23,8 +23,8 @@ function overLimit(value: number | undefined, max: number, unit: string): string
 export function exercisePlanErrors(form: ReturnType<typeof useExerciseForm>): PlanErrors {
   const input = form.value()
   return {
-    sets: overLimit(input.sets, MAX_SETS, 'sets'),
-    reps: overLimit(input.duration, MAX_DURATION, 'seconds'),
+    sets: wholeNumberError(form.sets.value) ?? overLimit(input.sets, MAX_SETS, 'sets'),
+    reps: wholeNumberError(form.reps.value) ?? overLimit(input.duration, MAX_DURATION, 'seconds'),
     weight: overLimit(input.weight, MAX_WEIGHT, 'kg'),
   }
 }

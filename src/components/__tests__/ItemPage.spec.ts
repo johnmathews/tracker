@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -8,7 +8,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
-import { editorOf, typeNotes } from '@/components/ui/__tests__/notesKit'
+import { editorOf, leaveNotes, typeNotes } from '@/components/ui/__tests__/notesKit'
 import type { Cardio, Exercise, Food } from '@/lib/storage'
 import type { Section } from '@/lib/trackerTypes'
 
@@ -92,7 +92,7 @@ async function type(el: { setValue(value: string): Promise<void> }, text: string
 }
 
 describe('the head', () => {
-  it('links back to the week, then says the type, the name and the plan’s chips', () => {
+  it('links back to the week, then says the type and the name, with no chips beside it (K261)', () => {
     mountPage()
     const back = wrapper!.get('[data-testid="back-to-week"]')
     expect(back.attributes('href')).toBe('#/')
@@ -102,10 +102,7 @@ describe('the head', () => {
     const h1 = wrapper!.get('h1')
     expect(h1.text()).toBe('Kettlebell swings')
     expect(wrapper!.findAll('h1')).toHaveLength(1)
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
-      '3 × 15',
-      '16 kg',
-    ])
+    expect(wrapper!.text()).not.toContain('3 × 15')
   })
 
   it('takes focus on its name as it arrives, unless it is a style-guide example', () => {
@@ -156,35 +153,65 @@ describe('notes', () => {
     expect(notes.findAll('li').map((li) => li.text())).toEqual(['Brace'])
     expect(notes.get('a').attributes('href')).toBe('https://example.com/ks')
     expect(notes.attributes('aria-labelledby')).toBe(section('notes').get('h2').attributes('id'))
-    expect(section('notes').text()).toContain(
-      'Select words to format them. “- ” starts a list, and **bold** works as you type.',
-    )
+    // No hint under them (K264); "Add notes" shows only while they are empty (K262).
+    expect(section('notes').text()).not.toContain('Select words')
+    expect(notes.attributes('data-placeholder')).toBe('Add notes')
     expect(section('notes').find('button').exists()).toBe(false)
     expect(section('notes').text()).not.toContain('Edit notes')
   })
 
-  it('save as you type, as markdown', async () => {
+  it('save when they lose focus, as markdown, not as you type (K259)', async () => {
     mountPage()
     await flushPromises()
     typeNotes(notesField().element, '**Hips** drive the bell.')
     await nextTick()
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toContain('Hinge')
+    await leaveNotes(notesField().element)
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('**Hips** drive the bell.')
     // A bold made with the FormatBar is saved the same way.
     const ed = editorOf(notesField().element)
     ed.chain().setTextSelection({ from: 16, to: 20 }).toggleItalic().run()
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('**Hips** drive the *bell*.')
   })
 
-  it('are the open box when there are none, and clearing them saves nothing (K237)', async () => {
+  it('save what is typed when the page goes away with them still focused', async () => {
+    mountPage()
+    await flushPromises()
+    typeNotes(notesField().element, 'Last words')
+    await nextTick()
+    wrapper!.unmount()
+    wrapper = undefined
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Last words')
+  })
+
+  it('save what is typed when the tab is hidden, and nothing while it shows', async () => {
+    mountPage()
+    await flushPromises()
+    typeNotes(notesField().element, 'Hidden tab')
+    await nextTick()
+    const state = vi.spyOn(document, 'visibilityState', 'get')
+    try {
+      state.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toContain('Hinge')
+      state.mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('Hidden tab')
+    } finally {
+      state.mockRestore()
+    }
+  })
+
+  it('say "Add notes" when there are none, and clearing them saves nothing (K262)', async () => {
     mountPage('exercise', 'pu')
     await flushPromises()
     expect(wrapper!.get('[data-slot="notes-editor"]').attributes('data-empty')).toBe('true')
     typeNotes(notesField().element, 'Elbows in')
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(useDetailsStore().notesOf('exercise', 'pu', WEEK)).toBe('Elbows in')
     typeNotes(notesField().element, '')
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(useDetailsStore().get('exercise', 'pu', WEEK)).toEqual({})
   })
 
@@ -208,15 +235,16 @@ describe('notes', () => {
     typeNotes(notesField().element, 'a'.repeat(19_620))
     await nextTick()
     expect(section('notes').text()).toContain('19,620 of 20,000 characters')
+    await leaveNotes(notesField().element)
     typeNotes(notesField().element, 'b'.repeat(20_140))
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(section('notes').text()).toContain(
       'These notes are 20,140 characters. Shorten them to 20,000 or fewer to save them.',
     )
     expect(notesField().attributes('aria-invalid')).toBe('true')
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('a'.repeat(19_620))
     typeNotes(notesField().element, 'b'.repeat(20_000))
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(notesField().attributes('aria-invalid')).toBeUndefined()
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('b'.repeat(20_000))
   })
@@ -226,7 +254,7 @@ describe('notes', () => {
     await flushPromises()
     // 12,000 characters of three bytes each: within 20,000, over the API's 32 KB.
     typeNotes(notesField().element, '€'.repeat(12_000))
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(section('notes').text()).toContain('These notes are too long to save. Shorten them.')
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toContain('Hinge')
   })
@@ -236,7 +264,7 @@ describe('notes', () => {
     mountPage('exercise', 'a/b')
     await flushPromises()
     typeNotes(notesField().element, 'Elbows in')
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(section('notes').text()).toContain(
       'This item’s notes can’t be saved: its id has a slash in it.',
     )
@@ -258,11 +286,11 @@ describe('notes', () => {
     expect(notesField().get('em').text()).toBe('Theirs')
     // The next keystroke builds on the server's version rather than overwriting it.
     editorOf(notesField().element).commands.insertContentAt(7, ', and more')
-    await nextTick()
+    await leaveNotes(notesField().element)
     expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toBe('*Theirs, and more*')
     // An error from notes too long goes when the stored copy replaces them: a cleared one here.
     typeNotes(notesField().element, 'x'.repeat(20_001))
-    await nextTick()
+    await leaveNotes(notesField().element)
     useDetailsStore().adoptItem('exercise', 'ks', WEEK, {})
     await nextTick()
     expect(notesField().text()).toBe('')
@@ -271,13 +299,21 @@ describe('notes', () => {
 })
 
 describe('details', async () => {
-  it('shows the type’s fields from the registry, each saving as you type', async () => {
+  it('shows the type’s fields from the registry, plain, each saving when it loses focus', async () => {
     mountPage()
     const labels = section('details')
       .findAll('label')
       .map((l) => l.text())
-    expect(labels).toEqual(['Equipment', 'Works', 'Link'])
+    expect(labels).toEqual(['Equipment', 'Muscle groups', 'Link'])
     expect(field('equipment').element.value).toBe('16 kg kettlebell')
+    // Plain words with a hint when empty (K262).
+    expect(field('works').attributes('data-plain')).toBeDefined()
+    expect(field('works').attributes('placeholder')).toBe('Add muscle groups')
+    expect(field('link').attributes('placeholder')).toBe('Add a link')
+    // Typing alone saves nothing; leaving the field saves it.
+    field('works').element.value = 'Glutes'
+    await field('works').trigger('input')
+    expect(useDetailsStore().fieldOf('exercise', 'ks', WEEK, 'works')).toBe('')
     await type(field('works'), 'Glutes, hamstrings ')
     expect(useDetailsStore().fieldOf('exercise', 'ks', WEEK, 'works')).toBe('Glutes, hamstrings')
     expect(field('works').element.value).toBe('Glutes, hamstrings ')
@@ -396,6 +432,7 @@ describe('another week’s notes and details', () => {
     mountPage()
     await flushPromises()
     typeNotes(notesField().element, 'Edited')
+    await leaveNotes(notesField().element)
     await type(field('equipment'), '20 kg')
     const details = useDetailsStore()
     expect(details.get('exercise', 'ks', '2026-10-12')).toEqual({
@@ -419,13 +456,64 @@ describe('this week’s plan', async () => {
       plan
         .findAll('label, [data-slot="segmented-control-label"], [data-slot="stepper-label"]')
         .map((l) => l.text()),
-    ).toEqual(['Sets', 'Measure', 'Reps', 'Weight in kg', 'Sides', 'Times a week'])
+    ).toEqual(['Sets', 'Reps', 'Times a week', 'Measure', 'Sides', 'Weight'])
     expect(field('sets').element.value).toBe('3')
     expect(field('reps').element.value).toBe('15')
+    // Times a week typed like Sets, no − and + (K266).
+    expect(field('target').element.value).toBe('3')
+    expect(plan.find('button[aria-label="More times a week"]').exists()).toBe(false)
+    // Weight: In kg, with its number beside the switch (K268).
+    const mode = plan.get('[data-field="weight-mode"]')
+    expect(mode.findAll('button').map((b) => b.text())).toEqual(['Bodyweight', 'In kg'])
+    expect(mode.get('[aria-pressed="true"], [data-state="on"]').text()).toBe('In kg')
     expect(field('weight').element.value).toBe('16')
-    expect(field('weight').attributes('placeholder')).toBe('Bodyweight')
+    expect(field('weight').attributes('aria-label')).toBe('Weight in kg')
     expect(plan.find('input[id$="-name"]').exists()).toBe(false)
-    plan.get('button[aria-label="More times a week"]')
+  })
+
+  it('switches Weight to Bodyweight and back, saying so when In kg is left empty (K268)', async () => {
+    mountPage()
+    const segment = (label: string) =>
+      section('plan')
+        .findAll('button')
+        .find((b) => b.text() === label)!
+    await segment('Bodyweight').trigger('click')
+    expect(stored().weight).toBeUndefined()
+    expect(wrapper!.find('input[data-field="weight"]').exists()).toBe(false)
+    await segment('In kg').trigger('click')
+    await nextTick()
+    // In kg saves nothing until a number is typed; leaving it empty says so.
+    expect(document.activeElement).toBe(field('weight').element)
+    expect(stored().weight).toBeUndefined()
+    await field('weight').trigger('blur')
+    expect(section('plan').text()).toContain('Enter a weight.')
+    expect(field('weight').attributes('aria-invalid')).toBe('true')
+    await type(field('weight'), '12')
+    expect(stored().weight).toBe(12)
+    expect(section('plan').text()).not.toContain('Enter a weight.')
+  })
+
+  it('takes whole numbers in Sets, Reps and Times a week, saving nothing until one is (K269)', async () => {
+    mountPage()
+    await type(field('sets'), '2.5')
+    expect(field('sets').element.value).toBe('2.5')
+    expect(section('plan').text()).toContain('Enter a whole number.')
+    expect(stored().sets).toBe(3)
+    await type(field('sets'), 'abc4')
+    expect(field('sets').element.value).toBe('4')
+    expect(stored().sets).toBe(4)
+    await type(field('target'), '2,5')
+    expect(section('plan').text()).toContain('Enter a whole number.')
+    expect(stored().target).toBe(3)
+    await type(field('target'), '9')
+    expect(section('plan').text()).toContain('Enter 7 or fewer.')
+    expect(stored().target).toBe(3)
+    // Left empty, it takes the saved number back.
+    await type(field('target'), '')
+    expect(field('target').element.value).toBe('3')
+    expect(section('plan').text()).not.toContain('Enter 7 or fewer.')
+    await type(field('target'), '0')
+    expect(stored().target).toBe(0)
   })
 
   it('applies each change to this week’s plan at once', async () => {
@@ -449,13 +537,8 @@ describe('this week’s plan', async () => {
     expect(stored().duration).toBe(20)
     expect(section('plan').text()).toContain('Seconds')
     expect(section('plan').text()).toContain('Sides')
-    await section('plan').get('button[aria-label="More times a week"]').trigger('click')
+    await type(field('target'), '4')
     expect(stored().target).toBe(4)
-    // The chips in the head follow.
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
-      '4 × 20 s each side',
-      '20.5 kg',
-    ])
     // The week before keeps its own plan.
     expect(trackerView('exercise').plans['2026-10-12']![0]!.sets).toBe(3)
   })
@@ -470,10 +553,6 @@ describe('this week’s plan', async () => {
       .trigger('click')
     expect(stored()).toMatchObject({ measure: 'steps', sets: 3, reps: 15 })
     expect(wrapper!.get(`label[for="${field('reps').attributes('id')}"]`).text()).toBe('Steps')
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
-      '3 × 15 steps',
-      '16 kg',
-    ])
   })
 
   it('greys out Sets, the amount and Sides on a run, keeping Weight and Times a week (K239)', async () => {
@@ -507,10 +586,6 @@ describe('this week’s plan', async () => {
     expect(field('weight').attributes('disabled')).toBeUndefined()
     await type(field('weight'), '20')
     expect(stored().weight).toBe(20)
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
-      'Run',
-      '20 kg',
-    ])
     // Back to Reps: the sets, reps and sides the run emptied come back.
     await segment('Reps').trigger('click')
     expect(field('sets').element.value).toBe('3')
@@ -576,9 +651,11 @@ describe('this week’s plan', async () => {
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('Food')
     expect(wrapper!.findAll('[data-testid="item-chip"]')).toHaveLength(0)
     const plan = section('plan')
-    expect(plan.findAll('input[data-field]')).toHaveLength(0)
+    expect(plan.findAll('input[data-field]').map((i) => i.attributes('data-field'))).toEqual([
+      'target',
+    ])
     expect(plan.find('[data-slot="segmented-control"]').exists()).toBe(false)
-    await plan.get('button[aria-label="Fewer times a week"]').trigger('click')
+    await type(field('target'), '1')
     expect(trackerView('diet').plans['2026-10-19']![0]!.target).toBe(1)
     expect(
       section('details')
@@ -592,13 +669,9 @@ describe('this week’s plan', async () => {
 describe('a cardio item (K90)', () => {
   const runs = () => trackerView('cardio').plans['2026-10-19']!
 
-  it('has its type, chips, Minutes and Distance in km, and the goal; Route and Link as details', () => {
+  it('has its type, Minutes and Distance in km, and the goal; Route and Link as details', () => {
     mountPage('cardio', 'ru')
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('Cardio')
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
-      '30 min',
-      '5 km',
-    ])
     const plan = section('plan')
     expect(plan.findAll('label, [data-slot="stepper-label"]').map((l) => l.text())).toEqual([
       'Minutes',
@@ -625,9 +698,8 @@ describe('a cardio item (K90)', () => {
     expect(runs()[0]!.distance).toBe(7.25)
     await type(field('minutes'), '')
     expect(runs()[0]).toEqual({ id: 'ru', name: 'Running', distance: 7.25, target: 3 })
-    await section('plan').get('button[aria-label="More times a week"]').trigger('click')
+    await type(field('target'), '4')
     expect(runs()[0]!.target).toBe(4)
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['7.25 km'])
     // The week before keeps its own plan.
     expect(trackerView('cardio').plans['2026-10-12']![1]).toEqual(RUN)
   })
@@ -662,9 +734,6 @@ describe('a cardio item (K90)', () => {
     expect(dl.findAll('div').map((d) => [d.get('dt').text(), d.get('dd').text()])).toEqual([
       ['Minutes', '90.5'],
       ['Times a week', '2'],
-    ])
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
-      '90 min 30 s',
     ])
     trackerView('cardio').plans['2026-10-12']![0] = {
       id: 'cy',
@@ -725,7 +794,6 @@ describe('a mobility item (W8)', () => {
       ['Sides', 'Per set'],
       ['Times a week', '3'],
     ])
-    expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['2 × 45 s'])
   })
 })
 
@@ -763,7 +831,7 @@ describe('an item not in the week, by measure', () => {
 })
 
 describe('an item not in the week', () => {
-  it('shows its latest plan as words, read-only, and its chips from that plan', () => {
+  it('shows its latest plan as words, read-only, notes and details too', () => {
     trackerView('exercise').plans['2026-10-19'] = [{ ...PU }]
     mountPage()
     const plan = section('plan')
@@ -784,10 +852,6 @@ describe('an item not in the week', () => {
       ['Times a week', '3'],
     ])
     expect(plan.findAll('input, button')).toHaveLength(0)
-    expect(wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
-      '3 × 15',
-      '16 kg',
-    ])
     // Notes and details are read-only too, from the latest plan's week: an edit here would land
     // on a week whose plan doesn't hold the item (F4).
     expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toContain('Hinge, don’t squat.')
@@ -1098,7 +1162,6 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
   })
 
   const nameField = () => wrapper!.get<HTMLElement>('[data-testid="item-name-field"]')
-  const chipTexts = () => wrapper!.findAll('[data-testid="item-chip"]').map((c) => c.text())
   /** Types a name as a person does: the words in the field, then the input event. */
   async function typeName(text: string): Promise<void> {
     nameField().element.textContent = text
@@ -1124,7 +1187,7 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
   }
 
   for (const configMode of [false, true]) {
-    it(`shows the name as its own field in the title, the chips beside it and Remove last, Edit plan ${configMode ? 'on' : 'off'} (K257)`, () => {
+    it(`shows the name as its own field in the title, nothing beside it and Remove last, Edit plan ${configMode ? 'on' : 'off'} (K257, K261)`, () => {
       usePlannerStore().setConfigMode(configMode)
       mountPage()
       const h1 = wrapper!.get('h1')
@@ -1136,8 +1199,8 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
       expect(nameField().attributes('aria-label')).toBe('Name')
       expect(wrapper!.find('[data-testid="item-rename"]').exists()).toBe(false)
       expect(wrapper!.find('[data-testid="item-rename-done"]').exists()).toBe(false)
-      expect(h1.element.nextElementSibling!.getAttribute('data-testid')).toBe('item-chip')
-      expect(chipTexts()).toEqual(['3 × 15', '16 kg'])
+      expect(h1.element.nextElementSibling).toBeNull()
+      expect(nameField().attributes('data-placeholder')).toBe('Name')
       const sections = page().findAll('section')
       expect(sections.at(-1)!.attributes('data-testid')).toBe('item-remove')
       expect(section('remove').find('p').exists()).toBe(false)
@@ -1165,7 +1228,6 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
     expect(stored()).toEqual({ ...KS, name: 'Swings' })
     expect(wrapper!.get('h1').text()).toBe('Swings')
     expect(document.activeElement).not.toBe(nameField().element)
-    expect(chipTexts()).toEqual(['3 × 15', '16 kg'])
   })
 
   it('saves on a click away, trimmed, in Edit plan too', async () => {

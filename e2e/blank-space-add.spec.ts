@@ -48,7 +48,7 @@ test.describe('on a desktop, with a mouse', () => {
     expect(Math.abs(box.x - zone.x)).toBeLessThan(2)
     await add.click()
     await expect(page).toHaveURL(/#\/new\/exercise$/)
-    await page.getByTestId('new-cancel').click()
+    await page.getByTestId('back-to-week').click()
     // Back on the week, Add shows again with focus on it, ready for the next (K104).
     await expect(add).toBeFocused()
   })

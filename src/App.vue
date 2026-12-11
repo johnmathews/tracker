@@ -64,7 +64,6 @@ import {
 } from '@/lib/routes'
 import { itemExists, useItemSource } from '@/composables/itemSource'
 import ItemPage from '@/components/ItemPage.vue'
-import NewItemPage from '@/components/NewItemPage.vue'
 import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
@@ -578,7 +577,8 @@ onBeforeUnmount(() => {
         <DemoStatus />
         <SyncStatus />
         <EmailStatus />
-        <NewItemPage :key="newSection!" :section="newSection!" />
+        <!-- The activity page for an item not yet added (K259): added once it has a name. -->
+        <ItemPage :key="`new/${newSection!}`" :section="newSection!" />
       </template>
       <template v-else-if="shown === 'programmes'">
         <DemoStatus />

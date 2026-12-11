@@ -21,9 +21,10 @@ import { InlineMessage } from '@/components/ui/inline-message'
 /**
  * The notes, formatted while you type (brand/design-system/project/components/NotesEditor, K254):
  * a click puts the cursor in the formatted words, as Linear's description does. The notes stay
- * markdown (K43): Tiptap reads `modelValue` and writes markdown back on every change. Selected
- * words get the FormatBar over them (K255); on a touch screen it sits above the keyboard while
- * the notes are edited (K256). With no notes it is the open 3-line box (K237).
+ * markdown (K43): Tiptap reads `modelValue` and writes markdown back on every change; the page
+ * saves them when the notes lose focus (`blur`, K259). Selected words get the FormatBar over them
+ * (K255); on a touch screen it sits above the keyboard while the notes are edited (K256). Plain
+ * words like every field on the activity page (K262); with no notes, the placeholder holds the line.
  */
 
 // `data-testid` and the like belong to the editable element, not the wrapper.
@@ -39,7 +40,12 @@ const props = defineProps<{
   error?: string
   /** Shows "19,620 of 20,000 characters" under the hint. It cuts nothing off. */
   maxLength?: number
+  /** Shown while there are no notes: "Add notes" on the activity page (K262). */
+  placeholder?: string
 }>()
+
+/** Focus left the notes (not for the FormatBar's own link field): the page saves them (K259). */
+const emit = defineEmits<{ blur: [] }>()
 
 /** The notes as markdown. */
 const model = defineModel<string>({ default: '' })
@@ -65,7 +71,7 @@ const describedBy = computed(() =>
 
 /** The markdown this editor last wrote, so the page handing it back changes nothing. */
 let written = model.value
-/** A pointer put focus here: the keyboard's ring stays off (a click shows the fill alone). */
+/** A pointer put focus here: the keyboard's ring stays off (a click shows the cursor alone). */
 const byPointer = ref(false)
 
 function attributes(): Record<string, string> {
@@ -76,7 +82,8 @@ function attributes(): Record<string, string> {
     'aria-labelledby': props.labelledby,
     spellcheck: 'true',
     'data-slot': 'notes-editor-input',
-    // The words' own styles: emphasis upright in the italic, links underlined, lists (main.css).
+    'data-placeholder': props.placeholder ?? '',
+    // The words' own styles: links underlined, lists, code (main.css).
     class: 'note-body',
   }
   if (describedBy.value) a['aria-describedby'] = describedBy.value
@@ -185,6 +192,7 @@ const editor = useEditor({
       if (editor.value?.isFocused) return
       focused.value = false
       byPointer.value = false
+      emit('blur')
     })
   },
 })

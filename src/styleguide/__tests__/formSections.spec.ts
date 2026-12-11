@@ -36,20 +36,20 @@ describe('ItemPageSection', () => {
     expect(run.get('input[data-field="sets"]').attributes('disabled')).toBeDefined()
     expect(run.get('input[data-field="reps"]').attributes('disabled')).toBeDefined()
     expect(run.get('[data-field="sides"]').classes()).toContain('opacity-40')
-    expect(run.get('input[data-field="weight"]').attributes('disabled')).toBeUndefined()
+    expect(run.find('[data-field="weight-mode"]').exists()).toBe(true)
   })
 
-  it('shows the new item page with Notes open as the empty box (K237, K254)', async () => {
+  it('shows a new item: the same page, empty, with "Add notes" in its notes (K259, K262)', async () => {
     wrapper = mount(ItemPageSection, { attachTo: document.body })
     await show('New')
     const page = wrapper.get('#sg-item-page-new')
     expect(page.find('[data-testid="new-item-page"]').exists()).toBe(true)
     await flushPromises()
-    const notes = page.get('[data-testid="new-notes-field"]')
+    const notes = page.get('[data-testid="item-notes-field"]')
     expect(notes.attributes('contenteditable')).toBe('true')
+    expect(notes.attributes('data-placeholder')).toBe('Add notes')
     expect(notes.element.closest('[data-slot="notes-editor"]')!.getAttribute('data-empty')).toBe(
       'true',
     )
-    expect(page.text()).not.toContain('Add notes')
   })
 })

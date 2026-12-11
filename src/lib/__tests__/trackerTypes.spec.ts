@@ -75,7 +75,8 @@ describe('the tracker-type registry', () => {
           pickKey: t.pickKey,
           newTarget: t.newTarget,
           dailyTarget: t.dailyTarget,
-          fields: t.fields,
+          // The API has each field's key and label; the empty field's hint is the page's (K262).
+          fields: t.fields.map(({ key, label }) => ({ key, label })),
         },
       ]),
     )

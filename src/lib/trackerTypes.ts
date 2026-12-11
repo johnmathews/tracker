@@ -47,8 +47,11 @@ export type PickKey = Extract<keyof PortableSettings, 'dailyPick' | 'foodPick'>
  */
 export type PlanKind = 'exercise' | 'cardio' | 'food'
 
-/** A text field on the item page, by its stored key and the label it shows. */
-export type ItemField = { key: string; label: string }
+/**
+ * A detail field of an item's kind: its stored key, its label, and the hint an empty one shows on
+ * the activity page, where every field is plain words with no box (K262).
+ */
+export type ItemField = { key: string; label: string; placeholder: string }
 
 export type TrackerType = {
   id: TrackerTypeId
@@ -191,9 +194,9 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     // An exercise section holds only exercises.
     details: (item) => exerciseDetails(item as Exercise),
     fields: [
-      { key: 'equipment', label: 'Equipment' },
-      { key: 'works', label: 'Works' },
-      { key: 'link', label: 'Link' },
+      { key: 'equipment', label: 'Equipment', placeholder: 'Add equipment' },
+      { key: 'works', label: 'Muscle groups', placeholder: 'Add muscle groups' },
+      { key: 'link', label: 'Link', placeholder: 'Add a link' },
     ],
     pickKey: 'dailyPick',
     newTarget: NEW_EXERCISE_TARGET,
@@ -213,8 +216,8 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     cycle: exerciseCycle,
     details: (item) => cardioDetails(item as Cardio),
     fields: [
-      { key: 'route', label: 'Route' },
-      { key: 'link', label: 'Link' },
+      { key: 'route', label: 'Route', placeholder: 'Add a route' },
+      { key: 'link', label: 'Link', placeholder: 'Add a link' },
     ],
     pickKey: null,
     newTarget: NEW_CARDIO_TARGET,
@@ -233,8 +236,8 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     cycle: foodCycle,
     details: () => [],
     fields: [
-      { key: 'serving', label: 'A serving' },
-      { key: 'examples', label: 'Examples' },
+      { key: 'serving', label: 'A serving', placeholder: 'Add a serving' },
+      { key: 'examples', label: 'Examples', placeholder: 'Add examples' },
     ],
     pickKey: 'foodPick',
     newTarget: NEW_FOOD_TARGET,
@@ -255,9 +258,9 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     cycle: exerciseCycle,
     details: (item) => exerciseDetails(item as Exercise),
     fields: [
-      { key: 'equipment', label: 'Equipment' },
-      { key: 'works', label: 'Works' },
-      { key: 'link', label: 'Link' },
+      { key: 'equipment', label: 'Equipment', placeholder: 'Add equipment' },
+      { key: 'works', label: 'Muscle groups', placeholder: 'Add muscle groups' },
+      { key: 'link', label: 'Link', placeholder: 'Add a link' },
     ],
     pickKey: null,
     newTarget: NEW_EXERCISE_TARGET,

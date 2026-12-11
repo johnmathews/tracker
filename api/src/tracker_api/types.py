@@ -47,7 +47,7 @@ STRENGTH = TrackerType(
     id="strength",
     fields=(
         ItemField("equipment", "Equipment"),
-        ItemField("works", "Works"),
+        ItemField("works", "Muscle groups"),
         ItemField("link", "Link"),
     ),
     pick_key="dailyPick",
@@ -78,7 +78,7 @@ MOBILITY = TrackerType(
     id="mobility",
     fields=(
         ItemField("equipment", "Equipment"),
-        ItemField("works", "Works"),
+        ItemField("works", "Muscle groups"),
         ItemField("link", "Link"),
     ),
     pick_key=None,

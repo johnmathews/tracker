@@ -3,8 +3,8 @@ import { onMounted, ref, useTemplateRef, watch } from 'vue'
 
 /**
  * The page's title as its field (brand/design-system/project/components/TitleField, K257): the
- * name in the title's own type, editable where it stands, with a tile fill under the pointer and
- * while editing. It reports each change and Enter, Escape and focus leaving; the page decides
+ * name in the title's own type, editable where it stands, plain words with no fill under the
+ * pointer or while editing (K262): the cursor alone shows it is being edited. It reports each change and Enter, Escape and focus leaving; the page decides
  * what they save (an activity's page saves on Enter and a click away, the new page adds on Enter).
  * Put it inside the page's <h1>, so the heading still reads as the name.
  */
@@ -25,7 +25,7 @@ const model = defineModel<string>({ required: true })
 const emit = defineEmits<{ enter: []; escape: []; blur: [] }>()
 
 const el = useTemplateRef<HTMLElement>('el')
-/** A pointer put focus here: the keyboard's ring stays off (a click shows the fill alone). */
+/** A pointer put focus here: the keyboard's ring stays off (a click shows the cursor alone). */
 const byPointer = ref(false)
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ')
@@ -111,7 +111,7 @@ defineExpose({
     :data-pointer="byPointer ? '' : undefined"
     data-slot="title-field"
     spellcheck="false"
-    class="-mx-[max(8px,calc(var(--u)*12))] inline-block max-w-[calc(100%+2*max(8px,calc(var(--u)*12)))] min-w-[2ch] cursor-text rounded-sm px-[max(8px,calc(var(--u)*12))] break-words whitespace-pre-wrap text-ink caret-ink outline-none hover:bg-tile focus:bg-tile focus-visible:not-data-pointer:outline-2 focus-visible:not-data-pointer:outline-offset-2 focus-visible:not-data-pointer:outline-focus data-empty:before:text-ink-secondary data-empty:before:content-[attr(data-placeholder)] motion-safe:transition-[background-color] motion-safe:duration-120 motion-safe:ease-out"
+    class="-mx-[max(8px,calc(var(--u)*12))] inline-block max-w-[calc(100%+2*max(8px,calc(var(--u)*12)))] min-w-[2ch] cursor-text rounded-sm px-[max(8px,calc(var(--u)*12))] break-words whitespace-pre-wrap text-ink caret-ink outline-none focus-visible:not-data-pointer:outline-2 focus-visible:not-data-pointer:outline-offset-2 focus-visible:not-data-pointer:outline-focus data-empty:before:text-ink-secondary data-empty:before:content-[attr(data-placeholder)]"
     @input="onInput"
     @keydown="onKeydown"
     @paste="onPaste"
