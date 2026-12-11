@@ -177,8 +177,8 @@ useShortcuts(() => ({
   s: openSettings,
 }))
 
-// On a touch screen a sideways swipe does what ← and → do (K231): the finger moving left brings in
-// the next week, moving right the previous one. Not on a phone's strip of days (K252), which
+// On a touch screen, and with two fingers on a trackpad, a sideways swipe does what ← and → do
+// (K231, K272): moving left brings in the next week, moving right the previous one. Not on a phone's strip of days (K252), which
 // scrolls under the finger itself; a swipe off it does nothing there.
 useWeekSwipe((way) => {
   if (store.strip) return

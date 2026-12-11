@@ -408,14 +408,14 @@
       .fs[data-bar='docked'] .grab {
         display: none;
       }
-      /* Edit plan's frame (K112): 8px of `edit` round the screen, over the bar, every press going through. */
+      /* Edit plan's line (K112, K273): 8px of `edit` along the screen's top, over the bar, every press going through. */
       .fs[data-bar='docked']::after {
         content: '';
         position: absolute;
         inset: 0;
         z-index: 40;
         pointer-events: none;
-        border: 8px solid var(--edit);
+        border-top: 8px solid var(--edit);
       }
       .fs .bar .wordmark {
         display: block;

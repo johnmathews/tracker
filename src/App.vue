@@ -669,9 +669,9 @@ onBeforeUnmount(() => {
   <SignupForm v-else-if="session.status === 'signed-out' && signup" @leave="closeSignup" />
   <ForgotForm v-else-if="session.status === 'signed-out' && forgot" @leave="closeForgot" />
   <LoginForm v-else-if="session.status === 'signed-out'" />
-  <!-- Edit plan's frame (PlannerScreen card, K112): `--edit-frame` of `edit` round the window (8px);
-       on a phone, a 4px line along the top only (K117, K162). Over the bar and under a dialog's
-       scrim, so it is plain that Edit plan is on. Every press goes through. -->
+  <!-- Edit plan's frame (PlannerScreen card, K112, K273): a line of `edit` along the window's top
+       only, `--edit-frame` thick (8px; 4px on a phone, K117, K162). Over the bar and under a
+       dialog's scrim, so it is plain that Edit plan is on. Every press goes through. -->
   <Transition
     enter-from-class="opacity-0"
     enter-active-class="transition-opacity duration-300 motion-reduce:duration-150"
@@ -681,7 +681,7 @@ onBeforeUnmount(() => {
     <div
       v-if="editScreens"
       aria-hidden="true"
-      class="pointer-events-none fixed inset-0 z-40 border-x-(length:--edit-frame-sides) border-t-(length:--edit-frame) border-b-(length:--edit-frame-sides) border-edit print:hidden"
+      class="pointer-events-none fixed inset-0 z-40 border-t-(length:--edit-frame) border-edit print:hidden"
       data-slot="edit-frame"
     />
   </Transition>

@@ -522,7 +522,7 @@ test('Edit plan on and off keeps the tracker on show, its top under the bar or t
   expect(Math.abs((await tops()).food)).toBeLessThanOrEqual(1)
 })
 
-test('Edit plan draws an 8px edit frame round the window, and every press goes through (K112)', async ({
+test('Edit plan draws an 8px edit line along the window’s top only, and every press goes through (K112, K273)', async ({
   page,
 }) => {
   await openApp(page)
@@ -535,6 +535,7 @@ test('Edit plan draws an 8px edit frame round the window, and every press goes t
     const box = el.getBoundingClientRect()
     return {
       width: s.borderTopWidth,
+      sides: [s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth],
       colour: s.borderTopColor,
       box: [box.left, box.top, box.width, box.height],
       through: s.pointerEvents,
@@ -542,13 +543,14 @@ test('Edit plan draws an 8px edit frame round the window, and every press goes t
   })
   expect(look).toEqual({
     width: '8px',
+    sides: ['0px', '0px', '0px'],
     colour: 'rgb(37, 99, 201)',
     box: [0, 0, 1280, 800],
     through: 'none',
   })
   // A press on the frame lands on the page under it.
   const hit = await page.evaluate(
-    () => (document.elementFromPoint(4, 400) as HTMLElement | null)?.dataset.slot ?? '',
+    () => (document.elementFromPoint(400, 4) as HTMLElement | null)?.dataset.slot ?? '',
   )
   expect(hit).not.toBe('edit-frame')
   await page.keyboard.press('e')

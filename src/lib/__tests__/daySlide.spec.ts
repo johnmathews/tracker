@@ -29,14 +29,16 @@ function grid(days = 7, colW = 100, nameW = 300): HTMLElement {
 function recordAnimations() {
   const calls: { el: Element; frames: Keyframe[]; timing: KeyframeAnimationOptions }[] = []
   const finish: (() => void)[] = []
+  const played: { onfinish: null | (() => void); cancel: () => void }[] = []
   const animate = vi.fn<Animate>(function (this: Element, frames, timing) {
     calls.push({ el: this, frames, timing })
     const a = { onfinish: null as null | (() => void), cancel: vi.fn<() => void>() }
+    played.push(a)
     finish.push(() => a.onfinish?.())
     return a as unknown as Animation
   })
   Element.prototype.animate = animate as unknown as Element['animate']
-  return { calls, finish: () => finish.forEach((f) => f()) }
+  return { calls, played, finish: () => finish.forEach((f) => f()) }
 }
 
 afterEach(() => {
@@ -72,10 +74,41 @@ describe('the days sliding when the week moves (K249)', () => {
       { transform: 'translateX(-700px)' },
     ])
     expect(slide!.timing).toMatchObject({ duration: DAY_SLIDE.duration, easing: DAY_SLIDE.easing })
-    expect(DAY_SLIDE.duration).toBe(360)
+    expect(DAY_SLIDE).toMatchObject({ duration: 720, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' })
     finish()
     expect(document.querySelector('[data-slot="day-slide"]')).toBeNull()
     expect(table.hasAttribute('data-sliding')).toBe(false)
+  })
+
+  it('cancels a slide the next move cuts short, so its end never uncovers the next one’s days', () => {
+    const table = grid()
+    const { played } = recordAnimations()
+    const stopFirst = playDaySlide(table, takeDays(table), 7, false)!
+    stopFirst()
+    expect(played[0]!.cancel).toHaveBeenCalled()
+    expect(played[0]!.onfinish).toBeNull()
+    playDaySlide(table, takeDays(table), 7, false)
+    expect(document.querySelectorAll('[data-slot="day-slide"]')).toHaveLength(1)
+    // The first slide's end, had it run on, leaves the second slide's mark alone.
+    stopFirst()
+    expect(table.hasAttribute('data-sliding')).toBe(true)
+    played[1]!.onfinish?.()
+    expect(table.hasAttribute('data-sliding')).toBe(false)
+    expect(document.querySelector('[data-slot="day-slide"]')).toBeNull()
+  })
+
+  it('keeps the old days at their own height when the new window has more rows or fewer', () => {
+    const table = grid()
+    // The window before held fewer rows: its grid was 300px tall, the new one is 500px.
+    const before = { ...takeDays(table), height: 300 }
+    recordAnimations()
+    playDaySlide(table, before, 7, false)
+    const [old, now] = [...document.querySelectorAll<HTMLElement>('[data-slot="day-slide"] table')]
+    expect(old!.style.height).toBe('300px')
+    expect(now!.style.height).toBe('500px')
+    expect(document.querySelector<HTMLElement>('[data-slot="day-slide"]')!.style.height).toBe(
+      '540px',
+    )
   })
 
   it('brings the new days in from the left going back, by the days moved when fewer than shown', () => {
@@ -112,7 +145,7 @@ describe('the days sliding when the week moves (K249)', () => {
     expect(document.querySelector<HTMLElement>('[data-slot="day-slide"]')!.style.left).toBe('20px')
   })
 
-  it('fades the new days in where they land under reduced motion, 140ms, with nothing moving', () => {
+  it('fades the new days in where they land under reduced motion, 280ms (K271), with nothing moving', () => {
     const table = grid()
     const before = takeDays(table)
     const { calls, finish } = recordAnimations()
@@ -123,7 +156,7 @@ describe('the days sliding when the week moves (K249)', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]!.el).toBe(copies[0])
     expect(calls[0]!.frames).toEqual([{ opacity: 0 }, { opacity: 1 }])
-    expect(calls[0]!.timing).toMatchObject({ duration: 140 })
+    expect(calls[0]!.timing).toMatchObject({ duration: 280 })
     finish()
     expect(document.querySelector('[data-slot="day-slide"]')).toBeNull()
   })

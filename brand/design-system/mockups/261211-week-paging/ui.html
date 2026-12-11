@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackpad swipe and a slower week slide</title>
+<meta name="claude:search" content="The laptop week view of a weekly training tracker, drawn on its own at full size: Last 14 days of strength and mobility exercises, each a row of day boxes marked with counted sets, with rest days in green bands. The arrow keys and a sideways trackpad swipe move the window a week, and the day columns slide.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  The published page (README, Link): the week view alone at full size, real DOM, so each element
+  can take a comment. It plays what John picked: the slide at 720ms easing in and out (1B), and
+  under reduced motion a 280ms fade (2A). Plain hashes:
+    #dark, #light   the theme, else the viewer's
+    #play-anyway    the slide even where the device asks for reduced motion
+    #now            today's timings (360ms slide, 140ms fade), to compare
+    #edit-a, #edit-b, #edit-now   question 3, Edit plan's frame (edit.html)
+  index.html, the options side by side in scaled frames, stays in the repo as the record.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: var(--canvas); color: var(--ink); overscroll-behavior-x: none; }
+  #stage { height: 100%; }
+  #stage > .pf { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="proto.js"></script>
+<script>
+  {
+    // Question 3, Edit plan's frame, lives on edit.html: #edit-a, #edit-b and #edit-now open it.
+    const toEdit = () => {
+      const edit = location.hash.match(/^#edit-(a|b|now)$/)
+      if (edit) location.replace('edit.html#' + edit[1])
+      return Boolean(edit)
+    }
+    const stage = document.getElementById('stage')
+    const draw = () => {
+      if (toEdit()) return
+      const hash = location.hash.slice(1)
+      const root = document.documentElement.dataset.theme
+      const theme = hash === 'dark' || hash === 'light' ? hash
+        : root === 'dark' || root === 'light' ? root
+        : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      stage.innerHTML = '<div></div>'
+      const el = stage.firstElementChild
+      el.dataset.theme = theme
+      Proto.draw(el, hash === 'now'
+        ? { slide: 'c', still: 'c' }
+        : { slide: 'b', still: 'a', playAnyway: hash === 'play-anyway' })
+      el.focus({ preventScroll: true })
+    }
+    addEventListener('hashchange', draw)
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    draw()
+  }
+</script>
+</body>
+</html>

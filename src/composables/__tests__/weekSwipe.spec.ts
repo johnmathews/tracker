@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { SWIPE_PX, swipeWay, useWeekSwipe } from '@/composables/weekSwipe'
+import {
+  SWIPE_PX,
+  SidewaysSwipe,
+  WHEEL_SWIPE_PX,
+  swipeWay,
+  useWeekSwipe,
+} from '@/composables/weekSwipe'
 
 describe('swipeWay (K231)', () => {
   it('goes to the next week when the finger moves left, the previous when it moves right', () => {
@@ -17,6 +23,56 @@ describe('swipeWay (K231)', () => {
     expect(swipeWay(300, 400, 200, 349)).toBe(0)
     expect(swipeWay(300, 400, 200, 350)).toBe(1)
     expect(swipeWay(100, 100, 120, 500)).toBe(0)
+  })
+})
+
+describe('SidewaysSwipe (K272)', () => {
+  /** Feeds steps 16ms apart from `t0`; returns the ways they gave that weren't 0. */
+  function feed(swipe: SidewaysSwipe, steps: number[], t0 = 0, gap = 16): number[] {
+    return steps.map((dx, i) => swipe.next(dx, t0 + i * gap)).filter((w) => w !== 0)
+  }
+
+  it('goes to the next week when the fingers move left, the previous when they move right', () => {
+    expect(feed(new SidewaysSwipe(), [WHEEL_SWIPE_PX])).toEqual([1])
+    expect(feed(new SidewaysSwipe(), [-WHEEL_SWIPE_PX])).toEqual([-1])
+  })
+
+  it('adds a gesture’s steps up until they go far enough', () => {
+    const swipe = new SidewaysSwipe()
+    expect(feed(swipe, [10, 10, 10])).toEqual([])
+    expect(swipe.next(10, 48)).toBe(1)
+  })
+
+  it('moves one week a swipe, ignoring its momentum however long it runs', () => {
+    const momentum = [4, 12, 24, 30, 28, 24, 20, 16, 13, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1]
+    expect(feed(new SidewaysSwipe(), momentum)).toEqual([1])
+  })
+
+  it('counts a new swipe after the wheel was still', () => {
+    const swipe = new SidewaysSwipe()
+    expect(feed(swipe, [30, 30, 10, 5])).toEqual([1])
+    expect(feed(swipe, [30, 30], 64 + 200)).toEqual([1])
+  })
+
+  it('counts a new swipe that starts inside the last one’s momentum', () => {
+    const swipe = new SidewaysSwipe()
+    // A swipe, its momentum falling, then a new swipe whose steps grow again.
+    const steps = [20, 30, 30, 20, 12, 6, 3, 2, 8, 20, 30, 30]
+    expect(feed(swipe, steps)).toEqual([1, 1])
+  })
+
+  it('takes a late, merged step of momentum for momentum, not a new swipe', () => {
+    const swipe = new SidewaysSwipe()
+    expect(feed(swipe, [20, 30, 30, 20])).toEqual([1])
+    // The page redrew for 120ms; the browser sends the momentum it held back as one step.
+    expect(swipe.next(24, 48 + 120)).toBe(0)
+    expect(feed(swipe, [6, 4, 3, 2, 1], 48 + 136)).toEqual([])
+  })
+
+  it('forgets a short movement once the wheel is still', () => {
+    const swipe = new SidewaysSwipe()
+    expect(feed(swipe, [20])).toEqual([])
+    expect(feed(swipe, [20], 500)).toEqual([])
   })
 })
 
@@ -131,12 +187,61 @@ describe('useWeekSwipe (K231)', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
+  /** A trackpad's wheel step on `target`; returns whether the page took it from the browser. */
+  function wheel(target: EventTarget, dx: number, dy = 0, extra: WheelEventInit = {}): boolean {
+    const event = new WheelEvent('wheel', {
+      deltaX: dx,
+      deltaY: dy,
+      bubbles: true,
+      cancelable: true,
+      ...extra,
+    })
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it('goes to another week on a trackpad’s sideways swipe, and keeps the browser’s from it', () => {
+    const go = holder()
+    page()
+    expect(wheel(el('day'), 50, 4)).toBe(true)
+    expect(go.mock.calls).toEqual([[1]])
+    expect(document.documentElement.style.overscrollBehaviorX).toBe('none')
+  })
+
+  it('leaves the wheel up and down, a pinch, and a sideways scroller’s wheel alone', () => {
+    const go = holder()
+    page('<div id="week"></div><div id="chart" style="overflow-x: auto"><p id="plot">W</p></div>')
+    Object.defineProperty(el('chart'), 'scrollWidth', { value: 800 })
+    Object.defineProperty(el('chart'), 'clientWidth', { value: 300 })
+    expect(wheel(el('week'), 30, 60)).toBe(false)
+    expect(wheel(el('week'), 60, 0, { ctrlKey: true })).toBe(false)
+    expect(wheel(el('plot'), 60)).toBe(false)
+    expect(go).not.toHaveBeenCalled()
+  })
+
+  it('leaves the wheel alone in a field, or while a dialog is open', () => {
+    const go = holder()
+    page('<input id="field"><div id="week"></div><div role="dialog"></div>')
+    expect(wheel(el('field'), 60)).toBe(false)
+    expect(wheel(el('week'), 60)).toBe(false)
+    expect(go).not.toHaveBeenCalled()
+  })
+
+  it('counts lines as 16px', () => {
+    const go = holder()
+    page()
+    wheel(el('week'), 3, 0, { deltaMode: 1 })
+    expect(go.mock.calls).toEqual([[1]])
+  })
+
   it('stops listening once unmounted', () => {
     const go = holder()
     page()
     wrapper!.unmount()
     wrapper = null
     swipe(el('week'), 300, 400, 100, 400)
+    wheel(el('week'), 60)
     expect(go).not.toHaveBeenCalled()
+    expect(document.documentElement.style.overscrollBehaviorX).toBe('')
   })
 })

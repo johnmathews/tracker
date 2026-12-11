@@ -28,8 +28,12 @@ const MIN_STEP_MS = 8
  * steps in a row at least 1.6 times the lowest since (and 6px a frame more) are a new push. A mouse
  * wheel's click comes after a silence, so a step of 10px or more, or of 4px and half as big again
  * as the one before, after CLICK_GAP_MS is a new push too; momentum's last steps are smaller.
+ * Built with `clicks` false it leaves that rule out, for a trackpad's sideways swipe (K272): a
+ * mouse wheel has no sideways click, and a late step merged while the page redraws looks like one.
  */
 export class MomentumWatch {
+  constructor(private readonly clicks = true) {}
+
   private peak = 0
   private low = Infinity
   private armed = false
@@ -48,7 +52,8 @@ export class MomentumWatch {
   next(size: number, gap: number): boolean {
     const prev = this.prev
     this.prev = size
-    if (gap >= CLICK_GAP_MS && (size >= 10 || (size >= 4 && size > prev * 1.5))) return true
+    if (this.clicks && gap >= CLICK_GAP_MS && (size >= 10 || (size >= 4 && size > prev * 1.5)))
+      return true
     const speed = size / Math.max(gap, MIN_STEP_MS)
     this.peak = Math.max(this.peak, speed)
     if (!this.armed) {

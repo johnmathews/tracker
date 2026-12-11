@@ -174,7 +174,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       and Full screen (useFullscreen, where the browser has one), both left out
 │                       below 640px wide (K160), and Profile, which opens the profile Menu: Signed in
 │                       as, Profile and Sign out (useSignOut, K106); the week's keys E, Esc,
-│                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178), and a sideways swipe for the week on a touch screen other than a phone's strip of days (useWeekSwipe, K231, K252); full width, sized by main.css's --bar-* (K47, K49); on the
+│                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178), and a sideways swipe for the week on a touch screen other than a phone's strip of days or on a trackpad (useWeekSwipe, K231, K252, K272); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until a long press or the handle opens
 │                       Edit plan (useBarReveal, §6.6)
 ├── DemoStatus.vue      the DemoNotice line under the header while a demo account is signed in,
@@ -326,14 +326,15 @@ week holding the last column, which Edit plan, the item pages and a programme's 
 rolling `label` is "Last 7 days" on the window ending today, else the window's dates (K246), and
 `nowLabel` says "View today" there. App sets `--days` on the root for the grid's row height.
 
-**Shade and slide (K248–K250).** In a rolling view each day's `shade` is true when its week's ISO
+**Shade and slide (K248–K250, K270, K271).** In a rolling view each day's `shade` is true when its week's ISO
 number is even; the grid marks a shaded cell `data-shade` and main.css paints it `tile`, under a
 rest day's band (a paused stretch takes `--shade-stops` from TrackerRow). `prevWeek`, `nextWeek`
 and `thisWeek` go through `moveTo`, which records `shift`: the days moved (`by`, back negative) and
 a count (`n`). A view switch or Edit plan leaves `shift` alone. TrackerGrid watches `shift.n`:
 before Vue redraws it copies the table (`takeDays`), and after the redraw `playDaySlide`
 (src/lib/daySlide.ts) slides the old and new copies over the day columns while the real days are
-see-through (`data-sliding`). Under reduced motion it fades the new copy in instead.
+see-through (`data-sliding`), 720ms, easing in and out (`DAY_SLIDE`). Under reduced motion it fades
+the new copy in instead, over 280ms.
 
 **A phone's strip (K252, K253).** App sets `stripScreen` from a media query (a coarse pointer,
 folded: upright under 600px wide, or on its side 540px tall or less and under 760px wide) and
@@ -1006,7 +1007,12 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   does the same for a sideways swipe (K231), but on a phone's strip of days, which scrolls (K252): passive touch listeners judge the finger when it
   lifts, at least 60px sideways and twice as far sideways as up or down, so the page's own scroll
   and snap are untouched; a swipe in a field, a dialog, a popover or a sideways scroller, or on a
-  pinch-zoomed page, stays theirs. `App.vue` adds H or B for back and L for forward,
+  pinch-zoomed page, stays theirs. With a trackpad a swipe comes as wheel steps more sideways than
+  up or down (K272): a non-passive wheel listener takes them from the browser (and sets
+  `overscroll-behavior-x: none` on the root while the week is mounted), so Back and Forward don't
+  fire, and `SidewaysSwipe` moves one week a swipe once it has gone 40px, ignoring its momentum
+  with screenSprint's `MomentumWatch` by speed alone (`clicks` false: a late step merged while
+  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H or B for back and L for forward,
   signed in, on every page (K105). `ownedElsewhere` leaves a key alone in a field,
   with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. Edit plan
   shows "Add exercise", "Add cardio" and "Add food" buttons at the end of each title line (K113), and
@@ -1082,7 +1088,7 @@ have no `<style>` blocks. Everything global is in `src/styles/main.css`.
   `caution-ink`, `paused-ink`, `edit` and `scrim`. `paused-ink` draws only a pause: the programme grid's
   "Paused until …" line (K166), and the lead of the week view's paused row and of the item page's
   lede (K169). `edit` draws only Edit plan's frame (K112): App.vue's
-  `data-slot="edit-frame"`, fixed round the window, `--edit-frame` wide (8px; on a phone a 4px line along the top only, K117, K162), fading in 300ms and out 200ms with the bar (150ms under reduced motion, K210).
+  `data-slot="edit-frame"`, fixed along the window's top only (K273), `--edit-frame` thick (8px; 4px on a phone, K117, K162), fading in 300ms and out 200ms with the bar (150ms under reduced motion, K210).
 - **No palette.** `--color-*: initial` switches Tailwind's default colours off, keeping only
   `transparent` and `current`, so a palette class such as `bg-red-500` or `text-white` generates
   nothing. Every colour on screen comes from a role.

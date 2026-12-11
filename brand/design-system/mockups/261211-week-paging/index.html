@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<title>Trackpad swipe and a slower week slide</title>
+<meta name="claude:search" content="A design mockup for a training tracker app: the laptop week view in Last 14 days, with activity rows, marked day boxes and rest days. A live prototype where the arrow keys and a sideways trackpad swipe move the window a week, and the day columns slide at a slower speed. Options for the slide's timing and for devices that ask for reduced motion, in dark and light.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md), a live prototype: proto.js draws the week
+  band and the Strength & Mobility grid in Last 14 days (Header, PlannerScreen and WeekGrid cards)
+  into each frame, a 1280×800 laptop screen scaled to the pane. try.html is the same at full size.
+
+  Data: today is Friday 11 December 2026. The rows, notes and counts of the window on screen are
+  John's, from his screenshot of that day; earlier weeks are made up. Rest days Fri 4 and Sat 5 Dec
+  (Band look, green). No new colour: the page uses the system's tokens only.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1240px; margin: 0 auto; display: grid; gap: var(--space-10, 40px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 75ch; }
+  .mockup-head h1, .question h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .question p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .controls { position: sticky; top: 0; z-index: 5; background: var(--canvas); border-bottom: 1px solid var(--line);
+              display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 12px 0; align-items: center; }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md, 6px); padding: 3px; gap: 3px; }
+  .seg button { border: 0; background: transparent; color: var(--ink); padding: 8px 12px; border-radius: 4px; font: 600 14px/1 var(--font-sans); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .rm { color: var(--ink-secondary); }
+
+  .stage { display: grid; gap: var(--space-8, 32px); }
+  .cap { color: var(--ink-secondary); margin: 0 0 8px; }
+  .laptop { position: relative; width: 100%; aspect-ratio: 1280 / 800; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .laptop > .pf { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; transform-origin: 0 0; }
+
+  .question { border-top: 1px solid var(--ink); padding-top: var(--space-6, 24px); display: grid; gap: var(--space-4, 16px); }
+  .question ol, .question ul { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; max-width: 75ch; }
+  .question li strong { font-weight: 600; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-11 · Tracker</p>
+    <h1 class="title-1">Trackpad swipe and a slower week slide</h1>
+    <p class="body">Your laptop's week view, Last 14 days, as it is today. Two changes: a sideways swipe on the trackpad moves the window a week, as ← and → do, and the days slide for twice as long. Everything else stays as it is. Leave a comment on any part of the view to change it.</p>
+    <p class="body">Try it: swipe sideways with two fingers over a frame, or click into a frame and press ← and →. <a href="try.html">Open it full size.</a></p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Options">
+    <div class="ctl"><span class="label">1. Slide</span><div class="seg" data-q="slide"><button data-v="a">A · 720ms</button><button data-v="b">B · 720ms even</button><button data-v="c">C · now, 360ms</button></div></div>
+    <div class="ctl"><span class="label">2. Reduced motion</span><div class="seg" data-q="still"><button data-v="a">A · fade 280ms</button><button data-v="b">B · slide</button><button data-v="c">C · now, fade 140ms</button></div></div>
+    <label class="ctl caption"><input type="checkbox" id="anyway"> Play the slide anyway</label>
+    <span class="caption rm" id="rm"></span>
+  </div>
+
+  <section class="stage" aria-label="The prototype">
+    <div><p class="label cap">Laptop · Last 14 days · Dark</p><div class="laptop"><div data-theme="dark"></div></div></div>
+    <div><p class="label cap">Laptop · Last 14 days · Light</p><div class="laptop"><div data-theme="light"></div></div></div>
+  </section>
+
+  <section class="question" aria-labelledby="q1-h">
+    <h2 class="title-2" id="q1-h">1. The slide</h2>
+    <ol type="A">
+      <li><strong>720ms, easing out.</strong> Recommended: twice the 360ms of now, the same curve. The days leave quickly and take their time settling.</li>
+      <li><strong>720ms, easing in and out.</strong> The days start gently, move fastest in the middle and settle gently. The whole move feels slower.</li>
+      <li><strong>As now: 360ms, easing out</strong>, to compare.</li>
+    </ol>
+    <p class="body">Another step before the days land finishes the slide at once and starts the next, as now.</p>
+  </section>
+
+  <section class="question" aria-labelledby="q2-h">
+    <h2 class="title-2" id="q2-h">2. When the device asks for reduced motion</h2>
+    <p class="body">Your Chrome asked for reduced motion when it was last checked (1 December). There the days don't slide: the new days fade in over 140ms (K250). If that is what you see, the fast change is the fade, so this question decides what you'll see.</p>
+    <ol type="A">
+      <li><strong>The fade, twice as long: 280ms.</strong> Recommended: still no movement, as the device asks, and the change reads as one.</li>
+      <li><strong>The slide plays anyway,</strong> at question 1's timing, like a press animation you've picked (K205).</li>
+      <li><strong>As now: a 140ms fade.</strong></li>
+    </ol>
+    <p class="body">The line in the bar above says whether this device asks for reduced motion now. "Play the slide anyway" is the mockup's switch, to judge the slide here; it is not a setting in the app.</p>
+  </section>
+
+  <section class="question" aria-labelledby="q3-h">
+    <h2 class="title-2" id="q3-h">The trackpad swipe</h2>
+    <p class="body">A behaviour, not a look, so there is no choice to make; try it in the frames.</p>
+    <ul>
+      <li>Two fingers sideways over the week move the window a week: the fingers moving left bring in the next week, moving right the previous one, as a finger's swipe does on an iPad (K231).</li>
+      <li>One swipe is one step. It counts once it has gone a short way sideways, more sideways than up or down. Its momentum is ignored, and a new swipe counts again, even before the last one's momentum stops.</li>
+      <li>The browser's own Back and Forward swipe stays off on the week, so the swipe never leaves the page. Up and down stays the page's scroll between trackers.</li>
+      <li>A swipe in something that scrolls sideways itself, a field, a dialog or a popover stays its own.</li>
+    </ul>
+  </section>
+</main>
+
+<script src="proto.js"></script>
+<script>
+  ;(() => {
+    const state = { slide: 'a', still: 'a', playAnyway: false }
+    const frames = [...document.querySelectorAll('.laptop > div')].map((el) => Proto.draw(el, { ...state }))
+    // The laptops are 1280×800 screens scaled to their pane.
+    const fit = () => {
+      for (const box of document.querySelectorAll('.laptop')) {
+        box.firstElementChild.style.transform = `scale(${box.clientWidth / 1280})`
+      }
+    }
+    new ResizeObserver(fit).observe(document.body)
+    fit()
+    const apply = () => {
+      for (const seg of document.querySelectorAll('.seg[data-q]')) {
+        for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(state[seg.dataset.q] === b.dataset.v))
+      }
+      for (const f of frames) f.set(state)
+    }
+    document.querySelector('.controls').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg button')
+      if (!b) return
+      state[b.closest('.seg').dataset.q] = b.dataset.v
+      apply()
+    })
+    const anyway = document.getElementById('anyway')
+    anyway.addEventListener('change', () => { state.playAnyway = anyway.checked; apply() })
+    const asks = matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById('rm').textContent = asks
+      ? 'This device asks for reduced motion: question 2 is what you see.'
+      : 'This device doesn’t ask for reduced motion: question 1 is what you see.'
+    apply()
+  })()
+</script>

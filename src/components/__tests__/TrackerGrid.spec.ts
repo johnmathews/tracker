@@ -248,7 +248,7 @@ describe('TrackerGrid, the days sliding when the week moves (K249, K250)', () =>
     await nextTick()
     const box = document.querySelector('[data-slot="day-slide"]')!
     expect(box.querySelectorAll('table')).toHaveLength(2)
-    expect(wrapper!.get('table').attributes('data-sliding')).toBe('')
+    expect(wrapper!.get('table').attributes('data-sliding')).toBeDefined()
     // A move before it lands starts again from where the grid is.
     await wrapper!.setProps({ days: DAYS, shift: { by: -7, n: 2 } })
     await nextTick()

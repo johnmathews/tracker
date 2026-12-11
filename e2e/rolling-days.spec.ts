@@ -127,10 +127,29 @@ test.describe('an even week’s shade and the sliding days (K248–K250)', () =>
     await page.keyboard.press('ArrowLeft')
     const box = page.locator('section[data-tracker="exercise"] [data-slot="day-slide"]')
     await expect(box.locator('table')).toHaveCount(2)
-    await expect(strength(page)).toHaveAttribute('data-sliding', '')
+    await expect(strength(page)).toHaveAttribute('data-sliding')
     expect(await name.boundingBox()).toEqual(at)
     await expect(box).toHaveCount(0)
-    await expect(strength(page)).not.toHaveAttribute('data-sliding', '')
+    await expect(strength(page)).not.toHaveAttribute('data-sliding')
+    await expect(bandTitle(page)).toHaveText('8–14 October')
+  })
+
+  test('a trackpad’s sideways swipe moves the window one week, its momentum ignored (K272)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await pickView(page, 'Last 7 days')
+    // Two fingers moving right: a swipe and its momentum, one step a frame as a Mac sends them.
+    // (page.mouse.wheel waits for each step to land, 50–130ms apart, which reads as new clicks.)
+    await strength(page).evaluate(async (grid) => {
+      for (const dx of [-8, -24, -30, -26, -18, -12, -8, -5, -3, -2, -1]) {
+        const init = { deltaX: dx, bubbles: true, cancelable: true }
+        grid.dispatchEvent(new WheelEvent('wheel', init))
+        await new Promise(requestAnimationFrame)
+      }
+    })
+    await expect(bandTitle(page)).toHaveText('8–14 October')
+    await page.waitForTimeout(300)
     await expect(bandTitle(page)).toHaveText('8–14 October')
   })
 

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>Trackpad swipe and a slower week slide: full size</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!-- The prototype at full size (index.html, "the stage"), for a real laptop. The bar at the foot
+     switches the options, the theme and "play anyway". -->
+<style>
+  html, body { margin: 0; height: 100%; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); overscroll-behavior-x: none; }
+  body { display: grid; grid-template-rows: 1fr auto; }
+  #screen { min-height: 0; }
+  #screen > .pf { width: 100%; height: 100%; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--canvas); font: 500 14px/1.2 var(--font-sans); }
+  .bar select, .bar label { font: inherit; color: inherit; }
+  .bar select { background: var(--canvas); border: 1px solid var(--control-border); border-radius: 6px; padding: 4px 6px; }
+  a { color: inherit; }
+</style>
+<div id="screen"></div>
+<form class="bar" id="bar">
+  <select name="slide" aria-label="Slide"><option value="a">Slide A · 720ms</option><option value="b">Slide B · 720ms even</option><option value="c">Slide C · now, 360ms</option></select>
+  <select name="still" aria-label="Reduced motion"><option value="a">Reduced: fade 280ms (A)</option><option value="b">Reduced: slide (B)</option><option value="c">Reduced: fade 140ms (C)</option></select>
+  <select name="theme" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+  <label><input type="checkbox" name="playAnyway"> Play anyway</label>
+  <a href="index.html">Back to the options</a>
+</form>
+<script src="proto.js"></script>
+<script>
+  const form = document.getElementById('bar')
+  const draw = () => {
+    const f = new FormData(form)
+    const screen = document.getElementById('screen')
+    screen.innerHTML = '<div></div>'
+    const el = screen.firstElementChild
+    el.dataset.theme = f.get('theme')
+    document.documentElement.dataset.theme = f.get('theme')
+    Proto.draw(el, { slide: f.get('slide'), still: f.get('still'), playAnyway: f.get('playAnyway') === 'on' })
+    el.focus()
+  }
+  form.addEventListener('change', draw)
+  draw()
+</script>
