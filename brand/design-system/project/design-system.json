@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-10T08:22:00Z",
+    "at": "2026-12-11T20:52:46Z",
     "via": "Claude Code",
-    "note": "K254-K258: click to edit an activity's notes and name, Linear style. NotesEditor keeps the notes formatted while you type (K254); FormatBar over the selected words, or above a phone's keyboard (K255, K256); TitleField for the name, on the item page and the new item page (K257, K258; ItemPage)."
+    "note": "K270-K273: the days slide for 720ms, easing in and out, and fade over 280ms under reduced motion (WeekGrid); a trackpad's sideways swipe moves the week (Header); Edit plan's frame is a line along the top only, 8px on a laptop and 4px on a phone (PlannerScreen, edit token)."
   },
   "layout": "files",
   "libraries": [],
