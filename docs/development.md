@@ -778,8 +778,8 @@ listed in [api.md](api.md) §10):
   elsewhere, a wheel, a finger scrolling, Esc, a new week, none in Edit plan, and a row of space only
   at the foot of a screen taller than the window, measured without that row).
 
-`vitest.config.ts` sets coverage thresholds (100% lines and functions, 99% statements, 98%
-branches), so `npm run test:coverage` and CI fail when coverage drops below them. Coverage covers
+`vitest.config.ts` sets coverage thresholds (90% lines, functions, statements and branches, since
+2026-12-11; they were 100, 100, 99 and 98), so `npm run test:coverage` and CI fail when coverage drops below them. Coverage covers
 `src/` except `src/main.ts`, the tests themselves and the development-only `src/styleguide/`. The
 copied shadcn-vue source in `src/components/ui/` counts like any other code.
 

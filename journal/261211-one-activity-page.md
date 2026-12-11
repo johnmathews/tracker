@@ -53,3 +53,12 @@ of the same page (`ui.html`). From then on every decision came from a comment on
 variant, NotesEditor a `placeholder` and a `blur` emit, TitleField lost its fill. `PlanFields.vue`
 lays out the rows, the typed Times a week and the Weight switch. The cards (ItemPage, TextField,
 NotesEditor, TitleField), `docs/architecture.md`, `docs/development.md` and `docs/brand.md` follow.
+
+## 6. Coverage threshold lowered to 90%
+
+Shipping took two extra coverage runs. With the machine's load average between 12 and 46, one
+test file's worker failed to start, its file's lines went uncovered, and the 100% lines and
+functions gate failed although every test that ran passed. John: "e2e test threshold must be lower
+than 100%. it can be 90%." The front-end coverage gate in `vitest.config.ts` (the only percentage
+threshold, since e2e has none) is now 90% for lines, functions, statements and branches; it was
+100, 100, 99 and 98. The API's coverage gate is unchanged.
