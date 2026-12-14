@@ -106,6 +106,7 @@ from .validate import (
     is_mark,
     is_recovery,
     is_week,
+    js_trim,
     normalise_group,
     normalise_kind_items,
     recovery_days,
@@ -339,7 +340,7 @@ def _field(kind: TypeId, word: str, value: object) -> object:
     if word == "group":
         if not isinstance(value, str):
             raise EditError(word, "must be text, or empty to take the item out of its group")
-        name = value.strip()
+        name = js_trim(value)
         if len(name) > MAX_GROUP:
             raise EditError(word, f"is over {MAX_GROUP} characters")
         # Empty takes the item out of its group: None takes the key away.
@@ -608,7 +609,7 @@ def _edit_plan(
 def _group_key(item: Item) -> str | None:
     """Which group an item is in, case aside, or None."""
     name = item.get("group")
-    return name.strip().lower() if isinstance(name, str) and name.strip() else None
+    return js_trim(name).lower() if isinstance(name, str) and js_trim(name) else None
 
 
 def _blocks(items: list[Item]) -> list[list[Item]]:

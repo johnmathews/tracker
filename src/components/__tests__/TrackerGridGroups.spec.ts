@@ -326,6 +326,68 @@ describe('renaming a group in Edit plan (K282)', () => {
     expect(toggle().attributes('aria-expanded')).toBe('true')
   })
 
+  /** As TrackerSection does: the section saves the name, so the rows change in the same tick. */
+  function saving(items: typeof ITEMS): Record<string, unknown> {
+    return {
+      arrange: true,
+      'onRename-group': (key: string, name: string) =>
+        void wrapper!.setProps({
+          items: items.map((it) =>
+            it.group && `g:${it.group.toLowerCase()}` === key ? { ...it, group: name } : it,
+          ),
+        }),
+    }
+  }
+  const rowKey = (el: Element | null) => el?.closest('tr')?.getAttribute('data-row-key')
+
+  it('keeps focus on the chevron a press moved it to from a renamed name, in the renamed row', async () => {
+    mountGrid(saving(ITEMS))
+    field().element.focus()
+    await type('Pushes')
+    // Focus moves from the name to the heading's chevron, in the row the rename draws again.
+    ;(toggle().element as HTMLElement).focus()
+    expect(wrapper!.emitted('rename-group')).toEqual([['g:push ups', 'Pushes']])
+    await nextTick()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toBe(toggle().element)
+    expect(rowKey(document.activeElement)).toBe('g:pushes')
+  })
+
+  it('keeps focus on the grip Tab reached from a renamed name, in the renamed row', async () => {
+    mountGrid(saving(ITEMS))
+    field().element.focus()
+    await type('Pushes')
+    wrapper!.get<HTMLElement>('tr[data-group-row] [data-slot="row-grip"]').element.focus()
+    await nextTick()
+    expect(document.activeElement?.getAttribute('data-slot')).toBe('row-grip')
+    expect(rowKey(document.activeElement)).toBe('g:pushes')
+  })
+
+  it('leaves focus where a click away put it, and Escape in another group stays there', async () => {
+    const two = [
+      { id: 'pu', name: 'Push Ups', target: 3, group: 'Alpha' },
+      { id: 'sw', name: 'Sideways', target: 3, group: 'Alpha' },
+      { id: 'ds', name: 'Deep Squats', target: 3, group: 'Beta' },
+    ]
+    mountGrid({ ...saving(two), items: two })
+    const fields = () => wrapper!.findAll<HTMLElement>('[data-testid="group-name-field"]')
+    fields()[0]!.element.focus()
+    fields()[0]!.element.textContent = 'Gamma'
+    await fields()[0]!.trigger('input')
+    // A click away: focus leaves the row, so the rename sends it nowhere.
+    fields()[0]!.element.blur()
+    expect(wrapper!.emitted('rename-group')).toEqual([['g:alpha', 'Gamma']])
+    await nextTick()
+    expect(document.activeElement).toBe(document.body)
+    // Escape in Beta's name: focus on Beta's button, not on the renamed Gamma's.
+    const beta = fields().find((f) => rowKey(f.element) === 'g:beta')!
+    beta.element.focus()
+    await beta.trigger('keydown', { key: 'Escape' })
+    await nextTick()
+    expect(document.activeElement?.getAttribute('data-slot')).toBe('group-toggle')
+    expect(rowKey(document.activeElement)).toBe('g:beta')
+  })
+
   it('keeps the name in the Tab order, outside the grid’s keys', async () => {
     mountGrid({ arrange: true })
     await nextTick()

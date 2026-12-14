@@ -22,7 +22,8 @@ const props = defineProps<{
 /** The name, one line: spaces and line breaks run together into one space. */
 const model = defineModel<string>({ required: true })
 
-const emit = defineEmits<{ enter: []; escape: []; blur: [] }>()
+/** `blur` carries its event: where focus went is its `relatedTarget`. */
+const emit = defineEmits<{ enter: []; escape: []; blur: [ev: FocusEvent] }>()
 
 const el = useTemplateRef<HTMLElement>('el')
 /** A pointer put focus here: the keyboard's ring stays off (a click shows the cursor alone). */
@@ -73,9 +74,9 @@ function onPaste(ev: ClipboardEvent): void {
   }
 }
 
-function onBlur(): void {
+function onBlur(ev: FocusEvent): void {
   byPointer.value = false
-  emit('blur')
+  emit('blur', ev)
 }
 
 defineExpose({

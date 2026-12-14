@@ -20,7 +20,13 @@ import {
   type Rest,
 } from '@/lib/storage'
 import { copyPlan, planSource, type Plans } from '@/lib/plans'
-import { groupNames, joinGroup, renameGroup as renameGroupIn, sameOrder } from '@/lib/rowOrder'
+import {
+  groupNames,
+  joinGroup,
+  renameGroup as renameGroupIn,
+  sameOrder,
+  type Arranged,
+} from '@/lib/rowOrder'
 import * as tracker from '@/lib/tracker'
 import {
   SECTIONS,
@@ -439,17 +445,24 @@ export const useTrackersStore = defineStore('trackers', () => {
 
   /**
    * The week on screen's plan in a new order, or with its groups changed (K276, K280): the same
-   * items, as `next` has them. It is saved like any change to a plan, and carries forward (K127).
-   * False, and nothing changes, on a programme tracker, for a list that isn't the week's items, or
-   * for the order it has already.
+   * items, in `next`'s order and with `next`'s groups. Every other field is the week's own, by id,
+   * so a list read before a sync or an edit can't put an old name, weight or target back. It is
+   * saved like any change to a plan, and carries forward (K127). False, and nothing changes, on a
+   * programme tracker, for a list that isn't the week's items, or for the order it has already.
    */
-  function arrange(id: string, next: readonly Item[]): boolean {
+  function arrange(id: string, next: readonly Arranged[]): boolean {
     if (isProgramme(id)) return false
     const current = itemsOf(id)
-    const ids = new Set(current.map((it) => it.id))
-    if (next.length !== ids.size || new Set(next.map((it) => it.id)).size !== ids.size) return false
-    if (!next.every((it) => ids.has(it.id)) || sameOrder(current, next)) return false
-    ensure(id).plans[planner.weekKey] = next.map((it) => ({ ...it }))
+    const byId = new Map(current.map((it) => [it.id, it]))
+    if (next.length !== byId.size || new Set(next.map((it) => it.id)).size !== byId.size)
+      return false
+    if (!next.every((it) => byId.has(it.id)) || sameOrder(current, next)) return false
+    ensure(id).plans[planner.weekKey] = next.map((it) => {
+      const copy = { ...byId.get(it.id)! } as Item & { group?: string }
+      if (it.group) copy.group = it.group
+      else delete copy.group
+      return copy
+    })
     return true
   }
 

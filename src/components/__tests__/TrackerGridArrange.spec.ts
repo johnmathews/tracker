@@ -252,3 +252,98 @@ describe('moving rows in Edit plan (K276)', () => {
     }
   })
 })
+
+describe('a carried row whose plan goes (K276)', () => {
+  function pointer(type: string, clientY: number, target: EventTarget = window): void {
+    target.dispatchEvent(
+      new MouseEvent(type, { clientY, bubbles: true, cancelable: true, button: 0 }),
+    )
+  }
+  /** Push-ups picked up by its grip's Space and moved a place down: unsaved, on show. */
+  async function carryDown(): Promise<void> {
+    await grip(wrapper!, 0).trigger('keydown', { key: ' ' })
+    await grip(wrapper!, 0).trigger('keydown', { key: 'ArrowDown' })
+    await nextTick()
+    expect(names(wrapper!)).toEqual(['Squats', 'Push-ups', 'Pull-ups'])
+  }
+  const lift = () => wrapper!.find('[data-slot="row-lift"]').exists()
+
+  it('puts it back, unsaved, when Edit plan closes', async () => {
+    mountGrid()
+    await carryDown()
+    await wrapper!.setProps({ arrange: false })
+    // The plan's order, with no lift.
+    expect(names(wrapper!)).toEqual(['Push-ups', 'Squats', 'Pull-ups'])
+    expect(lift()).toBe(false)
+    expect(said(wrapper!).at(-1)).toBe('Push-ups put back.')
+    // A newer plan is drawn as it comes.
+    const newer = [ITEMS[0]!, { ...ITEMS[1]!, name: 'Squats new', target: 5 }, ITEMS[2]!]
+    await wrapper!.setProps({ items: newer })
+    expect(names(wrapper!)).toEqual(['Push-ups', 'Squats new', 'Pull-ups'])
+    // Back in Edit plan, Space picks a row up: nothing the old carry held is saved.
+    await wrapper!.setProps({ arrange: true })
+    await grip(wrapper!, 2).trigger('keydown', { key: ' ' })
+    expect(wrapper!.emitted('arrange')).toBeUndefined()
+    expect(said(wrapper!).at(-1)).toBe('Pull-ups picked up, 3 of 3. Up and Down move it.')
+    await grip(wrapper!, 2).trigger('keydown', { key: ' ' })
+    expect(wrapper!.emitted('arrange')).toBeUndefined()
+  })
+
+  it('puts it back when another week comes on show', async () => {
+    mountGrid()
+    await carryDown()
+    // The next week carries the same plan forward: the same items, the same objects.
+    await wrapper!.setProps({ days: DAYS.map((d) => ({ ...d, key: `${d.key}-next` })) })
+    expect(names(wrapper!)).toEqual(['Push-ups', 'Squats', 'Pull-ups'])
+    expect(lift()).toBe(false)
+    expect(grip(wrapper!, 0).attributes('aria-pressed')).toBe('false')
+    await grip(wrapper!, 0).trigger('keydown', { key: ' ' })
+    await grip(wrapper!, 0).trigger('keydown', { key: ' ' })
+    expect(wrapper!.emitted('arrange')).toBeUndefined()
+  })
+
+  it('puts it back when a sync changes the items, and draws theirs', async () => {
+    mountGrid()
+    await carryDown()
+    const synced = [ITEMS[0]!, { ...ITEMS[1]!, name: 'Squats new' }, ITEMS[2]!]
+    await wrapper!.setProps({ items: synced })
+    expect(names(wrapper!)).toEqual(['Push-ups', 'Squats new', 'Pull-ups'])
+    expect(lift()).toBe(false)
+    expect(said(wrapper!).at(-1)).toBe('Push-ups put back.')
+    await grip(wrapper!, 0).trigger('keydown', { key: ' ' })
+    await grip(wrapper!, 0).trigger('keydown', { key: ' ' })
+    expect(wrapper!.emitted('arrange')).toBeUndefined()
+  })
+
+  it('keeps carrying when the items come again unchanged', async () => {
+    mountGrid()
+    await carryDown()
+    await wrapper!.setProps({ items: [...ITEMS] })
+    expect(names(wrapper!)).toEqual(['Squats', 'Push-ups', 'Pull-ups'])
+    expect(lift()).toBe(true)
+  })
+
+  it('puts a pointer’s drag back, unsaved, when Edit plan closes or a sync lands', async () => {
+    mountGrid()
+    await nextTick()
+    pointer('pointerdown', 350, grip(wrapper!, 2).element)
+    pointer('pointermove', 120)
+    await nextTick()
+    expect(lift()).toBe(true)
+    await wrapper!.setProps({ arrange: false })
+    expect(lift()).toBe(false)
+    expect(wrapper!.find('table').attributes('data-dragging')).toBeUndefined()
+    expect(said(wrapper!).at(-1)).toBe('Pull-ups put back.')
+    pointer('pointerup', 120)
+    expect(wrapper!.emitted('arrange')).toBeUndefined()
+
+    await wrapper!.setProps({ arrange: true })
+    pointer('pointerdown', 350, grip(wrapper!, 2).element)
+    pointer('pointermove', 120)
+    await nextTick()
+    await wrapper!.setProps({ items: ITEMS.map((it) => ({ ...it })) })
+    expect(lift()).toBe(false)
+    pointer('pointerup', 120)
+    expect(wrapper!.emitted('arrange')).toBeUndefined()
+  })
+})

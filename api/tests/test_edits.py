@@ -1527,6 +1527,25 @@ def test_update_keeps_a_group_and_its_place_when_other_fields_change(
     assert [i for i, _ in _order(conn, uid)] == ["be", "pu", "sw", "ds"]
 
 
+def test_a_group_name_is_trimmed_as_the_app_trims_it(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    plan(conn, uid, WEEK, GROUPED)
+    # JavaScript's trim takes U+FEFF and U+3000; Python's strip() would keep the U+FEFF.
+    out = edits.update_item(
+        conn, config, uid, "exercise", WEEK, "ds", {"group": "\ufeffpush ups\u3000"}
+    )
+    assert out["item"]["group"] == "Push Ups"
+    # Blank as JavaScript sees it takes the item out of its group.
+    out = edits.update_item(conn, config, uid, "exercise", WEEK, "ds", {"group": "\ufeff\u00a0"})
+    assert "group" not in out["item"]
+    # U+0085 and U+001F stay: JavaScript's trim keeps them, so the app keeps them too.
+    out = edits.update_item(
+        conn, config, uid, "exercise", WEEK, "ds", {"group": "\u0085Legs\u001f"}
+    )
+    assert out["item"]["group"] == "\u0085Legs\u001f"
+
+
 def test_a_group_is_refused_when_too_long_not_text_or_on_a_food(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:

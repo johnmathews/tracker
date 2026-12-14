@@ -412,6 +412,22 @@ export function useRowArrange(o: RowArrangeOptions) {
     }
   }
 
+  /**
+   * Puts back whatever is carried, saving nothing: a pointer's drag and the keyboard's row. For a
+   * plan that changed under it (Edit plan closed, another week, a sync): the order it carried was
+   * the old plan's, and saving it later would put the old plan back.
+   */
+  function cancel(): void {
+    stop?.()
+    const key = carried.value
+    if (!key) return
+    const name = rowName(preview.value ?? o.items(), key)
+    carried.value = null
+    preview.value = null
+    lift.value = null
+    o.announce(`${name} put back.`)
+  }
+
   /** Focus that leaves a carried row's grip puts the row down where it is. */
   function onFocusout(ev: FocusEvent): void {
     if (!carried.value || !(ev.target as Element | null)?.closest?.(GRIP)) return
@@ -435,5 +451,6 @@ export function useRowArrange(o: RowArrangeOptions) {
     onPointerDown,
     onKeydown,
     onFocusout,
+    cancel,
   }
 }

@@ -190,33 +190,52 @@ onBeforeUnmount(() => {
   table.value?.removeEventListener('keydown', onArrangeKey)
   table.value?.removeEventListener('focusout', onArrangeFocusout)
 })
+// A row carried, by key or pointer, is put back unsaved when the plan it was taken from goes:
+// Edit plan closed, another week on show, or the week's items changed from outside (a sync). Its
+// order was the old plan's, so the rows draw the plan as it is now.
+watch(
+  () => props.arrange,
+  (on) => {
+    if (!on) arranger.cancel()
+  },
+)
+watch(
+  () => props.days[0]?.key,
+  () => arranger.cancel(),
+)
+watch(
+  () => props.items,
+  (now, was) => {
+    if (now.length !== was.length || now.some((it, i) => it !== was[i])) arranger.cancel()
+  },
+)
 /* ---- A group's name in Edit plan (K282, GroupRow card). ---- */
 
 /** The row key of a group a drop just made, whose name opens selected; null once shown. */
 const fresh = ref<string | null>(null)
-/**
- * A group renamed: saved by the section, open or folded as it was, and its new key (the other
- * group's, when the name joins one) noted so focus can follow it.
- */
-let renamedTo: string | null = null
-function renameGroup(key: string, name: string): void {
-  const to = groupRow(groupNameFrom(name))
-  openGroups.move(key, to)
-  renamedTo = to
-  emit('rename-group', key, name)
-}
-/**
- * Out of a group's name by Enter or Escape: focus on its heading's button, the group's new one
- * after a rename, once it is drawn.
- */
-function focusHeading(key: string): void {
-  const to = renamedTo ?? key
-  renamedTo = null
+/** Focus on a control (by its `data-slot`) in the row with key `key`, once the rows are drawn. */
+function focusIn(key: string, slot: string): void {
   void nextTick(() =>
     table.value
-      ?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(to)}"] [data-slot="group-toggle"]`)
+      ?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(key)}"] [data-slot="${slot}"]`)
       ?.focus(),
   )
+}
+/**
+ * A group renamed: saved by the section, open or folded as it was. Its row is drawn again under
+ * its new key (the other group's, when the name joins one), so focus that was going to a control
+ * in its row (`follow`: the heading's button after Enter, or what Tab reached) goes to that
+ * control in the new row.
+ */
+function renameGroup(key: string, name: string, follow: string | null): void {
+  const to = groupRow(groupNameFrom(name))
+  openGroups.move(key, to)
+  emit('rename-group', key, name)
+  if (follow) focusIn(to, follow)
+}
+/** Out of a group's name by Escape, or Enter with no new name: focus on its heading's button. */
+function focusHeading(key: string): void {
+  focusIn(key, 'group-toggle')
 }
 
 /** The rows in their order: the plan's, or while a key carries a row, the order it shows. */
@@ -632,7 +651,7 @@ watch(
           :data-row-group="row.key"
           v-bind="dragAttrs(row.key)"
           @fold="openGroups.toggle(row.key)"
-          @rename="(name: string) => renameGroup(row.key, name)"
+          @rename="(name: string, follow: string | null) => renameGroup(row.key, name, follow)"
           @named="focusHeading(row.key)"
           @shown="fresh = null"
         />

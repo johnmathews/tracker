@@ -1495,11 +1495,16 @@ Edit plan's rows move up and down the week's plan by their grips (K276). Three f
   row is carried. Escape or `pointercancel` puts the row back. Let go, the grid emits `arrange`
   with the new plan, if it changed, and the carried rows settle with the Web Animations API. The
   keys work on a copy (`preview`) until Space puts the row down. Every step is announced through
-  the grid's `announce` event, which TrackerSection says in a polite live region.
+  the grid's `announce` event, which TrackerSection says in a polite live region. `cancel()` puts
+  a carried row back unsaved, by key or by pointer: TrackerGrid calls it when Edit plan closes,
+  when another week comes on show, and when the items change from outside (a sync), since the
+  order it carried was the old plan's.
 - `TrackerGrid` turns the grips on with its `arrange` prop. TrackerSection sets it in Edit plan
   for a tracker with no programme, and saves the new order with the trackers store's `arrange`.
   That replaces the week's own plan with the items in their new order (`own()`), so later weeks
-  with no plan of their own carry it (K127). `arrange` refuses a list that isn't the week's items.
+  with no plan of their own carry it (K127). `arrange` refuses a list that isn't the week's items,
+  and takes only the order and each item's group from the list: every other field is the week's
+  own item, by id, so a list read before a sync can't put an old weight or name back.
 
 The grip takes the press itself (`touch-action: none`), so a finger drags from it at once. The
 gestures that read a touch on the page leave it alone: the bar's long press (`NOT_A_HOLD`), the
@@ -1544,7 +1549,10 @@ week (K277 to K280, mockup `261214-activity-groups`):
   `arrange` over `renameGroup` in rowOrder, the Group field's path: this week's plan, carried
   forward (K127). Every item of the group takes the name, trimmed and cut to 40 characters; a name
   another group has (case aside) joins the two, spelled as that group is, the renamed items at
-  its top. Enter and Escape then focus the heading's button (the new key's). A pointer drop that
+  its top. Enter and Escape then focus the heading's button (the new key's). The rename draws the
+  heading again under its new key, so a blur that moved focus to another control in the row (Tab
+  to the grip) sends that control's `data-slot` with `rename` (TitleField's `blur` carries its
+  `FocusEvent`), and TrackerGrid focuses the same control in the new row. A pointer drop that
   makes a new group (`commit`'s `drop` is `onto` an `i:` row) sets TrackerGrid's `fresh` to its key,
   and that heading's field opens with the name selected (`TitleField.select(true)`, no ring).
   Over MCP, `update_item` already sets an item's `group`; there is no tool to rename a group in

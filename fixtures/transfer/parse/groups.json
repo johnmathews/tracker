@@ -1,5 +1,5 @@
 {
-  "description": "An exercise keeps its group (K277) trimmed, 1 to 40 characters (code points, so 40 emoji fit), a run's included; a blank, over-long or non-text group drops the field. A food and a cardio item have no group.",
+  "description": "An exercise keeps its group (K277) trimmed as JavaScript trims (U+FEFF and every Unicode space, but not U+0085 or U+001C to U+001F), 1 to 40 characters (code points, so 40 emoji fit), a run's included; a blank, over-long or non-text group drops the field. A food and a cardio item have no group.",
   "input": {
     "format": "fitness-planner-export",
     "version": 1,
@@ -62,6 +62,20 @@
             "reps": 5,
             "target": 3,
             "group": 7
+          },
+          {
+            "id": "js",
+            "name": "JS trim",
+            "reps": 5,
+            "target": 3,
+            "group": "\ufeff\u00a0\u3000Core\u2028\ufeff"
+          },
+          {
+            "id": "kp",
+            "name": "Kept ends",
+            "reps": 5,
+            "target": 3,
+            "group": "\u0085\u001cLegs\u001f"
           }
         ]
       },
@@ -156,6 +170,20 @@
                 "name": "Number",
                 "reps": 5,
                 "target": 3
+              },
+              {
+                "id": "js",
+                "name": "JS trim",
+                "reps": 5,
+                "target": 3,
+                "group": "Core"
+              },
+              {
+                "id": "kp",
+                "name": "Kept ends",
+                "reps": 5,
+                "target": 3,
+                "group": "\u0085\u001cLegs\u001f"
               }
             ]
           },

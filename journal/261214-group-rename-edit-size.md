@@ -135,3 +135,39 @@ so. K285 now shows it.
 Found on the way: the planner's wrap copies (K92's `data-wrap-copy`) are `[data-planner-screen]`
 too, so `measureViewRows` now skips them, and the e2e helpers count only real screens.
 
+
+## Wrap-up review fixes
+
+A code review of this work found four bugs. Each is confirmed by a test that fails without the fix
+and passes with it.
+
+1. **A row carried by keyboard outlived Edit plan.** Space and ↓ on a grip, then E, left the
+   unsaved order and the lift on the week. The next Space on a grip in Edit plan saved that old
+   order, even after another week came on show or a sync brought a newer plan, and put the old
+   fields back (a weight, a name). Two fixes. `useRowArrange` has a `cancel()` that puts a carried
+   row back unsaved, by key or by pointer, and TrackerGrid calls it when Edit plan closes, when
+   another week comes on show, and when the items change from outside. Items that come again as
+   the same objects (a recompute) keep the carry. And `trackers.arrange` now takes only the order
+   and each item's group from the list it is given: every other field is the week's own item, by
+   id, so a stale list can't revert a field. Vitest: `TrackerGridArrange.spec.ts` (Edit plan
+   closed, another week, a sync, an unchanged recompute, a pointer's drag) and `trackers.spec.ts`.
+2. **Tab out of a renamed group's name dropped focus to the page.** The rename changes the row's
+   key (`g:<name>`), Vue draws the row again, and the grip Tab had reached is gone. TitleField's
+   `blur` now carries its `FocusEvent`. When focus went to another control in the same row,
+   GroupRow sends that control's `data-slot` with `rename`, and TrackerGrid focuses the same
+   control in the new row. Vitest, and an e2e in `groups.spec.ts`: Tab from the name lands on the
+   grip, which keeps focus after the rename.
+3. **A stale rename target sent focus to the wrong group.** `renamedTo` was module state that only
+   Enter and Escape cleared, so a click-away rename of Alpha to Gamma, then Escape in Beta's name,
+   put focus on Gamma. The target now travels with the event (`rename`'s `follow`), and Escape or
+   an unchanged Enter focuses its own heading. Vitest.
+4. **The API trimmed group names differently from the app.** Python's `str.strip()` keeps U+FEFF
+   and takes U+0085 and U+001C to U+001F; JavaScript's `trim()` does the opposite. `js_trim` in
+   `validate.py` trims exactly JavaScript's set (checked against Node over every code point), and
+   `normalise_group`, `_group_problems`, the edits' `group` field and `_group_key` use it. The
+   shared `fixtures/transfer/parse/groups.json` has a case of each kind, read by both Vitest and
+   pytest; pytest also covers `js_trim` and `update_item`.
+
+No decision ID: these restore what K276 and K282 already say. What John can notice is that a row
+carried by keyboard when Edit plan closes is put back, and focus no longer drops after a Tab-away
+rename.

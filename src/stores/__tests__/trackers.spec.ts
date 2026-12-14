@@ -1175,6 +1175,27 @@ describe('arranging a week’s rows (K276)', () => {
     expect(items(EX).map((it) => it.id)).toEqual(ids)
   })
 
+  it('takes only the order and the groups from the list: every other field is the week’s', () => {
+    const t = store()
+    // A list read before another device changed the first item's weight and name.
+    const stale = items(EX).map((it) => ({ ...it }))
+    const first = stale[0]!
+    expect(
+      t.updateItem(EX, first.id, { name: 'Newer', reps: first.reps, perSide: false, weight: 42 }),
+    ).toBe(true)
+    const next = [...stale].reverse()
+    next[0] = { ...next[0]!, group: 'Upper' }
+    expect(t.arrange(EX, next)).toBe(true)
+    const saved = items(EX)
+    expect(saved.map((it) => it.id)).toEqual(next.map((it) => it.id))
+    expect(saved.find((it) => it.id === first.id)).toMatchObject({ name: 'Newer', weight: 42 })
+    expect(saved[0]!.group).toBe('Upper')
+    // A group the list leaves off is taken away.
+    expect(t.arrange(EX, saved.map((it) => ({ id: it.id, name: it.name })).reverse())).toBe(true)
+    expect(items(EX).every((it) => it.group === undefined)).toBe(true)
+    expect(items(EX).find((it) => it.id === first.id)).toMatchObject({ name: 'Newer', weight: 42 })
+  })
+
   it('copies the items, so the list it was given stays the caller’s', () => {
     const t = store()
     const next = [...items(EX)].reverse()

@@ -38,8 +38,13 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** Open the group, or fold it. */
   fold: []
-  /** A new name for the group (K282): trimmed, at most 40 characters, not the one it has. */
-  rename: [name: string]
+  /**
+   * A new name for the group (K282): trimmed, at most 40 characters, not the one it has. `follow`
+   * names the control in the row (its `data-slot`) that focus goes to in the renamed group's row
+   * once it is drawn: the heading's button after Enter, and the control Tab or a press moved to in
+   * this row, which the rename takes away with the row. Null leaves focus where it is.
+   */
+  rename: [name: string, follow: string | null]
   /**
    * Out of the name's field by the keyboard (Enter saves, Escape puts the name back): focus goes
    * to the heading's button.
@@ -58,19 +63,37 @@ watch(
   () => props.group.name,
   (name) => (draft.value = name),
 )
-/** Saves a new name, else puts the old one back: empty, unchanged or the same once cut to 40. */
-function finish(save: boolean): void {
+/**
+ * Saves a new name, else puts the old one back: empty, unchanged or the same once cut to 40.
+ * Whether it renamed the group.
+ */
+function finish(save: boolean, follow: string | null = null): boolean {
   const name = groupNameFrom(draft.value)
   draft.value = props.group.name
-  if (save && name && name !== props.group.name) emit('rename', name)
+  if (!save || !name || name === props.group.name) return false
+  emit('rename', name, follow)
+  return true
 }
 function onEnter(): void {
-  finish(true)
-  emit('named')
+  // A rename sends focus to the new row's button itself; else the button is this row's.
+  if (!finish(true, 'group-toggle')) emit('named')
 }
 function onEscape(): void {
   finish(false)
   emit('named')
+}
+/**
+ * Focus leaving the name saves it. Focus that went to another control in this row (Tab to the
+ * chevron or the grip) follows that control to the renamed group's row: the row is drawn again
+ * under its new key, and the control it was on is gone.
+ */
+function onBlur(ev: FocusEvent): void {
+  const to = ev.relatedTarget
+  const slot =
+    to instanceof HTMLElement && row.value?.contains(to)
+      ? (to.closest<HTMLElement>('[data-slot]')?.dataset.slot ?? null)
+      : null
+  finish(true, slot)
 }
 // A group a drop just made: its name selected once it is drawn, the pointer's, so no ring.
 watch(
@@ -168,7 +191,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
               data-testid="group-name-field"
               @enter="onEnter"
               @escape="onEscape"
-              @blur="finish(true)"
+              @blur="onBlur"
             />
             <button
               type="button"

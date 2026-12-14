@@ -15,6 +15,7 @@ from tracker_api.validate import (
     counted_sets,
     is_recovery,
     is_steps,
+    js_trim,
     keep_counted,
     keeps_count,
     merge_settings,
@@ -672,3 +673,16 @@ def test_strict_item_names_a_bad_group() -> None:
     assert item is not None and item["group"] == "Push Ups"
     blank = strict_kind_item(STRENGTH.id, {**base, "group": " "}).item
     assert blank is not None and "group" not in blank
+
+
+def test_js_trim_takes_what_javascripts_trim_takes() -> None:
+    # The WhiteSpace and LineTerminator code points of ECMAScript, and nothing else.
+    assert (
+        js_trim("\ufeff\t\v\f \u00a0\u1680\u2000\u200aname\u2028\u2029\u202f\u205f\u3000\n\r")
+        == "name"
+    )
+    assert (
+        js_trim("\u0085\u001c\u001d\u001e\u001fname\u0085")
+        == "\u0085\u001c\u001d\u001e\u001fname\u0085"
+    )
+    assert js_trim("a b") == "a b"

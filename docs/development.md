@@ -204,7 +204,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
 - `groups.spec.ts`: groups of activities (K277 to K283): two activities grouped in Edit plan
   folding under one row that a press opens; axe on a folded group, with its numbers at 4.5:1 on
   each pen, in both themes; renaming a group by a click on its name and by the keys, Escape
-  putting the name back; a drop that makes a group opening its name, selected; axe with the name
+  putting the name back; Tab out of a new name renaming the group with focus kept on the new
+  row's grip; a drop that makes a group opening its name, selected; axe with the name
   open; no focus ring from a shortcut after a click on a heading or a box (K283); and on a phone,
   an open group's activities in by 16px with the rule on the name's line.
 - `edit-size.spec.ts`: Edit plan's rows (and boxes, where they are checked) the same size as the
@@ -345,7 +346,8 @@ listed in [api.md](api.md) §10):
 - `fixtures/transfer/parse/v7-counts.json`: a version 7 file's counted sets (K198) beside its log:
   a count kept only on a day the log marks; one out of range, not a whole number, or on an empty
   day reads as 0, and a row or tracker left with none drops out.
-- `fixtures/transfer/parse/groups.json`: an item's `group` (K277): kept trimmed, 1 to 40
+- `fixtures/transfer/parse/groups.json`: an item's `group` (K277): kept trimmed as JavaScript's
+  `trim()` trims (U+FEFF and every Unicode space, but not U+0085 or U+001C to U+001F), 1 to 40
   characters counted in code points (so 40 emoji fit), a run's included; a blank, over-long or
   non-text group drops the field; a food and a cardio item have none.
 - `fixtures/transfer/merge/counts-follow-marks.json`: a day's count goes with its mark (K198). A
@@ -578,7 +580,9 @@ listed in [api.md](api.md) §10):
   the server and kept in the cache, and a join and a leave sent as the week's plan in its new
   order.
 - `src/components/__tests__/TrackerGridArrange.spec.ts` and `TrackerGridGroups.spec.ts`: the grid
-  in Edit plan with grips (K276), and with groups folded, open and renamed (K277 to K282).
+  in Edit plan with grips (K276), and with groups folded, open and renamed (K277 to K282); a
+  carried row put back unsaved when Edit plan closes, the week changes or a sync changes the items;
+  and focus kept on the control Tab or a press reached when a blur renames a group.
 - `src/components/ui/__tests__/GroupField.spec.ts`: the activity page's Group field (K280): the
   groups holding the words and then a new group, the list with sizes on focus, the arrows and
   Enter, saving on leaving, an empty field taking the item out, Escape, and waiting while a new

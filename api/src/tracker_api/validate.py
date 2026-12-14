@@ -524,6 +524,21 @@ def normalise_distance(v: object) -> int | float | None:
 
 BLANK = " \t\n\r"
 
+#: What JavaScript's `String.prototype.trim` takes from a string's ends: its WhiteSpace (tab,
+#: vertical tab, form feed, space, no-break space, U+FEFF and every Zs space) and LineTerminator
+#: (line feed, carriage return, U+2028, U+2029). Python's `str.strip()` differs: it keeps U+FEFF
+#: and takes U+0085 and U+001C to U+001F.
+JS_SPACE = (
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+
+
+def js_trim(text: str) -> str:
+    """`text` trimmed as the app's `trim()` trims it (JS_SPACE), so a name the app saves and the
+    API checks are the same name."""
+    return text.strip(JS_SPACE)
+
 
 def normalise_text(v: object, limit: int) -> str | None:
     """A usable text: a string with spaces, tabs and line breaks trimmed from its ends, cut to
@@ -718,7 +733,7 @@ def normalise_group(v: object) -> str | None:
     group). As the app's `normaliseGroup` (src/lib/rowOrder.ts)."""
     if not isinstance(v, str):
         return None
-    name = v.strip()
+    name = js_trim(v)
     return name if 1 <= len(name) <= MAX_GROUP else None
 
 
@@ -1019,7 +1034,7 @@ def _group_problems(group: object) -> list[str]:
         return []
     if not isinstance(group, str):
         return ["group must be text"]
-    if len(group.strip()) > MAX_GROUP:
+    if len(js_trim(group)) > MAX_GROUP:
         return [f"group is over {MAX_GROUP} characters"]
     return []
 

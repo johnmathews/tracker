@@ -185,6 +185,28 @@ test.describe('renaming a group in Edit plan (K282), on a laptop', () => {
       .toEqual(['Bear Crawls 2', 'Bear Crawls 2', null, null, null])
   })
 
+  test('Tab out of a new name renames the group, and focus stays on what Tab reached', async ({
+    page,
+  }) => {
+    const s = (await openApp(page, { groups: GROUPED })) as unknown as Kept
+    await page.keyboard.press('e')
+    await settle(page)
+    await page.getByRole('button', { name: 'Move Bear Crawls' }).focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Crawls')
+    // Tab reaches the heading's grip. The rename draws the heading's row again under its new
+    // name, and focus goes with it to the new row's grip, not to the page.
+    await page.keyboard.press('Tab')
+    await expect.poll(() => groupsOf(s)).toEqual(['Crawls', 'Crawls', null, null, null])
+    await expect(page.getByRole('button', { name: 'Move Crawls' })).toBeFocused()
+    // And Shift+Tab goes back from there to the name.
+    await page.keyboard.press('Shift+Tab')
+    await expect(field(page)).toBeFocused()
+    await expect(field(page)).toHaveText('Crawls')
+  })
+
   test('a drop that makes a group opens its name, selected, and typing names it', async ({
     page,
   }) => {
