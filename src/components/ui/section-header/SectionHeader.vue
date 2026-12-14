@@ -16,6 +16,13 @@ defineProps<{
    * (renaming a tracker in Edit plan, K124).
    */
   titleHidden?: boolean
+  /**
+   * The page's title again, at the end of the line on a short screen (K285): the first tracker's
+   * header carries the bar's title there ("Last 14 days", "Week 51"), since the bar is out of
+   * sight. It shows only on a short screen, and only for the eye: the bar's title stays the
+   * page's.
+   */
+  page?: string
 }>()
 </script>
 
@@ -29,12 +36,15 @@ defineProps<{
   the heading never ends a page without its grid (F20) and the hint stays off the sheet (F24). On
   the planner's screens the title grows with the screen; on a short screen that doesn't fold the
   whole line moves into the WeekGrid's corner, so here it stays only for a screen reader. Folded
-  (a phone on its side) the corner is gone, and the line stays (K251).
+  (a phone on its side) the corner is gone, and the line stays (K251). On a short screen the line
+  keeps the middle clear for the bar's handle: the title stops short of it, cut with an ellipsis,
+  and the first tracker's line ends with the page's title (K285). In Edit plan there the actions
+  and the end take a second line, under the title (K284).
 -->
 <template>
   <header
     data-slot="section-header"
-    class="flex flex-wrap items-baseline gap-x-[max(24px,calc(var(--u)*28))] gap-y-3 pb-6 print:break-after-avoid print:pb-3 screen:grid screen:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] screen:items-center screen:pb-[calc(var(--u)*20)] folded:flex folded:pb-3 corner:sr-only"
+    class="flex flex-wrap items-baseline gap-x-[max(24px,calc(var(--u)*28))] gap-y-3 pb-6 print:break-after-avoid print:pb-3 screen:grid screen:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] screen:items-center screen:pb-[calc(var(--u)*20)] folded:flex folded:pb-3 short:flex short:gap-x-3 short:gap-y-2 corner:sr-only"
   >
     <!-- On paper, the week over each section's page (K97); on screen, the fixed week has it. It
          repeats the page's h1, so it is hidden from a screen reader. -->
@@ -46,12 +56,19 @@ defineProps<{
     >
       {{ week }}
     </p>
-    <div class="flex min-w-0 flex-col gap-1">
+    <!-- On a short screen the title keeps to its half of the line, clear of the handle in the
+         middle (K285), unless the field that renames it is open. -->
+    <div
+      class="flex min-w-0 flex-col gap-1"
+      :class="!titleHidden && 'short:max-w-[calc(50%-var(--handle-clear))]'"
+    >
       <!-- The title, and after it Edit plan's pen, or the field that renames the tracker (K124). -->
-      <div class="flex min-w-0 flex-wrap items-center gap-x-[calc(var(--u)*14)] gap-y-2">
+      <div
+        class="flex min-w-0 flex-wrap items-center gap-x-[calc(var(--u)*14)] gap-y-2 short:flex-nowrap"
+      >
         <h2
           :id="headingId"
-          class="title-1 min-w-0 break-words text-ink screen:text-(length:--fs-section) screen:leading-tight"
+          class="title-1 min-w-0 break-words text-ink screen:text-(length:--fs-section) screen:leading-tight short:truncate"
           :class="titleHidden && 'sr-only'"
         >
           {{ title }}
@@ -65,13 +82,32 @@ defineProps<{
     <!-- The section's actions, centred on the title line (Edit plan's daily target, K62): the line
          is three columns on screen, like the Header's, so they sit under the bar's week. Folded
          they follow the title, wrapping under it when the line is too narrow. -->
-    <slot name="actions" />
+    <!-- The page's title on a short screen (K285), at the end of the first tracker's line, never
+         cut: the bar's title, out of sight there, stays the page's, so this copy is for the eye. -->
+    <p
+      v-if="page"
+      aria-hidden="true"
+      data-slot="section-page"
+      class="title-1 hidden flex-none text-(length:--fs-section) leading-tight whitespace-nowrap text-ink tabular-nums short:order-1 short:ml-auto short:block"
+      data-noprint
+    >
+      {{ page }}
+    </p>
+    <!-- In Edit plan on a short screen, the actions and the end go under the title (K284). -->
+    <span
+      v-if="$slots.actions || $slots.end"
+      aria-hidden="true"
+      class="hidden basis-full edit:short:order-2 edit:short:block"
+    />
+    <div v-if="$slots.actions" class="short:order-3">
+      <slot name="actions" />
+    </div>
     <!-- The end of the line (Edit plan's Add, K113): the third column's end, at the end of the
          grid's width. Folded, the end of the title's line. -->
     <div
       v-if="$slots.end"
       data-slot="section-end"
-      class="screen:col-start-3 screen:justify-self-end folded:ml-auto"
+      class="screen:col-start-3 screen:justify-self-end folded:ml-auto short:order-3 edit:short:ml-0"
       data-noprint
     >
       <slot name="end" />

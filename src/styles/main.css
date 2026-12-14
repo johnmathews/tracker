@@ -58,7 +58,7 @@
 }
 @custom-variant short {
   @media screen and (orientation: landscape) and (height <= 540px) {
-    &:where(.planner-screens *) {
+    &:where(.planner-screens *, .edit-screens *) {
       @slot;
     }
   }
@@ -247,10 +247,9 @@
 /* A phone on its side: rows of 52px, so five still fit with the title in the corner, and no
    room for the fixed week (K88). */
 @media screen and (orientation: landscape) and (height <= 540px) {
-  :root.edit-screens {
-    --grid-row-min: 52px;
-  }
-  :root.planner-screens {
+  :root:is(.planner-screens, .edit-screens) {
+    /* Half the bar's 88px handle and 8px more: a title line's middle, left clear for it (K285). */
+    --handle-clear: 52px;
     --grid-row-min: 52px;
     /* The name's button sits 4px from the header's top and its rule here (TrackerGrid's
        short:my-1). */
@@ -258,6 +257,10 @@
     --week-band: 0px;
     /* The name's button has 4px above it and 4px of padding, so the band's foot reaches 6px. */
     --rest-foot: 6px;
+  }
+  /* Edit plan's controls under the title take a phone's 44px here (K284). */
+  :root.edit-screens {
+    --set-control: 44px;
   }
 }
 

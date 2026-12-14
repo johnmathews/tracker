@@ -13,6 +13,7 @@ import {
   THEMES,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
+  rowPitch,
   settle,
   type Theme,
 } from './support'
@@ -637,6 +638,39 @@ test.describe('at phone width', () => {
     await expectNoSidewaysScroll(page)
   })
 })
+
+// A phone on its side (K284): the programme tracker's rows in Edit plan keep the view's, its chips
+// ("5 × 5", "60 kg") and notes hidden in both.
+for (const viewport of [
+  { width: 750, height: 340 },
+  { width: 844, height: 390 },
+]) {
+  test.describe(`a phone on its side, ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true })
+
+    test('Edit plan keeps the programme’s rows, chips and notes hidden as in the view', async ({
+      page,
+    }) => {
+      await openStory(page, { phase: 'paused' })
+      // The screen itself, not the copy the screens wrap round to.
+      const grid = page.locator(`section[aria-labelledby] [data-testid="${TRACKER}-grid"]`)
+      await grid.scrollIntoViewIfNeeded()
+      expect(await grid.getByTestId('item-detail').count()).toBeGreaterThan(0)
+      expect(await grid.getByTestId('item-note').count()).toBeGreaterThan(0)
+      await expect(grid.getByTestId('item-detail').first()).toBeHidden()
+      const view = await rowPitch(grid)
+      expect(view.length).toBeGreaterThanOrEqual(3)
+      await page.keyboard.press('e')
+      await settle(page)
+      await expect(page.locator('html.edit-screens')).toHaveCount(1)
+      await expect(grid.getByTestId('item-detail').first()).toBeHidden()
+      for (const note of await grid.getByTestId('item-note').all()) await expect(note).toBeHidden()
+      const edit = await rowPitch(grid)
+      expect(edit).toHaveLength(view.length)
+      for (const [i, v] of view.entries()) expect(edit[i], `row ${i + 1}`).toBeCloseTo(v, 0)
+    })
+  })
+}
 
 test.describe('axe', () => {
   for (const theme of THEMES) {

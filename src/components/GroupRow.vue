@@ -239,7 +239,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           :label="`Move ${group.name}`"
           :help="grip.help"
           :carried="grip.carried"
-          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-10px] folded:mr-[-10px] folded:ml-auto folded:self-start"
+          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-11px] folded:mr-[-10px] folded:ml-auto folded:self-start"
         />
       </div>
     </th>

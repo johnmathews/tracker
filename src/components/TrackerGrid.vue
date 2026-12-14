@@ -509,7 +509,7 @@ watch(
           <span class="sr-only" data-slot="grid-label">{{ label }}</span>
           <!-- What every grip's description says: its keys (K276). Hidden, it is still read. -->
           <span v-if="arrange" :id="helpId" hidden>{{ GRIP_HELP }}</span>
-          <span aria-hidden="true" class="hidden flex-col pb-1 text-left short:flex">
+          <span aria-hidden="true" class="hidden flex-col pb-1 text-left corner:flex">
             <slot name="corner" />
           </span>
         </th>

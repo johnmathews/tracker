@@ -1,7 +1,7 @@
 // Shared set-up for the browser checks: a signed-in app with /api mocked, the style guide in any
 // look, axe, and the measurements the specs repeat.
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /** Longer than the slowest transition (120ms in the primitives, 150ms in older screens). */
 export const SETTLE_MS = 400
@@ -603,6 +603,19 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
     size.scrollWidth,
     `page is ${size.scrollWidth}px wide in a ${size.innerWidth}px viewport (${size.wide.join(', ')})`,
   ).toBeLessThanOrEqual(size.innerWidth)
+}
+
+/**
+ * A grid's row pitch: from each row's top to the next's, in px, rows and group headings alike
+ * (K281, K284). Folded, a row's top is its name line's.
+ */
+export function rowPitch(grid: Locator): Promise<number[]> {
+  return grid.evaluate((g) => {
+    const tops = [...g.querySelectorAll('tr[data-row-kind]')].map(
+      (r) => r.querySelector('th, td')!.getBoundingClientRect().top,
+    )
+    return tops.slice(1).map((t, i) => t - tops[i]!)
+  })
 }
 
 /** The visitor demo's made-up account name, which the app never shows. */

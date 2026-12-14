@@ -36,13 +36,23 @@ export interface EditBarMotion {
   moved: number
   /** The device asks for reduced motion. */
   reduced: boolean
+  /** The bar stays out of sight on both sides of the switch (a short screen, K284): only the page moves. */
+  barStays?: boolean
 }
 
-export function playEditBarMotion({ bar, page, entering, moved, reduced }: EditBarMotion): void {
+export function playEditBarMotion({
+  bar,
+  page,
+  entering,
+  moved,
+  reduced,
+  barStays = false,
+}: EditBarMotion): void {
   if (typeof bar.animate !== 'function') return
   // A bar holding focus is already in view, floated by focus (Header card), and stays there when
-  // Edit plan closes from its Done button: only the page moves.
-  const barMoves = !bar.matches(':focus-within')
+  // Edit plan closes from its Done button: only the page moves. On a short screen it stays out of
+  // sight (K284).
+  const barMoves = !barStays && !bar.matches(':focus-within')
   // The bar's own transition (its out-of-sight slide, Header card) starts on the same switch and,
   // being a transition, would win over this animation. Reading its style starts it now, so it
   // can be cancelled.

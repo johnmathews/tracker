@@ -31,6 +31,11 @@ function page(): void {
       <table role="grid"><tbody>
         <tr data-row-kind="item"><th></th><td data-h="0"></td></tr>
       </tbody></table>
+    </section>
+    <section data-planner-screen data-tracker="exercise" data-wrap-copy>
+      <table role="grid"><tbody>
+        <tr data-row-kind="item"><th></th><td data-h="12"></td></tr>
+      </tbody></table>
     </section>`
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
@@ -40,7 +45,7 @@ function page(): void {
 }
 
 describe('the view’s rows, as Edit plan opens (K281)', () => {
-  it('measures each tracker’s row, never an open group’s heading, and skips a tracker without', () => {
+  it('measures each tracker’s row, never an open group’s heading nor a wrap copy (K92), and skips a tracker without', () => {
     page()
     expect([...measureViewRows(document)]).toEqual([['exercise', 77.14]])
   })

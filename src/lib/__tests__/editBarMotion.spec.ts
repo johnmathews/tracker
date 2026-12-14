@@ -76,6 +76,18 @@ describe('the Edit plan bar easing in and out (K210)', () => {
     }
   })
 
+  it('leaves a bar that stays out of sight alone on a short screen, and moves only the page (K284)', () => {
+    for (const reduced of [false, true]) {
+      for (const entering of [true, false]) {
+        const bar = el()
+        const page = el()
+        playEditBarMotion({ bar, page, entering, moved: -40, reduced, barStays: true })
+        expect(bar.animate).not.toHaveBeenCalled()
+        expect(page.animate).toHaveBeenCalledTimes(reduced ? 0 : 1)
+      }
+    }
+  })
+
   it('leaves a page that did not move alone', () => {
     const bar = el()
     const page = el()

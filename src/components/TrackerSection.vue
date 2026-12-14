@@ -402,6 +402,7 @@ async function remove(ev: MouseEvent): Promise<void> {
         :heading-id="headingId(tracker)"
         :week="planner.label"
         :title-hidden="renaming"
+        :page="first ? planner.barLabel : undefined"
       >
         <template v-if="planner.configMode" #title>
           <!-- Renaming (K121, K124): a field in the title's own type where the name was, with

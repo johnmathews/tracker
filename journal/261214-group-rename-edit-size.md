@@ -33,9 +33,10 @@ a larger laptop, a narrow window, an iPad held upright, a phone upright and a ph
 - **A change of width in Edit plan forgets the measured rows,** and the rules size them again: the
   measurement was for the old width. A change of height alone keeps them, so a phone's toolbar
   coming and going moves nothing.
-- **A phone on its side at 760px or wider** (unfolded and short) matches too, through the measured
-  rows: Edit plan shows the chips the short view hides, so its rows' content is taller, but the rows
-  are held at the view's height.
+- ~~A phone on its side at 760px or wider matches too, through the measured rows.~~ Wrong, and
+  so was "all 168 cases matched": the probe measured one row's day cell, not the rows' pitch, so
+  it missed a folded row's name line, and Chromium holds a grid row at its `max-height` where
+  content overflows it. Section 4 has what John's phone showed and the fix (K284).
 
 ## 2. Renaming a group (K282)
 
@@ -80,3 +81,44 @@ Focus that a key moved is left alone, so Tab and the grid's arrows still show th
 Left as it is: with focus on a folded group's heading, ← and → stay in the grid, which has no cell
 to move to along that row, so they do nothing (and the ring shows, since a key was pressed). The
 week moves by ← and → only when focus is outside a grid (K133).
+
+## 4. Edit plan on a phone on its side (K284) and the page's title there (K285)
+
+John tried the build on his iPhone on its side, in Last 14 days. Edit plan's rows were taller than
+the view's: each item's chips and note were back under its name (the view's `short:` hid them, but
+`short:` only reached the week's screens), the whole bar sat at the top, and the title line with
+Delete tracker took the rest, about 40% of the screen. Measured in Chromium at 750×340 (folded, as
+an iPhone leaves the page): a row was 79px in Edit plan, 102 with a note, against the view's 66.5,
+and the bar and title took 243 of 340px. The name line was also 1.5px taller in Edit plan
+everywhere folded, from the grip's 44px target reaching 10px past a 22.5px line.
+
+- `short:` now covers Edit plan's screens too; the grid's corner title moved to `corner:`, which
+  stays the week's only. The grip reaches 11px past its line. Row pitch is now equal, view and Edit
+  plan, at 750×340, 667×375 and 844×390, with chips, notes, a group and the programme tracker, and
+  on a laptop, a narrow window, an iPad and an upright phone (e2e `short-screen.spec.ts`,
+  `edit-size.spec.ts`, `programmes.spec.ts`). WebKit on the Mac agrees.
+- The bar stays out of sight in Edit plan on a short screen. The handle, "Week and actions" there,
+  brings it down over the screen; a press outside it or Esc puts it back.
+- The title line keeps the view's. The daily target, Add and Delete tracker moved to a line under
+  it at 44px, words kept. **Call John hasn't made:** one line holding everything runs under the
+  handle at 667px unless Add and Delete become bare icons; I kept the words and the second line
+  (about 52px). At 750×340 the header now takes 104px and the bar none, against 243px before.
+
+**K285 (John's option A).** The first tracker's line ends with the bar's title, `barLabel`, so it
+follows the strip live and in Edit plan says the week. It is in the section title's type, 21.6px
+there; the longest, "31 Dec – 13 Jan 2027", fits beside the handle down to 568px. It is
+`aria-hidden`, since the bar's title, out of sight but in the tree, stays the page's. The tracker's
+name stops 52px short of the middle and is cut with an ellipsis if it must be. Where the week
+doesn't fold (≥760px) the title sits in the grid's corner and there is no line for it, so no copy:
+a call for John if an Android phone that wide wants one.
+
+**Week 50.** Not reproduced. From the strip, Edit plan edits the week holding the strip's last day
+on show (`stripLive`, K252). At the strip's end on a Monday that is today's week, opened on its
+side or turned from upright, in Chromium and WebKit; an e2e holds it. Week 50 means the strip had
+rested on Sunday 13 December or earlier when Edit plan opened (strips rest on one shared day, and
+come back to it after Edit plan or an item's page), and with the title out of sight nothing said
+so. K285 now shows it.
+
+Found on the way: the planner's wrap copies (K92's `data-wrap-copy`) are `[data-planner-screen]`
+too, so `measureViewRows` now skips them, and the e2e helpers count only real screens.
+

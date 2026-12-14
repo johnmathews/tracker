@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=620 subtitle="The tracker’s name as a title under the fixed week; in Edit plan its pen, daily target, Add and Delete tracker, and renaming" -->
+<!-- @dsCard group="Planner" height=860 subtitle="The tracker’s name as a title under the fixed week; in Edit plan its pen, daily target, Add and Delete tracker, and renaming; on a phone on its side, the page’s title at the line’s end" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -49,6 +49,20 @@
   input.rename:hover { border-color: var(--ink); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (max-width: 639px) { input.rename { font-size: 24px; } }
+
+  /* A phone on its side (K284, K285): the title clear of the handle in the middle, the page's
+     title at the line's end in the section title's type; in Edit plan the controls on a line
+     under it. Drawn at 667px wide, an iPhone SE's page. */
+  .phone { width: min(100%, 667px); padding: 8px 14px 12px; border: 1px dashed var(--line); position: relative; }
+  .phone .pill { position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 999px; background: var(--control-border); }
+  .phone .short { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .phone .short .titleline { flex-wrap: nowrap; max-width: calc(50% - 52px); }
+  .phone .short .heading { font-size: 21.6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .phone .short .page { order: 1; margin: 0 0 0 auto; font: 600 21.6px/1.25 var(--font-serif); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .phone .short .break { order: 2; flex-basis: 100%; height: 0; }
+  .phone .short .controls { order: 3; display: flex; flex-wrap: wrap; gap: 12px; }
+  .phone .pen { width: 44px; height: 44px; }
+  .phone .pen svg { width: 22px; height: 22px; }
 
   @media (max-width: 639px) { body { padding: var(--space-4); } }
 </style>
@@ -101,6 +115,34 @@
     <button type="button" class="add" aria-keyshortcuts="A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add food</button>
   </div>
 </header>
+<p class="variant caption">A phone on its side (K285): the title clear of the handle, the page’s title at the end of the first tracker’s line</p>
+<div class="phone">
+  <span class="pill" aria-hidden="true"></span>
+  <header class="short">
+    <div class="titleline"><h2 class="heading" id="ps">Strength</h2></div>
+    <p class="page" aria-hidden="true">Last 14 days</p>
+  </header>
+</div>
+<p class="variant caption">In Edit plan on a phone on its side (K284): the same line, the week at its end; the target, Add and Delete tracker under it at 44px</p>
+<div class="phone">
+  <span class="pill" aria-hidden="true"></span>
+  <header class="short">
+    <div class="titleline"><h2 class="heading" id="pe">Strength</h2><button type="button" class="pen" aria-label="Rename Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></div>
+    <p class="page" aria-hidden="true">Week 51</p>
+    <span class="break" aria-hidden="true"></span>
+    <div class="controls">
+      <div class="target" role="group" aria-label="Exercises a day">
+        <div class="stepper">
+          <button type="button" aria-label="Fewer exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <output aria-live="polite" class="with-suffix">3</output><span class="suffix" aria-hidden="true">per day</span>
+          <button type="button" aria-label="More exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+        </div>
+      </div>
+      <button type="button" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add exercise</button>
+      <button type="button" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Delete tracker</button>
+    </div>
+  </header>
+</div>
 <p class="variant caption">On paper: the section’s name in title-1, the week in the page’s heading above</p>
 <header class="section-header">
   <div class="titles">

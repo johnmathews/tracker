@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef, watchEffect } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toRef,
+  useTemplateRef,
+  watch,
+  watchEffect,
+} from 'vue'
 import {
   CalendarRange,
   ChevronLeft,
@@ -34,13 +43,37 @@ import { useSignOut } from '@/composables/signOut'
 const props = defineProps<{
   /**
    * On the planner's screens the bar is out of sight (Header card, K25, K80): a long press or
-   * the handle opens Edit plan, where it is in view, and focus floats it over the screen.
+   * the handle opens Edit plan, where it is in view, and focus floats it over the screen. On a
+   * short screen it stays out of sight in Edit plan too, and the handle brings it down (K284).
    */
   overlay?: boolean
 }>()
 
 const store = usePlannerStore()
 const header = ref<HTMLElement | null>(null)
+const handle = ref<HTMLElement | null>(null)
+/**
+ * In Edit plan on a short screen (K284), the bar brought down by its handle over the screen, until
+ * a press outside it or Esc puts it back. Down, it covers the handle.
+ */
+const pulled = ref(false)
+const editHandle = computed(() => props.overlay && store.configMode)
+watch(editHandle, () => {
+  pulled.value = false
+})
+/** A press outside the bar and its handle puts a pulled bar back. */
+function onOutsidePress(ev: PointerEvent): void {
+  if (!pulled.value || !(ev.target instanceof Node)) return
+  if (header.value?.contains(ev.target) || handle.value?.contains(ev.target)) return
+  pulled.value = false
+}
+onMounted(() => document.addEventListener('pointerdown', onOutsidePress, true))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePress, true))
+/** The handle: Edit plan from the screens; in Edit plan on a short screen, the bar (K284). */
+function onHandle(): void {
+  if (store.configMode) pulled.value = true
+  else store.setConfigMode(true)
+}
 // A long press, or a mouse's double-click on empty space, toggles Edit plan, on the screens and in
 // Edit plan; the handle opens it (K80, K193).
 const reveal = useBarReveal(header, {
@@ -48,7 +81,7 @@ const reveal = useBarReveal(header, {
   holdable: toRef(() => props.overlay || store.configMode),
   onLongPress: toggleEditPlan,
   onDoubleClick: toggleEditPlan,
-  onHandle: () => store.setConfigMode(true),
+  onHandle,
 })
 // The week band draws the handle while the bar is out of sight (K233).
 watchEffect(() => {
@@ -62,11 +95,15 @@ const fullscreen = useFullscreen()
 // Edit plan's screens fill the window under the sticky bar (K99): main.css reads its height as
 // `--bar-height`, which changes when the bar wraps (folded) or the window is resized.
 let barSize: ResizeObserver | undefined
+// Out of sight in Edit plan (a short screen, K284) the bar takes no room: 0, set as Edit plan
+// turns on, before the page rests on its screen.
 function measureBar(): void {
   if (header.value) {
-    document.documentElement.style.setProperty('--bar-height', `${header.value.offsetHeight}px`)
+    const height = editHandle.value ? 0 : header.value.offsetHeight
+    document.documentElement.style.setProperty('--bar-height', `${height}px`)
   }
 }
+watch(editHandle, measureBar, { flush: 'sync' })
 onMounted(() => {
   measureBar()
   if (typeof ResizeObserver === 'undefined' || !header.value) return
@@ -169,6 +206,7 @@ useShortcuts(() => ({
   e: toggleEditPlan,
   escape: () => {
     if (fullscreen.active.value) void fullscreen.toggle()
+    else if (pulled.value) pulled.value = false
     else if (store.configMode) store.setConfigMode(false)
     else return false
   },
@@ -236,10 +274,14 @@ function skipToToday(): void {
          no primitive draws a handle; it is named for what it does, opening Edit plan (K80). It
          is for a finger, so it stays out of the Tab order: the keyboard has the bar's hidden
          "Edit plan" button (K82). The week band draws it (WeekHeader, K233); this one, pinned at
-         the top, is for a phone on its side, which has no band. -->
+         the top, is for a phone on its side, which has no band. There the bar stays out of sight
+         in Edit plan too, and the handle, "Week and actions", brings it down over the screen
+         (K284). -->
     <button
+      ref="handle"
       type="button"
-      aria-label="Edit plan"
+      :aria-label="editHandle ? 'Week and actions' : 'Edit plan'"
+      :aria-expanded="editHandle ? pulled : undefined"
       tabindex="-1"
       data-slot="bar-handle"
       class="fixed top-0 left-1/2 z-10 hidden h-11 w-22 -translate-x-1/2 touch-none [@media(any-pointer:coarse)]:short:block"
@@ -258,7 +300,10 @@ function skipToToday(): void {
     :class="
       overlay
         ? [
-            'fixed inset-x-0 -translate-y-[110%] focus-within:translate-y-0 focus-within:shadow-overlay motion-safe:transition-transform motion-safe:duration-160 motion-safe:ease-out',
+            'fixed inset-x-0 motion-safe:transition-transform motion-safe:duration-160 motion-safe:ease-out',
+            pulled
+              ? 'translate-y-0 shadow-overlay'
+              : '-translate-y-[110%] focus-within:translate-y-0 focus-within:shadow-overlay',
           ]
         : 'sticky'
     "

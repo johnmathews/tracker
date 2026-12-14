@@ -45,6 +45,20 @@ const CONTROL =
         </template>
       </SectionHeader>
     </StateExample>
+    <!-- The page's title shows on a short screen only (K285): here the example stands in for
+         one, the line a row with the page's title at its end. -->
+    <StateExample
+      state="On a phone on its side: the page's title at the end of the first tracker's line"
+      class="w-full [&_[data-slot=section-header]]:flex [&_[data-slot=section-page]]:ml-auto [&_[data-slot=section-page]]:block"
+    >
+      <SectionHeader
+        id="sg-section-header-short"
+        class="w-full"
+        title="Strength"
+        heading-id="sg-section-header-short-title"
+        page="Last 14 days"
+      />
+    </StateExample>
     <StateExample state="With a hint" class="w-full">
       <SectionHeader
         id="sg-section-header-hint"

@@ -18,7 +18,9 @@ export const viewRows = shallowReactive(new Map<string, number>())
  */
 export function measureViewRows(root: ParentNode): Map<string, number> {
   const rows = new Map<string, number>()
-  for (const screen of root.querySelectorAll<HTMLElement>('[data-planner-screen][data-tracker]')) {
+  for (const screen of root.querySelectorAll<HTMLElement>(
+    '[data-planner-screen][data-tracker]:not([data-wrap-copy])',
+  )) {
     const cell = screen.querySelector<HTMLElement>(
       '[role="grid"] tr[data-row-kind]:not([data-open]) > td',
     )

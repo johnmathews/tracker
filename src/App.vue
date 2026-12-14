@@ -365,6 +365,8 @@ watch(
         entering,
         moved: shownTop - shown.getBoundingClientRect().top,
         reduced: reducedMotion.value,
+        // On a short screen the bar stays out of sight in Edit plan too (K284).
+        barStays: shortScreen.value,
       })
     }
     onShow = null
@@ -459,6 +461,9 @@ const phone = useMediaQuery(
   '(pointer: coarse) and (orientation: portrait) and (width < 600px), (pointer: coarse) and (orientation: landscape) and (height <= 540px) and (width < 760px)',
 )
 const landscape = useMediaQuery('(orientation: landscape)')
+// A short screen (a phone on its side, main.css's `short:`): the bar stays out of sight in Edit plan
+// too, brought down by its handle, so Edit plan's rows have the view's screen (K284).
+const shortScreen = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
 watchEffect(() => {
   store.stripScreen = phone.value
   store.landscape = landscape.value
@@ -558,7 +563,7 @@ onBeforeUnmount(() => {
   <template v-else-if="session.status === 'signed-in'">
     <!-- Settings, Profile, Ask, an item's page and the new item page have no bar: each links back
          to the week (K52, K104, K106). -->
-    <AppNavbar v-if="shown === 'planner'" :overlay="screens" />
+    <AppNavbar v-if="shown === 'planner'" :overlay="screens || (editScreens && shortScreen)" />
     <!-- Every page but the week sits in one centred column, 960u wide on the page's margins
          (K176): Settings, Profile, Programmes, an overview, an item's page and the new pages. The
          programme builder's column is 1184u, its form and its weeks side by side (spec R4). Edit

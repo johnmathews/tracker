@@ -786,6 +786,70 @@ describe('the planner’s screens (K24–K27)', () => {
     })
   }
 
+  it('keeps the bar out of sight in Edit plan on a short screen, brought down by the handle (K284)', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn<(q: string) => MediaQueryList>(
+        (q) =>
+          ({
+            matches: q.includes('max-height: 540px'),
+            addEventListener() {},
+            removeEventListener() {},
+          }) as unknown as MediaQueryList,
+      ),
+    )
+    mountApp()
+    const handle = () =>
+      wrapper
+        .findAll('[data-slot="bar-handle"]')
+        .find((h) => h.element.closest('[data-slot="week-band"]') === null)!
+    await handle().trigger('click')
+    expect(editing()).toBe(true)
+    expect(editScreens()).toBe(true)
+    // Out of sight, the bar takes no room, and the handle stays to bring it down.
+    expect(bar().classes()).toEqual(expect.arrayContaining(['fixed', '-translate-y-[110%]']))
+    await flushPromises()
+    expect(document.documentElement.style.getPropertyValue('--bar-height')).toBe('0px')
+    expect(handle().attributes('aria-label')).toBe('Week and actions')
+    expect(handle().attributes('aria-expanded')).toBe('false')
+    await handle().trigger('click')
+    expect(editing()).toBe(true)
+    expect(handle().attributes('aria-expanded')).toBe('true')
+    expect(bar().classes()).toEqual(expect.arrayContaining(['translate-y-0', 'shadow-overlay']))
+    // A press in the bar keeps it down; one elsewhere puts it back.
+    pointer(bar().element, 'pointerdown')
+    await flushPromises()
+    expect(handle().attributes('aria-expanded')).toBe('true')
+    pointer(dayCell().element, 'pointerdown')
+    await flushPromises()
+    expect(handle().attributes('aria-expanded')).toBe('false')
+    expect(bar().classes()).toContain('-translate-y-[110%]')
+    // Escape puts it back before it leaves Edit plan.
+    await handle().trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(handle().attributes('aria-expanded')).toBe('false')
+    expect(editing()).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(editing()).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
+  it('repeats the bar’s title at the end of the first tracker’s line, for the eye (K285)', async () => {
+    mountApp()
+    const pages = () => wrapper.findAll('[data-slot="section-page"]')
+    expect(pages()).toHaveLength(1)
+    const page = pages()[0]!
+    expect(page.element.closest('[aria-labelledby="tracker-exercise-heading"]')).not.toBeNull()
+    expect(page.attributes('aria-hidden')).toBe('true')
+    expect(page.text()).toBe(wrapper.get('[data-testid="week-label"]').text())
+    expect(page.classes()).toEqual(expect.arrayContaining(['hidden', 'short:block', 'title-1']))
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    expect(pages()).toHaveLength(1)
+    expect(pages()[0]!.text()).toBe(wrapper.get('[data-testid="week-label"]').text())
+  })
+
   it('takes focus out of the floating bar on Escape, and leaves Escape alone in Edit plan', async () => {
     mountApp()
     const settings = wrapper.get('[data-testid="settings-button"]').element as HTMLElement

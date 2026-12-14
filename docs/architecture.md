@@ -1316,8 +1316,9 @@ rendered (a post watcher), so Edit plan on or off keeps the tracker on show (K11
 A key presses that screen's `[data-add]` (K109). Custom variants in main.css carry
 the layout, all screen-only so paper keeps the table: `screen:` (the WeekGrid is a CSS grid),
 `full:`, `edit:` (Edit plan's screens, K99), `folded:` (upright under 1000px wide, or under 760px
-wide), `short:` (landscape, 540px tall or less) and `corner:` (short and 760px wide or more, where
-the title moves into the grid's corner; a folded phone on its side keeps the title's line, K251).
+wide), `short:` (landscape, 540px tall or less, on the week's screens and Edit plan's alike, K284)
+and `corner:` (short and 760px wide or more, the week's screens only, where the title moves into
+the grid's corner; a folded phone on its side keeps the title's line, K251).
 
 - **Sizes follow the screen.** `--u` in main.css is 1 at 1280×800, clamped between 0.75 and 1.6.
   The named sizes (`--fs-name`, `--grid-name-w`, `--screen-pad-x`, …) derive from it, and folded
@@ -1342,7 +1343,24 @@ the title moves into the grid's corner; a folded phone on its side keeps the tit
   row in the view the moment Edit plan opens (App's sync watcher on `configMode`, before anything
   re-renders) and TrackerSection holds that grid's `--grid-row-min` and `--grid-row-max` there. A
   change of the window's width in Edit plan forgets them, and the rules size the rows again; a
-  change of height alone (a phone's toolbar) keeps them.
+  change of height alone (a phone's toolbar) keeps them. The measure skips the screens' wrap copies
+  (`data-wrap-copy`, K92).
+- **Edit plan on a short screen (K284).** `short:` reaches `.edit-screens` too, so TrackerRow's
+  chips and note drop out and its row header loses its padding, as in the view; a folded row's grip
+  reaches only 11px past its 44px line. App passes AppNavbar `overlay` on Edit plan's screens when
+  `(orientation: landscape) and (max-height: 540px)` matches: the bar stays fixed above the top,
+  `--bar-height` is 0 (AppNavbar sets it in a sync watcher as Edit plan turns on, before the page
+  rests on its screen), and `playEditBarMotion` gets
+  `barStays`, so it doesn't slide. In Edit plan the pinned handle sets AppNavbar's `pulled`, which
+  brings the bar down until a `pointerdown` outside the bar and handle, or Esc (its `escape`
+  shortcut puts the bar back before leaving Edit plan). SectionHeader's `edit:short:` break puts
+  the daily target, Add and Delete tracker on a line under the title (`--set-control` 44px there).
+- **The page's title on a short screen (K285).** TrackerSection gives the first tracker's
+  SectionHeader `page`, the store's `barLabel`, so it follows the strip's `stripLive` as the bar's
+  label does; SectionHeader shows it `short:` only, `aria-hidden`, at the line's end, and holds the
+  title to `calc(50% - var(--handle-clear))` (52px, main.css) so the handle's middle stays clear.
+  The corner (≥760px) hides the whole header but for a screen reader, so the copy shows only where
+  the week folds.
 - **The grid.** `TrackerGrid` makes the table `display: grid` with its row groups and rows
   `display: contents`, so the cells place themselves and gridNav still walks `table.rows`. Rows
   share the height (`minmax(--grid-row-min, 1fr)`), and a `max-height` of the rows at
