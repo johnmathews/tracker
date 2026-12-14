@@ -170,7 +170,8 @@ test.describe('phone held upright, 390 wide', () => {
   test('Last 14 days scrolls sideways inside the grid, opening at today', async ({ page }) => {
     await openApp(page)
     await pickView(page, 'Last 14 days')
-    await expect(page.getByTestId('week-label')).toHaveText('Last 14 days')
+    // Upright, the strip shows a week's worth of days, and the title counts those (K274).
+    await expect(page.getByTestId('week-label')).toHaveText('Last 7 days')
     const grid = strength(page)
     await grid.scrollIntoViewIfNeeded()
     const scroll = await grid.evaluate((el) => ({

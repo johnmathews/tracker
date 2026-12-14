@@ -929,6 +929,13 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   }
 
   function onTouchStart(event: TouchEvent): void {
+    // A finger on a row's grip carries the row (K276), and the page scrolls under it by script:
+    // never a turn of the screens.
+    if (event.target instanceof Element && event.target.closest('[data-slot="row-grip"]')) {
+      points = []
+      touchEnd = 0
+      return
+    }
     finger = true
     touchY = event.touches?.[0]?.clientY ?? 0
     touchEnd = sprinting() ? 0 : pageEnd()

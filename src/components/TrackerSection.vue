@@ -187,6 +187,21 @@ function pausedFor(item: Tracked): PausedLine | null | (PausedLine | null)[] {
   return planner.days.map((d) => (run ? pausedIn(weekOf(run.grid, d.key), item) : null))
 }
 
+/* ---- Moving rows in Edit plan (K276). ---- */
+
+/** Whether the rows move: in Edit plan, on a tracker whose plan is its own (not a programme's). */
+const arrangeable = computed(() => planner.configMode && !summary.value)
+/** The rows in their new order, saved as the week's plan; it carries forward (K127). */
+function arrange(next: Tracked[]): void {
+  trackers.arrange(id.value, next as Item[])
+}
+/** What the live region last said as a row moved: cleared first, so the same words say again. */
+const said = ref('')
+function announce(text: string): void {
+  said.value = ''
+  void nextTick(() => (said.value = text))
+}
+
 /** Edit plan's Add opens the new item page (K104), not a dialog. */
 function add(): void {
   location.hash = newItemHref(id.value)
@@ -517,14 +532,26 @@ async function remove(ev: MouseEvent): Promise<void> {
         @strip-live="planner.setStripLive"
         @strip-rest="planner.setStripRest"
         @strip-more="planner.loadEarlier"
+        :arrange="arrangeable"
         :data-testid="`${tracker.id}-grid`"
         @toggle="toggle"
         @toggle-rest="toggleRest"
+        @arrange="arrange"
+        @announce="announce"
       >
         <template #corner>
           <span class="title-1 text-[24px] leading-7 text-ink">{{ tracker.name }}</span>
         </template>
       </TrackerGrid>
+      <!-- A row's moves, said to a screen reader as they happen (K276). -->
+      <p
+        v-if="arrangeable"
+        class="sr-only"
+        aria-live="polite"
+        :data-testid="`arrange-said-${tracker.id}`"
+      >
+        {{ said }}
+      </p>
       <!-- The blank space under the last row (K236). A press anywhere under the grid that is not a
            control shows the tracker's Add here, Edit plan's own button, fading in (none under
            reduced motion); it takes room only while it shows, so a screen that fits stays as it

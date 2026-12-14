@@ -209,9 +209,15 @@ describe('the planner grids (W10)', () => {
         expect(grid.findAll('col')).toHaveLength(8)
         for (const row of grid.findAll('tbody tr')) {
           expect(row.findAll('td')).toHaveLength(7)
+          // Beside the name, only its notes and its grip (K276).
           expect(
-            row.find('[role="rowheader"] button:not([data-testid="item-note"])').exists(),
+            row
+              .find(
+                '[role="rowheader"] button:not([data-testid="item-note"]):not([data-slot="row-grip"])',
+              )
+              .exists(),
           ).toBe(false)
+          expect(row.find('[role="rowheader"] [data-slot="row-grip"]').exists()).toBe(true)
         }
       }
       // The template is the week's: the names and the seven days.
@@ -356,7 +362,14 @@ describe('the planner grids (W10)', () => {
 
     it('keeps one stop per grid in Edit plan; the name is its cell’s one control', async () => {
       await mountConfig()
-      expect(tabStops().filter((el) => ex().element.contains(el))).toHaveLength(1)
+      // Each row's grip keeps its own place in the Tab order (K276).
+      const grips = ex().findAll('[data-slot="row-grip"]')
+      const inGrid = () =>
+        tabStops().filter((el) => ex().element.contains(el) && !grips.some((g) => g.element === el))
+      expect(inGrid()).toHaveLength(1)
+      expect(tabStops().filter((el) => grips.some((g) => g.element === el))).toHaveLength(
+        grips.length,
+      )
       ;(marks('Squats')[0]!.element as HTMLElement).focus()
       await press('Home')
       const link = focused()
@@ -365,7 +378,7 @@ describe('the planner grids (W10)', () => {
       // it, K104); with no other control in the cell, F2 leaves focus on it.
       await press('F2')
       expect(focused()).toBe(link)
-      expect(tabStops().filter((el) => ex().element.contains(el))).toEqual([link])
+      expect(inGrid()).toEqual([link])
       // End reaches the row's Sunday: the row ends with the days, as in the week (K120).
       await press('End')
       expect(name(focused())).toBe('Squats, Sunday 25 October')

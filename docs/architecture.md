@@ -249,6 +249,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
     │                   its foot (K42)
     └── TrackerGrid.vue a <table> (WeekGrid card): day names, one TrackerRow per item, the
         │               kind's chips, and the days that met the tracker's daily target
+        │               (in Edit plan a RowGrip per row moves it, K276, §6.9)
         └── TrackerRow.vue  name (a link to the item's page) and chips on one line, the
                             item's notes under them, from the details store (a button
                             opening a Popover, K43); 7 × DayMark, the same in
@@ -1219,6 +1220,9 @@ Each grid is one tab stop, following the WAI-ARIA grid pattern with a roving tab
 - **Keys.** Arrows move cell by cell over the names and days, and never
   wrap. Home and End go along the row, Ctrl+Home and Ctrl+End to the grid's ends. An `aria-hidden`
   cell is skipped.
+- **Grips (K276).** In Edit plan each row has a grip, a `RowGrip` button (`free: GRIP` in
+  `createGridNav`). The grid leaves grips out of its roving focus: each keeps its own place in the
+  Tab order, and its own keys. §6.9 has what they do.
 - **Controls in a cell.** The other controls in a cell (the note's button beside the name's link)
   stay out of the Tab order. F2 on the cell lets them in; Enter stays the widget's own. Tab moves
   among them, and Escape puts focus back on the cell, or on its widget: the name's link, in a name
@@ -1412,6 +1416,34 @@ nowhere. It shows one state at a time, chosen with a SegmentedControl, because t
 screen would repeat the same named regions, which axe's `landmark-unique` rule fails. The WeekGrid
 section's key
 table names Enter on a name (opens its page) and F2 (into the cell's other controls).
+
+### 6.9 Moving rows in Edit plan
+
+Edit plan's rows move up and down the week's plan by their grips (K276). Three files share the work:
+
+- `src/lib/rowOrder.ts` is the arrangement, with no DOM. `blocksOf` reads a plan as blocks: an
+  item, or a group with its items (§4, K277). `rowsOf` turns the blocks into the rows the grid
+  draws. `resolveDrop` reads where a carried row would land from the rows' measured places,
+  `stepDrop` does the same for one press of an arrow key, and `applyDrop` gives the plan that
+  results. The group moves (`joinGroup`, `clearGroup`, `groupWith`, `leaveGroup`) live here too.
+- `src/composables/rowArrange.ts` (`useRowArrange`) runs the pointer and the keys. A press on a
+  grip measures every row (the union of its cells, since a `<tr>` is `display: contents` on
+  screen). After 4px the row lifts. Each move resolves the drop again, and the other rows slide by
+  `--row-dy`, a translate on their cells (main.css, `table[data-arranging]`). Near the window's top
+  (under `--bar-height`) or its foot the page scrolls 8px a frame. Scroll snapping is off while a
+  row is carried. Escape or `pointercancel` puts the row back. Let go, the grid emits `arrange`
+  with the new plan, if it changed, and the carried rows settle with the Web Animations API. The
+  keys work on a copy (`preview`) until Space puts the row down. Every step is announced through
+  the grid's `announce` event, which TrackerSection says in a polite live region.
+- `TrackerGrid` turns the grips on with its `arrange` prop. TrackerSection sets it in Edit plan
+  for a tracker with no programme, and saves the new order with the trackers store's `arrange`.
+  That replaces the week's own plan with the items in their new order (`own()`), so later weeks
+  with no plan of their own carry it (K127). `arrange` refuses a list that isn't the week's items.
+
+The grip takes the press itself (`touch-action: none`), so a finger drags from it at once. The
+gestures that read a touch on the page leave it alone: the bar's long press (`NOT_A_HOLD`), the
+week's swipe (`NOT_A_SWIPE`) and the screens' sprint (`useScreenSprint`). Under reduced motion
+nothing slides or settles.
 
 ## 7. Accounts and sync
 

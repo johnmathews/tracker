@@ -1384,3 +1384,39 @@ table[data-slide-copy] > tbody > tr > th {
     transition: none !important;
   }
 }
+
+/*
+ * Moving rows in Edit plan (K276, RowGrip card; src/composables/rowArrange.ts). A row is
+ * `display: contents` on screen, so its cells move: each takes the row's shift (`--row-dy`) while a
+ * pointer carries a row, and the other rows slide to open the gap where it would land, 160ms. The
+ * carried row's cells take the panel over its lift (TrackerGrid's `row-lift`, the edge and shadow);
+ * over another row's middle it lets that row show through, and that row takes a tile (K280).
+ * Nothing slides under reduced motion.
+ */
+@media screen {
+  table[data-arranging] {
+    position: relative;
+  }
+  table[data-arranging] tr[data-shift] > * {
+    translate: 0 var(--row-dy, 0px);
+  }
+  table[data-dragging] tr[data-row-key]:not([data-lifted]) > * {
+    transition: translate 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  table[data-arranging] tr[data-lifted] > * {
+    position: relative;
+    z-index: 2;
+    background-color: var(--panel);
+  }
+  table[data-arranging] tr[data-lifted][data-over] > * {
+    opacity: 0.72;
+  }
+  table[data-arranging] tr[data-onto] > * {
+    background-color: var(--tile);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  table[data-dragging] tr[data-row-key] > * {
+    transition: none;
+  }
+}

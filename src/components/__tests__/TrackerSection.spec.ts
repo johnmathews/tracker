@@ -968,3 +968,36 @@ describe('a rolling window (K243, K244)', () => {
     expect(trackers.restDays('xup', WEEK).some(Boolean)).toBe(false)
   })
 })
+
+describe('moving rows in Edit plan (K276)', () => {
+  it('gives each row a grip there and nowhere else, and saves a move as the week’s plan', async () => {
+    mountApp(withCardio())
+    expect(grid('cardio').find('[data-slot="row-grip"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    await settle()
+    const grip = () => grid('cardio').findAll('[data-slot="row-grip"]')[1]!
+    expect(grip().attributes('aria-label')).toBe('Move Running')
+    await grip().trigger('keydown', { key: ' ' })
+    await settle()
+    expect(byId('arrange-said-cardio').text()).toBe(
+      'Running picked up, 2 of 2. Up and Down move it.',
+    )
+    await grip().trigger('keydown', { key: 'ArrowUp' })
+    await settle()
+    await grid('cardio').findAll('[data-slot="row-grip"]')[0]!.trigger('keydown', { key: ' ' })
+    await settle()
+    expect(names('cardio')).toEqual(['Running', 'Cycling'])
+    expect(
+      useTrackersStore()
+        .plansOf('cardio')
+        [WEEK]!.map((it) => it.id),
+    ).toEqual(['ru', 'cy'])
+    expect(byId('arrange-said-cardio').text()).toBe('Running put down.')
+  })
+
+  it('refuses a move on a programme tracker, whose plan is its programme’s', async () => {
+    mountApp(withCardio())
+    useTrackersStore().setProgrammes(['cardio'])
+    expect(useTrackersStore().arrange('cardio', [RUNNING, CYCLING])).toBe(false)
+  })
+})

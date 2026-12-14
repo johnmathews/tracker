@@ -167,7 +167,7 @@
 
   const tiltOf = (id, d) => ((id.charCodeAt(0) * 31 + id.charCodeAt(1) * 7 + d.getDate() * 17) % 15) - 7
 
-  function nameBlock(o, s, a, inGroup) {
+  function nameBlock(o, s, a, _inGroup) {
     const chip = a.chip ? `<span class="chip">${esc(a.chip)}</span>` : ''
     const note = a.note && !o.folded ? `<span class="note">${esc(a.note)}</span>` : ''
     return `<span class="nmw"><span class="nl1"><a href="#" class="nm" data-open-page="${a.id}">${esc(a.name)}</a>${chip}</span>${note}</span>`
@@ -488,7 +488,8 @@
       const fold = t.closest('[data-fold], [data-fold-row]')
       if (fold && !t.closest('.grip, .mv, .bx') && !s.reorder) {
         const id = fold.dataset.fold || fold.dataset.foldRow
-        s.open.has(id) ? s.open.delete(id) : s.open.add(id)
+        if (s.open.has(id)) s.open.delete(id)
+        else s.open.add(id)
         render(true)
         return
       }
@@ -500,10 +501,12 @@
         if (!a.sets) {
           // No sets: great, partial, missed, empty.
           const next = { undefined: 'g', g: 'p', p: 'x', x: undefined }[m.get(k)]
-          next ? m.set(k, next) : m.delete(k)
+          if (next) m.set(k, next)
+          else m.delete(k)
         } else {
           const c = (m.get(k) ?? 0) + 1
-          c > a.sets ? m.delete(k) : m.set(k, c)
+          if (c > a.sets) m.delete(k)
+          else m.set(k, c)
         }
         render()
         return
@@ -641,7 +644,8 @@
       if (t.dataset.fold && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault()
         const id = t.dataset.fold
-        s.open.has(id) ? s.open.delete(id) : s.open.add(id)
+        if (s.open.has(id)) s.open.delete(id)
+        else s.open.add(id)
         render(true)
         return
       }

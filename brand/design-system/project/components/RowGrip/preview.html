@@ -1,0 +1,83 @@
+<!-- @dsCard group="Planner" height=620 subtitle="A row's 44px grip in Edit plan: drag it, or Space, ↑ ↓, Space (K276)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RowGrip — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  section { margin: 0 0 var(--space-6); }
+  h2 { margin: 0 0 var(--space-2); }
+  .state { margin: 0; color: var(--ink-secondary); }
+  .row-of { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); align-items: flex-end; }
+  .cell { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+
+  .grip { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-secondary); cursor: grab; touch-action: none; }
+  .grip svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .grip:hover, .grip.is-hover, .grip[aria-pressed="true"] { background: var(--tile); color: var(--ink); }
+  .grip:focus-visible, .grip.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* A laptop's rows: the grip in the margin, left of the name. */
+  .sheet { position: relative; max-width: 560px; padding-left: 52px; }
+  .tr { position: relative; display: grid; grid-template-columns: 180px repeat(3, 1fr); align-items: center; min-height: 64px; border-bottom: 1px solid var(--line); background: var(--canvas); }
+  .tr .grip { position: absolute; left: -48px; top: 50%; margin-top: -22px; }
+  .name { font-weight: 600; font-size: 20px; line-height: 1.2; }
+  .chip { margin-left: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--tile); color: var(--ink-secondary); font-size: 16px; font-weight: 400; }
+  .box { width: 36px; height: 36px; margin: auto; border: 1.75px solid var(--control-border); border-radius: 6px; }
+  .tr.lifted { z-index: 2; background: var(--panel); outline: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-overlay); transform: translateY(-18px); }
+  .tr.gap { transform: translateY(46px); }
+  .tr.onto { background: var(--tile); outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--radius-sm); }
+  .tr.over { opacity: .72; }
+  .tag { position: absolute; right: var(--space-2); top: 50%; transform: translateY(-50%); padding: 6px 12px; border-radius: var(--radius-sm); background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 16px; line-height: 1.2; white-space: nowrap; }
+
+  /* A phone's row: the grip at the end of the name's line. */
+  .phone { max-width: 358px; border-bottom: 1px solid var(--line); padding: 10px 0 2px; }
+  .nl { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; }
+  .nl .grip { margin: -10px -10px -10px auto; }
+  .boxes { display: grid; grid-template-columns: repeat(7, 1fr); height: 52px; align-items: center; }
+  .boxes .box { width: 30px; height: 30px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="grip" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></symbol></svg>
+<p class="sr" id="help">Space picks the row up. Up and Down move it. Space puts it down; Escape puts it back.</p>
+
+<section aria-labelledby="h-states">
+  <h2 class="label" id="h-states">The grip</h2>
+  <div class="row-of">
+    <div class="cell"><p class="caption state">Default</p><button class="grip" type="button" aria-label="Move Push-ups" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button></div>
+    <div class="cell"><p class="caption state">Hover</p><button class="grip is-hover" type="button" aria-label="Move Pull-ups" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button></div>
+    <div class="cell"><p class="caption state">Focus</p><button class="grip is-focus" type="button" aria-label="Move Squats" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button></div>
+    <div class="cell"><p class="caption state">Carried (Space)</p><button class="grip" type="button" aria-label="Move Back extensions" aria-describedby="help" aria-pressed="true"><svg aria-hidden="true"><use href="#grip"/></svg></button></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-laptop">
+  <h2 class="label" id="h-laptop">A laptop: Squats carried up, the rows opening a gap</h2>
+  <div class="sheet">
+    <div class="tr gap"><button class="grip" type="button" aria-label="Move Push-ups" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Push-ups<span class="chip">3 × 12</span></span><span class="box"></span><span class="box"></span><span class="box"></span></div>
+    <div class="tr lifted"><button class="grip is-hover" type="button" aria-label="Move Squats" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Squats<span class="chip">3 × 15</span></span><span class="box"></span><span class="box"></span><span class="box"></span></div>
+    <div class="tr"><button class="grip" type="button" aria-label="Move Back extensions" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Back extensions</span><span class="box"></span><span class="box"></span><span class="box"></span></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-onto">
+  <h2 class="label" id="h-onto">Over another row’s middle: they group (K280)</h2>
+  <div class="sheet">
+    <div class="tr onto"><button class="grip" type="button" aria-label="Move Deep Squats" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Deep Squats<span class="chip">2 × 2 min</span></span><span class="box"></span><span class="box"></span><span class="box"></span></div>
+    <div class="tr lifted over" style="transform: translateY(-40px)"><button class="grip is-hover" type="button" aria-label="Move Club swings" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Club swings</span><span class="box"></span><span class="box"></span><span class="box"></span><span class="tag" aria-hidden="true">Group with Deep Squats</span></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-phone">
+  <h2 class="label" id="h-phone">A phone: at the end of the name’s line</h2>
+  <div class="phone">
+    <div class="nl"><span class="name">Push-ups<span class="chip">3 × 12</span></span><button class="grip" type="button" aria-label="Move Push-ups" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button></div>
+    <div class="boxes"><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span></div>
+  </div>
+</section>
+<script></script>
+</body>
+</html>

@@ -67,7 +67,15 @@ function sidewaysPixels(event: WheelEvent): number {
 /** What lies over the page, with its own gestures: while one is open, a swipe is never the week's. */
 const OVER_THE_PAGE = '[role="dialog"], [role="alertdialog"], [data-slot="popover-content"]'
 /** Where a touch is never a week swipe: what lies over the page, and a field. */
-const NOT_A_SWIPE = [OVER_THE_PAGE, 'input', 'textarea', 'select', '[contenteditable]'].join(', ')
+// A row's grip in Edit plan carries its row up and down (K276), never the week.
+const NOT_A_SWIPE = [
+  OVER_THE_PAGE,
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]',
+  '[data-slot="row-grip"]',
+].join(', ')
 
 /** Whether an element, or one it sits in, scrolls sideways itself, so the swipe is its own. */
 function inSidewaysScroller(el: Element | null): boolean {

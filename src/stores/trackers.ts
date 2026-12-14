@@ -20,6 +20,7 @@ import {
   type Rest,
 } from '@/lib/storage'
 import { copyPlan, planSource, type Plans } from '@/lib/plans'
+import { sameOrder } from '@/lib/rowOrder'
 import * as tracker from '@/lib/tracker'
 import {
   SECTIONS,
@@ -435,6 +436,22 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
+   * The week on screen's plan in a new order, or with its groups changed (K276, K280): the same
+   * items, as `next` has them. It is saved like any change to a plan, and carries forward (K127).
+   * False, and nothing changes, on a programme tracker, for a list that isn't the week's items, or
+   * for the order it has already.
+   */
+  function arrange(id: string, next: readonly Item[]): boolean {
+    if (isProgramme(id)) return false
+    const current = itemsOf(id)
+    const ids = new Set(current.map((it) => it.id))
+    if (next.length !== ids.size || new Set(next.map((it) => it.id)).size !== ids.size) return false
+    if (!next.every((it) => ids.has(it.id)) || sameOrder(current, next)) return false
+    ensure(id).plans[planner.weekKey] = next.map((it) => ({ ...it }))
+    return true
+  }
+
+  /**
    * Removes the item from this week's plan; later weeks follow it, as plans carry forward (K127).
    * Earlier weeks keep it, and its marks and details stay in storage.
    */
@@ -561,6 +578,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     changeTarget,
     addItem,
     updateItem,
+    arrange,
     removeItem,
     setDailyTarget,
     changeDailyTarget,

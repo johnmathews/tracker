@@ -1150,3 +1150,36 @@ describe('any week, for a rolling window (K243, K244)', () => {
     expect(t.plannedIn('nope', 'pu', WEEK)).toBe(false)
   })
 })
+
+describe('arranging a week’s rows (K276)', () => {
+  it('saves the week’s plan in the new order, and later weeks carry it (K127)', () => {
+    const t = store()
+    const all = items(EX)
+    const next = [all[2]!, ...all.filter((_, i) => i !== 2)]
+    expect(t.arrange(EX, next)).toBe(true)
+    expect(items(EX).map((it) => it.id)).toEqual(next.map((it) => it.id))
+    usePlannerStore().nextWeek()
+    expect(items(EX).map((it) => it.id)).toEqual(next.map((it) => it.id))
+  })
+
+  it('refuses a list that isn’t the week’s items, the same order, and a programme', () => {
+    const t = store()
+    const all = items(EX)
+    const ids = all.map((it) => it.id)
+    expect(t.arrange(EX, all.slice(1))).toBe(false)
+    expect(t.arrange(EX, [all[0]!, ...all.slice(0, -1)])).toBe(false)
+    expect(t.arrange(EX, [...all.slice(0, -1), { ...all.at(-1)!, id: 'other' }])).toBe(false)
+    expect(t.arrange(EX, all)).toBe(false)
+    t.setProgrammes([EX])
+    expect(t.arrange(EX, [...all].reverse())).toBe(false)
+    expect(items(EX).map((it) => it.id)).toEqual(ids)
+  })
+
+  it('copies the items, so the list it was given stays the caller’s', () => {
+    const t = store()
+    const next = [...items(EX)].reverse()
+    t.arrange(EX, next)
+    expect(items(EX)[0]).not.toBe(next[0])
+    expect(items(EX)[0]).toEqual(next[0])
+  })
+})

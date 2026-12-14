@@ -63,6 +63,7 @@ import { Chip } from '@/components/ui/chip'
 import { DayMark } from '@/components/ui/day-mark'
 import type { Press } from '@/lib/tracker'
 import { Popover } from '@/components/ui/popover'
+import { RowGrip } from '@/components/ui/row-grip'
 import { renderNote, renderNoteLine } from '@/lib/markdown'
 
 const props = defineProps<{
@@ -102,6 +103,11 @@ const props = defineProps<{
    * not given.
    */
   planned?: boolean[]
+  /**
+   * The row's grip in Edit plan (K276, RowGrip card): its key, the id of the words that say its
+   * keys, and whether the keyboard carries it. None outside Edit plan and on a programme tracker.
+   */
+  grip?: { row: string; help?: string; carried?: boolean }
 }>()
 const emit = defineEmits<{
   /** A press on a day (K201): a press, a long press or a triple press. */
@@ -182,12 +188,14 @@ const off = (i: number): boolean => props.planned?.[i] === false
       class="py-2 pr-1.5 pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:items-center screen:pl-0 short:py-0"
       :class="[
         CELL.rule,
+        grip && 'relative',
         'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-[calc(var(--n)*10)] folded:pr-0 folded:pb-0.5',
       ]"
     >
       <!-- Folded, held at the left edge while a 14-day window's days scroll under it (K247). -->
       <div
         class="flex min-h-11 min-w-0 items-center gap-2 folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
+        :class="grip && 'folded:w-full'"
       >
         <div class="flex min-w-0 flex-col gap-1 folded:gap-0.5">
           <!-- The name and its chips share a line, wrapping when they must (K43). -->
@@ -230,6 +238,16 @@ const off = (i: number): boolean => props.planned?.[i] === false
             ></div>
           </Popover>
         </div>
+        <!-- The grip (K276): in a laptop's left margin, clear of the name, so nothing moves; on a
+             phone at the end of the name's line. -->
+        <RowGrip
+          v-if="grip"
+          :row="grip.row"
+          :label="`Move ${item.name}`"
+          :help="grip.help"
+          :carried="grip.carried"
+          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-10px] folded:mr-[-10px] folded:ml-auto folded:self-start"
+        />
       </div>
     </th>
     <!-- A paused activity says so across its days (PlannerScreen card, K146): a week's seven, or in

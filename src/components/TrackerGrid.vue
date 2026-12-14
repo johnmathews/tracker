@@ -4,11 +4,14 @@ import type { Mark, MarkSet } from '@/lib/storage'
 import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Press, Tracked } from '@/lib/tracker'
 import { useGridNav } from '@/composables/gridNav'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { playDaySlide, takeDays } from '@/lib/daySlide'
 import { STRIP_REST_MS, lastOnShow, leftFor, nearStart } from '@/lib/dayStrip'
 import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
+import { blocksOf, rowsOf, type Arranged } from '@/lib/rowOrder'
+import { GRIP, useRowArrange } from '@/composables/rowArrange'
+import { GRIP_HELP } from '@/components/ui/row-grip'
 
 const props = defineProps<{
   /** The tracker id the rows belong to: each name links to its item's page in it. */
@@ -68,6 +71,12 @@ const props = defineProps<{
    * end), and the arrows' last ask. None on a laptop, in Edit plan and in the style guide.
    */
   strip?: { shown: number; last: string | null; move: StripMove }
+  /**
+   * Edit plan on an ordinary tracker (K276): each row has a grip that moves it, by pointer or by
+   * keyboard, and the grid emits the plan in its new order (`arrange`). None on a programme
+   * tracker, whose plan comes from its programme.
+   */
+  arrange?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -80,6 +89,10 @@ const emit = defineEmits<{
   'strip-rest': [key: string | null]
   /** The strip rested near its start: load weeks before `first`, its first day. */
   'strip-more': [first: string]
+  /** Edit plan's rows in a new order (K276), to save as the week's plan. */
+  arrange: [items: Tracked[]]
+  /** Words for a screen reader as a row moves: the screen's live region says them. */
+  announce: [text: string]
 }>()
 
 /** A day shows as met only when it isn't a rest day: rest beats met on screen (K218, K219). */
@@ -116,7 +129,65 @@ const table = ref<HTMLTableElement | null>(null)
 useGridNav(table, {
   widget: '[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"]',
   start: '[data-slot="day-mark-button"][aria-current="date"]',
+  // Edit plan's grips stay in the Tab order, one per row, and keep their own keys (K276).
+  free: GRIP,
 })
+
+/* ---- Moving rows in Edit plan (K276, src/composables/rowArrange.ts). ---- */
+
+const helpId = useId()
+const arranger = useRowArrange({
+  table,
+  items: () => props.items,
+  isOpen: () => false,
+  grouping: () => false,
+  reduced: () => props.reduced ?? false,
+  commit: (next: Arranged[]) => emit('arrange', next as Tracked[]),
+  announce: (text) => emit('announce', text),
+})
+// The grips' presses and keys, listened to on the table: its own are the strip's and gridNav's.
+const onArrangePress = (e: PointerEvent) => props.arrange && arranger.onPointerDown(e)
+const onArrangeKey = (e: KeyboardEvent) => props.arrange && arranger.onKeydown(e)
+const onArrangeFocusout = (e: FocusEvent) => props.arrange && arranger.onFocusout(e)
+onMounted(() => {
+  table.value?.addEventListener('pointerdown', onArrangePress, { capture: true })
+  table.value?.addEventListener('keydown', onArrangeKey)
+  table.value?.addEventListener('focusout', onArrangeFocusout)
+})
+onBeforeUnmount(() => {
+  table.value?.removeEventListener('pointerdown', onArrangePress, { capture: true })
+  table.value?.removeEventListener('keydown', onArrangeKey)
+  table.value?.removeEventListener('focusout', onArrangeFocusout)
+})
+/** The rows in their order: the plan's, or while a key carries a row, the order it shows. */
+const rows = computed(() =>
+  rowsOf(blocksOf((arranger.preview.value ?? props.items) as Tracked[]), () => false),
+)
+/** The carried row's box, where it is now. */
+const liftStyle = computed(() => {
+  const l = arranger.lift.value
+  return l
+    ? {
+        top: `${l.top}px`,
+        left: `${l.left}px`,
+        width: `${l.width}px`,
+        height: `${l.height}px`,
+        translate: `0 ${l.dy}px`,
+      }
+    : {}
+})
+/** A row's place while a pointer carries one: its shift, and whether it is the carried row. */
+function dragAttrs(key: string): Record<string, unknown> {
+  const dy = arranger.offsets.value[key]
+  const lifted = arranger.lifted.value.has(key) || arranger.carried.value === key
+  return {
+    'data-lifted': lifted ? '' : undefined,
+    'data-over': lifted && arranger.onto.value ? '' : undefined,
+    'data-onto': arranger.onto.value === key ? '' : undefined,
+    'data-shift': dy ? '' : undefined,
+    style: dy ? { '--row-dy': `${dy}px` } : undefined,
+  }
+}
 
 /**
  * Folded with more than seven days (Last 14 days, K247), the days scroll sideways at a week's
@@ -325,6 +396,8 @@ watch(
     :style="{ '--rows': items.length, '--days': days.length, ...stripStyle }"
     :data-days="days.length"
     :data-strip="strip ? '' : undefined"
+    :data-arranging="arrange ? '' : undefined"
+    :data-dragging="arranger.dragging.value ? '' : undefined"
     @scroll.passive="onScroll"
     @scrollend="atRest"
     @pointerdown="onPointerDown"
@@ -343,6 +416,8 @@ watch(
           class="p-0 screen:flex screen:flex-col screen:justify-end screen:border-b screen:border-ink folded:hidden"
         >
           <span class="sr-only" data-slot="grid-label">{{ label }}</span>
+          <!-- What every grip's description says: its keys (K276). Hidden, it is still read. -->
+          <span v-if="arrange" :id="helpId" hidden>{{ GRIP_HELP }}</span>
           <span aria-hidden="true" class="hidden flex-col pb-1 text-left short:flex">
             <slot name="corner" />
           </span>
@@ -414,27 +489,58 @@ watch(
     </thead>
 
     <tbody class="screen:contents">
-      <TrackerRow
-        v-for="(it, i) in items"
-        :key="it.id"
-        :index="i"
-        :item="it"
-        :href="itemHref(section, it.id)"
-        :details="detailsFor?.(it)"
-        :note="noteFor?.(it)"
-        :days="days"
-        :marks="marksFor(it.id)"
-        :counts="countsFor?.(it.id)"
-        :sets="setsFor?.(it)"
-        :recovery="recoveryFor?.(it)"
-        :mark-set="markSet"
-        :animation="animation"
-        :locked="lockedDays"
-        :paused="pausedFor?.(it) ?? null"
-        :planned="plannedFor?.(it)"
-        :rest="restDays"
-        @toggle="(day: number, press: Press) => $emit('toggle', it.id, day, press)"
-      />
+      <template v-for="(row, i) in rows" :key="row.key">
+        <TrackerRow
+          v-if="row.kind !== 'group'"
+          :index="i"
+          :item="row.item"
+          :href="itemHref(section, row.item.id)"
+          :details="detailsFor?.(row.item)"
+          :note="noteFor?.(row.item)"
+          :days="days"
+          :marks="marksFor(row.item.id)"
+          :counts="countsFor?.(row.item.id)"
+          :sets="setsFor?.(row.item)"
+          :recovery="recoveryFor?.(row.item)"
+          :mark-set="markSet"
+          :animation="animation"
+          :locked="lockedDays"
+          :paused="pausedFor?.(row.item) ?? null"
+          :planned="plannedFor?.(row.item)"
+          :rest="restDays"
+          :grip="
+            arrange
+              ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
+              : undefined
+          "
+          :data-row-key="row.key"
+          :data-row-kind="row.kind"
+          v-bind="dragAttrs(row.key)"
+          @toggle="(day: number, press: Press) => $emit('toggle', row.item.id, day, press)"
+        />
+      </template>
+      <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the
+           panel, and the tag that says where it will go. -->
+      <template v-if="arranger.lift.value">
+        <div
+          aria-hidden="true"
+          data-slot="row-lift"
+          class="pointer-events-none absolute z-1 rounded-sm shadow-overlay outline outline-line"
+          :style="liftStyle"
+        />
+        <div
+          v-if="arranger.lift.value.tag"
+          aria-hidden="true"
+          data-slot="row-onto-tag"
+          class="pointer-events-none absolute z-3 flex items-center justify-end pr-2"
+          :style="liftStyle"
+        >
+          <span
+            class="rounded-sm bg-ink px-3 py-1.5 text-[16px] leading-tight font-semibold whitespace-nowrap text-on-ink"
+            >{{ arranger.lift.value.tag }}</span
+          >
+        </div>
+      </template>
     </tbody>
   </table>
 </template>

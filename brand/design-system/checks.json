@@ -58,7 +58,8 @@
     "StartValueEditor",
     "TitleField",
     "NotesEditor",
-    "FormatBar"
+    "FormatBar",
+    "RowGrip"
   ],
   "extra_contrast_pairs": [
     [

@@ -35,6 +35,11 @@ export interface GridNavOptions {
   widget: string
   /** Where the tab stop starts: today's DayMark. */
   start: string
+  /**
+   * Controls that keep their own place in the Tab order and their own keys, outside the grid's one
+   * tab stop: Edit plan's grips (K276). Never parked, and focusing one doesn't enter its cell.
+   */
+  free?: string
 }
 
 export interface GridNav {
@@ -65,9 +70,13 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
     [...row.cells].filter(navigable)
   const targetOf = (cell: HTMLTableCellElement): HTMLElement =>
     cell.querySelector<HTMLElement>(options.widget) ?? cell
+  const isFree = (el: EventTarget | null): boolean =>
+    options.free !== undefined && el instanceof Element && el.closest(options.free) !== null
   const controlsIn = (cell: HTMLTableCellElement): HTMLElement[] => {
     const target = targetOf(cell)
-    return [...cell.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el !== target)
+    return [...cell.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (el) => el !== target && !isFree(el),
+    )
   }
 
   /** The cell holding an event's target, if it's in this grid's rows. */
@@ -168,6 +177,7 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
   }
 
   function onKeydown(ev: KeyboardEvent): void {
+    if (isFree(ev.target)) return
     const cell = cellOf(ev.target)
     if (!cell) return
     const target = targetOf(cell)
@@ -205,6 +215,7 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
   }
 
   function onFocusin(ev: FocusEvent): void {
+    if (isFree(ev.target)) return
     const cell = cellOf(ev.target)
     if (!cell) return
     const target = targetOf(cell)

@@ -29,6 +29,7 @@ import DayMarkSection from './sections/DayMarkSection.vue'
 import ChipSection from './sections/ChipSection.vue'
 import SectionHeaderSection from './sections/SectionHeaderSection.vue'
 import WeekGridSection from './sections/WeekGridSection.vue'
+import RowGripSection from './sections/RowGripSection.vue'
 import RecentWeeksSection from './sections/RecentWeeksSection.vue'
 import ProgrammeGridSection from './sections/ProgrammeGridSection.vue'
 import ProgrammeChartSection from './sections/ProgrammeChartSection.vue'
@@ -276,6 +277,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'One week, Monday to Sunday, as a grid: a row per item, its name a link to its page, and a DayMark per day.',
     component: WeekGridSection,
+  },
+  {
+    id: 'sg-row-grip',
+    title: 'RowGrip',
+    summary:
+      'A row’s grip in Edit plan: a 44px button that moves its row up and down the week’s plan, by pointer or by keyboard.',
+    component: RowGripSection,
   },
   {
     id: 'sg-recent-weeks',

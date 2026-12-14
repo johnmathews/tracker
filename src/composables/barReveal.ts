@@ -28,6 +28,7 @@ const NOT_A_HOLD = [
   '[data-slot="bar"]',
   '[data-slot="day-mark-button"]:not([aria-disabled="true"])',
   '[data-slot="rest-day-button"]',
+  '[data-slot="row-grip"]',
   '[data-slot="bar-handle"]',
   '[data-slot="popover-content"]',
   '[role="dialog"]',
