@@ -4,6 +4,9 @@ import { GroupField, groupOffers } from '@/components/ui/group-field'
 
 /** The activity page's Group field (GroupField card, K280). */
 
+// jsdom has no scrollIntoView; the arrow keys scroll the highlighted group into view.
+Element.prototype.scrollIntoView ??= () => {}
+
 const GROUPS = [
   { name: 'Push Ups', size: 4 },
   { name: 'Hangs', size: 1 },
