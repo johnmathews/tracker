@@ -2,7 +2,7 @@
 // the view hides (an item's chips and its note), keeps the bar out of sight under its handle, and
 // the first tracker's line repeats the page's title, which follows the strip as it scrolls.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openApp, rowPitch, settle } from './support'
+import { openApp, rowPitch, rowsOnScreen, settle } from './support'
 
 /** Settings › Appearance › Week view, then back to the week. */
 async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14 days') {
@@ -58,12 +58,17 @@ for (const { name, viewport } of [
       await pickView(page, 'Last 14 days')
       await expectChipsAndNotesHidden(grid(page))
       const view = await rowPitch(grid(page))
+      const viewAt = await rowsOnScreen(page, 'exercise')
       expect(view.length).toBeGreaterThanOrEqual(3)
       await openEditPlan(page)
       await expectChipsAndNotesHidden(grid(page))
       const edit = await rowPitch(grid(page))
       expect(edit).toHaveLength(view.length)
       for (const [i, v] of view.entries()) expect(edit[i], `row ${i + 1}`).toBeCloseTo(v, 0)
+      // The same screen: the first row where the view has it, and as many rows wholly in view.
+      const editAt = await rowsOnScreen(page, 'exercise')
+      expect(editAt.top).toBeCloseTo(viewAt.top, 0)
+      expect(editAt.whole).toBe(viewAt.whole)
     })
 
     test('Edit plan keeps the bar out of sight; the handle brings it down (K284)', async ({
@@ -74,14 +79,6 @@ for (const { name, viewport } of [
       expect(await barInView(page)).toBe(false)
       await openEditPlan(page)
       expect(await barInView(page)).toBe(false)
-      // Add exercise and Delete tracker stay, on the line under the title.
-      const add = strength(page).getByTestId('add-exercise')
-      const title = strength(page).locator('h2')
-      await expect(add).toBeVisible()
-      await expect(strength(page).getByTestId('delete-exercise')).toBeVisible()
-      expect((await add.boundingBox())!.y).toBeGreaterThan(
-        (await title.boundingBox())!.y + (await title.boundingBox())!.height - 1,
-      )
       await expect(handle(page)).toHaveAttribute('aria-label', 'Week and actions')
       await handle(page).click()
       await page.waitForTimeout(300)
@@ -94,6 +91,47 @@ for (const { name, viewport } of [
       await expect(page.locator('html.edit-screens')).toHaveCount(1)
     })
 
+    test('Edit plan’s title line holds Add, and More the daily target and Delete tracker (K284)', async ({
+      page,
+    }) => {
+      await openApp(page)
+      await pickView(page, 'Last 14 days')
+      await openEditPlan(page)
+      const title = strength(page).locator('h2')
+      const add = strength(page).getByTestId('add-icon-exercise')
+      const more = strength(page).getByTestId('more-exercise')
+      // The worded controls give way; the icons share the title's line, 44px targets.
+      await expect(strength(page).getByTestId('add-exercise')).toBeHidden()
+      await expect(strength(page).getByTestId('delete-exercise')).toBeHidden()
+      await expect(strength(page).getByTestId('exercise-a-day')).toBeHidden()
+      await expect(add).toHaveAttribute('aria-label', 'Add exercise to Strength')
+      await expect(more).toHaveAttribute('aria-label', 'More for Strength')
+      const line = (await title.boundingBox())!
+      for (const button of [strength(page).getByTestId('rename-exercise'), add, more]) {
+        const box = (await button.boundingBox())!
+        expect(box.width).toBeGreaterThanOrEqual(44)
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(Math.abs(box.y + box.height / 2 - (line.y + line.height / 2))).toBeLessThan(6)
+      }
+      // More: the daily target, kept open as it steps, and Delete tracker, which asks first.
+      await more.click()
+      const menu = page.getByRole('menu')
+      await expect(menu).toContainText('Exercises a day')
+      await expect(menu).toContainText('3 per day')
+      await menu.getByRole('menuitem', { name: 'One more a day' }).click()
+      await expect(menu).toContainText('4 per day')
+      await menu.getByRole('menuitem', { name: 'One fewer a day' }).click()
+      await expect(menu).toContainText('3 per day')
+      await menu.getByRole('menuitem', { name: 'Delete tracker' }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText('Delete Strength?')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(more).toBeFocused()
+      // Add opens the new item page.
+      await add.click()
+      await expect(page).toHaveURL(/#\/new\/exercise/)
+    })
+
     test('the first tracker’s line ends with the page’s title, clear of the handle (K285)', async ({
       page,
     }) => {
@@ -102,7 +140,7 @@ for (const { name, viewport } of [
       const folded = viewport.width < 760
       if (!folded) {
         // Not folded, the title is in the grid's corner and the line is gone (K251): the header
-        // is there for a screen reader only.
+        // is there for a screen reader only, and the page's title isn't shown.
         const header = strength(page).locator('[data-slot="section-header"]')
         expect((await header.boundingBox())!.width).toBeLessThanOrEqual(1)
       } else {
@@ -119,10 +157,14 @@ for (const { name, viewport } of [
         ).toHaveCount(1)
       }
       await openEditPlan(page)
-      // In Edit plan, the week it edits: the week holding the last day on show.
-      await expect(pageTitle(page)).toBeVisible()
-      await expect(pageTitle(page)).toHaveText(folded ? '12–18 October' : '19–25 October')
-      await expectClearOfHandle(page)
+      if (folded) {
+        // In Edit plan, the week it edits: the week holding the last day on show.
+        await expect(pageTitle(page)).toHaveText('12–18 October')
+        await expectClearOfHandle(page)
+      } else {
+        // In the corner, with the title's controls, as in the view.
+        await expect(pageTitle(page)).toBeHidden()
+      }
     })
   })
 }

@@ -68,6 +68,7 @@ import ItemPage from '@/components/ItemPage.vue'
 import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
+import { addIn } from '@/lib/screens'
 
 const store = usePlannerStore()
 const trackers = useTrackersStore()
@@ -223,7 +224,7 @@ const OPENERS: Record<
 }
 /** A tracker's Add button on the week, found by its section's heading (TrackerSection). */
 function addButton(id: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[aria-labelledby="tracker-${id}-heading"] [data-add]`)
+  return addIn(document.querySelector(`[aria-labelledby="tracker-${id}-heading"]`))
 }
 /** The tracker the new item page last added to, so Back can put focus on its Add button. */
 let leftNew: string | null = null

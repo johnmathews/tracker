@@ -14,3 +14,18 @@ export const SCREEN =
  * rows share the screen and stop where the view's do (K281).
  */
 export const SCREEN_GRID = 'full:min-h-0 full:flex-1 edit:min-h-0 edit:flex-1 folded:flex-none'
+
+/**
+ * A tracker's Add button inside `root` (`data-add`, K104, K109): the one on show, since a short
+ * screen's Edit plan swaps the worded Add for an icon (K284); where none is drawn yet, the worded
+ * one.
+ */
+export function addIn(root: ParentNode | null | undefined): HTMLElement | null {
+  const adds = [...(root?.querySelectorAll<HTMLElement>('[data-add]') ?? [])]
+  return (
+    adds.find((el) => el.getClientRects().length > 0) ??
+    adds.find((el) => el.dataset.slot !== 'section-add') ??
+    adds[0] ??
+    null
+  )
+}

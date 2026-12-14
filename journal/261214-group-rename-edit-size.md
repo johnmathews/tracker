@@ -99,10 +99,23 @@ everywhere folded, from the grip's 44px target reaching 10px past a 22.5px line.
   `edit-size.spec.ts`, `programmes.spec.ts`). WebKit on the Mac agrees.
 - The bar stays out of sight in Edit plan on a short screen. The handle, "Week and actions" there,
   brings it down over the screen; a press outside it or Esc puts it back.
-- The title line keeps the view's. The daily target, Add and Delete tracker moved to a line under
-  it at 44px, words kept. **Call John hasn't made:** one line holding everything runs under the
-  handle at 667px unless Add and Delete become bare icons; I kept the words and the second line
-  (about 52px). At 750×340 the header now takes 104px and the bar none, against 243px before.
+- First try: the title line kept the view's and the daily target, Add and Delete tracker went on
+  a line under it. John: "Edit mode is still too big": two rows on the first screen against the
+  view's three. So the line is now the view's alone: the pen, Add and More as 44px icons reaching
+  past it, and More's Menu holds the daily target (kept open as it steps) and Delete tracker. I
+  put the target behind More rather than on the line: at 667px the first tracker's half for its
+  page title can't hold "− 3 per day +" beside a long date. Where the week doesn't fold (≥760px)
+  the header lies over the grid's corner as the view's title does.
+- Measuring the first row's top, not just the pitch, found one more: at 844×390 the view itself
+  pushed the days' names 11px off the top. Fourteen narrow days made a row's tallest (49px) less
+  than its least (52px), the grid's max-height counted rows at 49, and the grid, centred in it,
+  overflowed upward. `--grid-row-max` is now held at least `--grid-row-min`. The first row now
+  stands at the same y in view and Edit plan at 844×390, 750×340 and 667×375, with Strength first
+  and with a programme tracker first, and as many rows show (e2e).
+- Reka's Menu presses an item again on the pointerup after a select that kept the menu open, so a
+  step went 3 → 5; the stepping items mark their pointerup handled.
+- John's "Week 51 on the second tracker": that screen above Strength was the wrap copy of the
+  last tracker, Beginner 5×5 (K92, K100); Strength is his first.
 
 **K285 (John's option A).** The first tracker's line ends with the bar's title, `barLabel`, so it
 follows the strip live and in Edit plan says the week. It is in the section title's type, 21.6px

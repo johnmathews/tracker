@@ -29,10 +29,11 @@
  *   top (K99); the page moves between them as between the week's.
  * - `folded:` held upright under 1000px wide, or any screen under 760px wide: the week folds,
  *   each row's name line above its seven boxes (K26).
- * - `short:` the planner's screens, landscape and 540px tall or less (a phone on its side): the
- *   chips drop out.
+ * - `short:` the planner's screens and Edit plan's, landscape and 540px tall or less (a phone on
+ *   its side): the chips and notes drop out (K284).
  * - `corner:` a short screen 760px wide or more, where the week doesn't fold: the title moves
- *   into the grid's corner. Folded the corner is gone, so the title keeps its line (K251).
+ *   into the grid's corner, in Edit plan with its controls (K284). Folded the corner is gone, so
+ *   the title keeps its line (K251).
  *
  * Declared in this order, so a later one wins over an earlier one on the same property.
  */
@@ -65,7 +66,7 @@
 }
 @custom-variant corner {
   @media screen and (orientation: landscape) and (height <= 540px) and (width >= 760px) {
-    &:where(.planner-screens *) {
+    &:where(.planner-screens *, .edit-screens *) {
       @slot;
     }
   }
@@ -183,7 +184,13 @@
       (100vw - 2 * var(--screen-pad-x) - var(--grid-name-w)) / var(--view-days, 7)
     );
     --grid-row-min: 56px;
-    --grid-row-max: min(calc(var(--u) * 82), calc(var(--view-day-w) * 1.25));
+    /* Never under the least: where fourteen days make the day narrow (a phone on its side that
+       doesn't fold), the grid's max-height counted rows shorter than they are, and the grid,
+       centred in it, pushed the days' names off the top (K284). */
+    --grid-row-max: max(
+      var(--grid-row-min),
+      min(calc(var(--u) * 82), calc(var(--view-day-w) * 1.25))
+    );
   }
   :root.edit-screens {
     --mark-max: min(128px, calc(var(--view-day-w) * 0.86));
@@ -257,10 +264,6 @@
     --week-band: 0px;
     /* The name's button has 4px above it and 4px of padding, so the band's foot reaches 6px. */
     --rest-foot: 6px;
-  }
-  /* Edit plan's controls under the title take a phone's 44px here (K284). */
-  :root.edit-screens {
-    --set-control: 44px;
   }
 }
 

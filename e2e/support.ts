@@ -618,6 +618,27 @@ export function rowPitch(grid: Locator): Promise<number[]> {
   })
 }
 
+/**
+ * Where a tracker's rows stand in the window (K284): the first row's top, and how many rows are
+ * wholly in view. `id` is the tracker's; its screen, not a wrap copy (K92).
+ */
+export function rowsOnScreen(page: Page, id: string): Promise<{ top: number; whole: number }> {
+  return page.evaluate((id) => {
+    const screen = document.querySelector(`[aria-labelledby="tracker-${id}-heading"]`)!
+    const rows = [...screen.querySelectorAll('[role="grid"] tr[data-row-kind]')].map((r) => {
+      const cells = [...r.querySelectorAll('th, td')].map((c) => c.getBoundingClientRect())
+      return {
+        top: Math.min(...cells.map((c) => c.top)),
+        bottom: Math.max(...cells.map((c) => c.bottom)),
+      }
+    })
+    return {
+      top: rows[0]!.top,
+      whole: rows.filter((r) => r.top >= 0 && r.bottom <= window.innerHeight + 0.5).length,
+    }
+  }, id)
+}
+
 /** The visitor demo's made-up account name, which the app never shows. */
 export const DEMO_GUEST = 'guest-e2edemo00000001'
 

@@ -1001,3 +1001,75 @@ describe('moving rows in Edit plan (K276)', () => {
     expect(useTrackersStore().arrange('cardio', [RUNNING, CYCLING])).toBe(false)
   })
 })
+
+describe('TrackerSection: Edit plan’s title line on a short screen (K284)', () => {
+  /** Opens a tracker's More menu, as Enter on its button does. */
+  async function openMore(id: string): Promise<void> {
+    await byId(`more-${id}`).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+  }
+  const menuText = () => document.querySelector('[role="menu"]')?.textContent ?? ''
+
+  it('has Add as an icon after the pen, named for its tracker, and A’s key', async () => {
+    await mountConfig()
+    const add = byId('add-icon-exercise')
+    expect(add.attributes('aria-label')).toBe('Add exercise to Strength')
+    expect(add.attributes('title')).toBe('Add exercise')
+    expect(add.attributes('aria-keyshortcuts')).toBe('A')
+    expect(add.attributes('data-add')).toBeDefined()
+    expect(add.element.parentElement!.className).toContain('edit:short:flex')
+    await add.trigger('click')
+    expect(location.hash).toBe('#/new/exercise')
+  })
+
+  it('steps the daily target from More, kept open, and holds it between 1 and 8', async () => {
+    await mountConfig()
+    expect(byId('more-exercise').attributes('aria-label')).toBe('More for Strength')
+    await openMore('exercise')
+    expect(menuText()).toContain('Exercises a day')
+    expect(menuText()).toContain('3 per day')
+    const up = () => document.querySelector<HTMLElement>('[data-testid="more-a-day-exercise"]')!
+    const down = () => document.querySelector<HTMLElement>('[data-testid="fewer-a-day-exercise"]')!
+    up().click()
+    await flushPromises()
+    expect(useTrackersStore().dailyTarget('exercise')).toBe(4)
+    expect(menuText()).toContain('4 per day')
+    // The pointerup after a press is marked handled, so Reka doesn't press the item again.
+    const lift = new MouseEvent('pointerup', { bubbles: true, cancelable: true })
+    up().dispatchEvent(lift)
+    expect(lift.defaultPrevented).toBe(true)
+    down().click()
+    await flushPromises()
+    expect(useTrackersStore().dailyTarget('exercise')).toBe(3)
+    for (let i = 0; i < 6; i++) {
+      down().click()
+      await flushPromises()
+    }
+    expect(useTrackersStore().dailyTarget('exercise')).toBe(1)
+    expect(down().hasAttribute('data-disabled')).toBe(true)
+  })
+
+  it('has no daily target in More for a kind without one, only Delete tracker', async () => {
+    await mountConfig(withCardio())
+    await openMore('cardio')
+    expect(menuText()).not.toContain('a day')
+    expect(document.querySelector('[data-testid="more-a-day-cardio"]')).toBeNull()
+    expect(menuText()).toContain('Delete tracker')
+  })
+
+  it('deletes the tracker from More, asking first, focus back on More after Cancel', async () => {
+    await mountConfig(withCardio())
+    await openMore('cardio')
+    document.querySelector<HTMLElement>('[data-testid="delete-menu-cardio"]')!.click()
+    await flushPromises()
+    expect(dialog()!.querySelector('h2')!.textContent).toBe('Delete Cardio?')
+    await answer('Cancel')
+    expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
+    expect(document.activeElement).toBe(byId('more-cardio').element)
+    await openMore('cardio')
+    document.querySelector<HTMLElement>('[data-testid="delete-menu-cardio"]')!.click()
+    await flushPromises()
+    await answer('Delete')
+    expect(headings()).toEqual(['Strength', 'Food'])
+  })
+})

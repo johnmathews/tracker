@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
-import { Check, ChevronDown, ChevronRight, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/vue'
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Ellipsis,
+  Minus,
+  Pencil,
+  Plus,
+  Trash2,
+} from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -14,7 +24,7 @@ import { isRecovery, metDays as daysMet } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
 import { MAX_TRACKER_NAME, type TrackerInfo } from '@/lib/trackers'
 import { TRACKER_TYPES, type Item } from '@/lib/trackerTypes'
-import { SCREEN, SCREEN_GRID } from '@/lib/screens'
+import { SCREEN, SCREEN_GRID, addIn } from '@/lib/screens'
 import { viewRowStyle } from '@/lib/viewRows'
 import { newItemHref, programmeHref } from '@/lib/routes'
 import { dayText, reasonText, weekName, weekOf } from '@/lib/programmes'
@@ -24,6 +34,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Button } from '@/components/ui/button'
 import { Stepper } from '@/components/ui/stepper'
+import { Menu, MenuItem } from '@/components/ui/menu'
 import TrackerGrid from '@/components/TrackerGrid.vue'
 import type { PausedLine } from '@/components/TrackerRow.vue'
 
@@ -213,6 +224,24 @@ function announce(text: string): void {
 function add(): void {
   location.hash = newItemHref(id.value)
 }
+/**
+ * The More menu's daily target (K284): one more or one fewer a day, the menu kept open so its
+ * header shows the new count.
+ */
+function stepTarget(ev: Event, by: 1 | -1): void {
+  ev.preventDefault()
+  const next = dayTarget.value + by
+  if (next >= MIN_DAILY_PICK && next <= MAX_DAILY_PICK) dayTarget.value = next
+}
+/**
+ * A stepping item's pointerup, marked handled: Reka presses an item again on a pointerup after a
+ * select that kept the menu open, which would step twice.
+ */
+function holdOpen(ev: PointerEvent): void {
+  ev.preventDefault()
+}
+/** The daily target shows: Daily goal on, and a kind with one (not cardio). */
+const targetShown = computed(() => planner.dailyGoal && dailyTarget.value !== null)
 
 /* ---- Add from the blank space under the last row, on the week (K236). ---- */
 
@@ -317,7 +346,7 @@ const { confirm } = useConfirm()
 function focusAfterDelete(): HTMLElement | null {
   const near = props.next ?? props.prev
   const target = near
-    ? document.querySelector<HTMLElement>(`[aria-labelledby="${headingId(near)}"] [data-add]`)
+    ? addIn(document.querySelector(`[aria-labelledby="${headingId(near)}"]`))
     : document.querySelector<HTMLElement>('[data-testid="add-tracker-button"]')
   if (target) focusOnScreen(target)
   return target
@@ -329,7 +358,17 @@ function focusAfterDelete(): HTMLElement | null {
  * pinned when asking: past midnight on Sunday the question no longer applies, and nothing ends.
  */
 async function remove(ev: MouseEvent): Promise<void> {
-  const button = ev.currentTarget as HTMLElement
+  await removeFrom(ev.currentTarget as HTMLElement)
+}
+/** Delete tracker from the More menu (K284): focus comes back to More if it stays. */
+function removeFromMenu(): void {
+  const more = document.querySelector<HTMLElement>(
+    `[aria-labelledby="${headingId(props.tracker)}"] [data-slot="section-more"]`,
+  )
+  if (more) void removeFrom(more)
+}
+/** Delete tracker, asked first, focus returning to `button` if it stays (K122). */
+async function removeFrom(button: HTMLElement): Promise<void> {
   const week = planner.weekKey
   const name = props.tracker.name
   let after: HTMLElement | null = null
@@ -448,14 +487,70 @@ async function remove(ev: MouseEvent): Promise<void> {
             v-else
             ref="pen"
             :label="`Rename ${tracker.name}`"
-            class="size-(--edit-ib) text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)"
+            class="size-(--edit-ib) text-ink-secondary hover:text-ink short:-my-2.5 [&_svg]:size-(--edit-ib-icon)"
             data-noprint
             :data-testid="`rename-${tracker.id}`"
             @click="rename"
             ><Pencil
           /></IconButton>
+          <!-- On a short screen, Edit plan's title line is the view's (K284): Add as an icon after
+               the pen, and the daily target and Delete tracker behind More. Each a 44px target that
+               reaches past the line, so the line stays the title's height. -->
+          <div
+            v-if="!renaming"
+            class="-my-2.5 hidden flex-none items-center edit:short:flex"
+            data-noprint
+          >
+            <IconButton
+              v-if="!summary"
+              :label="`${type.addLabel} to ${tracker.name}`"
+              :title="type.addLabel"
+              class="size-11 text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)"
+              data-add
+              aria-keyshortcuts="A"
+              data-slot="section-add"
+              :data-testid="`add-icon-${tracker.id}`"
+              @click="add"
+              ><Plus
+            /></IconButton>
+            <Menu
+              align="start"
+              :header-caption="targetShown ? `${type.itemsLabel} a day` : undefined"
+              :header="targetShown ? `${dayTarget} per day` : undefined"
+            >
+              <template #trigger>
+                <IconButton
+                  :label="`More for ${tracker.name}`"
+                  title="More"
+                  class="size-11 text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)"
+                  data-slot="section-more"
+                  :data-testid="`more-${tracker.id}`"
+                  ><Ellipsis
+                /></IconButton>
+              </template>
+              <template v-if="targetShown">
+                <MenuItem
+                  :disabled="dayTarget >= MAX_DAILY_PICK"
+                  :data-testid="`more-a-day-${tracker.id}`"
+                  @pointerup="holdOpen"
+                  @select="stepTarget($event, 1)"
+                  ><template #icon><Plus /></template>One more a day</MenuItem
+                >
+                <MenuItem
+                  :disabled="dayTarget <= MIN_DAILY_PICK"
+                  :data-testid="`fewer-a-day-${tracker.id}`"
+                  @pointerup="holdOpen"
+                  @select="stepTarget($event, -1)"
+                  ><template #icon><Minus /></template>One fewer a day</MenuItem
+                >
+              </template>
+              <MenuItem :data-testid="`delete-menu-${tracker.id}`" @select="removeFromMenu"
+                ><template #icon><Trash2 /></template>Delete tracker</MenuItem
+              >
+            </Menu>
+          </div>
         </template>
-        <template v-if="planner.configMode && planner.dailyGoal && dailyTarget !== null" #actions>
+        <template v-if="planner.configMode && targetShown" #actions>
           <!-- Centred on the title line (K62), the Stepper alone, reading "− 3 per day +" (K63): its
                label, "Exercises a day", is for a screen reader. -->
           <div data-slot="day-target" data-noprint>

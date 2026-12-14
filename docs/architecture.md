@@ -1353,8 +1353,15 @@ the grid's corner; a folded phone on its side keeps the title's line, K251).
   rests on its screen), and `playEditBarMotion` gets
   `barStays`, so it doesn't slide. In Edit plan the pinned handle sets AppNavbar's `pulled`, which
   brings the bar down until a `pointerdown` outside the bar and handle, or Esc (its `escape`
-  shortcut puts the bar back before leaving Edit plan). SectionHeader's `edit:short:` break puts
-  the daily target, Add and Delete tracker on a line under the title (`--set-control` 44px there).
+  shortcut puts the bar back before leaving Edit plan). TrackerSection's title slot carries Add
+  and More (`hidden edit:short:flex`, `-my-2.5`, so the line keeps the title's height) and
+  SectionHeader hides its actions and end there (`edit:short:hidden`); More is a Menu whose daily
+  target items `preventDefault` their select to stay open and their pointerup, as Reka presses an
+  item again on a pointerup after a select that kept it open. `addIn()` (lib/screens.ts) finds the
+  Add on show for the A key and focus returns (K104, K109). `corner:` reaches Edit plan too: there
+  SectionHeader is `edit:corner:absolute` over the grid's corner cell (name column wide, `--grid-head-h`
+  tall), and TrackerGrid's own corner title is `full:corner:` only. `--grid-row-max` is held at
+  least `--grid-row-min`, so the grid's max-height never counts rows shorter than they are.
 - **The page's title on a short screen (K285).** TrackerSection gives the first tracker's
   SectionHeader `page`, the store's `barLabel`, so it follows the strip's `stripLive` as the bar's
   label does; SectionHeader shows it `short:` only, `aria-hidden`, at the line's end, and holds the

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=860 subtitle="The tracker’s name as a title under the fixed week; in Edit plan its pen, daily target, Add and Delete tracker, and renaming; on a phone on its side, the page’s title at the line’s end" -->
+<!-- @dsCard group="Planner" height=1000 subtitle="The tracker’s name as a title under the fixed week; in Edit plan its pen, daily target, Add and Delete tracker, and renaming; on a phone on its side, the page’s title at the line’s end" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -59,10 +59,18 @@
   .phone .short .titleline { flex-wrap: nowrap; max-width: calc(50% - 52px); }
   .phone .short .heading { font-size: 21.6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .phone .short .page { order: 1; margin: 0 0 0 auto; font: 600 21.6px/1.25 var(--font-serif); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .phone .short .break { order: 2; flex-basis: 100%; height: 0; }
-  .phone .short .controls { order: 3; display: flex; flex-wrap: wrap; gap: 12px; }
+  .phone .short .titleline { gap: 4px; }
+  .phone .icons { display: inline-flex; flex: none; margin: -10px 0; }
   .phone .pen { width: 44px; height: 44px; }
   .phone .pen svg { width: 22px; height: 22px; }
+  .phone .pen.is-open { background: var(--tile); }
+  /* More's Menu (Menu card): its header, then the items. */
+  .more { width: 260px; margin: 8px 0 0 120px; padding: 8px; border-radius: var(--radius-md); background: var(--panel); box-shadow: var(--shadow-overlay); }
+  .more-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; border-bottom: 1px solid var(--line); }
+  .more-head .caption { color: var(--ink-secondary); font: 400 14px/1.3 var(--font-sans); }
+  .more-head .label { font: 600 15px/1.3 var(--font-sans); }
+  .more-item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; font: 600 15px/1 var(--font-sans); }
+  .more-item svg { width: 22px; height: 22px; }
 
   @media (max-width: 639px) { body { padding: var(--space-4); } }
 </style>
@@ -123,25 +131,19 @@
     <p class="page" aria-hidden="true">Last 14 days</p>
   </header>
 </div>
-<p class="variant caption">In Edit plan on a phone on its side (K284): the same line, the week at its end; the target, Add and Delete tracker under it at 44px</p>
+<p class="variant caption">In Edit plan on a phone on its side (K284): the view’s line, Add and More after the pen, the week at its end; More holds the daily target and Delete tracker</p>
 <div class="phone">
   <span class="pill" aria-hidden="true"></span>
   <header class="short">
-    <div class="titleline"><h2 class="heading" id="pe">Strength</h2><button type="button" class="pen" aria-label="Rename Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></div>
+    <div class="titleline"><h2 class="heading" id="pe">Strength</h2><span class="icons"><button type="button" class="pen icon" aria-label="Rename Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><button type="button" class="pen icon" aria-label="Add exercise to Strength" title="Add exercise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button type="button" class="pen icon is-open" aria-label="More for Strength" title="More" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></span></div>
     <p class="page" aria-hidden="true">Week 51</p>
-    <span class="break" aria-hidden="true"></span>
-    <div class="controls">
-      <div class="target" role="group" aria-label="Exercises a day">
-        <div class="stepper">
-          <button type="button" aria-label="Fewer exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-          <output aria-live="polite" class="with-suffix">3</output><span class="suffix" aria-hidden="true">per day</span>
-          <button type="button" aria-label="More exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
-        </div>
-      </div>
-      <button type="button" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add exercise</button>
-      <button type="button" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Delete tracker</button>
-    </div>
   </header>
+  <div class="more" role="menu" aria-label="More for Strength">
+    <div class="more-head"><span class="caption">Exercises a day</span><span class="label">3 per day</span></div>
+    <div role="menuitem" class="more-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>One more a day</div>
+    <div role="menuitem" class="more-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>One fewer a day</div>
+    <div role="menuitem" class="more-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Delete tracker</div>
+  </div>
 </div>
 <p class="variant caption">On paper: the section’s name in title-1, the week in the page’s heading above</p>
 <header class="section-header">

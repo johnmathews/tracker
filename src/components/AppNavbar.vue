@@ -28,6 +28,7 @@ import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
 import { NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
+import { addIn } from '@/lib/screens'
 import { BarAction } from '@/components/ui/bar-action'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -175,7 +176,7 @@ async function startSignOut(): Promise<void> {
  * window, under the bar, presses its Add button, which opens the new item page.
  */
 function addHere(): boolean {
-  const add = screenInView()?.querySelector<HTMLElement>('[data-add]')
+  const add = addIn(screenInView())
   add?.click()
   return !!add
 }

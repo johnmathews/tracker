@@ -14,6 +14,7 @@ import {
   expectNoAxeViolations,
   expectNoSidewaysScroll,
   rowPitch,
+  rowsOnScreen,
   settle,
   type Theme,
 } from './support'
@@ -67,7 +68,15 @@ async function openStory(
     theme = 'light',
     hash = '',
     account = 'alice',
-  }: { phase?: Phase; theme?: Theme; hash?: string; account?: Account },
+    programmeFirst = false,
+  }: {
+    phase?: Phase
+    theme?: Theme
+    hash?: string
+    account?: Account
+    /** The programme tracker moved to the top of the week, before Strength (K123). */
+    programmeFirst?: boolean
+  },
 ): Promise<Request[]> {
   const sent: Request[] = []
   const who = ACCOUNTS[account]
@@ -87,7 +96,15 @@ async function openStory(
       return json({ error: 'content-type' }, 415)
     if (method === 'GET' && path === '/auth/me') return json(me)
     if (method === 'GET' && path === '/auth/options') return json({ mail: false, ask: false })
-    if (method === 'GET' && path === '/state') return json(reply(who.state ?? `state-${now}`))
+    if (method === 'GET' && path === '/state') {
+      const state = reply(who.state ?? `state-${now}`) as {
+        trackers: { id: string; position: number }[]
+      }
+      if (programmeFirst) {
+        for (const t of state.trackers) t.position = t.id === TRACKER ? 0 : t.position + 1
+      }
+      return json(state)
+    }
     if (method === 'GET' && path === '/programmes') {
       if (copied) return json(reply('bob-library-copied'))
       return json(reply(published ? 'library-published' : who.library))
@@ -639,35 +656,48 @@ test.describe('at phone width', () => {
   })
 })
 
-// A phone on its side (K284): the programme tracker's rows in Edit plan keep the view's, its chips
-// ("5 × 5", "60 kg") and notes hidden in both.
+// A phone on its side (K284): Edit plan keeps the view's screen. With the programme tracker first,
+// its first row stands where the view's does, as many rows wholly in view, and its chips ("5 × 5",
+// "60 kg") and notes are hidden in both.
 for (const viewport of [
-  { width: 750, height: 340 },
   { width: 844, height: 390 },
+  { width: 750, height: 340 },
+  { width: 667, height: 375 },
 ]) {
   test.describe(`a phone on its side, ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true })
 
-    test('Edit plan keeps the programme’s rows, chips and notes hidden as in the view', async ({
-      page,
-    }) => {
-      await openStory(page, { phase: 'paused' })
+    test('Edit plan keeps a programme tracker’s rows where the view has them', async ({ page }) => {
+      await openStory(page, { phase: 'paused', programmeFirst: true })
       // The screen itself, not the copy the screens wrap round to.
       const grid = page.locator(`section[aria-labelledby] [data-testid="${TRACKER}-grid"]`)
-      await grid.scrollIntoViewIfNeeded()
+      await expect(page.locator('section[aria-labelledby]').first()).toHaveAttribute(
+        'data-tracker',
+        TRACKER,
+      )
       expect(await grid.getByTestId('item-detail').count()).toBeGreaterThan(0)
       expect(await grid.getByTestId('item-note').count()).toBeGreaterThan(0)
       await expect(grid.getByTestId('item-detail').first()).toBeHidden()
-      const view = await rowPitch(grid)
-      expect(view.length).toBeGreaterThanOrEqual(3)
+      const view = await rowsOnScreen(page, TRACKER)
+      const viewPitch = await rowPitch(grid)
       await page.keyboard.press('e')
       await settle(page)
       await expect(page.locator('html.edit-screens')).toHaveCount(1)
       await expect(grid.getByTestId('item-detail').first()).toBeHidden()
       for (const note of await grid.getByTestId('item-note').all()) await expect(note).toBeHidden()
-      const edit = await rowPitch(grid)
-      expect(edit).toHaveLength(view.length)
-      for (const [i, v] of view.entries()) expect(edit[i], `row ${i + 1}`).toBeCloseTo(v, 0)
+      const edit = await rowsOnScreen(page, TRACKER)
+      expect(edit.top).toBeCloseTo(view.top, 0)
+      expect(edit.whole).toBe(view.whole)
+      const editPitch = await rowPitch(grid)
+      expect(editPitch).toHaveLength(viewPitch.length)
+      for (const [i, v] of viewPitch.entries())
+        expect(editPitch[i], `row ${i + 1}`).toBeCloseTo(v, 0)
+      // The page's title is on the first tracker's line, whatever its kind (K285).
+      if (viewport.width < 760) {
+        await expect(
+          page.locator(`[aria-labelledby="tracker-${TRACKER}-heading"] [data-slot="section-page"]`),
+        ).toBeVisible()
+      }
     })
   })
 }

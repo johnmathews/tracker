@@ -83,18 +83,18 @@ describe('SectionHeader', () => {
     ).toBe(false)
   })
 
-  it('puts the actions and the end on a line of their own in Edit plan on a short screen (K284)', () => {
+  it('gives way to the title slot’s compact controls in Edit plan on a short screen (K284)', () => {
     const wrapper = mount(SectionHeader, {
       props: { title: 'Strength', headingId: 'h' },
       slots: { actions: '<div data-x="target" />', end: '<button>Add</button>' },
     })
-    const brk = wrapper.get('span.basis-full')
-    expect(brk.classes()).toEqual(expect.arrayContaining(['hidden', 'edit:short:block']))
-    expect(wrapper.get('[data-slot="section-end"]').classes()).toContain('short:order-3')
-    expect(
-      mount(SectionHeader, { props: { title: 'Food', headingId: 'f' } })
-        .find('span.basis-full')
-        .exists(),
-    ).toBe(false)
+    expect(wrapper.get('[data-x="target"]').element.parentElement!.className).toContain(
+      'edit:short:hidden',
+    )
+    expect(wrapper.get('[data-slot="section-end"]').classes()).toContain('edit:short:hidden')
+    // At 760px or wider the header lies over the grid's corner, as the view's title does.
+    expect(wrapper.classes()).toEqual(
+      expect.arrayContaining(['full:corner:sr-only', 'edit:corner:absolute']),
+    )
   })
 })

@@ -421,7 +421,8 @@ describe('the planner’s screens (K24–K27)', () => {
         await press('e')
         expect(editing()).toBe(true)
         const adds = wrapper.findAll('[data-add]')
-        expect(adds.map((b) => b.attributes('aria-keyshortcuts'))).toEqual(['A', 'A', 'A'])
+        // Each tracker's worded Add and its short screen's icon (K284).
+        expect(adds.map((b) => b.attributes('aria-keyshortcuts'))).toEqual(Array(6).fill('A'))
         // jsdom lays nothing out: put Cardio's screen in the window and the others out of it.
         const sections = [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')]
         sections.forEach((s, i) => {
