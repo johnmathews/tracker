@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-11T20:52:46Z",
+    "at": "2026-12-14T14:17:07Z",
     "via": "Claude Code",
-    "note": "K270-K273: the days slide for 720ms, easing in and out, and fade over 280ms under reduced motion (WeekGrid); a trackpad's sideways swipe moves the week (Header); Edit plan's frame is a line along the top only, 8px on a laptop and 4px on a phone (PlannerScreen, edit token)."
+    "note": "K276-K280: rows in Edit plan move by a grip, by pointer or keyboard (RowGrip); variations fold under a group heading whose boxes add up the day's sets, coloured by the day's best mark, and open indented under a rule (GroupRow, WeekGrid); an activity joins a group by the Group field or by a drop onto a row's middle (GroupField, ItemPage)."
   },
   "layout": "files",
   "libraries": [],
