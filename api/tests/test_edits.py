@@ -130,6 +130,7 @@ def test_words_map_to_the_stored_keys_and_back() -> None:
         "weight_kg": "weight",
         "distance_km": "distance",
         "times_a_week": "target",
+        "group": "group",
         "note": "notes",
     }
     item = {
@@ -1436,3 +1437,107 @@ def test_a_shared_name_is_refused_with_the_ids(
     assert edits.add_item(conn, config, uid, "xyoga2", WEEK, {"name": "Dips"})["tracker"] == (
         "xyoga2"
     )
+
+
+# --- groups (K277, K280) ------------------------------------------------------------------------
+
+
+def _ex(item_id: str, name: str, group: str | None = None) -> Item:
+    item: Item = {"id": item_id, "name": name, "reps": 10, "target": 3}
+    if group is not None:
+        item["group"] = group
+    return item
+
+
+GROUPED = [
+    _ex("be", "Back extensions"),
+    _ex("pu", "Push Ups", "Push Ups"),
+    _ex("sw", "Sideways", "Push Ups"),
+    _ex("ds", "Deep Squats"),
+]
+
+
+def _order(conn: sqlite3.Connection, uid: int) -> list[tuple[str, str | None]]:
+    return [(it["id"], it.get("group")) for it in plans(conn, uid)[WEEK]]
+
+
+def test_add_with_a_group_the_week_has_goes_to_its_top(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    plan(conn, uid, WEEK, GROUPED)
+    out = add(conn, config, uid, name="Lizard", reps=8, group=" push ups ")
+    new = out["item"]
+    # Spelled as the group is.
+    assert new["group"] == "Push Ups"
+    assert _order(conn, uid) == [
+        ("be", None),
+        (new["id"], "Push Ups"),
+        ("pu", "Push Ups"),
+        ("sw", "Push Ups"),
+        ("ds", None),
+    ]
+
+
+def test_add_with_a_new_group_goes_to_the_top_and_starts_it(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    plan(conn, uid, WEEK, GROUPED)
+    new = add(conn, config, uid, name="Dead hang", seconds=30, group="Hangs")["item"]
+    assert _order(conn, uid)[0] == (new["id"], "Hangs")
+    assert add(conn, config, uid, name="Plank", seconds=30, group="")["item"].get("group") is None
+
+
+def test_update_moves_an_item_into_a_group_and_out_of_it(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    plan(conn, uid, WEEK, GROUPED)
+    out = edits.update_item(conn, config, uid, "exercise", WEEK, "ds", {"group": "PUSH UPS"})
+    assert out["item"]["group"] == "Push Ups"
+    assert _order(conn, uid) == [
+        ("be", None),
+        ("ds", "Push Ups"),
+        ("pu", "Push Ups"),
+        ("sw", "Push Ups"),
+    ]
+    # Empty takes it out, to just after its group.
+    out = edits.update_item(conn, config, uid, "exercise", WEEK, "ds", {"group": "  "})
+    assert "group" not in out["item"]
+    assert _order(conn, uid) == [
+        ("be", None),
+        ("pu", "Push Ups"),
+        ("sw", "Push Ups"),
+        ("ds", None),
+    ]
+    # A new group starts where the item is; the last item out ends its group where it was.
+    edits.update_item(conn, config, uid, "exercise", WEEK, "be", {"group": "Backs"})
+    assert _order(conn, uid)[0] == ("be", "Backs")
+    edits.update_item(conn, config, uid, "exercise", WEEK, "be", {"group": ""})
+    assert _order(conn, uid)[0] == ("be", None)
+
+
+def test_update_keeps_a_group_and_its_place_when_other_fields_change(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    plan(conn, uid, WEEK, GROUPED)
+    out = edits.update_item(conn, config, uid, "exercise", WEEK, "sw", {"reps": 12})
+    assert out["item"]["group"] == "Push Ups"
+    assert [it["id"] for it in out["after"]] == ["be", "pu", "sw", "ds"]
+    # Already in the group: it stays where it is.
+    edits.update_item(conn, config, uid, "exercise", WEEK, "sw", {"group": "push ups"})
+    assert [i for i, _ in _order(conn, uid)] == ["be", "pu", "sw", "ds"]
+
+
+def test_a_group_is_refused_when_too_long_not_text_or_on_a_food(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    plan(conn, uid, WEEK, GROUPED)
+    with pytest.raises(edits.EditError) as exc:
+        add(conn, config, uid, name="Lizard", reps=8, group="x" * 41)
+    assert error(exc) == ("group", "group: is over 40 characters")
+    with pytest.raises(edits.EditError) as exc:
+        add(conn, config, uid, name="Lizard", reps=8, group=7)
+    assert error(exc)[0] == "group"
+    with pytest.raises(edits.EditError) as exc:
+        add(conn, config, uid, section="diet", name="Kale", group="Greens")
+    assert error(exc)[0] == "group"
+    assert _order(conn, uid) == [(it["id"], it.get("group")) for it in GROUPED]

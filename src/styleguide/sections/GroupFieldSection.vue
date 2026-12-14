@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { GroupField } from '@/components/ui/group-field'
+import ExampleGroup from '../parts/ExampleGroup.vue'
+import StateExample from '../parts/StateExample.vue'
+
+// The card's groups (components/GroupField/preview.html): John's Strength & Mobility tracker.
+const groups = [
+  { name: 'Push Ups', size: 4 },
+  { name: 'Hangs', size: 2 },
+]
+const archer = ref('')
+const lizard = ref('Push Ups')
+</script>
+
+<!-- The card's states (components/GroupField/preview.html): live, so typing offers the groups. -->
+<template>
+  <ExampleGroup title="On the activity page">
+    <StateExample state="Empty: type, or ↓ for the groups">
+      <GroupField
+        id="sg-group-field-empty"
+        :value="archer"
+        :groups="groups"
+        @change="(name) => (archer = name)"
+      />
+    </StateExample>
+    <StateExample state="In a group">
+      <GroupField
+        id="sg-group-field-set"
+        :value="lizard"
+        :groups="groups"
+        @change="(name) => (lizard = name)"
+      />
+    </StateExample>
+    <StateExample state="A new activity before its name">
+      <GroupField id="sg-group-field-disabled" value="" :groups="groups" disabled />
+    </StateExample>
+  </ExampleGroup>
+</template>

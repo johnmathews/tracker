@@ -92,6 +92,8 @@
   --grid-name-w: calc(var(--u) * 320);
   --grid-row-min: 76px;
   --grid-row-max: 76px;
+  /* An open group's heading line (K279, GroupRow card): shorter than a row, with no boxes. */
+  --grid-open-head: max(48px, calc(var(--u) * 56));
   /* A day's name in the WeekGrid's header, the button that marks a rest day (K223): two lines
      tall, the name at leading-tight and "rest" at 22px under it, with 4px above and below, and at
      least a 44px target, so "rest" never moves the rows (WeekGrid card, F11). */
@@ -1413,6 +1415,69 @@ table[data-slide-copy] > tbody > tr > th {
   }
   table[data-arranging] tr[data-onto] > * {
     background-color: var(--tile);
+    box-shadow:
+      inset 0 2px var(--ink),
+      inset 0 -2px var(--ink);
+  }
+  table[data-arranging] tr[data-onto] > :first-child {
+    box-shadow:
+      inset 2px 2px var(--ink),
+      inset 0 -2px var(--ink);
+  }
+  table[data-arranging] tr[data-onto] > :last-child {
+    box-shadow:
+      inset -2px 2px var(--ink),
+      inset 0 -2px var(--ink);
+  }
+}
+
+/*
+ * An open group's items (K279, GroupRow card): in from the heading by 28u, with a 3px line-colour
+ * rule down their left. On a phone they are in by 16px, and the rule runs down the name's line and
+ * the boxes' line, held at the left edge with the name while a strip of days scrolls.
+ */
+@media screen {
+  tr[data-member] > th {
+    position: relative;
+    padding-left: calc(var(--u) * 28);
+  }
+  tr[data-member] > th::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    left: calc(var(--u) * 28 * 0.3);
+    width: 3px;
+    background: var(--line);
+  }
+}
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  table[data-arranging] tr[data-onto] > th {
+    box-shadow:
+      inset 2px 2px var(--ink),
+      inset -2px 0 var(--ink);
+  }
+  table[data-arranging] tr[data-onto] > td {
+    box-shadow: inset 0 -2px var(--ink);
+  }
+  tr[data-member] > th {
+    padding-left: 0;
+  }
+  tr[data-member] > th::before {
+    content: none;
+  }
+  tr[data-member] > th > div {
+    padding-left: 16px;
+  }
+  tr[data-member] > th > div::before {
+    content: '';
+    position: absolute;
+    top: calc(-1 * var(--n) * 10);
+    bottom: calc(-2px - var(--grid-box-h));
+    left: 3px;
+    width: 3px;
+    background: var(--line);
+    z-index: 2;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1183,3 +1183,42 @@ describe('arranging a week’s rows (K276)', () => {
     expect(items(EX)[0]).toEqual(next[0])
   })
 })
+
+describe('groups (K277, K280)', () => {
+  it('puts an item in a group at its top, out of it after it, and lists the groups', () => {
+    const t = store()
+    const [a, b, c] = items(EX)
+    expect(t.setGroup(EX, b!.id, ' Upper ')).toBe(true)
+    expect(t.setGroup(EX, c!.id, 'upper')).toBe(true)
+    expect(
+      items(EX)
+        .slice(0, 3)
+        .map((it) => [it.id, (it as { group?: string }).group]),
+    ).toEqual([
+      [a!.id, undefined],
+      [c!.id, 'Upper'],
+      [b!.id, 'Upper'],
+    ])
+    expect(t.groupsOf(EX)).toEqual([{ name: 'Upper', size: 2 }])
+    // Already there: nothing changes.
+    expect(t.setGroup(EX, c!.id, 'UPPER')).toBe(false)
+    expect(t.setGroup(EX, c!.id, '')).toBe(true)
+    expect(items(EX)[2]!.id).toBe(c!.id)
+    expect(items(EX)[2]).not.toHaveProperty('group')
+  })
+
+  it('keeps an item’s group through an edit of its plan', () => {
+    const t = store()
+    const id = items(EX)[0]!.id
+    t.setGroup(EX, id, 'Upper')
+    expect(t.updateItem(EX, id, { name: 'Renamed', reps: 9, perSide: false })).toBe(true)
+    expect(items(EX)[0]).toMatchObject({ name: 'Renamed', group: 'Upper' })
+  })
+
+  it('has no groups on a food tracker, nor on a programme tracker', () => {
+    const t = store()
+    expect(t.setGroup('diet', items('diet')[0]?.id ?? 'veg', 'Greens')).toBe(false)
+    t.setProgrammes([EX])
+    expect(t.setGroup(EX, items(EX)[0]!.id, 'Upper')).toBe(false)
+  })
+})

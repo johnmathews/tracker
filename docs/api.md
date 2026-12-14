@@ -181,6 +181,12 @@ always `great-solid`. Its count is the days of recovery plus one, 1 to 4, since 
 `validate.recovery_days` takes the one away for every reader, and a count above 4 is dropped
 with the mark kept. **Steps** (`measure: "steps"`, K238) count sets exactly as reps do.
 
+**Groups** (K277). A strength or mobility item may carry `group`, 1 to 40 characters once trimmed
+(`validate.normalise_group`, `MAX_GROUP`), which folds the items that share it, case aside, under
+one row in the app's week. It lives in the item, inside `plans.items_json`, so it needed no
+migration. Cardio and food items drop it, and a blank, over-long or non-text group drops out as the
+app drops it. A group's items stay together in the plan: the moves that make a group keep them so.
+
 The schema version lives in `PRAGMA user_version`, and `db.migrate` applies each step in order at
 startup inside a transaction. Version 1 is the first six tables; version 2 adds `partial` and
 `missed` (default 0), so every tick stored before marks had kinds reads as `great`; version 3 adds
@@ -927,6 +933,13 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
 - **`measure`** (K238, K239) on `add_item` and `update_item`: `reps`, `time`, `steps` or `run`.
   Steps keep reps; a run drops sets, reps, seconds and per-side and refuses them in the same
   call; `time` needs `seconds`. The item stores `measure` only for steps and a run.
+- **`group`** (K277, K280) on `add_item` and `update_item`, for a strength or mobility item: up to 40
+  characters. Joining a group puts the item at the top of it, spelled as the group already is; a
+  group the week doesn't have yet starts where the item is (a new item goes on top). On
+  `update_item`, an empty `group` takes the item out of its group, to just after it. A food or a
+  cardio item refuses it, and so does a group over 40 characters. `week_summary` and `weeks` give
+  each item's `group` when it has one, and `item_history` gives the latest group of the weeks it
+  reads.
 - **Ids are made by the server**, in the app's shape: `x`, the time in milliseconds in base 36, and
   four random base-36 characters. An id already used in the tracker is never reused.
 - **`mark_day`** marks one item on one date. The week is that date's Monday and the day its
@@ -2007,6 +2020,8 @@ differs by default:
   `codePoints`, since a JavaScript string's `length` counts UTF-16 units.
 - A day's mark is `great`, `partial` or `missed` exactly; a literal `true` reads as `great`, and
   anything else (`1`, `"true"`, `"GREAT"`) is empty.
+- A group's name counts code points on both sides, so 40 emoji fit
+  (`parse/groups.json`).
 - Notes, My goals and the limits note are cut in code points, as Python counts a string, so an emoji is one
   character on both sides (`Array.from` in TypeScript).
 

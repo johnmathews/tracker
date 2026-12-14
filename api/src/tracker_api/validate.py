@@ -87,6 +87,8 @@ MAX_LIMITS = 1000
 MAX_NAME = 80
 #: An item's id, in characters: the bounds of the ticks and details paths, and of MCP writes.
 MAX_ITEM_ID = 128
+#: A group's name (K277), in characters once trimmed: as the app's `MAX_GROUP_NAME`.
+MAX_GROUP = 40
 #: An item's details: its notes in code points, each field's text in code points, how many fields,
 #: and the whole document as stored (compact JSON, UTF-8) in bytes.
 MAX_DETAILS_NOTES = 20_000
@@ -704,8 +706,20 @@ def normalise_exercise(v: object) -> Item | None:
     if weight is not None:
         out["weight"] = weight
     out["target"] = clamp(to_int(v.get("target"), NEW_EXERCISE_TARGET), MIN_TARGET, MAX_TARGET)
+    group = normalise_group(v.get("group"))
+    if group is not None:
+        out["group"] = group
     # An item keeps no `notes` (D3): they are the item's details, kept by week (K194).
     return out
+
+
+def normalise_group(v: object) -> str | None:
+    """An exercise's group (K277): its name trimmed, 1 to MAX_GROUP characters, else None (no
+    group). As the app's `normaliseGroup` (src/lib/rowOrder.ts)."""
+    if not isinstance(v, str):
+        return None
+    name = v.strip()
+    return name if 1 <= len(name) <= MAX_GROUP else None
 
 
 def normalise_cardio(v: object) -> Item | None:
@@ -970,8 +984,8 @@ def strict_kind_item(kind: TypeId, raw: object) -> StrictItem:
     """Like the kind's normaliser, but names what is wrong rather than dropping the item.
 
     Follows the web app's rules (`src/stores/planner.ts`): names are trimmed and may not be empty,
-    and an exercise (strength or mobility) counts reps or seconds, not both. It also caps names
-    at `MAX_NAME`.
+    and an exercise (strength or mobility) counts reps or seconds, not both, and has a group of
+    at most MAX_GROUP characters, or none. It also caps names at `MAX_NAME`.
     """
     if not isinstance(raw, dict):
         return StrictItem(None, ["item is not an object"])
@@ -989,12 +1003,25 @@ def strict_kind_item(kind: TypeId, raw: object) -> StrictItem:
         problems.append(f"name is over {MAX_NAME} characters")
     if kind in (STRENGTH.id, MOBILITY.id):
         problems += _measure_problems(raw)
+        problems += _group_problems(raw.get("group"))
     if problems:
         return StrictItem(None, problems)
     item = KIND_NORMALISERS[kind]({**raw, "name": name})
     # The checks above cover what the normaliser rejects, so it never returns None here.
     assert item is not None
     return StrictItem(item)
+
+
+def _group_problems(group: object) -> list[str]:
+    """What is wrong with an exercise's group (K277): text, at most MAX_GROUP characters once
+    trimmed. None, or text that is blank once trimmed, is no group."""
+    if group is None:
+        return []
+    if not isinstance(group, str):
+        return ["group must be text"]
+    if len(group.strip()) > MAX_GROUP:
+        return [f"group is over {MAX_GROUP} characters"]
+    return []
 
 
 def _measure_problems(raw: Mapping[str, Any]) -> list[str]:

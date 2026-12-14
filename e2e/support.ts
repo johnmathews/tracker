@@ -340,6 +340,7 @@ export async function openApp(
     noCardio = false,
     ask = false,
     exercises = [],
+    groups = {},
   }: {
     theme?: Theme
     /** The account's email is not confirmed yet, so the confirm banner shows. */
@@ -356,6 +357,8 @@ export async function openApp(
     ask?: boolean
     /** Exercises added after the mocked five, as the plan writes them. */
     exercises?: Record<string, unknown>[]
+    /** Each exercise's group by its id (K277): `{ pu: 'Upper body' }`. */
+    groups?: Record<string, string>
   } = {},
 ): Promise<{ settings: Settings | null }> {
   await page.clock.setFixedTime(TODAY)
@@ -365,6 +368,9 @@ export async function openApp(
   }
   const plan = s.exercise.plans[MONDAY]!
   plan.push(...(exercises as typeof plan))
+  for (const it of plan as { id: string; group?: string }[]) {
+    if (groups[it.id]) it.group = groups[it.id]
+  }
   for (let i = 1; i <= moreCardio; i++) {
     s.cardio.plans[MONDAY]!.push({ id: `c${i}`, name: `Cardio ${i}`, duration: 600, target: 1 })
   }

@@ -68,10 +68,11 @@ test.describe('on a laptop', () => {
     await page.keyboard.press('e')
     await settle(page)
     const grip = (await page.getByRole('button', { name: 'Move Back extensions' }).boundingBox())!
-    const top = (await page.getByRole('button', { name: 'Move Push-ups' }).boundingBox())!
+    // The top of Push-ups' row, above its middle half, which would group with it (K280).
+    const top = (await page.locator('th:has([aria-label="Move Push-ups"])').boundingBox())!
     await page.mouse.move(grip.x + 22, grip.y + 22)
     await page.mouse.down()
-    await page.mouse.move(grip.x + 22, top.y + 10, { steps: 8 })
+    await page.mouse.move(grip.x + 22, top.y + 6, { steps: 8 })
     await page.mouse.up()
     await expect
       .poll(() => names(page))

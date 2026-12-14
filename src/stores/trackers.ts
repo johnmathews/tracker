@@ -20,7 +20,7 @@ import {
   type Rest,
 } from '@/lib/storage'
 import { copyPlan, planSource, type Plans } from '@/lib/plans'
-import { sameOrder } from '@/lib/rowOrder'
+import { groupNames, joinGroup, sameOrder } from '@/lib/rowOrder'
 import * as tracker from '@/lib/tracker'
 import {
   SECTIONS,
@@ -430,6 +430,8 @@ export const useTrackersStore = defineStore('trackers', () => {
     if (!current) return false
     const next = buildItem(kindOf(id), item, input, input.target ?? current.target)
     if (!next) return false
+    // Its group is the Group field's, which saves on its own (`setGroup`).
+    if ('group' in current && current.group) (next as Exercise).group = current.group
     const items = own(id)
     items[items.findIndex((it) => it.id === item)] = next
     return true
@@ -449,6 +451,22 @@ export const useTrackersStore = defineStore('trackers', () => {
     if (!next.every((it) => ids.has(it.id)) || sameOrder(current, next)) return false
     ensure(id).plans[planner.weekKey] = next.map((it) => ({ ...it }))
     return true
+  }
+
+  /**
+   * Puts the item in the group called `name` this week (K280): at the top of it when the week has
+   * it, spelled as the group is, or a new group where the item stands. An empty name takes it out
+   * of its group, to just after it. Only a strength or mobility tracker's items have groups. False
+   * when nothing changes, or on a programme tracker.
+   */
+  function setGroup(id: string, item: string, name: string): boolean {
+    if (TRACKER_TYPES[kindOf(id)].plan !== 'exercise') return false
+    return arrange(id, joinGroup(itemsOf(id), item, name))
+  }
+
+  /** The week's groups in a tracker, in plan order, with how many items each has (K280). */
+  function groupsOf(id: string): { name: string; size: number }[] {
+    return groupNames(itemsOf(id))
   }
 
   /**
@@ -579,6 +597,8 @@ export const useTrackersStore = defineStore('trackers', () => {
     addItem,
     updateItem,
     arrange,
+    setGroup,
+    groupsOf,
     removeItem,
     setDailyTarget,
     changeDailyTarget,

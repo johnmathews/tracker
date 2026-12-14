@@ -1,0 +1,124 @@
+<!-- @dsCard group="Planner" height=880 subtitle="A group of activities: folded with the day's sets added up in the best mark's pen, open with its activities in and a rule" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GroupRow — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  section { margin: 0 0 var(--space-8); }
+  h2 { margin: 0 0 var(--space-3); color: var(--ink-secondary); }
+
+  .grid { max-width: 760px; display: grid; grid-template-columns: 240px repeat(7, minmax(0, 1fr)); }
+  .hd { padding: 0 0 12px; text-align: center; font-weight: 600; font-size: 18px; border-bottom: 1px solid var(--ink); }
+  .hd:first-child { border-bottom-color: var(--ink); }
+  .row { display: contents; }
+  .row > * { border-bottom: 1px solid var(--line); min-height: 76px; display: flex; align-items: center; }
+  .row > .c { justify-content: center; }
+  .nc { position: relative; padding: 8px 8px 8px 0; }
+  .nm { font-weight: 600; font-size: 22px; line-height: 1.2; }
+  .chip { margin-left: 8px; padding: 0 8px; border-radius: var(--radius-sm); background: var(--tile); color: var(--ink-secondary); font-size: 16px; }
+
+  .gbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
+  .gl { display: flex; align-items: center; gap: 6px; }
+  .gl svg { width: 22px; height: 22px; fill: none; stroke: var(--ink-secondary); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .gname { font-weight: 600; font-size: 22px; line-height: 1.2; }
+  .gbtn:hover .gname, .gbtn.is-hover .gname { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .gbtn:focus-visible, .gbtn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .gnames { font-size: 16px; line-height: 22px; color: var(--ink-secondary); overflow-wrap: anywhere; }
+  .row.open > * { min-height: 56px; }
+  .span { grid-column: span 7; }
+
+  .member .nc { padding-left: 28px; }
+  .member .nc::before { content: ""; position: absolute; left: 8px; top: 0; bottom: -1px; width: 3px; background: var(--line); }
+
+  /* A day's box: the hand-drawn box, and a counted day's solid fill with the number in paper. */
+  .bx { position: relative; width: 48px; height: 48px; display: grid; place-items: center; isolation: isolate; }
+  .bx svg { position: absolute; inset: -38%; width: 176%; height: 176%; fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .bx .fill { position: absolute; inset: -4%; z-index: -1; border-radius: 14%; background: var(--pen); transform: rotate(var(--t, 0deg)); }
+  .bx[data-m="partial"] .fill { background: var(--pen-partial); }
+  .bx[data-m="missed"] .fill { background: var(--pen-missed); }
+  .bx b { position: relative; font: 700 26px / 1 var(--font-serif); color: var(--canvas); }
+  .bx .zz { position: absolute; inset: 2px; z-index: -1; border-radius: 8px; background: repeating-linear-gradient(-55deg, var(--pen) 0 4px, transparent 4px 8px); }
+  .bx[data-m="partial"] .zz { background: repeating-linear-gradient(-55deg, var(--pen-partial) 0 4px, transparent 4px 8px); }
+  .bx[data-m="missed"] .zz { background: repeating-linear-gradient(-55deg, var(--pen-missed) 0 4px, transparent 4px 8px); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="box" viewBox="-4.8 -4.8 45.6 45.6"><path d="M6.5 4.8C12.5 4.3 23.5 4.6 30.2 4.9C31.4 5 31.6 6.1 31.5 7.2C31.2 13.5 31.4 22.5 31.2 29.4C31.2 30.6 30.3 31.3 29.1 31.3C22.5 31.6 13 31.2 6.6 31.4C5.4 31.4 4.7 30.6 4.7 29.4C4.6 22.8 4.9 13 4.6 6.8C4.6 5.6 5.4 4.9 6.5 4.8Z"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+</svg>
+
+<section aria-labelledby="h-folded">
+  <h2 class="label" id="h-folded">Folded: the day's sets added up, in the best mark's pen</h2>
+  <div class="grid" role="presentation">
+    <div class="hd"></div><div class="hd">Mon</div><div class="hd">Tue</div><div class="hd">Wed</div><div class="hd">Thu</div><div class="hd">Fri</div><div class="hd">Sat</div><div class="hd">Sun</div>
+    <div class="row">
+      <div class="nc"><button class="gbtn" type="button" aria-expanded="false" aria-label="Push Ups: Push Ups, Sideways, Lizard, Diamond. A group of 4."><span class="gl"><span class="gname">Push Ups</span><svg aria-hidden="true"><use href="#down"/></svg></span><span class="gnames">Push Ups · Sideways · Lizard · Diamond</span></button></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="great"><span class="fill" style="--t:-4deg"></span><svg><use href="#box"/></svg><b>7</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="partial"><span class="fill" style="--t:3deg"></span><svg><use href="#box"/></svg><b>2</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="missed"><span class="fill" style="--t:-2deg"></span><svg><use href="#box"/></svg><b>1</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="great"><span class="fill" style="--t:5deg"></span><svg><use href="#box"/></svg><b>4</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+    <div class="row">
+      <div class="nc"><button class="gbtn is-hover is-focus" type="button" aria-expanded="false" aria-label="Hangs: Dead hang, Active hang. A group of 2."><span class="gl"><span class="gname">Hangs</span><svg aria-hidden="true"><use href="#down"/></svg></span><span class="gnames">Dead hang · Active hang</span></button></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="great"><span class="fill" style="--t:2deg"></span><svg><use href="#box"/></svg><b>3</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="partial"><span class="fill" style="--t:-5deg"></span><svg><use href="#box"/></svg><b>2</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-open">
+  <h2 class="label" id="h-open">Open: the activities in from the heading, with a rule</h2>
+  <div class="grid" role="presentation">
+    <div class="hd"></div><div class="hd">Mon</div><div class="hd">Tue</div><div class="hd">Wed</div><div class="hd">Thu</div><div class="hd">Fri</div><div class="hd">Sat</div><div class="hd">Sun</div>
+    <div class="row open">
+      <div class="nc"><button class="gbtn" type="button" aria-expanded="true" aria-label="Hangs: Dead hang, Active hang. A group of 2."><span class="gl"><span class="gname">Hangs</span><svg aria-hidden="true"><use href="#up"/></svg></span></button></div>
+      <div class="span" aria-hidden="true"></div>
+    </div>
+    <div class="row member">
+      <div class="nc"><span class="nm">Dead hang<span class="chip">3 × 30 s</span></span></div>
+      <div class="c"><span class="bx" data-m="great"><span class="fill" style="--t:2deg"></span><svg><use href="#box"/></svg><b>2</b></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx" data-m="partial"><span class="fill" style="--t:-3deg"></span><svg><use href="#box"/></svg><b>1</b></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+    <div class="row member">
+      <div class="nc"><span class="nm">Active hang</span></div>
+      <div class="c"><span class="bx" data-m="great"><span class="zz"></span><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx" data-m="partial"><span class="zz"></span><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+    <div class="row">
+      <div class="nc"><span class="nm">Deep Squats<span class="chip">2 × 2 min</span></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+  </div>
+</section>
+<script></script>
+</body>
+</html>

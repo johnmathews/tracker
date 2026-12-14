@@ -51,6 +51,7 @@ describe('a group’s name (K277)', () => {
     expect(normaliseGroup('x'.repeat(MAX_GROUP_NAME))).toHaveLength(40)
     expect(normaliseGroup('x'.repeat(MAX_GROUP_NAME + 1))).toBeUndefined()
     expect(normaliseGroup(7)).toBeUndefined()
+    expect(normaliseGroup('💪'.repeat(40))).toBe('💪'.repeat(40))
     expect(normaliseGroup(null)).toBeUndefined()
   })
 
@@ -63,6 +64,8 @@ describe('a group’s name (K277)', () => {
   it('takes an activity’s name, cut to 40', () => {
     expect(groupNameFrom(' Deep Squats ')).toBe('Deep Squats')
     expect(groupNameFrom(`${'a'.repeat(39)} b`)).toBe('a'.repeat(39))
+    // Characters are code points, as the API counts them: an emoji is one.
+    expect(groupNameFrom('💪'.repeat(45))).toBe('💪'.repeat(40))
   })
 })
 

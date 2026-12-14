@@ -1388,3 +1388,35 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
     expect(trackerView('exercise').plans['2026-10-19']!.map((e) => e.id)).toEqual(['ks', 'pu'])
   })
 })
+
+describe('the Group field (K280)', () => {
+  it('puts an exercise in a group, at its top, and takes it out again', async () => {
+    mountPage('exercise', 'ks')
+    const field = wrapper!.get('[data-testid="item-group-field"]')
+    expect((field.element as HTMLInputElement).value).toBe('')
+    await field.setValue('Swings')
+    await field.trigger('input')
+    await field.trigger('keydown', { key: 'Enter' })
+    await nextTick()
+    const trackers = useTrackersStore()
+    expect(trackers.itemsOf('exercise')[0]).toMatchObject({ id: 'ks', group: 'Swings' })
+    expect((field.element as HTMLInputElement).value).toBe('Swings')
+    // Push-ups joins it, at its top.
+    expect(trackers.setGroup('exercise', 'pu', 'swings')).toBe(true)
+    expect(trackers.itemsOf('exercise').map((it) => it.id)).toEqual(['pu', 'ks'])
+    await field.setValue('')
+    await field.trigger('blur')
+    expect(trackers.itemsOf('exercise')[1]).not.toHaveProperty('group')
+  })
+
+  it('isn’t on a food’s page', () => {
+    mountPage('diet', 'fish')
+    expect(wrapper!.find('[data-testid="item-group-field"]').exists()).toBe(false)
+  })
+
+  it('isn’t on a programme activity’s page', () => {
+    useTrackersStore().setProgrammes(['exercise'])
+    mountPage('exercise', 'ks')
+    expect(wrapper!.find('[data-testid="item-group-field"]').exists()).toBe(false)
+  })
+})

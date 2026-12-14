@@ -249,7 +249,10 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
     │                   its foot (K42)
     └── TrackerGrid.vue a <table> (WeekGrid card): day names, one TrackerRow per item, the
         │               kind's chips, and the days that met the tracker's daily target
-        │               (in Edit plan a RowGrip per row moves it, K276, §6.9)
+        │               (in Edit plan a RowGrip per row moves it, K276, §6.9); in a strength
+        │               or mobility tracker a GroupRow per group (§6.10)
+        ├── GroupRow.vue    a group's heading (K277 to K279): folded, its name, its items' names
+        │                   and a box a day with the sets added up; a press opens or folds it
         └── TrackerRow.vue  name (a link to the item's page) and chips on one line, the
                             item's notes under them, from the details store (a button
                             opening a Popover, K43); 7 × DayMark, the same in
@@ -672,6 +675,14 @@ The names went to `-v10` on 2026-12-08, when an exercise could be counted in ste
 keeps only its weight and goal, with reps 0. A `-v9` cache and outbox move as they are, and their
 items read as reps or time, as before. A tab still open on `-v9` code would write the cache back
 without the measure, so a steps item would read as reps and a run as an empty exercise.
+
+**Groups (K277).** A strength or mobility item may carry `group`, a name of 1 to 40 characters
+that `normaliseExercise` and `normaliseMobility` trim, dropping anything else (blank, too long, not
+text). Cardio and food drop it. Items with the same group, case aside, are one block in the plan,
+kept together by the moves that make groups (`src/lib/rowOrder.ts`, §6.10). The cache kept its
+`-v10` name, since an older tab that rewrote it would lose the groups and nothing else: it can't
+empty a mark, as the earlier changes could. The shared case in `fixtures/transfer/parse/groups.json`
+keeps the app's and the API's rules in step.
 
 **Migration.** Before weekly plans, one list served every week: `{ exercises, log }` under
 `tracker-v1` (the design prototype's shape, under its key renamed) and `{ foods, log }` under
@@ -1220,6 +1231,9 @@ Each grid is one tab stop, following the WAI-ARIA grid pattern with a roving tab
 - **Keys.** Arrows move cell by cell over the names and days, and never
   wrap. Home and End go along the row, Ctrl+Home and Ctrl+End to the grid's ends. An `aria-hidden`
   cell is skipped.
+- **Groups (K279).** A group's heading is a widget: its button (`data-slot="group-toggle"`), on
+  which Enter or Space opens or folds the group. Its folded boxes are `aria-hidden`, so the keys
+  pass over them.
 - **Grips (K276).** In Edit plan each row has a grip, a `RowGrip` button (`free: GRIP` in
   `createGridNav`). The grid leaves grips out of its roving focus: each keeps its own place in the
   Tab order, and its own keys. §6.9 has what they do.
@@ -1444,6 +1458,40 @@ The grip takes the press itself (`touch-action: none`), so a finger drags from i
 gestures that read a touch on the page leave it alone: the bar's long press (`NOT_A_HOLD`), the
 week's swipe (`NOT_A_SWIPE`) and the screens' sprint (`useScreenSprint`). Under reduced motion
 nothing slides or settles.
+
+### 6.10 Groups
+
+A strength or mobility tracker's items with the same `group` (§4) fold under one heading row in the
+week (K277 to K280, mockup `261214-activity-groups`):
+
+- **The rows.** `TrackerGrid` takes `groups` (TrackerSection sets it for an exercise plan with no
+  programme) and builds its rows with `rowsOf(blocksOf(items), isOpen)`: a group's heading, then
+  its items when it is open. A grid row's height comes from `--row-tracks`, so an open heading
+  takes a shorter track (`--grid-open-head`) than an item's.
+- **The heading.** `GroupRow` draws the group's name and a chevron in a button, with the items'
+  names under it while folded. The names are a space apart in the text and joined by a CSS
+  " · ", so the words on show are the start of the button's name (WCAG 2.5.3). Folded, each day is
+  one `aria-hidden` DayMark drawing from `groupDay` (`src/lib/groupDay.ts`): the sets added up over
+  the items the day's week plans, a mark with no count or a run's day adding 1, in the best mark's
+  pen (K278). A day none of them has marked is an empty box, and in a rolling window a day whose
+  week plans none of them has no box. A press anywhere on the row opens it, never marking a day.
+- **Open or folded** is kept per device: `useOpenGroups` (`src/composables/openGroups.ts`) holds
+  the open groups' keys (`<tracker>|g:<name>`) in `localStorage` `tracker-open-groups-v1`. A group
+  starts folded.
+- **Open (K279).** Each item's row carries `data-member`, and main.css puts its name cell in by
+  28u with a 3px `line` rule down the left; folded (a phone), the rule runs down the name's line
+  and the boxes' line, 3px in, and stays at the edge while the days scroll.
+- **Making a group (K280).** In Edit plan a row let go over another row's middle half groups with
+  it (`resolveDrop`'s `onto`, §6.9): "Group with Deep Squats" names a new group after that row,
+  cut to 40 characters, and "Add to Push Ups" joins the group at its top. A member carried out of
+  its group's rows leaves it. The keys move a row but never group it: on the activity page the
+  Group field (`src/components/ui/group-field`, GroupField card), a combobox that offers the
+  tracker's groups (`trackers.groupsOf`) or a new one, does it by name through `trackers.setGroup`,
+  which joins the group at its top (`joinGroup`) or, given "", takes the item out to just after
+  the group (`clearGroup`). The field shows for a strength or mobility item in the week, or a new
+  one once it has a name, and never for a programme's.
+- **The API** keeps `group` in the plan it stores, checks it as the app does, and takes it in
+  `add_item` and `update_item` ([mcp.md](mcp.md)); the reports give each item's group.
 
 ## 7. Accounts and sync
 

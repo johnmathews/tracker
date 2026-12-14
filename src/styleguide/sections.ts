@@ -30,6 +30,8 @@ import ChipSection from './sections/ChipSection.vue'
 import SectionHeaderSection from './sections/SectionHeaderSection.vue'
 import WeekGridSection from './sections/WeekGridSection.vue'
 import RowGripSection from './sections/RowGripSection.vue'
+import GroupRowSection from './sections/GroupRowSection.vue'
+import GroupFieldSection from './sections/GroupFieldSection.vue'
 import RecentWeeksSection from './sections/RecentWeeksSection.vue'
 import ProgrammeGridSection from './sections/ProgrammeGridSection.vue'
 import ProgrammeChartSection from './sections/ProgrammeChartSection.vue'
@@ -144,6 +146,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       "A page's title that is also its field: a click puts the cursor in the name where it landed (K257).",
     component: TitleFieldSection,
+  },
+  {
+    id: 'sg-group-field',
+    title: 'GroupField',
+    summary:
+      'The activity page’s Group field: plain words that offer the tracker’s groups as you type, or a new one, and save on a pick, Enter or leaving.',
+    component: GroupFieldSection,
   },
   {
     id: 'sg-notes-editor',
@@ -284,6 +293,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'A row’s grip in Edit plan: a 44px button that moves its row up and down the week’s plan, by pointer or by keyboard.',
     component: RowGripSection,
+  },
+  {
+    id: 'sg-group-row',
+    title: 'GroupRow',
+    summary:
+      'A group of activities in the week: folded, its name, its activities’ names and one box a day with the sets added up; open, its activities in from it with a rule.',
+    component: GroupRowSection,
   },
   {
     id: 'sg-recent-weeks',

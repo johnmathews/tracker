@@ -23,7 +23,9 @@ export const MAX_GROUP_NAME = 40
 export function normaliseGroup(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined
   const name = v.trim()
-  return name.length >= 1 && name.length <= MAX_GROUP_NAME ? name : undefined
+  // Code points, as the API counts them (len in Python), so an emoji is one character.
+  const length = [...name].length
+  return length >= 1 && length <= MAX_GROUP_NAME ? name : undefined
 }
 
 /** Which group a name is: names that differ only in case are one group. */
@@ -218,9 +220,9 @@ export function clearGroup<T extends Arranged>(items: readonly T[], id: string):
   return flatten(out.blocks)
 }
 
-/** A group's name from an item's name: the first 40 characters, trimmed. */
+/** A group's name from an item's name: the first 40 characters (code points), trimmed. */
 export function groupNameFrom(name: string): string {
-  return name.trim().slice(0, MAX_GROUP_NAME).trim()
+  return [...name.trim()].slice(0, MAX_GROUP_NAME).join('').trim()
 }
 
 /**

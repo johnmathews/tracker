@@ -525,6 +525,16 @@ DistanceArg = Annotated[
     float | None, Field(description="Cardio trackers only: distance in km, 0 to 1000 (0 clears).")
 ]
 TimesArg = Annotated[int | None, Field(description="The goal: times a week, 0 to 7.")]
+GroupArg = Annotated[
+    str | None,
+    Field(
+        description="A strength or mobility item's group, up to 40 characters: items with the "
+        "same group (case aside) fold together under its name in the week, the way Push Ups, "
+        "Sideways and Lizard sit under Push Ups. Joining a group puts the item at the top of "
+        "it; a group the week doesn't have yet starts where the item is. On update_item an "
+        "empty text takes the item out of its group, to just after it."
+    ),
+]
 #: What the reads of many items say about their notes.
 NOTES_CUT = (
     'Notes are cut at 500 characters, ending in "…"; `item_history` gives an item\'s whole note.'
@@ -1164,7 +1174,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         "no sets, reps or seconds; a mobility item has no weight. A cardio item has `seconds` "
         "(the whole "
         "session), `distance_km`, either, both or neither. A new item's goal is 3 times a week "
-        f"unless `times_a_week` is given. {SHOWN_HELP} {CARRIED_HELP} {NOTE_HELP} {UNDO_HELP} "
+        "unless `times_a_week` is given. An exercise given a `group` the week has goes to the "
+        f"top of that group instead. {SHOWN_HELP} {CARRIED_HELP} {NOTE_HELP} {UNDO_HELP} "
         f"{PROGRAMME_TRACKER_HELP} Needs a write token.",
         annotations=ADDING,
     )
@@ -1180,6 +1191,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         weight_kg: WeightArg = None,
         distance_km: DistanceArg = None,
         times_a_week: TimesArg = None,
+        group: GroupArg = None,
         note: NoteArg = None,
         section: SectionArg = None,
     ) -> edits.PlanEdit:
@@ -1193,6 +1205,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             "weight_kg": weight_kg,
             "distance_km": distance_km,
             "times_a_week": times_a_week,
+            "group": group,
             "note": note,
         }
         ref, target = _ref(tracker, section), week or config.this_week()
@@ -1202,8 +1215,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         title="Update item",
         description="Change one item in a week's plan: only the fields given change, and the "
         "item keeps its id and its marks. Use it to rename an item, change its goal "
-        "(`times_a_week`), an exercise's measure, sets, reps or weight, a cardio item's seconds or "
-        f"distance, or its note. {SHOWN_HELP} {CARRIED_HELP} "
+        "(`times_a_week`), an exercise's measure, sets, reps, weight or group, a cardio item's "
+        f"seconds or distance, or its note. {SHOWN_HELP} {CARRIED_HELP} "
         f"{NOTE_HELP} A note alone copies no week. {UNDO_HELP} {PROGRAMME_TRACKER_HELP} A note "
         "alone is still taken there, since it changes no plan. Needs a write token.",
         annotations=SETTING,
@@ -1221,6 +1234,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         weight_kg: WeightArg = None,
         distance_km: DistanceArg = None,
         times_a_week: TimesArg = None,
+        group: GroupArg = None,
         note: NoteArg = None,
         section: SectionArg = None,
     ) -> edits.PlanEdit:
@@ -1234,6 +1248,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             "weight_kg": weight_kg,
             "distance_km": distance_km,
             "times_a_week": times_a_week,
+            "group": group,
             "note": note,
         }
         ref, target = _ref(tracker, section), week or config.this_week()

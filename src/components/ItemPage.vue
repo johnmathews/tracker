@@ -46,6 +46,7 @@ import { NotesEditor } from '@/components/ui/notes-editor'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
 import { TitleField } from '@/components/ui/title-field'
+import { GroupField } from '@/components/ui/group-field'
 
 const props = defineProps<{
   /** The item's tracker id. */
@@ -104,6 +105,22 @@ const programme = computed(() => trackers.isProgramme(props.section))
 const inWeek = computed(() =>
   programme.value ? null : (src.value.items.find((it) => it.id === itemId.value) ?? null),
 )
+/**
+ * The Group field (K280): a strength or mobility item's, in the week or new, not a programme's.
+ * A new item's field waits for its name, since until then there is nothing to group.
+ */
+const groupable = computed(
+  () => isExercise.value && !programme.value && (!!inWeek.value || isNew.value),
+)
+const groupValue = computed(() => {
+  const it = inWeek.value as { group?: string } | null
+  return it?.group ?? ''
+})
+/** Into the group named, at its top, or out of its group for "" (K280). Saved like the plan. */
+function onGroup(name: string): void {
+  if (itemId.value) trackers.setGroup(props.section, itemId.value, name)
+}
+
 /** The item in the week, a programme's too: its name. */
 const ownItem = computed(() => src.value.items.find((it) => it.id === itemId.value) ?? null)
 /** Its plan closest to the week opened (the latest before it, else the earliest after), shown
@@ -725,6 +742,16 @@ const filled = computed(() =>
     >
       {{ weekLine }}
     </p>
+    <!-- The Group field (K280), under the week line: activities with one group fold together. -->
+    <GroupField
+      v-if="groupable && !arranging"
+      class="mb-[calc(var(--u)*28)]"
+      :value="groupValue"
+      :groups="trackers.groupsOf(section)"
+      :disabled="isNew"
+      data-noprint
+      @change="onGroup"
+    />
     <!-- Arranging (K66): every section, hidden ones too, as its heading over Show and the moves. -->
     <template v-if="arranging">
       <p :class="LEDE" class="mb-[calc(var(--u)*16)]" data-testid="item-arrange-line">

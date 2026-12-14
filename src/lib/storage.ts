@@ -2,6 +2,7 @@ import { isTheme, type Theme } from '@/lib/theme'
 import type { Plans } from '@/lib/plans'
 import { normaliseItemSections, type ItemSections } from '@/lib/itemSections'
 import { isPressAnimation, type PressAnimation } from '@/lib/pressAnimation'
+import { normaliseGroup } from '@/lib/rowOrder'
 
 /**
  * What an exercise counts when it isn't reps or time (K238, K239): `steps` is reps under its own
@@ -32,6 +33,11 @@ export type Exercise = {
   weight?: number
   /** Weekly goal in days, 0–7. */
   target: number
+  /**
+   * The group it folds under in the week (K277): trimmed, 1 to 40 characters, and absent when it
+   * has none. Items with the same group, whatever its case, sit together under its name.
+   */
+  group?: string
 }
 
 export type Food = {
@@ -578,7 +584,7 @@ export function liftNotes(v: unknown, normalise: (item: unknown) => object | nul
 /**
  * An exercise as stored: a strength or mobility item. Steps (K238) keeps every field reps does,
  * and no time; a run (K239) keeps its weight and goal and drops its sets, time and sides, with
- * reps 0. As the API's `normalise_exercise`.
+ * reps 0. Any of them keeps its group (K277). As the API's `normalise_exercise`.
  */
 export function normaliseExercise(v: unknown): Exercise | null {
   if (!isRecord(v) || typeof v.id !== 'string' || typeof v.name !== 'string') return null
@@ -593,6 +599,7 @@ export function normaliseExercise(v: unknown): Exercise | null {
       reps: 0,
       ...(weight !== undefined ? { weight } : {}),
       target,
+      ...groupOf(v.group),
     }
   }
   const sets = toInt(v.sets, 0)
@@ -609,7 +616,14 @@ export function normaliseExercise(v: unknown): Exercise | null {
     ...(typeof v.perSide === 'boolean' ? { perSide: v.perSide } : {}),
     ...(weight !== undefined ? { weight } : {}),
     target,
+    ...groupOf(v.group),
   }
+}
+
+/** An item's group as stored (K277): `{ group }` when it has one, else nothing. */
+function groupOf(v: unknown): { group?: string } {
+  const group = normaliseGroup(v)
+  return group === undefined ? {} : { group }
 }
 
 /**

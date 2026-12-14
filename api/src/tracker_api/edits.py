@@ -87,6 +87,7 @@ from .validate import (
     MAX_DETAILS_NOTES,
     MAX_DISTANCE,
     MAX_DURATION,
+    MAX_GROUP,
     MAX_ITEM_ID,
     MAX_RECOVERY_COUNT,
     MAX_SETS,
@@ -105,6 +106,7 @@ from .validate import (
     is_mark,
     is_recovery,
     is_week,
+    normalise_group,
     normalise_kind_items,
     recovery_days,
     strict_kind_item,
@@ -122,6 +124,7 @@ WORDS: dict[str, str] = {
     "weight_kg": "weight",
     "distance_km": "distance",
     "times_a_week": "target",
+    "group": "group",
     "note": "notes",
 }
 KEYS: dict[str, str] = {key: word for word, key in WORDS.items()}
@@ -333,6 +336,14 @@ def _field(kind: TypeId, word: str, value: object) -> object:
         if word == "note" and len(value.strip(BLANK)) > MAX_DETAILS_NOTES:
             raise EditError(word, f"is over {MAX_DETAILS_NOTES:,} characters")
         return value
+    if word == "group":
+        if not isinstance(value, str):
+            raise EditError(word, "must be text, or empty to take the item out of its group")
+        name = value.strip()
+        if len(name) > MAX_GROUP:
+            raise EditError(word, f"is over {MAX_GROUP} characters")
+        # Empty takes the item out of its group: None takes the key away.
+        return name or None
     if word == "measure":
         if value not in TOOL_MEASURES:
             raise EditError(word, f"must be one of {', '.join(TOOL_MEASURES)}")
@@ -594,6 +605,67 @@ def _edit_plan(
     )
 
 
+def _group_key(item: Item) -> str | None:
+    """Which group an item is in, case aside, or None."""
+    name = item.get("group")
+    return name.strip().lower() if isinstance(name, str) and name.strip() else None
+
+
+def _blocks(items: list[Item]) -> list[list[Item]]:
+    """The plan as blocks, as the app's `blocksOf` (src/lib/rowOrder.ts): each item on its own,
+    or with the others of its group, the group where its first item is (K277)."""
+    out: list[list[Item]] = []
+    groups: dict[str, list[Item]] = {}
+    for it in items:
+        key = _group_key(it)
+        if key is None:
+            out.append([it])
+        elif key in groups:
+            groups[key].append(it)
+        else:
+            groups[key] = [it]
+            out.append(groups[key])
+    return out
+
+
+def _take_out(items: list[Item], item_id: str) -> tuple[list[list[Item]], int, Item, str | None]:
+    """The item out of the plan: the blocks left, where it was among them, the item, and its
+    group's key. Out of a group it lands after the group, or where the group was when it was
+    the group's last item. The item must be in `items`."""
+    blocks = _blocks(items)
+    at = next(i for i, b in enumerate(blocks) if any(it["id"] == item_id for it in b))
+    block = blocks[at]
+    item = next(it for it in block if it["id"] == item_id)
+    key = _group_key(item)
+    block.remove(item)
+    if key is not None and block:
+        at += 1
+    elif not block:
+        blocks.pop(at)
+    return blocks, at, item, key
+
+
+def _join_group(items: list[Item], item_id: str, name: str | None) -> list[Item]:
+    """The item into the group `name` (K280), as the app's `joinGroup`: at the top of it when
+    the plan has the group, spelled as the group is, or a new group of its own where it stands.
+    None takes it out of its group, to just after the group (`clearGroup`)."""
+    group = normalise_group(name)
+    blocks, at, item, key = _take_out(items, item_id)
+    if group is None:
+        if key is None:
+            return items
+        blocks.insert(at, [{k: v for k, v in item.items() if k != "group"}])
+        return [it for b in blocks for it in b]
+    if key == group.lower():
+        return items
+    target = next((b for b in blocks if _group_key(b[0]) == group.lower()), None)
+    if target is not None:
+        target.insert(0, {**item, "group": target[0]["group"]})
+    else:
+        blocks.insert(at, [{**item, "group": group}])
+    return [it for b in blocks for it in b]
+
+
 def _ids(tracked: Tracked) -> set[str]:
     """Every id the tracker has used: in any week's plan, or in the log."""
     ids = {it["id"] for items in tracked["plans"].values() for it in items}
@@ -610,18 +682,21 @@ def add_item(
     fields: Mapping[str, object],
 ) -> PlanEdit:
     """Add an item to the top of the week's list (K275), with a new id: the stores' `addExercise`,
-    `addCardio`, `addFood`.
+    `addCardio`, `addFood`. With a `group` the week has, it goes to the top of that group (K280).
     A `note` becomes the new item's notes, in its details."""
     found = find(conn, user_id, tracker)
     _not_programme(conn, user_id, found)
     kind = found["kind"]
     changes = _changes(kind, fields)
     note = changes.pop("notes", None)
+    group = changes.pop("group", None)
 
     def add(items: list[Item], tracked: Tracked) -> tuple[list[Item], Item]:
         taken = _ids(tracked) | {it["id"] for it in default_items(found["id"])}
         item = _strict(kind, {**changes, "id": new_id(taken)})
-        return [item, *items], item
+        # At the top (K275), or at the top of its group when the week has it (K280).
+        after = _join_group([item, *items], item["id"], group)
+        return after, next(it for it in after if it["id"] == item["id"])
 
     return _edit_plan(conn, config, user_id, found, week, add, note=note, new_item=True)
 
@@ -636,8 +711,9 @@ def update_item(
     fields: Mapping[str, object],
 ) -> PlanEdit:
     """Change the fields given of one item in the week, keeping its id, its place and the rest:
-    the stores' `updateExercise`, `updateCardio`, `updateFood`. A `note` is the item's notes in
-    its details for today's week and the weeks after it; given alone, it writes no plan."""
+    the stores' `updateExercise`, `updateCardio`, `updateFood`. A `group` moves it to the top of
+    that group, or, empty, out of its group to just after it (K280). A `note` is the item's notes
+    in its details for today's week and the weeks after it; given alone, it writes no plan."""
     found = find(conn, user_id, tracker)
     kind = found["kind"]
     changes = _changes(kind, fields)
@@ -648,13 +724,26 @@ def update_item(
         _not_programme(conn, user_id, found)
     item_id = _item_id(item_id)
 
+    regroup = "group" in changes
+    group = changes.pop("group", None)
+
     def update(items: list[Item], _: Tracked) -> tuple[list[Item], Item]:
         i = _find(items, item_id, week)
         items[i] = _strict(kind, {**items[i], **changes})
-        return items, items[i]
+        if regroup:
+            # Into a group at its top, or out of one to just after it (K280).
+            items = _join_group(items, item_id, group)
+        return items, next(it for it in items if it["id"] == item_id)
 
     return _edit_plan(
-        conn, config, user_id, found, week, update, note=note, plan_changes=bool(changes)
+        conn,
+        config,
+        user_id,
+        found,
+        week,
+        update,
+        note=note,
+        plan_changes=bool(changes) or regroup,
     )
 
 

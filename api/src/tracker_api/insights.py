@@ -195,6 +195,8 @@ class ItemWeek(TypedDict):
     distance_km: NotRequired[int | float]
     #: An exercise that counts steps or is a run (K238-K241); left out for reps or time.
     measure: NotRequired[Measure]
+    #: The group an exercise folds under in the week (K277); left out when it has none.
+    group: NotRequired[str]
     #: "" when the item has none.
     notes: str
     #: Each day's mark kind, Monday first; the drawing is left out.
@@ -260,6 +262,8 @@ class ItemHistory(TypedDict):
     item_id: str
     #: Its name in the latest week that shows it; None when no week in the range does.
     name: str | None
+    #: Its group (K277) in the latest week that shows it; left out when it has none there.
+    group: NotRequired[str]
     #: The item's whole note in the range's last week, today's, uncut (up to 20,000 code
     #: points); "" when it has none. The readers of many items cut theirs at MAX_NOTES; read it
     #: here before writing one back.
@@ -508,6 +512,7 @@ def _item_week(
         "target": item["target"],
         **session_of(kind, item),
         **measure_of(item),
+        **({"group": item["group"]} if item.get("group") else {}),
         # The item's notes as the week shows them (its details), not the week's plan's.
         "notes": _cut_note(notes_of(details, item["id"])),
         "marks": marks,
@@ -661,6 +666,7 @@ def item_history(
     tracked, details_rows, _ = _load(conn, user_id, found, mondays[-1].isoformat())
     rows: list[HistoryWeek] = []
     name: str | None = None
+    group: str | None = None
     for monday in mondays:
         week = monday.isoformat()
         # A week that doesn't show the tracker shows none of its items.
@@ -690,7 +696,7 @@ def item_history(
             details_in(details_rows, week),
             tracked["counts"].get(week, {}),
         )
-        name = shown["name"]
+        name, group = shown["name"], shown.get("group")
         row: HistoryWeek = {
             "week": week,
             "in_plan": True,
@@ -707,7 +713,7 @@ def item_history(
         if "recovery_days" in shown:
             row["recovery_days"] = shown["recovery_days"]
         rows.append(row)
-    return {
+    out: ItemHistory = {
         "tracker": found["id"],
         "item_id": item_id,
         "name": name,
@@ -717,6 +723,9 @@ def item_history(
         "end": mondays[-1].isoformat(),
         "weeks": rows,
     }
+    if group:
+        out["group"] = group
+    return out
 
 
 def _goal_tracker(

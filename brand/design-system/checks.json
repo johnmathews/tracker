@@ -59,7 +59,9 @@
     "TitleField",
     "NotesEditor",
     "FormatBar",
-    "RowGrip"
+    "RowGrip",
+    "GroupRow",
+    "GroupField"
   ],
   "extra_contrast_pairs": [
     [

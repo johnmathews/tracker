@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from tracker_api.types import CARDIO, MOBILITY, STRENGTH
 from tracker_api.validate import (
     Invalid,
     SectionData,
@@ -24,12 +25,14 @@ from tracker_api.validate import (
     normalise_counts,
     normalise_distance,
     normalise_exercise,
+    normalise_group,
     normalise_mobility,
     normalise_portable,
     pack_counts,
     parse_export,
     recovery_days,
     strict_item,
+    strict_kind_item,
     tick_mark,
     tick_sets,
     unpack_counts,
@@ -641,3 +644,31 @@ def test_a_merge_adds_rest_days_and_the_summary_counts_them() -> None:
     merged = merge_tracked(mine, theirs)
     merged["rest"]["2026-10-19"] = 0
     assert mine["rest"] == {"2026-10-19": 1}
+
+
+def test_an_exercise_keeps_its_group_trimmed_and_drops_a_bad_one() -> None:
+    """K277: 1 to 40 characters once trimmed, on strength and mobility items alike; anything
+    else is no group. A cardio item and a food have none."""
+    base = {"id": "pu", "name": "Push Ups", "reps": 10, "target": 3}
+    assert normalise_exercise({**base, "group": "  Push Ups "})["group"] == "Push Ups"  # type: ignore[index]
+    assert normalise_mobility({**base, "group": "Hips"})["group"] == "Hips"  # type: ignore[index]
+    run = normalise_exercise({**base, "measure": "run", "group": "Runs"})
+    assert run is not None and run["group"] == "Runs"
+    for bad in ("", "   ", "x" * 41, 7, None, ["Push Ups"]):
+        item = normalise_exercise({**base, "group": bad})
+        assert item is not None and "group" not in item
+    assert normalise_group("x" * 40) == "x" * 40
+    cardio = strict_kind_item(CARDIO.id, {"id": "c", "name": "Ride", "group": "Bikes"}).item
+    assert cardio is not None and "group" not in cardio
+
+
+def test_strict_item_names_a_bad_group() -> None:
+    base = {"id": "pu", "name": "Push Ups", "reps": 10}
+    assert strict_kind_item(STRENGTH.id, {**base, "group": "x" * 41}).problems == [
+        "group is over 40 characters"
+    ]
+    assert strict_kind_item(MOBILITY.id, {**base, "group": 3}).problems == ["group must be text"]
+    item = strict_kind_item(STRENGTH.id, {**base, "group": " Push Ups "}).item
+    assert item is not None and item["group"] == "Push Ups"
+    blank = strict_kind_item(STRENGTH.id, {**base, "group": " "}).item
+    assert blank is not None and "group" not in blank

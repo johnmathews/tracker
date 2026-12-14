@@ -9,7 +9,10 @@ import { playDaySlide, takeDays } from '@/lib/daySlide'
 import { STRIP_REST_MS, lastOnShow, leftFor, nearStart } from '@/lib/dayStrip'
 import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
-import { blocksOf, rowsOf, type Arranged } from '@/lib/rowOrder'
+import { blocksOf, rowsOf, type Arranged, type GroupBlock } from '@/lib/rowOrder'
+import { groupDay, type GroupDay } from '@/lib/groupDay'
+import { useOpenGroups } from '@/composables/openGroups'
+import GroupRow from '@/components/GroupRow.vue'
 import { GRIP, useRowArrange } from '@/composables/rowArrange'
 import { GRIP_HELP } from '@/components/ui/row-grip'
 
@@ -77,6 +80,11 @@ const props = defineProps<{
    * tracker, whose plan comes from its programme.
    */
   arrange?: boolean
+  /**
+   * A strength or mobility tracker (K277): items with a group fold under its heading, and in Edit
+   * plan a row let go over another row's middle groups with it (K280).
+   */
+  groups?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -127,7 +135,8 @@ defineSlots<{
 // The day names join it as the heading row (K223).
 const table = ref<HTMLTableElement | null>(null)
 useGridNav(table, {
-  widget: '[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"]',
+  widget:
+    '[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"], [data-slot="group-toggle"]',
   start: '[data-slot="day-mark-button"][aria-current="date"]',
   // Edit plan's grips stay in the Tab order, one per row, and keep their own keys (K276).
   free: GRIP,
@@ -136,11 +145,13 @@ useGridNav(table, {
 /* ---- Moving rows in Edit plan (K276, src/composables/rowArrange.ts). ---- */
 
 const helpId = useId()
+/** Which of the tracker's groups are open, on this device (K277, K279). */
+const openGroups = useOpenGroups(() => props.section)
 const arranger = useRowArrange({
   table,
   items: () => props.items,
-  isOpen: () => false,
-  grouping: () => false,
+  isOpen: openGroups.isOpen,
+  grouping: () => props.groups ?? false,
   reduced: () => props.reduced ?? false,
   commit: (next: Arranged[]) => emit('arrange', next as Tracked[]),
   announce: (text) => emit('announce', text),
@@ -161,7 +172,33 @@ onBeforeUnmount(() => {
 })
 /** The rows in their order: the plan's, or while a key carries a row, the order it shows. */
 const rows = computed(() =>
-  rowsOf(blocksOf((arranger.preview.value ?? props.items) as Tracked[]), () => false),
+  rowsOf(blocksOf((arranger.preview.value ?? props.items) as Tracked[]), openGroups.isOpen),
+)
+
+/** A folded group's box on each day (K277, K278); undefined where no item of it is planned. */
+function summaries(group: GroupBlock<Tracked>): (GroupDay | null | undefined)[] {
+  return props.days.map((_, i) => {
+    const planned = group.members.filter((m) => props.plannedFor?.(m)?.[i] !== false)
+    if (!planned.length) return undefined
+    return groupDay(
+      planned.map((m) => ({
+        mark: props.marksFor(m.id)[i] ?? null,
+        count: props.countsFor?.(m.id)[i] ?? 0,
+        run: props.recoveryFor?.(m) ?? false,
+      })),
+    )
+  })
+}
+
+/** On screen, each row's track: an open group's heading is a shorter line (K279). */
+const rowTracks = computed(() =>
+  rows.value
+    .map((r) =>
+      r.kind === 'group' && r.open
+        ? 'minmax(var(--grid-open-head),auto)'
+        : 'minmax(var(--grid-row-min),1fr)',
+    )
+    .join(' '),
 )
 /** The carried row's box, where it is now. */
 const liftStyle = computed(() => {
@@ -386,14 +423,19 @@ watch(
     ref="table"
     role="grid"
     :aria-label="tableLabel"
-    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_repeat(var(--rows),minmax(var(--grid-row-min),1fr))] screen:content-center full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
+    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:content-center full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
     :class="
       strip
         ? 'folded:relative folded:snap-x folded:snap-mandatory folded:grid-cols-[repeat(var(--days),var(--strip-col))] folded:overflow-x-auto folded:overscroll-x-contain'
         : days.length > 7 &&
           'folded:relative folded:grid-cols-[repeat(var(--days),var(--fold-day-w))] folded:overflow-x-auto folded:overscroll-x-contain'
     "
-    :style="{ '--rows': items.length, '--days': days.length, ...stripStyle }"
+    :style="{
+      '--rows': rows.length,
+      '--row-tracks': rowTracks || 'none',
+      '--days': days.length,
+      ...stripStyle,
+    }"
     :data-days="days.length"
     :data-strip="strip ? '' : undefined"
     :data-arranging="arrange ? '' : undefined"
@@ -513,10 +555,32 @@ watch(
               ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
               : undefined
           "
+          :member="row.kind === 'member'"
           :data-row-key="row.key"
           :data-row-kind="row.kind"
+          :data-row-group="row.kind === 'member' ? row.group.key : undefined"
           v-bind="dragAttrs(row.key)"
           @toggle="(day: number, press: Press) => $emit('toggle', row.item.id, day, press)"
+        />
+        <GroupRow
+          v-else
+          :index="i"
+          :group="row.group"
+          :open="row.open"
+          :days="days"
+          :summaries="row.open ? [] : summaries(row.group)"
+          :mark-set="markSet"
+          :rest="restDays"
+          :grip="
+            arrange
+              ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
+              : undefined
+          "
+          :data-row-key="row.key"
+          data-row-kind="group"
+          :data-row-group="row.key"
+          v-bind="dragAttrs(row.key)"
+          @fold="openGroups.toggle(row.key)"
         />
       </template>
       <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the

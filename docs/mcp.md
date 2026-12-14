@@ -95,6 +95,13 @@ refuses `recovery_days`. `add_item` and `update_item` take `measure`: `reps`, `t
 (counted as reps, in steps, K238) or `run`. Setting `run` clears sets, reps, seconds and
 per-side, and refuses any of them given in the same call; `time` needs `seconds`.
 
+`add_item` and `update_item` take `group` too, for a strength or mobility item (K277, K280): up
+to 40 characters. Items with the same group, case aside, fold together under its name in the
+app's week, the way Push Ups, Sideways and Lizard sit under Push Ups. Joining a group puts the item
+at the top of it; a group the week doesn't have yet starts where the item is. On `update_item` an
+empty `group` takes the item out of its group, to just after it. `week_summary`, `weeks` and
+`item_history` give an item's `group` when it has one.
+
 `week_summary`, `weeks`, `item_history` and `mark_day`'s result give a run's days as
 `recovery_days` (null for a day without one) in place of `counts`, and an item's `measure` when
 it has one. Otherwise they give an item's `counts` when any day of the week has

@@ -191,6 +191,8 @@ function pausedFor(item: Tracked): PausedLine | null | (PausedLine | null)[] {
 
 /** Whether the rows move: in Edit plan, on a tracker whose plan is its own (not a programme's). */
 const arrangeable = computed(() => planner.configMode && !summary.value)
+/** Groups fold a strength or mobility tracker's items together (K277); not a programme's. */
+const groupable = computed(() => type.value.plan === 'exercise' && !summary.value)
 /** The rows in their new order, saved as the week's plan; it carries forward (K127). */
 function arrange(next: Tracked[]): void {
   trackers.arrange(id.value, next as Item[])
@@ -533,6 +535,7 @@ async function remove(ev: MouseEvent): Promise<void> {
         @strip-rest="planner.setStripRest"
         @strip-more="planner.loadEarlier"
         :arrange="arrangeable"
+        :groups="groupable"
         :data-testid="`${tracker.id}-grid`"
         @toggle="toggle"
         @toggle-rest="toggleRest"

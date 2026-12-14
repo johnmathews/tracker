@@ -1,0 +1,196 @@
+{
+  "description": "An exercise keeps its group (K277) trimmed, 1 to 40 characters (code points, so 40 emoji fit), a run's included; a blank, over-long or non-text group drops the field. A food and a cardio item have no group.",
+  "input": {
+    "format": "fitness-planner-export",
+    "version": 1,
+    "exercise": {
+      "plans": {
+        "2026-10-19": [
+          {
+            "id": "pu",
+            "name": "Push Ups",
+            "reps": 10,
+            "target": 3,
+            "group": "  Push Ups "
+          },
+          {
+            "id": "sw",
+            "name": "Sideways",
+            "reps": 8,
+            "target": 3,
+            "group": "push ups"
+          },
+          {
+            "id": "ru",
+            "name": "Run",
+            "measure": "run",
+            "reps": 0,
+            "target": 2,
+            "group": "Runs"
+          },
+          {
+            "id": "lo",
+            "name": "Long",
+            "reps": 5,
+            "target": 3,
+            "group": "1234567890123456789012345678901234567890"
+          },
+          {
+            "id": "em",
+            "name": "Emoji",
+            "reps": 5,
+            "target": 3,
+            "group": "💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪"
+          },
+          {
+            "id": "tl",
+            "name": "Too long",
+            "reps": 5,
+            "target": 3,
+            "group": "12345678901234567890123456789012345678901"
+          },
+          {
+            "id": "bl",
+            "name": "Blank",
+            "reps": 5,
+            "target": 3,
+            "group": "   "
+          },
+          {
+            "id": "nu",
+            "name": "Number",
+            "reps": 5,
+            "target": 3,
+            "group": 7
+          }
+        ]
+      },
+      "log": {}
+    },
+    "cardio": {
+      "plans": {
+        "2026-10-19": [
+          {
+            "id": "cy",
+            "name": "Cycling",
+            "duration": 1800,
+            "target": 2,
+            "group": "Bikes"
+          }
+        ]
+      },
+      "log": {}
+    },
+    "diet": {
+      "plans": {
+        "2026-10-19": [
+          {
+            "id": "kale",
+            "name": "Kale",
+            "target": 3,
+            "group": "Greens"
+          }
+        ]
+      },
+      "log": {}
+    }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [],
+      "sections": {
+        "exercise": {
+          "plans": {
+            "2026-10-19": [
+              {
+                "id": "pu",
+                "name": "Push Ups",
+                "reps": 10,
+                "target": 3,
+                "group": "Push Ups"
+              },
+              {
+                "id": "sw",
+                "name": "Sideways",
+                "reps": 8,
+                "target": 3,
+                "group": "push ups"
+              },
+              {
+                "id": "ru",
+                "name": "Run",
+                "measure": "run",
+                "reps": 0,
+                "target": 2,
+                "group": "Runs"
+              },
+              {
+                "id": "lo",
+                "name": "Long",
+                "reps": 5,
+                "target": 3,
+                "group": "1234567890123456789012345678901234567890"
+              },
+              {
+                "id": "em",
+                "name": "Emoji",
+                "reps": 5,
+                "target": 3,
+                "group": "💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪💪"
+              },
+              {
+                "id": "tl",
+                "name": "Too long",
+                "reps": 5,
+                "target": 3
+              },
+              {
+                "id": "bl",
+                "name": "Blank",
+                "reps": 5,
+                "target": 3
+              },
+              {
+                "id": "nu",
+                "name": "Number",
+                "reps": 5,
+                "target": 3
+              }
+            ]
+          },
+          "log": {},
+          "details": {}
+        },
+        "cardio": {
+          "plans": {
+            "2026-10-19": [
+              {
+                "id": "cy",
+                "name": "Cycling",
+                "duration": 1800,
+                "target": 2
+              }
+            ]
+          },
+          "log": {},
+          "details": {}
+        },
+        "diet": {
+          "plans": {
+            "2026-10-19": [
+              {
+                "id": "kale",
+                "name": "Kale",
+                "target": 3
+              }
+            ]
+          },
+          "log": {},
+          "details": {}
+        }
+      },
+      "settings": null
+    }
+  }
+}

@@ -1,0 +1,50 @@
+<!-- @dsCard group="Forms" height=560 subtitle="The activity page's Group field: plain words, the tracker's groups as you type, or a new one (K280)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GroupField — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  section { margin: 0 0 var(--space-6); }
+  h2 { margin: 0 0 var(--space-3); color: var(--ink-secondary); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
+  .field { position: relative; display: flex; flex-direction: column; gap: 4px; width: 320px; }
+  .field > label { font-weight: 600; font-size: 16px; line-height: 1.3; }
+  input { width: 100%; border: 0; background: transparent; padding: 0; color: var(--ink); font: 400 18px / 1.5 var(--font-sans); border-radius: 2px; }
+  input::placeholder { color: var(--ink-secondary); opacity: 1; }
+  input:focus-visible, input.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  input:disabled { cursor: not-allowed; }
+  .field:has(input:disabled) { opacity: .4; }
+  .hint { margin: 0; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+  .menu { margin: 4px 0 0 -8px; padding: 6px; list-style: none; width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .menu li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm); font-size: 18px; }
+  .menu li[aria-selected="true"] { background: var(--tile); }
+  .menu .n { color: var(--ink-secondary); font-size: 16px; }
+</style>
+</head>
+<body>
+<section aria-labelledby="h-states">
+  <h2 class="label" id="h-states">States</h2>
+  <div class="row">
+    <div class="field"><label for="g1">Group</label><input id="g1" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Add to a group" aria-describedby="g1h"><p class="hint" id="g1h">Activities with the same group fold together under its name in the week.</p></div>
+    <div class="field"><label for="g2">Group</label><input id="g2" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" value="Push Ups" aria-describedby="g2h"><p class="hint" id="g2h">Activities with the same group fold together under its name in the week.</p></div>
+    <div class="field"><label for="g3">Group</label><input id="g3" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Add to a group" disabled aria-describedby="g3h"><p class="hint" id="g3h">Activities with the same group fold together under its name in the week.</p></div>
+  </div>
+</section>
+<section aria-labelledby="h-list">
+  <h2 class="label" id="h-list">Typing "Pu" for a new activity, Archer</h2>
+  <div class="field">
+    <label for="g4">Group</label>
+    <input id="g4" class="is-focus" type="text" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="g4l" aria-activedescendant="g4o0" value="Pu" aria-describedby="g4h">
+    <ul class="menu" role="listbox" id="g4l" aria-label="Groups">
+      <li role="option" id="g4o0" aria-selected="true">Push Ups<span class="n">4 activities</span></li>
+      <li role="option" id="g4o1" aria-selected="false">New group “Pu”</li>
+    </ul>
+    <p class="hint" id="g4h">Activities with the same group fold together under its name in the week.</p>
+  </div>
+</section>
+<script></script>
+</body>
+</html>

@@ -108,6 +108,8 @@ const props = defineProps<{
    * keys, and whether the keyboard carries it. None outside Edit plan and on a programme tracker.
    */
   grip?: { row: string; help?: string; carried?: boolean }
+  /** An item of an open group (K279): in from the heading, with a rule down its left. */
+  member?: boolean
 }>()
 const emit = defineEmits<{
   /** A press on a day (K201): a press, a long press or a triple press. */
@@ -181,7 +183,12 @@ const off = (i: number): boolean => props.planned?.[i] === false
   days' columns only (`--rest-stops`), and the column never breaks. The boxes press as on any day.
 -->
 <template>
-  <tr role="row" class="border-b border-line screen:contents" :style="lines">
+  <tr
+    role="row"
+    class="border-b border-line screen:contents"
+    :style="lines"
+    :data-member="member ? '' : undefined"
+  >
     <th
       scope="row"
       role="rowheader"

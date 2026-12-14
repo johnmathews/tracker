@@ -835,6 +835,34 @@ def test_add_item_puts_the_item_first_in_the_week(agent: TestClient, uid: int, w
     assert ids == [second["item"]["id"], first["id"], "pu", "pl", "sq", "be", "kh"]
 
 
+def test_add_and_update_item_take_a_group_and_the_reports_give_it(
+    agent: TestClient, uid: int, writer: str
+) -> None:
+    """K277-K280: a group the week has takes a new item at its top; update_item moves an item
+    into a group and, with empty text, out of it; week_summary and item_history name it."""
+    first = write(agent, writer, "add_item", {"name": "Push Ups", "reps": 10, "group": "Push Ups"})
+    write(agent, writer, "update_item", {"item_id": "pu", "group": "Hangs"})
+    second = write(agent, writer, "add_item", {"name": "Lizard", "reps": 6, "group": "push ups"})
+    assert second["item"]["group"] == "Push Ups"
+    ids = [it["id"] for it in second["after"]]
+    assert ids[:3] == [second["item"]["id"], first["item"]["id"], "pu"]
+    summary = tool(agent, writer, "week_summary")
+    groups = {it["id"]: it.get("group") for it in summary["items"]}
+    assert groups[first["item"]["id"]] == "Push Ups"
+    assert groups["pu"] == "Hangs"
+    assert groups["sq"] is None
+    assert tool(agent, writer, "item_history", item_id="pu", weeks=1)["group"] == "Hangs"
+    out = write(agent, writer, "update_item", {"item_id": "pu", "group": ""})
+    assert "group" not in out["item"]
+    assert "group" not in tool(agent, writer, "item_history", item_id="pu", weeks=1)
+    assert "40 characters" in write_error(
+        agent, writer, "update_item", {"item_id": "pu", "group": "x" * 41}
+    )
+    tools = {t["name"]: t for t in result(call(agent, "tools/list", token=writer))["tools"]}
+    for name in ("add_item", "update_item"):
+        assert "fold together" in tools[name]["inputSchema"]["properties"]["group"]["description"]
+
+
 def test_update_and_remove_item_on_a_given_week(
     agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str
 ) -> None:
