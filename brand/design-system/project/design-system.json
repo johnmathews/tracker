@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-14T14:17:07Z",
+    "at": "2026-12-14T21:26:13Z",
     "via": "Claude Code",
-    "note": "K276-K280: rows in Edit plan move by a grip, by pointer or keyboard (RowGrip); variations fold under a group heading whose boxes add up the day's sets, coloured by the day's best mark, and open indented under a rule (GroupRow, WeekGrid); an activity joins a group by the Group field or by a drop onto a row's middle (GroupField, ItemPage)."
+    "note": "K281-K285: Edit plan keeps the view's row height and box size (WeekGrid, PlannerScreen); a group is renamed by clicking its name in Edit plan, and a new group opens with its name selected (GroupRow, TitleField); the focus ring stays off after a press (K283); on a phone on its side Edit plan keeps the bar folded and one title line with Add and More, and the first tracker's line ends with the page's title (Header, SectionHeader)."
   },
   "layout": "files",
   "libraries": [],
