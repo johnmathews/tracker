@@ -516,7 +516,7 @@ describe('the addresses that name a tracker (K123, K124)', () => {
       useTrackersStore()
         .itemsOf('xup')
         .map((it) => it.name),
-    ).toEqual(['Dips', 'Rows'])
+    ).toEqual(['Rows', 'Dips'])
   })
 
   it('opens the new tracker page at its address, with no bar (K124)', async () => {

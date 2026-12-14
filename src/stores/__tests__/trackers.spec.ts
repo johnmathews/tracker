@@ -334,11 +334,11 @@ describe('the exercise tracker', () => {
   it('keeps a duration over reps, and takes a goal from the form', () => {
     const t = store()
     t.addItem(EX, { name: 'Wall sit', reps: 12, duration: 60.7, perSide: false, target: 5 })
-    const added = items(EX).at(-1)!
+    const added = items(EX)[0]!
     expect(added).toMatchObject({ name: 'Wall sit', reps: 0, duration: 60, target: 5 })
     expect(t.updateItem(EX, added.id, { name: 'Wall sit', reps: 12, perSide: false })).toBe(true)
-    expect(items(EX).at(-1)).toMatchObject({ reps: 12, target: 5 })
-    expect(items(EX).at(-1)).not.toHaveProperty('duration')
+    expect(items(EX)[0]).toMatchObject({ reps: 12, target: 5 })
+    expect(items(EX)[0]).not.toHaveProperty('duration')
   })
 
   it('adds an exercise with goal 3 and ignores an empty name', () => {
@@ -346,10 +346,18 @@ describe('the exercise tracker', () => {
     expect(t.addItem(EX, { name: '   ', reps: 5, perSide: false })).toBeNull()
     expect(items(EX)).toHaveLength(5)
     const id = t.addItem(EX, { name: '  Lunges ', reps: 12, perSide: true })
-    const added = items(EX)[5]!
-    expect(added.id).toBe(id)
-    expect(added).toEqual({ id, name: 'Lunges', reps: 12, perSide: true, target: 3 })
+    // The new item goes to the top of the list (K275).
+    expect(items(EX)[0]!.id).toBe(id)
+    expect(items(EX)[0]).toEqual({ id, name: 'Lunges', reps: 12, perSide: true, target: 3 })
     expect(t.plansOf(EX)[WEEK]).toHaveLength(6)
+  })
+
+  it('puts a new item at the top of the week’s list (K275)', () => {
+    const t = store()
+    const before = items(EX).map((e) => e.id)
+    const first = t.addItem(EX, { name: 'First', reps: 5, perSide: false })!
+    const second = t.addItem(EX, { name: 'Second', reps: 5, perSide: false })!
+    expect(items(EX).map((e) => e.id)).toEqual([second, first, ...before])
   })
 
   it('stores non-positive or non-numeric reps as 0, and no reps as 0', () => {
@@ -359,7 +367,7 @@ describe('the exercise tracker', () => {
     t.addItem(EX, { name: 'C' })
     expect(
       items(EX)
-        .slice(-3)
+        .slice(0, 3)
         .map((e) => [e.reps, e.perSide]),
     ).toEqual([
       [0, false],
@@ -373,7 +381,7 @@ describe('the exercise tracker', () => {
     t.addItem(EX, { name: 'A', sets: 3.7, reps: 10, perSide: false })
     t.addItem(EX, { name: 'B', sets: 99, reps: 10, perSide: false })
     t.addItem(EX, { name: 'C', sets: 0, reps: 10, perSide: false })
-    const [a, b, c] = items(EX).slice(-3)
+    const [c, b, a] = items(EX).slice(0, 3)
     expect([a!.sets, b!.sets]).toEqual([3, 20])
     expect(c).not.toHaveProperty('sets')
   })
@@ -411,15 +419,15 @@ describe('the exercise tracker', () => {
     t.updateItem(EX, 'sq', input as never)
     expect(items(EX).find((e) => e.id === 'sq')).not.toHaveProperty('notes')
     t.addItem(EX, { ...input, name: 'Swings' } as never)
-    expect(items(EX).at(-1)).not.toHaveProperty('notes')
+    expect(items(EX)[0]).not.toHaveProperty('notes')
   })
 
   it('stores a weight given when adding', () => {
     const t = store()
     t.addItem(EX, { name: 'Swings', reps: 20, perSide: false, weight: 16 })
-    expect(items(EX).at(-1)).toMatchObject({ name: 'Swings', reps: 20, weight: 16, target: 3 })
+    expect(items(EX)[0]).toMatchObject({ name: 'Swings', reps: 20, weight: 16, target: 3 })
     t.addItem(EX, { name: 'Plank', reps: 0, perSide: false, weight: -4 })
-    expect(items(EX).at(-1)).not.toHaveProperty('weight')
+    expect(items(EX)[0]).not.toHaveProperty('weight')
   })
 })
 
@@ -793,11 +801,11 @@ describe('a mobility tracker (W8)', () => {
     })!
     const reps = t.addItem(id, { name: 'Cat-cow', sets: 3, reps: 10, perSide: false, weight: 4 })!
     expect(t.itemsOf(id)).toEqual([
-      { id: hold, name: 'Hip hold', sets: 2, reps: 0, duration: 45, perSide: true, target: 3 },
       { id: reps, name: 'Cat-cow', sets: 3, reps: 10, perSide: false, target: 3 },
+      { id: hold, name: 'Hip hold', sets: 2, reps: 0, duration: 45, perSide: true, target: 3 },
     ])
     t.updateItem(id, reps, { name: 'Cat-cow', reps: 12, perSide: false, weight: 6 })
-    expect(t.itemsOf(id)[1]).toEqual({
+    expect(t.itemsOf(id)[0]).toEqual({
       id: reps,
       name: 'Cat-cow',
       reps: 12,
@@ -871,11 +879,11 @@ describe('the cardio tracker (K90)', () => {
     // A strength field means nothing to cardio.
     const odd = t.addItem('cardio', { name: 'Odd', reps: 5, sets: 2, perSide: true, weight: 4 })!
     expect(t.itemsOf('cardio')).toEqual([
-      { id: ride, name: 'Cycling', duration: 1800, target: 7 },
-      { id: run, name: 'Running', distance: 5, target: 3 },
-      { id: swim, name: 'Swim', target: 3 },
-      { id: far, name: 'Tour', duration: 86_400, distance: 1000, target: 2 },
       { id: odd, name: 'Odd', target: 3 },
+      { id: far, name: 'Tour', duration: 86_400, distance: 1000, target: 2 },
+      { id: swim, name: 'Swim', target: 3 },
+      { id: run, name: 'Running', distance: 5, target: 3 },
+      { id: ride, name: 'Cycling', duration: 1800, target: 7 },
     ])
     expect(t.plansOf('cardio')[WEEK]).toHaveLength(5)
   })
@@ -952,9 +960,9 @@ describe('the food tracker', () => {
   it('adds a food with goal 3, or its own clamped, and removes one from this week', () => {
     const t = store()
     const id = t.addItem(D, { name: ' Beans ' })
-    expect(t.itemsOf(D).at(-1)).toEqual({ id, name: 'Beans', target: 3 })
+    expect(t.itemsOf(D)[0]).toEqual({ id, name: 'Beans', target: 3 })
     const lentils = t.addItem(D, { name: 'Lentils', target: 9 })
-    expect(t.itemsOf(D).at(-1)).toEqual({ id: lentils, name: 'Lentils', target: 7 })
+    expect(t.itemsOf(D)[0]).toEqual({ id: lentils, name: 'Lentils', target: 7 })
     t.toggle(D, 'nuts', 0)
     t.removeItem(D, 'nuts')
     expect(t.itemsOf(D).map((f) => f.id)).not.toContain('nuts')
@@ -1124,7 +1132,8 @@ describe('any week, for a rolling window (K243, K244)', () => {
     t.removeItem(EX, lunges)
     const bear = t.addItem(EX, { name: 'Bear crawl', reps: 20, perSide: false })!
     const rows = t.windowItems(EX, [LAST, WEEK]).map((e) => e.name)
-    expect(rows.slice(-2)).toEqual(['Bear crawl', 'Lunges'])
+    // The latest week's list first, its new item on top (K275); the dropped Lunges last.
+    expect([rows[0], rows.at(-1)]).toEqual(['Bear crawl', 'Lunges'])
     expect(rows).toHaveLength(7)
     expect(t.plannedIn(EX, lunges, LAST)).toBe(true)
     expect(t.plannedIn(EX, lunges, WEEK)).toBe(false)

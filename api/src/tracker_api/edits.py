@@ -609,7 +609,7 @@ def add_item(
     week: str,
     fields: Mapping[str, object],
 ) -> PlanEdit:
-    """Add an item to the end of the week, with a new id: the stores' `addExercise`,
+    """Add an item to the top of the week's list (K275), with a new id: the stores' `addExercise`,
     `addCardio`, `addFood`.
     A `note` becomes the new item's notes, in its details."""
     found = find(conn, user_id, tracker)
@@ -621,7 +621,7 @@ def add_item(
     def add(items: list[Item], tracked: Tracked) -> tuple[list[Item], Item]:
         taken = _ids(tracked) | {it["id"] for it in default_items(found["id"])}
         item = _strict(kind, {**changes, "id": new_id(taken)})
-        return [*items, item], item
+        return [item, *items], item
 
     return _edit_plan(conn, config, user_id, found, week, add, note=note, new_item=True)
 

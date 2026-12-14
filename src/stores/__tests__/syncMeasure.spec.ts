@@ -130,11 +130,11 @@ describe('Steps and Run on the server', () => {
     expect(path).toBe(`/plans/exercise/${WEEK}`)
     const items = (body as { items: Record<string, unknown>[] }).items
     expect(items.map((it) => [it.name, it.measure])).toEqual([
-      ['Run', 'run'],
       ['Walking lunges', 'steps'],
+      ['Run', 'run'],
     ])
-    expect(items[0]).not.toHaveProperty('sets')
-    expect(items[0]).not.toHaveProperty('perSide')
+    expect(items[1]).not.toHaveProperty('sets')
+    expect(items[1]).not.toHaveProperty('perSide')
   })
 
   it('sends a run’s day as its days of recovery plus one, and clears it after 3 days', async () => {

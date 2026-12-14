@@ -239,14 +239,14 @@ def test_add_to_a_week_with_its_own_plan(
         "times_a_week": 2,
     }
     assert out["before"] == [SQUATS_WORDS]
-    assert out["after"] == [SQUATS_WORDS, new]
+    assert out["after"] == [new, SQUATS_WORDS]
     assert (out["tracker"], out["week"], out["rev"], out["copied_from"]) == (
         "exercise",
         WEEK,
         2,
         None,
     )
-    assert plans(conn, uid)[WEEK][1] == {
+    assert plans(conn, uid)[WEEK][0] == {
         "id": new["id"],
         "name": "Lunges",
         "reps": 12,
@@ -400,7 +400,7 @@ def test_a_conflict_is_replayed_on_the_newer_plan(
     out = add(conn, config, uid, name="Dips")
     assert calls == [1, 2]
     assert out["before"] == [SQUATS_WORDS, PLANKS_WORDS]
-    assert [it["name"] for it in out["after"]] == ["Squats", "Plank", "Dips"]
+    assert [it["name"] for it in out["after"]] == ["Dips", "Squats", "Plank"]
     assert out["rev"] == 3
     assert stored(conn, uid, WEEK)[1] == 3
 
@@ -1254,7 +1254,7 @@ def test_cardio_takes_a_session_and_a_distance(
         conn, config, uid, "cardio", WEEK, cycling["id"], {"distance_km": 12.345}
     )
     assert out["item"]["distance_km"] == 12.35
-    assert [it["name"] for it in plans(conn, uid, "cardio")[WEEK]] == ["Cycling", "Running"]
+    assert [it["name"] for it in plans(conn, uid, "cardio")[WEEK]] == ["Running", "Cycling"]
 
 
 @pytest.mark.parametrize(
@@ -1339,7 +1339,7 @@ def test_add_and_mark_on_a_new_tracker_by_id_and_by_name(
     nuts = out["item"]
     out = edits.add_item(conn, config, uid, "SNACKS", WEEK, {"name": "Dates"})
     assert out["tracker"] == "xsnack1"
-    assert [it["name"] for it in out["after"]] == ["Nuts", "Dates"]
+    assert [it["name"] for it in out["after"]] == ["Dates", "Nuts"]
     # A food tracker's kind: no sets, and only `great` marks.
     with pytest.raises(edits.EditError) as e:
         edits.add_item(conn, config, uid, "Snacks", WEEK, {"name": "Figs", "sets": 2})
@@ -1403,7 +1403,7 @@ def test_an_ended_tracker_takes_no_change_from_its_end_week_on(
     assert load_tracked(conn, uid, "xyoga1", WEEK)["log"] == {}
     # The week before its end still takes changes.
     out = edits.add_item(conn, config, uid, "Yoga", SOURCE, {"name": "Dips"})
-    assert [it["name"] for it in out["after"]] == ["Squats", "Dips"]
+    assert [it["name"] for it in out["after"]] == ["Dips", "Squats"]
     marked = edits.mark_day(conn, config, uid, "Yoga", date(2026, 10, 12), "sq", "great")
     assert marked["after"] == "great"
 

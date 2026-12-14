@@ -91,10 +91,11 @@ describe('the strip of days on a phone (K252)', () => {
 })
 
 describe('the strip’s title (K252)', () => {
-  it('reads Last 14 days at today, and the days on show away from it', () => {
+  it('counts the days on show at today (K274), and reads their dates away from it', () => {
     const p = phone('last14')
-    expect(p.label).toBe('Last 14 days')
-    expect(p.barLabel).toBe('Last 14 days')
+    // Upright, a week's worth is on show, so Last 14 days reads Last 7 days.
+    expect(p.label).toBe('Last 7 days')
+    expect(p.barLabel).toBe('Last 7 days')
     expect(p.otherWeek).toBe(false)
     expect(p.nowLabel).toBe('View today')
     p.setStripLive('2026-12-02')
@@ -104,6 +105,8 @@ describe('the strip’s title (K252)', () => {
     // On its side fourteen are on show.
     p.landscape = true
     expect(p.label).toBe('19 Nov – 2 Dec')
+    p.setStripLive(null)
+    expect(p.label).toBe('Last 14 days')
   })
 
   it('reads the week in Mon–Sun on a whole week, and the days on show between weeks', () => {
@@ -146,6 +149,8 @@ describe('the strip’s title (K252)', () => {
     p.setStripRest('2026-12-01')
     p.setWeekView('last14')
     expect(p.stripLast).toBeNull()
+    expect(p.label).toBe('Last 7 days')
+    p.landscape = true
     expect(p.label).toBe('Last 14 days')
   })
 })

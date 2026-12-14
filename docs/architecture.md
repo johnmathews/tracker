@@ -341,7 +341,8 @@ folded: upright under 600px wide, or on its side 540px tall or less and under 76
 `landscape` from another. `strip` is `stripScreen` outside Edit plan; `manyWeeks` (`rolling` or
 `strip`) tells TrackerSection the columns span weeks. On the strip `days` run from a Monday
 `STRIP_WEEKS` (4) weeks back to today, or in Mon–Sun this Sunday, every day shaded by its week;
-`loadEarlier` adds `STRIP_MORE` (4). `stripShown` is 7, or 14 for Last 14 days on its side. The
+`loadEarlier` adds `STRIP_MORE` (4). `stripShown` is 7, or 14 for Last 14 days on its side. At
+today a rolling view's title counts the days on show, `Last ${stripShown} days` (K274). The
 grid keeps the scroll (`src/lib/dayStrip.ts` holds its arithmetic): it measures its width with a
 ResizeObserver (a new width only, so iOS's toolbar doesn't move it), sets `--strip-col`, and says
 the last day on show as it moves (`setStripLive`) and once it rests (`setStripRest`; null at the

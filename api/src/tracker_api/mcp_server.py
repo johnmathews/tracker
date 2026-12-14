@@ -1157,7 +1157,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
 
     @server.tool(
         title="Add item",
-        description="Add an item to a week's plan in one tracker, with a new id: an exercise to "
+        description="Add an item to the top of a week's plan in one tracker, with a new id: an "
+        "exercise to "
         "a strength or mobility tracker, a session to a cardio tracker, a food to a food "
         "tracker. An exercise counts reps, seconds or steps (`measure`), or is a run, which has "
         "no sets, reps or seconds; a mobility item has no weight. A cardio item has `seconds` "

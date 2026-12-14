@@ -56,7 +56,7 @@ Ask does in the app.
 
 | Tool                | Does                                                                        |
 | ------------------- | --------------------------------------------------------------------------- |
-| `add_item`          | Adds an item to a week's plan, in any tracker.                              |
+| `add_item`          | Adds an item to the top of a week's plan, in any tracker (K275).            |
 | `update_item`       | Changes the fields given on one item, or its note.                          |
 | `remove_item`       | Takes one item out of a week's plan.                                        |
 | `mark_day`          | Marks one item on one date, or clears the day.                              |

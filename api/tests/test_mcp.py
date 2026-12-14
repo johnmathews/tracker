@@ -818,13 +818,21 @@ def test_add_item_shows_in_the_apps_state(
     new = out["item"]
     assert new == {"id": new["id"], "name": "Dips", "reps": 8, "weight_kg": 10, "times_a_week": 2}
     assert [it["id"] for it in out["before"]] == ["pu", "pl", "sq", "be", "kh"]
-    assert out["after"][-1] == new
+    assert out["after"][0] == new
     login = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
     assert login.status_code == 200
     state = client.get("/api/state").json()
     week = state["exercise"]["plans"][THIS_WEEK]
-    assert week[-1] == {"id": new["id"], "name": "Dips", "reps": 8, "weight": 10, "target": 2}
+    assert week[0] == {"id": new["id"], "name": "Dips", "reps": 8, "weight": 10, "target": 2}
     assert state["exercise"]["revs"][THIS_WEEK] == 1
+
+
+def test_add_item_puts_the_item_first_in_the_week(agent: TestClient, uid: int, writer: str) -> None:
+    """A new item goes to the top of the week's list, newest first (K275)."""
+    first = write(agent, writer, "add_item", {"name": "Dips", "reps": 8})["item"]
+    second = write(agent, writer, "add_item", {"name": "Rows", "reps": 10})
+    ids = [it["id"] for it in second["after"]]
+    assert ids == [second["item"]["id"], first["id"], "pu", "pl", "sq", "be", "kh"]
 
 
 def test_update_and_remove_item_on_a_given_week(
@@ -1402,7 +1410,7 @@ def test_add_item_on_a_mobility_tracker_takes_holds_and_reps_and_no_weight(
     both = {"tracker": "xmob1", "name": "Both", "reps": 5, "seconds": 30}
     assert "give reps or seconds, not both" in write_error(agent, writer, "add_item", both)
     summary = tool(agent, writer, "week_summary", tracker="xmob1")
-    assert [it["name"] for it in summary["items"]] == ["Hip hold", "Cat-cow"]
+    assert [it["name"] for it in summary["items"]] == ["Cat-cow", "Hip hold"]
     assert daily_targets(tool(agent, writer, "goals"))["xmob1"] == 3
 
 
@@ -1427,7 +1435,7 @@ def test_an_ended_tracker_is_absent_from_its_end_week_on(
     out = write(
         agent, writer, "add_item", {"tracker": "Yoga", "name": "Dips", "week": "2026-10-12"}
     )
-    assert [it["name"] for it in out["after"]] == ["Plank", "Dips"]
+    assert [it["name"] for it in out["after"]] == ["Dips", "Plank"]
 
 
 def test_section_still_names_the_first_three_trackers(
@@ -1439,7 +1447,7 @@ def test_section_still_names_the_first_three_trackers(
     by_section = tool(agent, writer, "week_summary", section="diet")
     assert by_section == tool(agent, writer, "week_summary", tracker="diet")
     assert by_section == tool(agent, writer, "week_summary", tracker="diet", section="diet")
-    assert by_section["items"][-1]["name"] == "Beans"
+    assert by_section["items"][0]["name"] == "Beans"
     beans = out["item"]["id"]
     assert tool(agent, writer, "mark_day", section="diet", item_id=beans, mark="great")["after"]
     assert tool(agent, writer, "consistency", section="diet", weeks=1)["tracker"] == "diet"

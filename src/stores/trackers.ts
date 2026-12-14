@@ -404,7 +404,8 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
-   * Adds an item to the tracker this week, cleaned for its kind; returns its id, or null (and adds
+   * Adds an item to the top of the tracker's list this week (K275), cleaned for its kind; returns
+   * its id, or null (and adds
    * nothing) when the trimmed name is empty or the tracker is a programme's. Its notes are its
    * details (the details store), not the week's.
    */
@@ -413,7 +414,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     const itemId = tracker.newId()
     const it = buildItem(kindOf(id), itemId, input, input.target ?? typeOf(id).newTarget)
     if (!it) return null
-    own(id).push(it)
+    own(id).unshift(it)
     return itemId
   }
 

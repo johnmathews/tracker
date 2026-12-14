@@ -344,7 +344,7 @@ describe('TrackerSection: four trackers', () => {
     const page = byId('new-item-page')
     expect(page.get('[data-testid="item-type"]').text()).toBe('New exercise')
     await addNamed(page, 'Rows')
-    expect(names('xup')).toEqual(['Dips', 'Rows'])
+    expect(names('xup')).toEqual(['Rows', 'Dips'])
     expect(document.activeElement).toBe(byId('add-xup').element)
   })
 })
@@ -406,7 +406,7 @@ describe('TrackerSection: Add from the blank space (K236)', () => {
     expect(location.hash).toBe('#/new/xup')
     expect(byId('new-item-page').get('[data-testid="item-type"]').text()).toBe('New exercise')
     await addNamed(byId('new-item-page'), 'Rows')
-    expect(names('xup')).toEqual(['Dips', 'Rows'])
+    expect(names('xup')).toEqual(['Rows', 'Dips'])
     expect(document.activeElement).toBe(byId('blank-add-xup').element)
     // Once only: the next visit to the week starts with the space blank again.
     await byId('blank-add-xup').trigger('click')
@@ -517,7 +517,7 @@ describe('TrackerSection: adding items by kind', () => {
     await add.get('input[data-field="distance"]').setValue('1,5')
     typeNotes(add.get('[data-testid="item-notes-field"]').element, 'Front crawl')
     await addNamed(add, 'Swimming')
-    const swim = trackerView('cardio').items.at(-1)!
+    const swim = trackerView('cardio').items[0]!
     expect(swim).toEqual({
       id: swim.id,
       name: 'Swimming',
@@ -528,7 +528,7 @@ describe('TrackerSection: adding items by kind', () => {
     expect(useDetailsStore().notesOf('cardio', swim.id, WEEK)).toBe('Front crawl')
     await flushPromises()
     const plan = api.accounts.get(USER)!.plans.cardio[WEEK]!.items as { name: string }[]
-    expect(plan.map((c) => c.name)).toEqual(['Cycling', 'Running', 'Swimming'])
+    expect(plan.map((c) => c.name)).toEqual(['Swimming', 'Cycling', 'Running'])
   })
 
   it('adds a food with the food’s goal, and syncs it', async () => {
@@ -538,11 +538,11 @@ describe('TrackerSection: adding items by kind', () => {
     const add = byId('new-item-page')
     expect(add.get('[data-testid="item-type"]').text()).toBe('New food')
     await addNamed(add, 'Beans')
-    expect(names('diet').at(-1)).toBe('Beans')
-    expect(trackerView('diet').items.at(-1)!.target).toBe(3)
+    expect(names('diet')[0]).toBe('Beans')
+    expect(trackerView('diet').items[0]!.target).toBe(3)
     await flushPromises()
     const plan = api.accounts.get(USER)!.plans.diet[WEEK]!.items as { name: string }[]
-    expect(plan.at(-1)!.name).toBe('Beans')
+    expect(plan[0]!.name).toBe('Beans')
   })
 })
 

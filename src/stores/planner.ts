@@ -333,8 +333,9 @@ export const usePlannerStore = defineStore('planner', () => {
    */
   function stripLabel(withYear: boolean): string {
     const { first, last, atEnd } = onShow.value
+    // At today the title counts the days on show (K274): upright, Last 14 days shows a week's.
     if (rolling.value)
-      return atEnd ? `Last ${windowLength.value} days` : windowTitle(first, last, now.value)
+      return atEnd ? `Last ${stripShown.value} days` : windowTitle(first, last, now.value)
     if (!wholeWeek.value) return windowTitle(first, last, now.value)
     if (weekTitle.value === 'number') return weekNumber(first, now.value, withYear)
     return withYear ? weekTitleOf(first, now.value) : weekRange(first)

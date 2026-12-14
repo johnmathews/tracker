@@ -77,7 +77,7 @@ async function add(): Promise<void> {
   await nameField().trigger('keydown', { key: 'Enter' })
   await flushPromises()
 }
-const added = () => trackerView('exercise').items.at(-1)!
+const added = () => trackerView('exercise').items.at(0)!
 
 describe('the activity page for a new item (K104, K259)', () => {
   it('is the item page, opening at the top on an empty Name, one set of one rep three times a week', () => {
@@ -256,7 +256,7 @@ describe('the activity page for a new item (K104, K259)', () => {
     await field('equipment').setValue('16 kg kettlebell')
     await typeName('Kettlebell swings')
     await add()
-    const id = trackerView('exercise').plans['2026-10-12']!.at(-1)!.id
+    const id = trackerView('exercise').plans['2026-10-12']!.at(0)!.id
     // A new item has no rows, so its first write pins nothing (D5): one row, holding both.
     expect(useDetailsStore().rowsOf('exercise', id)).toEqual({
       '2026-10-12': { notes: '**Hinge.**', fields: { equipment: '16 kg kettlebell' } },
@@ -441,7 +441,7 @@ describe('the activity page for a new item (K104, K259)', () => {
     await field('distance').setValue('1,5')
     await typeName('Swimming')
     await add()
-    const swim = trackerView('cardio').items.at(-1)!
+    const swim = trackerView('cardio').items.at(0)!
     expect(swim).toEqual({
       id: swim.id,
       name: 'Swimming',
@@ -457,7 +457,7 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(wrapper!.text()).toContain('Enter 1,000 or fewer.')
     await typeName('Swimming')
     await add()
-    const swim = trackerView('cardio').items.at(-1)!
+    const swim = trackerView('cardio').items.at(0)!
     expect(swim).toEqual({ id: swim.id, name: 'Swimming', target: 3 })
   })
 
@@ -467,7 +467,7 @@ describe('the activity page for a new item (K104, K259)', () => {
     await field('target').setValue('2')
     await typeName('Beans')
     await add()
-    const beans = trackerView('diet').items.at(-1)!
+    const beans = trackerView('diet').items.at(0)!
     expect(beans).toEqual({ id: beans.id, name: 'Beans', target: 2 })
   })
 })

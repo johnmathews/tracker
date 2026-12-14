@@ -933,3 +933,30 @@ element can take a comment.
 | K271 | Under reduced motion the new days fade in over 280ms, in place of 140ms. Amends K250 | John: "A · Fade 280ms (Recommended)". His Chrome asks for reduced motion, so the fade may be what he saw |
 | K272 | On the week and in Edit plan, two fingers' sideways swipe on a trackpad goes to another week, as ← and → do: the fingers moving left bring in the next week, moving right the previous one. A swipe is wheel steps more sideways than up or down; it counts once it has gone 40px, and moves one week however long its momentum runs, until the wheel is still for 150ms or a new swipe starts inside the momentum (as K95 tells them apart). The page takes those steps, and sets `overscroll-behavior-x: none` on the root while the week is mounted, so the browser's Back and Forward swipe stays off there. Up and down stays the screens' (K94), a pinch the browser's, and a step in a field, a dialog or popover, something that scrolls sideways itself (a phone's strip, K252) or on a pinch-zoomed page is left alone, as a touch is (K231) | John's request above. A gesture, not a look (as K231): on the mockup to try, with no options |
 | K273 | On a laptop and an iPad too, Edit plan's frame is a line of `edit` along the window's top only, 8px, with no sides or foot; a phone keeps its 4px line (K162). `--edit-frame-sides` is gone. Amends K112 and K162 | John (2026-12-11): "when in edit mode, i only want a blue bar at the top of the screen. the blue frame on bottom, left, right sides can disappear. its too overwhelmin", then "A · 8px (Recommended)" over 4px as on the phone, on the mockup `261211-week-paging` (edit.html) |
+
+### 4.44 An accurate phone title, and new activities on top (2026-12-14)
+
+John, after a few weeks of use: on a phone, Last 14 days "only ever" shows fewer than 14 days, yet
+the title says "Last 14 days"; "It would be better to always have the title be accurate". And "when
+I add an activity … I want the activity added to the top of the list not the bottom of the list."
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| K274 | On a phone's strip at today, a rolling view's title counts the days on show: "Last 7 days" upright in Last 7 days and Last 14 days alike, and "Last 14 days" on its side in Last 14 days, where all fourteen show (K251). Away from today it reads their dates, as before. Amends K252 | John (2026-12-14): "1. A", the title counting what is on screen, over squeezing fourteen days upright (about 20px each, under a 44px target) |
+| K275 | A new activity goes to the top of its tracker's list for the week, in the app and over MCP's `add_item`, rather than the end | John (2026-12-14): "I want the activity added to the top of the list not the bottom of the list", then "2.1 let's do it" |
+
+### 4.45 Groups of variations, and moving rows in Edit plan (2026-12-14)
+
+John wants to try many variations of an exercise and track each one, "but having 5 rows dedicated
+to push ups seems bad use of screen real estate"; "the trackers purpose is partly to remind me what
+I _could_ do so I need easy visibility". The mockup `261214-activity-groups` asked four questions
+over two rounds.
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| K276 | In Edit plan each row has a 44px grip, in the laptop's left margin and at the end of the phone's name line. Dragging it moves the row, with the page scrolling near the window's edges; a group's heading moves the whole group. With the keyboard, Space picks the row up, ↑ and ↓ move it, Space puts it down and Escape puts it back. Option A of question 1 | John (2026-12-14): "let's let a user reorder activities in edit mode", then "A · Grip to drag (Recommended)" |
+| K277 | Activities can share a group, such as Push Ups for Push Ups, Sideways, Lizard and Diamond. Each one stays its own activity, with its own marks and its own times a week. The group has no goal. Folded, the group is one row: its name with a chevron, the variations' names under it in small type, and one normal-size box a day holding the day's sets added up over its variations (a plain mark or a run adds 1). The box is a summary: a press on the row opens the group and never marks | John (2026-12-14): "A heading that folds shut is worth an experiment. I need to be able to do multiple variations in a single day", then on question 2: "normal size boxes containing the sum of numbers from the activities in that group. same color style and size convention as normal boxes" |
+| K278 | A folded group's box takes the day's best mark: `pen` if any variation met its sets or was marked great, else `pen-partial` if any was partial, else `pen-missed`. Option D of question 2 | John (2026-12-14): "D · Best mark of the day (Recommended)" |
+| K279 | Open, a group's variations sit indented under its heading, with a 3px `line` rule down their left; the open heading drops its names and boxes. Option A of question 3 | John (2026-12-14): "A · Indented, heading drops dots (Recommended)" |
+| K280 | An activity joins a group in two ways: the activity page's Group field, which offers the tracker's groups and New group, and in Edit plan by dropping a row onto another row's middle ("Group with Deep Squats"). An activity that joins a group goes to the top of it. Option C of question 4 | John (2026-12-14): "C · Both" |
+
