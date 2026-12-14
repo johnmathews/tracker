@@ -171,3 +171,28 @@ and passes with it.
 No decision ID: these restore what K276 and K282 already say. What John can notice is that a row
 carried by keyboard when Edit plan closes is put back, and focus no longer drops after a Tab-away
 rename.
+
+## Wrap-up: docs audit and follow-ups
+
+- **Docs audit (confirmed, by reading the docs against the shipped code).** The `group` field was
+  missing from the item shapes in `docs/architecture.md` and `docs/api.md`, from `week_summary`'s
+  and `item_history`'s fields and from the MCP field list; `tracker-open-groups-v1` was missing
+  from the storage table; today's specs and the `groups.json` fixture were missing from
+  `docs/development.md`; the README had no bullets for new activities on top, grips or groups; and
+  the Header and PlannerScreen cards didn't mention K274. All fixed in the wrap-up's docs commit.
+- **CI on `main` for the morning's push failed once (confirmed, CI log).** Every test passed, but
+  Vitest exited 1 on five unhandled `scrollIntoView` errors from the Group field's arrow keys, which
+  jsdom lacks; the local run had exited 0. A stub in the Group field's spec fixed it (1264826).
+- **Follow-ups filed on Linear, all Low:** JOH-35 (the GroupRow card's preview spills sideways at
+  375px), JOH-36 (Edit plan keeps the view's row height after a height-only window change) and
+  JOH-37 (a phone wider than 760px on its side never names the days on show).
+
+## What is deliberately not done
+
+- The Week 50 report: Edit plan opening on the week before today's could not be reproduced in
+  Chromium or WebKit, so nothing was changed for it. A test covers the Monday case; the best
+  explanation (suspected) is that the strip had stopped on the Sunday before, with no title on
+  screen to say so, which K285 now shows.
+- The daily target and Delete tracker sit behind More only on a phone on its side; elsewhere the
+  title line keeps its worded buttons.
+- No new MCP tool for renaming a group: `update_item` with `group` on each member already does it.
