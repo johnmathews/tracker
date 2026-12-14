@@ -75,8 +75,8 @@
  * The planner's sizes, which follow the screen (WeekGrid card, Filling the screen). `--u` is 1 on
  * a 1280×800 screen, held between 0.75 and 1.6; folded, `--n` is 1 on a phone and up to 1.4 on an
  * iPad held upright. Components read the named sizes; a type class beside one keeps its font and
- * weight, and the size follows the screen. Outside the planner's screens (Edit plan, print) the
- * rows keep the fixed 76px cell.
+ * weight, and the size follows the screen. Edit plan's rows and boxes take the size of the view
+ * it was opened from (K281, below); paper keeps the fixed 76px cell.
  */
 :root {
   --u: clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 1.6px);
@@ -164,8 +164,7 @@
 }
 
 @media screen {
-  /* Edit plan's page scrolls, so its rows are a fixed 100u rather than a share of the window
-     (K54); the planner's screens override both below. */
+  /* Any other screen with a week on it (the style guide's) keeps a fixed 100u row (K54). */
   :root {
     --grid-row-min: max(76px, calc(var(--u) * 100));
     --grid-row-max: max(76px, calc(var(--u) * 100));
@@ -173,14 +172,21 @@
 
   /* Rows share the screen's height, at least 56px each. The grid stops at 82u a row, about three
      times a row's name (K110), or 1.25 × a day's width where that is less (TrackerGrid's
-     max-height), so a tracker with few rows keeps John's row height, from the screen's top. A
-     rolling window's day count is `--days` on the root (App, K243). */
-  :root.planner-screens {
-    --grid-row-min: 56px;
-    --grid-row-max: min(
-      calc(var(--u) * 82),
-      calc((100vw - 2 * var(--screen-pad-x) - var(--grid-name-w)) / var(--days, 7) * 1.25)
+     max-height), so a tracker with few rows keeps John's row height, from the screen's top.
+     `--view-days` is the view's day count, on the root (App): 7, or a rolling window's 7 or 14
+     (K243). Edit plan shows the Mon–Sun week, yet sizes its rows by the view it was opened from,
+     so entering and leaving it moves no row (K281): its screens fill the same way (TrackerGrid,
+     screens.ts), and its boxes stop at the size a view's day gives them, `--mark-max`, which
+     DayMark reads. */
+  :root:is(.planner-screens, .edit-screens) {
+    --view-day-w: calc(
+      (100vw - 2 * var(--screen-pad-x) - var(--grid-name-w)) / var(--view-days, 7)
     );
+    --grid-row-min: 56px;
+    --grid-row-max: min(calc(var(--u) * 82), calc(var(--view-day-w) * 1.25));
+  }
+  :root.edit-screens {
+    --mark-max: min(128px, calc(var(--view-day-w) * 0.86));
   }
 }
 
@@ -241,6 +247,9 @@
 /* A phone on its side: rows of 52px, so five still fit with the title in the corner, and no
    room for the fixed week (K88). */
 @media screen and (orientation: landscape) and (height <= 540px) {
+  :root.edit-screens {
+    --grid-row-min: 52px;
+  }
   :root.planner-screens {
     --grid-row-min: 52px;
     /* The name's button sits 4px from the header's top and its rule here (TrackerGrid's
@@ -301,6 +310,11 @@
     --rest-inset: 3px;
     --rest-box-y: 4px;
     --rest-foot-r: 8px;
+  }
+  /* Folded, Edit plan's days are as wide as the view's already, a week's each, or a 14-day
+     window's on a phone on its side, where the row's 44px holds the box anyway: no cap (K281). */
+  :root.edit-screens {
+    --mark-max: 128px;
   }
 }
 

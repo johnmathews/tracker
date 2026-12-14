@@ -143,4 +143,18 @@ describe('TitleField (K257)', () => {
     before.setEnd(sel.anchorNode!, sel.anchorOffset)
     expect(before.toString()).toBe('Kettlebell swings')
   })
+
+  it('focuses with the whole name selected, without the ring when a pointer led there (K282)', async () => {
+    mountField()
+    const vm = wrapper!.vm as unknown as { select: (pointer?: boolean) => void }
+    vm.select(true)
+    expect(document.activeElement).toBe(field().element)
+    expect(window.getSelection()!.toString()).toBe('Kettlebell swings')
+    await wrapper!.vm.$nextTick()
+    expect(field().attributes('data-pointer')).toBe('')
+    await field().trigger('blur')
+    vm.select()
+    await wrapper!.vm.$nextTick()
+    expect(field().attributes('data-pointer')).toBeUndefined()
+  })
 })

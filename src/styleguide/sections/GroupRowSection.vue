@@ -6,6 +6,7 @@ import { DAY_NAMES, addDays, dateKey, fullDate } from '@/lib/dates'
 import type { Tracked } from '@/lib/tracker'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import TrackerGrid from '@/components/TrackerGrid.vue'
+import { renameGroup } from '@/lib/rowOrder'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -50,10 +51,20 @@ const COUNTS: Record<string, number[]> = {
   dh: [2, 0, 1, 0, 0, 0, 0],
 }
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+
+/** Edit plan's rows (K282): a group's name is its field; a new name renames it here, unsaved. */
+const editRows = ref<Tracked[]>(rows.value.map((it) => ({ ...it })))
+function rename(key: string, name: string): void {
+  editRows.value = renameGroup(editRows.value, key, name)
+}
+function arrange(next: Tracked[]): void {
+  editRows.value = next
+}
 </script>
 
 <!-- The card's rows (components/GroupRow/preview.html), live: a press opens a group or folds it,
-     and stays as left on this device. Nothing is marked or saved. -->
+     and stays as left on this device. In Edit plan's rows a group's name is its field (K282), and
+     the grips move rows. Nothing is marked or saved. -->
 <template>
   <ExampleGroup title="In the week">
     <StateExample
@@ -71,6 +82,27 @@ const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
           :counts-for="(id) => COUNTS[id] ?? days.map(() => 0)"
           :reduced="reduced"
           groups
+        />
+      </div>
+    </StateExample>
+    <StateExample
+      state="Renaming in Edit plan: click a group’s name and type; Enter or a click away renames it, Escape puts it back. Drop a row onto another’s middle and the new group’s name opens selected."
+      class="w-full"
+    >
+      <div id="sg-group-row-edit" class="w-full pl-12">
+        <TrackerGrid
+          section="sg-group-row-edit"
+          label="Exercise"
+          table-label="Strength in Edit plan, week of 19 October"
+          :items="editRows"
+          :days="days"
+          :marks-for="(id) => MARKS[id] ?? days.map(() => null)"
+          :counts-for="(id) => COUNTS[id] ?? days.map(() => 0)"
+          :reduced="reduced"
+          groups
+          arrange
+          @rename-group="rename"
+          @arrange="arrange"
         />
       </div>
     </StateExample>

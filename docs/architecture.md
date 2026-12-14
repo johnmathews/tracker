@@ -252,7 +252,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
         │               (in Edit plan a RowGrip per row moves it, K276, §6.9); in a strength
         │               or mobility tracker a GroupRow per group (§6.10)
         ├── GroupRow.vue    a group's heading (K277 to K279): folded, its name, its items' names
-        │                   and a box a day with the sets added up; a press opens or folds it
+        │                   and a box a day with the sets added up; a press opens or folds it;
+        │                   in Edit plan its name is a field that renames the group (K282)
         └── TrackerRow.vue  name (a link to the item's page) and chips on one line, the
                             item's notes under them, from the details store (a button
                             opening a Popover, K43); 7 × DayMark, the same in
@@ -869,7 +870,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   lights, a framed window on a backdrop). The app fills the browser instead: each tracker the
   week shows is a screen (K123), the page sprints between them, and the navbar keeps out of sight until it is
   wanted (K24, K25; §6.6). Edit plan has a sticky navbar (K27) and is one tracker per screen under
-  it too (K99), full width at the week's sizes with rows a fixed 100u (K54). Settings has no navbar (K52) and is full
+  it too (K99), full width at the week's sizes, its rows and boxes the size the view gives them (K281). Settings has no navbar (K52) and is full
   width in rows like the week (K51), and an item's page follows it, rows and all (K64, K65). The navbar keeps the week controls with View current week after them (K130), Ask,
   Add tracker (Edit plan only, K124), Settings, Programmes (K160), Print…, Full screen and Profile (K106). Below 640px wide Print and Full screen are left out (K160).
 - **Light and dark themes.** The handoff is dark-only. Settings offers System (the default, which
@@ -1234,9 +1235,15 @@ Each grid is one tab stop, following the WAI-ARIA grid pattern with a roving tab
 - **Groups (K279).** A group's heading is a widget: its button (`data-slot="group-toggle"`), on
   which Enter or Space opens or folds the group. Its folded boxes are `aria-hidden`, so the keys
   pass over them.
-- **Grips (K276).** In Edit plan each row has a grip, a `RowGrip` button (`free: GRIP` in
+- **Grips (K276).** In Edit plan each row has a grip, a `RowGrip` button (`free` in
   `createGridNav`). The grid leaves grips out of its roving focus: each keeps its own place in the
-  Tab order, and its own keys. §6.9 has what they do.
+  Tab order, and its own keys. §6.9 has what they do. A group's name in Edit plan
+  (`[data-group-name]`, K282) is free the same way, so the arrows move the cursor in it.
+- **The ring after a pointer press (K283).** A press focuses a DayMark, a day's name or a group's
+  heading without the focus ring, but a browser rings it (`:focus-visible`) once any key is
+  pressed, even a shortcut such as E. `useShortcuts` notes the element a pointer press last focused
+  (document listeners for `pointerdown`, `keydown` and `focusin`, in the capture phase) and blurs
+  it when a shortcut runs (`dropPointerFocus`). Focus a key moved keeps its ring.
 - **Controls in a cell.** The other controls in a cell (the note's button beside the name's link)
   stay out of the Tab order. F2 on the cell lets them in; Enter stays the widget's own. Tab moves
   among them, and Escape puts focus back on the cell, or on its widget: the name's link, in a name
@@ -1320,9 +1327,22 @@ the title moves into the grid's corner; a folded phone on its side keeps the tit
   pages' and the dialogs' type and controls (K51, K55); `--edit-ib` and `--edit-ib-icon` the
   pages' IconButtons: a dialog's Close, arranging's moves (K54's row
   button; K104 dropped the edit button's `--grid-edit-w`, K120 the Remove column's
-  `--grid-remove-w`). Outside the planner's screens
-  (Edit plan) `--grid-row-min` and `--grid-row-max` are a fixed max(76px, 100u), since that page
-  scrolls rather than filling the window.
+  `--grid-remove-w`). Elsewhere on screen (the style guide) `--grid-row-min` and
+  `--grid-row-max` are a fixed max(76px, 100u) (K54); paper keeps its 76px cell.
+- **Edit plan at the view's size (K281).** Edit plan shows the Mon–Sun week, but its rows and
+  boxes stay the size the view it was opened from gives them, so opening and closing it moves no
+  row. main.css gives `.edit-screens` the planner's row rules (least 56px, 52px short; tallest
+  82u or 1.25 × the view's day width), working the day width out from `--view-days`, the view's day
+  count that App puts on the root (`windowLength`, 7 or 14), not the seven on show. Edit plan's
+  screens fill as the week's do (`edit:` beside `full:` in `SCREEN_GRID`, TrackerSection and
+  TrackerGrid's `max-height`), and `--mark-max`, 86% of the view's day width (128px folded, where
+  the days are a week's width anyway), caps DayMark's and GroupRow's `min(86cqw, 86cqh, …)`. A
+  tracker whose few rows share the screen would still come out a pixel or three shorter, since
+  Edit plan's bar and controls leave less of it, so `src/lib/viewRows.ts` measures each tracker's
+  row in the view the moment Edit plan opens (App's sync watcher on `configMode`, before anything
+  re-renders) and TrackerSection holds that grid's `--grid-row-min` and `--grid-row-max` there. A
+  change of the window's width in Edit plan forgets them, and the rules size the rows again; a
+  change of height alone (a phone's toolbar) keeps them.
 - **The grid.** `TrackerGrid` makes the table `display: grid` with its row groups and rows
   `display: contents`, so the cells place themselves and gridNav still walks `table.rows`. Rows
   share the height (`minmax(--grid-row-min, 1fr)`), and a `max-height` of the rows at
@@ -1490,6 +1510,18 @@ week (K277 to K280, mockup `261214-activity-groups`):
   which joins the group at its top (`joinGroup`) or, given "", takes the item out to just after
   the group (`clearGroup`). The field shows for a strength or mobility item in the week, or a new
   one once it has a name, and never for a programme's.
+- **Renaming a group (K282).** In Edit plan `GroupRow` (given `naming`) draws the name as a
+  `TitleField` (`data-group-name`) and the chevron alone as the toggle button. Enter or a blur
+  emits `rename`; TrackerGrid moves the group's open state to its new key (`useOpenGroups().move`)
+  and emits `rename-group`, and TrackerSection saves it through `trackers.renameGroup`, which is
+  `arrange` over `renameGroup` in rowOrder, the Group field's path: this week's plan, carried
+  forward (K127). Every item of the group takes the name, trimmed and cut to 40 characters; a name
+  another group has (case aside) joins the two, spelled as that group is, the renamed items at
+  its top. Enter and Escape then focus the heading's button (the new key's). A pointer drop that
+  makes a new group (`commit`'s `drop` is `onto` an `i:` row) sets TrackerGrid's `fresh` to its key,
+  and that heading's field opens with the name selected (`TitleField.select(true)`, no ring).
+  Over MCP, `update_item` already sets an item's `group`; there is no tool to rename a group in
+  one call.
 - **The API** keeps `group` in the plan it stores, checks it as the app does, and takes it in
   `add_item` and `update_item` ([mcp.md](mcp.md)); the reports give each item's group.
 

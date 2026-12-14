@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=880 subtitle="A group of activities: folded with the day's sets added up in the best mark's pen, open with its activities in and a rule" -->
+<!-- @dsCard group="Planner" height=1180 subtitle="A group of activities: folded with the day's sets added up in the best mark's pen, open with its activities in and a rule, and its name a field in Edit plan" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -29,6 +29,16 @@
   .gnames { font-size: 16px; line-height: 22px; color: var(--ink-secondary); overflow-wrap: anywhere; }
   .row.open > * { min-height: 56px; }
   .span { grid-column: span 7; }
+
+  /* Renaming in Edit plan (K282): the name is the TitleField's look in the row's name type, with
+     12px of room past the words, so the keyboard's ring clears them; the chevron is its own button. */
+  .gfield { display: inline-block; margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); font-weight: 600; font-size: 22px; line-height: 1.2; color: var(--ink); cursor: text; outline: none; }
+  .gfield.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .caret { display: inline-block; width: 2px; height: 22px; margin: 0 1px; vertical-align: -4px; background: var(--ink); }
+  .chev { display: grid; place-items: center; width: 44px; height: 44px; margin: -11px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-sm); }
+  .chev svg { width: 22px; height: 22px; fill: none; stroke: var(--ink-secondary); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .ghead { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .note { margin: var(--space-2) 0 0; color: var(--ink-secondary); }
 
   .member .nc { padding-left: 28px; }
   .member .nc::before { content: ""; position: absolute; left: 8px; top: 0; bottom: -1px; width: 3px; background: var(--line); }
@@ -119,6 +129,46 @@
     </div>
   </div>
 </section>
-<script></script>
+<section aria-labelledby="h-rename">
+  <h2 class="label" id="h-rename">Renaming in Edit plan: the name is its field</h2>
+  <div class="grid" role="presentation">
+    <div class="hd"></div><div class="hd">Mon</div><div class="hd">Tue</div><div class="hd">Wed</div><div class="hd">Thu</div><div class="hd">Fri</div><div class="hd">Sat</div><div class="hd">Sun</div>
+    <div class="row">
+      <div class="nc"><div class="ghead"><span class="gl"><span class="gfield" role="textbox" aria-label="Group name, Push Ups">Push<span class="caret"></span> Ups</span><button class="chev" type="button" aria-expanded="false" aria-label="Push Ups: Push Ups, Sideways, Lizard. A group of 3."><svg aria-hidden="true"><use href="#down"/></svg></button></span><span class="gnames" aria-hidden="true">Push Ups · Sideways · Lizard</span></div></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="great"><span class="fill" style="--t:-4deg"></span><svg><use href="#box"/></svg><b>4</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="partial"><span class="fill" style="--t:3deg"></span><svg><use href="#box"/></svg><b>2</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+    <div class="row">
+      <div class="nc"><div class="ghead"><span class="gl"><span class="gfield is-focus" role="textbox" aria-label="Group name, Hangs">Hangs</span><button class="chev" type="button" aria-expanded="false" aria-label="Hangs: Dead hang, Active hang. A group of 2."><svg aria-hidden="true"><use href="#down"/></svg></button></span><span class="gnames" aria-hidden="true">Dead hang · Active hang</span></div></div>
+      <div class="c" aria-hidden="true"><span class="bx" data-m="great"><span class="fill" style="--t:2deg"></span><svg><use href="#box"/></svg><b>3</b></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+    <div class="row">
+      <div class="nc"><div class="ghead"><span class="gl"><span class="gfield" id="made" role="textbox" aria-label="Group name, Deep Squats" contenteditable="plaintext-only">Deep Squats</span><button class="chev" type="button" aria-expanded="false" aria-label="Deep Squats: Club swings, Deep Squats. A group of 2."><svg aria-hidden="true"><use href="#down"/></svg></button></span><span class="gnames" aria-hidden="true">Club swings · Deep Squats</span></div></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+      <div class="c" aria-hidden="true"><span class="bx"><svg><use href="#box"/></svg></span></div>
+    </div>
+  </div>
+  <p class="caption note">Push Ups: a click put the cursor in the name. Hangs: Tab reached it, so the ring shows. Deep Squats: a drop just made the group, and its name is selected, ready to type.</p>
+</section>
+<script>
+  // The group a drop just made opens with its name selected (K282).
+  window.getSelection().selectAllChildren(document.getElementById('made'));
+</script>
 </body>
 </html>

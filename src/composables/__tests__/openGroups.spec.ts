@@ -23,4 +23,17 @@ describe('which groups are open, on this device (K277, K279)', () => {
     localStorage.setItem(OPEN_GROUPS_KEY, '{"a":1}')
     expect(useOpenGroups(() => 'exercise').isOpen('g:hangs')).toBe(false)
   })
+
+  it('keeps a renamed group open under its new key, and leaves a folded one folded (K282)', () => {
+    const strength = useOpenGroups(() => 'exercise')
+    strength.toggle('g:hangs')
+    strength.move('g:hangs', 'g:pulls')
+    expect(strength.isOpen('g:hangs')).toBe(false)
+    expect(strength.isOpen('g:pulls')).toBe(true)
+    expect(JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY)!)).toEqual(['exercise|g:pulls'])
+    strength.move('g:legs', 'g:squats')
+    expect(strength.isOpen('g:squats')).toBe(false)
+    strength.move('g:pulls', 'g:pulls')
+    expect(strength.isOpen('g:pulls')).toBe(true)
+  })
 })

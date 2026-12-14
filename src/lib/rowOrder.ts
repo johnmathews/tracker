@@ -220,6 +220,42 @@ export function clearGroup<T extends Arranged>(items: readonly T[], id: string):
   return flatten(out.blocks)
 }
 
+/**
+ * The group with row key `key` renamed (K282): every item of it takes the new name, trimmed and
+ * cut to 40 characters (code points). A name another group has (case aside) makes the two one, as
+ * choosing that group in the Group field does (K280): spelled as that group is, the renamed group's
+ * items at the top of it, where it stands. An empty name, or one the group has already, changes
+ * nothing.
+ */
+export function renameGroup<T extends Arranged>(
+  items: readonly T[],
+  key: string,
+  name: string,
+): T[] {
+  const group = normaliseGroup(groupNameFrom(name))
+  const blocks = blocksOf(items)
+  const at = blocks.findIndex((b) => b.kind === 'group' && b.key === key)
+  if (!group || at < 0) return [...items]
+  const block = blocks[at] as GroupBlock<T>
+  const to = groupRow(group)
+  const other =
+    to === key
+      ? undefined
+      : blocks.find((b): b is GroupBlock<T> => b.kind === 'group' && b.key === to)
+  if (other) {
+    blocks.splice(at, 1)
+    other.members.unshift(...block.members.map((m) => withGroup(m, other.name)))
+  } else {
+    blocks[at] = {
+      ...block,
+      key: to,
+      name: group,
+      members: block.members.map((m) => withGroup(m, group)),
+    }
+  }
+  return flatten(blocks)
+}
+
 /** A group's name from an item's name: the first 40 characters (code points), trimmed. */
 export function groupNameFrom(name: string): string {
   return [...name.trim()].slice(0, MAX_GROUP_NAME).join('').trim()

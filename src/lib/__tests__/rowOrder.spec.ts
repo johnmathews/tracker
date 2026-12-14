@@ -19,6 +19,7 @@ import {
   moveMember,
   normaliseGroup,
   placeOf,
+  renameGroup,
   resolveDrop,
   rowName,
   rowsOf,
@@ -262,6 +263,45 @@ describe('grouping (K280)', () => {
         ),
       ),
     ).toBe('a b')
+  })
+})
+
+describe('renaming a group (K282)', () => {
+  it('renames every item of the group, trimmed, where the group stands', () => {
+    const out = renameGroup(plan(), 'g:push ups', '  Pushes ')
+    expect(ids(out)).toBe(ids(plan()))
+    expect(groups(out)).toBe('-|Pushes|Pushes|Pushes|Hangs|Hangs|-|-')
+  })
+
+  it('respells a group whose name changes only in case', () => {
+    expect(groups(renameGroup(plan(), 'g:hangs', 'HANGS'))).toBe(
+      '-|Push Ups|Push Ups|push ups|HANGS|HANGS|-|-',
+    )
+  })
+
+  it('joins another group with the name, case aside: at its top, in its spelling', () => {
+    const out = renameGroup(plan(), 'g:hangs', 'push UPS')
+    expect(ids(out)).toBe('be dh ah pu sw li ds cs')
+    expect(groups(out)).toBe('-|Push Ups|Push Ups|Push Ups|Push Ups|push ups|-|-')
+    expect(blocksOf(out).filter((b) => b.kind === 'group')).toHaveLength(1)
+  })
+
+  it('keeps the first 40 characters of a longer name', () => {
+    const out = renameGroup(plan(), 'g:hangs', 'x'.repeat(MAX_GROUP_NAME + 5))
+    expect(out[4]!.group).toBe('x'.repeat(MAX_GROUP_NAME))
+  })
+
+  it('changes nothing for an empty name, the same name, or a group that isn’t there', () => {
+    expect(groups(renameGroup(plan(), 'g:hangs', '   '))).toBe(groups(plan()))
+    expect(sameOrder(renameGroup(plan(), 'g:hangs', 'Hangs'), plan())).toBe(true)
+    expect(groups(renameGroup(plan(), 'g:nope', 'Other'))).toBe(groups(plan()))
+    expect(groups(renameGroup(plan(), 'i:be', 'Other'))).toBe(groups(plan()))
+  })
+
+  it('never changes the items it was given', () => {
+    const before = plan()
+    renameGroup(before, 'g:hangs', 'Pulls')
+    expect(before[4]!.group).toBe('Hangs')
   })
 })
 

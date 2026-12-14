@@ -52,7 +52,8 @@ const props = withDefaults(
     seed?: string
     /**
      * Fills its cell on screen (K24): the cell must be a size container (WeekGrid's day cells
-     * are). The button takes 86% of the cell's shorter side, up to 128px; paper keeps 64px.
+     * are). The button takes 86% of the cell's shorter side, up to 128px, or up to `--mark-max`
+     * where an ancestor sets it (Edit plan keeps the view's box size, K281); paper keeps 64px.
      */
     fill?: boolean
     /**
@@ -144,7 +145,10 @@ const on = pressHandlers((press) => {
       type="button"
       data-slot="day-mark-button"
       class="relative grid size-16 touch-manipulation place-items-center rounded-md select-none [-webkit-touch-callout:none]"
-      :class="[fill && 'screen:size-[min(86cqw,86cqh,128px)]', locked ? 'cursor-default' : 'group']"
+      :class="[
+        fill && 'screen:size-[min(86cqw,86cqh,var(--mark-max,128px))]',
+        locked ? 'cursor-default' : 'group',
+      ]"
       :aria-pressed="mark !== null"
       :aria-label="label"
       :aria-current="today ? 'date' : undefined"

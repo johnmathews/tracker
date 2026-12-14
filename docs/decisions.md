@@ -960,3 +960,17 @@ over two rounds.
 | K279 | Open, a group's variations sit indented under its heading, with a 3px `line` rule down their left; the open heading drops its names and boxes. Option A of question 3 | John (2026-12-14): "A · Indented, heading drops dots (Recommended)" |
 | K280 | An activity joins a group in two ways: the activity page's Group field, which offers the tracker's groups and New group, and in Edit plan by dropping a row onto another row's middle ("Group with Deep Squats"). An activity that joins a group goes to the top of it. Option C of question 4 | John (2026-12-14): "C · Both" |
 
+
+### 4.46 Edit plan at the view's size, and renaming a group (2026-12-14)
+
+John tried groups on the live site and reported two problems. On a laptop in Last 14 days, Edit
+plan showed the Mon–Sun week at its own fixed 100u rows with bigger boxes, so rows fell off the
+screen: "the size of the rows in edit mode should be the same as the size of the rows in normal
+mode". And a group could not be renamed. His screenshots also showed the focus ring round a
+group's heading he had pressed with the mouse.
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| K281 | Edit plan's rows and boxes are the size the view it was opened from gives them (Mon–Sun, Last 7 days or Last 14 days), on every layout, though it shows the Mon–Sun week: its screens fill as the week's do, its tallest row and its boxes are worked out from the view's day count, and as it opens each tracker's row height in the view is measured and held, so opening and closing Edit plan moves no row and changes no box. A change of the window's width in Edit plan sizes the rows again by the rule. Paper is unchanged. Replaces K54's fixed max(76px, 100u) rows in Edit plan | John (2026-12-14): "the size of the rows in edit mode should be the same as the size of the rows in normal mode" |
+| K282 | In Edit plan a group's heading name is its field, with the activity page's click-to-edit look (K257, TitleField card): Enter or a click away renames every activity of the group, trimmed and at most 40 characters, in the week on show and the weeks after it, as the Group field does (K280); Escape, an empty name or the same name changes nothing. A name another group has (case aside) joins the two, spelled as that group is, the renamed activities at its top, as choosing it in the Group field would. A group a drop just made opens with its name selected. Outside Edit plan the heading opens and folds as before. The name keeps its own place in the Tab order, like the grips, and is named "Group name, Bear Crawls". MCP's `update_item` already sets an activity's `group`; no rename tool | John (2026-12-14): "In Edit plan the group heading's name becomes editable, using the same click-to-edit look as an activity's name on its page … A group you've just made by dropping one row onto another opens with its name selected, ready to type." Joining on a taken name, rather than refusing it, is the Group field's rule already |
+| K283 | A shortcut key (K91's, such as E for Edit plan) pressed after a mouse or finger press takes focus off what the press focused, so the browser doesn't ring it: Chrome rings a focused button once any key is pressed. Focus a key moved (Tab, the grid's arrows) keeps its ring | Reproduced in Chromium: a click on a group's heading, a box or a day's name leaves no ring, but E after it rings that control, which is how the ring reached John's folded week, open week and Edit plan alike |

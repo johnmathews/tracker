@@ -90,6 +90,20 @@ defineExpose({
     sel?.removeAllRanges()
     sel?.addRange(range)
   },
+  /**
+   * Focus, with the whole name selected, so typing replaces it (a group a drop just made, K282).
+   * `pointer`: a pointer led here, so the keyboard's ring stays off.
+   */
+  select(pointer = false): void {
+    const node = el.value!
+    byPointer.value = pointer
+    node.focus()
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    sel?.addRange(range)
+  },
   blur(): void {
     el.value?.blur()
   },

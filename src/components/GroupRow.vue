@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import type { Day } from '@/stores/planner'
 import type { MarkSet } from '@/lib/storage'
@@ -8,7 +8,9 @@ import type { GroupBlock } from '@/lib/rowOrder'
 import type { GroupDay } from '@/lib/groupDay'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
 import { RowGrip } from '@/components/ui/row-grip'
-import { GRIP } from '@/composables/rowArrange'
+import { TitleField } from '@/components/ui/title-field'
+import { groupNameFrom } from '@/lib/rowOrder'
+import { GRIP, GROUP_NAME } from '@/composables/rowArrange'
 import { CELL } from '@/components/TrackerRow.vue'
 
 const props = defineProps<{
@@ -28,11 +30,60 @@ const props = defineProps<{
   rest?: boolean[]
   /** The heading's grip in Edit plan (K276), which carries the whole group. */
   grip?: { row: string; help?: string; carried?: boolean }
+  /** Edit plan (K282): the name is its field, and a new name renames the group. */
+  naming?: boolean
+  /** The group a drop just made (K282): its name field opens with the name selected. */
+  fresh?: boolean
 }>()
 const emit = defineEmits<{
   /** Open the group, or fold it. */
   fold: []
+  /** A new name for the group (K282): trimmed, at most 40 characters, not the one it has. */
+  rename: [name: string]
+  /**
+   * Out of the name's field by the keyboard (Enter saves, Escape puts the name back): focus goes
+   * to the heading's button.
+   */
+  named: []
+  /** The selected name of a group a drop just made is in front of the person now. */
+  shown: []
 }>()
+
+/* ---- The name as its field in Edit plan (K282, TitleField card). ---- */
+
+const field = useTemplateRef<InstanceType<typeof TitleField>>('field')
+/** What the field says: the group's name, until it is typed in. */
+const draft = ref(props.group.name)
+watch(
+  () => props.group.name,
+  (name) => (draft.value = name),
+)
+/** Saves a new name, else puts the old one back: empty, unchanged or the same once cut to 40. */
+function finish(save: boolean): void {
+  const name = groupNameFrom(draft.value)
+  draft.value = props.group.name
+  if (save && name && name !== props.group.name) emit('rename', name)
+}
+function onEnter(): void {
+  finish(true)
+  emit('named')
+}
+function onEscape(): void {
+  finish(false)
+  emit('named')
+}
+// A group a drop just made: its name selected once it is drawn, the pointer's, so no ring.
+watch(
+  () => props.fresh && props.naming,
+  (now) => {
+    if (!now) return
+    void nextTick(() => {
+      field.value?.select(true)
+      emit('shown')
+    })
+  },
+  { immediate: true },
+)
 
 /**
  * "Push Ups: Push Ups, Sideways, Lizard, Diamond. A group of 4.": the words on show first, in their
@@ -59,7 +110,7 @@ const lines = computed(() => ({
 // the grid's. The heading's button is the keyboard's way to it, so the row listens here.
 const row = ref<HTMLTableRowElement | null>(null)
 function onClick(ev: MouseEvent): void {
-  if ((ev.target as Element).closest(GRIP)) return
+  if ((ev.target as Element).closest(`${GRIP}, ${GROUP_NAME}`)) return
   emit('fold')
 }
 onMounted(() => row.value?.addEventListener('click', onClick))
@@ -75,6 +126,9 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
   indented with a rule (TrackerRow's `member`).
   The heading's button is its cell's widget in the grid's keys (Enter or Space opens it); the boxes
   are hidden from a screen reader, which reads the group's items in the button's name.
+  In Edit plan the name is its field (K282, the TitleField's look in the row's name type), and the
+  button holds the chevron alone. The field keeps its own place in the Tab order and its own keys,
+  like the grip; a press on it edits and never folds.
 -->
 <template>
   <tr
@@ -101,7 +155,52 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
         class="flex min-h-11 min-w-0 items-center gap-2 folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
         :class="grip && 'folded:w-full'"
       >
+        <!-- In Edit plan (K282): the name is its field, the chevron the button, which keeps its
+             name, and the activities' names under them are the button's words, hidden here. -->
+        <div v-if="naming" class="flex min-w-0 flex-col items-start gap-0.5">
+          <span class="flex min-w-0 items-center gap-1.5">
+            <TitleField
+              ref="field"
+              v-model="draft"
+              :label="`Group name, ${group.name}`"
+              class="min-w-0 text-(length:--fs-name) leading-tight font-semibold"
+              data-group-name
+              data-testid="group-name-field"
+              @enter="onEnter"
+              @escape="onEscape"
+              @blur="finish(true)"
+            />
+            <button
+              type="button"
+              data-slot="group-toggle"
+              data-testid="group-toggle"
+              class="-m-[11px] grid size-11 flex-none cursor-pointer place-items-center rounded-sm"
+              :aria-expanded="open"
+              :aria-label="label"
+            >
+              <component
+                :is="open ? ChevronUp : ChevronDown"
+                :size="22"
+                :stroke-width="1.5"
+                aria-hidden="true"
+                class="text-ink-secondary"
+              />
+            </button>
+          </span>
+          <span
+            v-if="!open"
+            aria-hidden="true"
+            class="text-[16px] leading-[22px] [overflow-wrap:anywhere] text-ink-secondary short:hidden"
+            data-testid="group-names"
+            >{{ ' '
+            }}<template v-for="(name, i) in names" :key="i"
+              >{{ i ? ' ' : ''
+              }}<span class="[&+&]:before:content-['·\00a0']">{{ name }}</span></template
+            ></span
+          >
+        </div>
         <button
+          v-else
           type="button"
           data-slot="group-toggle"
           data-testid="group-toggle"
@@ -161,7 +260,9 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           v-if="summaries[i] !== undefined"
           class="relative mx-auto grid size-19 place-items-center screen:size-full"
         >
-          <span class="grid size-16 place-items-center screen:size-[min(86cqw,86cqh,128px)]">
+          <span
+            class="grid size-16 place-items-center screen:size-[min(86cqw,86cqh,var(--mark-max,128px))]"
+          >
             <DayMarkDrawing
               :mark="summaries[i]?.mark ?? null"
               :count="summaries[i]?.count ?? 0"

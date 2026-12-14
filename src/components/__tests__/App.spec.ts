@@ -1670,6 +1670,36 @@ describe('config mode and weekly plans', () => {
       .join(' · ')
   }
 
+  it('holds Edit plan’s rows at the view’s height, until the window changes width (K281)', async () => {
+    mountApp()
+    await flushPromises()
+    expect(document.documentElement.style.getPropertyValue('--view-days')).toBe('7')
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return { top: 0, height: this.tagName === 'TD' ? 77 : 0 } as DOMRect
+    })
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    expect(ex().attributes('style')).toContain('--grid-row-min: 77px')
+    expect(ex().attributes('style')).toContain('--grid-row-max: 77px')
+    // A new width: main.css sizes them again.
+    const width = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { value: width + 100, configurable: true })
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+    expect(ex().attributes('style')).not.toContain('--grid-row-min:')
+    // A new height alone moves nothing, and leaving Edit plan forgets them too.
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    expect(ex().attributes('style')).toContain('--grid-row-min: 77px')
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+    expect(ex().attributes('style')).toContain('--grid-row-min: 77px')
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    expect(ex().attributes('style')).not.toContain('--grid-row-min:')
+    Object.defineProperty(window, 'innerWidth', { value: width, configurable: true })
+  })
+
   it('hides every editing control in normal mode but still ticks cells', async () => {
     mountApp()
     // Off Edit plan, the bar's Edit plan is the keyboard's hidden button (K82, K91).

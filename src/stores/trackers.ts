@@ -20,7 +20,7 @@ import {
   type Rest,
 } from '@/lib/storage'
 import { copyPlan, planSource, type Plans } from '@/lib/plans'
-import { groupNames, joinGroup, sameOrder } from '@/lib/rowOrder'
+import { groupNames, joinGroup, renameGroup as renameGroupIn, sameOrder } from '@/lib/rowOrder'
 import * as tracker from '@/lib/tracker'
 import {
   SECTIONS,
@@ -464,6 +464,17 @@ export const useTrackersStore = defineStore('trackers', () => {
     return arrange(id, joinGroup(itemsOf(id), item, name))
   }
 
+  /**
+   * Renames the group with row key `key` this week (K282): every item of it takes the name, so the
+   * change is saved like the plan and carries forward, as `setGroup` is. A name another group has
+   * joins the two (`renameGroup` in rowOrder). False when nothing changes, or on a tracker without
+   * groups.
+   */
+  function renameGroup(id: string, key: string, name: string): boolean {
+    if (TRACKER_TYPES[kindOf(id)].plan !== 'exercise') return false
+    return arrange(id, renameGroupIn(itemsOf(id), key, name))
+  }
+
   /** The week's groups in a tracker, in plan order, with how many items each has (K280). */
   function groupsOf(id: string): { name: string; size: number }[] {
     return groupNames(itemsOf(id))
@@ -598,6 +609,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     updateItem,
     arrange,
     setGroup,
+    renameGroup,
     groupsOf,
     removeItem,
     setDailyTarget,

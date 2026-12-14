@@ -19,6 +19,8 @@ import {
 
 /** A row's grip (RowGrip card): the one place a row is picked up by. */
 export const GRIP = '[data-slot="row-grip"]'
+/** A group's name as its field in Edit plan (K282): a press there edits it, never carries a row. */
+export const GROUP_NAME = '[data-group-name]'
 
 /** How far the pointer goes before a press on a grip becomes a drag. */
 const START_PX = 4
@@ -53,8 +55,8 @@ export interface RowArrangeOptions {
   grouping: () => boolean
   /** The device asks for reduced motion: nothing slides. */
   reduced: () => boolean
-  /** The plan in its new order, to save. */
-  commit: (next: Arranged[]) => void
+  /** The plan in its new order, to save, and the pointer's drop that made it. */
+  commit: (next: Arranged[], drop?: Drop) => void
   /** Words for a screen reader (an aria-live region). */
   announce: (text: string) => void
 }
@@ -260,7 +262,7 @@ export function useRowArrange(o: RowArrangeOptions) {
         if (sameOrder(next, items)) next = null
       }
       if (next) {
-        o.commit(next)
+        o.commit(next, drop)
         o.announce(
           drop.kind === 'onto'
             ? `${name} is in ${groupOf(next, key.slice(2)) ?? name} now.`

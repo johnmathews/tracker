@@ -9,11 +9,20 @@ import { playDaySlide, takeDays } from '@/lib/daySlide'
 import { STRIP_REST_MS, lastOnShow, leftFor, nearStart } from '@/lib/dayStrip'
 import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
-import { blocksOf, rowsOf, type Arranged, type GroupBlock } from '@/lib/rowOrder'
+import {
+  blocksOf,
+  groupNameFrom,
+  groupOf,
+  groupRow,
+  rowsOf,
+  type Arranged,
+  type Drop,
+  type GroupBlock,
+} from '@/lib/rowOrder'
 import { groupDay, type GroupDay } from '@/lib/groupDay'
 import { useOpenGroups } from '@/composables/openGroups'
 import GroupRow from '@/components/GroupRow.vue'
-import { GRIP, useRowArrange } from '@/composables/rowArrange'
+import { GRIP, GROUP_NAME, useRowArrange } from '@/composables/rowArrange'
 import { GRIP_HELP } from '@/components/ui/row-grip'
 
 const props = defineProps<{
@@ -101,6 +110,8 @@ const emit = defineEmits<{
   arrange: [items: Tracked[]]
   /** Words for a screen reader as a row moves: the screen's live region says them. */
   announce: [text: string]
+  /** A group renamed in Edit plan (K282): its row key and its new name, to save. */
+  'rename-group': [key: string, name: string]
 }>()
 
 /** A day shows as met only when it isn't a rest day: rest beats met on screen (K218, K219). */
@@ -138,8 +149,9 @@ useGridNav(table, {
   widget:
     '[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"], [data-slot="group-toggle"]',
   start: '[data-slot="day-mark-button"][aria-current="date"]',
-  // Edit plan's grips stay in the Tab order, one per row, and keep their own keys (K276).
-  free: GRIP,
+  // Edit plan's grips and groups' names stay in the Tab order, one per row, and keep their own
+  // keys (K276, K282).
+  free: `${GRIP}, ${GROUP_NAME}`,
 })
 
 /* ---- Moving rows in Edit plan (K276, src/composables/rowArrange.ts). ---- */
@@ -153,7 +165,15 @@ const arranger = useRowArrange({
   isOpen: openGroups.isOpen,
   grouping: () => props.groups ?? false,
   reduced: () => props.reduced ?? false,
-  commit: (next: Arranged[]) => emit('arrange', next as Tracked[]),
+  commit: (next: Arranged[], drop?: Drop) => {
+    // A drop onto an item on its own makes a new group ("Group with Deep Squats"): its name opens
+    // selected, ready to type (K282).
+    if (drop?.kind === 'onto' && drop.target.startsWith('i:')) {
+      const name = groupOf(next, drop.id)
+      fresh.value = name ? groupRow(name) : null
+    }
+    emit('arrange', next as Tracked[])
+  },
   announce: (text) => emit('announce', text),
 })
 // The grips' presses and keys, listened to on the table: its own are the strip's and gridNav's.
@@ -170,6 +190,35 @@ onBeforeUnmount(() => {
   table.value?.removeEventListener('keydown', onArrangeKey)
   table.value?.removeEventListener('focusout', onArrangeFocusout)
 })
+/* ---- A group's name in Edit plan (K282, GroupRow card). ---- */
+
+/** The row key of a group a drop just made, whose name opens selected; null once shown. */
+const fresh = ref<string | null>(null)
+/**
+ * A group renamed: saved by the section, open or folded as it was, and its new key (the other
+ * group's, when the name joins one) noted so focus can follow it.
+ */
+let renamedTo: string | null = null
+function renameGroup(key: string, name: string): void {
+  const to = groupRow(groupNameFrom(name))
+  openGroups.move(key, to)
+  renamedTo = to
+  emit('rename-group', key, name)
+}
+/**
+ * Out of a group's name by Enter or Escape: focus on its heading's button, the group's new one
+ * after a rename, once it is drawn.
+ */
+function focusHeading(key: string): void {
+  const to = renamedTo ?? key
+  renamedTo = null
+  void nextTick(() =>
+    table.value
+      ?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(to)}"] [data-slot="group-toggle"]`)
+      ?.focus(),
+  )
+}
+
 /** The rows in their order: the plan's, or while a key carries a row, the order it shows. */
 const rows = computed(() =>
   rowsOf(blocksOf((arranger.preview.value ?? props.items) as Tracked[]), openGroups.isOpen),
@@ -423,7 +472,7 @@ watch(
     ref="table"
     role="grid"
     :aria-label="tableLabel"
-    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:content-center full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
+    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:content-center full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] edit:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
     :class="
       strip
         ? 'folded:relative folded:snap-x folded:snap-mandatory folded:grid-cols-[repeat(var(--days),var(--strip-col))] folded:overflow-x-auto folded:overscroll-x-contain'
@@ -576,11 +625,16 @@ watch(
               ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
               : undefined
           "
+          :naming="arrange"
+          :fresh="fresh === row.key"
           :data-row-key="row.key"
           data-row-kind="group"
           :data-row-group="row.key"
           v-bind="dragAttrs(row.key)"
           @fold="openGroups.toggle(row.key)"
+          @rename="(name: string) => renameGroup(row.key, name)"
+          @named="focusHeading(row.key)"
+          @shown="fresh = null"
         />
       </template>
       <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the

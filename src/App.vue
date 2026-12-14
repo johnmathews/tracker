@@ -46,6 +46,7 @@ import {
 import { useShortcuts } from '@/composables/shortcuts'
 import { isDark } from '@/lib/theme'
 import { playEditBarMotion } from '@/lib/editBarMotion'
+import { forgetViewRows, rememberViewRows } from '@/lib/viewRows'
 import { useAskStore } from '@/stores/ask'
 import {
   isItemHash,
@@ -324,10 +325,11 @@ watch(
   { immediate: true },
 )
 
-// Edit plan on or off keeps the tracker on show (K115): its rows change height and the bar docks or
-// hides, so the same scroll position would land partway into the tracker before. The screen is
-// noted the moment the mode flips, before anything re-renders, and the page rests on its top once
-// the new layout is in.
+// Edit plan on or off keeps the tracker on show (K115): the bar docks or hides, so the same scroll
+// position would land partway into the tracker before. The screen is noted the moment the mode
+// flips, before anything re-renders, and the page rests on its top once the new layout is in.
+// Opening Edit plan also notes each tracker's row height in the view, which Edit plan keeps
+// (K281, src/lib/viewRows.ts).
 let onShow: HTMLElement | null = null
 // Where the tracker on show (or the page) sat on screen before the switch, for the bar's motion.
 let shownTop: number | null = null
@@ -338,7 +340,9 @@ function shownMark(): HTMLElement | null {
 }
 watch(
   () => store.configMode,
-  () => {
+  (entering) => {
+    if (entering && document.documentElement.matches('.planner-screens')) rememberViewRows()
+    else if (!entering) forgetViewRows()
     onShow = document.documentElement.matches('.planner-screens, .edit-screens')
       ? screenInView()
       : null
@@ -437,9 +441,12 @@ watchEffect(() => {
   document.documentElement.setAttribute('data-rest-look', store.restLook)
   document.documentElement.setAttribute('data-rest-colour', store.restColour)
 })
-// How many days the week's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
-// width by it for the rows' tallest height.
-watchEffect(() => document.documentElement.style.setProperty('--days', String(store.days.length)))
+// How many days the view's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
+// width by it for the rows' tallest height and, in Edit plan, which shows the Mon–Sun week, for
+// the rows' and boxes' size, so they keep the view's (K281).
+watchEffect(() =>
+  document.documentElement.style.setProperty('--view-days', String(store.windowLength ?? 7)),
+)
 // Whether the device asks for reduced motion: unpicked, the press animation is None then (K205).
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 watchEffect(() => {
@@ -491,6 +498,16 @@ function onTick(): void {
   if (document.visibilityState === 'visible') void sync.refresh()
 }
 
+// A window that changes width in Edit plan lets main.css size its rows again (K281): the view's,
+// measured as it opened, were for the old width. Its height alone changes as a phone's toolbar
+// comes and goes, which moves no row.
+let lastWidth = window.innerWidth
+function onResize(): void {
+  if (window.innerWidth === lastWidth) return
+  lastWidth = window.innerWidth
+  forgetViewRows()
+}
+
 // The minute tick catches midnight in a tab that stays visible (e.g. a wall display);
 // visibilitychange catches it immediately when a backgrounded tab returns.
 let tick: ReturnType<typeof setInterval> | undefined
@@ -500,6 +517,7 @@ onMounted(() => {
   window.addEventListener('online', onOnline)
   window.addEventListener('storage', onStorage)
   window.addEventListener('hashchange', onHash)
+  window.addEventListener('resize', onResize)
   tick = setInterval(onTick, 60_000)
 })
 onBeforeUnmount(() => {
@@ -508,6 +526,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('online', onOnline)
   window.removeEventListener('storage', onStorage)
   window.removeEventListener('hashchange', onHash)
+  window.removeEventListener('resize', onResize)
   clearInterval(tick)
   sync.stop()
 })

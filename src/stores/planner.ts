@@ -662,6 +662,7 @@ export const usePlannerStore = defineStore('planner', () => {
     weekViewKnown,
     setWeekView,
     otherWeek,
+    windowLength,
     rolling,
     weeks,
     nowLabel,

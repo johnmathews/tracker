@@ -15,6 +15,7 @@ import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
 import { MAX_TRACKER_NAME, type TrackerInfo } from '@/lib/trackers'
 import { TRACKER_TYPES, type Item } from '@/lib/trackerTypes'
 import { SCREEN, SCREEN_GRID } from '@/lib/screens'
+import { viewRowStyle } from '@/lib/viewRows'
 import { newItemHref, programmeHref } from '@/lib/routes'
 import { dayText, reasonText, weekName, weekOf } from '@/lib/programmes'
 import type { Press, Tracked } from '@/lib/tracker'
@@ -196,6 +197,10 @@ const groupable = computed(() => type.value.plan === 'exercise' && !summary.valu
 /** The rows in their new order, saved as the week's plan; it carries forward (K127). */
 function arrange(next: Tracked[]): void {
   trackers.arrange(id.value, next as Item[])
+}
+/** A group renamed in Edit plan (K282), saved as the Group field saves a group (K280). */
+function renameGroup(key: string, name: string): void {
+  trackers.renameGroup(id.value, key, name)
 }
 /** What the live region last said as a row moved: cleared first, so the same words say again. */
 const said = ref('')
@@ -388,7 +393,7 @@ async function remove(ev: MouseEvent): Promise<void> {
     /></IconButton>
     <!-- The heading and its grid: after the first screen, kept on one page on paper (F20). -->
     <div
-      class="full:flex full:min-h-0 full:flex-1 full:flex-col folded:flex-none"
+      class="full:flex full:min-h-0 full:flex-1 full:flex-col edit:flex edit:min-h-0 edit:flex-1 edit:flex-col folded:flex-none"
       :class="!first && 'print:break-inside-avoid'"
       :data-print-keep="first ? undefined : ''"
     >
@@ -502,6 +507,7 @@ async function remove(ev: MouseEvent): Promise<void> {
       </SectionHeader>
       <TrackerGrid
         :class="SCREEN_GRID"
+        :style="viewRowStyle(tracker.id, planner.configMode)"
         :label="type.itemLabel"
         :mark-set="planner.markSet"
         :animation="planner.pressAnimation"
@@ -540,6 +546,7 @@ async function remove(ev: MouseEvent): Promise<void> {
         @toggle="toggle"
         @toggle-rest="toggleRest"
         @arrange="arrange"
+        @rename-group="renameGroup"
         @announce="announce"
       >
         <template #corner>

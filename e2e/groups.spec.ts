@@ -50,6 +50,8 @@ test.describe('on a laptop', () => {
         ['be', null],
         ['kh', null],
       ])
+    // The new group's name is open, ready to type (K282): Escape keeps it as it is.
+    await page.keyboard.press('Escape')
     await page.keyboard.press('e')
     await settle(page)
 
@@ -118,6 +120,134 @@ test.describe('on a laptop', () => {
       await expect(days.nth(1)).toHaveAttribute('data-mark', 'missed')
     })
   }
+})
+
+test.describe('renaming a group in Edit plan (K282), on a laptop', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+  const GROUPED = { pu: 'Bear Crawls', pl: 'Bear Crawls' }
+  const field = (page: Page) => strength(page).getByRole('textbox', { name: /^Group name, / })
+  const groupsOf = (s: Kept) => plan(s).map(([, g]) => g)
+
+  test('a click on the name and typing renames every activity of the group', async ({ page }) => {
+    const s = (await openApp(page, { groups: GROUPED })) as unknown as Kept
+    await page.keyboard.press('e')
+    await settle(page)
+    await expect(field(page)).toHaveAccessibleName('Group name, Bear Crawls')
+    await field(page).click()
+    // The click edits the name: the group stays folded, and no ring shows.
+    await expect(strength(page).getByTestId('group-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(await field(page).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Crawls')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => groupsOf(s)).toEqual(['Crawls', 'Crawls', null, null, null])
+    await expect(field(page)).toHaveText('Crawls')
+    // Enter puts focus on the heading's button.
+    await expect(strength(page).getByTestId('group-toggle')).toBeFocused()
+    // Outside Edit plan the heading is the button again, and opens the group on a press.
+    await page.keyboard.press('e')
+    await settle(page)
+    await expect(field(page)).toHaveCount(0)
+    await expect(strength(page).getByTestId('group-name')).toHaveText('Crawls')
+  })
+
+  test('the keyboard reaches the name, and Escape puts it back', async ({ page }) => {
+    const s = (await openApp(page, { groups: GROUPED })) as unknown as Kept
+    await page.keyboard.press('e')
+    await settle(page)
+    // Shift+Tab from the heading's grip reaches its name.
+    await page.getByRole('button', { name: 'Move Bear Crawls' }).focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(field(page)).toBeFocused()
+    expect(await field(page).evaluate((el) => el.matches(':focus-visible'))).toBe(true)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Nope')
+    await page.keyboard.press('Escape')
+    await expect(field(page)).toHaveText('Bear Crawls')
+    await expect(strength(page).getByTestId('group-toggle')).toBeFocused()
+    // Escape stayed the name's: Edit plan is still open.
+    await expect(page.locator('html.edit-screens')).toHaveCount(1)
+    // Shift+Tab from the heading's button is the name again. The arrows move the cursor in it,
+    // not the grid's focus; Enter saves.
+    await page.keyboard.press('Shift+Tab')
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowLeft')
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' 2')
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => groupsOf(s))
+      .toEqual(['Bear Crawls 2', 'Bear Crawls 2', null, null, null])
+  })
+
+  test('a drop that makes a group opens its name, selected, and typing names it', async ({
+    page,
+  }) => {
+    const s = (await openApp(page)) as unknown as Kept
+    await page.keyboard.press('e')
+    await settle(page)
+    const grip = (await page.getByRole('button', { name: 'Move Pull-ups' }).boundingBox())!
+    const onto = (await page.getByRole('button', { name: 'Move Push-ups' }).boundingBox())!
+    await page.mouse.move(grip.x + 22, grip.y + 22)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 22, onto.y + 22, { steps: 10 })
+    await page.mouse.up()
+    await expect(field(page)).toBeFocused()
+    expect(await page.evaluate(() => window.getSelection()!.toString())).toBe('Push-ups')
+    await page.keyboard.type('Pushes and pulls')
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => groupsOf(s))
+      .toEqual(['Pushes and pulls', 'Pushes and pulls', null, null, null])
+  })
+
+  for (const theme of THEMES) {
+    test(`Edit plan with a group's name open passes axe, ${theme}`, async ({ page }) => {
+      await openApp(page, { theme, groups: GROUPED })
+      await page.keyboard.press('e')
+      await settle(page)
+      await field(page).click()
+      await expect(field(page)).toBeFocused()
+      await expectNoAxeViolations(page)
+    })
+  }
+})
+
+test.describe('the focus ring after a mouse press (K283), on a laptop', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('a shortcut after a click on a group’s heading or a box brings no ring up', async ({
+    page,
+  }) => {
+    await openApp(page, { groups: { pu: 'Bear Crawls', pl: 'Bear Crawls' } })
+    await settle(page)
+    const ringed = () =>
+      page.evaluate(() => document.querySelector(':focus-visible')?.outerHTML.slice(0, 80) ?? null)
+    await strength(page).getByTestId('group-toggle').click()
+    expect(await ringed()).toBeNull()
+    await page.keyboard.press('e')
+    await settle(page)
+    expect(await ringed()).toBeNull()
+    await strength(page).getByTestId('group-toggle').click()
+    await page.keyboard.press('e')
+    await settle(page)
+    expect(await ringed()).toBeNull()
+    // An ordinary row's box: the same.
+    await strength(page).locator('[data-slot="day-mark-button"]').first().click()
+    await page.keyboard.press('e')
+    await settle(page)
+    expect(await ringed()).toBeNull()
+    // The keyboard's own focus keeps its ring.
+    await page.keyboard.press('e')
+    await settle(page)
+    await page.keyboard.press('Tab')
+    expect(await ringed()).not.toBeNull()
+  })
 })
 
 test.describe('on a phone', () => {

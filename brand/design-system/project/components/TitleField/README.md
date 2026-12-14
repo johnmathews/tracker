@@ -8,7 +8,8 @@ A page's title that is also its field: a click puts the cursor in the name where
 - **Saving (an activity's page):** Enter, or a click or tap away, saves the name, trimmed. Escape puts the name back as it was when editing began and leaves the field. Spaces and line breaks run together into one space: a name is one line.
 - **An empty name:** Enter shows the InlineMessage error under the title, "Enter a name.", and the field stays open. A click away from an empty name puts the old name back.
 - **A new activity (K258, K259):** the field starts empty, with "Name" in it in `ink-secondary` until the first letter. The cursor starts there when the page opens. Enter, or a click away from a name, adds the activity to the week's plan, and the page becomes its page in place. Enter with no name shows "Enter a name." under it; a click away or Escape leaves it empty, and nothing is added.
-- Not for anything but a page's one title. A form's other values are TextFields.
+- **A group's name in Edit plan (GroupRow card, K282):** the same field in the week's row-name type, named "Group name, Push Ups". Enter, a click away and Escape work as on an activity's page, but an empty name puts the old one back, as Escape does.
+- Not for anything but a page's one title and a group's name in Edit plan. A form's other values are TextFields.
 
 ## States
 

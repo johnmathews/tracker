@@ -200,4 +200,138 @@ describe('making a group in Edit plan (K280)', () => {
     await grip('Push Ups').trigger('click')
     expect(toggle().attributes('aria-expanded')).toBe('false')
   })
+
+  it('opens the name of a group a drop just made, selected (K282)', async () => {
+    mountGrid({ arrange: true })
+    pointer('pointerdown', 350, grip('Deep Squats').element)
+    pointer('pointermove', 150)
+    await nextTick()
+    pointer('pointerup', 150)
+    const saved = wrapper!.emitted('arrange')![0]![0] as typeof ITEMS
+    await wrapper!.setProps({ items: saved })
+    await nextTick()
+    await nextTick()
+    const name = wrapper!
+      .findAll<HTMLElement>('[data-testid="group-name-field"]')
+      .find((f) => f.text() === 'Back extensions')!
+    expect(document.activeElement).toBe(name.element)
+    expect(window.getSelection()!.toString()).toBe('Back extensions')
+    // A pointer led there: no ring.
+    expect(name.attributes('data-pointer')).toBe('')
+  })
+
+  it('opens no name for a row added to a group that was there', async () => {
+    mountGrid({ arrange: true })
+    pointer('pointerdown', 150, grip('Back extensions').element)
+    pointer('pointermove', 250)
+    await nextTick()
+    pointer('pointerup', 250)
+    await wrapper!.setProps({ items: wrapper!.emitted('arrange')![0]![0] as typeof ITEMS })
+    await nextTick()
+    await nextTick()
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('renaming a group in Edit plan (K282)', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView ??= () => {}
+  })
+  const field = () => wrapper!.get<HTMLElement>('[data-testid="group-name-field"]')
+  async function type(text: string): Promise<void> {
+    field().element.textContent = text
+    await field().trigger('input')
+  }
+
+  it('is the heading’s name as its field, named for the group, only in Edit plan', () => {
+    mountGrid()
+    expect(wrapper!.find('[data-testid="group-name-field"]').exists()).toBe(false)
+    wrapper!.unmount()
+    mountGrid({ arrange: true })
+    expect(field().text()).toBe('Push Ups')
+    expect(field().attributes()).toMatchObject({
+      role: 'textbox',
+      'aria-label': 'Group name, Push Ups',
+      tabindex: '0',
+    })
+    // The button keeps its name, and holds the chevron alone; the names under it are its words.
+    expect(toggle().attributes('aria-label')).toBe('Push Ups: Push Ups, Sideways. A group of 2.')
+    expect(toggle().text()).toBe('')
+    expect(wrapper!.get('[data-testid="group-names"]').attributes('aria-hidden')).toBe('true')
+  })
+
+  it('saves a new name on Enter, trimmed, and puts focus on the heading’s button', async () => {
+    // The section saves the name as it comes, so the rows change in the same tick.
+    mountGrid({
+      arrange: true,
+      'onRename-group': (_key: string, name: string) =>
+        void wrapper!.setProps({
+          items: ITEMS.map((it) => (it.group ? { ...it, group: name } : it)),
+        }),
+    })
+    field().element.focus()
+    await type('  Pushes  ')
+    await field().trigger('keydown', { key: 'Enter' })
+    expect(wrapper!.emitted('rename-group')).toEqual([['g:push ups', 'Pushes']])
+    await nextTick()
+    expect(document.activeElement).toBe(toggle().element)
+    expect(toggle().attributes('aria-label')).toBe('Pushes: Push Ups, Sideways. A group of 2.')
+    // Focus leaving the field after Enter saves nothing more.
+    expect(wrapper!.emitted('rename-group')).toHaveLength(1)
+  })
+
+  it('puts the name back on Escape, and saves nothing', async () => {
+    mountGrid({ arrange: true })
+    field().element.focus()
+    await type('Pushes')
+    await field().trigger('keydown', { key: 'Escape' })
+    await nextTick()
+    expect(field().text()).toBe('Push Ups')
+    expect(wrapper!.emitted('rename-group')).toBeUndefined()
+    await nextTick()
+    expect(document.activeElement).toBe(toggle().element)
+  })
+
+  it('saves on a click away, and an empty or unchanged name saves nothing', async () => {
+    mountGrid({ arrange: true })
+    await type('   ')
+    await field().trigger('blur')
+    await type('Push Ups')
+    await field().trigger('blur')
+    expect(wrapper!.emitted('rename-group')).toBeUndefined()
+    await nextTick()
+    expect(field().text()).toBe('Push Ups')
+    await type('push ups')
+    await field().trigger('blur')
+    expect(wrapper!.emitted('rename-group')).toEqual([['g:push ups', 'push ups']])
+  })
+
+  it('keeps a renamed open group open', async () => {
+    mountGrid({ arrange: true })
+    await toggle().trigger('click')
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+    await type('Pushes')
+    await field().trigger('blur')
+    await wrapper!.setProps({
+      items: ITEMS.map((it) => (it.group ? { ...it, group: 'Pushes' } : it)),
+    })
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+  })
+
+  it('a press on the name edits it and never folds the group; the chevron still does', async () => {
+    mountGrid({ arrange: true })
+    await field().trigger('click')
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    await toggle().trigger('click')
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+  })
+
+  it('keeps the name in the Tab order, outside the grid’s keys', async () => {
+    mountGrid({ arrange: true })
+    await nextTick()
+    expect(field().attributes('tabindex')).toBe('0')
+    field().element.focus()
+    field().element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(field().element)
+  })
 })

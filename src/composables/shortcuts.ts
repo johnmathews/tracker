@@ -22,17 +22,53 @@ export function ownedElsewhere(event: KeyboardEvent): boolean {
   )
 }
 
+/*
+ * The focus a pointer left (K283). A press with the mouse or a finger focuses what it pressed (a
+ * day's box, a group's heading) without the focus ring, but the next key pressed makes a browser
+ * ring it (`:focus-visible`), even a shortcut meant for the page, such as E for Edit plan. So the
+ * element a pointer press last focused is noted, and a shortcut that runs takes focus off it.
+ * Focus that a key moved (Tab, the grid's arrows) is the keyboard's, and keeps its ring.
+ */
+let pointerLed = false
+let pressed: Element | null = null
+let watching = false
+function watchPointerFocus(): void {
+  if (watching) return
+  watching = true
+  document.addEventListener('pointerdown', () => (pointerLed = true), true)
+  document.addEventListener('keydown', () => (pointerLed = false), true)
+  document.addEventListener(
+    'focusin',
+    (event) => (pressed = pointerLed ? (event.target as Element) : null),
+    true,
+  )
+}
+
+/** After a shortcut: focus off what a pointer press left it on, so no ring comes up there. */
+export function dropPointerFocus(): void {
+  if (pressed && pressed === document.activeElement && pressed instanceof HTMLElement)
+    pressed.blur()
+  pressed = null
+}
+
 /**
  * Single-key shortcuts while the component is mounted (K91). `keys` maps a key, lower case as
  * `KeyboardEvent.key` gives it ("e", "escape"), to what it does; it is read on each press, so the
- * map can depend on state. A key with nothing mapped, or returning false, is left to the page.
+ * map can depend on state. A key with nothing mapped, or returning false, is left to the page. A
+ * shortcut that runs takes focus off whatever a pointer press left it on (K283).
  */
 export function useShortcuts(keys: () => Record<string, (() => boolean | void) | undefined>) {
   function onKeydown(event: KeyboardEvent): void {
     if (ownedElsewhere(event)) return
     const run = keys()[event.key.toLowerCase()]
-    if (run && run() !== false) event.preventDefault()
+    if (run && run() !== false) {
+      event.preventDefault()
+      dropPointerFocus()
+    }
   }
-  onMounted(() => window.addEventListener('keydown', onKeydown))
+  onMounted(() => {
+    watchPointerFocus()
+    window.addEventListener('keydown', onKeydown)
+  })
   onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }

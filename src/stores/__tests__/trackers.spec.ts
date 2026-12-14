@@ -1218,7 +1218,29 @@ describe('groups (K277, K280)', () => {
   it('has no groups on a food tracker, nor on a programme tracker', () => {
     const t = store()
     expect(t.setGroup('diet', items('diet')[0]?.id ?? 'veg', 'Greens')).toBe(false)
+    expect(t.renameGroup('diet', 'g:greens', 'Leaves')).toBe(false)
     t.setProgrammes([EX])
     expect(t.setGroup(EX, items(EX)[0]!.id, 'Upper')).toBe(false)
+    expect(t.renameGroup(EX, 'g:upper', 'Lower')).toBe(false)
+  })
+
+  it('renames a group on every item of it, saved like the plan, and joins one by its name (K282)', () => {
+    const t = store()
+    const [a, b, c] = items(EX)
+    t.setGroup(EX, a!.id, 'Upper')
+    t.setGroup(EX, b!.id, 'Upper')
+    t.setGroup(EX, c!.id, 'Legs')
+    expect(t.renameGroup(EX, 'g:upper', ' Pushes ')).toBe(true)
+    expect(t.groupsOf(EX)).toEqual([
+      { name: 'Pushes', size: 2 },
+      { name: 'Legs', size: 1 },
+    ])
+    // Unchanged, or empty: nothing changes.
+    expect(t.renameGroup(EX, 'g:pushes', 'Pushes')).toBe(false)
+    expect(t.renameGroup(EX, 'g:pushes', '  ')).toBe(false)
+    // Another group's name, case aside: one group, spelled as it is.
+    expect(t.renameGroup(EX, 'g:legs', 'pushes')).toBe(true)
+    expect(t.groupsOf(EX)).toEqual([{ name: 'Pushes', size: 3 }])
+    expect(items(EX)[0]).toMatchObject({ id: c!.id, group: 'Pushes' })
   })
 })

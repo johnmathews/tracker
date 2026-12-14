@@ -33,5 +33,14 @@ export function useOpenGroups(tracker: () => string) {
       open.value = next
       writeKey(OPEN_GROUPS_KEY, [...next])
     },
+    /** A group renamed (K282) stays as it was: open under its new key if it was open. */
+    move(from: string, to: string): void {
+      if (from === to || !open.value.has(id(from))) return
+      const next = new Set(open.value)
+      next.delete(id(from))
+      next.add(id(to))
+      open.value = next
+      writeKey(OPEN_GROUPS_KEY, [...next])
+    },
   }
 }

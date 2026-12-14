@@ -9,5 +9,8 @@
 export const SCREEN =
   'full:flex full:min-h-[calc(100dvh-var(--week-band))] full:flex-col full:px-(--screen-pad-x) full:pt-(--screen-gap-top) full:pb-(--screen-pad-bottom) short:pt-2 short:pb-1.5 edit:mt-0 edit:flex edit:min-h-[calc(100dvh-var(--bar-height,0px))] edit:flex-col edit:border-0 edit:pt-12 edit:pb-(--screen-pad-bottom)'
 
-/** The WeekGrid on a screen: it takes the height the SectionHeader leaves. */
-export const SCREEN_GRID = 'full:min-h-0 full:flex-1 folded:flex-none'
+/**
+ * The WeekGrid on a screen: it takes the height the SectionHeader leaves. Edit plan's too, so its
+ * rows share the screen and stop where the view's do (K281).
+ */
+export const SCREEN_GRID = 'full:min-h-0 full:flex-1 edit:min-h-0 edit:flex-1 folded:flex-none'
