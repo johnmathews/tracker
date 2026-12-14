@@ -389,7 +389,8 @@ grid gates it with `sync.locked` (§8).
 `useTrackersStore` (`src/stores/trackers.ts`, K123) holds `list`, the account's trackers, ended
 ones included, and `data`, each tracker's `{ plans, log }` by tracker id. It reads the planner's
 week, so week navigation moves every tracker, and each tracker's plans carry forward as §2 says.
-A plan item is a strength item (`{ id, name, sets?, reps, duration?, perSide?, weight?, target }`),
+A plan item is a strength item (`{ id, name, sets?, reps, duration?, perSide?, weight?, target, group? }`,
+`group?` 1 to 40 characters once trimmed, K277),
 a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and km) or a food
 (`{ id, name, target }`), by the tracker's kind.
 
@@ -563,6 +564,7 @@ with storage blocked or full the app keeps working in memory.
 | `tracker-outbox-v10:<user>`                    | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`; a `pressAnimation` written before K206 is read once, for the account (§3) | both    |
+| `tracker-open-groups-v1`                       | the open groups' keys, `<tracker>\|g:<lower-case name>`, per device and never synced (K277, K279) | yes     |
 | `tracker-cache-v9:<user>`, `-outbox-v9:<user>` | the cache and outbox from before Steps and Run; moved at sign-in as they are    | never   |
 | `tracker-cache-v8:<user>`, `-outbox-v8:<user>` | the cache and outbox from before rest days; moved at sign-in as they are        | never   |
 | `tracker-cache-v7:<user>`, `-outbox-v7:<user>` | the cache and outbox from before counted sets; moved at sign-in as they are     | never   |
@@ -1521,7 +1523,7 @@ week (K277 to K280, mockup `261214-activity-groups`):
   pen (K278). A day none of them has marked is an empty box, and in a rolling window a day whose
   week plans none of them has no box. A press anywhere on the row opens it, never marking a day.
 - **Open or folded** is kept per device: `useOpenGroups` (`src/composables/openGroups.ts`) holds
-  the open groups' keys (`<tracker>|g:<name>`) in `localStorage` `tracker-open-groups-v1`. A group
+  the open groups' keys (`<tracker>|g:<lower-case name>`) in `localStorage` `tracker-open-groups-v1`. A group
   starts folded.
 - **Open (K279).** Each item's row carries `data-member`, and main.css puts its name cell in by
   28u with a 3px `line` rule down the left; folded (a phone), the rule runs down the name's line

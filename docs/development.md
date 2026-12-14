@@ -198,6 +198,26 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   Escape (K43), and a long note opening in a panel that fits the window and scrolls. The mocked
   state (`e2e/support.ts`) has details with notes for Push-ups and Kettlebell halos, so the axe
   checks cover the note line too.
+- `arrange.spec.ts`: moving rows in Edit plan by a grip (K276): Tab to a row's grip, then Space, ↑
+  or ↓, then Space moves it; a drag by the grip moves it; the week outside Edit plan has no grips;
+  and on a phone the grip ends the name's line, 44px.
+- `groups.spec.ts`: groups of activities (K277 to K283): two activities grouped in Edit plan
+  folding under one row that a press opens; axe on a folded group, with its numbers at 4.5:1 on
+  each pen, in both themes; renaming a group by a click on its name and by the keys, Escape
+  putting the name back; a drop that makes a group opening its name, selected; axe with the name
+  open; no focus ring from a shortcut after a click on a heading or a box (K283); and on a phone,
+  an open group's activities in by 16px with the rule on the name's line.
+- `edit-size.spec.ts`: Edit plan's rows (and boxes, where they are checked) the same size as the
+  view's (K281): Last 14 days and Mon–Sun with more rows than fit at 1280×800, a few rows sharing
+  the screen at 1512×860, Last 7 days at 900×700, and Last 14 days on an upright iPad (820×1180)
+  and phone (390×844).
+- `short-screen.spec.ts`: a phone on its side (K284, K285) at 844×390, 750×340 and 667×375 by
+  touch: the first row's top, the whole rows on show and each row's height the same in Edit plan
+  as in the view, with Strength first and with a programme tracker first; the compact title line
+  with Add, and More holding the daily target and Delete tracker; the bar kept out of sight in
+  Edit plan, the handle bringing it down; the page's title ending the first tracker's line, clear
+  of the handle; Edit plan from the strip's end on a Monday editing today's week, also after
+  turning from upright; and on a laptop the page's title kept to the bar.
 - `item-page.spec.ts`: a press on a name opens its page, laid out in rows (This week's plan, Notes,
   Details, Recent weeks, each heading in the 320px name column, K65, K104), and Back returns with
   focus on the name. Enter on a name's cell opens it in one press. A note typed on the page shows
@@ -325,6 +345,9 @@ listed in [api.md](api.md) §10):
 - `fixtures/transfer/parse/v7-counts.json`: a version 7 file's counted sets (K198) beside its log:
   a count kept only on a day the log marks; one out of range, not a whole number, or on an empty
   day reads as 0, and a row or tracker left with none drops out.
+- `fixtures/transfer/parse/groups.json`: an item's `group` (K277): kept trimmed, 1 to 40
+  characters counted in code points (so 40 emoji fit), a run's included; a blank, over-long or
+  non-text group drops the field; a food and a cardio item have none.
 - `fixtures/transfer/merge/counts-follow-marks.json`: a day's count goes with its mark (K198). A
   marked day keeps its own mark and count; an empty one takes the file's mark with its count.
 - `fixtures/transfer/merge/cleared-details-are-the-accounts.json`: F6. An item whose rows are all
@@ -534,6 +557,32 @@ listed in [api.md](api.md) §10):
   phone and out of Edit plan, its days back from today (Mon–Sun: this Sunday), more weeks loading
   once per ask with the last day kept, midnight, its title, the arrows, Edit plan from it and back,
   signing out, and the weeks it spans.
+- `src/lib/__tests__/rowOrder.spec.ts`: a tracker's rows with its groups (K276 to K282): a
+  group's name (trimmed, 1 to 40, one group whatever its case), blocks and rows, joining a group at
+  its top in its spelling, grouping by a drop, renaming (merging into a group of that name), and
+  moving a block or an item by keys and by a drag's middle.
+- `src/lib/__tests__/groupDay.spec.ts`: a folded group's box for a day (K277, K278): the sets
+  added up, a plain mark or a run adding 1, and the best mark's pen.
+- `src/lib/__tests__/viewRows.spec.ts`: the view's rows as Edit plan opens (K281): each tracker's
+  row measured (never an open group's heading nor a wrap copy), Edit plan's rows held at that
+  height, and main.css sizing them again once it is forgotten.
+- `src/lib/__tests__/screens.spec.ts`: a tracker's Add button (K104, K109, K284): the one on
+  show, else the worded one, else none.
+- `src/composables/__tests__/openGroups.spec.ts`: which groups are open, per device, in
+  `tracker-open-groups-v1` (K279): folded until opened, each tracker's apart, and a renamed group
+  kept open under its new key (K282).
+- `src/composables/__tests__/shortcuts.spec.ts`: a shortcut key taking focus off what a mouse or
+  finger press left it on, so no ring shows, while focus moved by Tab or the arrows keeps its
+  ring (K283).
+- `src/stores/__tests__/syncGroups.spec.ts`: groups on the server (K277, K280): a group read from
+  the server and kept in the cache, and a join and a leave sent as the week's plan in its new
+  order.
+- `src/components/__tests__/TrackerGridArrange.spec.ts` and `TrackerGridGroups.spec.ts`: the grid
+  in Edit plan with grips (K276), and with groups folded, open and renamed (K277 to K282).
+- `src/components/ui/__tests__/GroupField.spec.ts`: the activity page's Group field (K280): the
+  groups holding the words and then a new group, the list with sizes on focus, the arrows and
+  Enter, saving on leaving, an empty field taking the item out, Escape, and waiting while a new
+  item has no name.
 - `src/stores/__tests__/trackers.spec.ts`: the trackers store (K123): the account's trackers in
   the week's order, the weeks a tracker shows in (spec §2), creating one last and empty in the week
   on screen, the name rules and the 100-tracker cap, renaming, ending from the week on screen while

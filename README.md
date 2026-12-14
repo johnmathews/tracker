@@ -66,7 +66,13 @@
     takes sets, reps or a time in seconds (a plank), "Per set" or "Each side" and an optional
     weight in kg (e.g. squats with a 12 kg kettlebell); a mobility item takes the same without the
     weight; cardio takes minutes and a distance in km.
-    Nothing is added until the page's **Add** button, and **Cancel** adds nothing;
+    Nothing is added until the page's **Add** button, and **Cancel** adds nothing. A new activity
+    goes to the top of the list;
+  - each row has a grip: drag it, or press Space, then ↑ or ↓, then Space, to move the row;
+  - strength and mobility activities can share a **group**, such as Push Ups for its variations,
+    set in the activity page's Group field or by dropping one row onto the middle of another. A
+    folded group is one row whose boxes add up the day's sets; a press opens it. In Edit plan a
+    click on the group's name renames it;
   - **Add tracker** in the bar opens the new tracker page: a name, a kind with a line saying what
     it records, and when it starts ("This week, empty.");
   - pressing a name opens that item's page, where everything about it changes, in either mode:

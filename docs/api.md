@@ -102,9 +102,9 @@ The readers each return a dict:
 | Reader                                                        | Returns                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trackers(conn, user_id, today)`                              | every tracker, ended ones too, in the week's order: `id`, `name`, `kind`, `daily_target`, `start_week`, `end_week`, `shows_this_week`; and `daily_goal`                                                                                                             |
-| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`, `rest`); the `items` (`id`, `name`, `target`, `notes`, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` (marks only: a rest day isn't counted, K219) |
+| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`, `rest`); the `items` (`id`, `name`, `target`, `notes`, `group` when the item has one, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` (marks only: a rest day isn't counted, K219) |
 | `weeks(conn, user_id, tracker, start, end, today)`            | `tracker` (its id), `start`, `end`, and `week_summary` for each week from `start` to `end` that shows the tracker, oldest first, at most 26                                                                                                                         |
-| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, and per week `in_plan`, `target`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
+| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, its `group` when it has one, and per week `in_plan`, `target`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
 | `goals(conn, user_id, today)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
 | `consistency(conn, user_id, tracker, weeks, today)`           | over the last `weeks` weeks that show the tracker: the days up to today, how many were met or rest days (`days_met`) and the rate; the goals of the finished weeks, how many were met and the rate; the current runs of met days and of weeks with every goal met; and `rest_days`, the rest days among those days |
 
@@ -449,9 +449,10 @@ version 5 state sent it. A tab still running
 that code reads them; a later run removes them. A tracker the person made is only under the new
 keys. Plan items differ by kind:
 
-- a strength item (an exercise) is `{id, name, sets?, reps, duration?, perSide?, weight?, target}`;
+- a strength item (an exercise) is `{id, name, sets?, reps, duration?, perSide?, weight?, target, group?}`,
+  where `group` is 1 to 40 characters once trimmed (K277);
 - a mobility item (K126) is a strength item without `weight`: `{id, name, sets?, reps,
-  duration?, perSide?, target}`. `duration` is a hold's seconds, and a weight sent drops out;
+  duration?, perSide?, target, group?}`. `duration` is a hold's seconds, and a weight sent drops out;
 - a cardio item (K90) is `{id, name, duration?, distance?, target}`. `duration` is the whole
   session in seconds, 1 to 86,400. `distance` is km, 0.01 to 1,000, rounded to two places as a
   weight is. Each is left out when not set, and an exercise's fields drop;
@@ -900,12 +901,12 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   tracker), or null when nothing was copied: the week had its own plan, or the call
   changed only the note. `rev` is the week's plan revision, 0 for a week still without its own.
 - **Item fields use the app's words.** An exercise (a strength tracker's item) has `name`, `sets` (0 to 20), `reps` (0 to
-  9999), `seconds` (0 to 3600), `per_side`, `weight_kg` (0 to 500), `times_a_week` (0 to 7) and
-  `note` (up to 20,000 characters). A mobility item (K126) has the same without `weight_kg`;
+  9999), `seconds` (0 to 3600), `per_side`, `weight_kg` (0 to 500), `times_a_week` (0 to 7),
+  `group` (up to 40 characters, K277) and `note` (up to 20,000 characters). A mobility item (K126) has the same without `weight_kg`;
   its `seconds` is a hold's. A cardio item (K90) has `name`, `seconds` (the whole
   session's, 0 to 86,400), `distance_km` (0 to 1,000), `times_a_week` and `note`. A food has
   `name`, `times_a_week` and `note`. They are stored as `name`, `sets`, `reps`, `duration`,
-  `perSide`, `weight`, `distance`, `target` and `notes`; `edits.WORDS` holds that mapping, and
+  `perSide`, `weight`, `distance`, `target`, `group` and `notes`; `edits.WORDS` holds that mapping, and
   `edits.TYPE_WORDS` each kind's fields. A field another kind has is refused by name, as
   `reps: a cardio item has no reps; it has name, seconds, distance_km, times_a_week, note`. A 0,
   or an empty `note`, clears the field.
