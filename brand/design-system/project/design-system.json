@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-17T07:11:29Z",
+    "at": "2026-12-17T22:22:24Z",
     "via": "Claude Code",
-    "note": "K286-K291: a mid-week change counts from a day: the from-day line and its Change day picker (FromDay, Popover, ItemPage); the chip says the change, \"3 × 12 → 15 from Thu\" (Chip), and each day counts against its own sets (DayMark); one sentence in the plan says what changed (ItemPage); the Work chart on a plain activity, labelled by date, and the tracker's Work page, reached from \"Work\" on its title line (WorkChart, PlannerScreen)."
+    "note": "K292-K331: Edit plan from a toggle by the week, Work and Add as icons on the week's line, Add tracker and Delete tracker in the bar (Header, BarAction, IconButton, PlannerScreen, WeekGrid, SectionHeader); the hover Tooltip; an activity, a new activity and New tracker as a modal on a laptop (Dialog, ItemPage, NewTrackerPage); round five's compact activity page: the plan's numbers as a table, a kg field, name and Group in the head, Arrange as two lists, and three section looks chosen in Settings' new Labs tab (ItemPage, GroupField, SegmentedControl, SettingsPage); Esc as Back on every page (ProfilePage, ProgrammesPage, ProgrammeGrid, ProgrammeBuilder, WorkChart)."
   },
   "layout": "files",
   "libraries": [],

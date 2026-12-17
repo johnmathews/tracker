@@ -61,8 +61,9 @@ const titleEl = useTemplateRef<HTMLElement>('titleEl')
 /**
  * Folded, a week too long for the room between the toggle and the icons (last year's, "22–28
  * September 2025", or the new year's, "28 Dec – 3 Jan 2027") a size smaller, just enough to fit:
- * the row's width less its two ends', over the title's own width. A week that fits keeps the
- * title's size (K130); elsewhere the row is the band's own and nothing changes.
+ * the row's width less its two ends', over the title's own width, measured again until it fits.
+ * A week that fits keeps the title's size (K130); elsewhere the row is the band's own and nothing
+ * changes.
  */
 function fitTitle(): void {
   const row = titleRow.value
@@ -75,10 +76,16 @@ function fitTitle(): void {
     row.clientWidth -
     parseFloat(css.getPropertyValue('--band-ends-start')) -
     parseFloat(css.getPropertyValue('--band-ends-end'))
-  const width = h1.getBoundingClientRect().width
   // Out of sight (Edit plan, a short screen), the band has no room to measure.
-  if (room > 0 && width > room)
-    h1.style.fontSize = `${(parseFloat(getComputedStyle(h1).fontSize) * room) / width}px`
+  if (room <= 0) return
+  // Text doesn't always narrow in proportion to its size (Linux hints glyphs to whole pixels), so
+  // the size is scaled by the room over the width, then measured again, until it fits.
+  for (let pass = 0; pass < 4; pass++) {
+    const width = h1.getBoundingClientRect().width
+    if (width <= room) return
+    const size = parseFloat(getComputedStyle(h1).fontSize)
+    h1.style.fontSize = `${Math.floor(((size * room) / width) * 100) / 100}px`
+  }
 }
 onMounted(() => {
   fitTitle()

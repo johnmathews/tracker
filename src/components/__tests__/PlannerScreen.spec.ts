@@ -526,6 +526,32 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(bar().classes()).toContain('focus-within:translate-y-0')
   })
 
+  it('sets a long week a size smaller and measures again until it fits, where text narrows less than its size (K300)', () => {
+    mountApp()
+    const h1 = wrapper.get('[data-slot="week-band-title"]').element as HTMLElement
+    const row = h1.parentElement!
+    // Folded at 390px: 358px of row, 78px kept at the start and 34px at the end, so 246px of room.
+    Object.defineProperty(row, 'clientWidth', { configurable: true, value: 358 })
+    const real = window.getComputedStyle.bind(window)
+    const ends: Record<string, string> = { '--band-ends-start': '78px', '--band-ends-end': '34px' }
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      if (el === row)
+        return { display: 'grid', getPropertyValue: (n: string) => ends[n] ?? '' } as never
+      if (el === h1) return { fontSize: h1.style.fontSize || '30px' } as never
+      return real(el, pseudo)
+    })
+    // 315px at 30px, as Linux drew "22–28 September 2025" in CI, and 6px more than in proportion
+    // once smaller: one scaling by room over width leaves it over the Work icon.
+    const widthAt = (size: number) => (size >= 30 ? 315 : (315 * size) / 30 + 6)
+    vi.spyOn(h1, 'getBoundingClientRect').mockImplementation(
+      () => ({ width: widthAt(parseFloat(h1.style.fontSize || '30')) }) as DOMRect,
+    )
+    window.dispatchEvent(new Event('resize'))
+    const size = parseFloat(h1.style.fontSize)
+    expect(widthAt(size)).toBeLessThanOrEqual(246)
+    expect(size).toBeGreaterThan(22)
+  })
+
   /** The edit toggle (1A, 2A): the band's on the screens, the bar's in Edit plan. */
   const bandToggle = () => wrapper.get('[data-slot="week-band"] [data-slot="edit-toggle"]')
   const barToggle = () => bar().get('[data-slot="edit-toggle"]')

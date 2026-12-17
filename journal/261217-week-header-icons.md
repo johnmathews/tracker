@@ -271,6 +271,12 @@ looks, chosen in Labs (W17); "A Table (Recommended)"; "A Two lists (Recommended)
   `@media print` block above main.css's own, and `print.spec.ts` reads the first. W15's print rules
   now sit in the one print block.
 
+- CI on main then failed one browser test, twice: on an upright phone, "22–28 September 2025"
+  set a size smaller ran 4.5px under the Work icon. Linux hints glyphs, so text narrows less than
+  in proportion to its size, and the title was scaled once by room over width. It now measures
+  again until it fits (K300's fit, `WeekHeader.vue`), with a unit test that narrows the way Linux
+  did. The Mac drew it to fit, so the local run passed.
+
 ## 5. Found along the way
 
 - Edit plan's bar, brought down at 844 × 390, was 922px of content in one row, and the toggle
@@ -295,23 +301,20 @@ looks, chosen in Labs (W17); "A Table (Recommended)"; "A Two lists (Recommended)
 
 ## 6. Still open
 
-- **The iPhone check.** The toggle, the title line on its side, the tight rows and the status
-  bar's colour (K233) need John's iPhone over Tailscale before the push.
-- **The long title at phone width** (K300) is the build's own call. John has not seen it.
-- **The smaller boxes of a tight laptop list** (K303): the boxes take the 48px floor's size, about
-  35px drawn against the mockup's 41px. John has not seen them.
-- **The daily target's move** (K309) after the title on a laptop is the build's, not a pick. John
-  has not seen it.
-- **The arrow back's place.** It sits at the start of the page's column; the mockup's laptop
-  frame drew it at the edit toggle's place, outside the column. To check with John.
-- **The A key** still opens Ask outside Edit plan, not Add (K109). The band's Add has no key. In Edit plan it opens the add page for the tracker on show (K318).
-- **Round three's calls** (K316, K317): the name "Delete tracker, Strength" and a phone's
-  two-row Edit plan bar, and on a laptop Edit plan's narrower actions and their second row
-  under about 1240px with Ask (1150px without) or on another week. John has not seen them.
-- **The local preview** runs against a copy of `api/.data`, since migration 28 is not merged.
-- **The open row** in the week isn't highlighted while its modal is open, as the K313 mockup drew it.
-- **The new row** appears in the week when the name is entered (Enter or a click away, K259), not
-  letter by letter as the mockup drew it. K259 saves a field when it loses focus, so a per-letter row
-  would need a draft row in the week.
-- JOH-43, a programme tracker's "Week 4 of 8" colliding on a phone on its side, is about a link
-  that no longer exists, so it can probably close.
+Shipped to main in 132b2c7 after John's look at the preview ("looks great. lets ship it",
+2026-12-17), with every CI step run locally first. What is left:
+
+- **Filed in Linear:** JOH-46 (Edit plan on the last tracker may jump to the one before it when
+  the week changes), JOH-47 (the A key sometimes opens Ask when an add is expected) and JOH-48 (the
+  open activity's row isn't marked behind the modal). JOH-43 is closed: its "Week 4 of 8" link is
+  gone (K296).
+- **Labs** holds three section looks (K325, K326) until John settles on one; then the other two
+  and their code go.
+- **Calls John has not commented on:** the long title at phone width (K300), a tight laptop
+  list's smaller boxes (K303), the daily target after the title (K309), the arrow back's place,
+  round three's bar layout (K316, K317), a new row appearing when its name is entered (K259), and
+  in round five Esc in a plain field going back and a tooltip not taking the first Esc (K323).
+- **Tests to watch:** two axe checks (`e2e/a11y.spec.ts:186` and `:195`) failed once early in a
+  full run and passed alone. The dev server logs "ResizeObserver loop completed with undelivered
+  notifications" during e2e runs; no test fails on it.
+- **The `edit` token** is retired but still in tokens.json (W11).
