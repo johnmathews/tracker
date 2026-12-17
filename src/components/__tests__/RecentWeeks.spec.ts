@@ -87,7 +87,7 @@ describe('RecentWeeks', () => {
     const counted: RecentWeek = {
       ...week(19, 3, ['partial-solid', _, 'great-solid', 'great', _, _, _]),
       counts: [2, 0, 3, 0, 0, 0, 0],
-      sets: 3,
+      sets: [3, 3, 3, 3, 3, 3, 3],
     }
     mountWeeks([counted], 'squiggles')
     const marks = lines()[0]!.get('[data-testid="recent-week-marks"]')
@@ -108,7 +108,7 @@ describe('RecentWeeks', () => {
     const run: RecentWeek = {
       ...week(19, 3, ['great-solid', _, 'great-solid', _, _, _, _]),
       counts: [1, 0, 3, 0, 0, 0, 0],
-      sets: 0,
+      sets: [0, 0, 0, 0, 0, 0, 0],
       recovery: true,
     }
     mountWeeks([run], 'squiggles')
@@ -124,10 +124,20 @@ describe('RecentWeeks', () => {
     const counted: RecentWeek = {
       ...week(19, 3, ['great-solid', _, _, _, _, _, _]),
       counts: [1, 0, 0, 0, 0, 0, 0],
-      sets: 0,
+      sets: [0, 0, 0, 0, 0, 0, 0],
     }
     mountWeeks([counted])
     expect(lines()[0]!.text()).toContain('Marked Monday (1 set).')
+  })
+
+  it('says each day’s count against that day’s own sets, after a change from Wednesday (D6)', () => {
+    const counted: RecentWeek = {
+      ...week(19, 3, ['great-solid', _, 'partial-solid', _, _, _, _]),
+      counts: [2, 0, 2, 0, 0, 0, 0],
+      sets: [2, 2, 3, 3, 3, 3, 3],
+    }
+    mountWeeks([counted])
+    expect(lines()[0]!.text()).toContain('Marked Monday (2 of 2 sets) and Wednesday (2 of 3 sets).')
   })
 
   it('counts the days against the goal, a met week in pen and underlined', () => {

@@ -1,0 +1,27 @@
+{
+  "description": "A run of 20 minutes with no distance on Monday, at a goal of 3, then 30 minutes and 5 km at 2: (3 + 2 × 6) / 7 = 15 / 7, rounded up, is 3. Cardio counts no sets",
+  "kind": "cardio",
+  "week": "2026-12-14",
+  "items": [{ "id": "run", "name": "Run", "duration": 1800, "distance": 5, "target": 2 }],
+  "days": { "0": { "run": { "duration": 1200, "distance": 0, "target": 3 } } },
+  "counts": {},
+  "expected": {
+    "dayItems": [
+      [{ "id": "run", "name": "Run", "duration": 1200, "target": 3 }],
+      [{ "id": "run", "name": "Run", "duration": 1800, "distance": 5, "target": 2 }],
+      [{ "id": "run", "name": "Run", "duration": 1800, "distance": 5, "target": 2 }],
+      [{ "id": "run", "name": "Run", "duration": 1800, "distance": 5, "target": 2 }],
+      [{ "id": "run", "name": "Run", "duration": 1800, "distance": 5, "target": 2 }],
+      [{ "id": "run", "name": "Run", "duration": 1800, "distance": 5, "target": 2 }],
+      [{ "id": "run", "name": "Run", "duration": 1800, "distance": 5, "target": 2 }]
+    ],
+    "items": {
+      "run": {
+        "goal": 3,
+        "countedSets": [0, 0, 0, 0, 0, 0, 0],
+        "marks": [null, null, null, null, null, null, null],
+        "kept": [0, 0, 0, 0, 0, 0, 0]
+      }
+    }
+  }
+}

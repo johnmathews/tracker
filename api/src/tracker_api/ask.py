@@ -142,6 +142,12 @@ what they are, never as days done well.
 where others count reps. One with measure run is a run: it has recovery_days instead of counts, \
 the days of recovery that day's run needs, from 0 for an easy run to 3. Every run day is marked \
 great, however many days it needs.
+- An exercise's amounts are its sets, then its reps, steps or seconds a set, its weight_kg and \
+per_side (done on each side), as they stand on the week's last day. A plan can change during the \
+week from a chosen day, and earlier days keep their own amounts. When that happens, the item has \
+changes: each stretch of days, from and to, with the values those days had, such as 12 reps on \
+Monday and Tuesday and 15 from Wednesday. Say which days had which. A stretch's target is the \
+weekly goal those days count at, and the week's target counts each day's.
 - A day is met when the items marked that day reach the tracker's daily target. Each strength, \
 food and mobility tracker has its own. Cardio has none, so its tools give no met days.
 - When daily_goal is false or a strength, food or mobility daily target is null, the person \
@@ -243,14 +249,16 @@ TOOLS: list[ToolParam] = [
     ),
     _tool(
         "item_history",
-        "One item of one tracker over the last weeks: its goal and its marks in each week that"
-        " shows it. Call it for questions about one item. Take item_id from goals or a week.",
+        "One item of one tracker over the last weeks: its goal, its amounts and its marks in each"
+        " week that shows it, with changes in a week whose amounts or goal changed during it."
+        " Call it for questions about one item. Take item_id from goals or a week.",
         {"tracker": _TRACKER, "item_id": {"type": "string"}, "weeks": _WEEKS},
     ),
     _tool(
         "week_summary",
-        "One week of one tracker as its screen shows it: the items with their goals, notes and"
-        " marks (a cardio item with its seconds and distance_km), and each day's count against"
+        "One week of one tracker as its screen shows it: the items with their goals, amounts,"
+        " notes and marks (a cardio item with its seconds and distance_km), with changes when an"
+        " item's amounts or goal changed during the week, and each day's count against"
         " the daily target. While Daily goal is off, and always for cardio, the target and each"
         " day's met are null. A week that doesn't show the tracker is refused. Call it for"
         " questions about a particular week.",

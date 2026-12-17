@@ -19,20 +19,24 @@ calendar weeks, as the grid shows them, and its marks, and gives the run's `work
 - The **total** adds the `work` activities only (W5); it is null when none has weight, and
   `leftOut` names the others in the grid's order.
 
+A plain tracker's work (§7, K289) comes from `work_for_weeks`, by the same per-day core: the
+adapter (`plain_weeks`) gives each of its weeks a running day per item in the week's plan, at that
+day's own values (`day_items`). Its total is kg when any activity has a weight, else reps.
+
 Amounts are exact (Fractions) until the end, then rounded half up to whole kg, reps, seconds and
 minutes, and to 0.1 km.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 from typing import Any, Literal
 
 from .programme import Activity, Kind, PlanValues
-from .programme_replay import Replay, WeekPlan
-from .validate import NO_COUNTS, CountLog, Log
+from .programme_replay import ActivityDay, DayPlan, Replay, WeekPlan
+from .validate import NO_COUNTS, CountLog, Item, Log, PlanDays, day_items
 
 type Measure = Literal["work", "reps", "steps", "seconds", "distance", "time"]
 #: Each measure's unit, as the reply names it.
@@ -51,16 +55,20 @@ def measure_of(kind: Kind, activity: Activity) -> Measure | None:
     """What an activity's chart counts, from the fields it has. A weighted hold has no reps, so
     it counts its seconds. Steps count as reps do, in their own word; a run counts nothing, so
     None (K238-K241)."""
-    fields = activity.values.keys()
+    return _measure(kind, activity.values.keys(), activity.measure)
+
+
+def _measure(kind: str, fields: Collection[str], measure: object) -> Measure | None:
+    """`measure_of`'s rule, from a kind, the fields an activity has and its `measure`."""
     if kind == "cardio":
         return "distance" if "distance" in fields else "time"
-    if activity.measure == "run":
+    if measure == "run":
         return None
     if "weight" in fields and "reps" in fields:
         return "work"
     if "duration" in fields:
         return "seconds"
-    return "steps" if activity.measure == "steps" else "reps"
+    return "steps" if measure == "steps" else "reps"
 
 
 def _exact(value: object) -> Fraction:
@@ -169,6 +177,57 @@ def _total(
     return out
 
 
+def _series(
+    key: str,
+    name: str,
+    measure: Measure,
+    weeks: Sequence[WeekPlan],
+    *,
+    today: date,
+    log: Log,
+    last_day: date | None,
+    counts: CountLog,
+) -> tuple[dict[str, Any], list[_Week | None]]:
+    """One activity's entry in `activities`, and its exact weeks, None where it has no day."""
+    amounts = [
+        _activity_week(
+            week,
+            key,
+            measure,
+            _marks(log, week, key),
+            counts.get(week.monday.isoformat(), {}).get(key, NO_COUNTS),
+            today,
+            last_day,
+        )
+        for week in weeks
+    ]
+    series = {
+        "key": key,
+        "name": name,
+        "measure": measure,
+        "unit": UNITS[measure],
+        "weeks": _weeks_json([a for a in amounts if a is not None], measure),
+    }
+    return series, amounts
+
+
+def _total_json(
+    weeks: Sequence[WeekPlan],
+    summed: Sequence[Sequence[_Week | None]],
+    measure: Measure,
+    left_out: list[str],
+    today: date,
+) -> dict[str, Any] | None:
+    """`total`: the `summed` activities, all in `measure`, added up; None with none."""
+    if not summed:
+        return None
+    return {
+        "unit": UNITS[measure],
+        "leftOut": left_out,
+        "weeks": _weeks_json(_total(weeks, summed, today), measure),
+    }
+
+
 def work_json(
     rp: Replay,
     weeks: Sequence[WeekPlan],
@@ -195,39 +254,140 @@ def work_json(
             # A run has no amount to chart (K238-K241), and the total leaves it out.
             left_out.append(activity.name)
             continue
-        amounts = [
-            _activity_week(
-                week,
-                activity.key,
-                measure,
-                _marks(log, week, activity.key),
-                (counts or {}).get(week.monday.isoformat(), {}).get(activity.key, NO_COUNTS),
-                today,
-                last_day,
-            )
-            for week in weeks
-        ]
-        activities.append(
-            {
-                "key": activity.key,
-                "name": activity.name,
-                "measure": measure,
-                "unit": UNITS[measure],
-                "weeks": _weeks_json([a for a in amounts if a is not None], measure),
-            }
+        series, amounts = _series(
+            activity.key,
+            activity.name,
+            measure,
+            weeks,
+            today=today,
+            log=log,
+            last_day=last_day,
+            counts=counts or {},
         )
+        activities.append(series)
         if measure == "work":
             weighted.append(amounts)
         else:
             left_out.append(activity.name)
-    total = None
-    if weighted:
-        total = {
-            "unit": UNITS["work"],
-            "leftOut": left_out,
-            "weeks": _weeks_json(_total(weeks, weighted, today), "work"),
-        }
-    return {"total": total, "activities": activities}
+    return {
+        "total": _total_json(weeks, weighted, "work", left_out, today),
+        "activities": activities,
+    }
+
+
+# ---- Plain trackers (spec §7, K289) ----
+
+#: A plain tracker's chart: the weeks it shows unless asked, and the most it shows, a programme's
+#: longest (K182).
+DEFAULT_WEEKS = 12
+MAX_WEEKS = 156
+
+#: An item's keys that are no plan value.
+_NOT_VALUES = frozenset({"id", "name", "group"})
+
+
+def plain_values(item: Mapping[str, Any]) -> PlanValues:
+    """A plain item's plan values, as a programme day's are: without its id, name and group. A
+    timed item's stored `reps: 0` (the app writes reps on every exercise) is no reps, so it drops:
+    kept, a weighted plank would count `work` at 0 kg rather than its seconds (F7)."""
+    values = {k: v for k, v in item.items() if k not in _NOT_VALUES}
+    if values.get("reps") == 0 and "duration" in values:
+        del values["reps"]
+    return values
+
+
+def plain_measure(kind: str, item: Mapping[str, Any]) -> Measure | None:
+    """What a plain item's chart counts, by `measure_of`'s rule. A food item counts nothing."""
+    if kind == "food":
+        return None
+    return _measure(kind, plain_values(item).keys(), item.get("measure"))
+
+
+@dataclass(frozen=True)
+class PlainActivity:
+    """One activity of a plain tracker's chart: its item id, name and measure (None: no chart)."""
+
+    key: str
+    name: str
+    measure: Measure | None
+
+
+def plain_activities(kind: str, items_by_week: Sequence[Sequence[Item]]) -> list[PlainActivity]:
+    """The chart's activities, from each week's items, oldest week first: the latest week's in its
+    plan's order, then those no longer in it, the latest planned first. Each has its name and
+    measure as the latest week planning it has them."""
+    found: dict[str, PlainActivity] = {}
+    for items in reversed(items_by_week):
+        for it in items:
+            if it["id"] not in found:
+                found[it["id"]] = PlainActivity(it["id"], it["name"], plain_measure(kind, it))
+    return list(found.values())
+
+
+def plain_weeks(weeks: Iterable[tuple[date, Sequence[Item], PlanDays]]) -> list[WeekPlan]:
+    """A plain tracker's weeks as the work core reads a run's: for each Monday, the items its week
+    shows and the week's own day values (`{}` for a carried week), seven running days, each item at
+    that day's values (`day_items`). An item is in all seven days or none: adding or removing one
+    is weekly. A plain tracker has no programme weeks."""
+    return [
+        WeekPlan(
+            monday=monday,
+            days=tuple(
+                DayPlan(
+                    date=monday + timedelta(days=day),
+                    status="running",
+                    activities={
+                        it["id"]: ActivityDay(state="running", values=plain_values(it))
+                        for it in day_items(items, days, day)
+                    },
+                )
+                for day in range(7)
+            ),
+        )
+        for monday, items, days in weeks
+    ]
+
+
+def work_for_weeks(
+    activities: Sequence[PlainActivity],
+    weeks: Sequence[WeekPlan],
+    *,
+    today: date,
+    log: Log,
+    counts: CountLog,
+) -> dict[str, Any]:
+    """A plain tracker's work (spec §7), as `work_json` gives a run's: `activities` with a measure,
+    in order, each with the weeks it is planned in, and `total`, with every week. The total is kg
+    when any activity counts `work`, else reps (K289); None when no activity counts that measure.
+    `leftOut` names the rest, a run included."""
+    measures = {a.measure for a in activities}
+    summed_measure: Measure = "work" if "work" in measures else "reps"
+    out: list[dict[str, Any]] = []
+    summed: list[list[_Week | None]] = []
+    left_out: list[str] = []
+    for activity in activities:
+        if activity.measure is None:
+            left_out.append(activity.name)
+            continue
+        series, amounts = _series(
+            activity.key,
+            activity.name,
+            activity.measure,
+            weeks,
+            today=today,
+            log=log,
+            last_day=None,
+            counts=counts,
+        )
+        out.append(series)
+        if activity.measure == summed_measure:
+            summed.append(amounts)
+        else:
+            left_out.append(activity.name)
+    return {
+        "total": _total_json(weeks, summed, summed_measure, left_out, today),
+        "activities": out,
+    }
 
 
 def _marks(log: Log, week: WeekPlan, key: str) -> Sequence[object]:

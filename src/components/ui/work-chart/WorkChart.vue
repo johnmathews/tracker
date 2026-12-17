@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { weekDates, weekName, type WorkSeries, type WorkWeek } from '@/lib/programmes'
-import { amountText, tickText, type FrameWeek } from '@/lib/work'
+import { amountText, datedWeekName, mondayLabel, tickText, type FrameWeek } from '@/lib/work'
 
 const props = defineProps<{
   /** One measure's weeks, as the run's `work` sends them (spec §3). */
@@ -20,6 +20,11 @@ const props = defineProps<{
   height: number
   /** The chart's name for a screen reader, and its table's caption. */
   label: string
+  /**
+   * A plain tracker's weeks (K289): each labelled by its Monday's date ("14 Dec"), never "Wk",
+   * and named by their dates in the panel and the table.
+   */
+  dated?: boolean
 }>()
 
 /** The plot's margins: the value axis's unit above it, the week numbers under it. */
@@ -105,7 +110,8 @@ const columns = computed(() => {
 })
 const dash = computed(() => (pitch.value < 30 ? '4 3' : '5 4'))
 
-const number = (w: FrameWeek) => w.programmeWeeks.join('/') || '–'
+const number = (w: FrameWeek) =>
+  props.dated ? mondayLabel(w.monday) : w.programmeWeeks.join('/') || '–'
 /** The numbers' rhythm: every week, or every second, third… so the widest stays clear of the next. */
 const rhythm = computed(() => {
   const widest = Math.max(0, ...weeks.value.map((w) => number(w).length * CH))
@@ -116,6 +122,7 @@ const rhythm = computed(() => {
  * while the plot scrolls, "Wk" sits in the axis at the left of the numbers.
  */
 const wkInAxis = computed(() => {
+  if (props.dated) return false
   if (scroll.value || !n.value) return true
   const first = (`Wk ${number(weeks.value[0]!)}`.length * CH + rhythm.value.widest) / 2
   return pitch.value * rhythm.value.every < first + GAP
@@ -127,16 +134,21 @@ const wkInAxis = computed(() => {
  */
 const labels = computed(() => {
   const texts = weeks.value.map((w, i) =>
-    i === 0 && !wkInAxis.value ? `Wk ${number(w)}` : number(w),
+    i === 0 && !wkInAxis.value && !props.dated ? `Wk ${number(w)}` : number(w),
   )
   const room = (i: number) => texts[i]!.length * CH
   const every = rhythm.value.every
   const clear = (i: number) =>
     now.value < 0 ||
     Math.abs(centre(i) - centre(now.value)) >= (room(i) + room(now.value)) / 2 + GAP
+  // A date wider than its column moves in to stay inside the plot (K289).
+  const x = (i: number) =>
+    props.dated && !scroll.value
+      ? Math.min(Math.max(centre(i), room(i) / 2), PW.value - room(i) / 2)
+      : centre(i)
   return texts.flatMap((text, i) =>
     i === now.value || (i % every === 0 && clear(i))
-      ? [{ i, text, x: centre(i), width: room(i), current: i === now.value }]
+      ? [{ i, text, x: x(i), width: room(i), current: i === now.value }]
       : [],
   )
 })
@@ -199,6 +211,18 @@ const tipLeft = computed(() => {
   const at = L.value + centre(active.value ?? 0) - scrolled.value
   return Math.min(Math.max(at, 80), W.value - 80)
 })
+
+/**
+ * A week's name and dates: a programme's "Week 4" and "16–22 Nov"; a plain tracker's dates alone,
+ * this week's "This week" with them (K289).
+ */
+function nameOf(w: { monday: string; programmeWeeks: number[] }): {
+  name: string | null
+  dates: string
+} {
+  const dates = weekDates(w.monday)
+  return { name: props.dated ? datedWeekName(w.monday, props.current) : weekName(w), dates }
+}
 
 /** A week's done in words: "3,150 kg", "1,350 kg so far" this week; '' for a week to come. */
 function doneText(w: WorkWeek, i: number): string {
@@ -401,7 +425,9 @@ const TEXT = 'text-[16px]'
         </thead>
         <tbody>
           <tr v-for="{ i, w } in entries" :key="w.monday">
-            <th scope="row">{{ weekName(w) }}, {{ weekDates(w.monday) }}</th>
+            <th scope="row">
+              {{ nameOf(w).name ? `${nameOf(w).name}, ${nameOf(w).dates}` : nameOf(w).dates }}
+            </th>
             <td>{{ amountText(w.planned, series.unit) }}</td>
             <td>{{ doneText(w, i) }}</td>
           </tr>
@@ -418,8 +444,11 @@ const TEXT = 'text-[16px]'
       data-testid="work-chart-tip"
     >
       <template v-if="shown"
-        ><b class="font-semibold">{{ weekName(shown) }}</b> · {{ weekDates(shown.monday)
-        }}<span class="block text-ink-secondary"
+        ><template v-if="nameOf(shown).name"
+          ><b class="font-semibold">{{ nameOf(shown).name }}</b> ·
+          {{ nameOf(shown).dates }}</template
+        ><b v-else class="font-semibold">{{ nameOf(shown).dates }}</b
+        ><span class="block text-ink-secondary"
           >Planned {{ amountText(shown.planned, series.unit) }}</span
         ><span v-if="shown.done !== null" class="block text-ink-secondary"
           >Done {{ doneText(shown, active!) }}</span

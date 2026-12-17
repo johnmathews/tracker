@@ -236,3 +236,24 @@ describe('TrackerRow’s shade on an even week’s days (K248)', () => {
     expect(cell.style.getPropertyValue('--shade-stops')).toBe('')
   })
 })
+
+describe('TrackerRow’s counted days, each by its own day’s plan (F13)', () => {
+  const labels = () =>
+    [...document.querySelectorAll('[data-slot="day-mark-button"]')].map((b) =>
+      b.getAttribute('aria-label'),
+    )
+
+  it('counts each day against that day’s sets, and names a run’s day as recovery on its own day', () => {
+    // Sets raised from 3 to 5 on Wednesday; the item a run on Sunday only.
+    mountRow(undefined, {
+      marks: ['partial-solid', null, 'partial-solid', null, null, null, 'great-solid'],
+      counts: [1, 0, 1, 0, 0, 0, 2],
+      sets: [3, 3, 5, 5, 5, 5, 5],
+      recovery: [false, false, false, false, false, false, true],
+    })
+    const [monday, , wednesday, , , , sunday] = labels()
+    expect(monday).toBe('Push-ups, Day 1, 1 of 3 sets')
+    expect(wednesday).toBe('Push-ups, Day 3, 1 of 5 sets')
+    expect(sunday).toBe('Push-ups, Day 7, 1 day of recovery')
+  })
+})

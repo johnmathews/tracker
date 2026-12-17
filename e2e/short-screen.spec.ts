@@ -145,6 +145,9 @@ for (const { name, viewport } of [
         expect((await header.boundingBox())!.width).toBeLessThanOrEqual(1)
       } else {
         await expect(pageTitle(page)).toHaveText('Last 14 days')
+        // The line keeps to the title and the page's title: "Work" gives way, as the end does in
+        // Edit plan (K291, K284).
+        await expect(page.getByRole('link', { name: 'Work for Strength' })).toHaveCount(0)
         await expectClearOfHandle(page)
         // The strip back a few days: the title follows it, as the bar's does.
         await grid(page).evaluate((g) => g.scrollBy({ left: -4 * (g.clientWidth / 14) }))

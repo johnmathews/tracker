@@ -35,7 +35,13 @@ import {
 } from '@/lib/transfer'
 import { addDays, dateKey, mondayOf } from '@/lib/dates'
 import { isPressAnimation } from '@/lib/pressAnimation'
-import { detailsSource } from '@/lib/plans'
+import {
+  detailsSource,
+  normalisePlanDays,
+  withPlanDays,
+  type PlanDays,
+  type PlanDaysByWeek,
+} from '@/lib/plans'
 import { TRACKER_TYPES, isTrackerKind, type Section } from '@/lib/trackerTypes'
 import {
   MAX_TRACKERS,
@@ -48,7 +54,8 @@ import {
   type TrackerInfo,
 } from '@/lib/trackers'
 
-type Plan = { items: unknown[]; rev: number }
+/** A week's plan: its items, its day values when it has any (docs/api.md §3), and its revision. */
+type Plan = { items: unknown[]; days?: PlanDays; rev: number }
 /** A map per tracker id: the first three are always there, any other once it has been used. */
 type ByTracker<T> = Record<Section, T> & Partial<Record<string, T>>
 /** One week's row of an item's details: `{}` once cleared, which still holds its revision. */
@@ -461,6 +468,12 @@ export class FakeApi {
       // As the API's state: the rest days by week (K218), `{}` when none.
       rest: { ...a.rest[s] },
       revs: Object.fromEntries(Object.entries(a.plans[s] ?? {}).map(([w, p]) => [w, p.rev])),
+      // As the API: each week's day values, only weeks with any, and the key only then.
+      ...withPlanDays(
+        Object.fromEntries(
+          Object.entries(a.plans[s] ?? {}).flatMap(([w, p]) => (p.days ? [[w, p.days]] : [])),
+        ) as PlanDaysByWeek,
+      ),
       detailRevs: Object.fromEntries(rows.map(([id, byWeek]) => [id, byWeek[week]?.rev ?? 0])),
       detailsByWeek: Object.fromEntries(
         rows.map(([id, byWeek]) => [
@@ -493,9 +506,16 @@ export class FakeApi {
     return {
       trackers,
       sections: Object.fromEntries(
-        Object.entries(each).map(([id, { plans, log, counts, rest, revs }]) => [
+        Object.entries(each).map(([id, { plans, log, counts, rest, revs, planDays }]) => [
           id,
-          { plans, log, ...withCounts(counts), rest, revs },
+          {
+            plans,
+            log,
+            ...withCounts(counts),
+            rest,
+            revs,
+            ...(planDays ? { days: planDays } : {}),
+          },
         ]),
       ),
       detailsByWeek: by('detailsByWeek'),
@@ -750,14 +770,26 @@ export class FakeApi {
       const plans = mapOf(a.plans, m[1]!)
       const current = plans[m[2]!]
       const rev = current?.rev ?? 0
+      const kind = a.trackers.find((t) => t.id === m![1])!.kind
+      const items = body.items as object[]
+      // As the API (D4): sent day values replace the saved ones; left out, the saved ones stay,
+      // read again against the new items, so an item the write removes loses its own.
+      const sent = body.days === undefined ? undefined : normalisePlanDays(kind, items, body.days)
       if (body.rev === rev) {
-        plans[m[2]!] = { items: body.items as unknown[], rev: rev + 1 }
+        const days = sent ?? normalisePlanDays(kind, items, current?.days ?? {})
+        plans[m[2]!] = { items, ...(Object.keys(days).length ? { days } : {}), rev: rev + 1 }
         return Response.json({ rev: rev + 1 })
       }
-      if (current && JSON.stringify(current.items) === JSON.stringify(body.items)) {
+      const stored = current?.days ?? {}
+      // The same items at a stale rev are no conflict only with the same day values too (F10).
+      if (
+        current &&
+        JSON.stringify(current.items) === JSON.stringify(body.items) &&
+        (sent === undefined || JSON.stringify(sent) === JSON.stringify(stored))
+      ) {
         return Response.json({ rev })
       }
-      return error(409, 'conflict', { items: current?.items ?? null, rev })
+      return error(409, 'conflict', { items: current?.items ?? null, rev, days: stored })
     }
     // One week's row; the route without a week writes the current week's (D8).
     m = path.match(/^\/details\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/)
@@ -1074,8 +1106,11 @@ export class FakeApi {
       trackers: trackers.map(infoOf),
       sections: Object.fromEntries(
         trackers.map((t) => {
-          const { plans, log, counts, rest } = this.section(a, t.id)
-          return [t.id, { plans, log, ...withCounts(counts), ...withRest(rest) }]
+          const { plans, log, counts, rest, planDays } = this.section(a, t.id)
+          return [
+            t.id,
+            { plans, log, ...withCounts(counts), ...withRest(rest), ...withPlanDays(planDays) },
+          ]
         }),
       ),
       // Version 7: every row by week, cleared ones too.
@@ -1125,8 +1160,10 @@ export class FakeApi {
         const mine = (a.rest[section] ??= {})
         mine[week] = (mine[week] ?? 0) | mask
       }
+      // As the API: a week it adds brings its day values; a week the account has keeps its own.
       for (const [week, items] of Object.entries(incoming.plans)) {
-        mapOf(a.plans, section)[week] ??= { items, rev: 1 }
+        const days = incoming.planDays?.[week]
+        mapOf(a.plans, section)[week] ??= { items, ...(days ? { days } : {}), rev: 1 }
       }
       for (const [week, entries] of Object.entries(incoming.log)) {
         for (const [id, days] of Object.entries(entries)) {

@@ -512,7 +512,12 @@ def test_plan_revisions_and_conflicts(client: TestClient, config: Config) -> Non
     }
     r = client.put(url, json={"items": [], "rev": 1})  # stale
     assert r.status_code == 409
-    assert r.json() == {"error": "conflict", "items": [PUSHUPS, PUSHUPS | {"id": "sq"}], "rev": 2}
+    assert r.json() == {
+        "error": "conflict",
+        "items": [PUSHUPS, PUSHUPS | {"id": "sq"}],
+        "rev": 2,
+        "days": {},
+    }
     state = client.get("/api/state").json()["exercise"]
     assert state["revs"] == {WEEK: 2}
     assert [i["id"] for i in state["plans"][WEEK]] == ["pu", "sq"]
@@ -534,7 +539,10 @@ def test_a_stale_rev_for_a_missing_plan_conflicts_with_none(
 ) -> None:
     sign_up(client, config)
     r = client.put(f"/api/plans/exercise/{WEEK}", json={"items": [], "rev": 3})
-    assert (r.status_code, r.json()) == (409, {"error": "conflict", "items": None, "rev": 0})
+    assert (r.status_code, r.json()) == (
+        409,
+        {"error": "conflict", "items": None, "rev": 0, "days": {}},
+    )
 
 
 def test_plan_items_are_validated_like_stored_data(client: TestClient, config: Config) -> None:

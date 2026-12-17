@@ -8,6 +8,7 @@ import pytest
 from tracker_api.types import CARDIO, MOBILITY, STRENGTH
 from tracker_api.validate import (
     Invalid,
+    PlanDaysInvalid,
     SectionData,
     check_day,
     check_item_id,
@@ -57,7 +58,15 @@ def test_week_key_accepts_any_dated_shape_and_rejects_the_rest() -> None:
 
 
 def test_check_plan_body() -> None:
-    assert check_plan_body({"items": [{"id": "a"}], "rev": 0}) == ([{"id": "a"}], 0)
+    """`days` left out is None, which keeps the saved day values; sent, it must be an object."""
+    assert check_plan_body({"items": [{"id": "a"}], "rev": 0}) == ([{"id": "a"}], 0, None)
+    days = {"0": {"a": {"reps": 3}}}
+    assert check_plan_body({"items": [], "rev": 2, "days": days}) == ([], 2, days)
+    not_days: object
+    for not_days in (None, [], "0", 0, True):
+        with pytest.raises(PlanDaysInvalid) as e:
+            check_plan_body({"items": [], "rev": 0, "days": not_days})
+        assert [p.path for p in e.value.problems] == ["days"]
     bad: list[dict[str, Any]] = [
         {},
         {"items": [], "rev": -1},

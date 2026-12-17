@@ -173,6 +173,12 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   on the space opens Edit plan (K193) and leaves no blank space. At 390px by touch, a tap under a
   short list shows Add cardio and a tap elsewhere hides it, and a long list keeps a space at least
   96px tall at its foot.
+- `plan-changes.spec.ts`: at 390px, Push Ups raised to 15 on a Wednesday: the from-day line and
+  sentence, the chip "2 × 12 → 15 from Wed", each day's boxes counted against its own reps, the
+  next week plain again; Change day picking an earlier day, and another week's seven days with
+  Monday first (K286–K288).
+- `plain-work.spec.ts`: a plain activity's Work chart labelled by date, and the tracker's Work page
+  with its total and what it leaves out (K289, K291).
 - `programmes.spec.ts`: the Programmes page and a run's overview against a mocked API
   (`e2e/fixtures/programmes/`): starting a programme from the Library and the overview opening;
   pausing an activity from its page, then the overview and the week showing the pause; focus
@@ -314,7 +320,12 @@ listed in [api.md](api.md) §10):
   cardio (K90), and `migrateKeyPrefix` moving `fitness-planner-` and
   `exercise-planner-` keys to `tracker-`, the newer name's copy winning (K44).
 - `src/lib/__tests__/plans.spec.ts`: which week's plan a week shows (own, carried forward, earliest,
-  none) and plan copies.
+  none) and plan copies; day values (K286): `changeFrom` counting a change from a day (reps and
+  seconds moving together), the normaliser dropping what doesn't fit, and `planChanges`.
+- `src/lib/__tests__/plan-days-parity.spec.ts`: every case in `fixtures/plan-days/` (each day's
+  items, the week's goal and counted sets), the same cases the API's parity test runs.
+- `fixtures/plan-days/`: a change from Monday, sets raised, lowered and from none, a goal raised and
+  lowered to 0, weight and each side, a cardio session, a food goal, and a week with none.
 - `src/composables/__tests__/exerciseForm.spec.ts`: digits-only sets/reps and decimal weight
   cleaning, loading and resetting the shared exercise form, a new exercise's one set of one rep
   (K104), an exercise saved without sets or reps loading as it is, a cleared field left out, and
@@ -350,13 +361,17 @@ listed in [api.md](api.md) §10):
   `trim()` trims (U+FEFF and every Unicode space, but not U+0085 or U+001C to U+001F), 1 to 40
   characters counted in code points (so 40 emoji fit), a run's included; a blank, over-long or
   non-text group drops the field; a food and a cardio item have none.
+- `fixtures/transfer/parse/plan-days.json` and `plan-days-none.json`: a file's `planDays` (K286)
+  kept for the weeks it brings, what doesn't fit dropped; a file without them reads as none.
+- `fixtures/transfer/merge/plan-days-follow-plans.json`: day values come in only with a week the
+  merge adds.
 - `fixtures/transfer/merge/counts-follow-marks.json`: a day's count goes with its mark (K198). A
   marked day keeps its own mark and count; an empty one takes the file's mark with its count.
 - `fixtures/transfer/merge/cleared-details-are-the-accounts.json`: F6. An item whose rows are all
   cleared keeps them, and the summary doesn't count an item the file brings only cleared rows for.
 - `fixtures/transfer/sample/`: three pairs of a realistic `localStorage` snapshot and the export it
   makes. `storage-v7.json` is alice's cache under the `-v7` key, `tracker-cache-v7:alice`, which
-  moves through each later key to the current `-v10` at sign-in as it is, since no day in it has a count (K198), and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
+  moves through each later key to the current `-v11` at sign-in as it is, since no day in it has a count (K198), and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
   version 7 export it must produce. It has the first three trackers and two of the account's own
   (Upper body, and Swimming, ended), each tracker's `plans`, `log`, `details`, `revs` and
   `detailRevs`, the details by item and week. Push-ups has a second row with other notes, and the
@@ -369,7 +384,7 @@ listed in [api.md](api.md) §10):
   108 ticks, a diet with an added food, cardio (Cycling with a time, Running with a distance and a
   Route, K90), details for Push-ups (notes and two fields), Fish (one field) and Running, and
   non-default settings. A cache format that changes the shape needs a new snapshot pair; `-v8` only
-  added an optional `counts`, and `-v10` an optional `measure` (K238, K239), so the `-v7` pair stayed the sample. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
+  added an optional `counts`, `-v10` an optional `measure` (K238, K239) and `-v11` optional day values (`days`, K290), so the `-v7` pair stayed the sample. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
   `export-v7.json`. It also imports each export into an empty account and checks the cache and the
   (fake) server both end up holding the sample, with the theme left on the device. To see the app
   populated while developing, import `fixtures/transfer/sample/export-v7.json` from Settings →
@@ -478,7 +493,7 @@ listed in [api.md](api.md) §10):
   that is a link (its cell's widget, Enter its own in one press, Space doing nothing, F2 into the
   cell's other controls and Escape back to the link).
 - `src/components/ui/__tests__/`: one spec per primitive (AnswerProgress, BarAction, Banner,
-  BrandMark, Button, ChangeSheet, Checkbox, Chip, ConfirmDialog, DayMark, Dialog, FormatBar, HistoryList, IconButton,
+  BrandMark, Button, ChangeSheet, Checkbox, Chip, ConfirmDialog, DayMark, Dialog, FormatBar, FromDay, HistoryList, IconButton,
   InlineMessage, Menu, NotesEditor, Popover, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, SidePanel, Stepper, Switch,
   Tabs, TextArea, TextField, TextLink, TitleField, Transcript, WorkChart), each checking its
   roles, accessible names, sizes, states and the role colours its card names. Examples: an
@@ -576,6 +591,13 @@ listed in [api.md](api.md) §10):
 - `src/composables/__tests__/shortcuts.spec.ts`: a shortcut key taking focus off what a mouse or
   finger press left it on, so no ring shows, while focus moved by Tab or the arrows keeps its
   ring (K283).
+- `src/stores/__tests__/syncPlanDays.spec.ts`: day values through the sync store against the fake
+  API (K286, K290): sent with every plan write (`{}` to clear), queued offline and kept through a
+  reload, a 409 adopting the server's, and the `-v11` keys.
+- `src/stores/__tests__/work.spec.ts`: the Work store (K289): a plain tracker's work read once,
+  offline, and a food or programme tracker never read.
+- `src/components/__tests__/TrackerWorkPage.spec.ts`: the tracker's Work page: the total and its
+  unit, the sentence naming what it leaves out, a null total, and each activity's chart.
 - `src/stores/__tests__/syncGroups.spec.ts`: groups on the server (K277, K280): a group read from
   the server and kept in the cache, and a join and a leave sent as the week's plan in its new
   order.

@@ -83,7 +83,9 @@
     of 3.
 - **An item's own page.** Pressing an item's name, in either mode, opens its page.
   It reads in rows like Settings, each heading on the left and its content beside it. First comes
-  the week's plan for the item. Then the notes, up to 20,000 characters of markdown, which save as
+  the week's plan for the item, with a line saying which day a change counts from. On a tracker
+  without a programme, the plan also shows the activity's Work chart, week by week, and the tracker
+  has a Work page for its total. Then the notes, up to 20,000 characters of markdown, which save as
   you type. Then the details: equipment, what it works and a link for an exercise or a mobility
   item, a route and a
   link for cardio, and a serving and examples for a food. Last come its last eight weeks, with how many days were marked
@@ -95,7 +97,10 @@
 - **Weekly plans.** Each week has its own plan, so reps, sets, weights and goals can change from week
   to week. A week you haven't changed carries over the latest earlier week's plan; it gets its own
   copy the first time you change it or mark a cell. So a change to this week also reaches the weeks
-  after it that you haven't changed yet.
+  after it that you haven't changed yet. Within a week, a change to an amount or a goal counts from
+  a day: today by default, or an earlier day picked with **Change day** on the item's page. The days
+  before keep what they had. Raise Push Ups from 3 × 12 to 15 reps on a Wednesday, and Monday and
+  Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - The bar starts with the week, as the page's title, and `‹` / `›` beside it move between weeks
   for every tracker; past weeks persist. From the keyboard, the second Tab stop is a hidden **Edit
   plan** (**Done** in Edit plan). **Print…** (or **P**) produces a page for each tracker, with the week at the top of each, in
@@ -130,7 +135,8 @@
   much or too little for your goals, whether your diet is good enough, how steady your weeks are.
   It reads your plans, marks, weekly goals, daily targets, Your goals and Your limits, and the answer streams in
   as it is written, with a Stop button. It may say plainly that something is too little or too
-  much, quote your goals and notes back, and count streaks. Each account may ask 30 questions in
+  much, quote your goals and notes back, and count streaks. It sees each exercise's sets, reps and
+  weight, and the days a plan changed during the week. Each account may ask 30 questions in
   any 24 hours by default; a chip under the box says how many are left. **History**, a panel down the left
   (a drawer on a phone), keeps every conversation on the server, synced across devices and in the
   export: pick one to carry on, start a **New conversation**, or delete one or all. A **View**
@@ -164,7 +170,9 @@
 - **Ask an agent.** claude.ai, Claude Code and ChatGPT (on the web) connect to the API's MCP
   endpoint (`/api/mcp`) by URL and an OAuth sign-in. Claude Code, Claude Desktop and scripts can use a personal token
   instead, which you create in Settings › Connections. The agent reads how your weeks are going,
-  as the app shows them, and with write access it can edit plans, marks and rest days. It can also write a
+  as the app shows them, with each exercise's amounts and any change during the week. With write
+  access it can edit plans, marks and rest days, and a plan change counts from a day, today by
+  default. It can also write a
   programme in the `tracker-programme/1` format, save it to your library, start it and change it,
   showing each change's preview first ([docs/programmes.md](docs/programmes.md)).
   [docs/mcp.md](docs/mcp.md) says how to connect.
@@ -317,6 +325,7 @@ end to end.
 | [docs/specs/2026-11-14-account-trackers.md](docs/specs/2026-11-14-account-trackers.md) | The account trackers spec: kinds, ids, the weeks a tracker shows in, state and export v6 (K122–K126)                         |
 | [docs/specs/2026-11-17-programmes.md](docs/specs/2026-11-17-programmes.md)             | The programmes spec: the format, runs, changes on any day, the lock and the views (K142–K166)                                |
 | [docs/specs/2026-12-05-visitor-demo.md](docs/specs/2026-12-05-visitor-demo.md)         | The visitor demo spec: guests, caps, keeping, screens (K212–K217)                                                            |
+| [docs/specs/2026-12-16-plan-changes-from-a-day.md](docs/specs/2026-12-16-plan-changes-from-a-day.md) | Plan changes that count from a day: day values, the week's goal, the screens, the readers, the Work page (K286–K291) |
 | [design_handoff_exercise_planner/](design_handoff_exercise_planner/README.md)          | The original design spec and HTML prototype                                                                                  |
 
 Development history lives in [`journal/`](journal/).

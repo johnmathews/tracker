@@ -1,0 +1,27 @@
+{
+  "description": "A goal of 3 lowered to 0 from Wednesday gives a week goal of 1: (3 + 3) / 7, rounded up, so the week is not lost",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 0 }],
+  "days": { "0": { "sq": { "target": 3 } }, "1": { "sq": { "target": 3 } } },
+  "counts": { "sq": [0, 2, 0, 0, 0, 0, 0] },
+  "expected": {
+    "dayItems": [
+      [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 3 }],
+      [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 3 }],
+      [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 0 }],
+      [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 0 }],
+      [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 0 }],
+      [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 0 }],
+      [{ "id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 0 }]
+    ],
+    "items": {
+      "sq": {
+        "goal": 1,
+        "countedSets": [3, 3, 3, 3, 3, 3, 3],
+        "marks": [null, "partial-solid", null, null, null, null, null],
+        "kept": [0, 2, 0, 0, 0, 0, 0]
+      }
+    }
+  }
+}

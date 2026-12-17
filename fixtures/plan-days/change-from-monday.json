@@ -1,0 +1,27 @@
+{
+  "description": "A change from Monday is the whole week: the items hold it and the week keeps no day values, so every day reads the items and the goal is the item's own",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }],
+  "days": {},
+  "counts": { "pu": [2, 0, 0, 0, 0, 0, 3] },
+  "expected": {
+    "dayItems": [
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4 }]
+    ],
+    "items": {
+      "pu": {
+        "goal": 4,
+        "countedSets": [3, 3, 3, 3, 3, 3, 3],
+        "marks": ["partial-solid", null, null, null, null, null, "great-solid"],
+        "kept": [2, 0, 0, 0, 0, 0, 3]
+      }
+    }
+  }
+}

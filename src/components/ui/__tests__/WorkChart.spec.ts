@@ -397,6 +397,97 @@ describe('the numbers', () => {
   })
 })
 
+/**
+ * A plain tracker (K289, spec §7): no programme weeks, so each column is labelled by its Monday,
+ * as the mockup 261216-plan-changes-from-a-day draws Push Ups' eight weeks (option 4A).
+ */
+describe('a plain tracker’s weeks, by date (K289)', () => {
+  const MONDAYS = [
+    '2026-10-26',
+    '2026-11-02',
+    '2026-11-09',
+    '2026-11-16',
+    '2026-11-23',
+    '2026-11-30',
+    '2026-12-07',
+    '2026-12-14',
+  ]
+  const PLANNED = [60, 60, 60, 60, 72, 72, 72, 85]
+  const DONE = [60, 40, 60, 60, 72, 72, 72, 78]
+  const PUSH_UPS: WorkSeries = {
+    unit: 'reps',
+    weeks: MONDAYS.map((m, i) => ({
+      monday: m,
+      programmeWeeks: [],
+      planned: PLANNED[i]!,
+      done: DONE[i]!,
+    })),
+  }
+
+  function drawDated(series = PUSH_UPS, width = 342): void {
+    box.width = width
+    wrapper = mount(WorkChart, {
+      props: {
+        series,
+        current: '2026-12-14',
+        height: 200,
+        label: 'Push Ups: total reps planned and done, week by week',
+        dated: true,
+      },
+      attachTo: document.body,
+    })
+  }
+
+  it('labels each week by its Monday, thinned to stay apart, this week’s always showing', () => {
+    drawDated()
+    expect(texts('text[data-label]')).toEqual(['26 Oct', '9 Nov', '23 Nov', '14 Dec'])
+    expect(axis().find('text[data-wk]').exists()).toBe(false)
+    const now = svg().get('text[data-current]')
+    expect(now.text()).toBe('14 Dec')
+    expect(now.classes()).toEqual(expect.arrayContaining(['fill-ink', 'font-semibold']))
+  })
+
+  it('keeps a first or last date wider than its column inside the plot', () => {
+    drawDated()
+    const xs = svg()
+      .findAll('text[data-label]')
+      .map((t) => Number(t.attributes('x')))
+    // 290px of plot, 35.25px a column: "26 Oct" (54px) moves in to 27, "14 Dec" to 263.
+    expect(xs[0]).toBe(27)
+    expect(xs.at(-1)).toBe(263)
+  })
+
+  it('never puts “Wk” in the axis, even while the plot scrolls', () => {
+    const many: WorkSeries = {
+      unit: 'reps',
+      weeks: Array.from({ length: 40 }, (_, i) => ({
+        monday: monday(i),
+        programmeWeeks: [],
+        planned: 60,
+        done: 60,
+      })),
+    }
+    drawDated(many, 300)
+    expect(plot().attributes('data-scroll')).toBeDefined()
+    expect(axis().find('text[data-wk]').exists()).toBe(false)
+  })
+
+  it('names a week by its dates in the table and the panel, this week as “This week”', async () => {
+    drawDated()
+    const rows = wrapper!
+      .get('[data-testid="work-chart-table"]')
+      .findAll('tbody tr')
+      .map((r) => r.findAll('th, td').map((c) => c.text()))
+    expect(rows[0]).toEqual(['26 Oct–1 Nov', '60 reps', '60 reps'])
+    expect(rows[7]).toEqual(['This week, 14–20 Dec', '85 reps', '78 reps so far'])
+    const hits = svg().findAll('rect[data-hit]')
+    await hits[1]!.trigger('pointerenter')
+    expect(tip().text()).toBe('2–8 NovPlanned 60 repsDone 40 reps')
+    await hits[7]!.trigger('pointerenter')
+    expect(tip().text()).toBe('This week · 14–20 DecPlanned 85 repsDone 78 reps so far')
+  })
+})
+
 describe('the legend', () => {
   it('says Planned, Still to come and Done, its swatches hidden from a screen reader', () => {
     const legend = mount(WorkLegend)
@@ -408,6 +499,12 @@ describe('the legend', () => {
     expect(legend.findAll('span[aria-hidden="true"]')).toHaveLength(3)
     expect(legend.findAll('li')[1]!.get('span').classes()).toContain('border-dashed')
     expect(legend.findAll('li')[2]!.get('span').classes()).toContain('bg-pen')
+    legend.unmount()
+  })
+
+  it('leaves out Still to come for a plain tracker, which has no weeks to come (K289)', () => {
+    const legend = mount(WorkLegend, { props: { toCome: false } })
+    expect(legend.findAll('li').map((li) => li.text())).toEqual(['Planned', 'Done'])
     legend.unmount()
   })
 })

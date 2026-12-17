@@ -34,12 +34,25 @@ import {
   type PortableSettings,
   type Rest,
 } from '@/lib/storage'
-import { detailsSource, type Plans } from '@/lib/plans'
+import {
+  detailsSource,
+  normalisePlanDays,
+  normalisePlanDaysByWeek,
+  withPlanDays,
+  type PlanDaysByWeek,
+  type Plans,
+} from '@/lib/plans'
 import { detailsAtWeek, firstWeek, sameDetails } from '@/lib/weekDetails'
 import { addDays, dateKey } from '@/lib/dates'
 import { dayText, runsFromState, type RunSummary } from '@/lib/programmes'
 import { numberWord } from '@/lib/words'
-import { SECTIONS, SECTION_NAMES, TRACKER_TYPES, type Item } from '@/lib/trackerTypes'
+import {
+  SECTIONS,
+  SECTION_NAMES,
+  TRACKER_TYPES,
+  type Item,
+  type TrackerTypeId,
+} from '@/lib/trackerTypes'
 import {
   MAX_TRACKERS,
   firstTrackers,
@@ -58,7 +71,7 @@ import {
 } from '@/lib/transfer'
 import { useDetailsStore, type PinnedEdit } from '@/stores/details'
 import { usePlannerStore } from '@/stores/planner'
-import { useTrackersStore } from '@/stores/trackers'
+import { useTrackersStore, type TrackerData } from '@/stores/trackers'
 
 /**
  * Keeps the stores and the API in step (docs/architecture.md §7).
@@ -69,8 +82,8 @@ import { useTrackersStore } from '@/stores/trackers'
  * is waiting to go out, so a refresh can never undo an edit that hasn't reached the server yet.
  */
 
-export const CACHE_PREFIX = 'tracker-cache-v10:'
-export const OUTBOX_PREFIX = 'tracker-outbox-v10:'
+export const CACHE_PREFIX = 'tracker-cache-v11:'
+export const OUTBOX_PREFIX = 'tracker-outbox-v11:'
 /**
  * The server's today and the runs, as `/api/state` last gave them (programmes spec §8): kept
  * apart from the cache, so its format stays as it is, and read at start so a device offline still
@@ -79,9 +92,11 @@ export const OUTBOX_PREFIX = 'tracker-outbox-v10:'
  */
 export const RUNS_PREFIX = 'tracker-runs-v1:'
 /**
- * The names of earlier formats, newest first (K14): `-v9` from before Steps and Run (K238, K239),
- * whose exercises have no `measure`; `-v8` from before rest days (K218), whose
- * sections have none; `-v7` from before a day counted sets (K198),
+ * The names of earlier formats, newest first (K14): `-v10` from before a plan's day values
+ * (docs/architecture.md §2), whose sections have none, and which an older tab would write back
+ * without them, so this tab's next plan write would clear them on the server; `-v9` from before
+ * Steps and Run (K238, K239), whose exercises have no `measure`; `-v8` from before rest days
+ * (K218), whose sections have none; `-v7` from before a day counted sets (K198),
  * whose ticks carry no count; `-v6` from before details belonged to weeks,
  * which holds one document per item; `-v5` from before trackers were the account's own (K123),
  * whose sections are the first three trackers' ids; `-v4` from before Cardio (K90), which holds
@@ -95,6 +110,7 @@ export const RUNS_PREFIX = 'tracker-runs-v1:'
  * (`migrateKeyPrefix`), so the earlier versions are found under the new prefix.
  */
 export const OLD_CACHE_PREFIXES = [
+  'tracker-cache-v10:',
   'tracker-cache-v9:',
   'tracker-cache-v8:',
   'tracker-cache-v7:',
@@ -106,6 +122,7 @@ export const OLD_CACHE_PREFIXES = [
   'tracker-cache-v1:',
 ] as const
 export const OLD_OUTBOX_PREFIXES = [
+  'tracker-outbox-v10:',
   'tracker-outbox-v9:',
   'tracker-outbox-v8:',
   'tracker-outbox-v7:',
@@ -117,11 +134,12 @@ export const OLD_OUTBOX_PREFIXES = [
   'tracker-outbox-v1:',
 ] as const
 /**
- * The caches in the current format, short of what came after them, which read as none: `-v9` from
- * before Steps and Run (K238, K239), `-v8` from before rest days (K218) too, and `-v7` from before
- * counted sets (K198) as well.
+ * The caches in the current format, short of what came after them, which read as none: `-v10` from
+ * before a plan's day values, `-v9` from before Steps and Run (K238, K239) too, `-v8` from before
+ * rest days (K218) too, and `-v7` from before counted sets (K198) as well.
  */
 const CURRENT_SHAPE: readonly string[] = [
+  'tracker-cache-v10:',
   'tracker-cache-v9:',
   'tracker-cache-v8:',
   'tracker-cache-v7:',
@@ -133,6 +151,8 @@ const V6_CACHE = 'tracker-cache-v6:'
  * documents of those before `-v7` have no week, so each moves to its tracker's first week (D3).
  */
 const WITH_DETAILS: readonly string[] = [
+  'tracker-cache-v10:',
+  'tracker-outbox-v10:',
   'tracker-cache-v9:',
   'tracker-outbox-v9:',
   'tracker-cache-v8:',
@@ -152,7 +172,11 @@ const WITH_DETAILS: readonly string[] = [
  * section names, so an outbox from before trackers were the account's own sends as it is.
  */
 export type Op =
-  | { kind: 'plan'; section: string; week: string }
+  /**
+   * A week's plan. `keepDays` marks a write queued by code from before day values (K290): it goes
+   * without `days`, so the server keeps its own (D4), since that code's cache had dropped them.
+   */
+  | { kind: 'plan'; section: string; week: string; keepDays?: true }
   /** One day's mark, and with `sets` the sets counted on it (K198); without, the day has none. */
   | {
       kind: 'tick'
@@ -202,29 +226,33 @@ export type Op =
 type Queued = Op & { id: string }
 
 /**
- * One tracker's data as the diff compares it: its plans, log, counts (K198) and rest days (K218),
- * none when absent, and its items' details by item id, then by week.
+ * One tracker's data as the diff compares it: its plans, log, counts (K198), rest days (K218) and
+ * plans' day values (docs/architecture.md §2), none when absent, and its items' details by item
+ * id, then by week.
  */
 type Tracked = {
   plans: Plans<unknown>
   log: Log
   counts?: Counts
   rest?: Rest
+  days?: PlanDaysByWeek
   details: DetailsMap
 }
 type Revs = Record<string, Record<string, number>>
 /** One tracker's items' details' revisions, by item id, then by week Monday. */
 type DetailRevs = Record<string, Record<string, number>>
 /**
- * One tracker's part of the cache: its plans, log, counts (K198) and rest days (K218), each left
- * out while it has none, and items' details by week, the plans' revisions by week, and each details
- * row's by item and week. A cleared week is a row of `{}`, kept with its revision.
+ * One tracker's part of the cache: its plans, log, counts (K198), rest days (K218) and plans' day
+ * values by week (docs/architecture.md §2), each left out while it has none, and items' details by
+ * week, the plans' revisions by week, and each details row's by item and week. A cleared week is a
+ * row of `{}`, kept with its revision.
  */
 type SectionState = {
   plans: Plans<Item>
   log: Log
   counts?: Counts
   rest?: Rest
+  days?: PlanDaysByWeek
   details: DetailsMap
   revs: Record<string, number>
   detailRevs: DetailRevs
@@ -402,7 +430,9 @@ function isQueued(v: unknown): v is Queued {
     )
   }
   const weekOk = typeof v.week === 'string' && WEEK_KEY.test(v.week)
-  if (v.kind === 'plan' || v.kind === 'tracker-end') return sectionOk && weekOk
+  if (v.kind === 'plan')
+    return sectionOk && weekOk && (v.keepDays === undefined || v.keepDays === true)
+  if (v.kind === 'tracker-end') return sectionOk && weekOk
   return (
     v.kind === 'tick' &&
     sectionOk &&
@@ -488,15 +518,18 @@ function detailRevsOf(v: unknown): DetailRevs {
  */
 type Undated = { week: string; itemNotes?: boolean }
 
+/** `{ days }` when a tracker has any day values, else nothing: a section leaves the key out. */
+function withDays(days: PlanDaysByWeek | undefined): { days?: PlanDaysByWeek } {
+  return days && Object.keys(days).length ? { days } : {}
+}
+
 /**
- * One tracker's part of a state, validated with the stored data's rules for its kind. `undated`
- * reads a format from before details had weeks.
+ * One tracker's part of a state, validated with the stored data's rules for its kind, `kind`: each
+ * week's day values are read against that week's own plan (`normalisePlanDaysByWeek`). `undated`
+ * reads a format from before details had weeks, which had no day values either.
  */
-function sectionState(
-  v: unknown,
-  normalise: (item: unknown) => Item | null,
-  undated?: Undated,
-): SectionState {
+function sectionState(v: unknown, kind: TrackerTypeId, undated?: Undated): SectionState {
+  const { normalise } = TRACKER_TYPES[kind]
   const rawPlans = own(v, 'plans')
   const plans = normalisePlans(rawPlans, normalise)
   const log = normaliseLog(own(v, 'log'))
@@ -504,9 +537,10 @@ function sectionState(
   const rest = withRest(normaliseRest(own(v, 'rest')))
   const revs = revsOf(own(v, 'revs'))
   if (!undated) {
+    const days = withDays(normalisePlanDaysByWeek(kind, plans, own(v, 'days')))
     const details = normaliseDetailsByWeek(own(v, 'details'))
     const detailRevs = detailRevsOf(own(v, 'detailRevs'))
-    return { plans, log, ...counts, ...rest, details, revs, detailRevs }
+    return { plans, log, ...counts, ...rest, ...days, details, revs, detailRevs }
   }
   const docs = undated.itemNotes
     ? liftNotes(rawPlans, normalise)
@@ -525,7 +559,7 @@ function readState(v: unknown, undated?: Undated): SyncState | null {
   const trackers = storedTrackers(v.trackers)
   const sections: Record<string, SectionState> = {}
   for (const t of trackers) {
-    sections[t.id] = sectionState(own(v.sections, t.id), TRACKER_TYPES[t.kind].normalise, undated)
+    sections[t.id] = sectionState(own(v.sections, t.id), t.kind, undated)
   }
   return { trackers, sections, settings: isRecord(v.settings) ? knownSettings(v.settings) : null }
 }
@@ -546,8 +580,9 @@ export function normaliseState(v: unknown): SyncState | null {
  * before details had weeks sends `details` and `detailRevs` instead, one document per item: each
  * moves to its tracker's first week, or to `currentWeek` (D3). The API still sends those keys for
  * older tabs, and the version 5 state's (`exercise`, `cardio`, `diet`); neither is read when
- * `detailsByWeek` is there. An API from before rest days sends none, which reads as none. Null
- * when the reply has no list of trackers.
+ * `detailsByWeek` is there. An API from before rest days sends none, which reads as none, and so
+ * does one from before day values (`days`, each week read against its own plan). Null when the
+ * reply has no list of trackers.
  */
 export function stateFromApi(v: unknown, currentWeek: string): SyncState | null {
   if (!isRecord(v)) return null
@@ -562,6 +597,7 @@ export function stateFromApi(v: unknown, currentWeek: string): SyncState | null 
         log: own(own(v.sections, id), 'log'),
         counts: own(own(v.sections, id), 'counts'),
         rest: restFromMasks(normaliseRestMasks(own(own(v.sections, id), 'rest'))),
+        days: own(own(v.sections, id), 'days'),
         revs: own(own(v.sections, id), 'revs'),
         details: own(byWeek ? v.detailsByWeek : v.details, id),
         detailRevs: own(byWeek ? v.detailRevsByWeek : v.detailRevs, id),
@@ -585,7 +621,7 @@ export function legacyState(v: unknown, currentWeek: string, itemNotes = false):
   const settings = isRecord(v.settings) ? knownSettings(v.settings) : null
   const sections: Record<string, SectionState> = {}
   for (const id of SECTION_NAMES) {
-    sections[id] = sectionState(v[id], SECTIONS[id].normalise, { week: currentWeek, itemNotes })
+    sections[id] = sectionState(v[id], SECTIONS[id].id, { week: currentWeek, itemNotes })
   }
   return { trackers: firstTrackers(settings).map((t) => ({ ...t, rev: 0 })), sections, settings }
 }
@@ -630,8 +666,12 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
   for (const section of new Set([...Object.keys(base.sections), ...Object.keys(local.sections)])) {
     const b = base.sections[section] ?? NO_TRACKED
     const l = local.sections[section] ?? NO_TRACKED
+    // A week's plan and its day values go out together: a change to either sends both.
     for (const [week, items] of Object.entries(l.plans)) {
-      if (JSON.stringify(items) !== JSON.stringify(b.plans[week])) {
+      if (
+        JSON.stringify(items) !== JSON.stringify(b.plans[week]) ||
+        JSON.stringify(l.days?.[week] ?? {}) !== JSON.stringify(b.days?.[week] ?? {})
+      ) {
         ops.push({ kind: 'plan', section, week })
       }
     }
@@ -862,14 +902,22 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   /**
-   * Take the server's copy of a week's plan, from a conflict, read by the tracker's kind. The base
-   * first: adopting their copy is then no change to send back.
+   * Take the server's copy of a week's plan and its day values, from a conflict, read by the
+   * tracker's kind; no day values reads as none. The base first: adopting their copy is then no
+   * change to send back.
    */
-  function adoptTheirs(section: string, week: string, items: unknown[]): void {
-    const { normalise } = trackers.typeOf(section)
-    const theirs = normalisePlans({ [week]: items }, normalise)[week]!
-    baseSection(section).plans[week] = clone(theirs)
-    trackers.adoptWeek(section, week, theirs)
+  function adoptTheirs(section: string, week: string, items: unknown[], days: unknown): void {
+    const kind = trackers.kindOf(section)
+    const theirs = normalisePlans({ [week]: items }, TRACKER_TYPES[kind].normalise)[week]!
+    const theirDays = normalisePlanDays(kind, theirs, days)
+    const known = baseSection(section)
+    known.plans[week] = clone(theirs)
+    if (Object.keys(theirDays).length) {
+      known.days = { ...known.days, [week]: clone(theirDays) }
+    } else if (known.days) {
+      delete known.days[week]
+    }
+    trackers.adoptWeek(section, week, theirs, theirDays)
   }
 
   /**
@@ -944,6 +992,7 @@ export const useSyncStore = defineStore('sync', () => {
         log: trackers.logOf(id),
         ...withCounts(trackers.countsOf(id)),
         ...withRest(trackers.restOf(id)),
+        ...withDays(trackers.planDaysOf(id)),
         details: Object.hasOwn(details.docs, id) ? details.docs[id]! : {},
       }
     }
@@ -1038,7 +1087,7 @@ export const useSyncStore = defineStore('sync', () => {
     detailRevs = {}
     trackerRevs = {}
     for (const t of state.trackers) if (t.rev > 0) trackerRevs[t.id] = t.rev
-    const data: Record<string, { plans: Plans<Item>; log: Log; counts?: Counts; rest?: Rest }> = {}
+    const data: Record<string, TrackerData> = {}
     const docs: Record<string, DetailsMap> = {}
     for (const [id, section] of Object.entries(state.sections)) {
       revs[id] = { ...section.revs }
@@ -1048,6 +1097,7 @@ export const useSyncStore = defineStore('sync', () => {
         log: section.log,
         ...withCounts(section.counts),
         ...withRest(section.rest),
+        ...withDays(section.days),
       }
       docs[id] = section.details
     }
@@ -1110,7 +1160,11 @@ export const useSyncStore = defineStore('sync', () => {
     return request<T>(method, path, body, { 'X-Expected-User': user.value ?? '' })
   }
 
-  /** A week's plan as it is now, with the revision last seen; a 409 brings the server's in. */
+  /**
+   * A week's plan and its day values as they are now, with the revision last seen; a 409 brings
+   * the server's in. `days` always goes, `{}` for none: the API keeps the saved ones when the key
+   * is missing, so leaving it out could never clear them (D4).
+   */
   async function sendPlan(
     op: Extract<Queued, { kind: 'plan' }>,
     gen: number,
@@ -1121,6 +1175,7 @@ export const useSyncStore = defineStore('sync', () => {
     if (!Object.hasOwn(plans, week)) return 'done'
     const res = await call<{ rev: number }>('PUT', `/plans/${section}/${week}`, {
       items: plans[week],
+      ...(op.keepDays ? {} : { days: trackers.daysOf(section, week) }),
       rev: revsFor(revs, section)[week] ?? 0,
     })
     if (gen !== generation) return 'stop'
@@ -1133,7 +1188,7 @@ export const useSyncStore = defineStore('sync', () => {
     revsFor(revs, section)[week] = body.rev
     // The server has no plan for the week: send ours again as a create.
     if (!Array.isArray(body.items)) return 'again'
-    adoptTheirs(section, week, body.items)
+    adoptTheirs(section, week, body.items, body.days)
     notice.value = CONFLICT_NOTICE
     return 'done'
   }
@@ -1606,6 +1661,7 @@ export const useSyncStore = defineStore('sync', () => {
         log: section.log,
         ...withCounts(section.counts),
         ...withRest(section.rest),
+        ...withPlanDays(section.planDays),
       }
       rows[id] = section.details
     }
@@ -1681,8 +1737,8 @@ export const useSyncStore = defineStore('sync', () => {
       if (oldCache === null) continue
       const lift = !WITH_DETAILS.includes(prefix)
       const raw = parseJson(oldCache)
-      // `-v9` is this format without Steps and Run, `-v8` without rest days and `-v7` without
-      // counts too, which read as none; `-v6` has no weeks on details.
+      // `-v10` is this format without day values, `-v9` without Steps and Run too, `-v8` without
+      // rest days and `-v7` without counts too, which read as none; `-v6` has no weeks on details.
       const state = CURRENT_SHAPE.includes(prefix)
         ? readState(raw)
         : prefix === V6_CACHE
@@ -1712,7 +1768,9 @@ export const useSyncStore = defineStore('sync', () => {
         const keys = new Set(queued.map(opKey))
         const moved: Queued[] = []
         for (const raw of oldOps.map(upgradeQueued)) {
-          const op = datedQueued(raw, weekOf)
+          const dated = datedQueued(raw, weekOf)
+          // Every old outbox is from before day values (K290).
+          const op = isRecord(dated) && dated.kind === 'plan' ? { ...dated, keepDays: true } : dated
           if (!isQueued(op)) continue
           moved.push(op)
           if (op !== raw && op.kind === 'details') undated.push(op)
@@ -1931,12 +1989,15 @@ export const useSyncStore = defineStore('sync', () => {
     const { sections, settings } = local()
     // Version 7 holds every row the details store has, by week, cleared ones too.
     const data: Record<string, SectionData> = {}
-    for (const [id, { plans, log, counts, rest, details: rows }] of Object.entries(sections)) {
+    for (const [id, { plans, log, counts, rest, days, details: rows }] of Object.entries(
+      sections,
+    )) {
       data[id] = {
         plans: plans as Plans<Item>,
         log,
         ...withCounts(counts),
         ...withRest(rest && restToMasks(rest)),
+        ...withPlanDays(days),
         details: rows,
       }
     }

@@ -10,7 +10,8 @@ from typing import Any
 
 import pytest
 
-from tracker_api import insights
+from tracker_api import edits, insights
+from tracker_api.config import Config
 from tracker_api.data import (
     DetailsSaved,
     PlanSaved,
@@ -18,6 +19,7 @@ from tracker_api.data import (
     end_tracker,
     import_data,
     load_settings,
+    load_week_days,
     patch_tracker,
     put_details,
     put_plan,
@@ -25,7 +27,17 @@ from tracker_api.data import (
     set_tick,
 )
 from tracker_api.types import TypeId
-from tracker_api.validate import MAX_NOTES, ExportData, Section, SectionData, Tracker, first_week
+from tracker_api.validate import (
+    MAX_NOTES,
+    ExportData,
+    PlanDays,
+    Section,
+    SectionData,
+    Tracker,
+    day_items,
+    first_week,
+    week_goal_of,
+)
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "insights"
 CASES: list[tuple[str, Any]] = [
@@ -46,9 +58,9 @@ def add_user(conn: sqlite3.Connection, username: str = "ann") -> int:
 
 def tracked(section: Mapping[str, Any] | None) -> SectionData:
     """A section as an import reads it: `plans`, `log` and `details`, each empty when left out,
-    and `rest` (K218, `{monday: mask}`) when given. `details` is one document per item, as a
-    version 6 file holds them; each goes at the section's first week, or at TODAY's with neither,
-    as `parse_export` puts them (D3)."""
+    and `rest` (K218, `{monday: mask}`) and `planDays` (day values by week) when given.
+    `details` is one document per item, as a version 6 file holds them; each goes at the
+    section's first week, or at TODAY's with neither, as `parse_export` puts them (D3)."""
     given = section or {}
     plans, log = given.get("plans", {}), given.get("log", {})
     week = first_week(plans, log) or "2026-10-26"
@@ -60,6 +72,8 @@ def tracked(section: Mapping[str, Any] | None) -> SectionData:
     }
     if "rest" in given:
         out["rest"] = given["rest"]
+    if given.get("planDays"):
+        out["planDays"] = given["planDays"]
     return out
 
 
@@ -93,10 +107,16 @@ def load_case(
     case: Mapping[str, Any],
     settings: dict[str, Any] | None = None,
 ) -> None:
-    """A shared fixture's tracker as stored: its plans, log and rest days (K218) as an import
-    writes them, then its details (`{item_id: {monday: doc}}`) as each week's own row."""
+    """A shared fixture's tracker as stored: its plans, log, rest days (K218) and day values as
+    an import writes them, then its details (`{item_id: {monday: doc}}`) as each week's own
+    row."""
     section = case["section"]
-    stored = {"plans": case["plans"], "log": case["log"], "rest": case.get("rest", {})}
+    stored = {
+        "plans": case["plans"],
+        "log": case["log"],
+        "rest": case.get("rest", {}),
+        "planDays": case.get("days", {}),
+    }
     load(conn, user_id, **{section: stored}, settings=settings)
     for item_id, rows in case.get("details", {}).items():
         for week, doc in rows.items():
@@ -139,9 +159,10 @@ def keys(value: object) -> set[str]:
 
 
 def test_finds_the_fixture_files() -> None:
-    assert len(CASES) >= 15
+    assert len(CASES) >= 18
     names = {n for n, _ in CASES}
     assert {"week-notes-october.json", "week-notes-november.json"} <= names
+    assert {"plan-days-goal-raised.json", "plan-days-goal-to-zero.json"} <= names
 
 
 @pytest.mark.parametrize(("name", "case"), CASES, ids=[n for n, _ in CASES])
@@ -153,6 +174,8 @@ def test_fixture_rules(name: str, case: dict[str, Any]) -> None:
     assert plan_week == expected["planWeek"]
     items = insights.week_items(section, case["plans"], case["week"])
     week_log = case["log"].get(case["week"], {})
+    # Only a week's own plan has day values; a carried week reads its items all week.
+    days = case.get("days", {}).get(case["week"], {})
 
     counts = insights.day_counts(items, week_log)
     assert counts == expected["dayCounts"]
@@ -164,14 +187,17 @@ def test_fixture_rules(name: str, case: dict[str, Any]) -> None:
     # The week's rest days (K218) from its mask; met stays marks-only, whatever they are (K219).
     rest = insights.rest_in(case.get("rest", {}).get(case["week"], 0))
     assert rest == expected.get("rest", [False] * 7)
-    assert insights.goals_met(items, week_log) == expected["goalsMet"]
+    assert insights.goals_met(items, week_log, days) == expected["goalsMet"]
     assert [
         {
             "id": it["id"],
             "name": it["name"],
-            "target": it["target"],
+            # The week's goal from its days' targets (D3); an item's own with no day values.
+            "target": week_goal_of(it, days),
             "done": insights.total_for(week_log, it["id"]),
-            "goalMet": insights.goal_met(insights.total_for(week_log, it["id"]), it["target"]),
+            "goalMet": insights.goal_met(
+                insights.total_for(week_log, it["id"]), week_goal_of(it, days)
+            ),
             # The week's own note, by the details source rule (D2), never the plan's.
             "notes": fixture_notes(case, it["id"]),
         }
@@ -228,6 +254,361 @@ def test_fixture_week_summary(conn: sqlite3.Connection, name: str, case: dict[st
         }
         for it in out["items"]
     ] == [{**it, "notes": it.get("notes", "")} for it in expected["items"]]
+
+
+# --- A week's day values -------------------------------------------------------------------------
+
+#: Push Ups at 3 x 15 from Wednesday: the week's items hold Sunday's values (docs/api.md §3).
+PUSH_UPS = {"id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4}
+#: 3 x 12 on Monday and Tuesday.
+TWELVE_MON_TUE: PlanDays = {"0": {"pu": {"reps": 12}}, "1": {"pu": {"reps": 12}}}
+
+
+def test_push_ups_counted_on_monday_read_2_of_3_beside_the_change(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    """The run's case: Push Ups 3 x 12 on Monday and Tuesday, 3 x 15 from Wednesday, with 2 sets
+    counted on Monday. `week_summary` gives Monday's count, 2, against Monday's own 3 sets, and the
+    mark `mark_day` set from them; Monday's item still has 12 reps."""
+    uid = add_user(conn)
+    week = "2026-10-19"
+    saved = put_plan(
+        conn, uid, "exercise", week, [PUSH_UPS], 0, quota=QUOTA, raw_days=TWELVE_MON_TUE
+    )
+    assert isinstance(saved, PlanSaved)
+    out = edits.mark_day(conn, config, uid, "exercise", date(2026, 10, 19), "pu", None, sets=2)
+    assert out["after"] == "partial-solid"
+    (pu,) = insights.week_summary(conn, uid, "exercise", week, TODAY)["items"]
+    assert pu["counts"] == [2, 0, 0, 0, 0, 0, 0]
+    assert pu["marks"][0] == "partial"
+    monday = day_items([PUSH_UPS], TWELVE_MON_TUE, 0)[0]
+    assert (pu["counts"][0], monday["sets"], monday["reps"]) == (2, 3, 12)
+    assert day_items([PUSH_UPS], TWELVE_MON_TUE, 2)[0]["reps"] == 15
+    # A change of reps leaves the goal as it was.
+    assert pu["target"] == 4
+
+
+def goal_change(conn: sqlite3.Connection) -> int:
+    """A user whose Push Ups go from a goal of 3 to 5 on Wednesday 21 October, marked on Monday
+    to Friday."""
+    uid = add_user(conn)
+    days = {"0": {"pu": {"target": 3}}, "1": {"pu": {"target": 3}}}
+    item = {**PUSH_UPS, "target": 5}
+    assert isinstance(
+        put_plan(conn, uid, "exercise", "2026-10-19", [item], 0, quota=QUOTA, raw_days=days),
+        PlanSaved,
+    )
+    for day in range(5):
+        set_tick(conn, uid, "exercise", "2026-10-19", "pu", day, "great", quota=QUOTA)
+    return uid
+
+
+def test_a_goal_raised_mid_week_reads_the_weeks_goal_in_every_reader(
+    conn: sqlite3.Connection,
+) -> None:
+    """D3: 3 on Monday and Tuesday, then 5, is a goal of 5 ((3 + 3 + 25) / 7, rounded up)."""
+    uid = goal_change(conn)
+    (pu,) = insights.week_summary(conn, uid, "exercise", "2026-10-19", TODAY)["items"]
+    assert (pu["target"], pu["done"], pu["goal_met"]) == (5, 5, True)
+
+
+def test_a_goal_lowered_to_0_mid_week_is_a_goal_of_1(conn: sqlite3.Connection) -> None:
+    """D3: 3 on Monday and Tuesday, then 0, is a goal of 1, so Monday's mark meets it, in
+    `week_summary`, `weeks`, `item_history` and `consistency` alike, while the next week, carried
+    forward from it with no day values of its own, reads Sunday's 0."""
+    uid = add_user(conn)
+    days = {"0": {"pu": {"target": 3}}, "1": {"pu": {"target": 3}}}
+    item = {**PUSH_UPS, "target": 0}
+    assert isinstance(
+        put_plan(conn, uid, "exercise", "2026-10-12", [item], 0, quota=QUOTA, raw_days=days),
+        PlanSaved,
+    )
+    set_tick(conn, uid, "exercise", "2026-10-12", "pu", 0, "great", quota=QUOTA)
+    summary = insights.week_summary(conn, uid, "exercise", "2026-10-12", TODAY)
+    (pu,) = summary["items"]
+    assert (pu["target"], pu["goal_met"], summary["goals_met"]) == (1, True, 1)
+    both = insights.weeks(conn, uid, "exercise", "2026-10-12", "2026-10-19", TODAY)["weeks"]
+    assert [(w["items"][0]["target"], w["goals_met"]) for w in both] == [(1, 1), (0, 0)]
+    history = insights.item_history(conn, uid, "exercise", "pu", 2, TODAY)["weeks"]
+    assert [(w["week"], w["target"], w["goal_met"]) for w in history] == [
+        ("2026-10-19", 0, False),
+        ("2026-10-26", 0, False),
+    ]
+    history = insights.item_history(conn, uid, "exercise", "pu", 3, TODAY)["weeks"]
+    assert (history[0]["week"], history[0]["target"], history[0]["goal_met"]) == (
+        "2026-10-12",
+        1,
+        True,
+    )
+    # The finished week of 12 October counts one goal, met; 19 October's goal of 0 isn't one.
+    found = insights.consistency(conn, uid, "exercise", 3, TODAY)
+    assert (found["goals"], found["goals_met"]) == (1, 1)
+
+
+def test_goals_give_the_weeks_goal_when_it_changes_mid_week(conn: sqlite3.Connection) -> None:
+    """D3, W5: `goals` reads today's week's own day values. Push Ups at a goal of 3 on Monday and
+    Tuesday, then 0 from Wednesday 28 October (today), is a goal of 1 this week, not Sunday's 0;
+    and Squats at 4 from Monday to Wednesday, then 2, is (12 + 8) / 7, rounded up: 3, not 2."""
+    uid = add_user(conn)
+    items = [
+        {**PUSH_UPS, "target": 0},
+        {"id": "sq", "name": "Squats", "sets": 3, "reps": 5, "target": 2},
+    ]
+    days = {
+        "0": {"pu": {"target": 3}, "sq": {"target": 4}},
+        "1": {"pu": {"target": 3}, "sq": {"target": 4}},
+        "2": {"sq": {"target": 4}},
+    }
+    saved = put_plan(conn, uid, "exercise", "2026-10-26", items, 0, quota=QUOTA, raw_days=days)
+    assert isinstance(saved, PlanSaved)
+    goals = goal_items(insights.goals(conn, uid, TODAY), "exercise")
+    assert [(g["id"], g["target"]) for g in goals] == [("pu", 1), ("sq", 3)]
+    # A week after it, carried forward with no day values of its own, reads Sunday's goals.
+    later = goal_items(insights.goals(conn, uid, date(2026, 11, 4)), "exercise")
+    assert [(g["id"], g["target"]) for g in later] == [("pu", 0), ("sq", 2)]
+
+
+# --- An item's amounts and their changes (W5, D7, JOH-18) ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "item", "amounts"),
+    [
+        ("strength", PUSH_UPS, {"sets": 3, "reps": 15}),
+        # A timed exercise gives a set's seconds, not its 0 reps; its weight in kg.
+        (
+            "strength",
+            {"id": "pl", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "weight": 10},
+            {"sets": 3, "seconds": 60, "weight_kg": 10},
+        ),
+        # Steps are a set's steps, named as such; each side as `per_side`.
+        (
+            "strength",
+            {
+                "id": "lu",
+                "name": "Lunges",
+                "measure": "steps",
+                "sets": 2,
+                "reps": 20,
+                "perSide": True,
+            },
+            {"sets": 2, "steps": 20, "per_side": True},
+        ),
+        # A run has no sets, reps or time: only its weight, as its row shows "Run" and its kg.
+        (
+            "strength",
+            {"id": "ru", "name": "Ruck", "measure": "run", "reps": 0, "weight": 12.5},
+            {"weight_kg": 12.5},
+        ),
+        ("strength", {"id": "pk", "name": "parkrun", "measure": "run", "reps": 0}, {}),
+        # Reps without sets; nothing at all for an exercise with no amounts.
+        (
+            "strength",
+            {"id": "kh", "name": "Halos", "reps": 8, "perSide": True},
+            {"reps": 8, "per_side": True},
+        ),
+        ("strength", {"id": "x", "name": "Bare", "reps": 0}, {}),
+        (
+            "mobility",
+            {"id": "hs", "name": "Hold", "sets": 2, "reps": 0, "duration": 45, "perSide": True},
+            {"sets": 2, "seconds": 45, "per_side": True},
+        ),
+        # A cardio item's session, as before (K90): the whole session's seconds.
+        (
+            "cardio",
+            {"id": "cy", "name": "Cycling", "duration": 1800, "distance": 12.5},
+            {"seconds": 1800, "distance_km": 12.5},
+        ),
+        ("food", {"id": "fish", "name": "Fish"}, {}),
+    ],
+)
+def test_amounts_of_gives_what_the_rows_chips_show_in_the_edit_tools_words(
+    kind: TypeId, item: dict[str, Any], amounts: dict[str, Any]
+) -> None:
+    """Each amount only when the item has one, as `exerciseDetails` (src/lib/trackerTypes.ts)
+    draws the row's chips: time over reps, steps by their name, a run only its weight."""
+    assert insights.amounts_of(kind, {"target": 3, **item}) == amounts
+
+
+def push_ups_changed(conn: sqlite3.Connection, week: str = "2026-10-19") -> int:
+    """A user whose Push Ups are 3 x 12 on Monday and Tuesday of `week`, and 3 x 15 from
+    Wednesday: the run's case."""
+    uid = add_user(conn)
+    saved = put_plan(
+        conn, uid, "exercise", week, [PUSH_UPS], 0, quota=QUOTA, raw_days=TWELVE_MON_TUE
+    )
+    assert isinstance(saved, PlanSaved)
+    return uid
+
+
+#: Push Ups' week of 19 October as `changes` reads it: two stretches, 12 reps then 15.
+PUSH_UPS_CHANGES = [
+    {"from": "2026-10-19", "to": "2026-10-20", "reps": 12},
+    {"from": "2026-10-21", "to": "2026-10-25", "reps": 15},
+]
+
+
+def test_item_history_gives_push_ups_15_reps_and_the_days_at_12(conn: sqlite3.Connection) -> None:
+    """Acceptance (W5): the week's amounts as they stand on its last day, `reps: 15`, and
+    `changes`, each stretch of days with its reps, so an agent reads 12 on Monday and Tuesday and
+    15 from Wednesday. The next week carries the plan forward: 15 all week, and no `changes`."""
+    uid = push_ups_changed(conn)
+    changed, carried = insights.item_history(conn, uid, "exercise", "pu", 2, TODAY)["weeks"]
+    assert changed["week"] == "2026-10-19"
+    assert (changed["target"], changed["sets"], changed["reps"]) == (4, 3, 15)
+    assert changed["changes"] == PUSH_UPS_CHANGES
+    assert (carried["week"], carried["sets"], carried["reps"]) == ("2026-10-26", 3, 15)
+    assert "changes" not in carried
+
+
+def test_week_summary_and_weeks_give_the_same_amounts_and_changes(
+    conn: sqlite3.Connection,
+) -> None:
+    uid = push_ups_changed(conn)
+    (pu,) = insights.week_summary(conn, uid, "exercise", "2026-10-19", TODAY)["items"]
+    assert (pu["sets"], pu["reps"], pu["changes"]) == (3, 15, PUSH_UPS_CHANGES)
+    both = insights.weeks(conn, uid, "exercise", "2026-10-19", "2026-10-26", TODAY)["weeks"]
+    assert [w["items"][0].get("changes") for w in both] == [PUSH_UPS_CHANGES, None]
+    assert [(w["items"][0]["sets"], w["items"][0]["reps"]) for w in both] == [(3, 15), (3, 15)]
+
+
+def test_a_week_with_no_changes_has_no_changes_key(conn: sqlite3.Connection) -> None:
+    """Acceptance (W5): `changes` comes only with a week whose values change. Here Squats change
+    on Monday and Push Ups never do, so Push Ups have no `changes` key that week; and the week
+    after, carried forward, has none at all, in any reader."""
+    uid = add_user(conn)
+    squats = {"id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 2}
+    days = {"0": {"sq": {"weight": 55}}}
+    saved = put_plan(
+        conn, uid, "exercise", "2026-10-19", [PUSH_UPS, squats], 0, quota=QUOTA, raw_days=days
+    )
+    assert isinstance(saved, PlanSaved)
+    pu, sq = insights.week_summary(conn, uid, "exercise", "2026-10-19", TODAY)["items"]
+    assert "changes" not in pu
+    assert sq["changes"] == [
+        {"from": "2026-10-19", "to": "2026-10-19", "weight_kg": 55},
+        {"from": "2026-10-20", "to": "2026-10-25", "weight_kg": 60},
+    ]
+    history = insights.item_history(conn, uid, "exercise", "pu", 2, TODAY)
+    assert "changes" not in keys(history)
+    assert "changes" not in keys(insights.week_summary(conn, uid, "exercise", "2026-10-26", TODAY))
+    assert "changes" not in keys(
+        insights.weeks(conn, uid, "exercise", "2026-10-26", "2026-10-26", TODAY)
+    )
+
+
+def test_changes_list_each_stretch_with_only_the_fields_that_change(
+    conn: sqlite3.Connection,
+) -> None:
+    """A field the item leaves out is 0 on those days (bodyweight); only the fields that change
+    in the week are listed; and a stretch can sit between two with the same values."""
+    uid = add_user(conn)
+    squat = {"id": "sq", "name": "Squat", "sets": 4, "reps": 5, "weight": 60, "target": 3}
+    days = {
+        "0": {"sq": {"sets": 3, "weight": 0}},
+        "1": {"sq": {"sets": 3, "weight": 0}},
+        "2": {"sq": {"weight": 0}},
+        "3": {"sq": {"reps": 8, "weight": 0}},
+        "4": {"sq": {"weight": 0}},
+    }
+    saved = put_plan(conn, uid, "exercise", "2026-10-19", [squat], 0, quota=QUOTA, raw_days=days)
+    assert isinstance(saved, PlanSaved)
+    (sq,) = insights.week_summary(conn, uid, "exercise", "2026-10-19", TODAY)["items"]
+    assert (sq["sets"], sq["reps"], sq["weight_kg"], sq["target"]) == (4, 5, 60, 3)
+    assert sq["changes"] == [
+        {"from": "2026-10-19", "to": "2026-10-20", "sets": 3, "reps": 5, "weight_kg": 0},
+        {"from": "2026-10-21", "to": "2026-10-21", "sets": 4, "reps": 5, "weight_kg": 0},
+        {"from": "2026-10-22", "to": "2026-10-22", "sets": 4, "reps": 8, "weight_kg": 0},
+        {"from": "2026-10-23", "to": "2026-10-23", "sets": 4, "reps": 5, "weight_kg": 0},
+        {"from": "2026-10-24", "to": "2026-10-25", "sets": 4, "reps": 5, "weight_kg": 60},
+    ]
+
+
+def test_a_goal_changed_mid_week_lists_the_goal_each_stretch_counts_at(
+    conn: sqlite3.Connection,
+) -> None:
+    """D3: a stretch's `target` is the goal those days count at; the item's `target` is the
+    week's, from them. 3 then 5 from Wednesday is 5; 3 then 0 is 1."""
+    uid = goal_change(conn)
+    (pu,) = insights.week_summary(conn, uid, "exercise", "2026-10-19", TODAY)["items"]
+    assert pu["target"] == 5
+    assert pu["changes"] == [
+        {"from": "2026-10-19", "to": "2026-10-20", "target": 3},
+        {"from": "2026-10-21", "to": "2026-10-25", "target": 5},
+    ]
+    other = add_user(conn, "bea")
+    days = {"0": {"pu": {"target": 3}}, "1": {"pu": {"target": 3}}}
+    saved = put_plan(
+        conn,
+        other,
+        "exercise",
+        "2026-10-19",
+        [{**PUSH_UPS, "target": 0}],
+        0,
+        quota=QUOTA,
+        raw_days=days,
+    )
+    assert isinstance(saved, PlanSaved)
+    (week,) = insights.item_history(conn, other, "exercise", "pu", 2, TODAY)["weeks"][:1]
+    assert week["target"] == 1
+    assert week["changes"] == [
+        {"from": "2026-10-19", "to": "2026-10-20", "target": 3},
+        {"from": "2026-10-21", "to": "2026-10-25", "target": 0},
+    ]
+
+
+def test_a_day_value_the_row_does_not_show_gives_no_changes(conn: sqlite3.Connection) -> None:
+    """A timed exercise shows its time, not the reps it stores beside it (`exerciseDetails`), so
+    a day value of reps alone, which a plan write keeps (docs/api.md §3, Day values), changes
+    nothing the readers give: no `changes` key."""
+    uid = add_user(conn)
+    plank = {"id": "pl", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3}
+    days = {"0": {"pl": {"reps": 5}}}
+    saved = put_plan(conn, uid, "exercise", "2026-10-19", [plank], 0, quota=QUOTA, raw_days=days)
+    assert isinstance(saved, PlanSaved)
+    assert load_week_days(conn, uid, "exercise", "strength", "2026-10-19") == days
+    (pl,) = insights.week_summary(conn, uid, "exercise", "2026-10-19", TODAY)["items"]
+    assert (pl["sets"], pl["seconds"]) == (3, 60)
+    assert not {"reps", "changes"} & set(pl)
+
+
+def test_a_cardio_session_and_a_foods_goal_change_by_the_day_too(
+    conn: sqlite3.Connection,
+) -> None:
+    """D2: a cardio item's time, distance and goal follow the day; a food's goal only."""
+    uid = add_user(conn)
+    week = "2026-10-19"
+    ride = {"id": "cy", "name": "Cycling", "duration": 2400, "distance": 14, "target": 2}
+    longer = {"duration": 1800, "distance": 10}
+    fish = {"id": "fish", "name": "Fish", "target": 3}
+    load(
+        conn,
+        uid,
+        cardio={
+            "plans": {week: [ride]},
+            "log": {},
+            "planDays": {week: {"0": {"cy": longer}, "1": {"cy": longer}, "2": {"cy": longer}}},
+        },
+        diet={
+            "plans": {week: [fish]},
+            "log": {},
+            "planDays": {week: {d: {"fish": {"target": 2}} for d in ("0", "1", "2", "3", "4")}},
+        },
+    )
+    (cy,) = insights.week_summary(conn, uid, "cardio", week, TODAY)["items"]
+    assert (cy["seconds"], cy["distance_km"]) == (2400, 14)
+    assert cy["changes"] == [
+        {"from": "2026-10-19", "to": "2026-10-21", "seconds": 1800, "distance_km": 10},
+        {"from": "2026-10-22", "to": "2026-10-25", "seconds": 2400, "distance_km": 14},
+    ]
+    (fi,) = insights.week_summary(conn, uid, "diet", week, TODAY)["items"]
+    # (2 x 5 + 3 x 2) / 7, rounded up.
+    assert fi["target"] == 3
+    assert fi["changes"] == [
+        {"from": "2026-10-19", "to": "2026-10-23", "target": 2},
+        {"from": "2026-10-24", "to": "2026-10-25", "target": 3},
+    ]
+    assert not {"sets", "reps", "seconds", "weight_kg"} & set(fi)
 
 
 # --- The pure rules beyond the fixtures ----------------------------------------------------------
@@ -365,6 +746,8 @@ def test_week_summary_shape(conn: sqlite3.Connection) -> None:
                 "id": "pu",
                 "name": "Push-ups",
                 "target": 2,
+                # Pin (W5, JOH-18): the item's amounts, here its reps a set.
+                "reps": 10,
                 "notes": "Slow.",
                 "marks": ["great", None, None, "great", None, None, None],
                 "done": 2,
@@ -440,7 +823,8 @@ def test_each_week_reads_its_own_notes(conn: sqlite3.Connection) -> None:
             {"id": "sq", "name": "Squats", "reps": 15, "target": 2, "notes": note},
         ]
         conn.execute(
-            "INSERT INTO plans VALUES (?, 'exercise', ?, ?, 1)", (uid, week, json.dumps(stale))
+            "INSERT INTO plans VALUES (?, 'exercise', ?, ?, 1, NULL)",
+            (uid, week, json.dumps(stale)),
         )
     for week, text in (
         ("2026-10-19", "Elbows in."),
@@ -564,6 +948,8 @@ def test_item_history(conn: sqlite3.Connection) -> None:
             "week": "2026-10-05",
             "in_plan": True,
             "target": 2,
+            # Pin (W5, JOH-18): the week's amounts.
+            "reps": 10,
             "marks": ["great", "great", None, None, None, None, None],
             "done": 2,
             "great": 2,
@@ -586,6 +972,8 @@ def test_item_history(conn: sqlite3.Connection) -> None:
             "week": "2026-10-19",
             "in_plan": True,
             "target": 3,
+            # Pin (W5, JOH-18): the week's amounts.
+            "reps": 12,
             "marks": [None] * 7,
             "done": 0,
             "great": 0,
@@ -597,6 +985,8 @@ def test_item_history(conn: sqlite3.Connection) -> None:
             "week": "2026-10-26",
             "in_plan": True,
             "target": 3,
+            # Pin (W5, JOH-18): the week's amounts.
+            "reps": 12,
             "marks": ["great", "partial", "missed", None, None, None, None],
             "done": 3,
             "great": 1,

@@ -3,12 +3,14 @@
 > Purpose
 >
 > How a programme, and each activity in it, shows the work planned and the work done, week by
-> week. It is the authority for the build, after the mockup round in §6.
+> week, and how a plain tracker does (§7). It is the authority for the build, after the mockup
+> round in §6.
 
 **Status:** approved by John on 2026-11-19, views picked the same day (K179–K181). Answers taken from John on 2026-11-19: work is weight × reps ×
 sets; any mark counts a session's full planned work; activities without weight have no work but
 count total reps or seconds held; the charts live on the overview's own tab and on each
-activity's item page.
+activity's item page. Plain trackers added on 2026-12-16 (§7, K289, mockup
+`brand/design-system/mockups/261216-plan-changes-from-a-day`).
 
 ## 1. Terms
 
@@ -23,9 +25,10 @@ activity's item page.
 
 ## 2. Rules
 
-- **W1. Any mark counts in full.** A day marked great, partly done or too difficult adds the
-  session's full planned amount, as any mark counts toward the goal today. Marks say how a day
-  went, not what was lifted.
+- **W1. A mark counts in full, unless its sets were counted.** A day marked great, partly done or
+  too difficult adds the session's full planned amount, as any mark counts toward the goal. A day
+  with counted sets (K198) adds min(counted, sets) / sets of the session, by that day's own sets.
+  Marks say how a day went, not what was lifted.
 - **W2. The day's own values.** A value changed within a week (a split, K163) counts from the day
   it started: a marked Thursday after a change from Wednesday counts the new value.
 - **W3. More marks than the goal count.** A fourth marked day in a "3 a week" week adds a fourth
@@ -74,6 +77,8 @@ The run (`GET /api/runs/{tracker}`, and every reply that carries a run) gains `w
 - **The overview** (`#/programme/<tracker>`) gains a tab, **Work**, between Plan and Changes: the
   programme's total, then each activity's own chart.
 - **An activity's item page** shows its own work chart in the Programme row, under the step chart.
+- **On a plain tracker** (§7, K289), an activity's page shows its chart inside This week's plan, and
+  the tracker's Work page shows the total, the left-out line, then each activity's chart.
 
 ## 5. Words
 
@@ -105,8 +110,48 @@ John's picks in the mockup `brand/design-system/mockups/261119-work-charts` (K18
   value axis and its unit stay fixed at the left. Week labels thin out to stay apart ("1, 4, 7…"),
   and this week's number always shows. A programme may run up to 156 weeks (K182).
 
-## 7. Not in this version
+## 7. Plain trackers
+
+Added 2026-12-16 (K289): a plain tracker, one without a programme, has the Work chart on each
+activity's page and a Work page for the whole tracker. W1 to W5 hold as on a programme, read
+against the plain plan. The server computes it from the same per-day shape (`work.py`'s
+`work_for_weeks`), so the two never count a session differently.
+
+- **Its weeks.** The last N weeks up to this one, 12 unless asked, and never a week to come: a
+  plain tracker plans one week at a time. A week before the tracker's start week is left out, as
+  is a week from its end week on, so an ended tracker's chart ends with its last week. The first
+  three trackers have no start week, so theirs is the week of their first plan or mark. One with
+  neither has no weeks yet, though its week shows the default items.
+- **Its days.** Each week reads the plan it shows: its own, or the one it carries forward. Each day
+  reads its own values (a change that counts from a day, [plan changes spec](2026-12-16-plan-changes-from-a-day.md) §3), so W2 holds:
+  Push Ups 3 × 12 on Monday and Tuesday and 3 × 15 from Wednesday, 3 a week, plans
+  3/7 × (2 × 36 + 5 × 45) = 127 reps. A carried week has the plan's Sunday values all week. An
+  activity counts a week only while it is in that week's plan. Adding or removing an item is weekly,
+  so an activity is in all seven days of a week or in none.
+- **Its measure** is §1's, read from the activity as the latest week in the chart has it. A
+  plain timed item stores `reps: 0` beside its seconds; that 0 is not reps, so a weighted plank
+  counts its seconds held, as a programme's weighted hold does. A week whose item lacks the
+  measure's field plans 0 there: a weight added this week leaves earlier weeks at 0 kg. Steps count
+  as reps, in "steps". A run has no chart and is named in `leftOut`. A food tracker's items have no
+  amount, so it has no chart.
+- **Rest days (K218) change nothing.** A rest day keeps the week's sessions planned, and a mark on
+  it counts in full. K218 gives rest no weekly goal, and a rest write never touches the plan (K220),
+  so nothing says a rest day plans less.
+- **The total** adds one measure. It is work in kg when any activity has a weight, as a programme's
+  total is. Otherwise it is reps, as K289's page has it ("The whole tracker, in reps"). It is null
+  when no activity counts that measure. `leftOut` names every other activity, runs included, in the
+  chart's order.
+- **The chart's order** is the latest week's plan, then the activities no longer in it, the most
+  recently planned first.
+
+The route is `GET /api/trackers/{tracker}/work?weeks=N` (session): `{total, activities}` as in §3.
+Each week has its `monday` and `programmeWeeks: []`, so the app labels it by date ("14 Dec").
+`weeks` is a whole number from 1 to 156 (K182's longest programme), and 12 when left out. Any
+other value gets 400 `invalid`. A programme tracker gets 409 `programme-tracker`: its work comes
+with its run. A tracker the account lacks gets 404 `not-found`.
+
+## 8. Not in this version
 
 - Recording what was actually lifted on a day.
-- Work for an ordinary (non-programme) tracker.
 - A body weight setting, to give bodyweight exercises work in kg.
+- A total across trackers.

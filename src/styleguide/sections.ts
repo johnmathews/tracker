@@ -18,6 +18,7 @@ import SwitchSection from './sections/SwitchSection.vue'
 import CheckboxSection from './sections/CheckboxSection.vue'
 import StepperSection from './sections/StepperSection.vue'
 import PopoverSection from './sections/PopoverSection.vue'
+import FromDaySection from './sections/FromDaySection.vue'
 import MenuSection from './sections/MenuSection.vue'
 import DialogSection from './sections/DialogSection.vue'
 import ConfirmDialogSection from './sections/ConfirmDialogSection.vue'
@@ -207,8 +208,15 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-popover',
     title: 'Popover',
     summary:
-      'A small panel attached to the control that opened it; the app has one, Settings, under the settings IconButton in the Header.',
+      'A small panel attached to the control that opened it: a week row’s note, and the days a plan change can count from; Settings, the first, is kept as the pattern.',
     component: PopoverSection,
+  },
+  {
+    id: 'sg-from-day',
+    title: 'FromDay',
+    summary:
+      'One line under an activity’s plan that says which day a change to the plan counts from, ending in Change day, which opens a Popover of the days it can count from.',
+    component: FromDaySection,
   },
   {
     id: 'sg-menu',

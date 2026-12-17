@@ -27,6 +27,8 @@ import {
 // Friday 23 Oct 2026: the visible week is Mon 19 – Sun 25.
 const NOW = new Date(2026, 9, 23, 18, 0)
 const WEEK = '2026-10-19'
+/** An empty day in a week's log. */
+const _ = null
 const CYCLING = { id: 'cy', name: 'Cycling', duration: 1800, target: 2 }
 const RUNNING = { id: 'ru', name: 'Running', distance: 5, target: 3 }
 /** A fourth tracker of the account's own, after the first three. */
@@ -229,6 +231,55 @@ describe('TrackerSection: the week (K123)', () => {
     expect(cells('exercise', 'Walking lunges')[1]!.attributes('aria-label')).toBe(
       'Walking lunges, Tuesday 20 October, 1 of 3 sets',
     )
+  })
+
+  it('counts each day against that day’s own sets, after a change from Wednesday (F13)', async () => {
+    const state = emptyState()
+    // Push-ups 5 × 15 from Wednesday, 3 × 12 on Monday and Tuesday.
+    state.sections.exercise.plans = {
+      [WEEK]: [{ id: 'pu', name: 'Push-ups', sets: 5, reps: 15, target: 4 }],
+    }
+    state.sections.exercise.days = {
+      [WEEK]: { '0': { pu: { sets: 3, reps: 12 } }, '1': { pu: { sets: 3, reps: 12 } } },
+    }
+    state.sections.exercise.log = {
+      [WEEK]: { pu: ['partial-solid', _, 'partial-solid', _, _, _, _] },
+    }
+    state.sections.exercise.counts = { [WEEK]: { pu: [1, 0, 1, 0, 0, 0, 0] } }
+    mountApp(state)
+    const box = (day: number) => cells('exercise', 'Push-ups')[day]!.attributes('aria-label')
+    // Reps changed too, so each counted day also says its own amount (K287).
+    expect(box(0)).toBe('Push-ups, Monday 19 October, 1 of 3 sets of 12 reps')
+    expect(box(2)).toBe('Push-ups, Wednesday 21 October, 1 of 5 sets of 15 reps')
+  })
+
+  it('says a change from Wednesday in the chip, and each counted day’s own amount (K287)', async () => {
+    const state = emptyState()
+    // Push Ups 2 × 12 on Monday and Tuesday, 15 reps from Wednesday; next week has no plan of its own.
+    state.sections.exercise.plans = {
+      [WEEK]: [{ id: 'pu', name: 'Push Ups', sets: 2, reps: 15, target: 3 }],
+    }
+    state.sections.exercise.days = {
+      [WEEK]: { '0': { pu: { reps: 12 } }, '1': { pu: { reps: 12 } } },
+    }
+    state.sections.exercise.log = {
+      [WEEK]: { pu: ['great-solid', 'great-solid', 'partial-solid', _, _, _, _] },
+    }
+    state.sections.exercise.counts = { [WEEK]: { pu: [2, 2, 1, 0, 0, 0, 0] } }
+    mountApp(state)
+    const chip = () => grid('exercise').get('[role="rowheader"]').get('[data-testid="item-detail"]')
+    expect(chip().get('[aria-hidden="true"]').text()).toBe('2 × 12 → 15 from Wed')
+    expect(chip().get('[data-tone="old"]').text()).toBe('12')
+    expect(chip().get('[data-tone="new"]').text()).toBe('15')
+    expect(chip().get('.sr-only').text()).toBe('2 × 12, then 2 × 15 from Wednesday')
+    const box = (day: number) => cells('exercise', 'Push Ups')[day]!.attributes('aria-label')
+    expect(box(1)).toBe('Push Ups, Tuesday 20 October, 2 of 2 sets of 12 reps')
+    expect(box(2)).toBe('Push Ups, Wednesday 21 October, 1 of 2 sets of 15 reps')
+    // Next week carries Sunday's plan with no change of its own: the plain chip again.
+    usePlannerStore().nextWeek()
+    await settle()
+    expect(chip().text()).toBe('2 × 15')
+    expect(chip().find('[aria-hidden="true"]').exists()).toBe(false)
   })
 
   it('shows the default foods with no chips, and ticks one', async () => {
@@ -952,6 +1003,42 @@ describe('a rolling window (K243, K244)', () => {
     expect(off[0]!.text()).toBe('Monday 19 October, not in this week’s plan')
   })
 
+  it('counts each column against its own week’s sets, and a run’s days only where it is one (F13)', async () => {
+    const state = withFour()
+    // Last week Dips had 2 sets and Jog was a run; this week Dips have 3 and Jog 2 sets.
+    state.sections.xup!.plans = {
+      [LAST]: [
+        { id: 'dips', name: 'Dips', sets: 2, reps: 8, target: 3 },
+        { id: 'jog', name: 'Jog', measure: 'run', reps: 0, target: 2 },
+      ],
+      [WEEK]: [
+        { id: 'dips', name: 'Dips', sets: 3, reps: 8, target: 3 },
+        { id: 'jog', name: 'Jog', sets: 2, reps: 10, target: 2 },
+      ],
+    }
+    state.sections.xup!.log = {
+      [LAST]: { dips: [_, _, _, _, _, 'partial-solid', _], jog: [_, _, _, _, _, 'great-solid', _] },
+      [WEEK]: {
+        dips: ['partial-solid', _, _, _, _, _, _],
+        jog: ['partial-solid', _, _, _, _, _, _],
+      },
+    }
+    state.sections.xup!.counts = {
+      [LAST]: { dips: [0, 0, 0, 0, 0, 1, 0], jog: [0, 0, 0, 0, 0, 2, 0] },
+      [WEEK]: { dips: [1, 0, 0, 0, 0, 0, 0], jog: [1, 0, 0, 0, 0, 0, 0] },
+    }
+    mountApp(state)
+    usePlannerStore().setWeekView('last7')
+    await settle()
+    // Saturday 17 is last week's; Monday 19 this week's.
+    const label = (name: string, column: number) =>
+      cells('xup', name)[column]!.attributes('aria-label')
+    expect(label('Dips', 0)).toBe('Dips, Saturday 17 October, 1 of 2 sets')
+    expect(label('Dips', 2)).toBe('Dips, Monday 19 October, 1 of 3 sets')
+    expect(label('Jog', 0)).toBe('Jog, Saturday 17 October, 1 day of recovery')
+    expect(label('Jog', 2)).toBe('Jog, Monday 19 October, 1 of 2 sets')
+  })
+
   it('saves a press and a rest day to the day’s own week', async () => {
     mountApp(withWindow())
     usePlannerStore().setWeekView('last7')
@@ -1071,5 +1158,43 @@ describe('TrackerSection: Edit plan’s title line on a short screen (K284)', ()
     await flushPromises()
     await answer('Delete')
     expect(headings()).toEqual(['Strength', 'Food'])
+  })
+})
+
+describe('TrackerSection: a plain tracker’s Work page (K289, K291)', () => {
+  it('ends a plain tracker’s title line with Work, which opens its Work page and comes back to it', async () => {
+    mountApp(withCardio())
+    const link = byId('work-link-exercise')
+    expect(link.text()).toBe('Work')
+    expect(link.attributes('href')).toBe('#/work/exercise')
+    expect(link.attributes('aria-label')).toBe('Work for Strength')
+    expect(link.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(has('work-link-cardio')).toBe(true)
+    // A food tracker has no amounts, so no Work.
+    expect(has('work-link-diet')).toBe(false)
+    location.hash = '#/work/exercise'
+    await settle()
+    const page = byId('tracker-work-page')
+    expect(page.get('h1').text()).toBe('Strength')
+    await page.get('[data-testid="back-to-week"]').trigger('click')
+    await settle()
+    expect(document.activeElement).toBe(byId('work-link-exercise').element)
+  })
+
+  it('has no Work in Edit plan, where the title line holds Add and Delete tracker', async () => {
+    await mountConfig(withCardio())
+    expect(has('work-link-exercise')).toBe(false)
+    expect(has('add-exercise')).toBe(true)
+  })
+
+  it('opens the week for a Work address naming a food tracker or one the account lacks', async () => {
+    mountApp()
+    location.hash = '#/work/diet'
+    await settle()
+    expect(has('tracker-work-page')).toBe(false)
+    expect(location.hash).toBe('')
+    location.hash = '#/work/xnone'
+    await settle()
+    expect(has('tracker-work-page')).toBe(false)
   })
 })

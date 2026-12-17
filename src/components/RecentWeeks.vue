@@ -28,7 +28,8 @@ function shortDate(d: Date): string {
 
 /**
  * What the drawings show, for a screen reader: "Marked Monday, Wednesday (partly done)…". A
- * counted day (K198) says its count in the kind's place: "Monday (2 of 3 sets)", and a run's day
+ * counted day (K198) says its count in the kind's place, against that day's own sets: "Monday (2 of
+ * 3 sets)", and a run's day
  * its days of recovery (K240): "Monday (1 day of recovery)".
  */
 function marked(week: RecentWeek): string {
@@ -37,7 +38,7 @@ function marked(week: RecentWeek): string {
     const day = addDays(week.monday, d).toLocaleDateString('en-GB', { weekday: 'long' })
     const count = week.counts?.[d] ?? 0
     const kind =
-      count > 0 ? countWords(count, week.sets, week.recovery) : MARK_WORDS[markKind(mark)]
+      count > 0 ? countWords(count, week.sets?.[d] ?? 0, week.recovery) : MARK_WORDS[markKind(mark)]
     return [kind ? `${day} (${kind})` : day]
   })
   return days.length ? `Marked ${listed(days)}.` : 'Nothing marked.'

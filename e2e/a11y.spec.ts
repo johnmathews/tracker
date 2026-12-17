@@ -19,6 +19,8 @@ import {
   openForgot,
   openConfirmed,
   openStyleGuide,
+  PLAIN_PUSH_UPS,
+  servePlainWork,
   settle,
 } from './support'
 import { openEditWithDeadlift, openEditWithLegsRest, openNewWithActivity } from './builder-support'
@@ -237,6 +239,52 @@ test.describe('the app passes axe', () => {
       await page.getByRole('textbox', { name: 'Name' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
+    })
+
+    test(`a plan changed from today: the sentence, the goal and Change day open, then the week’s chip (K286–K288), 390px, ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openApp(page, { theme })
+      await page.getByTestId('exercise-grid').getByRole('link', { name: 'Push-ups' }).click()
+      await page.getByRole('heading', { level: 1, name: 'Push-ups' }).waitFor()
+      await page.locator('input[data-field="reps"]').fill('15')
+      await page.keyboard.press('Tab')
+      await expect(page.locator('#item-from-day')).toContainText('Mon and Tue keep 12.')
+      await page.locator('input[data-field="target"]').fill('5')
+      await page.keyboard.press('Tab')
+      await expect(page.getByTestId('item-week-goal')).toBeVisible()
+      await page.locator('#item-from-day-change').click()
+      await expect(page.getByRole('radiogroup', { name: 'Count changes from' })).toBeVisible()
+      await settle(page)
+      await expectNoAxeViolations(page)
+      await page.keyboard.press('Escape')
+      await page.getByTestId('back-to-week').click()
+      await expect(
+        page.getByTestId('exercise-grid').getByTestId('item-detail').first(),
+      ).toContainText('3 × 12 → 15 from Wed')
+      await settle(page)
+      await expectNoAxeViolations(page)
+    })
+
+    test(`a plain activity’s Work chart and the tracker’s Work page (K289, K291), 390px, ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openApp(page, { theme, exercises: [PLAIN_PUSH_UPS] })
+      await servePlainWork(page)
+      await page
+        .getByTestId('exercise-grid')
+        .getByRole('link', { name: 'Push Ups', exact: true })
+        .click()
+      await page.getByTestId('activity-work').scrollIntoViewIfNeeded()
+      await settle(page)
+      await expectNoAxeViolations(page)
+      await page.goto('/#/work/exercise')
+      await page.getByTestId('work-total').waitFor()
+      await settle(page)
+      await expectNoAxeViolations(page)
+      await expectNoSidewaysScroll(page)
     })
 
     for (const [width, height, where] of [

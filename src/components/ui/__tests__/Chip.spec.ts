@@ -25,4 +25,33 @@ describe('Chip', () => {
     const chip = mount(Chip, { slots: { default: '16 kg' } })
     expect(chip.classes()).toEqual(expect.arrayContaining(['print:border', 'print:border-line']))
   })
+
+  it('says a changed week’s change: the old part grey at 400, the new in ink at 600 (K287)', () => {
+    const chip = mount(Chip, {
+      props: {
+        parts: [
+          { text: '2 × ' },
+          { text: '12', tone: 'old' },
+          { text: ' → ' },
+          { text: '15', tone: 'new' },
+          { text: ' from Wed' },
+        ],
+        said: '2 × 12, then 2 × 15 from Wednesday',
+      },
+    })
+    const drawn = chip.get('[aria-hidden="true"]')
+    expect(drawn.text()).toBe('2 × 12 → 15 from Wed')
+    expect(drawn.get('[data-tone="old"]').classes()).toEqual(
+      expect.arrayContaining(['font-normal', 'text-ink-secondary']),
+    )
+    expect(drawn.get('[data-tone="new"]').classes()).toEqual(
+      expect.arrayContaining(['font-semibold', 'text-ink']),
+    )
+    // A screen reader hears the words, not "right arrow".
+    expect(chip.get('.sr-only').text()).toBe('2 × 12, then 2 × 15 from Wednesday')
+    // Still the one chip, as quiet as any other.
+    expect(chip.classes()).toEqual(
+      expect.arrayContaining(['label', 'bg-tile', 'text-ink-secondary']),
+    )
+  })
 })

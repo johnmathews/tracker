@@ -1,0 +1,146 @@
+{
+  "description": "Day values come and stay with their week's plan: a week the account has keeps its own day values, none included, and a week the file adds brings the file's.",
+  "existing": {
+    "plans": {
+      "2026-10-19": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ],
+      "2026-10-26": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ]
+    },
+    "log": {},
+    "details": {},
+    "planDays": {
+      "2026-10-19": {
+        "0": {
+          "pu": {
+            "reps": 12
+          }
+        }
+      }
+    }
+  },
+  "incoming": {
+    "plans": {
+      "2026-10-19": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ],
+      "2026-10-26": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ],
+      "2026-11-02": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ]
+    },
+    "log": {},
+    "details": {},
+    "planDays": {
+      "2026-10-19": {
+        "0": {
+          "pu": {
+            "reps": 10
+          }
+        }
+      },
+      "2026-10-26": {
+        "1": {
+          "pu": {
+            "reps": 11
+          }
+        }
+      },
+      "2026-11-02": {
+        "2": {
+          "pu": {
+            "reps": 13
+          }
+        }
+      }
+    }
+  },
+  "expected": {
+    "plans": {
+      "2026-10-19": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ],
+      "2026-10-26": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ],
+      "2026-11-02": [
+        {
+          "id": "pu",
+          "name": "Push Ups",
+          "sets": 3,
+          "reps": 15,
+          "target": 4
+        }
+      ]
+    },
+    "log": {},
+    "details": {},
+    "planDays": {
+      "2026-10-19": {
+        "0": {
+          "pu": {
+            "reps": 12
+          }
+        }
+      },
+      "2026-11-02": {
+        "2": {
+          "pu": {
+            "reps": 13
+          }
+        }
+      }
+    }
+  },
+  "summary": {
+    "weeks": 1,
+    "ticks": 0,
+    "details": 0
+  }
+}

@@ -17,6 +17,12 @@ src/stores/diet.ts:
 - **Plan writes go through `data.put_plan`'s rules** (`put_plan_locked`). A newer `rev` on the
   server means another device saved the week since it was read: the operation re-reads the week
   and runs again, up to `MAX_TRIES` times in all.
+- **A change to an item counts from a day** (`update_item`, docs/api.md §3.1): today by default
+  in the current week, Monday (the whole week) in any other. The fields it gives that follow the
+  day (`validate.DAY_FIELDS`) take their new values from that day to Sunday, Sunday's in the
+  week's items; the days before keep theirs as the week's day values, sent with the items so the
+  stored days are exactly the change (`_change_from`, the app's `changeFrom`). Adding and removing
+  an item stay weekly: they send no day values, so the week keeps its own (D4).
 - **A note is the item's notes for this week and the weeks after it**: its details, as its row
   and its page in the app read them. `note` goes to `data.set_notes_locked` at today's week
   (`config.this_week()`, the asker's), whatever week the call names, so the weeks after it without
@@ -47,7 +53,7 @@ import sqlite3
 import time
 from collections.abc import Callable, Container, Mapping
 from datetime import date, timedelta
-from typing import Any, NotRequired, TypedDict
+from typing import Any, NamedTuple, NotRequired, TypedDict
 
 from . import data
 from .config import Config
@@ -81,6 +87,7 @@ from .types import CARDIO, FOOD, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     BLANK,
     COUNTED_KINDS,
+    DAY_FIELDS,
     MAX_CARDIO_DURATION,
     MAX_COUNT,
     MAX_DAILY_PICK,
@@ -99,18 +106,25 @@ from .validate import (
     RECOVERY_MAX,
     Counts,
     Days,
+    DayValues,
     Item,
     Mark,
+    PlanDays,
     Tracked,
     Tracker,
+    day_items,
+    day_value,
     is_mark,
     is_recovery,
     is_week,
     js_trim,
     normalise_group,
     normalise_kind_items,
+    normalise_plan_days,
+    parse_json,
     recovery_days,
     strict_kind_item,
+    week_goal_of,
 )
 
 #: The tools' words for an item's fields, and the key each is stored under: in the week's plan,
@@ -196,6 +210,26 @@ class PlanEdit(TypedDict):
     after: list[Words]
     rev: int
     copied_from: str | None
+
+
+#: What `update_item` adds to a plan edit (W6). `from` is a Python keyword, so the class is built
+#: by call, as `insights.Stretch` is.
+_FromDay = TypedDict("_FromDay", {"from": str, "week_goal": int})
+
+
+class ItemUpdate(PlanEdit, _FromDay):
+    """An item changed from a day, `from` (YYYY-MM-DD): the days from it to Sunday have the new
+    values and the days before keep theirs. `item`, `before` and `after` are as they stand on
+    `from`. `week_goal` is the item's times-a-week goal for the week after the change: each day's
+    goal, their sum over 7, rounded up, as the reads' `target` counts it."""
+
+
+class _Edited(NamedTuple):
+    """A plan edit's result, and the week after it as stored: Sunday's items and the day values."""
+
+    edit: PlanEdit
+    items: list[Item]
+    days: PlanDays
 
 
 class MarkEdit(TypedDict):
@@ -318,14 +352,32 @@ def _item_id(item_id: object) -> str:
     return item_id
 
 
-def parse_date(text: str) -> date:
-    """A `YYYY-MM-DD` date, or EditError naming `date`."""
+def parse_date(text: object, field: str = "date") -> date:
+    """A `YYYY-MM-DD` date, or EditError naming `field`."""
     try:
-        if is_week(text):
+        if isinstance(text, str) and is_week(text):
             return date.fromisoformat(text)
     except ValueError:
         pass
-    raise EditError("date", "must be a real date, written YYYY-MM-DD")
+    raise EditError(field, "must be a real date, written YYYY-MM-DD")
+
+
+def _from_day(value: object, week: str, today: date) -> date:
+    """The day a change counts from, `from_date`: a date in `week`, a Monday. Left out, it is
+    today in the current week (the one `today` is in) and Monday, the whole week, in any other.
+    EditError naming `from_date` for one that isn't a date or isn't in the week."""
+    monday = date.fromisoformat(week)
+    sunday = monday + timedelta(days=6)
+    if value is None:
+        return today if monday <= today <= sunday else monday
+    on = parse_date(value, "from_date")
+    if not monday <= on <= sunday:
+        raise EditError(
+            "from_date",
+            f"{value} is not in the week of {week} to {sunday}; give a day from {week} (Monday, "
+            f"the whole week) to {sunday}, or leave from_date out",
+        )
+    return on
 
 
 def _field(kind: TypeId, word: str, value: object) -> object:
@@ -456,11 +508,20 @@ def _put(
     week: str,
     items: list[Item],
     rev: int,
+    days: PlanDays | None = None,
 ) -> data.PlanSaved | data.PlanConflict:
-    """A plan write, inside the caller's `transaction`."""
+    """A plan write, inside the caller's `transaction`. `days` are the week's day values; None
+    keeps the saved ones, read again against `items` (D4)."""
     try:
         return data.put_plan_locked(
-            conn, user_id, tracker_id, week, items, rev, quota=config.user_quota_bytes
+            conn,
+            user_id,
+            tracker_id,
+            week,
+            items,
+            rev,
+            quota=config.user_quota_bytes,
+            raw_days=days,
         )
     except QuotaExceeded:
         raise EditError("quota", "the account is full, so nothing was changed") from None
@@ -468,30 +529,35 @@ def _put(
 
 def _own_plan(
     conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str
-) -> tuple[list[Item], int] | None:
-    """The week's own plan and its rev, read in one statement so the two always agree."""
+) -> tuple[list[Item], int, PlanDays] | None:
+    """The week's own plan, its rev and its day values, read in one statement so the three always
+    agree. The day values are read against the items, as `data.load_week_days` reads them."""
     row = conn.execute(
-        "SELECT items_json, rev FROM plans WHERE user_id = ? AND section = ? AND week = ?",
+        "SELECT items_json, rev, days_json FROM plans"
+        " WHERE user_id = ? AND section = ? AND week = ?",
         (user_id, tracker["id"], week),
     ).fetchone()
-    return (
-        None if row is None else (normalise_kind_items(tracker["kind"], json.loads(row[0])), row[1])
-    )
+    if row is None:
+        return None
+    items = normalise_kind_items(tracker["kind"], json.loads(row[0]))
+    raw_days = None if row[2] is None else parse_json(row[2])
+    return items, row[1], normalise_plan_days(tracker["kind"], items, raw_days)
 
 
 def _shown(
     conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str, notes_week: str
-) -> tuple[Owned, Tracked]:
-    """What the week shows, writing nothing: its own plan and rev, or for a week without one the
-    plan it carries (or the defaults) at rev 0, ready to be created as its own. Also the
-    tracker's tracking, as read, with the details as `notes_week` (today's) shows them."""
+) -> tuple[Owned, PlanDays, Tracked]:
+    """What the week shows, writing nothing: its own plan, rev and day values, or for a week
+    without one the plan it carries (or the defaults) at rev 0, ready to be created as its own,
+    with no day values: a carried week shows Sunday's all week. Also the tracker's tracking, as
+    read, with the details as `notes_week` (today's) shows them."""
     own = _own_plan(conn, user_id, tracker, week)
     tracked = load_tracked(conn, user_id, tracker["id"], notes_week)
     if own is not None:
-        return {"items": own[0], "rev": own[1], "copied_from": None}, tracked
+        return {"items": own[0], "rev": own[1], "copied_from": None}, own[2], tracked
     source = plan_source(tracked["plans"], week)
     items = normalise_kind_items(tracker["kind"], week_items(tracker["id"], tracked["plans"], week))
-    return {"items": items, "rev": 0, "copied_from": source or "defaults"}, tracked
+    return {"items": items, "rev": 0, "copied_from": source or "defaults"}, {}, tracked
 
 
 def own_week(
@@ -507,7 +573,7 @@ def own_week(
 def _own(
     conn: sqlite3.Connection, config: Config, user_id: int, tracker: Tracker, week: str
 ) -> Owned:
-    shown, _ = _shown(conn, user_id, tracker, week, config.this_week())
+    shown, _, _ = _shown(conn, user_id, tracker, week, config.this_week())
     if shown["copied_from"] is None:
         return shown
     with transaction(conn):
@@ -519,7 +585,10 @@ def _own(
     return {"items": result.items, "rev": result.rev, "copied_from": None}
 
 
-type Change = Callable[[list[Item], Tracked], tuple[list[Item], Item]]
+#: An item operation's change: the week's items and own day values and the tracker's tracking
+#: in; the new items, the new day values (None keeps the saved ones, read against the new items)
+#: and the item acted on out.
+type Change = Callable[[list[Item], PlanDays, Tracked], tuple[list[Item], PlanDays | None, Item]]
 
 
 def _notes(tracked: Tracked) -> dict[str, str]:
@@ -538,10 +607,13 @@ def _edit_plan(
     note: str | None = None,
     plan_changes: bool = True,
     new_item: bool = False,
-) -> PlanEdit:
+    day: int = 6,
+) -> _Edited:
     """Run `change` on the week's items and store the result in one write, replaying it on a
-    conflict. `change` takes the items and the tracker's tracking, and returns the new items and
-    the item it acted on, or raises EditError. The week must show the tracker.
+    conflict. `change` takes the items, the week's own day values and the tracker's tracking, and
+    returns the new items, the new day values (None to keep the saved ones) and the item it acted
+    on, or raises EditError. The week must show the tracker. The result's `item`, `before` and
+    `after` are as they stand on `day`, 0 (Monday) to 6; Sunday's are the items as stored.
 
     A week without its own plan is created with the change already applied to the copy, as the
     app's sync sends `own()` and the edit as one create at rev 0. A refusal therefore writes
@@ -556,18 +628,22 @@ def _edit_plan(
     tracker_id = tracker["id"]
     # The week a note is written to and the result's notes are read from.
     notes_week = config.this_week()
+    kind = tracker["kind"]
     for _ in range(MAX_TRIES):
-        owned, tracked = _shown(conn, user_id, tracker, week, notes_week)
+        owned, days_before, tracked = _shown(conn, user_id, tracker, week, notes_week)
         before = owned["items"]
-        after, item = change(copy.deepcopy(before), tracked)
-        after = normalise_kind_items(tracker["kind"], after)
+        after, days, item = change(copy.deepcopy(before), copy.deepcopy(days_before), tracked)
+        after = normalise_kind_items(kind, after)
+        days_after = normalise_plan_days(kind, after, days_before if days is None else days)
         notes_before = _notes(tracked)
         notes_after = dict(notes_before)
         rev, copied_from = owned["rev"], owned["copied_from"]
         try:
             with transaction(conn):
                 if plan_changes:
-                    result = _put(conn, config, user_id, tracker_id, week, after, owned["rev"])
+                    result = _put(
+                        conn, config, user_id, tracker_id, week, after, owned["rev"], days
+                    )
                     if not isinstance(result, PlanSaved):
                         continue  # nothing written: read the newer week and run again
                     rev = result.rev
@@ -590,15 +666,20 @@ def _edit_plan(
             raise EditError(
                 "note", "is too long to save, over 32 KB as stored; shorten it"
             ) from None
-        return {
+        before_on = day_items(before, days_before, day)
+        after_on = day_items(after, days_after, day)
+        # The item as it stands on `day`; a removed item as it was.
+        shown = next((it for it in after_on if it["id"] == item["id"]), item)
+        edit: PlanEdit = {
             "tracker": tracker_id,
             "week": week,
-            "item": in_words(item, notes_after.get(item["id"], "")),
-            "before": [in_words(it, notes_before.get(it["id"], "")) for it in before],
-            "after": [in_words(it, notes_after.get(it["id"], "")) for it in after],
+            "item": in_words(shown, notes_after.get(item["id"], "")),
+            "before": [in_words(it, notes_before.get(it["id"], "")) for it in before_on],
+            "after": [in_words(it, notes_after.get(it["id"], "")) for it in after_on],
             "rev": rev,
             "copied_from": copied_from,
         }
+        return _Edited(edit, after, days_after)
     raise EditError(
         "week",
         f"another device changed the week of {week} {MAX_TRIES} times while this edit ran; "
@@ -692,14 +773,14 @@ def add_item(
     note = changes.pop("notes", None)
     group = changes.pop("group", None)
 
-    def add(items: list[Item], tracked: Tracked) -> tuple[list[Item], Item]:
+    def add(items: list[Item], _: PlanDays, tracked: Tracked) -> tuple[list[Item], None, Item]:
         taken = _ids(tracked) | {it["id"] for it in default_items(found["id"])}
         item = _strict(kind, {**changes, "id": new_id(taken)})
         # At the top (K275), or at the top of its group when the week has it (K280).
         after = _join_group([item, *items], item["id"], group)
-        return after, next(it for it in after if it["id"] == item["id"])
+        return after, None, next(it for it in after if it["id"] == item["id"])
 
-    return _edit_plan(conn, config, user_id, found, week, add, note=note, new_item=True)
+    return _edit_plan(conn, config, user_id, found, week, add, note=note, new_item=True).edit
 
 
 def update_item(
@@ -710,11 +791,21 @@ def update_item(
     week: str,
     item_id: str,
     fields: Mapping[str, object],
-) -> PlanEdit:
+    *,
+    from_day: object = None,
+) -> ItemUpdate:
     """Change the fields given of one item in the week, keeping its id, its place and the rest:
-    the stores' `updateExercise`, `updateCardio`, `updateFood`. A `group` moves it to the top of
-    that group, or, empty, out of its group to just after it (K280). A `note` is the item's notes
-    in its details for today's week and the weeks after it; given alone, it writes no plan."""
+    the stores' `updateExercise`, `updateCardio`, `updateFood`, counted from a day. A `group`
+    moves it to the top of that group, or, empty, out of its group to just after it (K280). A
+    `note` is the item's notes in its details for today's week and the weeks after it; given
+    alone, it writes no plan.
+
+    `from_day` (`from_date`, YYYY-MM-DD) is the day the change counts from, in the week: by
+    default today in the current week and Monday in any other (`_from_day`). The fields given
+    that follow the day take their values from it to Sunday, and the days before keep theirs
+    (`_change_from`); Monday is the whole week. The write sends the week's day values with its
+    items. The result's `item`, `before` and `after` are as they stand on that day, which it
+    names as `from`, with the item's `week_goal`."""
     found = find(conn, user_id, tracker)
     kind = found["kind"]
     changes = _changes(kind, fields)
@@ -724,19 +815,21 @@ def update_item(
     if changes:
         _not_programme(conn, user_id, found)
     item_id = _item_id(item_id)
+    week = _shown_week(found, week)
+    on = _from_day(from_day, week, config.today())
+    day = (on - date.fromisoformat(week)).days
 
     regroup = "group" in changes
     group = changes.pop("group", None)
 
-    def update(items: list[Item], _: Tracked) -> tuple[list[Item], Item]:
-        i = _find(items, item_id, week)
-        items[i] = _strict(kind, {**items[i], **changes})
+    def update(items: list[Item], days: PlanDays, _: Tracked) -> tuple[list[Item], PlanDays, Item]:
+        items, days = _change_from(kind, items, days, _find(items, item_id, week), changes, day)
         if regroup:
             # Into a group at its top, or out of one to just after it (K280).
             items = _join_group(items, item_id, group)
-        return items, next(it for it in items if it["id"] == item_id)
+        return items, days, next(it for it in items if it["id"] == item_id)
 
-    return _edit_plan(
+    done = _edit_plan(
         conn,
         config,
         user_id,
@@ -745,7 +838,53 @@ def update_item(
         update,
         note=note,
         plan_changes=bool(changes) or regroup,
+        day=day,
     )
+    sunday = next(it for it in done.items if it["id"] == item_id)
+    return {**done.edit, "from": on.isoformat(), "week_goal": week_goal_of(sunday, done.days)}
+
+
+def _change_from(
+    kind: TypeId, items: list[Item], days: PlanDays, index: int, changes: Item, day: int
+) -> tuple[list[Item], PlanDays]:
+    """The week's items and day values after `changes` (stored keys) to the item at `index`,
+    counted from `day`, 0 (Monday) to 6: the app's `changeFrom` (src/lib/plans.ts). A field that
+    follows the day (`DAY_FIELDS`) and is given, or whose value the change moves on that day,
+    takes the new value from `day` to Sunday, so into the item, which is Sunday's; the days before
+    keep the values they had. Every other field keeps each day's own value, so a change made from
+    another day stays. From Monday a change is the whole week's and clears that field's day
+    values. The name, group and measure are the week's.
+
+    The app's form shows every field, so it moves only the fields whose value differs on that day;
+    a tool names its fields, so a field given at the value it has on that day still runs to
+    Sunday. Giving reps sets seconds to 0 and seconds reps (`_changes`), so every day from `day`
+    has the one or the other, never both, and the days before are as they were. EditError for a
+    change that breaks the item, on that day or on Sunday."""
+    fields = DAY_FIELDS[kind]
+    week = [day_items(items, days, d)[index] for d in range(7)]
+    on_day = _strict(kind, {**week[day], **changes})
+    moved = {f for f in fields if f in changes or day_value(on_day, f) != day_value(week[day], f)}
+    # Sunday's item: the change, with each field it leaves alone at Sunday's own value.
+    sunday = week[6]
+    raw: Item = dict(on_day)
+    for f in fields:
+        if f in moved or day_value(raw, f) == day_value(sunday, f):
+            continue
+        if f in sunday:
+            raw[f] = sunday[f]
+        else:
+            raw.pop(f, None)
+    item = _strict(kind, raw)
+    out = [*items[:index], item, *items[index + 1 :]]
+    after: dict[str, dict[str, DayValues]] = {key: dict(each) for key, each in days.items()}
+    for d in range(6):
+        values: DayValues = {}
+        for f in fields:
+            value = day_value(item, f) if f in moved and d >= day else day_value(week[d], f)
+            if value != day_value(item, f):
+                values[f] = value
+        after.setdefault(str(d), {})[item["id"]] = values
+    return out, normalise_plan_days(kind, out, after)
 
 
 def remove_item(
@@ -761,11 +900,11 @@ def remove_item(
     _not_programme(conn, user_id, found)
     item_id = _item_id(item_id)
 
-    def remove(items: list[Item], _: Tracked) -> tuple[list[Item], Item]:
+    def remove(items: list[Item], _: PlanDays, __: Tracked) -> tuple[list[Item], None, Item]:
         item = items.pop(_find(items, item_id, week))
-        return items, item
+        return items, None, item
 
-    return _edit_plan(conn, config, user_id, found, week, remove)
+    return _edit_plan(conn, config, user_id, found, week, remove).edit
 
 
 def mark_day(
@@ -786,7 +925,8 @@ def mark_day(
     as a tick on the device is, and an item the week does not show is refused.
 
     `sets` counts the sets done that day (K198, K207), on a strength or mobility item whose plan
-    that week has 1 or more sets. The mark then follows from it (`counted_mark`), and `mark` may be
+    that week has 1 or more sets on that day: its own sets, after a change mid-week (`day_items`,
+    D6). The mark then follows from it (`counted_mark`), and `mark` may be
     None. Without `sets` the day keeps no count, as a press on such an item in the app before
     K198 left none.
 
@@ -811,10 +951,14 @@ def mark_day(
     weekday = day.weekday()
     tracked = load_tracked(conn, user_id, tracker_id, week)
     items = week_items(tracker_id, tracked["plans"], week)
-    item = items[_find(items, item_id, week)]
-    sets = _day_count(found, item, sets, recovery)
+    index = _find(items, item_id, week)
+    # The item as it stands that day: Monday's sets for a change from Wednesday (D6).
+    on_day = day_items(
+        items, data.load_week_days(conn, user_id, tracker_id, found["kind"], week), weekday
+    )[index]
+    sets = _day_count(found, on_day, sets, recovery)
     if sets is not None:
-        mark = counted_mark(found, item, sets, mark)
+        mark = counted_mark(found, on_day, sets, mark)
     programme = has_run(conn, user_id, tracker_id)
     owned = (
         _shown(conn, user_id, found, week, week)[0]
@@ -858,7 +1002,7 @@ def mark_day(
         "copied_from": owned["copied_from"],
     }
     if any(counts):
-        if is_recovery(item):
+        if is_recovery(on_day):
             edit["recovery_days"] = recovery_days(counts)
         else:
             edit["counts"] = counts

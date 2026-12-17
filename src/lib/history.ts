@@ -1,7 +1,15 @@
 import { addDays, dateKey } from '@/lib/dates'
-import { planSource, type Plans } from '@/lib/plans'
+import { dayItems, planSource, type PlanDaysByWeek, type Plans } from '@/lib/plans'
 import type { Counts, Log, Mark } from '@/lib/storage'
-import { countOf, goalMet, isRecoveryItem, markOf, shownCount, type Tracked } from '@/lib/tracker'
+import {
+  countOf,
+  goalMet,
+  isRecoveryItem,
+  markOf,
+  shownCount,
+  weekGoal,
+  type Tracked,
+} from '@/lib/tracker'
 import { numberWord } from '@/lib/words'
 
 /**
@@ -21,12 +29,19 @@ export type RecentWeek = {
   current: boolean
   /** Monday to Sunday; seven empty days when the week's plan didn't hold the item. */
   marks: (Mark | null)[]
-  /** That week's goal, from the plan it shows; null when that plan didn't hold the item. */
+  /**
+   * That week's goal, from the plan it shows; null when that plan didn't hold the item. A week whose
+   * own plan changes the goal from a day counts each day's (D3, `weekGoal`).
+   */
   goal: number | null
   /** The sets counted on each day, Monday first (K198); absent when no day has a count. */
   counts?: number[]
-  /** The item's sets in that week's plan, which a count reads against; absent with `counts`. */
-  sets?: number
+  /**
+   * The item's sets on each day of that week's plan, Monday first, which that day's count reads
+   * against (D6): a change from a day of the week leaves the days before at theirs. Absent with
+   * `counts`.
+   */
+  sets?: number[]
   /**
    * Whether that week's plan holds the item as a run (K240), whose counts are days of recovery
    * plus one; absent with `counts`, and for an item that isn't one.
@@ -70,9 +85,11 @@ export function latestPlanWith<T extends Tracked>(
 /**
  * The item's weeks, newest first: up to RECENT_WEEKS ending with `week`, and none before the first
  * plan that holds it (a newer item shows only the weeks since it appeared). Each week's goal comes
- * from the plan it shows (`planSource`), or `fallback` (the default items) when nothing is planned.
- * A week with a counted day (K198) carries its counts and the sets they read against, from the
- * same plan, so the page draws the number as the week does, and a run's days of recovery (K240).
+ * from the plan it shows (`planSource`), or `fallback` (the default items) when nothing is planned,
+ * by `weekGoal`: a week's own day values count each day's goal, and a carried week has none (D5).
+ * A week with a counted day (K198) carries its counts and each day's sets they read against, from
+ * the same plan and its day values, so the page draws the number as the week does, and a run's
+ * days of recovery (K240).
  */
 export function itemHistory<T extends Tracked>({
   plans,
@@ -82,11 +99,14 @@ export function itemHistory<T extends Tracked>({
   currentWeek,
   fallback,
   counts = {},
+  days = {},
 }: {
   plans: Plans<T>
   log: Log
   /** The tracker's counted sets (K198), by week and item. */
   counts?: Counts
+  /** The tracker's day values (docs/architecture.md §2), by week: only weeks with any. */
+  days?: PlanDaysByWeek
   id: string
   week: string
   currentWeek: string
@@ -102,9 +122,12 @@ export function itemHistory<T extends Tracked>({
     const key = dateKey(monday)
     if (first !== undefined && key < first) break
     const source = planSource(plans, key)
-    const item = (source ? plans[source]! : fallback).find((it) => it.id === id)
-    const days = log[key] ?? {}
-    const marks = Array.from({ length: 7 }, (_, d) => (item ? markOf(days, id, d) : null))
+    const planned = source ? plans[source]! : fallback
+    const item = planned.find((it) => it.id === id)
+    // Only a week's own plan has day values: a carried week reads its item all week.
+    const ownDays = source === key ? (days[key] ?? {}) : {}
+    const logged = log[key] ?? {}
+    const marks = Array.from({ length: 7 }, (_, d) => (item ? markOf(logged, id, d) : null))
     const recovery = isRecoveryItem(item)
     const counted = marks.map((m, d) =>
       m === null ? 0 : shownCount(countOf(counts[key], id, d), recovery),
@@ -114,11 +137,14 @@ export function itemHistory<T extends Tracked>({
       monday,
       current: key === currentWeek,
       marks,
-      goal: item ? item.target : null,
+      goal: item ? weekGoal(item, ownDays) : null,
       ...(counted.some((n) => n > 0)
         ? {
             counts: counted,
-            sets: (item as { sets?: number } | undefined)?.sets ?? 0,
+            sets: Array.from({ length: 7 }, (_, d) => {
+              const onDay = dayItems(planned, ownDays, d).find((it) => it.id === id)
+              return (onDay as { sets?: number } | undefined)?.sets ?? 0
+            }),
             ...(recovery ? { recovery: true as const } : {}),
           }
         : {}),

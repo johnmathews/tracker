@@ -1,0 +1,108 @@
+<!-- @dsCard group="Forms" height=1180 subtitle="Which day a plan change counts from: one line under the plan, and Change day's panel of days, this week and another week (K286); the change in force in its place (K288)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FromDay — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  .state { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
+  .cell { max-width: 420px; }
+  .cell + .cell { margin-top: var(--space-8); }
+  .cell.open { padding-bottom: var(--space-4); }
+
+  /* The line: body ink-secondary, the day in ink at 600, then Change day as a TextLink's look. */
+  .fromline { position: relative; margin: 0; color: var(--ink-secondary); font-size: 18px; line-height: 26px; }
+  .fromline strong { color: var(--ink); font-weight: 600; }
+  .change { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; white-space: nowrap;
+            border-radius: 2px; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .change:hover, .change[aria-expanded="true"] { text-decoration-thickness: 2px; }
+  .change:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* The Popover (its card), 8px under Change day, left edges aligned, 296px wide, title in label. */
+  .pop { position: relative; z-index: 2; width: min(296px, 100%); margin-top: var(--space-2); padding: var(--space-4);
+         background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); color: var(--ink); }
+  .pop .label { display: block; margin: 0 0 var(--space-1); }
+  /* A radio row per day: at least 48px, body 18/24, a 22px radio 12px before the words. */
+  .rows { display: flex; flex-direction: column; }
+  .rr { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 48px; padding: 0; border: 0; background: none;
+        color: var(--ink); font: 400 18px / 24px var(--font-sans); text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
+  .rr:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .rr .dot { flex: none; width: 22px; height: 22px; border-radius: var(--radius-full); border: 1.5px solid var(--control-border); display: grid; place-items: center; }
+  .rr[aria-checked="true"] .dot { border-color: var(--ink); background: var(--ink); }
+  .rr[aria-checked="true"] .dot::after { content: ""; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--on-ink); }
+  .rr .sub { color: var(--ink-secondary); }
+
+  /* The change in force (K288, the ItemPage's): the same type, ending in Change day. */
+  .goal { margin: var(--space-4) 0 0; color: var(--ink-secondary); font-size: 18px; line-height: 26px; }
+  .goal strong { color: var(--ink); font-weight: 600; }
+</style>
+</head>
+<body>
+<p class="state label">This week, today Wednesday</p>
+<div class="cell">
+  <div class="fromline" id="pv-this">Changes count from today, <strong>Wed 16 Dec</strong>. <button type="button" class="change" id="pv-this-change" aria-haspopup="dialog" aria-expanded="false">Change day</button></div>
+</div>
+
+<div class="cell open">
+  <p class="state label">Change day pressed: today and the earlier days of the week</p>
+  <div class="fromline" id="pv-open">Changes count from today, <strong>Wed 16 Dec</strong>. <button type="button" class="change" id="pv-open-change" aria-haspopup="dialog" aria-expanded="true" aria-controls="pv-open-panel">Change day</button></div>
+  <div class="pop" id="pv-open-panel" role="dialog" aria-labelledby="pv-open-title">
+    <span class="label" id="pv-open-title">Count changes from</span>
+    <div class="rows" role="radiogroup" id="pv-open-days" aria-labelledby="pv-open-title">
+      <button type="button" class="rr" role="radio" id="pv-open-day-2" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span>Today, Wed 16 Dec</span></button>
+      <button type="button" class="rr" role="radio" id="pv-open-day-1" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Tue 15 Dec</span></button>
+      <button type="button" class="rr" role="radio" id="pv-open-day-0" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Mon 14 Dec<span class="sub">, the whole week</span></span></button>
+    </div>
+  </div>
+</div>
+
+<div class="cell">
+  <p class="state label">Tue 15 Dec picked</p>
+  <div class="fromline">Changes count from <strong>Tue 15 Dec</strong>. <button type="button" class="change" aria-haspopup="dialog" aria-expanded="false">Change day</button></div>
+</div>
+
+<div class="cell open">
+  <p class="state label">Last week, Change day pressed: every day, Monday chosen</p>
+  <div class="fromline">Changes count from <strong>Mon 7 Dec</strong>, the whole week. <button type="button" class="change" aria-haspopup="dialog" aria-expanded="true" aria-controls="pv-last-panel">Change day</button></div>
+  <div class="pop" id="pv-last-panel" role="dialog" aria-labelledby="pv-last-title">
+    <span class="label" id="pv-last-title">Count changes from</span>
+    <div class="rows" role="radiogroup" aria-labelledby="pv-last-title">
+      <button type="button" class="rr" role="radio" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span>Mon 7 Dec<span class="sub">, the whole week</span></span></button>
+      <button type="button" class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Tue 8 Dec</span></button>
+      <button type="button" class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Wed 9 Dec</span></button>
+      <button type="button" class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Thu 10 Dec</span></button>
+      <button type="button" class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Fri 11 Dec</span></button>
+      <button type="button" class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Sat 12 Dec</span></button>
+      <button type="button" class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Sun 13 Dec</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="cell">
+  <p class="state label">A change in force (K288): the ItemPage’s sentence in the line’s place, and a goal change’s line</p>
+  <div class="fromline">From today, <strong>Wed 16 Dec</strong>: 15 reps, 5 times a week. Mon and Tue keep 12 reps, 3 times a week. <button type="button" class="change" aria-haspopup="dialog" aria-expanded="false">Change day</button></div>
+  <p class="goal">This week’s goal is <strong>5</strong>. Mon and Tue count at 3 a week, the other days at 5.</p>
+</div>
+<script>
+(() => {
+  // A press on a row chooses it; the arrow keys move between a group's rows and choose as they go.
+  document.querySelectorAll('[role="radiogroup"]').forEach((g) => {
+    const rows = [...g.querySelectorAll('[role="radio"]')]
+    const pick = (row) => rows.forEach((r) => { r.setAttribute('aria-checked', String(r === row)); r.tabIndex = r === row ? 0 : -1 })
+    g.addEventListener('click', (e) => { const row = e.target.closest('[role="radio"]'); if (row) pick(row) })
+    g.addEventListener('keydown', (e) => {
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+      const i = rows.indexOf(e.target)
+      if (!d || i < 0) return
+      e.preventDefault()
+      const next = rows[(i + d + rows.length) % rows.length]
+      pick(next)
+      next.focus()
+    })
+  })
+})();
+</script>
+</body>
+</html>

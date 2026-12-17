@@ -1,9 +1,10 @@
-A small panel attached to the control that opened it. The app has none at the moment: Settings, which was one, became the SettingsPage (2026-10-25) to have room to grow. The rules below are what a popover must follow when one comes back; the settings contents they describe now live on that page. The account and Sign out will not come back to a popover: they are the account Menu under the Header's "Profile" action now (K106), a list of actions rather than a panel of settings.
+A small panel attached to the control that opened it. The app opens two: a week row's note in full (WeekGrid, K43), titled with the activity's name, and the days a plan change can count from (FromDay, K286), titled "Count changes from". Settings, the first one, became the SettingsPage (2026-10-25) to have room to grow; the rules below were written for it and still hold, and the settings contents they describe now live on that page. The account and Sign out will not come back to a popover: they are the account Menu under the Header's "Profile" action now (K106), a list of actions rather than a panel of settings.
 
 ## Use
 
 - **Anchor:** the settings IconButton (Lucide `settings`, 20px, 44px target, label "Settings"). While open, the button has a `tile` fill and `aria-expanded="true"`.
-- **Panel:** `panel` fill, 1px `line` border, `radius-lg`, `shadow-overlay` (none in dark), `space-4` padding, 296px wide. It opens `space-2` below the button with their right edges aligned, and stays inside the screen with a `space-4` margin on a phone.
+- **Panel:** `panel` fill, 1px `line` border, `radius-lg`, `shadow-overlay` (none in dark), `space-4` padding, 296px wide. It opens `space-2` below the button with their right edges aligned (or, for a trigger in a line of text, the note's and FromDay's, their left edges), and stays inside the screen with a `space-4` margin on a phone.
+- **Title:** the panel's first line names it, in `title-2` ("Settings", a note's activity). A panel that is one short choice titles it in `label` instead, as a field's label: FromDay's "Count changes from" (K286), with its radio rows `space-1` under it.
 - **Contents, in order** (the Settings panel as it was; the SettingsPage card now owns them):
   1. The title "Settings" in `title-2`.
   2. **Theme:** a SegmentedControl, System | Light | Dark, drawn exactly as its card (44px, `label` type on every segment).
@@ -21,6 +22,7 @@ A small panel attached to the control that opened it. The app has none at the mo
 | State | Look |
 | --- | --- |
 | Closed | the button alone |
+| A choice | the title in `label`, a radio row per option under it (FromDay) |
 | Open | button on `tile`, panel shown; appears without motion beyond a 120ms fade |
 | Import pending | the import summary and Cancel · Import under the data buttons |
 | Result | an InlineMessage (success, or error with what to do) |

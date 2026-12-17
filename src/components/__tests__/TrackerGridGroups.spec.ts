@@ -107,6 +107,18 @@ describe('a group in the week (K277 to K279)', () => {
     expect(toggle().attributes('aria-expanded')).toBe('false')
   })
 
+  it('counts a member as a run only on the days it is one (F13)', () => {
+    // Push Ups a run on Tuesday alone, as a rolling window's two weeks can have it.
+    mountGrid({
+      countsFor: (id: string) => (id === 'pu' ? [3, 2, 0, 0, 0, 0, 0] : COUNTS[id]),
+      recoveryFor: (item: { id: string }) =>
+        Array.from({ length: 7 }, (_, i) => item.id === 'pu' && i === 1),
+    })
+    const days = wrapper!.findAll('[data-testid="group-day"]')
+    // Monday: 3 sets and 2. Tuesday: a run's day counts 1, and the missed mark 1.
+    expect(days.slice(0, 2).map((d) => d.attributes('data-count'))).toEqual(['5', '2'])
+  })
+
   it('leaves a day whose week plans none of its items without a box', () => {
     mountGrid({ plannedFor: () => [true, false, true, true, true, true, true] })
     const days = wrapper!.findAll('[data-testid="group-day"]')

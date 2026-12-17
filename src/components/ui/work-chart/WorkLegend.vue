@@ -1,3 +1,13 @@
+<script setup lang="ts">
+withDefaults(
+  defineProps<{
+    /** Whether any week is to come: a plain tracker has none, so no "Still to come" (K289). */
+    toCome?: boolean
+  }>(),
+  { toCome: true },
+)
+</script>
+
 <!--
   The work charts' legend (WorkChart card, K180), in caption ink-secondary: Planned (a 1.5px
   ink-secondary outline), Still to come (a dashed control-border outline) and Done (pen). The
@@ -15,7 +25,7 @@
       />
       Planned
     </li>
-    <li class="inline-flex items-center gap-2">
+    <li v-if="toCome" class="inline-flex items-center gap-2">
       <span
         class="inline-block h-3 w-[18px] rounded-[2px] border-[1.5px] border-dashed border-control-border"
         aria-hidden="true"

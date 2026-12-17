@@ -11,17 +11,22 @@ const props = withDefaults(
     title: string
     /** Which edges of the trigger and panel line up; the Settings popover aligns right edges. */
     align?: 'start' | 'center' | 'end'
+    /**
+     * The title's type: `title-2`, or `label` for a panel that is one short choice, as a field's
+     * label (FromDay's "Count changes from", K286).
+     */
+    heading?: 'title' | 'label'
     /** Classes for the panel. */
     class?: HTMLAttributes['class']
   }>(),
-  { align: 'end', class: undefined },
+  { align: 'end', heading: 'title', class: undefined },
 )
 
 defineSlots<{
   /** The control that opens the popover, usually an IconButton; it gets aria-expanded. */
   trigger: () => unknown
-  /** The panel's contents under the title. */
-  default?: () => unknown
+  /** The panel's contents under the title; `titleId` labels a group inside it (a radiogroup). */
+  default?: (props: { titleId: string }) => unknown
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -84,9 +89,15 @@ function onKeydownCapture(event: KeyboardEvent): void {
       :class="cn(popoverVariants(), props.class)"
       @keydown.capture="onKeydownCapture"
     >
-      <h2 :id="titleId" ref="titleEl" class="title-2 text-ink">{{ title }}</h2>
-      <div class="mt-4">
-        <slot />
+      <h2
+        :id="titleId"
+        ref="titleEl"
+        :class="heading === 'label' ? 'label text-ink' : 'title-2 text-ink'"
+      >
+        {{ title }}
+      </h2>
+      <div :class="heading === 'label' ? 'mt-1' : 'mt-4'">
+        <slot :title-id="titleId" />
       </div>
     </PopoverContent>
   </PopoverRoot>

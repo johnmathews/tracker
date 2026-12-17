@@ -156,6 +156,18 @@ const FORMATS: Record<string, Format> = {
     details: ['fields', 'notes'],
     cachedItem: ['2026-10-19'],
     tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
+  }, // Day values (docs/architecture.md §2): a section keeps its plans' day values beside them, which
+  // an older tab would strip, and its next plan write would then clear them on the server.
+  'tracker-cache-v11:': {
+    marks: MARK_NAMES,
+    exercise: ['duration', 'id', 'measure', 'name', 'perSide', 'reps', 'sets', 'target', 'weight'],
+    cardio: ['distance', 'duration', 'id', 'name', 'target'],
+    food: ['id', 'name', 'target'],
+    sections: ['sections', 'settings', 'trackers'],
+    section: ['counts', 'days', 'detailRevs', 'details', 'log', 'plans', 'rest', 'revs'],
+    details: ['fields', 'notes'],
+    cachedItem: ['2026-10-19'],
+    tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
   },
 }
 
@@ -204,9 +216,12 @@ describe('the stored format (K14)', () => {
     const counts = { '2026-10-19': { sq: [2, 0, 0, 0, 0, 0, 0] } }
     // A rest day, so a format that keeps rest days shows its key (K218).
     const rest = { '2026-10-19': [false, false, true, false, false, false, false] }
+    // A week's plan with a day value, so a format that keeps day values shows its key.
+    const plans = { '2026-10-19': [{ id: 'sq', name: 'Squats', sets: 3, reps: 5, target: 3 }] }
+    const days = { '2026-10-19': { '0': { sq: { reps: 4 } } } }
     const state = normaliseState({
       trackers: [tracker],
-      sections: { exercise: { log, counts, rest, details: { sq: item } } },
+      sections: { exercise: { plans, log, counts, rest, days, details: { sq: item } } },
       probe: 'not a key',
     })!
     const now = {

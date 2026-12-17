@@ -604,6 +604,14 @@ MIGRATIONS = [
     ALTER TABLE settings ADD COLUMN week_view TEXT NOT NULL DEFAULT 'week'
         CHECK (week_view IN ('week', 'last7', 'last14'));
     """,
+    # A plan's day values (docs/api.md §3, Day values): for Monday to Saturday, the fields of each
+    # item whose value that day differs from the item's own in `items_json`, which holds the
+    # values in force at the end of the week, Sunday's. NULL is a week with none, as every stored
+    # plan reads: the same all week. It only adds a column, so older code reads the table
+    # unchanged.
+    """
+    ALTER TABLE plans ADD COLUMN days_json TEXT;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

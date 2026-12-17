@@ -1,4 +1,5 @@
 import { isRecord } from '@/lib/storage'
+import type { Work, WorkWeek } from '@/lib/programmes'
 
 /**
  * The one way the client talks to the API (docs/api.md). Every reply becomes a typed result, so
@@ -15,6 +16,8 @@ import { isRecord } from '@/lib/storage'
 export type ConflictBody = {
   rev: number
   items?: unknown
+  /** A stale plan's: the server's day values for the week, `{}` for none (docs/api.md §3). */
+  days?: unknown
   details?: unknown
   tracker?: unknown
   /** A stale programme change's: the change previewed again (spec §7.3). */
@@ -265,4 +268,71 @@ export async function stream(
     clearTimeout(timer)
     signal?.removeEventListener('abort', stop)
   }
+}
+
+// -- a plain tracker's work (K289; docs/api.md, work-charts spec §7) --
+
+function isWorkWeek(v: unknown): v is WorkWeek {
+  return (
+    isRecord(v) &&
+    typeof v.monday === 'string' &&
+    Array.isArray(v.programmeWeeks) &&
+    v.programmeWeeks.every((n) => typeof n === 'number') &&
+    typeof v.planned === 'number' &&
+    (v.done === null || typeof v.done === 'number')
+  )
+}
+
+/** Whether a record holds a series: its unit, and its weeks. */
+function isSeries(v: Record<string, unknown>): boolean {
+  return typeof v.unit === 'string' && Array.isArray(v.weeks) && v.weeks.every(isWorkWeek)
+}
+
+const MEASURES = ['work', 'reps', 'steps', 'seconds', 'distance', 'time']
+
+/** Whether a reply is the work shape (spec §3): a total or null, and every activity's series. */
+export function isWork(v: unknown): v is Work {
+  if (!isRecord(v) || !Array.isArray(v.activities)) return false
+  const total: unknown = v.total
+  const totalOk =
+    total === null ||
+    (isRecord(total) &&
+      isSeries(total) &&
+      Array.isArray(total.leftOut) &&
+      total.leftOut.every((n: unknown) => typeof n === 'string'))
+  return (
+    totalOk &&
+    v.activities.every(
+      (a: unknown) =>
+        isRecord(a) &&
+        isSeries(a) &&
+        typeof a.key === 'string' &&
+        typeof a.name === 'string' &&
+        typeof a.measure === 'string' &&
+        MEASURES.includes(a.measure),
+    )
+  )
+}
+
+/**
+ * A plain tracker's work over its last `weeks` weeks up to this one (`GET /trackers/{id}/work`,
+ * K289), read as `user`, so a reply meant for another account is refused. A reply that isn't the
+ * work shape counts as the server's problem, as a 5xx does, so a chart never draws from it. A
+ * refusal (404 for a tracker the server lacks, 409 for a programme's) passes on as it is.
+ */
+export async function trackerWork(
+  tracker: string,
+  weeks: number,
+  user: string,
+): Promise<ApiResult<Work>> {
+  const res = await request<unknown>(
+    'GET',
+    `/trackers/${encodeURIComponent(tracker)}/work?weeks=${weeks}`,
+    undefined,
+    { 'X-Expected-User': user },
+  )
+  if (!res.ok) return res
+  return isWork(res.data)
+    ? { ok: true, data: res.data }
+    : { ok: false, error: { kind: 'server', status: 200 } }
 }

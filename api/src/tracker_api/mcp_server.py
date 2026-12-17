@@ -477,7 +477,20 @@ CARRIED_HELP = (
 )
 UNDO_HELP = (
     "The result has the week's items `before` and `after`, in these words and with their notes, "
-    "so a change can be undone by hand."
+    "so a change can be undone by hand. update_item's change counts from a day, `from` in its "
+    "result, and its `before` and `after` are the items as they stand that day: to undo it, send "
+    "the fields it changed at their `before` values, with `from_date` set to that `from`. A "
+    "change from a day also replaces a later change that week to the same field, which that undo "
+    "doesn't bring back: `week_summary`'s `changes` shows any before the change."
+)
+#: update_item's day (W6): the change counts from it, and the days before keep their values.
+FROM_DATE_HELP = (
+    "The day the change counts from, YYYY-MM-DD, a day of `week`. The fields given that follow "
+    "the day (sets, reps, seconds, per_side, weight_kg, distance_km, times_a_week) take their new "
+    "values from it to Sunday, and the days before keep theirs: 15 reps from today, a "
+    "Wednesday, leaves Monday's and Tuesday's 12. Monday changes the whole week. Defaults to "
+    "today in the current week and to Monday in any other week. A name, group or measure is the "
+    "week's whatever the day, and a note goes to the current week."
 )
 ItemIdArg = Annotated[str, Field(description="The item's `id`, from `week_summary` or `goals`.")]
 SetsArg = Annotated[
@@ -580,6 +593,19 @@ COUNTS_HELP = (
     "day without a count. An exercise's `measure` is `steps` when its reps are steps, and `run` "
     "for a run, which has `recovery_days` instead of `counts`: the days of recovery the run "
     "needs, 0 (an easy run) to 3, Monday first, null for a day without."
+)
+#: What the reads of a week say about an item's amounts and a plan changed mid-week (W5, D7).
+AMOUNTS_HELP = (
+    "Each item has its amounts as they stand on the week's last day, each only when it has one: "
+    "an exercise's `sets`, then `seconds` (a set's) for a timed exercise or a hold, `steps` for "
+    "one whose `measure` is steps (a set's; `update_item` takes them as `reps`) or else `reps`, "
+    "then `per_side` and `weight_kg` (a run has only its weight); a cardio item's `seconds` (the "
+    "whole session's) and `distance_km`. A plan can change during the week from a chosen day, "
+    "and the earlier days keep their own values: then the item has `changes`, each stretch of "
+    "days in a row, `from` and `to` (dates), with the values that change, such as `reps` 12 from "
+    "Monday to Tuesday and 15 from Wednesday to Sunday. A stretch's `target` is the "
+    "times-a-week goal those days count at, and the item's `target` is the week's, their sum "
+    "over 7, rounded up. A week whose values hold all week has no `changes`."
 )
 SETS_HELP = (
     "How many sets were done that day, 1 to 20 (K198). Only for a strength or mobility item "
@@ -901,9 +927,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         title="Week summary",
         description="How one week of one tracker went: each item's marks against its "
         "times-a-week goal, which goals were met, and which days met the daily target, as the "
-        "app shows that week. A cardio item also has its `seconds` and `distance_km` when it has "
-        f"them. {COUNTS_HELP} {REST_HELP} {DAILY_GOAL_OFF} Call it to answer 'how is my training "
-        "going this week'. A week "
+        f"app shows that week. {AMOUNTS_HELP} {COUNTS_HELP} {REST_HELP} {DAILY_GOAL_OFF} Call it "
+        "to answer 'how is my training going this week'. A week "
         "with no plan of its own shows the plan it carries forward (`plan_week`), or the "
         "defaults (`plan_week` is null; only the first Strength and Food trackers have any). "
         f"{SHOWN_HELP} The result also has `this_week` and `today`, the account's current week "
@@ -935,7 +960,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="Several weeks of one tracker side by side, oldest first, each shaped like "
         "`week_summary`: call it to compare weeks or see a trend over a month or two. At most 26 "
         "weeks. Defaults to the last 4 weeks ending this week. Weeks the tracker doesn't show in "
-        f"are left out. {REST_HELP} {NOTES_CUT}",
+        f"are left out. {AMOUNTS_HELP} {REST_HELP} {NOTES_CUT}",
         annotations=READ_ONLY,
     )
     def weeks(
@@ -976,11 +1001,11 @@ def _add_tools(server: MCPServer, config: Config) -> None:
 
     @server.tool(
         title="Item history",
-        description="One item of one tracker over the last weeks: its goal and marks in each "
-        "week that shows it, and whether the goal was met. Call it for 'how are my squats "
-        "going'. Get `item_id` from `week_summary` or `goals`. Weeks that do not show the item, "
-        f"or not the tracker, have `in_plan` false. {COUNTS_HELP} `notes` is the item's whole "
-        "note in the "
+        description="One item of one tracker over the last weeks: its goal, amounts and marks "
+        "in each week that shows it, and whether the goal was met. Call it for 'how are my squats "
+        "going' or 'when did I go up to 15 reps'. Get `item_id` from `week_summary` or `goals`. "
+        "Weeks that do not show the item, or not the tracker, have `in_plan` false and no "
+        f"amounts. {AMOUNTS_HELP} {COUNTS_HELP} `notes` is the item's whole note in the "
         "current week, uncut (up to 20,000 characters), where the other reads cut it at 500: "
         "read it here before writing a note back.",
         annotations=READ_ONLY,
@@ -1002,7 +1027,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         title="Goals",
         description="What this week asks for, per tracker this week shows (`trackers`, in the "
         "week's order): each tracker's `id`, `name`, `kind` and `daily_target`, and its items "
-        "with their times-a-week goals (a cardio item with its `seconds` and `distance_km`). "
+        "with their times-a-week goals (a cardio item with its `seconds` and `distance_km`). An "
+        "item's goal is this week's: when it changes during the week, it counts each day's goal, "
+        "their sum over 7, rounded up. An exercise's sets, reps and weight are in `week_summary`. "
         "Then `daily_goal`, the 'My goals' note (`note`) and the limits note (`limits`: what the "
         "person has to work around, such as injuries, equipment, time or food), each in the "
         "person's own words and '' when there is none. While Daily goal is off, `daily_goal` is "
@@ -1216,7 +1243,10 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="Change one item in a week's plan: only the fields given change, and the "
         "item keeps its id and its marks. Use it to rename an item, change its goal "
         "(`times_a_week`), an exercise's measure, sets, reps, weight or group, a cardio item's "
-        f"seconds or distance, or its note. {SHOWN_HELP} {CARRIED_HELP} "
+        "seconds or distance, or its note. A change to an amount or the goal counts from a day "
+        "(`from_date`), today by default in the current week: the days before it keep their "
+        "values, as the reads' `changes` show, and `week_goal` in the result counts each day's "
+        f"goal. {SHOWN_HELP} {CARRIED_HELP} "
         f"{NOTE_HELP} A note alone copies no week. {UNDO_HELP} {PROGRAMME_TRACKER_HELP} A note "
         "alone is still taken there, since it changes no plan. Needs a write token.",
         annotations=SETTING,
@@ -1225,6 +1255,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         item_id: ItemIdArg,
         tracker: TrackerArg = None,
         week: WeekArg = None,
+        from_date: Annotated[str | None, Field(description=FROM_DATE_HELP)] = None,
         name: Annotated[str | None, Field(description="A new name, up to 80 characters.")] = None,
         measure: MeasureArg = None,
         sets: SetsArg = None,
@@ -1237,7 +1268,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         group: GroupArg = None,
         note: NoteArg = None,
         section: SectionArg = None,
-    ) -> edits.PlanEdit:
+    ) -> edits.ItemUpdate:
         fields = {
             "name": name,
             "measure": measure,
@@ -1254,7 +1285,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         ref, target = _ref(tracker, section), week or config.this_week()
         return _writing(
             config,
-            lambda c, uid: edits.update_item(c, config, uid, ref, target, item_id, fields),
+            lambda c, uid: edits.update_item(
+                c, config, uid, ref, target, item_id, fields, from_day=from_date
+            ),
         )
 
     @server.tool(

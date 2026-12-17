@@ -8,6 +8,8 @@ import { usePlannerStore } from '@/stores/planner'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
+import { useSessionStore } from '@/stores/session'
+import { useSyncStore } from '@/stores/sync'
 import { editorOf, leaveNotes, typeNotes } from '@/components/ui/__tests__/notesKit'
 import type { Cardio, Exercise, Food } from '@/lib/storage'
 import type { Section } from '@/lib/trackerTypes'
@@ -514,6 +516,27 @@ describe('this week’s plan', async () => {
     expect(section('plan').text()).not.toContain('Enter 7 or fewer.')
     await type(field('target'), '0')
     expect(stored().target).toBe(0)
+  })
+
+  it('counts an edit on a Wednesday from Wednesday, keeping Monday’s and Tuesday’s values (D5)', async () => {
+    mountPage()
+    await type(field('sets'), '5')
+    await type(field('target'), '4')
+    const trackers = useTrackersStore()
+    const ks = (day: number) =>
+      trackers.dayItemsOf('exercise', day, WEEK).find((it) => it.id === 'ks') as Exercise
+    expect([0, 1, 2, 6].map((d) => [ks(d).sets, ks(d).target])).toEqual([
+      [3, 3],
+      [3, 3],
+      [5, 4],
+      [5, 4],
+    ])
+    expect(trackers.daysOf('exercise', WEEK)).toEqual({
+      '0': { ks: { sets: 3, target: 3 } },
+      '1': { ks: { sets: 3, target: 3 } },
+    })
+    // The page shows the plan as it stands from today.
+    expect(field('sets').element.value).toBe('5')
   })
 
   it('applies each change to this week’s plan at once', async () => {
@@ -1418,5 +1441,242 @@ describe('the Group field (K280)', () => {
     useTrackersStore().setProgrammes(['exercise'])
     mountPage('exercise', 'ks')
     expect(wrapper!.find('[data-testid="item-group-field"]').exists()).toBe(false)
+  })
+})
+
+describe('the day a change counts from (K286) and the change in force (K288)', () => {
+  // Reka's Popover reaches for these; jsdom has none.
+  globalThis.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  Element.prototype.scrollIntoView ??= () => {}
+
+  /** Lets Reka's queued work (focus, presence) settle. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  const line = () => wrapper!.get('#item-from-day')
+  const goal = () => wrapper!.find('[data-testid="item-week-goal"]')
+  const days = () => useTrackersStore().daysOf('exercise', WEEK)
+  async function pick(day: number): Promise<void> {
+    document.getElementById('item-from-day-change')!.click()
+    await settle()
+    document.getElementById(`item-from-day-day-${day}`)!.click()
+    await settle()
+  }
+
+  it('says under the fields that a change counts from today, with Change day', () => {
+    mountPage()
+    expect(line().text()).toBe('Changes count from today, Wed 21 Oct. Change day')
+    expect(line().get('strong').text()).toBe('Wed 21 Oct')
+    expect(section('plan').find('#item-from-day-change').exists()).toBe(true)
+    expect(goal().exists()).toBe(false)
+  })
+
+  it('counts from Monday, the whole week, on another week, and offers all its days', async () => {
+    usePlannerStore().prevWeek()
+    mountPage()
+    expect(line().text()).toBe('Changes count from Mon 12 Oct, the whole week. Change day')
+    document.getElementById('item-from-day-change')!.click()
+    await settle()
+    const rows = [...document.querySelectorAll('[role="radio"]')]
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'Mon 12 Oct, the whole week',
+      'Tue 13 Oct',
+      'Wed 14 Oct',
+      'Thu 15 Oct',
+      'Fri 16 Oct',
+      'Sat 17 Oct',
+      'Sun 18 Oct',
+    ])
+    expect(rows[0]!.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('says a reps change in one sentence, Monday and Tuesday keeping theirs, ending in Change day', async () => {
+    mountPage()
+    await type(field('reps'), '20')
+    expect(days()).toEqual({ '0': { ks: { reps: 15 } }, '1': { ks: { reps: 15 } } })
+    expect(line().text()).toBe('From today, Wed 21 Oct: 20 reps. Mon and Tue keep 15. Change day')
+    expect(line().get('strong').text()).toBe('Wed 21 Oct')
+    // One line: the sentence takes the from-day line's place.
+    expect(wrapper!.text()).not.toContain('Changes count from')
+    expect(goal().exists()).toBe(false)
+  })
+
+  it('adds the week’s goal and how its days count for a Times a week change', async () => {
+    mountPage()
+    await type(field('reps'), '20')
+    await type(field('target'), '5')
+    expect(line().text()).toBe(
+      'From today, Wed 21 Oct: 20 reps, 5 times a week. Mon and Tue keep 15 reps, 3 times a week. Change day',
+    )
+    // (3 + 3 + 5 × 5) / 7 = 4.4, rounded up.
+    expect(goal().text()).toBe(
+      'This week’s goal is 5. Mon and Tue count at 3 a week, the other days at 5.',
+    )
+    expect(goal().get('strong').text()).toBe('5')
+  })
+
+  it('counts an edit from the day picked: Tuesday, then Monday keeps the old value', async () => {
+    mountPage()
+    await pick(1)
+    expect(line().text()).toBe('Changes count from Tue 20 Oct. Change day')
+    expect(document.activeElement?.id).toBe('item-from-day-change')
+    await type(field('reps'), '20')
+    expect(days()).toEqual({ '0': { ks: { reps: 15 } } })
+    expect(line().text()).toBe('From Tue 20 Oct: 20 reps. Mon keeps 15. Change day')
+  })
+
+  it('moves the change in force to the day picked from the sentence’s Change day', async () => {
+    mountPage()
+    await type(field('reps'), '20')
+    document.getElementById('item-from-day-change')!.click()
+    await settle()
+    // The change's own day is chosen.
+    expect(document.getElementById('item-from-day-day-2')!.getAttribute('aria-checked')).toBe(
+      'true',
+    )
+    document.getElementById('item-from-day-day-1')!.click()
+    await settle()
+    expect(days()).toEqual({ '0': { ks: { reps: 15 } } })
+    expect(line().text()).toBe('From Tue 20 Oct: 20 reps. Mon keeps 15. Change day')
+    // From Monday the change is the whole week's: no change left, and the line says the day.
+    await pick(0)
+    expect(days()).toEqual({})
+    expect(stored().reps).toBe(20)
+    expect(line().text()).toBe('Changes count from Mon 19 Oct, the whole week. Change day')
+  })
+
+  it('moves only the change in force: an earlier change of another field stays on its day', async () => {
+    // Found in review: reps 15 → 20 from Tuesday, then the goal 3 → 5 from Wednesday. Moving the
+    // goal's change to Monday used to take Tuesday's reps to Monday too.
+    mountPage()
+    const trackers = useTrackersStore()
+    trackers.updateItem('exercise', 'ks', { ...stored(), reps: 20 }, 1)
+    trackers.updateItem('exercise', 'ks', { ...stored(), target: 5 }, 2)
+    await settle()
+    expect(days()).toEqual({
+      '0': { ks: { reps: 15, target: 3 } },
+      '1': { ks: { target: 3 } },
+    })
+    await pick(0)
+    expect(days()).toEqual({ '0': { ks: { reps: 15 } } })
+    expect(stored()).toMatchObject({ reps: 20, target: 5 })
+  })
+
+  it('starts again at today when the page shows another week and comes back', async () => {
+    mountPage()
+    await pick(0)
+    expect(line().text()).toBe('Changes count from Mon 19 Oct, the whole week. Change day')
+    usePlannerStore().prevWeek()
+    await nextTick()
+    usePlannerStore().nextWeek()
+    await nextTick()
+    expect(line().text()).toBe('Changes count from today, Wed 21 Oct. Change day')
+  })
+
+  it('isn’t there for an item not in the week', () => {
+    trackerView('exercise').plans['2026-10-19'] = [{ ...PU }]
+    mountPage()
+    expect(wrapper!.find('#item-from-day').exists()).toBe(false)
+  })
+})
+
+/**
+ * A plain activity's Work chart (K289, mockup 261216-plan-changes-from-a-day, option 4A): inside
+ * This week's plan, read from the server once the tracker's changes have synced, its weeks
+ * labelled by their Monday's date.
+ */
+describe('Work on a plain activity (K289)', () => {
+  const week = (monday: string, planned: number, done: number | null) => ({
+    monday,
+    programmeWeeks: [],
+    planned,
+    done,
+  })
+  const WORK = {
+    total: {
+      unit: 'reps',
+      leftOut: ['Kettlebell swings'],
+      weeks: [week('2026-10-12', 144, 144), week(WEEK, 127, 105)],
+    },
+    activities: [
+      {
+        key: 'pu',
+        name: 'Push-ups',
+        measure: 'reps',
+        unit: 'reps',
+        weeks: [week('2026-10-12', 144, 144), week(WEEK, 127, 105)],
+      },
+    ],
+  }
+  let paths: string[]
+
+  function serve(reply: unknown | 'offline'): void {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        paths.push(String(input))
+        if (reply === 'offline') throw new TypeError('Failed to fetch')
+        return Response.json(reply)
+      }),
+    )
+  }
+
+  beforeEach(() => {
+    paths = []
+    useSessionStore().user = 'alice'
+    useSyncStore().loaded = true
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const work = () => section('plan').get('[data-testid="activity-work"]')
+
+  it('ends This week’s plan with the activity’s chart, its line and a legend with no weeks to come', async () => {
+    serve(WORK)
+    mountPage('exercise', 'pu')
+    await flushPromises()
+    expect(paths).toEqual(['/api/trackers/exercise/work?weeks=8'])
+    expect(work().get('h3').text()).toBe('Work')
+    expect(work().get('[data-testid="activity-work-line"]').text()).toBe(
+      'This week: 105 reps of 127 reps planned.',
+    )
+    expect(
+      work()
+        .findAll('[data-testid="work-chart-legend"] li')
+        .map((l) => l.text()),
+    ).toEqual(['Planned', 'Done'])
+    expect(work().get('[data-testid="work-chart"]').attributes('height')).toBe('200')
+    expect(work().get('text[data-current]').text()).toBe('19 Oct')
+    expect(work().get('[data-testid="work-chart"]').attributes('aria-label')).toBe(
+      'Push-ups: total reps planned and done, week by week',
+    )
+  })
+
+  it('has none for an activity the server sends no series for', async () => {
+    serve(WORK)
+    mountPage('exercise', 'ks')
+    await flushPromises()
+    expect(section('plan').find('[data-testid="activity-work"]').exists()).toBe(false)
+    expect(section('plan').find('[data-testid="activity-work-error"]').exists()).toBe(false)
+  })
+
+  it('reads nothing for a food, which has no amounts', async () => {
+    serve(WORK)
+    mountPage('diet', 'fish')
+    await flushPromises()
+    expect(paths).toEqual([])
+    expect(wrapper!.find('[data-testid="activity-work"]').exists()).toBe(false)
+  })
+
+  it('says it can’t load the chart when offline with nothing read yet', async () => {
+    serve('offline')
+    mountPage('exercise', 'pu')
+    await flushPromises()
+    expect(section('plan').get('[data-testid="activity-work-error"]').text()).toBe(
+      'Can’t reach the server, so the work chart couldn’t load. Try again when you’re online.',
+    )
   })
 })

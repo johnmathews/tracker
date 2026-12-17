@@ -148,11 +148,58 @@ describe('itemHistory', () => {
       fallback: [],
     })
     // 26 October carries 19 October's plan forward, so its count reads against 3 sets.
-    expect(weeks[0]).toMatchObject({ counts: [3, 0, 0, 0, 0, 0, 0], sets: 3 })
-    expect(weeks[1]).toMatchObject({ counts: [2, 0, 0, 0, 0, 0, 0], sets: 3 })
+    expect(weeks[0]).toMatchObject({ counts: [3, 0, 0, 0, 0, 0, 0], sets: [3, 3, 3, 3, 3, 3, 3] })
+    expect(weeks[1]).toMatchObject({ counts: [2, 0, 0, 0, 0, 0, 0], sets: [3, 3, 3, 3, 3, 3, 3] })
     // A week with no count carries neither.
     expect(weeks[2]).not.toHaveProperty('counts')
     expect(weeks[2]).not.toHaveProperty('sets')
+  })
+
+  it('takes a week’s goal from its days’ goals, and a carried week’s from its item (D3)', () => {
+    const plans: Plans<Tracked> = { '2026-10-19': [{ ...PU, target: 5 }] }
+    // No goal on Monday and Tuesday, 5 from Wednesday: (0 + 0 + 5 × 5) / 7 is 3.6, so 4.
+    const days = { '2026-10-19': { '0': { pu: { target: 0 } }, '1': { pu: { target: 0 } } } }
+    const log: Log = {
+      '2026-10-26': { pu: [G, G, G, G, _, _, _] },
+      '2026-10-19': { pu: [_, _, G, G, G, G, _] },
+    }
+    const weeks = itemHistory({
+      plans,
+      log,
+      days,
+      id: 'pu',
+      week: '2026-10-26',
+      currentWeek: '2026-10-26',
+      fallback: [],
+    })
+    // 26 October carries 19 October's plan with Sunday's goal all week; 19 October counts its days.
+    expect(weeks.map((w) => w.goal)).toEqual([5, 4])
+    expect(weeks.map(weekMet)).toEqual([false, true])
+  })
+
+  it('reads each day’s count against that day’s sets, from its week’s own day values (D6)', () => {
+    const plans: Plans<Tracked> = { '2026-10-19': [{ ...PU, sets: 3 } as Tracked] }
+    // 2 sets on Monday and Tuesday, 3 from Wednesday.
+    const days = { '2026-10-19': { '0': { pu: { sets: 2 } }, '1': { pu: { sets: 2 } } } }
+    const weeks = itemHistory({
+      plans,
+      log: {
+        '2026-10-26': { pu: ['partial-solid', _, _, _, _, _, _] },
+        '2026-10-19': { pu: ['great-solid', _, 'great-solid', _, _, _, _] },
+      },
+      counts: {
+        '2026-10-26': { pu: [2, 0, 0, 0, 0, 0, 0] },
+        '2026-10-19': { pu: [2, 0, 3, 0, 0, 0, 0] },
+      },
+      days,
+      id: 'pu',
+      week: '2026-10-26',
+      currentWeek: '2026-10-26',
+      fallback: [],
+    })
+    // 26 October carries Sunday's 3 sets all week.
+    expect(weeks[0]!.sets).toEqual([3, 3, 3, 3, 3, 3, 3])
+    expect(weeks[1]!.sets).toEqual([2, 2, 3, 3, 3, 3, 3])
   })
 
   it('marks a run’s counted week as days of recovery, and a week of reps not (K240)', () => {
@@ -166,7 +213,11 @@ describe('itemHistory', () => {
       currentWeek: '2026-10-19',
       fallback: [],
     })
-    expect(weeks[0]).toMatchObject({ counts: [1, 0, 4, 0, 0, 0, 0], sets: 0, recovery: true })
+    expect(weeks[0]).toMatchObject({
+      counts: [1, 0, 4, 0, 0, 0, 0],
+      sets: [0, 0, 0, 0, 0, 0, 0],
+      recovery: true,
+    })
     const reps = itemHistory({
       plans: { '2026-10-19': [{ ...PU, sets: 2 } as Tracked] },
       log: { '2026-10-19': { pu: ['great-solid', _, _, _, _, _, _] } },

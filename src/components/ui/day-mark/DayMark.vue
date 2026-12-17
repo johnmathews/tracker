@@ -38,8 +38,13 @@ const props = withDefaults(
      * pen, whatever the set, and said in the name; 0 for none, which draws the mark as the set does.
      */
     count?: number
-    /** The item's sets, which the name counts against: "1 of 2 sets". */
+    /** The item's sets that day, which the name counts against: "1 of 2 sets". */
     sets?: number
+    /**
+     * The day's amount in a week whose amount changed on a day (K287), which a counted day's name
+     * says after its sets: "2 of 2 sets of 12 reps".
+     */
+    amount?: string
     /**
      * A run's day (K240): the count is days of recovery plus one, drawn and named as the days:
      * "0" and "Easy run, 0 days of recovery" for a count of 1.
@@ -71,6 +76,7 @@ const props = withDefaults(
     count: 0,
     sets: 0,
     recovery: false,
+    amount: undefined,
     seed: undefined,
     fill: false,
     animation: 'none',

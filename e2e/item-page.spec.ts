@@ -162,11 +162,13 @@ test.describe('desktop', () => {
     await nameOf(page, 'Squats').click()
     await page.getByLabel('Sets').fill('5')
     await page.getByRole('link', { name: 'Back to the week' }).click()
-    await expect(
-      grid(page)
-        .getByRole('row', { name: /Squats/ })
-        .getByTestId('item-detail'),
-    ).toHaveText(['5 × 15', '16 kg'])
+    // The change counts from today, Wednesday, so the chip says it (K287); the weight is as it was.
+    const chips = grid(page)
+      .getByRole('row', { name: /Squats/ })
+      .getByTestId('item-detail')
+    await expect(chips.first().locator('[aria-hidden="true"]')).toHaveText('3 → 5 × 15 from Wed')
+    await expect(chips.first().locator('.sr-only')).toHaveText('3 × 15, then 5 × 15 from Wednesday')
+    await expect(chips.nth(1)).toHaveText('16 kg')
   })
 
   test('recent weeks match the log', async ({ page }) => {

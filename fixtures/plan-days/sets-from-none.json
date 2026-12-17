@@ -1,0 +1,30 @@
+{
+  "description": "A plank held 45 seconds with no sets on Monday and Tuesday, 3 × 60 seconds from Wednesday: a day without sets counts none, so Monday's count is not kept, and Wednesday's 1 reads 1 of 3",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [{ "id": "pk", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3 }],
+  "days": {
+    "0": { "pk": { "sets": 0, "duration": 45 } },
+    "1": { "pk": { "sets": 0, "duration": 45 } }
+  },
+  "counts": { "pk": [2, 0, 1, 0, 0, 0, 0] },
+  "expected": {
+    "dayItems": [
+      [{ "id": "pk", "name": "Plank", "reps": 0, "duration": 45, "target": 3 }],
+      [{ "id": "pk", "name": "Plank", "reps": 0, "duration": 45, "target": 3 }],
+      [{ "id": "pk", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3 }],
+      [{ "id": "pk", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3 }],
+      [{ "id": "pk", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3 }],
+      [{ "id": "pk", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3 }],
+      [{ "id": "pk", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3 }]
+    ],
+    "items": {
+      "pk": {
+        "goal": 3,
+        "countedSets": [0, 0, 3, 3, 3, 3, 3],
+        "marks": [null, null, "partial-solid", null, null, null, null],
+        "kept": [0, 0, 1, 0, 0, 0, 0]
+      }
+    }
+  }
+}

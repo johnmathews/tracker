@@ -189,4 +189,41 @@ describe('Popover', () => {
     expect(value).not.toMatch(/ring|outline-none|animate-|zoom|slide/)
     expect(value).toContain('motion-safe:duration-120')
   })
+
+  it('titles a short choice in label, and gives its contents the title’s id (FromDay, K286)', async () => {
+    let seen = ''
+    const Choice = defineComponent({
+      setup() {
+        const open = ref(false)
+        return () =>
+          h(
+            Popover,
+            {
+              title: 'Count changes from',
+              heading: 'label',
+              align: 'start',
+              open: open.value,
+              'onUpdate:open': (value: boolean) => (open.value = value),
+            },
+            {
+              trigger: () => h('button', { id: 'trigger', type: 'button' }, 'Change day'),
+              default: ({ titleId }: { titleId: string }) => {
+                seen = titleId
+                return h('div', { role: 'radiogroup', 'aria-labelledby': titleId })
+              },
+            },
+          )
+      },
+    })
+    mount(Choice, { attachTo: document.body })
+    byId('trigger').click()
+    await settle()
+    const title = panel()!.querySelector('h2')!
+    expect(title.classList).toContain('label')
+    expect(title.classList).not.toContain('title-2')
+    expect(seen).toBe(title.id)
+    expect(panel()!.querySelector('[role="radiogroup"]')!.getAttribute('aria-labelledby')).toBe(
+      title.id,
+    )
+  })
 })

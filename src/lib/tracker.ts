@@ -10,6 +10,7 @@ import {
   type MarkSet,
 } from '@/lib/storage'
 import { TRACKER_TYPES, type Item, type TrackerTypeId } from '@/lib/trackerTypes'
+import type { PlanDays } from '@/lib/plans'
 
 /**
  * Anything tracked as a tick per day against a weekly goal: exercises and foods. Its notes are its
@@ -49,8 +50,36 @@ export function goalMet(total: number, target: number): boolean {
   return target > 0 && total >= target
 }
 
-export function goalsMet(items: Tracked[], week: WeekLog): number {
-  return items.filter((it) => goalMet(totalFor(week, it.id), it.target)).length
+/**
+ * The items whose week's goal is met: each one's goal counts its days (`weekGoal`, D3) when the
+ * week has day values `days`, its own; else it is the item's target.
+ */
+export function goalsMet(items: Tracked[], week: WeekLog, days: Readonly<PlanDays> = {}): number {
+  return items.filter((it) => goalMet(totalFor(week, it.id), weekGoal(it, days))).length
+}
+
+/**
+ * A week's goal from its days' targets (D3, the programmes' rule, K163): their sum over 7, rounded
+ * up. A day not given counts 0. Targets are whole numbers, so the sum is exact and a whole multiple
+ * of 7 divides exactly: a week with one target all week keeps it. As the API's `week_goal_from`.
+ */
+export function weekGoalFrom(targets: readonly number[]): number {
+  return Math.ceil(targets.reduce((sum, t) => sum + t, 0) / 7)
+}
+
+/**
+ * An item's goal for a week with day values `days` (D3): its seven days' targets, Monday's to
+ * Saturday's from `days` where they differ and Sunday's its own, by `weekGoalFrom`. A goal of 3
+ * changed to 5 from Wednesday is 5, and to 0 from Wednesday is 1. A week with none keeps the item's
+ * own target. As the API's `week_goal_of`; fixtures/plan-days/ holds the two to the same cases.
+ */
+export function weekGoal(item: Tracked, days: Readonly<PlanDays>): number {
+  const targets = [0, 1, 2, 3, 4, 5].map((day) => {
+    const values = days[String(day)]
+    const target = values && Object.hasOwn(values, item.id) ? values[item.id]!.target : undefined
+    return typeof target === 'number' ? target : item.target
+  })
+  return weekGoalFrom([...targets, item.target])
 }
 
 /**

@@ -52,6 +52,8 @@ type Section = {
   counts?: Record<string, Record<string, number[]>>
   /** The rest days (K218), a mask per week as the API keeps them; absent while there are none. */
   rest?: Record<string, number>
+  /** Each week's day values (K286), as `PUT /plans` sent them; absent while there are none. */
+  days?: Record<string, Record<string, unknown>>
   details: Record<string, Record<string, unknown>>
   revs: Record<string, number>
   detailRevs: Record<string, Record<string, number>>
@@ -155,7 +157,8 @@ function sectionOf(s: MockState, id: string): Section {
 /**
  * GET /api/state as the API sends it (docs/api.md §3): the trackers, then each one's plans, log,
  * rest days (K218, `{}` when none) and revisions under `sections`, its details by item and week and
- * their revisions under `detailsByWeek` and `detailRevsByWeek`, by tracker id.
+ * their revisions under `detailsByWeek` and `detailRevsByWeek`, by tracker id. A week with day
+ * values (K286) has them under the section's `days`.
  */
 function stateReply(s: MockState) {
   const by = <T>(pick: (d: Section) => T) =>
@@ -166,6 +169,7 @@ function stateReply(s: MockState) {
       plans: d.plans,
       log: d.log,
       ...(d.counts ? { counts: d.counts } : {}),
+      ...(d.days ? { days: d.days } : {}),
       rest: d.rest ?? {},
       revs: d.revs,
     })),
@@ -178,7 +182,8 @@ function stateReply(s: MockState) {
 /**
  * The tracker and plan writes, kept as the API keeps them, so a later read of the state returns
  * what the app wrote: `POST /trackers` adds one last, `PATCH /trackers/<id>` renames it or sets
- * its daily target, `POST /trackers/<id>/end` ends it, `PUT /plans/<id>/<week>` stores a plan and
+ * its daily target, `POST /trackers/<id>/end` ends it, `PUT /plans/<id>/<week>` stores a plan (with
+ * its day values) and
  * `PUT /ticks/<id>/<week>/<item>/<day>` a mark, `PUT /details/<id>/<item>/<week>` a week of an
  * item's details and `PUT /rest/<id>/<week>/<day>` a rest day or its clearing (K218).
  * Null for any other route.
@@ -221,6 +226,9 @@ function trackerReply(s: MockState, method: string, path: string, body: unknown)
   if (method === 'PUT' && plan) {
     const d = sectionOf(s, decodeURIComponent(plan[1]!))
     d.plans[plan[2]!] = b.items as Record<string, unknown>[]
+    const days = (b.days ?? {}) as Record<string, unknown>
+    if (Object.keys(days).length) d.days = { ...d.days, [plan[2]!]: days }
+    else if (d.days) delete d.days[plan[2]!]
     d.revs[plan[2]!] = (d.revs[plan[2]!] ?? 0) + 1
     return { rev: d.revs[plan[2]!] }
   }
@@ -406,6 +414,9 @@ export async function openApp(
     if (req.method() === 'GET' && path === '/tokens') return route.fulfill({ json: { tokens: [] } })
     if (req.method() === 'GET' && path === '/connections')
       return route.fulfill({ json: { connections: [] } })
+    // A plain tracker's work (K289): none, unless a spec routes it itself.
+    if (req.method() === 'GET' && /^\/trackers\/[^/]+\/work$/.test(path))
+      return route.fulfill({ json: { total: null, activities: [] } })
     let body: unknown = null
     try {
       body = req.postDataJSON()
@@ -428,7 +439,7 @@ export async function openApp(
       if (sessionStorage.getItem('e2e-seeded')) return
       sessionStorage.setItem('e2e-seeded', '1')
       localStorage.setItem('tracker-session-v1', JSON.stringify({ user: 'alice' }))
-      localStorage.setItem('tracker-cache-v10:alice', JSON.stringify(st))
+      localStorage.setItem('tracker-cache-v11:alice', JSON.stringify(st))
       localStorage.setItem('tracker-settings-v1', JSON.stringify({ theme }))
     },
     [cacheOf(s), theme] as const,
@@ -440,8 +451,9 @@ export async function openApp(
 }
 
 /**
- * The app's cache as it writes it (`tracker-cache-v10`): the state with each tracker's data whole,
- * its rest days as seven flags per week (K218).
+ * The app's cache as it writes it (`tracker-cache-v11`, K290): the state with each tracker's data
+ * whole, its rest days as seven flags per week (K218) and its day values as `days` (K286), so the
+ * app opens on a warm cache, as on a return visit.
  */
 function cacheOf(s: MockState) {
   const cached = (d: Section) => {
@@ -706,4 +718,90 @@ export async function openDemo(
   await page.waitForSelector('form')
   await settle(page)
   return { calls }
+}
+
+// -- a plain tracker's work (K289, K291) --
+
+/** Push Ups on Strength, 3 × 15 three times a week (K289's e2e). */
+export const PLAIN_PUSH_UPS = { id: 'pux', name: 'Push Ups', sets: 3, reps: 15, target: 3 }
+
+/** Eight Mondays to this one, Mon 19 Oct 2026 (the e2e's today is Wed 21 Oct). */
+const WORK_MONDAYS = [
+  '2026-08-31',
+  '2026-09-07',
+  '2026-09-14',
+  '2026-09-21',
+  '2026-09-28',
+  '2026-10-05',
+  '2026-10-12',
+  '2026-10-19',
+]
+const workSeries = (planned: number[], done: number[]) =>
+  WORK_MONDAYS.map((monday, i) => ({
+    monday,
+    programmeWeeks: [],
+    planned: planned[i]!,
+    done: done[i]!,
+  }))
+
+/**
+ * The Strength tracker's work as `GET /api/trackers/exercise/work` sends it (K289, spec §7), shaped
+ * as W7's Push Ups example: last week 108 of 108 reps, this week 105 of 127.
+ */
+export const PLAIN_WORK = {
+  total: {
+    unit: 'reps',
+    leftOut: ['Back extensions', 'Plank', 'Park run'],
+    weeks: workSeries(
+      [180, 180, 180, 180, 180, 180, 216, 235],
+      [180, 144, 180, 180, 180, 180, 216, 141],
+    ),
+  },
+  activities: [
+    {
+      key: 'pux',
+      name: 'Push Ups',
+      measure: 'reps',
+      unit: 'reps',
+      weeks: workSeries(
+        [108, 108, 108, 108, 108, 108, 108, 127],
+        [108, 72, 108, 108, 108, 108, 108, 105],
+      ),
+    },
+    {
+      key: 'pu',
+      name: 'Push-ups',
+      measure: 'reps',
+      unit: 'reps',
+      weeks: workSeries([72, 72, 72, 72, 72, 72, 108, 108], [72, 72, 72, 72, 72, 72, 108, 36]),
+    },
+    {
+      key: 'be',
+      name: 'Back extensions',
+      measure: 'seconds',
+      unit: 's',
+      weeks: workSeries([90, 90, 90, 90, 90, 90, 90, 90], [90, 60, 90, 90, 90, 90, 90, 30]),
+    },
+    {
+      key: 'plx',
+      name: 'Plank',
+      measure: 'seconds',
+      unit: 's',
+      weeks: workSeries(
+        [135, 135, 135, 135, 135, 135, 135, 135],
+        [135, 90, 135, 135, 135, 135, 135, 45],
+      ),
+    },
+  ],
+}
+
+/** Serves the Strength tracker's work (`PLAIN_WORK`), keeping each request's path and query. */
+export async function servePlainWork(page: Page): Promise<string[]> {
+  const asked: string[] = []
+  await page.route('**/api/trackers/exercise/work**', (route) => {
+    const url = new URL(route.request().url())
+    asked.push(`${url.pathname}${url.search}`)
+    return route.fulfill({ json: PLAIN_WORK })
+  })
+  return asked
 }

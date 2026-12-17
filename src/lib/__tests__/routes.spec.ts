@@ -26,6 +26,8 @@ import {
   settingsHref,
   settingsTabsFor,
   webHost,
+  workHref,
+  parseWorkHash,
 } from '@/lib/routes'
 
 afterEach(() => {
@@ -122,6 +124,18 @@ describe('a programme’s overview address (#/programme/<tracker>, spec §9.2)',
   it('reads nothing from an address that names no tracker id', () => {
     for (const hash of ['', '#/programme/', '#/programme/a/b', '#/programmes', '#/programme/A B'])
       expect(parseProgrammeHash(hash)).toBeNull()
+  })
+})
+
+describe('a plain tracker’s Work page address (#/work/<tracker>, K289)', () => {
+  it('names the tracker, and reads back what it wrote', () => {
+    expect(workHref('exercise')).toBe('#/work/exercise')
+    expect(parseWorkHash(workHref('xk3j9a2b1c'))).toBe('xk3j9a2b1c')
+  })
+
+  it('reads nothing from an address that names no tracker id', () => {
+    for (const hash of ['', '#/work/', '#/work/a/b', '#/works/exercise', '#/work/A B'])
+      expect(parseWorkHash(hash)).toBeNull()
   })
 })
 

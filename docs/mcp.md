@@ -42,10 +42,10 @@ starts empty.
 | --------------- | ---------------------------------------------------------------------------------- |
 | `whoami`        | Which account and scope the token has. Use it to test the link.                    |
 | `list_trackers` | Every tracker: id, name, kind, daily target, start and end weeks.                  |
-| `week_summary`  | How one week of one tracker went, item by item, against its goals, and each day's `rest`. |
-| `weeks`         | Several weeks of one tracker side by side, for a trend, each day with its `rest`.  |
-| `item_history`  | One item over the last weeks, and this week's whole note.                          |
-| `goals`         | This week's goals and daily target per tracker, and the My goals and limits notes. |
+| `week_summary`  | How one week of one tracker went, item by item: each item's amounts, `changes` when they change during the week, its marks against its goal, and each day's `rest`. |
+| `weeks`         | Several weeks of one tracker side by side, for a trend, each as `week_summary` gives it. |
+| `item_history`  | One item over the last weeks, with its goal, amounts and `changes` each week, and this week's whole note. |
+| `goals`         | This week's goals and daily target per tracker, and the My goals and limits notes. A goal changed during the week counts each day's. |
 | `consistency`   | The share of days and goals met in one tracker, the current runs, and `rest_days`. A rest day counts as met. |
 
 The "My goals" and limits notes are the person's own words: what they are working towards, and
@@ -57,7 +57,7 @@ Ask does in the app.
 | Tool                | Does                                                                        |
 | ------------------- | --------------------------------------------------------------------------- |
 | `add_item`          | Adds an item to the top of a week's plan, in any tracker (K275).            |
-| `update_item`       | Changes the fields given on one item, or its note.                          |
+| `update_item`       | Changes the fields given on one item, from a day of the week (`from_date`), or its note. |
 | `remove_item`       | Takes one item out of a week's plan.                                        |
 | `mark_day`          | Marks one item on one date, or clears the day.                              |
 | `set_rest_day`      | Makes one date a rest day in one tracker, or clears it.                     |
@@ -83,8 +83,8 @@ the met fields stay null, and `rest` and `rest_days` are still given.
 `exercises_a_day` sets the `exercise` tracker's target and `foods_a_day` the `diet` tracker's.
 
 `mark_day` can count sets (K198, K207), as a press does in the app. Give `sets`, 1 to 20, for an
-item on a strength or mobility tracker with 1 or more sets in that week's plan. The count sets the mark:
-`great-solid` once it reaches the item's sets, and `partial-solid` below them, so `mark` can be
+item on a strength or mobility tracker with 1 or more sets on that day in that week's plan. The count sets the mark:
+`great-solid` once it reaches the item's sets that day, and `partial-solid` below them, so `mark` can be
 null. `mark` is still required: a call without it is refused. A `mark` given beside the count
 must be that mark, or the call is refused with a sentence naming both. Any other item refuses
 `sets`. A mark without `sets` keeps no count for the day, so it clears one the day had.
@@ -107,6 +107,65 @@ empty `group` takes the item out of its group, to just after it. `week_summary`,
 it has one. Otherwise they give an item's `counts` when any day of the week has
 counted sets: seven numbers, Monday first, 0 for a day without a count. The marks and every
 other number read as before, and a counted day counts as one marked day.
+
+`week_summary`, `weeks` and `item_history` give each item's amounts as they stand on the week's
+last day, Sunday, each only when the item has one:
+
+- an exercise, strength or mobility: `sets`, then `seconds` (a set's) for a timed exercise or a
+  hold, `steps` for one measured in steps (`update_item` takes them as `reps`), or else `reps`,
+  then `per_side` and `weight_kg`
+- a run: `weight_kg` only
+- a cardio item: `seconds` (the whole session's) and `distance_km`
+- a food: none
+
+A plan can change during the week from a chosen day (`update_item`, below, or the app). The days
+before the change keep their own values. On such a week the item also has `changes`: the week cut
+into stretches of days in a row with the same values, Monday first. Each stretch has its `from`
+and `to` dates and the fields that change in the week. A field the item leaves out on those days
+reads 0, or false for `per_side`. A stretch's `target` is the goal those days count at. The item's
+`target` is the week's goal: each day's goal added up, over 7, rounded up. A goal of 3 changed to 5
+from Wednesday gives 5. Push Ups at 3 × 12 on Monday and Tuesday and 3 × 15 from Wednesday, in the
+week of 14 December, read:
+
+```json
+{
+  "sets": 3,
+  "reps": 15,
+  "changes": [
+    { "from": "2026-12-14", "to": "2026-12-15", "reps": 12 },
+    { "from": "2026-12-16", "to": "2026-12-20", "reps": 15 }
+  ]
+}
+```
+
+A week whose values hold all week has no `changes` key, and neither has a week that carries an
+earlier week's plan forward. `goals` gives each item's goal for the week by the same rule, and no
+amounts. `mark_day` judges counted sets against that day's own sets: with sets raised from 3 to 4
+from Wednesday, 3 sets counted on Monday make Monday `great-solid`.
+
+`update_item` counts a change from a day, `from_date` (`YYYY-MM-DD`, a day of `week`):
+
+- Left out, `from_date` is today in the current week and Monday in any other week. Monday changes
+  the whole week.
+- The fields given that follow the day take their new values from that day to Sunday: sets, reps,
+  seconds, per-side, weight, distance and `times_a_week`. The days before keep theirs, so 15 reps
+  from a Wednesday leaves Monday's and Tuesday's 12.
+- A field the call leaves out keeps each day's own value, so a change made earlier in the week from
+  another day stays.
+- Giving `reps` sets seconds to 0 from that day, and giving `seconds` sets reps to 0, so no day has
+  both.
+- The name, group and measure are the week's whatever the day, and a note goes to the current
+  week.
+- A date outside the week is refused with the week's dates: `from_date: 2026-10-26 is not in the
+  week of 2026-10-19 to 2026-10-25; give a day from 2026-10-19 (Monday, the whole week) to
+  2026-10-25, or leave from_date out`.
+
+The result adds `from`, the day the change counts from, and `week_goal`, the item's goal for the
+week by the rule above. Its `item`, `before` and `after` are as they stand on `from`. To undo the
+change, send the fields it changed at their `before` values with `from_date` set to that `from`.
+A change from a day also replaces a later change that week to the same field, and that undo
+doesn't bring the later one back: `week_summary`'s `changes` shows any such change before the
+call. `add_item` and `remove_item` stay weekly, and the week's other items keep their day values.
 
 An item's note belongs to weeks, as its plan does. It is the note the item's row and its page show
 in the app for that week. A `note` sent to `add_item` or `update_item` goes to the current week,
@@ -501,6 +560,7 @@ After connecting, ask a question that needs the log:
 With a write token or a Read and change connection, ask for a change:
 
 - "Add 3×10 lunges, twice a week."
+- "Raise push ups to 15 reps from today." (The days before today keep their reps.)
 - "Mark squats as done today."
 - "Set my daily target to 3 exercises."
 - "Add a note to squats: knees out."
@@ -512,7 +572,8 @@ With a write token or a Read and change connection, ask for a change:
 
 Every write tool returns what it changed as it was (`before`) and as it is now (`after`): a week's
 items with their notes in the current week, a day's mark, or each daily target it set. To undo a change, ask the agent
-to restore the `before` values, or edit the plan in the app.
+to restore the `before` values, or edit the plan in the app. An `update_item` change is undone
+from the same day, its result's `from` (§1).
 
 ## 6. Troubleshooting
 

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=7000 subtitle="An item's own page, in rows like Settings: the name as its own field, the week line, this week's plan, notes, details and recent weeks, every typed field plain words saved as it is left, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
+<!-- @dsCard group="Screens" height=7500 subtitle="An item's own page, in rows like Settings: the name as its own field, the week line, this week's plan and the day a change counts from (K286, K288), notes, details and recent weeks, every typed field plain words saved as it is left, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -55,6 +55,12 @@
   .prow .field.narrow { flex: 0 0 96px; }
   .prow .field.times { flex: 0 0 auto; min-width: 96px; white-space: nowrap; }
   .prow .field.times input { width: 0; min-width: 100%; }
+  /* The day a change counts from (K286, FromDay card), and the change in force (K288): body
+     ink-secondary, the day in ink at 600, ending in Change day. */
+  .fromline { margin: 0; color: var(--ink-secondary); font-size: 19px; line-height: 28px; max-width: 60ch; }
+  .fromline strong { color: var(--ink); font-weight: 600; }
+  .fromline .change { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; white-space: nowrap; text-decoration: underline 1px; text-underline-offset: 3px; }
+  .fromline .change:hover { text-decoration-thickness: 2px; }
   /* Weight (K268): the switch, and In kg's number with "kg" beside it, plain like the fields. */
   .wgt { display: flex; flex-direction: column; gap: 4px; }
   .wrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
@@ -231,6 +237,7 @@
             </div>
           </div>
         </div>
+        <p class="fromline">Changes count from today, <strong>Wed 16 Dec</strong>. <button type="button" class="change" aria-haspopup="dialog" aria-expanded="false">Change day</button></p>
       </div>
     </section>
 
@@ -267,6 +274,27 @@
 </div>
 
 <div class="gap"></div>
+<p class="variant label">A change in force (K288): Push Ups went from 12 to 15 reps, and from 3 to 5 times a week, from today, Wednesday. The sentence takes the FromDay line’s place and ends in its Change day</p>
+<div class="stage">
+  <main class="page">
+    <section class="sec" aria-labelledby="c-plan" style="border-top: 0">
+      <h2 class="title-2" id="c-plan">This week’s plan</h2>
+      <div class="content">
+        <div class="prows">
+          <div class="prow">
+            <div class="field narrow"><label class="label" for="c-sets">Sets</label><input id="c-sets" inputmode="numeric" maxlength="3" value="2" data-whole></div>
+            <div class="field narrow"><label class="label" for="c-reps">Reps</label><input id="c-reps" inputmode="numeric" maxlength="5" value="15" data-whole></div>
+            <div class="field times"><label class="label" for="c-goal">Times a week</label><input id="c-goal" inputmode="numeric" maxlength="3" value="5" data-whole data-max="7"></div>
+          </div>
+        </div>
+        <p class="fromline">From today, <strong>Wed 16 Dec</strong>: 15 reps, 5 times a week. Mon and Tue keep 12 reps, 3 times a week. <button type="button" class="change" aria-haspopup="dialog" aria-expanded="false">Change day</button></p>
+        <p class="fromline">This week’s goal is <strong>5</strong>. Mon and Tue count at 3 a week, the other days at 5.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="gap"></div>
+
 <p class="variant label">Renaming (K257, K262): a click puts the cursor in the name, with no fill: the cursor alone shows it. Enter or a click away saves, Escape puts the old name back. The same in Edit plan</p>
 <div class="stage">
   <div class="page">

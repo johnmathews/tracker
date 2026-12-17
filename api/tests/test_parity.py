@@ -1,22 +1,31 @@
 """The shared fixtures through the Python port: what src/lib/__tests__/transfer.spec.ts runs, the
-details source rule's cases in fixtures/insights/details-source/, and which items count sets
-(fixtures/counted-sets.json, run by src/lib/__tests__/counts.spec.ts too), all shared with the
-web app."""
+details source rule's cases in fixtures/insights/details-source/, which items count sets
+(fixtures/counted-sets.json, run by src/lib/__tests__/counts.spec.ts too), and a week's day
+values (fixtures/plan-days/, run by src/lib/__tests__/plan-days-parity.spec.ts too), all shared
+with the web app."""
 
 import json
+import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tracker_api import data, edits
+from tracker_api.config import Config
 from tracker_api.edits import counted_mark
 from tracker_api.insights import details_source
 from tracker_api.validate import (
     MARKS,
     RECOVERY_MAX,
     Days,
+    ExportData,
     ExportError,
+    PlanDaysByWeek,
+    Tracker,
     counted_sets,
+    day_items,
     days_to_masks,
     first_week,
     keep_counted,
@@ -29,9 +38,11 @@ from tracker_api.validate import (
     normalise_mark,
     parse_export,
     recovery_days,
+    week_goal_of,
 )
 
 from .fixtures import fixture_cases, read_fixture
+from .test_insights import add_user
 
 PARSE = fixture_cases("parse")
 MERGE = fixture_cases("merge")
@@ -52,6 +63,13 @@ COUNTED_SETS_FILE: dict[str, Any] = json.loads(
 COUNTED_SETS: list[dict[str, Any]] = COUNTED_SETS_FILE["cases"]
 #: A run's day (K238-K241): its press cycle, the counts a write keeps, and their recovery days.
 RECOVERY: dict[str, Any] = COUNTED_SETS_FILE["recovery"]
+PLAN_DAYS_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "plan-days"
+PLAN_DAYS: list[tuple[str, Any]] = [
+    (p.name, json.loads(p.read_text(encoding="utf-8")))
+    for p in sorted(PLAN_DAYS_DIR.glob("*.json"))
+]
+#: The tracker each plan-days case's kind is stored on: the first three trackers' ids.
+SECTION_OF = {"strength": "exercise", "food": "diet", "cardio": "cardio"}
 
 
 def run_parse(text: str, week: str | None = None) -> dict[str, Any]:
@@ -80,6 +98,18 @@ def test_finds_the_fixture_files() -> None:
     assert len([c for c in SETTINGS if "restLook" in json.dumps(c)]) >= 3
     assert {"week-view.json", "week-view-unknown.json"} <= {n for n, _ in PARSE}
     assert len([c for c in SETTINGS if "weekView" in json.dumps(c)]) >= 3
+    assert {"plan-days.json", "plan-days-none.json"} <= {n for n, _ in PARSE}
+    assert "plan-days-follow-plans.json" in [n for n, _ in MERGE]
+    assert len(PLAN_DAYS) >= 10
+    assert {
+        "goal-raised-mid-week.json",
+        "goal-lowered-to-zero.json",
+        "goal-four-then-two-food.json",
+        "sets-raised-mid-week.json",
+        "sets-lowered-mid-week.json",
+        "change-from-monday.json",
+        "none.json",
+    } <= {n for n, _ in PLAN_DAYS}
 
 
 @pytest.mark.parametrize(("name", "case"), PARSE, ids=[n for n, _ in PARSE])
@@ -328,3 +358,122 @@ def test_deliberate_divergences_from_javascript() -> None:
     for text in (deep, surrogate):
         with pytest.raises(ExportError, match="json"):
             parse_export(text)
+
+
+# --- A week's day values (fixtures/plan-days/) ---------------------------------------------------
+
+
+def on_days(case: dict[str, Any], item_id: str) -> list[Any]:
+    """The case's item as it stands on each day, Monday first (`day_items`)."""
+    days = case.get("days", {})
+    return [
+        next(it for it in day_items(case["items"], days, day) if it["id"] == item_id)
+        for day in range(7)
+    ]
+
+
+def counts_of(case: dict[str, Any], item_id: str) -> list[int]:
+    found: list[int] = case.get("counts", {}).get(item_id, [0] * 7)
+    return found
+
+
+def kept_of(case: dict[str, Any]) -> dict[str, list[int]]:
+    """The counts the case expects a write to keep, by item, items with none left out."""
+    return {i: e["kept"] for i, e in case["expected"]["items"].items() if any(e["kept"])}
+
+
+@pytest.mark.parametrize(("name", "case"), PLAN_DAYS, ids=[n for n, _ in PLAN_DAYS])
+def test_plan_days_rules(name: str, case: dict[str, Any]) -> None:
+    """D3, D6: each day's items, each item's week goal (the sum of its seven days' targets over
+    7, rounded up), the sets a day counts against and the mark a count gives, by the day's own
+    item. `plan-days-parity.spec.ts` holds the app's rules to the same files."""
+    kind, items, days = case["kind"], case["items"], case.get("days", {})
+    expected = case["expected"]
+    assert [day_items(items, days, day) for day in range(7)] == expected["dayItems"]
+    tracker: Tracker = {"id": "t", "name": "T", "kind": kind}  # type: ignore[typeddict-item]
+    for item_id, want in expected["items"].items():
+        item = next(it for it in items if it["id"] == item_id)
+        assert week_goal_of(item, days) == want["goal"]
+        on_day = on_days(case, item_id)
+        assert [counted_sets(kind, it) for it in on_day] == want["countedSets"]
+        marks = [
+            counted_mark(tracker, it, n, None) if n and counted_sets(kind, it) else None
+            for it, n in zip(on_day, counts_of(case, item_id), strict=True)
+        ]
+        assert marks == want["marks"]
+
+
+@pytest.mark.parametrize(("name", "case"), PLAN_DAYS, ids=[n for n, _ in PLAN_DAYS])
+def test_plan_days_keep_counted(name: str, case: dict[str, Any]) -> None:
+    """An import keeps a count only on a day whose own item counts sets (D6, K200)."""
+    week = case["week"]
+    counts = {week: case["counts"]} if case.get("counts") else {}
+    kept = keep_counted(counts, case["kind"], {week: case["items"]}, {week: case.get("days", {})})
+    assert kept == ({week: kept_of(case)} if kept_of(case) else {})
+
+
+def test_keep_counted_reads_no_day_values_in_a_carried_week() -> None:
+    """A week that shows an earlier week's plan has no day values of its own: its counts are
+    judged by the plan's items, whatever day values the earlier week has."""
+    pk = {"id": "pk", "name": "Plank", "sets": 3, "reps": 0, "duration": 60, "target": 3}
+    no_sets_monday: PlanDaysByWeek = {"2026-12-07": {"0": {"pk": {"sets": 0}}}}
+    counts = {"2026-12-07": {"pk": [2, 0, 0, 0, 0, 0, 0]}, "2026-12-14": {"pk": [2] + [0] * 6}}
+    assert keep_counted(counts, "strength", {"2026-12-07": [pk]}, no_sets_monday) == {
+        "2026-12-14": {"pk": [2, 0, 0, 0, 0, 0, 0]}
+    }
+
+
+@pytest.mark.parametrize(("name", "case"), PLAN_DAYS, ids=[n for n, _ in PLAN_DAYS])
+def test_plan_days_writes(
+    conn: sqlite3.Connection, config: Config, name: str, case: dict[str, Any]
+) -> None:
+    """Over a real database: the tick write (`set_tick`) keeps each count by the day's own sets,
+    and `mark_day` gives each kept count the case's mark."""
+    uid = add_user(conn)
+    section, week = SECTION_OF[case["kind"]], case["week"]
+    saved = data.put_plan(
+        conn, uid, section, week, case["items"], 0, quota=10**9, raw_days=case.get("days", {})
+    )
+    assert isinstance(saved, data.PlanSaved)
+    monday = date.fromisoformat(week)
+    for item_id, want in case["expected"]["items"].items():
+        counts = counts_of(case, item_id)
+        stored = [0] * 7
+        for day, n in enumerate(counts):
+            if n:
+                tick = data.set_tick(
+                    conn, uid, section, week, item_id, day, "great", quota=10**9, sets=n
+                )
+                stored = list(tick.counts)
+        assert stored == want["kept"]
+        for day, (n, mark) in enumerate(zip(counts, want["marks"], strict=True)):
+            if mark is not None:
+                out = edits.mark_day(
+                    conn, config, uid, section, monday + timedelta(days=day), item_id, None, sets=n
+                )
+                assert out["after"] == mark
+
+
+@pytest.mark.parametrize(("name", "case"), PLAN_DAYS, ids=[n for n, _ in PLAN_DAYS])
+def test_plan_days_import(conn: sqlite3.Connection, name: str, case: dict[str, Any]) -> None:
+    """An import that adds the week with its day values keeps the file's counts by each day's
+    own sets (D6, K200)."""
+    uid = add_user(conn)
+    section, week = SECTION_OF[case["kind"]], case["week"]
+    counts = case.get("counts", {})
+    log: Any = {week: {i: ["great" if n else None for n in row] for i, row in counts.items()}}
+    file: ExportData = {
+        "trackers": [],
+        "sections": {
+            section: {
+                "plans": {week: case["items"]},
+                "log": log if counts else {},
+                "details": {},
+                "counts": {week: counts} if counts else {},
+                "planDays": {week: case["days"]} if case.get("days") else {},
+            }
+        },
+        "settings": None,
+    }
+    data.import_data(conn, uid, file, quota=10**9)
+    assert data.load_counts(conn, uid, section).get(week, {}) == kept_of(case)

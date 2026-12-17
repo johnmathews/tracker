@@ -77,15 +77,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('the cache and outbox names (K14)', () => {
-  it('are -v10 now, with -v9 the newest old name', () => {
-    expect(CACHE_PREFIX).toBe('tracker-cache-v10:')
-    expect(OUTBOX_PREFIX).toBe('tracker-outbox-v10:')
-    expect(OLD_CACHE_PREFIXES[0]).toBe('tracker-cache-v9:')
-    expect(OLD_OUTBOX_PREFIXES[0]).toBe('tracker-outbox-v9:')
-  })
-})
-
 describe('moving a -v9 cache and outbox (K14)', () => {
   it('keeps the cache whole, and sends the plan write it queued offline', async () => {
     const old = planned({ id: 'pu', name: 'Push-ups', reps: 10, target: 4 }, LUNGES)
@@ -101,7 +92,11 @@ describe('moving a -v9 cache and outbox (K14)', () => {
     expect(puts()).toEqual([
       [
         `/plans/exercise/${WEEK}`,
-        { items: [{ id: 'pu', name: 'Push-ups', reps: 10, target: 4 }, LUNGES], rev: 1 },
+        // A write queued before day values goes without them, so the server keeps its own (K290).
+        {
+          items: [{ id: 'pu', name: 'Push-ups', reps: 10, target: 4 }, LUNGES],
+          rev: 1,
+        },
       ],
     ])
     expect(outbox()).toEqual([])

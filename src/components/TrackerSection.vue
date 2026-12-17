@@ -23,10 +23,14 @@ import { dayMonth } from '@/lib/dates'
 import { isRecovery, metDays as daysMet } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
 import { MAX_TRACKER_NAME, type TrackerInfo } from '@/lib/trackers'
-import { TRACKER_TYPES, type Item } from '@/lib/trackerTypes'
+import { TRACKER_TYPES, changedDetails, type ChipText, type Item } from '@/lib/trackerTypes'
+import { planChanges } from '@/lib/plans'
+import { durationText } from '@/lib/words'
+import type { Exercise } from '@/lib/storage'
 import { SCREEN, SCREEN_GRID, addIn } from '@/lib/screens'
 import { viewRowStyle } from '@/lib/viewRows'
-import { newItemHref, programmeHref } from '@/lib/routes'
+import { newItemHref, programmeHref, workHref } from '@/lib/routes'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { dayText, reasonText, weekName, weekOf } from '@/lib/programmes'
 import type { Press, Tracked } from '@/lib/tracker'
 import { SectionHeader } from '@/components/ui/section-header'
@@ -108,14 +112,77 @@ function plannedFor(item: Tracked): boolean[] {
   return planner.days.map((d) => trackers.plannedIn(id.value, item.id, d.week))
 }
 
-/** An item's sets, which a counted day's name counts against: "1 of 2 sets" (K198). */
-function setsFor(item: Tracked): number {
-  return (item as { sets?: number }).sets ?? 0
+/**
+ * Each column's items as they stand on its day, by id: the day's own week and its day values, so a
+ * change from a day of the week, and each week of a rolling window, read right (F13).
+ */
+const columnItems = computed(() =>
+  planner.days.map(
+    (d) => new Map(trackers.dayItemsOf(id.value, d.index, d.week).map((it) => [it.id, it])),
+  ),
+)
+
+/** An item's sets on each column's day, which that day's count reads against: "1 of 2 sets" (K198). */
+function setsFor(item: Tracked): number[] {
+  return columnItems.value.map(
+    (on) => (on.get(item.id) as { sets?: number } | undefined)?.sets ?? 0,
+  )
 }
 
-/** Whether an item is a run, whose counted days are days of recovery (K240). */
-function recoveryFor(item: Tracked): boolean {
-  return isRecovery(type.value.id, item as Item)
+/** Whether an item is a run on each column's day, whose counted days are days of recovery (K240). */
+function recoveryFor(item: Tracked): boolean[] {
+  return columnItems.value.map((on) =>
+    isRecovery(type.value.id, on.get(item.id) as Item | undefined),
+  )
+}
+
+/** Each week on show's changes in its plan (K287), by item: none for a week the same every day. */
+const weekChanges = computed(
+  () =>
+    new Map(
+      planner.weeks.map((w) => [
+        w,
+        planChanges(trackers.itemsOf(id.value, w), trackers.daysOf(id.value, w)),
+      ]),
+    ),
+)
+
+/** The week whose plan a row's chips read: the latest on show that plans the item. */
+function rowWeek(item: Tracked): string {
+  const weeks = [...planner.weeks].reverse()
+  return weeks.find((w) => trackers.plannedIn(id.value, item.id, w)) ?? planner.weekKey
+}
+
+/**
+ * The chips under a row's name: the kind's, or in a week whose plan changed on a day, the change
+ * (K287), "2 × 12 → 15 from Wed", against the day before the last change of a chip's field.
+ */
+function detailsFor(item: Tracked): ChipText[] {
+  const week = rowWeek(item)
+  const changes = (weekChanges.value.get(week)?.[item.id] ?? []).filter((c) => c.field !== 'target')
+  if (!changes.length) return type.value.details(item)
+  const from = Math.max(...changes.map((c) => c.from))
+  const find = (items: readonly Tracked[]) => items.find((it) => it.id === item.id)
+  const before = find(trackers.dayItemsOf(id.value, from - 1, week))
+  const after = find(trackers.itemsOf(id.value, week))
+  if (!before || !after) return type.value.details(item)
+  return changedDetails(type.value.id, before, after, from)
+}
+
+/**
+ * An item's amount on each column's day, in a week whose reps, steps or time changed on a day
+ * (K287): "12 reps", which a counted day's name says after its sets. None otherwise.
+ */
+function amountsFor(item: Tracked): (string | undefined)[] | undefined {
+  const amounts = planner.days.map((d, i) => {
+    const changed = weekChanges.value.get(d.week)?.[item.id] ?? []
+    if (!changed.some((c) => c.field === 'reps' || c.field === 'duration')) return undefined
+    const it = columnItems.value[i]!.get(item.id) as Exercise | undefined
+    if (!it || it.measure === 'run') return undefined
+    if (it.duration) return durationText(it.duration)
+    return it.reps ? `${it.reps} ${it.measure === 'steps' ? 'steps' : 'reps'}` : undefined
+  })
+  return amounts.some((a) => a !== undefined) ? amounts : undefined
 }
 
 /** A press on a column: the day's own week, at its place in that week. */
@@ -173,6 +240,21 @@ const weekLink = computed(() => {
   if (run.status === 'upcoming') return `Starts ${dayText(run.start)}`
   return run.week === null ? 'The programme' : `Week ${run.week} of ${run.weeks}`
 })
+// A short screen (a phone on its side, main.css's `short:`): the line keeps to the title and the
+// first tracker's page title (K285), and in the grid's corner it is for a screen reader only.
+const shortScreen = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+/**
+ * "Work" at the end of a plain tracker's title line, a link to its Work page (K291): not a
+ * programme's, whose week links its overview, nor a food tracker's, which has no amounts. A short
+ * screen leaves it out, as Edit plan there leaves out the end (K284).
+ */
+const workLink = computed(
+  () =>
+    !shortScreen.value &&
+    !summary.value &&
+    !trackers.isProgramme(id.value) &&
+    type.value.plan !== 'food',
+)
 /** The days locked by the server's today (spec §8); none on an ordinary tracker. */
 const lockedDays = computed(() =>
   summary.value ? planner.days.map((d) => sync.locked(id.value, d.key)) : undefined,
@@ -569,17 +651,26 @@ async function removeFrom(button: HTMLElement): Promise<void> {
         </template>
         <!-- Add, at the end of the title line (K113), opens the new item page (K104); Delete
              tracker, bordered like it, follows (K122). Both at the page's control size. -->
-        <template v-if="planner.configMode || weekLink" #end>
+        <template v-if="planner.configMode || weekLink || workLink" #end>
           <!-- A programme tracker's week, a link to its overview, where Edit plan puts Add
                (K146). -->
           <a
-            v-if="!planner.configMode"
+            v-if="!planner.configMode && weekLink"
             :href="programmeHref(tracker.id)"
             :aria-label="`${weekLink}. Open the programme`"
             class="body inline-flex items-center gap-1 rounded-[2px] text-[max(18px,calc(var(--u)*19))] leading-[1.4] font-semibold whitespace-nowrap text-ink underline decoration-1 underline-offset-4 hover:decoration-2"
             data-testid="programme-week-link"
             >{{ weekLink
             }}<ChevronRight :stroke-width="1.5" aria-hidden="true" class="size-5 flex-none"
+          /></a>
+          <!-- A plain tracker's Work page, in the programme week's place and look (K291). -->
+          <a
+            v-else-if="!planner.configMode"
+            :href="workHref(tracker.id)"
+            :aria-label="`Work for ${tracker.name}`"
+            class="body inline-flex items-center gap-1 rounded-[2px] text-[max(18px,calc(var(--u)*19))] leading-[1.4] font-semibold whitespace-nowrap text-ink underline decoration-1 underline-offset-4 hover:decoration-2"
+            :data-testid="`work-link-${tracker.id}`"
+            >Work<ChevronRight :stroke-width="1.5" aria-hidden="true" class="size-5 flex-none"
           /></a>
           <div v-else class="flex flex-wrap items-center justify-end gap-[calc(var(--u)*12)]">
             <!-- A programme's items change through its own controls (spec §9.5): no Add. -->
@@ -619,7 +710,8 @@ async function removeFrom(button: HTMLElement): Promise<void> {
         :counts-for="countsFor"
         :sets-for="setsFor"
         :recovery-for="recoveryFor"
-        :details-for="type.details"
+        :details-for="detailsFor"
+        :amounts-for="amountsFor"
         :note-for="noteFor"
         :met-days="metDays"
         :locked-days="lockedDays"

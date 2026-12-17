@@ -135,7 +135,7 @@ def test_plans_stored_with_notes_read_without_them(client: TestClient, config: C
     conn = connect(config.db_path)
     try:
         stored = json.dumps([PUSHUPS | {"notes": "old copy"}])
-        conn.execute("INSERT INTO plans VALUES (1, 'exercise', ?, ?, 1)", (WEEK, stored))
+        conn.execute("INSERT INTO plans VALUES (1, 'exercise', ?, ?, 1, NULL)", (WEEK, stored))
     finally:
         conn.close()
     assert state(client)["exercise"]["plans"] == {WEEK: [PUSHUPS]}
@@ -145,7 +145,10 @@ def test_plans_stored_with_notes_read_without_them(client: TestClient, config: C
     # A device that missed rev 1 sends the same items: the same plan, not a conflict.
     assert client.put(url, json={"items": [PUSHUPS], "rev": 0}).json() == {"rev": 1}
     r = client.put(url, json={"items": [], "rev": 0})
-    assert (r.status_code, r.json()) == (409, {"error": "conflict", "items": [PUSHUPS], "rev": 1})
+    assert (r.status_code, r.json()) == (
+        409,
+        {"error": "conflict", "items": [PUSHUPS], "rev": 1, "days": {}},
+    )
 
 
 def test_stored_items_drop_notes_and_pass_anything_else_through() -> None:

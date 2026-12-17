@@ -1,0 +1,69 @@
+{
+  "description": "Dips at 5 sets Monday to Wednesday, 3 from Thursday: Monday's 3 read 3 of 5, Thursday's 3 read 3 of 3, and Sunday's 4 are past the day's 3",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [
+    { "id": "dp", "name": "Dips", "sets": 3, "reps": 8, "target": 3 },
+    { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+  ],
+  "days": {
+    "0": { "dp": { "sets": 5 } },
+    "1": { "dp": { "sets": 5 } },
+    "2": { "dp": { "sets": 5 } }
+  },
+  "counts": { "dp": [3, 5, 0, 3, 2, 0, 4], "pl": [0, 2, 0, 0, 1, 0, 0] },
+  "expected": {
+    "dayItems": [
+      [
+        { "id": "dp", "name": "Dips", "sets": 5, "reps": 8, "target": 3 },
+        { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+      ],
+      [
+        { "id": "dp", "name": "Dips", "sets": 5, "reps": 8, "target": 3 },
+        { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+      ],
+      [
+        { "id": "dp", "name": "Dips", "sets": 5, "reps": 8, "target": 3 },
+        { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+      ],
+      [
+        { "id": "dp", "name": "Dips", "sets": 3, "reps": 8, "target": 3 },
+        { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+      ],
+      [
+        { "id": "dp", "name": "Dips", "sets": 3, "reps": 8, "target": 3 },
+        { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+      ],
+      [
+        { "id": "dp", "name": "Dips", "sets": 3, "reps": 8, "target": 3 },
+        { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+      ],
+      [
+        { "id": "dp", "name": "Dips", "sets": 3, "reps": 8, "target": 3 },
+        { "id": "pl", "name": "Pull-ups", "sets": 2, "reps": 5, "target": 2 }
+      ]
+    ],
+    "items": {
+      "dp": {
+        "goal": 3,
+        "countedSets": [5, 5, 5, 3, 3, 3, 3],
+        "marks": [
+          "partial-solid",
+          "great-solid",
+          null,
+          "great-solid",
+          "partial-solid",
+          null,
+          "great-solid"
+        ],
+        "kept": [3, 5, 0, 3, 2, 0, 4]
+      },
+      "pl": {
+        "goal": 2,
+        "countedSets": [2, 2, 2, 2, 2, 2, 2],
+        "marks": [null, "great-solid", null, null, "partial-solid", null, null],
+        "kept": [0, 2, 0, 0, 1, 0, 0]
+      }
+    }
+  }
+}

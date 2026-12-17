@@ -164,10 +164,15 @@ export interface DayMarkDay {
   mark?: Mark | null
   /** The sets counted on a marked day (K198); 0 or absent for none. */
   count?: number
-  /** The item's sets now, which the name counts against: "1 of 2 sets". */
+  /** The item's sets that day, which the name counts against: "1 of 2 sets". */
   sets?: number
   /** A run's day (K240): its count is days of recovery, said as such. */
   recovery?: boolean
+  /**
+   * The day's amount in a week whose amount changed on a day (K287), said after a counted day's
+   * sets: "2 of 2 sets of 12 reps". None in a week without such a change.
+   */
+  amount?: string
 }
 
 /**
@@ -183,12 +188,14 @@ export function recoveryWords(count: number): string {
 /**
  * A counted day's words (K198, K207): "1 of 2 sets", "1 of 1 set" and past it "2 of 1 set" (the
  * noun follows the item's sets), or "2 sets" against an item now without sets. A run's day
- * (`recovery`, K240) says its days of recovery (`recoveryWords`).
+ * (`recovery`, K240) says its days of recovery (`recoveryWords`). In a week whose amount changed on
+ * a day (K287), the day's `amount` follows: "2 of 2 sets of 12 reps".
  */
-export function countWords(count: number, sets = 0, recovery = false): string {
+export function countWords(count: number, sets = 0, recovery = false, amount?: string): string {
   if (recovery) return recoveryWords(count)
-  if (sets >= 1) return `${count} of ${sets} ${sets === 1 ? 'set' : 'sets'}`
-  return `${count} ${count === 1 ? 'set' : 'sets'}`
+  const of = amount ? ` of ${amount}` : ''
+  if (sets >= 1) return `${count} of ${sets} ${sets === 1 ? 'set' : 'sets'}${of}`
+  return `${count} ${count === 1 ? 'set' : 'sets'}${of}`
 }
 
 /**
@@ -209,13 +216,14 @@ export function dayMarkLabel({
   count = 0,
   sets = 0,
   recovery = false,
+  amount,
 }: DayMarkDay): string {
   return [
     `${name}, ${date}`,
     today && 'today',
     locked && 'locked',
     note && 'has a note',
-    mark && (count > 0 ? countWords(count, sets, recovery) : MARK_WORDS[markKind(mark)]),
+    mark && (count > 0 ? countWords(count, sets, recovery, amount) : MARK_WORDS[markKind(mark)]),
   ]
     .filter(Boolean)
     .join(', ')

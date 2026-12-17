@@ -1,0 +1,198 @@
+/* The phone screens this mockup draws (PlannerScreen, WeekGrid, DayMark, Chip, ItemPage,
+   GroupField, SegmentedControl, TextField, TextLink, Popover and WorkChart cards), folded, as on a
+   390×844 phone. One frame (.fs) is one window at its real size in pixels; on a page narrower than
+   the frame, proto.js scales it down to fit. n = 1 on a phone (main.css). Colours and fonts are the
+   system's tokens; the proposed values are the --candidate-* properties. */
+
+/* The proposed values, declared on every themed subtree (and .fs), so a value that names a token
+   resolves in that subtree's theme, and the page's contrast measures see them too. */
+:root, [data-theme], .fs {
+  /* 1A: the day chips under the plan fields. */
+  --candidate-daychip-h: 44px;
+  --candidate-daychip-gap: 4px;
+  /* 1C: the Popover's day rows. */
+  --candidate-dayrow-h: 48px;
+  --candidate-radio: 22px;
+  /* 2A, 3B: the old number in ink-secondary at 400, the arrow, the new one in ink at 600, as the
+     ProgrammeGrid's split cell (K148). */
+  --candidate-old-ink: var(--ink-secondary);
+  --candidate-new-ink: var(--ink);
+  /* 2B: each stretch of days with one plan, its amount under its boxes, in caption type, under a
+     rule the width of the stretch. */
+  --candidate-stretch-size: 16px;
+  --candidate-stretch-ink: var(--ink-secondary);
+  --candidate-stretch-rule: var(--control-border);
+  /* 2C: the mark where the plan changed, between two days' boxes. */
+  --candidate-split-w: 2px;
+  --candidate-split-ink: var(--ink-secondary);
+  /* 3C: the week strip's cells. */
+  --candidate-strip-ink: var(--ink-secondary);
+  --candidate-strip-changed: var(--ink);
+}
+
+.device { position: relative; width: 100%; max-width: 390px; }
+.device > .fs { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.fs {
+  position: relative; overflow: hidden; box-sizing: border-box; width: 390px;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+  border-radius: 28px;
+  --pad: 16px;
+  --title: 30px;
+  --section: 24px;
+  --name: 20px;
+  --chip: 18px;
+  --day: 20px;
+  --col: calc((390px - 2 * var(--pad)) / 7);
+  --box-h: 63px; /* clamp(48px, min(19vw, 7.5dvh), 110px) at 390×844 */
+  --box: calc(min(var(--col), var(--box-h)) * 0.86);
+}
+/* The frame's edge: drawn over the window, so it takes none of its width. */
+.fs::after { content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none; border: 2px solid var(--line); border-radius: inherit; }
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs :focus { outline: none; }
+.fs svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.fs .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.fs .scroller { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.fs .scroller::-webkit-scrollbar { display: none; }
+
+/* ---- The week (PlannerScreen, folded): the title band, fixed at the top. ---- */
+.fs .band { position: sticky; top: 0; z-index: 4; background: var(--canvas); text-align: center;
+            padding: 34px 0 8px; border-bottom: 1px solid var(--line); }
+.fs .band h1 { margin: 0; font: 600 var(--title) / 1.1 var(--font-serif); }
+.fs .handle { position: absolute; top: 12px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--control-border); }
+.fs .sec { padding: 10px var(--pad) 32px; }
+.fs .stitle { margin: 4px 0 4px; font: 600 var(--section) / 1.15 var(--font-serif); }
+
+/* WeekGrid, folded: the days' names, then per row a name line over its seven boxes (K26, K252). */
+.fs .hrow { display: flex; border-bottom: 1px solid var(--ink); }
+.fs .hd { flex: none; width: var(--col); display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+          height: 70px; padding-bottom: 10px; font: 600 var(--day) / 1.2 var(--font-sans); }
+.fs .row { position: relative; border-bottom: 1px solid var(--line); }
+.fs .nl { display: flex; align-items: center; gap: 8px; padding: 10px 0 2px; min-width: 0; }
+.fs .nmw { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fs .nl1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.fs .nm { font: 600 var(--name) / 1.2 var(--font-sans); color: var(--ink); text-decoration: none; }
+.fs .chip { font: 400 var(--chip) / 1.45 var(--font-sans); color: var(--ink-secondary); background: var(--tile); border-radius: var(--radius-sm);
+            padding: 0 8px; white-space: nowrap; }
+.fs .bl { position: relative; display: flex; height: var(--box-h); }
+.fs .bl > .c { flex: none; width: var(--col); display: grid; place-items: center; }
+
+/* A day's box (DayMark): the hand-drawn box over the solid fill, the count on it in paper (K198, K202). */
+.fs .bx { position: relative; width: var(--box); height: var(--box); display: grid; place-items: center; isolation: isolate; }
+.fs .bxsvg { position: absolute; inset: -38%; width: 176%; height: 176%; fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.fs .bx .fill { position: absolute; inset: -4%; z-index: -1; border-radius: 14%; background: var(--pen); transform: rotate(var(--t)); }
+.fs .bx[data-m="p"] .fill { background: var(--pen-partial); }
+.fs .bx b { position: relative; font: 700 calc(var(--box) * 0.55) / 1 var(--font-serif); color: var(--canvas); }
+
+/* 2A: the change in the chip. The old number in the chip's ink-secondary at 400, the arrow, the new
+   number in ink at 600, then "from Wed" back in ink-secondary. */
+.fs .chip .old { color: var(--candidate-old-ink); }
+.fs .chip .new { color: var(--candidate-new-ink); font-weight: 600; }
+/* 2B: each stretch of days with one plan says its amount under its boxes, the stretch from today
+   in ink at 600. The row grows by the line. */
+.fs .stretches { display: flex; gap: 6px; margin-top: 2px; padding: 0 3px 8px; }
+.fs .stretches span { min-width: 0; padding-top: 3px; border-top: 1px solid var(--candidate-stretch-rule); text-align: center; white-space: nowrap;
+                      font: 400 var(--candidate-stretch-size) / 22px var(--font-sans); color: var(--candidate-stretch-ink); }
+.fs .stretches span.ch { color: var(--ink); font-weight: 600; }
+/* 2C: a short upright rule between the last day of the old plan and the first of the new. */
+.fs .split { position: absolute; top: 2px; bottom: 2px; width: var(--candidate-split-w); margin-left: calc(var(--candidate-split-w) / -2);
+             background: var(--candidate-split-ink); border-radius: 1px; box-shadow: 0 0 0 3px var(--canvas); z-index: 1; }
+
+/* ---- The item page (ItemPage card, folded). ---- */
+.fs .page { padding: 20px var(--pad) 48px; }
+.fs .topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fs .back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 18px; line-height: 26px; text-decoration: underline; text-underline-offset: 4px; }
+.fs .back svg.i { width: 22px; height: 22px; }
+.fs .btn { height: 48px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--control-border);
+           border-radius: var(--radius-md); font: 600 16px / 1 var(--font-sans); white-space: nowrap; }
+.fs .btn.quiet { border-color: transparent; }
+.fs .btn svg.i { width: 22px; height: 22px; }
+.fs .type { margin: 16px 0 0; color: var(--ink-secondary); font: 600 16px / 22px var(--font-sans); }
+.fs .name-h { margin: 4px 0 20px; font: 600 30px / 36px var(--font-serif); }
+.fs .lede { margin: -12px 0 28px; color: var(--ink-secondary); font-size: 18px; line-height: 26px; }
+.fs .gfield { margin: 0 0 28px; display: flex; flex-direction: column; gap: 4px; }
+.fs .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fs .field > .label { font: 600 16px / 22px var(--font-sans); }
+.fs .val { display: block; padding: 2px 0; font-size: 18px; line-height: 1.5; color: var(--ink); white-space: nowrap; }
+.fs .val.empty { color: var(--ink-secondary); }
+.fs .caret { display: inline-block; width: 2px; height: 22px; margin-left: 1px; vertical-align: -5px; background: var(--ink); }
+.fs .hint { margin: 0; color: var(--ink-secondary); font: 400 16px / 22px var(--font-sans); }
+.fs .psec { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; border-top: 1px solid var(--line); }
+.fs .psec h2 { margin: 0; font: 600 22px / 28px var(--font-sans); }
+.fs .content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.fs .prows { display: flex; flex-direction: column; gap: 20px; }
+.fs .prow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 28px; }
+.fs .prow .field.narrow { flex: 0 0 72px; }
+.fs .prow .field.times { flex: 0 0 auto; min-width: 72px; }
+.fs .prow .field.wide { flex: 0 0 auto; min-width: 72px; }
+.fs .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+.fs .seg span { height: 46px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: var(--radius-sm); font: 600 16px / 22px var(--font-sans); white-space: nowrap; }
+.fs .seg span[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.fs .peek { margin: 0; padding-top: 24px; border-top: 1px solid var(--line); font: 600 22px / 28px var(--font-sans); }
+
+/* 1A: seven day chips, one chosen, the days after today unavailable (40%, the system's disabled). */
+.fs .days { display: flex; gap: var(--candidate-daychip-gap); }
+.fs .days span { flex: 1 1 0; min-width: 0; height: var(--candidate-daychip-h); display: grid; place-items: center; border: 1px solid var(--control-border);
+                 border-radius: var(--radius-md); font: 600 16px / 22px var(--font-sans); }
+.fs .days span[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.fs .days span[aria-disabled="true"] { opacity: 0.4; }
+
+/* 1B: a date field in plain words (TextField, K262), with the calendar a phone's date input shows. */
+.fs .datev { display: inline-flex; align-items: center; gap: 10px; }
+.fs .datev svg.i { width: 20px; height: 20px; color: var(--ink-secondary); }
+
+/* 1C: one line in body ink-secondary, the day in ink, and "Change day" as a TextLink. */
+.fs .fromline { position: relative; margin: 0; color: var(--ink-secondary); font-size: 18px; line-height: 26px; }
+.fs .fromline strong { color: var(--ink); font-weight: 600; }
+.fs .tl { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap; }
+.fs .tl.on { text-decoration-thickness: 2px; }
+/* The Popover (card): panel, line, radius-lg, the overlay shadow, 296px wide. A radio row per day
+   the change may count from. */
+.fs .pop { position: absolute; z-index: 8; left: 0; top: calc(100% + 8px); width: 296px; padding: 12px 16px;
+           background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); color: var(--ink); }
+.fs .pop .label { display: block; margin: 0 0 4px; font: 600 16px / 22px var(--font-sans); }
+.fs .rr { display: flex; align-items: center; gap: 12px; min-height: var(--candidate-dayrow-h); font: 400 18px / 24px var(--font-sans); }
+.fs .rr .dot { flex: none; width: var(--candidate-radio); height: var(--candidate-radio); border-radius: 50%; border: 1.5px solid var(--control-border); display: grid; place-items: center; }
+.fs .rr[aria-checked="true"] .dot { border-color: var(--ink); background: var(--ink); }
+.fs .rr[aria-checked="true"] .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--on-ink); }
+.fs .rr .sub { color: var(--ink-secondary); }
+
+/* 3: the change in force. A: a sentence. B: the field's old value and its day. C: the week strip. */
+.fs .chline { margin: 0; font-size: 18px; line-height: 26px; color: var(--ink-secondary); }
+.fs .chline strong { color: var(--ink); font-weight: 600; }
+.fs .was { display: inline-flex; align-items: baseline; gap: 6px; }
+.fs .was .old { color: var(--candidate-old-ink); }
+.fs .was .new { color: var(--candidate-new-ink); font-weight: 600; }
+.fs .from { margin: 0; color: var(--ink-secondary); font: 400 16px / 22px var(--font-sans); white-space: nowrap; }
+.fs .wstrip { display: grid; grid-template-columns: auto repeat(7, minmax(0, 1fr)); }
+.fs .wstrip > span { padding: 6px 0; text-align: center; font: 400 16px / 22px var(--font-sans); color: var(--candidate-strip-ink); border-bottom: 1px solid var(--line); }
+.fs .wstrip > span.rh { text-align: left; padding-right: 10px; white-space: nowrap; }
+.fs .wstrip > span.dh { font-weight: 600; color: var(--ink); }
+.fs .wstrip > span.ch { color: var(--candidate-strip-changed); font-weight: 600; }
+
+/* 4: the Work chart (WorkChart card), 200px on the item page and 300px for a tracker's total. */
+.fs .work { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fs .work h3 { margin: 0; font: 600 16px / 22px var(--font-sans); }
+.fs .wline { margin: 0; color: var(--ink-secondary); font-size: 18px; line-height: 26px; }
+.fs .wline b { color: var(--ink); font-weight: 600; }
+.fs .leftout { margin: 0; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+.fs .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+.fs .legend li { display: inline-flex; align-items: center; gap: 8px; }
+.fs .sw { display: inline-block; width: 18px; height: 12px; border-radius: 2px; }
+.fs .sw.planned { border: 1.5px solid var(--ink-secondary); }
+.fs .sw.done { background: var(--pen); }
+.fs .chart { position: relative; width: 100%; min-width: 0; }
+.fs .chart .row2 { display: flex; }
+.fs .chart .axis { flex: none; display: block; overflow: visible; }
+.fs .chart .plot { flex: 1; min-width: 0; }
+.fs .chart .plot svg { display: block; border-radius: var(--radius-sm); }
+.fs .chart text { font-family: var(--font-sans); font-size: 16px; fill: var(--ink-secondary); }
+.fs .chart text.now { fill: var(--ink); font-weight: 600; }
+.fs .chart .rule { stroke: var(--line); stroke-width: 1; }
+.fs .chart .bandr { fill: var(--tile); }
+.fs .chart .done { fill: var(--pen); }
+.fs .chart .planned { fill: none; stroke: var(--ink-secondary); stroke-width: 1.5; }
+.fs .multi { display: flex; flex-direction: column; gap: 24px; margin: 0; padding: 0; list-style: none; }
+.fs .acts-h { margin: 8px 0 0; padding-top: 20px; border-top: 1px solid var(--line); font: 600 20px / 1.3 var(--font-sans); }
+.fs .wt { margin: 0; font: 600 20px / 1.3 var(--font-sans); }

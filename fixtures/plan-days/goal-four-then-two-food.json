@@ -1,0 +1,31 @@
+{
+  "description": "A food's goal of 4 Monday to Wednesday, then 2, gives a week goal of 3: (4 × 3 + 2 × 4) / 7 = 20 / 7, rounded up. A food counts no sets, so a count is never kept",
+  "kind": "food",
+  "week": "2026-12-14",
+  "items": [{ "id": "veg", "name": "Vegetables", "target": 2 }],
+  "days": {
+    "0": { "veg": { "target": 4 } },
+    "1": { "veg": { "target": 4 } },
+    "2": { "veg": { "target": 4 } }
+  },
+  "counts": { "veg": [1, 0, 0, 0, 0, 0, 0] },
+  "expected": {
+    "dayItems": [
+      [{ "id": "veg", "name": "Vegetables", "target": 4 }],
+      [{ "id": "veg", "name": "Vegetables", "target": 4 }],
+      [{ "id": "veg", "name": "Vegetables", "target": 4 }],
+      [{ "id": "veg", "name": "Vegetables", "target": 2 }],
+      [{ "id": "veg", "name": "Vegetables", "target": 2 }],
+      [{ "id": "veg", "name": "Vegetables", "target": 2 }],
+      [{ "id": "veg", "name": "Vegetables", "target": 2 }]
+    ],
+    "items": {
+      "veg": {
+        "goal": 3,
+        "countedSets": [0, 0, 0, 0, 0, 0, 0],
+        "marks": [null, null, null, null, null, null, null],
+        "kept": [0, 0, 0, 0, 0, 0, 0]
+      }
+    }
+  }
+}

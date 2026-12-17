@@ -286,6 +286,18 @@ describe('DayMark', () => {
     )
   })
 
+  it('adds the day’s amount to a counted day’s name in a week whose amount changed (K287)', () => {
+    const day = { name: 'Push Ups', date: 'Tuesday 15 December', mark: 'great-solid' as const }
+    expect(dayMarkLabel({ ...day, count: 2, sets: 2, amount: '12 reps' })).toBe(
+      'Push Ups, Tuesday 15 December, 2 of 2 sets of 12 reps',
+    )
+    // Only on a counted day: an empty one, or a run's, has no amount to say.
+    expect(
+      dayMarkLabel({ name: 'Push Ups', date: 'Thursday 17 December', amount: '15 reps' }),
+    ).toBe('Push Ups, Thursday 17 December')
+    expect(countWords(2, 0, true, '15 reps')).toBe('1 day of recovery')
+  })
+
   it('builds the name the same way for other views (TodayList)', () => {
     expect(dayMarkLabel({ name: 'Fish', date: 'Saturday 24 October' })).toBe(
       'Fish, Saturday 24 October',

@@ -20,6 +20,7 @@ import NewTrackerPage from '@/components/NewTrackerPage.vue'
 import ProgrammesPage from '@/components/ProgrammesPage.vue'
 import ProgrammeBuilder, { leaveGuard } from '@/components/ProgrammeBuilder.vue'
 import ProgrammeOverview from '@/components/ProgrammeOverview.vue'
+import TrackerWorkPage from '@/components/TrackerWorkPage.vue'
 import LoginForm from '@/components/LoginForm.vue'
 import PasswordForm from '@/components/PasswordForm.vue'
 import SignupForm from '@/components/SignupForm.vue'
@@ -61,6 +62,7 @@ import {
   parseEditProgrammeHash,
   parseProgrammeHash,
   parseSettingsHash,
+  parseWorkHash,
   type ItemRoute,
 } from '@/lib/routes'
 import { itemExists, useItemSource } from '@/composables/itemSource'
@@ -118,7 +120,8 @@ const connectId = ref(connectRequest())
  * Profile at `#/profile` (K106), Ask at `#/ask`, an item's page at `#/item/<tracker>/<id>`
  * (ItemPage card, D5), the new item page at `#/new/<tracker>` (K104), the new tracker page at
  * `#/new-tracker` (K124), the Programmes page at `#/programmes` and a programme's overview at
- * `#/programme/<tracker>` (spec §9.1, §9.2), otherwise the planner.
+ * `#/programme/<tracker>` (spec §9.1, §9.2), a plain tracker's Work page at `#/work/<tracker>`
+ * (K289, K291), otherwise the planner.
  */
 type Page =
   | 'planner'
@@ -131,10 +134,12 @@ type Page =
   | 'programmes'
   | 'programme'
   | 'builder'
+  | 'work'
 function pageFor(): Page {
   if (parseSettingsHash(location.hash)) return 'settings'
   if (isProgrammesHash(location.hash)) return 'programmes'
   if (parseProgrammeHash(location.hash)) return 'programme'
+  if (parseWorkHash(location.hash)) return 'work'
   if (isNewProgrammeHash(location.hash) || parseEditProgrammeHash(location.hash)) return 'builder'
   if (location.hash === '#/profile') return 'profile'
   if (location.hash === '#/ask') return 'ask'
@@ -156,6 +161,10 @@ const item = ref<ItemRoute | null>(parseItemHash(location.hash))
 const newSection = ref(parseNewHash(location.hash))
 /** The programme tracker whose overview is open. */
 const programmeTracker = ref(parseProgrammeHash(location.hash))
+/** The plain tracker whose Work page is open (K289). */
+const workTracker = ref(parseWorkHash(location.hash))
+/** The tracker whose Work page was open last, so Back can put focus on its Work link (K291). */
+let leftWork: string | null = null
 /** The library programme the builder edits, or null for a new one. */
 const builderProgramme = ref(parseEditProgrammeHash(location.hash))
 /**
@@ -186,12 +195,16 @@ function onHash(): void {
   item.value = parseItemHash(location.hash)
   newSection.value = parseNewHash(location.hash)
   programmeTracker.value = parseProgrammeHash(location.hash)
+  leftWork = workTracker.value ?? leftWork
+  workTracker.value = parseWorkHash(location.hash)
   builderProgramme.value = parseEditProgrammeHash(location.hash)
   settingsTab.value = parseSettingsHash(location.hash) ?? settingsTab.value
   page.value = pageFor()
   // Opened from the week in this tab: its Back goes back through history (lib/routes).
   if (
-    ['item', 'new', 'new-tracker', 'programmes', 'programme', 'builder'].includes(page.value) &&
+    ['item', 'new', 'new-tracker', 'programmes', 'programme', 'builder', 'work'].includes(
+      page.value,
+    ) &&
     before === 'planner'
   )
     markFromWeek()
@@ -244,6 +257,10 @@ watch(shown, async (now, before) => {
   let target: HTMLElement | null | undefined
   if (before === 'new') {
     if (leftNew !== null) target = addButton(leftNew)
+  } else if (before === 'work') {
+    // Back from a Work page, to the tracker's Work link in the week (K291).
+    if (leftWork !== null)
+      target = document.querySelector<HTMLElement>(`[data-testid="work-link-${leftWork}"]`)
   } else if (before === 'new-tracker' && addedTracker !== null) {
     target = addButton(addedTracker)
     addedTracker = null
@@ -283,6 +300,16 @@ watchEffect(() => {
   if (trackers.has(section) && itemExists(itemSource(section), id)) return
   dropHash()
   item.value = null
+  page.value = 'planner'
+})
+// A Work address naming a tracker the account doesn't have, a programme's (whose work is on its
+// overview) or a food tracker's (which has no amounts) opens the week (K291).
+watchEffect(() => {
+  if (page.value !== 'work' || !sync.loaded) return
+  const id = workTracker.value!
+  if (trackers.has(id) && !trackers.isProgramme(id) && trackers.typeOf(id).plan !== 'food') return
+  dropHash()
+  workTracker.value = null
   page.value = 'planner'
 })
 watchEffect(() => {
@@ -616,6 +643,13 @@ onBeforeUnmount(() => {
         <SyncStatus />
         <EmailStatus />
         <ProgrammeOverview :key="programmeTracker!" :tracker="programmeTracker!" />
+      </template>
+      <template v-else-if="shown === 'work' && sync.loaded">
+        <DemoStatus />
+        <SyncStatus />
+        <EmailStatus />
+        <!-- A plain tracker's Work page (K289, K291). -->
+        <TrackerWorkPage :key="workTracker!" :tracker="workTracker!" />
       </template>
       <template v-else-if="shown === 'builder'">
         <DemoStatus />

@@ -47,6 +47,7 @@ ASK_ACCESS_STEP = "ADD COLUMN ask INTEGER"
 GUEST_STEP = "ADD COLUMN guest_until"
 REST_DAYS_STEP = "CREATE TABLE IF NOT EXISTS rest_days"
 WEEK_VIEW_STEP = "ADD COLUMN week_view"
+PLAN_DAYS_STEP = "ADD COLUMN days_json"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -63,9 +64,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     10 Ask's caps, 11 Ask's history, 12 OAuth connections, 13 Daily goal, 14 plans and ticks
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
     week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
-    sets, 22 the press animation, 23 who may ask, 24 guest accounts, 25 rest days and 26 the
-    week view (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 26
+    sets, 22 the press animation, 23 who may ask, 24 guest accounts, 25 rest days, 26 the
+    week view and 27 the plans' day values (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 27
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -88,8 +89,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         GUEST_STEP,
         REST_DAYS_STEP,
         WEEK_VIEW_STEP,
+        PLAN_DAYS_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 27)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 28)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -791,7 +793,7 @@ def test_deleting_a_user_cascades_to_their_rows(conn: sqlite3.Connection) -> Non
         "INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)"
     )
     conn.execute("INSERT INTO settings (user_id, accent, daily_pick) VALUES (1, '#30d158', 3)")
-    conn.execute("INSERT INTO plans VALUES (1, 'exercise', '2026-10-19', '[]', 1)")
+    conn.execute("INSERT INTO plans VALUES (1, 'exercise', '2026-10-19', '[]', 1, NULL)")
     conn.execute("INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 5, 0, 0, 0, 0, 0)")
     conn.execute("INSERT INTO sessions VALUES ('t', 1, 0, 0, 0)")
     conn.execute("INSERT INTO confirmations VALUES ('c', 1, 0, 0, NULL)")
@@ -814,7 +816,7 @@ def test_constraints_reject_bad_rows(conn: sqlite3.Connection) -> None:
     bad = [
         # Usernames are unique regardless of case.
         "INSERT INTO users (username, password_hash, created_at) VALUES ('ann', 'h', 0)",
-        "INSERT INTO plans VALUES (1, 'exercise', '2026-10-19', '[]', 0)",
+        "INSERT INTO plans VALUES (1, 'exercise', '2026-10-19', '[]', 0, NULL)",
         "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 128, 0, 0, 0, 0, 0)",
         "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 128, 0, 0, 0, 0)",
         "INSERT INTO ticks VALUES (1, 'diet', '2026-10-19', 'veg', 1, 0, -1, 0, 0, 0)",
@@ -857,7 +859,7 @@ def test_item_details_take_any_section(conn: sqlite3.Connection) -> None:
     )
     conn.execute("INSERT INTO item_details VALUES (1, 'stretching', 'hip', '2026-10-19', '{}', 1)")
     assert conn.execute("SELECT section FROM item_details").fetchone()[0] == "stretching"
-    conn.execute("INSERT INTO plans VALUES (1, 'stretching', '2026-10-19', '[]', 1)")
+    conn.execute("INSERT INTO plans VALUES (1, 'stretching', '2026-10-19', '[]', 1, NULL)")
     conn.execute(
         "INSERT INTO ticks VALUES (1, 'stretching', '2026-10-19', 'hip', 1, 0, 0, 0, 0, 0)"
     )
@@ -2015,6 +2017,9 @@ def before_rest_days(path: Path, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Con
     return c
 
 
+#: The plans columns from before step 27, in order.
+PLANS_V26 = "user_id, section, week, items_json, rev"
+
 #: The settings columns from before step 25, in order.
 SETTINGS_V23 = (
     "user_id, accent, daily_pick, item_sections, goals, food_pick, daily_goal, limits,"
@@ -2032,14 +2037,18 @@ def test_rest_days_migration_keeps_every_row_of_a_production_shaped_database(
 
     c = before_rest_days(tmp_path / "f.db", monkeypatch)
     names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
-    others = [n for n in names if n != "settings"]
+    # Later steps add a column to settings (26) and to plans (27): those two compare by the
+    # columns they had.
+    others = [n for n in names if n not in ("settings", "plans")]
     before = table_rows(c, *others)
+    plans_before = sorted(tuple(r) for r in c.execute(f"SELECT {PLANS_V26} FROM plans"))  # noqa: S608
     settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V23} FROM settings"))  # noqa: S608
-    assert sum(len(v) for v in before.values()) > 40
+    assert sum(len(v) for v in before.values()) + len(plans_before) > 40
     assert len(settings_before) == 2
     migrate(c)
     assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert table_rows(c, *others) == before
+    assert sorted(tuple(r) for r in c.execute(f"SELECT {PLANS_V26} FROM plans")) == plans_before  # noqa: S608
     assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V23} FROM settings")) == (  # noqa: S608
         settings_before
     )
@@ -2151,8 +2160,8 @@ def test_week_view_migration_gives_saved_settings_mon_to_sun(
     before = table_rows(c, *others)
     settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings"))  # noqa: S608
     assert len(settings_before) == 2
-    migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 26
+    migrate_through(c, WEEK_VIEW_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 26
     assert table_rows(c, *others) == before
     assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings")) == (  # noqa: S608
         settings_before
@@ -2177,8 +2186,8 @@ def test_week_view_migration_gives_saved_settings_mon_to_sun(
             c.execute(f"UPDATE settings SET week_view = {bad}")  # noqa: S608
     # Run again, the migration is a no-op.
     after = table_rows(c, *names)
-    migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    migrate_through(c, WEEK_VIEW_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 26
     assert table_rows(c, *names) == after
     c.close()
 
@@ -2201,3 +2210,66 @@ def test_a_fresh_database_gives_new_settings_mon_to_sun(conn: sqlite3.Connection
     assert saved is not None and saved["weekView"] == "week"
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("UPDATE settings SET week_view = 'fortnight'")
+
+
+def test_plan_days_migration_keeps_every_row_and_reads_each_plan_the_same_all_week(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 27 adds `plans.days_json`, nullable. A production-shaped database at schema 26 keeps
+    every row of every table, each stored plan reads with no day values (NULL), so the same all
+    week as before, and a second run changes nothing."""
+    from tracker_api.data import load_plan_days, load_tracked
+
+    c = before_rest_days(tmp_path / "f.db", monkeypatch)
+    migrate_through(c, WEEK_VIEW_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 26
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "plans"]
+    before = table_rows(c, *others)
+    plans_before = table_rows(c, "plans")["plans"]
+    assert plans_before, "the production-shaped database has plans"
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 27
+    assert table_rows(c, *others) == before
+    assert (
+        sorted(
+            tuple(r) for r in c.execute("SELECT user_id, section, week, items_json, rev FROM plans")
+        )
+        == plans_before
+    )
+    assert ("days_json", "TEXT", 0) in columns_of(c, "plans")
+    assert c.execute("SELECT count(*) FROM plans WHERE days_json IS NOT NULL").fetchone()[0] == 0
+    sections = {(r[0], r[1]) for r in c.execute("SELECT user_id, section FROM plans")}
+    assert len(sections) > 2
+    for user_id, section in sections:
+        assert load_plan_days(c, user_id, section, "strength", {}) == {}
+    # A plan reads as before, Squat's weight included: the same values all week.
+    legs = load_tracked(c, 1, "xlegs0001", "2026-10-19")["plans"]
+    assert legs == {"2026-09-07": [{"id": "sq", "name": "Squat", "weight": 40.5}]}
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    # Run again, the migration is a no-op.
+    after = table_rows(c, *names)
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert table_rows(c, *names) == after
+    c.close()
+
+
+def test_a_fresh_database_stores_a_plan_without_day_values_as_null(
+    conn: sqlite3.Connection,
+) -> None:
+    """On a fresh schema `days_json` is there, TEXT and nullable, and a plan row written without
+    it, as the programme engine and older code write them, holds NULL."""
+    columns = {r["name"]: r for r in conn.execute("PRAGMA table_info(plans)")}
+    assert columns["days_json"]["type"] == "TEXT"
+    assert columns["days_json"]["notnull"] == 0
+    assert columns["days_json"]["dflt_value"] is None
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)"
+    )
+    conn.execute(
+        "INSERT INTO plans (user_id, section, week, items_json, rev)"
+        " VALUES (1, 'exercise', '2026-10-19', '[]', 1)"
+    )
+    assert conn.execute("SELECT days_json FROM plans").fetchone()[0] is None

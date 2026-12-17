@@ -91,12 +91,10 @@ hand-edits that block it, the activities that end short, the log's `rev_of(log)`
 import copy
 import hashlib
 import json
-import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from fractions import Fraction
 from typing import Any, Literal, cast
 
 from . import validate
@@ -1568,19 +1566,15 @@ def preview_change(
 
 def week_goal(days: Iterable[ActivityDay]) -> int:
     """An item's goal for a calendar week (§6.2, K163): the sum of each day's target over 7,
-    rounded up. A day the activity isn't running counts 0: paused, not started, ended, or left
-    out (a day after the run's last). A week with one target all week keeps it: John's squat at
-    3, run Monday and Tuesday and paused from Wednesday, has a goal of 1. Exact: a Fraction, never
-    a float."""
-    total = sum(
-        (
-            Fraction(a.values.get("target", 0))
-            for a in days
-            if a.state == "running" and a.values is not None
-        ),
-        Fraction(0),
+    rounded up, by the rule plain trackers' day values share (`validate.week_goal_from`). A day
+    the activity isn't running counts 0: paused, not started, ended, or left out (a day after the
+    run's last). A week with one target all week keeps it: John's squat at 3, run Monday and
+    Tuesday and paused from Wednesday, has a goal of 1."""
+    return validate.week_goal_from(
+        cast(int, a.values.get("target", 0))
+        for a in days
+        if a.state == "running" and a.values is not None
     )
-    return math.ceil(total / 7)
 
 
 def week_days(week: WeekPlan, key: str, last: date | None = None) -> list[ActivityDay]:

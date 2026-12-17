@@ -1,0 +1,56 @@
+{
+  "description": "A week with no day values at all (no days key, as a week from before them): every day reads the items, and each goal is the item's own, 7 included",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [
+    { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+    { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+  ],
+  "counts": { "sq": [4, 0, 0, 0, 0, 0, 0], "be": [0, 0, 2, 0, 0, 0, 0] },
+  "expected": {
+    "dayItems": [
+      [
+        { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+        { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+      ],
+      [
+        { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+        { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+      ],
+      [
+        { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+        { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+      ],
+      [
+        { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+        { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+      ],
+      [
+        { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+        { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+      ],
+      [
+        { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+        { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+      ],
+      [
+        { "id": "sq", "name": "Squats", "sets": 4, "reps": 5, "weight": 60, "target": 7 },
+        { "id": "be", "name": "Back extensions", "reps": 12, "target": 3 }
+      ]
+    ],
+    "items": {
+      "sq": {
+        "goal": 7,
+        "countedSets": [4, 4, 4, 4, 4, 4, 4],
+        "marks": ["great-solid", null, null, null, null, null, null],
+        "kept": [4, 0, 0, 0, 0, 0, 0]
+      },
+      "be": {
+        "goal": 3,
+        "countedSets": [0, 0, 0, 0, 0, 0, 0],
+        "marks": [null, null, null, null, null, null, null],
+        "kept": [0, 0, 0, 0, 0, 0, 0]
+      }
+    }
+  }
+}

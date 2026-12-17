@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=2100 subtitle="A programme's work, week by week: a column per week outlined at the work planned (dashed for the weeks to come) and filled with pen to the work done, this week on a tile band; the overview's Work tab with the whole programme and a chart per activity, and a long programme that scrolls sideways with the axis fixed (K179-K181)" -->
+<!-- @dsCard group="Planner" height=3000 subtitle="A programme's or a plain tracker's work, week by week: a column per week outlined at the work planned (dashed for the weeks to come) and filled with pen to the work done, this week on a tile band; the overview's Work tab with the whole programme and a chart per activity, a long programme that scrolls sideways with the axis fixed (K179-K181), and a plain tracker's Work page, its weeks labelled by date (K289, K291)" -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -95,6 +95,23 @@
       .mini .wline {
         font-size: 16px;
         line-height: 22px;
+      }
+
+      /* A plain tracker's Work page (K289): the item page's head. */
+      .head .type {
+        margin: 0;
+        color: var(--ink-secondary);
+        font: 600 19px / 1.3 var(--font-sans);
+      }
+      .head h1 {
+        margin: 4px 0 0;
+        font: 400 40px / 1.15 var(--font-serif);
+      }
+      .head .lede {
+        margin: 6px 0 20px;
+        color: var(--ink-secondary);
+        font-size: 19px;
+        line-height: 1.45;
       }
 
       /* ---- The legend ---- */
@@ -244,6 +261,16 @@
         .multi {
           grid-template-columns: minmax(0, 1fr);
         }
+        .head .type {
+          font-size: 16px;
+        }
+        .head h1 {
+          font-size: 30px;
+        }
+        .head .lede {
+          font-size: 18px;
+          line-height: 26px;
+        }
       }
     </style>
   </head>
@@ -288,6 +315,43 @@
           <li><span class="sw done" aria-hidden="true"></span>Done</li>
         </ul>
         <div class="chart" data-series="long" data-h="300"></div>
+      </div>
+    </div>
+
+    <div class="gap"></div>
+    <p class="variant label">
+      A plain tracker's Work page (K289, K291), at #/work/&lt;tracker&gt;: Strength &amp; Mobility,
+      today Wed 16 Dec. Each week is labelled by its Monday's date; there are no weeks to come, so
+      the legend has no Still to come. Push Ups went from 12 to 15 reps on Wednesday, so this week
+      plans Monday and Tuesday at 24 reps a session and the days from Wednesday at 30. By activity
+      shows Push Ups only, of the four counted
+    </p>
+    <div class="stage">
+      <div class="head">
+        <p class="type">Work</p>
+        <h1>Strength &amp; Mobility</h1>
+        <p class="lede">The last eight weeks.</p>
+      </div>
+      <div class="work" data-testid="tracker-work">
+        <h2>The whole tracker, in reps</h2>
+        <p class="wline" data-line="plain-total"></p>
+        <ul class="legend">
+          <li><span class="sw planned" aria-hidden="true"></span>Planned</li>
+          <li><span class="sw done" aria-hidden="true"></span>Done</li>
+        </ul>
+        <div class="chart" data-series="plainTotal" data-h="300"></div>
+        <p class="leftout" data-testid="work-left-out">
+          Back extensions, Deep Squats and Hangs count time, and Run counts days of recovery, so they
+          are not in the total.
+        </p>
+        <h2 class="acts-h">By activity</h2>
+        <ul class="multi">
+          <li class="mini" data-testid="work-activity">
+            <h3>Push Ups, total reps</h3>
+            <p class="wline" data-line="plain-push"></p>
+            <div class="chart" data-series="push" data-h="200"></div>
+          </li>
+        </ul>
       </div>
     </div>
 
@@ -360,6 +424,12 @@
           long: { first: '2026-02-16', now: LNOW, unit: 'kg', weeks: sum([longLift(60, 5, 3, 3), longLift(45, 5, 3, 7), longLift(80, 1, 1, 11)]), label: 'Two-year strength: work in kg planned and done, week by week' },
           plank: { first: '2026-10-26', now: NOW, unit: 's', weeks: plank, label: 'Plank: seconds held planned and done, week by week' },
         }
+        // A plain tracker (K289): eight weeks from Mon 26 Oct to this one, Mon 14 Dec, labelled by
+        // date. Push Ups 2 × 10 three times a week to 16 Nov, 2 × 12 from 23 Nov, 15 reps from Wed
+        // 16 Dec; the total adds Bear Crawls, Crab Diagonals and Club swings from 7 Dec.
+        const plain = (planned, done) => planned.map((p, i) => ({ w: i + 1, planned: p, done: done[i] }))
+        SERIES.push = { first: '2026-10-26', now: 8, unit: 'reps', dated: true, weeks: plain([60, 60, 60, 60, 72, 72, 72, 85], [60, 40, 60, 60, 72, 72, 72, 78]), label: 'Push Ups: total reps planned and done, week by week' }
+        SERIES.plainTotal = { first: '2026-10-26', now: 8, unit: 'reps', dated: true, weeks: plain([60, 60, 60, 60, 72, 72, 244, 257], [60, 40, 60, 60, 72, 72, 220, 128]), label: 'Strength & Mobility: total reps planned and done, week by week' }
         for (const l of LIFTS)
           SERIES[l.key] = { first: '2026-10-26', now: NOW, unit: 'kg', weeks: BY[l.key], label: `${l.name}: work in kg planned and done, week by week` }
 
@@ -372,6 +442,13 @@
         }
         document.querySelector('[data-line="total"]').innerHTML = line(SERIES.total, true)
         document.querySelector('[data-line="long"]').innerHTML = line(SERIES.long, true)
+        // A plain tracker's line says this week only: "This week: <b>78 reps</b> of 85 reps planned."
+        const plainLine = (sr) => {
+          const now = sr.weeks[sr.now - 1]
+          return `This week: <b>${amount(now.done, sr.unit)}</b> of ${amount(now.planned, sr.unit)} planned.`
+        }
+        document.querySelector('[data-line="plain-total"]').innerHTML = plainLine(SERIES.plainTotal)
+        document.querySelector('[data-line="plain-push"]').innerHTML = plainLine(SERIES.push)
         const minis = [...LIFTS.map((l) => [l.key, l.name, true]), ['plank', 'Plank, seconds held', false]]
         document.querySelector('[data-activities]').innerHTML = minis
           .map(
@@ -400,7 +477,7 @@
           const PW = scroll ? n * pitch + R : W - L
           const cx = (i) => i * pitch + pitch / 2
           const bw = Math.min(44, Math.max(4, pitch * 0.56))
-          const wkInAxis = scroll || pitch < 4 * CH + GAP
+          const wkInAxis = !sr.dated && (scroll || pitch < 4 * CH + GAP)
           const dash = pitch < 30 ? '4 3' : '5 4'
 
           let axis = `<text x="${L - 8}" y="${T - 22}" text-anchor="end">${sr.unit}</text>`
@@ -421,20 +498,33 @@
             }
           })
           // Week numbers, thinned to stay apart; this week's always shows and touches none.
-          const texts = sr.weeks.map((x, i) => (i === 0 && !wkInAxis ? `Wk ${x.w}` : `${x.w}`))
+          // A plain tracker's: each week's Monday, "14 Dec" (K289).
+          const monday = (i) => {
+            const d = day(sr.first, i)
+            return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+          }
+          const texts = sr.weeks.map((x, i) =>
+            sr.dated ? monday(i) : i === 0 && !wkInAxis ? `Wk ${x.w}` : `${x.w}`,
+          )
           const room = (i) => texts[i].length * CH
           const every = Math.max(1, Math.ceil((Math.max(...texts.map((_, i) => room(i))) + GAP) / pitch))
           const clear = (i) => Math.abs(cx(i) - cx(now)) >= (room(i) + room(now)) / 2 + GAP
           texts.forEach((t, i) => {
             if (i === now || (i % every === 0 && clear(i)))
-              plot += `<text x="${cx(i)}" y="${H - 8}" text-anchor="middle" data-room="${room(i)}"${i === now ? ' class="now"' : ''}>${t}</text>`
+              // A date wider than its column moves in to stay inside the plot.
+              plot += `<text x="${sr.dated ? Math.min(Math.max(cx(i), room(i) / 2), PW - room(i) / 2) : cx(i)}" y="${H - 8}" text-anchor="middle" data-room="${room(i)}"${i === now ? ' class="now"' : ''}>${t}</text>`
           })
           sr.weeks.forEach((_, i) => {
             plot += `<rect class="hit" data-wk="${i}" x="${i * pitch}" y="${T - 22}" width="${pitch}" height="${H - T - B + 22}"/>`
           })
+          // A week's name: "Week 4, 16–22 Nov"; a plain tracker's by its dates, this one "This week".
+          const name = (i) =>
+            sr.dated ? (i === now ? `This week, ${dates(sr.first, i)}` : dates(sr.first, i)) : `Week ${sr.weeks[i].w}, ${dates(sr.first, i)}`
+          const tipName = (i) =>
+            sr.dated ? (i === now ? `<b>This week</b> · ${dates(sr.first, i)}` : `<b>${dates(sr.first, i)}</b>`) : `<b>Week ${sr.weeks[i].w}</b> · ${dates(sr.first, i)}`
           const done = (x, i) => (x.done == null ? '' : `${amount(x.done, sr.unit)}${i === now ? ' so far' : ''}`)
           const rows = sr.weeks
-            .map((x, i) => `<tr><th scope="row">Week ${x.w}, ${dates(sr.first, i)}</th><td>${amount(x.planned, sr.unit)}</td><td>${done(x, i)}</td></tr>`)
+            .map((x, i) => `<tr><th scope="row">${name(i)}</th><td>${amount(x.planned, sr.unit)}</td><td>${done(x, i)}</td></tr>`)
             .join('')
           host.innerHTML =
             `<div class="row"><svg class="axis" width="${L}" height="${H}" viewBox="0 0 ${L} ${H}" aria-hidden="true">${axis}</svg>` +
@@ -463,7 +553,7 @@
             hits.forEach((h, k) => h.classList.toggle('on', k === i))
             if (i == null) return (tip.hidden = true)
             const x = sr.weeks[i]
-            tip.innerHTML = `<b>Week ${x.w}</b> · ${dates(sr.first, i)}<span>Planned ${amount(x.planned, sr.unit)}</span>${x.done == null ? '' : `<span>Done ${done(x, i)}</span>`}`
+            tip.innerHTML = `${tipName(i)}<span>Planned ${amount(x.planned, sr.unit)}</span>${x.done == null ? '' : `<span>Done ${done(x, i)}</span>`}`
             tip.hidden = false
             tip.style.left = `${Math.min(Math.max(L + cx(i) - box.scrollLeft, 80), W - 80)}px`
             tip.style.top = `${T + 28}px`

@@ -8,7 +8,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
@@ -16,8 +16,9 @@ import pytest
 from tracker_api import data, edits, insights
 from tracker_api.config import Config
 from tracker_api.data import PlanConflict, PlanSaved, load_settings, load_tracked, put_settings
-from tracker_api.validate import MAX_ITEM_ID, Item, Section
+from tracker_api.validate import MAX_ITEM_ID, Item, PlanDays, Section, day_items
 
+from .conftest import START, Clock
 from .test_insights import add_user
 
 # The conftest clock is Friday 23 October 2026, in the week of Monday 19 October.
@@ -1560,3 +1561,445 @@ def test_a_group_is_refused_when_too_long_not_text_or_on_a_food(
         add(conn, config, uid, section="diet", name="Kale", group="Greens")
     assert error(exc)[0] == "group"
     assert _order(conn, uid) == [(it["id"], it.get("group")) for it in GROUPED]
+
+
+# --- a change from a day (W6, D5) ---------------------------------------------------------------
+
+#: Wednesday 21 October 2026, 08:00 UTC: two days before the conftest clock, in the same week.
+WEDNESDAY = START - 2 * 86_400
+#: Push Ups at 3 x 12 all week, as the run's case starts.
+PU_12: Item = {"id": "pu", "name": "Push Ups", "sets": 3, "reps": 12, "target": 4}
+PU_12_WORDS = {"id": "pu", "name": "Push Ups", "sets": 3, "reps": 12, "times_a_week": 4}
+#: The app's `changeFrom` cases' items (src/lib/__tests__/plans.spec.ts).
+PU: Item = {"id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 4}
+SQ: Item = {"id": "sq", "name": "Squats", "sets": 3, "reps": 5, "weight": 60, "target": 3}
+TWELVE_MON_TUE: PlanDays = {"0": {"pu": {"reps": 12}}, "1": {"pu": {"reps": 12}}}
+
+
+def plan_with_days(
+    conn: sqlite3.Connection, uid: int, week: str, items: list[Item], days: PlanDays
+) -> int:
+    """Store a week's plan and its day values as the app would, at rev 0; its new rev."""
+    saved = data.put_plan(conn, uid, "exercise", week, items, 0, quota=10**9, raw_days=days)
+    assert isinstance(saved, PlanSaved)
+    return saved.rev
+
+
+def stored_week(conn: sqlite3.Connection, uid: int, week: str) -> tuple[str, str | None] | None:
+    """The week's items and day values exactly as stored: `(items_json, days_json)`, or None."""
+    row = conn.execute(
+        "SELECT items_json, days_json FROM plans"
+        " WHERE user_id = ? AND section = 'exercise' AND week = ?",
+        (uid, week),
+    ).fetchone()
+    return None if row is None else (row["items_json"], row["days_json"])
+
+
+def stored_days(conn: sqlite3.Connection, uid: int, week: str) -> PlanDays:
+    return data.load_week_days(conn, uid, "exercise", "strength", week)
+
+
+def each_day(conn: sqlite3.Connection, uid: int, week: str, item_id: str) -> list[Item]:
+    """The item as it stands on each day of the week, Monday first, as the readers see it."""
+    items = plans(conn, uid)[week]
+    days = stored_days(conn, uid, week)
+    return [next(it for it in day_items(items, days, d) if it["id"] == item_id) for d in range(7)]
+
+
+def update(
+    conn: sqlite3.Connection,
+    config: Config,
+    uid: int,
+    fields: dict[str, object],
+    from_day: object = None,
+    *,
+    week: str = WEEK,
+    item_id: str = "pu",
+) -> edits.ItemUpdate:
+    return edits.update_item(
+        conn, config, uid, "exercise", week, item_id, fields, from_day=from_day
+    )
+
+
+def test_reps_raised_on_a_wednesday_leave_monday_and_tuesday_at_12(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    """The run's case: Push Ups 3 x 12 go to 15 on Wednesday. With no `from` the change counts
+    from today, so Monday and Tuesday keep 12; `before` and `after` are Wednesday's."""
+    clock.now = WEDNESDAY
+    plan(conn, uid, WEEK, [PU_12])
+    out = update(conn, config, uid, {"reps": 15})
+    assert (out["from"], out["week_goal"]) == ("2026-10-21", 4)
+    assert out["before"] == [PU_12_WORDS]
+    assert out["after"] == [out["item"]] == [{**PU_12_WORDS, "reps": 15}]
+    assert (out["tracker"], out["week"], out["rev"], out["copied_from"]) == (
+        "exercise",
+        WEEK,
+        2,
+        None,
+    )
+    assert plans(conn, uid)[WEEK] == [{**PU_12, "reps": 15}]
+    assert stored_days(conn, uid, WEEK) == TWELVE_MON_TUE
+    assert [it["reps"] for it in each_day(conn, uid, WEEK, "pu")] == [12, 12, 15, 15, 15, 15, 15]
+
+
+def test_from_monday_changes_the_whole_week(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    """Monday is the whole week: the field's day values are cleared. A field the call gives runs
+    to Sunday even at the value Monday already has, so 12 from Monday makes the week 12 (the
+    app's form, which shows every field, moves only the ones that differ)."""
+    clock.now = WEDNESDAY
+    plan_with_days(conn, uid, WEEK, [PU], TWELVE_MON_TUE)
+    out = update(conn, config, uid, {"reps": 20}, WEEK)
+    assert (out["from"], out["before"][0]["reps"], out["item"]["reps"]) == (WEEK, 12, 20)
+    assert plans(conn, uid)[WEEK] == [{**PU, "reps": 20}]
+    assert stored_week(conn, uid, WEEK) == (json.dumps([{**PU, "reps": 20}]), None)
+    plan_with_days(conn, uid, LATER, [PU], TWELVE_MON_TUE)
+    update(conn, config, uid, {"reps": 12}, LATER, week=LATER)
+    assert stored_week(conn, uid, LATER) == (json.dumps([PU_12]), None)
+
+
+@pytest.mark.parametrize(
+    ("given", "why"),
+    [
+        ("2026-10-26", "is not in the week of 2026-10-19 to 2026-10-25"),
+        ("2026-10-18", "is not in the week of 2026-10-19 to 2026-10-25"),
+        ("2026-10-32", "must be a real date, written YYYY-MM-DD"),
+        ("Wednesday", "must be a real date, written YYYY-MM-DD"),
+        (20261021, "must be a real date, written YYYY-MM-DD"),
+    ],
+)
+def test_a_from_day_outside_the_week_is_refused_naming_the_week(
+    conn: sqlite3.Connection, config: Config, uid: int, given: object, why: str
+) -> None:
+    plan_with_days(conn, uid, WEEK, [PU], TWELVE_MON_TUE)
+    row = stored(conn, uid, WEEK)
+    week = stored_week(conn, uid, WEEK)
+    with pytest.raises(edits.EditError) as exc:
+        update(conn, config, uid, {"reps": 20}, given)
+    field, text = error(exc)
+    assert field == "from_date"
+    assert why in text
+    if "not in the week" in why:
+        assert text == (
+            f"from_date: {given} is not in the week of 2026-10-19 to 2026-10-25; give a day "
+            "from 2026-10-19 (Monday, the whole week) to 2026-10-25, or leave from_date out"
+        )
+    assert (stored(conn, uid, WEEK), stored_week(conn, uid, WEEK)) == (row, week)
+
+
+def _undo(out: edits.ItemUpdate, item_id: str) -> dict[str, object]:
+    """What UNDO_HELP tells an agent to send: each field the change moved, at its `before`
+    value on `from` (a field the item leaves out is 0, or false for `per_side`)."""
+    (before,) = [it for it in out["before"] if it["id"] == item_id]
+    (after,) = [it for it in out["after"] if it["id"] == item_id]
+
+    def none(word: str) -> object:
+        return False if word == "per_side" else 0
+
+    words = (set(before) | set(after)) - {"id", "note"}
+    return {
+        w: before.get(w, none(w)) for w in words if before.get(w, none(w)) != after.get(w, none(w))
+    }
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"reps": 15},
+        {"reps": 15, "times_a_week": 5},
+        {"seconds": 45},
+        {"weight_kg": 0},
+        {"per_side": False, "sets": 0},
+        {"times_a_week": 0},
+    ],
+)
+def test_undo_by_before_and_from_restores_the_week_exactly(
+    conn: sqlite3.Connection, config: Config, uid: int, fields: dict[str, object]
+) -> None:
+    """A week already split once (the weight raised from Wednesday) takes a change from Thursday;
+    sending the changed fields' `before` values with the same `from` stores the week as it was,
+    items and day values byte for byte."""
+    sunday = {**PU_12, "perSide": True, "weight": 25}
+    plan_with_days(
+        conn, uid, WEEK, [sunday, SQ], {"0": {"pu": {"weight": 20}}, "1": {"pu": {"weight": 20}}}
+    )
+    original = stored_week(conn, uid, WEEK)
+    out = update(conn, config, uid, fields, "2026-10-22")
+    assert stored_week(conn, uid, WEEK) != original
+    back = update(conn, config, uid, _undo(out, "pu"), out["from"])
+    assert stored_week(conn, uid, WEEK) == original
+    assert back["after"] == out["before"]
+    assert back["from"] == out["from"] == "2026-10-22"
+
+
+@pytest.mark.parametrize(
+    ("items", "days", "fields", "day", "want_items", "want_days"),
+    [
+        # 12 -> 15 from Wednesday: Monday and Tuesday keep 12.
+        ([PU_12], {}, {"reps": 15}, 2, [PU], TWELVE_MON_TUE),
+        # From Monday the whole week, clearing the field's day values.
+        ([PU], TWELVE_MON_TUE, {"reps": 20}, 0, [{**PU, "reps": 20}], {}),
+        # Only the fields given move: a field split on other days stays split.
+        ([PU], TWELVE_MON_TUE, {"sets": 4}, 0, [{**PU, "sets": 4}], TWELVE_MON_TUE),
+        (
+            [PU],
+            TWELVE_MON_TUE,
+            {"sets": 4},
+            3,
+            [{**PU, "sets": 4}],
+            {
+                "0": {"pu": {"sets": 3, "reps": 12}},
+                "1": {"pu": {"sets": 3, "reps": 12}},
+                "2": {"pu": {"sets": 3}},
+            },
+        ),
+        # A change from Tuesday replaces Wednesday's too: Monday alone keeps 12.
+        ([PU], TWELVE_MON_TUE, {"reps": 13}, 1, [{**PU, "reps": 13}], {"0": {"pu": {"reps": 12}}}),
+        # From Sunday only Sunday changes.
+        (
+            [PU],
+            {},
+            {"reps": 20},
+            6,
+            [{**PU, "reps": 20}],
+            {str(d): {"pu": {"reps": 15}} for d in range(6)},
+        ),
+        # The name is the week's, whatever the day.
+        ([PU], {}, {"name": "Press-ups"}, 2, [{**PU, "name": "Press-ups"}], {}),
+        # Turning timed keeps reps or seconds on each day, never both.
+        (
+            [PU],
+            {},
+            {"seconds": 30},
+            2,
+            [{"id": "pu", "name": "Push Ups", "sets": 3, "reps": 0, "duration": 30, "target": 4}],
+            {
+                "0": {"pu": {"reps": 15, "duration": 0}},
+                "1": {"pu": {"reps": 15, "duration": 0}},
+            },
+        ),
+        # A goal from Thursday, and the other items' day values left alone.
+        (
+            [PU, SQ],
+            {"0": {"sq": {"weight": 55}}},
+            {"times_a_week": 6},
+            3,
+            [{**PU, "target": 6}, SQ],
+            {
+                "0": {"pu": {"target": 4}, "sq": {"weight": 55}},
+                "1": {"pu": {"target": 4}},
+                "2": {"pu": {"target": 4}},
+            },
+        ),
+    ],
+)
+def test_the_same_change_as_the_apps_change_from(
+    conn: sqlite3.Connection,
+    config: Config,
+    uid: int,
+    items: list[Item],
+    days: PlanDays,
+    fields: dict[str, object],
+    day: int,
+    want_items: list[Item],
+    want_days: PlanDays,
+) -> None:
+    """The cases of `changeFrom (D5)` in src/lib/__tests__/plans.spec.ts, through update_item:
+    the same week, the same change from the same day, the same items and day values stored."""
+    plan_with_days(conn, uid, LATER, items, days)
+    from_day = (date.fromisoformat(LATER) + timedelta(days=day)).isoformat()
+    update(conn, config, uid, fields, from_day, week=LATER)
+    assert load_tracked(conn, uid, "exercise", WEEK)["plans"][LATER] == want_items
+    assert stored_days(conn, uid, LATER) == want_days
+
+
+def test_a_reps_change_never_gives_a_day_reps_and_seconds_both(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """Push Ups at 12 reps to Thursday turned 30-second holds from Friday. 15 reps from
+    Wednesday sets Wednesday to Sunday's seconds to 0 as it sets their reps: Sunday is 15 reps,
+    not 15 reps and 30 seconds, which the app would have refused."""
+    timed: Item = {
+        "id": "pu",
+        "name": "Push Ups",
+        "sets": 3,
+        "reps": 0,
+        "duration": 30,
+        "target": 4,
+    }
+    to_thursday: PlanDays = {str(d): {"pu": {"reps": 12, "duration": 0}} for d in range(4)}
+    plan_with_days(conn, uid, WEEK, [timed], to_thursday)
+    out = update(conn, config, uid, {"reps": 15}, "2026-10-21")
+    assert out["item"] == {**PU_12_WORDS, "reps": 15}
+    assert plans(conn, uid)[WEEK] == [{**PU_12, "reps": 15}]
+    week = each_day(conn, uid, WEEK, "pu")
+    assert [(it["reps"], it.get("duration", 0)) for it in week] == [(12, 0)] * 2 + [(15, 0)] * 5
+
+
+def test_a_field_left_alone_keeps_sundays_none(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """Push Ups with 20 kg to Tuesday and bodyweight from Wednesday take 4 sets from Monday:
+    Sunday stays bodyweight, with no weight at all, and Monday and Tuesday keep their 20 kg."""
+    plan_with_days(
+        conn, uid, WEEK, [PU], {"0": {"pu": {"weight": 20}}, "1": {"pu": {"weight": 20}}}
+    )
+    out = update(conn, config, uid, {"sets": 4}, WEEK)
+    assert out["item"] == {**edits.in_words(PU), "sets": 4, "weight_kg": 20}
+    assert plans(conn, uid)[WEEK] == [{**PU, "sets": 4}]
+    assert stored_days(conn, uid, WEEK) == {
+        "0": {"pu": {"weight": 20}},
+        "1": {"pu": {"weight": 20}},
+    }
+
+
+def test_week_goal_counts_each_days_goal(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    """A goal of 3 raised to 5 from Wednesday is 5 for the week; lowered to 0, it is 1."""
+    clock.now = WEDNESDAY
+    plan(conn, uid, WEEK, [SQUATS])
+    raised = update(conn, config, uid, {"times_a_week": 5}, item_id="sq")
+    assert (raised["item"]["times_a_week"], raised["week_goal"]) == (5, 5)
+    assert raised["before"][0]["times_a_week"] == 3
+    lowered = update(conn, config, uid, {"times_a_week": 0}, item_id="sq")
+    assert (lowered["item"]["times_a_week"], lowered["week_goal"]) == (0, 1)
+    assert insights.week_summary(conn, uid, "exercise", WEEK, FRIDAY)["items"][0]["target"] == 1
+
+
+def test_a_food_goal_counts_from_a_day_too(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    clock.now = WEDNESDAY
+    out = edits.update_item(conn, config, uid, "diet", WEEK, "veg", {"times_a_week": 0})
+    assert (out["from"], out["week_goal"], out["copied_from"]) == ("2026-10-21", 2, "defaults")
+    assert data.load_week_days(conn, uid, "diet", "food", WEEK) == {
+        "0": {"veg": {"target": 7}},
+        "1": {"veg": {"target": 7}},
+    }
+
+
+def test_any_other_week_counts_from_its_monday_by_default(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    clock.now = WEDNESDAY
+    for week in (SOURCE, LATER):
+        plan(conn, uid, week, [PU_12])
+        out = update(conn, config, uid, {"reps": 15}, week=week)
+        assert out["from"] == week
+        assert stored_week(conn, uid, week) == (json.dumps([PU]), None)
+
+
+def test_a_from_day_change_to_a_carried_week_copies_it_with_its_day_values(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    """The copy and the split are one create at rev 0; the source week is never written."""
+    clock.now = WEDNESDAY
+    plan(conn, uid, SOURCE, [PU_12])
+    source = stored_week(conn, uid, SOURCE)
+    out = update(conn, config, uid, {"reps": 15})
+    assert (out["copied_from"], out["rev"], out["from"]) == (SOURCE, 1, "2026-10-21")
+    assert stored_week(conn, uid, SOURCE) == source
+    assert stored_days(conn, uid, WEEK) == TWELVE_MON_TUE
+
+
+def test_name_and_group_never_split_a_week(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    clock.now = WEDNESDAY
+    plan_with_days(conn, uid, WEEK, [PU], TWELVE_MON_TUE)
+    out = update(conn, config, uid, {"name": "Press-ups", "group": "Push"})
+    assert out["from"] == "2026-10-21"
+    assert [it["name"] for it in each_day(conn, uid, WEEK, "pu")] == ["Press-ups"] * 7
+    assert {it.get("group") for it in each_day(conn, uid, WEEK, "pu")} == {"Push"}
+    assert stored_days(conn, uid, WEEK) == TWELVE_MON_TUE
+
+
+def test_pin_add_and_remove_stay_weekly_and_keep_the_day_values(
+    conn: sqlite3.Connection, config: Config, uid: int, clock: Clock
+) -> None:
+    """Pin: add_item and remove_item change the whole week and send no day values, so the week
+    keeps its own; a removed item loses its own. Their results name no from-day."""
+    clock.now = WEDNESDAY
+    days: PlanDays = {"0": {"pu": {"reps": 12}, "sq": {"weight": 55}}, "1": {"pu": {"reps": 12}}}
+    plan_with_days(conn, uid, WEEK, [PU, SQ], days)
+    added = add(conn, config, uid, name="Dips")
+    assert "from" not in added and "week_goal" not in added
+    assert stored_days(conn, uid, WEEK) == days
+    removed = edits.remove_item(conn, config, uid, "exercise", WEEK, "sq")
+    assert "from" not in removed
+    assert removed["item"] == edits.in_words(SQ)
+    assert stored_days(conn, uid, WEEK) == TWELVE_MON_TUE
+
+
+def test_pin_update_item_keeps_its_published_keys(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """Pin: the output schema is a public API, so the keys before W6 stay, with two added."""
+    plan(conn, uid, WEEK, [PU_12])
+    out = update(conn, config, uid, {"reps": 15})
+    assert set(out) == {
+        "tracker",
+        "week",
+        "item",
+        "before",
+        "after",
+        "rev",
+        "copied_from",
+        "from",
+        "week_goal",
+    }
+
+
+def test_a_note_alone_with_a_from_day_writes_no_plan(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    plan_with_days(conn, uid, WEEK, [PU], TWELVE_MON_TUE)
+    row = stored_week(conn, uid, WEEK)
+    out = update(conn, config, uid, {"note": "Slow down."}, "2026-10-20")
+    assert stored_week(conn, uid, WEEK) == row
+    assert (out["from"], out["week_goal"]) == ("2026-10-20", 4)
+    assert out["before"] == [{**PU_12_WORDS}]
+    assert out["after"] == [{**PU_12_WORDS, "note": "Slow down."}]
+
+
+def test_a_conflict_replays_a_from_day_change_on_the_newer_day_values(
+    conn: sqlite3.Connection, config: Config, uid: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The phone raises the weight from Wednesday between the tool's read and its write: the
+    tool re-reads the week, day values included, and adds its change from Thursday to it."""
+    plan(conn, uid, WEEK, [{**PU, "weight": 25}])
+    real = data.put_plan_locked
+    calls: list[int] = []
+
+    def phone_between(*args: Any, **kw: Any) -> PlanSaved | PlanConflict:
+        calls.append(args[5])
+        if len(calls) == 1:
+            phone = real(
+                conn,
+                uid,
+                "exercise",
+                WEEK,
+                [{**PU, "weight": 25}],
+                1,
+                quota=10**9,
+                raw_days={"0": {"pu": {"weight": 20}}, "1": {"pu": {"weight": 20}}},
+            )
+            assert phone == PlanSaved(2)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(data, "put_plan_locked", phone_between)
+    out = update(conn, config, uid, {"sets": 4}, "2026-10-22")
+    assert calls == [1, 2]
+    assert out["rev"] == 3
+    assert [(it.get("sets"), it.get("weight")) for it in each_day(conn, uid, WEEK, "pu")] == [
+        (3, 20),
+        (3, 20),
+        (3, 25),
+        (4, 25),
+        (4, 25),
+        (4, 25),
+        (4, 25),
+    ]

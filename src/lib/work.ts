@@ -1,10 +1,12 @@
 import {
   weekName,
   type Run,
+  type Work,
   type WorkActivity,
   type WorkMeasure,
   type WorkSeries,
 } from '@/lib/programmes'
+import { numberWord } from '@/lib/words'
 
 /**
  * The work charts' words (K179–K181, work-charts spec §5): amounts with a thousands separator, the
@@ -59,9 +61,15 @@ export type WorkLine = { before: string; value: string; after: string }
  * "Week 4: **3,150 kg** of 4,725 kg planned. 12,400 kg done so far." (spec §5). An activity without
  * weight leaves out the last sentence: "Week 4: **180 s** of 270 s planned." With no current week
  * in the series (the run has ended, or not started), the line counts the whole programme: "In all:
- * **30,150 kg** of 37,800 kg planned."
+ * **30,150 kg** of 37,800 kg planned." A plain tracker's weeks (`dated`, K289) have no number:
+ * "This week: **105 reps** of 127 reps planned."
  */
-export function workLine(series: WorkSeries, current: string | null, soFar: boolean): WorkLine {
+export function workLine(
+  series: WorkSeries,
+  current: string | null,
+  soFar: boolean,
+  dated = false,
+): WorkLine {
   const amount = (v: number) => amountText(v, series.unit)
   const done = series.weeks.reduce((sum, w) => sum + (w.done ?? 0), 0)
   const week = series.weeks.find((w) => w.monday === current)
@@ -70,7 +78,7 @@ export function workLine(series: WorkSeries, current: string | null, soFar: bool
     return { before: 'In all: ', value: amount(done), after: ` of ${amount(planned)} planned.` }
   }
   return {
-    before: `${weekName(week)}: `,
+    before: `${dated ? 'This week' : weekName(week)}: `,
     value: amount(week.done ?? 0),
     after: ` of ${amount(week.planned)} planned.${soFar ? ` ${amount(done)} done so far.` : ''}`,
   }
@@ -123,4 +131,104 @@ export type FrameWeek = { monday: string; programmeWeeks: number[] }
  */
 export function workFrame(run: Run): FrameWeek[] {
   return run.grid.weeks.map((w) => ({ monday: w.monday, programmeWeeks: w.programmeWeeks }))
+}
+
+// -- a plain tracker (K289, K291, spec §7): its weeks by date, its total and its Work page --
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** A week's Monday as a plain tracker's chart labels it: "14 Dec". */
+export function mondayLabel(monday: string): string {
+  const [, m, d] = monday.split('-').map(Number)
+  return `${d} ${MONTHS[m! - 1]}`
+}
+
+/** A plain week's name in a chart's panel and table: "This week" for this one, else none (its
+ * dates name it). */
+export function datedWeekName(monday: string, current: string | null): string | null {
+  return monday === current ? 'This week' : null
+}
+
+/** The total's heading: "The whole tracker, in reps", or "in kg" (spec §7). */
+export function totalHeading(unit: string): string {
+  return `The whole tracker, in ${unit}`
+}
+
+/**
+ * Why the page has no total: nothing counts reps or kg ("Nothing in Cardio counts reps or kg, so
+ * there is no total."), or nothing has an amount at all.
+ */
+export function noTotalLine(tracker: string, hasActivities: boolean): string {
+  return hasActivities
+    ? `Nothing in ${tracker} counts reps or kg, so there is no total.`
+    : `Nothing in ${tracker} has an amount to chart.`
+}
+
+/** The page's line under its name: "The last eight weeks.", or "This week." for one. */
+export function weeksLede(n: number): string {
+  return n === 1 ? 'This week.' : `The last ${numberWord(n)} weeks.`
+}
+
+/** What a left-out activity counts, as the sentence under a reps total says it. */
+const COUNTS: Partial<Record<WorkMeasure, string>> = {
+  seconds: 'time',
+  time: 'time',
+  steps: 'steps',
+  distance: 'distance',
+}
+
+/**
+ * The sentence under a plain tracker's total naming what it leaves out, and why (K289, the
+ * mockup's words): "Back extensions, Deep Squats and Hangs count time, and Run counts days of
+ * recovery, so they are not in the total." A name with no chart is a run. The reasons come in the
+ * order of their first name. A kg total says the programme's sentence (`leftOutLine`). Null when
+ * nothing is left out.
+ */
+export function plainLeftOutLine(
+  names: string[],
+  activities: WorkActivity[],
+  unit: string,
+): string | null {
+  if (unit === 'kg')
+    return leftOutLine(
+      names,
+      activities.map((a) => a.name),
+    )
+  if (!names.length) return null
+  const why = (name: string) => {
+    const measure = activities.find((a) => a.name === name)?.measure
+    return measure ? (COUNTS[measure] ?? 'reps') : 'days of recovery'
+  }
+  const groups = new Map<string, string[]>()
+  for (const name of names) groups.set(why(name), [...(groups.get(why(name)) ?? []), name])
+  const clauses = [...groups].map(
+    ([what, group]) => `${listText(group)} ${group.length === 1 ? 'counts' : 'count'} ${what}`,
+  )
+  const joined =
+    clauses.length < 2 ? clauses[0]! : `${clauses.slice(0, -1).join(', ')}, and ${clauses.at(-1)}`
+  return `${joined}, so ${names.length === 1 ? 'it is' : 'they are'} not in the total.`
+}
+
+/** The Monday `n` weeks after `monday`. */
+function weeksAfter(monday: string, n: number): string {
+  const [y, m, d] = monday.split('-').map(Number)
+  return new Date(Date.UTC(y!, m! - 1, d! + 7 * n)).toISOString().slice(0, 10)
+}
+
+/**
+ * The weeks every chart of a plain tracker lays out: each Monday from the first any series has to
+ * this one, so the total's and every activity's charts line up week for week. None when no series
+ * has a week.
+ */
+export function plainFrame(work: Work, current: string): FrameWeek[] {
+  const mondays = [work.total, ...work.activities].flatMap(
+    (s) => s?.weeks.map((w) => w.monday) ?? [],
+  )
+  if (!mondays.length) return []
+  const first = mondays.reduce((a, b) => (a < b ? a : b))
+  const last = [current, ...mondays].reduce((a, b) => (a > b ? a : b))
+  const frame: FrameWeek[] = []
+  for (let monday = first; monday <= last; monday = weeksAfter(monday, 1))
+    frame.push({ monday, programmeWeeks: [] })
+  return frame
 }

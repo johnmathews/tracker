@@ -17,6 +17,7 @@ The planner's layout: the week fixed at the top, each tracker the week shows fil
   - **A locked day has no mark of its own** (K232, which took away K146's `lock` by its name as clutter). A day is locked once its marks are: before yesterday by the server's date (spec §8; marks stay open for one day, so on a Wednesday only Monday is locked). Its boxes stay as they are, marks and all, and don't press, and its name doesn't toggle a rest day. A met day's name keeps its `pen` underline.
   - **A paused activity's row** reads its sentence in place of its seven boxes, centred across them: a 18px Lucide `pause` and "Paused until Mon 28 Dec. Knee." in `body` (16px folded). Its lead, "Paused until Mon 28 Dec." ("Paused." with no end day), is `paused-ink` at 600, as the ProgrammeGrid's "Paused until" line (K169); the reason and the icon stay `ink-secondary` at 400. Its name and chips stay.
   - Edit plan doesn't edit a programme tracker's items: their rows link to the activity's own controls on its page (ProgrammeChart).
+- **A plain tracker's Work page** (K289, K291): outside Edit plan, "Work" at the end of a strength, mobility or cardio tracker's title line links its Work page (`#/work/<tracker>`, WorkChart card), in the same look as a programme's "Week 4 of 8": `body` at weight 600 in `ink`, underlined 1px 4px under the letters (2px under the pointer), then a 20px Lucide `chevron-right`. Named "Work for Strength" for a screen reader. A food tracker has none: its items have no amounts. Edit plan puts Add and Delete tracker there instead. A short screen (a phone on its side) leaves it out: the line keeps to the title and the first tracker's page title (K285).
 - **Not in Settings**: there the page scrolls freely, nothing sprints and there is no bar (K52).
 - **Print**: no sprinting, no bar, the WeekGrid as a table on paper. Each section starts a page of its own, with the week over it in `display` (SectionHeader, K97).
 
@@ -32,6 +33,7 @@ The planner's layout: the week fixed at the top, each tracker the week shows fil
 | Short (540px tall or less)                              | no band (the week is for a screen reader only); the title in the grid's corner, or on its own line over the grid where the week folds (a phone on its side, K251), the first tracker's line ending with the page's title (K285); no chips, no notes, no arrows, in Edit plan too, where the bar stays out of sight and the title line is the view's (K284) |
 | Folded (upright under 1000px wide, or under 760px wide) | the WeekGrid folded; the band at 30n                                                                                                                                          |
 | A programme tracker                                     | "Week 4 of 8" at the end of the title's line, locked days that don't press, a paused row's sentence in place of its boxes, its lead in `paused-ink` at 600 (K146, K169, K232) |
+| A plain tracker                                         | "Work" at the end of the title's line, outside Edit plan and off a short screen; none on a Food tracker (K291) |
 
 ## Accessibility
 

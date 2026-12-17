@@ -11,9 +11,10 @@ import json
 import math
 import re
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from fractions import Fraction
 from typing import Any, Literal, NotRequired, TypedDict, TypeIs, cast
 
 from .item_sections import ItemSections, normalise_item_sections
@@ -184,6 +185,19 @@ MAX_RECOVERY_COUNT = RECOVERY_MAX + 1
 type RestLog = dict[str, int]
 #: The widest rest mask: all seven days.
 ALL_DAYS = 0b1111111
+#: One item's values on one day, by field, where they differ from the item's own: a number, or a
+#: bool for `perSide`. A field the item leaves out is 0 here (`false` for `perSide`).
+type DayValues = dict[str, int | float | bool]
+#: A week's day values (docs/api.md §3, Day values): for Monday ("0") to Saturday ("5"), each
+#: item's values by item id where they differ from its own in the week's items, which hold the
+#: values in force at the end of the week, Sunday's. `{"2": {"pu": {"reps": 12}}}`. An item or a
+#: day with none is left out, so `{}` is a week with none.
+type PlanDays = dict[str, dict[str, DayValues]]
+#: A tracker's day values by week, as `GET /state` sends them under `days` and a file carries
+#: them under `planDays`: only weeks with any.
+type PlanDaysByWeek = dict[str, PlanDays]
+#: The days a week's day values may name: Monday to Saturday. Sunday's are the item's own.
+DAY_KEYS: tuple[str, ...] = ("0", "1", "2", "3", "4", "5")
 
 
 class Details(TypedDict, total=False):
@@ -231,6 +245,9 @@ class SectionData(TypedDict):
     counts: NotRequired[CountLog]
     #: The rest days (K218) by Monday; left out when there are none.
     rest: NotRequired[RestLog]
+    #: The plans' day values by week, read against each week's plan; left out when there are
+    #: none.
+    planDays: NotRequired[PlanDaysByWeek]
 
 
 class TrackerInfo(TypedDict):
@@ -810,6 +827,38 @@ class Invalid(ValueError):
     """A request rejected by a shared check. REST answers it `400 invalid`; MCP tools say why."""
 
 
+@dataclass(frozen=True)
+class Problem:
+    """One problem with part of a request: where it is, as a JSON path (`days.2.pu.reps`), and a
+    sentence saying what is wrong and what to send instead."""
+
+    path: str
+    message: str
+
+
+MAX_DAYS_PROBLEMS = 50
+"""The most problems a refused `days` names: enough to fix a real body by, and a bad body's answer
+stays small however many keys it holds."""
+
+
+class PlanDaysInvalid(ValueError):
+    """A plan write's `days` the server can't take, with its first `MAX_DAYS_PROBLEMS` problems.
+    REST answers it 400 `invalid` with the problems under `errors`, and nothing changes."""
+
+    def __init__(self, problems: Sequence[Problem]) -> None:
+        self.problems = tuple(problems[:MAX_DAYS_PROBLEMS])
+        super().__init__("; ".join(f"{p.path}: {p.message}" for p in self.problems))
+
+
+DAYS_NOT_AN_OBJECT = (
+    "give the day values as an object by day, 0 (Monday) to 5 (Saturday), or leave days out to"
+    " keep the saved ones."
+)
+NOT_A_DAY = (
+    "a day's values go on day 0 (Monday) to 5 (Saturday); Sunday's are the item's own, in items."
+)
+
+
 def week_key(week: str) -> str:
     """`week` when it has the `yyyy-mm-dd` shape, else `Invalid`. Not checked as a date or a
     Monday: REST keeps this shape-only rule so older clients can't break. MCP tools also check
@@ -827,12 +876,20 @@ def monday_key(week: str) -> str:
     return week
 
 
-def check_plan_body(body: dict[str, Any]) -> tuple[list[Any], int]:
-    """A plan write's `items` (a list) and `rev` (an int from 0 up, not a bool)."""
+def check_plan_body(body: dict[str, Any]) -> tuple[list[Any], int, dict[str, Any] | None]:
+    """A plan write's `items` (a list), `rev` (an int from 0 up, not a bool) and `days`, the
+    week's day values as sent, which `check_plan_days` reads against the items once they are
+    normalised. `days` is None when the body leaves it out, which keeps the saved ones (D4); one
+    that isn't an object, null included, is PlanDaysInvalid."""
     items, rev = body.get("items"), body.get("rev")
     if not isinstance(items, list) or type(rev) is not int or rev < 0:
         raise Invalid("items must be a list and rev a whole number from 0")
-    return items, rev
+    if "days" not in body:
+        return items, rev, None
+    days = body["days"]
+    if not isinstance(days, dict):
+        raise PlanDaysInvalid([Problem("days", DAYS_NOT_AN_OBJECT)])
+    return items, rev, days
 
 
 def check_details_body(
@@ -1117,6 +1174,57 @@ def plan_source(plans: Mapping[str, object], week: str) -> str | None:
     return keys[0] if keys else None
 
 
+#: The fields that follow the day which every stored item keeps, at 0 too. Any other is left out
+#: of an item at its none (0, or false for `perSide`), as the kinds' normalisers leave it out.
+_ALWAYS_KEPT = frozenset({"reps", "target"})
+
+
+def day_items(
+    items: Sequence[Item], days: Mapping[str, Mapping[str, DayValues]], day: int
+) -> list[Item]:
+    """The week's items as they stand on `day`, 0 (Monday) to 6 (Sunday), given the week's day
+    values (docs/api.md §3, Day values). Each item's values for that day are laid over it, and a
+    field at its none (0, or false for `perSide`) is left out unless every item keeps it (`reps`,
+    `target`), so a day's item reads as a stored one does. Sunday's are the items themselves, and
+    so is every day of a week with none (`{}`), such as a week carried forward. Pass only a week's
+    own day values, read against these items (`normalise_plan_days`). An item with day values is a
+    new dict; one without is the item itself, so neither is changed in place. The app's
+    `dayItems` (src/lib/plans.ts), held to the same cases by fixtures/plan-days/."""
+    on_day = days.get(str(day), {}) if 0 <= day < 6 else {}
+    out: list[Item] = []
+    for it in items:
+        values = on_day.get(it["id"])
+        if not values:
+            out.append(it)
+            continue
+        item: dict[str, Any] = dict(it)
+        for name, value in values.items():
+            if name not in _ALWAYS_KEPT and (value is False or value == 0):
+                item.pop(name, None)
+            else:
+                item[name] = value
+        out.append(item)
+    return out
+
+
+def week_goal_from(targets: Iterable[int | float]) -> int:
+    """A week's goal from its days' targets (§6.2 of the programmes spec, K163, and D3 of plain
+    trackers' day values): their sum over 7, rounded up. A day not given counts 0. A week with one
+    target all week keeps it: 3 + 3 then 5 from Wednesday is 5, and 3 + 3 then 0 is 1. Exact: a
+    Fraction, never a float. Programmes' `week_goal` and `week_goal_of` both count by it."""
+    total = sum((Fraction(t) for t in targets), Fraction(0))
+    return math.ceil(total / 7)
+
+
+def week_goal_of(item: Mapping[str, Any], days: Mapping[str, Mapping[str, DayValues]]) -> int:
+    """An item's goal for a week with day values `days` (D3): its seven days' targets, Monday's to
+    Saturday's from `days` where they differ and Sunday's its own, by `week_goal_from`. A week with
+    none keeps the item's own target. The app's `weekGoal` (src/lib/tracker.ts)."""
+    own = item["target"]
+    targets = [days.get(str(day), {}).get(item["id"], {}).get("target", own) for day in range(6)]
+    return week_goal_from([*targets, own])
+
+
 #: The tracker kinds whose items count sets (K198).
 COUNTED_KINDS: tuple[TypeId, ...] = (STRENGTH.id, MOBILITY.id)
 
@@ -1162,18 +1270,30 @@ def recovery_days(counts: Sequence[int]) -> list[int | None]:
     return [n - 1 if 1 <= n <= MAX_RECOVERY_COUNT else None for n in counts]
 
 
-def keep_counted(counts: CountLog, kind: str, plans: Plans) -> CountLog:
+def keep_counted(
+    counts: CountLog, kind: str, plans: Plans, plan_days: PlanDaysByWeek | None = None
+) -> CountLog:
     """`counts` left only on items that count sets (`counted_sets`) in the plan each week shows
     (`plan_source`), as a tick write keeps them (JOH-15), and on a run only from 1 to
-    MAX_RECOVERY_COUNT (`keeps_count`). A week with no plan shows the defaults, which have no
-    sets, so it keeps none. A row or week left with nothing drops out."""
+    MAX_RECOVERY_COUNT (`keeps_count`). Each day is judged by the item as it stands that day
+    (`day_items`, D6), with the week's own day values in `plan_days`, by week: a week carried
+    forward has none. A week with no plan shows the defaults, which have no sets, so it keeps
+    none. A row or week left with nothing drops out."""
     out: CountLog = {}
     for week, rows in counts.items():
         source = plan_source(plans, week)
-        items = {it["id"]: it for it in plans[source]} if source is not None else {}
+        own = (plan_days or {}).get(week, {}) if source == week else {}
+        by_day = [
+            {it["id"]: it for it in day_items(plans[source], own, day)}
+            if source is not None
+            else {}
+            for day in range(7)
+        ]
         kept: dict[str, Counts] = {}
         for i, row in rows.items():
-            days = [n if keeps_count(kind, items.get(i), n) else 0 for n in row]
+            days = [
+                n if keeps_count(kind, by_day[day].get(i), n) else 0 for day, n in enumerate(row)
+            ]
             if any(days):
                 kept[i] = days
         if kept:
@@ -1245,6 +1365,157 @@ def normalise_plans(kind: TypeId, v: object) -> Plans:
         if is_week(week) and isinstance(items, list):
             plans[week] = normalise_kind_items(kind, items)
     return plans
+
+
+#: The fields that follow the day (D2), by kind, in the order the stored form keeps them. An
+#: item's name, group and measure, and which items the week has, stay the same all week.
+DAY_FIELDS: dict[TypeId, tuple[str, ...]] = {
+    STRENGTH.id: ("sets", "reps", "duration", "perSide", "weight", "target"),
+    MOBILITY.id: ("sets", "reps", "duration", "perSide", "target"),
+    CARDIO.id: ("duration", "distance", "target"),
+    FOOD.id: ("target",),
+}
+
+#: A key a JSON path names after a dot; any other is quoted, as `programme.json_path` does.
+_PLAIN_KEY_RE = re.compile(r"[A-Za-z0-9_*-]+")
+
+
+def key_path(base: str, key: str) -> str:
+    """The path to `key` inside `base`, written as a programme's problems are: `days.2.pu`, or
+    `days.2["Push ups"]` for a key that isn't letters, digits, `_`, `*` or `-`."""
+    if _PLAIN_KEY_RE.fullmatch(key):
+        return f"{base}.{key}"
+    return f"{base}[{json.dumps(key, ensure_ascii=False)}]"
+
+
+def day_value(item: Mapping[str, Any], field: str) -> int | float | bool:
+    """An item's value of a field that follows the day, with a field it leaves out at its none: 0,
+    or false for `perSide`. A day's value and the item's own compare by it."""
+    if field == "perSide":
+        return item.get("perSide") is True
+    value: int | float = item.get(field, 0)
+    return value
+
+
+def _listed(words: Sequence[str]) -> str:
+    """`a, b and c`."""
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def _plan_days(
+    kind: TypeId, items: Sequence[Item], raw: Mapping[str, object], path: str
+) -> tuple[PlanDays, list[Problem]]:
+    """A week's day values read against its items, and every problem found on the way. Each
+    item's given values are laid over the item and the result normalised by the kind's rules, so
+    a value is rounded and clamped as the item's own field is, and a measure's rules hold (a run
+    keeps no reps on any day). A field whose day value then equals the item's drops out, and so
+    does an item or a day left with none. What a problem names is left out of the result."""
+    fields = DAY_FIELDS[kind]
+    normalise = KIND_NORMALISERS[kind]
+    by_id: dict[str, Item] = {}
+    for it in items:
+        base = normalise(it)
+        # `__proto__` would be the object's prototype to the app, so no day value names it.
+        if base is not None and base["id"] != "__proto__":
+            by_id.setdefault(base["id"], base)
+    problems: list[Problem] = []
+    found: dict[str, dict[str, DayValues]] = {}
+    for day, entries in raw.items():
+        at_day = key_path(path, day)
+        if day not in DAY_KEYS:
+            problems.append(Problem(at_day, NOT_A_DAY))
+            continue
+        if not isinstance(entries, dict):
+            problems.append(Problem(at_day, "give the day's values as an object by item id."))
+            continue
+        for item_id, values in entries.items():
+            at_item = key_path(at_day, item_id)
+            item = by_id.get(item_id)
+            if item is None:
+                problems.append(
+                    Problem(
+                        at_item,
+                        f"the week's items have no {item_id}, so it has no day values:"
+                        " give them only for an item in items.",
+                    )
+                )
+                continue
+            if not isinstance(values, dict):
+                problems.append(
+                    Problem(at_item, 'give the item\'s values as an object by field: {"reps": 12}.')
+                )
+                continue
+            given: dict[str, object] = {}
+            for name, value in values.items():
+                at_field = key_path(at_item, name)
+                if name not in fields:
+                    problems.append(
+                        Problem(
+                            at_field,
+                            f"{name} doesn't change by day: a {kind} item's day values are"
+                            f" {_listed(fields)}.",
+                        )
+                    )
+                elif name == "perSide" and not isinstance(value, bool):
+                    problems.append(Problem(at_field, "give true or false for each side."))
+                elif name != "perSide" and as_number(value) is None:
+                    problems.append(Problem(at_field, f"give {name} as a number, 0 for none."))
+                else:
+                    given[name] = value
+            on_day = normalise({**item, **given})
+            if on_day is None:  # never: the item normalised, and the values are its own fields
+                continue
+            changed: DayValues = {
+                f: day_value(on_day, f)
+                for f in fields
+                if day_value(on_day, f) != day_value(item, f)
+            }
+            if changed:
+                found.setdefault(day, {})[item_id] = changed
+    # Days Monday first, and each day's items in the plan's order, so equal values read equal.
+    days: PlanDays = {}
+    for day in DAY_KEYS:
+        if day in found:
+            days[day] = {i: found[day][i] for i in by_id if i in found[day]}
+    return days, problems
+
+
+def check_plan_days(kind: TypeId, items: Sequence[Item], raw: Mapping[str, object]) -> PlanDays:
+    """A plan write's `days` read against its items (`_plan_days`), or PlanDaysInvalid with every
+    problem: a day other than "0" to "5", an item the items lack, a field the kind doesn't change
+    by day, a value of the wrong type, or a day or item that isn't an object."""
+    days, problems = _plan_days(kind, items, raw, "days")
+    if problems:
+        raise PlanDaysInvalid(problems)
+    return days
+
+
+def normalise_plan_days(kind: TypeId, items: Sequence[Item], raw: object) -> PlanDays:
+    """A week's day values read against its items by `check_plan_days`' rules, except that what
+    that refuses drops out: for stored day values, which a write of the items alone may have
+    left behind, and a file's. Anything but an object is none."""
+    if not isinstance(raw, dict):
+        return {}
+    return _plan_days(kind, items, raw, "days")[0]
+
+
+def normalise_plan_days_by_week(kind: TypeId, plans: Plans, raw: object) -> PlanDaysByWeek:
+    """A file's day values, `{week: days}`, each week read against its plan in `plans`
+    (`normalise_plan_days`). A week without a plan there, or left with none, drops out."""
+    out: PlanDaysByWeek = {}
+    if not isinstance(raw, dict):
+        return out
+    for week, days in raw.items():
+        if week in plans:
+            found = normalise_plan_days(kind, plans[week], days)
+            if found:
+                out[week] = found
+    return out
+
+
+def encode_plan_days(days: PlanDays) -> str | None:
+    """A week's day values as `plans.days_json` holds them: None (NULL) for none."""
+    return json.dumps(days) if days else None
 
 
 def is_week_title(v: object) -> TypeIs[WeekTitle]:
@@ -1424,8 +1695,9 @@ def tracked(kind: TypeId, v: object, details: object, *, undated: str | None) ->
     A version 7 file's details are rows by week (`undated` None). A version 6 file's are one
     document per item, which goes at the tracker's first week, or at `undated`, the importing
     side's current week, with neither (D3). The section's counted sets (K198) come along when
-    any day has one (`normalise_counts`), and its rest days (K218) when it has any
-    (`normalise_rest`): neither takes a new version."""
+    any day has one (`normalise_counts`), its rest days (K218) when it has any
+    (`normalise_rest`), and its plans' day values when it has any, each week read against the
+    file's plan for it (`normalise_plan_days_by_week`): none takes a new version."""
     raw: dict[str, Any] = v if isinstance(v, dict) else {}
     plans = normalise_plans(kind, raw.get("plans"))
     log = normalise_log(raw.get("log"))
@@ -1445,6 +1717,9 @@ def tracked(kind: TypeId, v: object, details: object, *, undated: str | None) ->
     rest = normalise_rest(raw.get("rest"))
     if rest:
         out["rest"] = rest
+    plan_days = normalise_plan_days_by_week(kind, plans, raw.get("planDays"))
+    if plan_days:
+        out["planDays"] = plan_days
     return out
 
 
@@ -1756,7 +2031,9 @@ def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
     (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6).
     A day's counted sets (K198) go with its mark: a marked day keeps its count, and an empty one
     takes the file's. `counts` is left out when no day has one. Rest days (K218) add up, per
-    week and day: a merge never clears one. `rest` is left out when there are none. Returns new
+    week and day: a merge never clears one. `rest` is left out when there are none. Day values
+    go with their week's plan: an existing week keeps its own, none included, and a week the
+    file adds brings the file's. `planDays` is left out when there are none. Returns new
     objects."""
     plans = copy.deepcopy(existing["plans"])
     for week, items in incoming["plans"].items():
@@ -1784,6 +2061,12 @@ def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
     rest = merge_rest(existing, incoming)
     if rest:
         out["rest"] = rest
+    plan_days = copy.deepcopy(existing.get("planDays", {}))
+    for week, days in incoming.get("planDays", {}).items():
+        if week not in existing["plans"]:
+            plan_days[week] = copy.deepcopy(days)
+    if plan_days:
+        out["planDays"] = plan_days
     return out
 
 

@@ -67,9 +67,12 @@ App checks the tracker against the loaded trackers once sync has loaded. `NEW_TR
 (`#/new-tracker`, K124) is the new tracker page's address. It does the page's Back (`backToWeek`) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
-doesn't have.
+doesn't have. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
+`#/work/<tracker>` (K289, K291); App sends a food, programme or unknown tracker's address back to
+the week.
 `src/lib/history.ts` gives an item's recent weeks (`itemHistory`, which takes the tracker's `counts`
-and gives a week with a counted day its `counts` and the item's `sets`, K199) and the plan closest to a week
+and gives a week with a counted day its `counts` and the item's `sets` on each day, from the week's
+own day values, K199) and the plan closest to a week
 that holds it (`latestPlanWith`), from the log and the plans. `src/composables/itemSource.ts`
 reads a tracker's plans, log and goal action from the trackers store, for the page and for the route that
 checks the item exists.
@@ -212,6 +215,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   cardio item's or a food's, with Times a week
 │   ├── RecentWeeks.vue the RecentWeeks card: up to eight weeks, newest first, a met week's count
 │   │                   in pen, a counted day with its number (DayMarkDrawing small, K199)
+│   ├── ItemWork.vue    a plain activity's Work at the foot of This week's plan (K289): its line,
+│   │                   the legend and its WorkChart, weeks labelled by date; none for a run or food
 │   └── ItemProgramme.vue  a programme activity's plan row (§8, K145): the step chart, the
 │                       activity's work chart under it (K180), and the activity's controls, in
 │                       place of PlanFields
@@ -230,6 +235,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       ChangeSheet
 ├── ProgrammeWork.vue   the overview's Work tab (K180): the whole programme's WorkChart, then a
 │                       chart per activity, two to a row
+├── TrackerWorkPage.vue a plain tracker's Work page, at #/work/<tracker> (K289, K291): the
+│                       tracker's total with its unit and what it leaves out, then "By activity";
+│                       opened by "Work" at the end of the tracker's title line
 ├── SyncStatus.vue      loading, offline and conflict Banners above the planner
 ├── EmailStatus.vue     "Confirm your email." Banner, with Send it again, until it is confirmed
 ├── ImportPrompt.vue    this browser's log from before accounts, offered once (§7)
@@ -273,6 +281,42 @@ cardio (with a time, a distance and a goal) and the foods (with goals). Ticks li
 - **A week gets its own plan when it first changes**, ticks included: the store copies what the week
   shows into `plans[week]` and edits that copy (`own()`). Until then, an unplanned week follows its
   source, so changing this week's plan also changes the weeks ahead that haven't been touched.
+- **A change can count from a day of the week.** A week's items hold the values in force on
+  Sunday, and its day values hold Monday to Saturday's where they differ ([api.md](api.md) §3, Day
+  values). `dayItems` (`src/lib/plans.ts`) and the API's `validate.day_items` give the items as
+  they stand on a day. An item's goal for the week is the sum of its seven days' targets over 7,
+  rounded up (`weekGoal` in `src/lib/tracker.ts`, `validate.week_goal_of`), the programmes' rule
+  (K163), which `programme_replay` now takes from `validate.week_goal_from`. A day's counted sets
+  are judged by that day's own sets, so Monday at 3 sets reads "3 of 3" after a change to 5 sets
+  from Wednesday: the API's tick write, `mark_day` and import read them so. A week carried forward
+  has no day values of its own. The shared cases in `fixtures/plan-days/` keep the two sides in
+  step ([api.md](api.md) §9).
+- **The browser keeps the day values beside the plans**, in each tracker's `days`, by week, as it
+  keeps `counts` and `rest` (§3). They never sit inside an item: the item normalisers drop keys
+  they don't know, and a plan copy is shallow. An edit counts from a day (`fromDay`, 0 for Monday
+  to 6 for Sunday). It writes the new value into the item, which is Sunday's, and into each day
+  from `fromDay` on. The days before `fromDay` keep the value they had. A change from Monday
+  changes the whole week, so it clears that field's day values. Only the fields that changed move:
+  a field already split on another day stays split. A rename and a change of group or measure are
+  the week's, and never split. The item page counts an edit from the day its Change day picks
+  (K286), and until a pick from today in the current week and from Monday in any other week. The
+  pick lasts while the page shows that week. A week that gets its own plan on its first change
+  (`own()`) starts with no day values, as a carried week shows none.
+- **How a change reads** (K286–K288). On the item page, `FromDay` (a primitive, §6.3) says under
+  the plan's fields which day an edit counts from: "Changes count from today, Wed 16 Dec. Change
+  day". Its words come from `fromDayLine` and its rows from `fromDayOptions` (`src/lib/words.ts`):
+  this week's today and the days before it, or all seven days of another week. Once a value
+  changes during the week, `changeSentence` takes the line's place: "From today, Wed 16 Dec: 15
+  reps. Mon and Tue keep 12.". Its stretches are the runs of days with the same values of the
+  changed fields. A Times a week change adds `goalSentence`'s line under it: "This week’s goal is
+  5. Mon and Tue count at 3 a week, the other days at 5." With a change in force, Change day moves
+  the latest change to the day picked. `ItemPage` puts the day before it back, with `updateItem`
+  from the change's day, then makes the change again from the day picked. In the week view,
+  `TrackerSection` reads each week's `planChanges`. Where a field other than Times a week changed,
+  the row's chips compare the day before the last change with Sunday (`changedDetails` in
+  `src/lib/trackerTypes.ts`): "2 × 12 → 15 from Wed". A row's chips follow the latest week on show
+  that plans the item, as a rolling window's rows do. In a week whose reps or time changed, each
+  column's DayMark names its day's amount after the sets: "2 of 2 sets of 12 reps".
 - There is no "Copy plan to next week" any more (K58): carry-forward already gives an untouched
   week the latest plan, and a week with its own plan changes by editing it.
 - Items keep their ids when copied, so a week's ticks stay attached to the same exercise or food.
@@ -387,7 +431,10 @@ an item's, so `toggleRest` never gives the week a plan of its own (F9). It has n
 grid gates it with `sync.locked` (§8).
 
 `useTrackersStore` (`src/stores/trackers.ts`, K123) holds `list`, the account's trackers, ended
-ones included, and `data`, each tracker's `{ plans, log }` by tracker id. It reads the planner's
+ones included, and `data`, each tracker's `{ plans, log, counts?, rest?, days? }` by tracker id.
+`days` holds the plans' day values (§2): each week with any, to `{ day: { item id: { field:
+value } } }`, day `"0"` (Monday) to `"5"` (Saturday), in the API's shape ([api.md](api.md) §3,
+Day values). A week or a tracker with none leaves the key out. It reads the planner's
 week, so week navigation moves every tracker, and each tracker's plans carry forward as §2 says.
 A plan item is a strength item (`{ id, name, sets?, reps, duration?, perSide?, weight?, target, group? }`,
 `group?` 1 to 40 characters once trimmed, K277),
@@ -401,16 +448,31 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
 - **A tracker's week:** `plansOf`, `logOf`, `itemsOf` (its own plan, the one it carries forward,
   or `defaultItems`), `markOf`, `isDone`, `totalFor`, `dayCounts`, `grandTotal` and `goalsMet`.
   Totals count only the week's items, so a removed item's history stays in the log without
-  inflating the numbers.
+  inflating the numbers. `itemsOf` gives Sunday's values.
+- **A week's days:** `planDaysOf(id)` (the day values by week), `daysOf(id, week?)` (one week's
+  own, `{}` for a carried week or none), `dayItemsOf(id, day, week?)` (the items as they stand on
+  that day, by `dayItems`), and `fromDayOf(week?)` (the day an edit counts from until a pick from the
+  item page's Change day, K286: today's index in the current week, else 0). `setsOf(id, item, day, week?)` and
+  `recoveryOf(id, item, day, week?)` read the day's own item, so a press counts against that
+  day's sets. The grid reads each column's sets and run the same way, from the column's own day
+  and week (`TrackerSection` gives `TrackerGrid` a list a column, and `TrackerRow` hands each
+  DayMark its day's), so a change from a day of the week, and each week of a rolling window, count
+  right. `goalsMet` counts each item's goal for the week (`weekGoal`). `planChanges(items,
+  days)` (`src/lib/plans.ts`) lists each item's changes in the week: the day it counts from, the
+  field, and the values before and after, for the week view's chip and the plan's sentence (K287,
+  K288).
 - **Changing a week** (the visible week only): `toggle` (the kind's cycle in the device's mark set:
   great, partial and missed in each drawing for strength and cardio, eaten in each drawing for
-  food; on a strength or mobility item with 1 or more sets it counts one set instead, empty → 1 →
+  food; on a strength or mobility item with 1 or more sets on that day it counts one set instead, empty → 1 →
   … → its sets and on up to 20, with `partial-solid` below the sets and `great-solid` at and past
   them, K198, K201, K207; its `press` argument is a press, `back` for a long press, the mark before or
-  one set fewer, or `empty` for a triple press), `changeTarget` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
-  unless the input names one; the new id, or `null` for an empty name), `updateItem` (keeps the id,
-  the history and, when the input names none, the goal; `false` for an empty name or an item not
-  in the week) and `removeItem`. An exercise counts reps or time, never both: a duration stores reps
+  one set fewer, or `empty` for a triple press), `changeTarget(id, item, delta, fromDay?)` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
+  unless the input names one; the new id, or `null` for an empty name), `updateItem(id, item,
+  input, fromDay?)` (keeps the id, the history and, when the input names none, the goal; `false`
+  for an empty name or an item not in the week), `renameItem(id, item, name)` (the name alone,
+  for the whole week) and `removeItem` (its day values go with it). `changeTarget` and
+  `updateItem` count from `fromDay`, Monday when left out, by `changeFrom` (`src/lib/plans.ts`,
+  §2): the input is the item as it stands on that day. `arrange` keeps the week's day values. An exercise counts reps or time, never both: a duration stores reps
   as 0, steps count as reps (`measure: "steps"`, K238), and a run (`measure: "run"`, K239) keeps
   no sets, reps, time or sides; sets are whole and at most 20, a weight positive and at most 500 kg; a cardio item's time is
   whole seconds up to 86,400 and its distance km to 2 places up to 1,000, each left out at zero.
@@ -419,8 +481,9 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
   or past 100 trackers), `renameTracker` (1 to 60 characters), `setDailyTarget` and
   `changeDailyTarget` (1–8; `false` for cardio) and `endTracker` (Delete tracker, K122: it ends
   from the week on screen, and an earlier end stays). Nothing removes a tracker.
-- **From the sync store:** `adopt` (the trackers and their data wholesale), `adoptWeek`,
-  `adoptTracker` and `clear`.
+- **From the sync store:** `adopt` (the trackers and their data wholesale), `adoptWeek(id, week,
+  items, days?)` (one week's plan and its day values, from a conflict), `adoptTracker` and
+  `clear`.
 
 Food and cardio goals work like exercise goals (met once the count reaches a non-zero goal). A day
 turns green once its marks reach the tracker's daily target (K30, K57); cardio has none (K90).
@@ -560,11 +623,12 @@ with storage blocked or full the app keeps working in memory.
 | Key                                            | Holds                                                                           | Written |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------- |
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
-| `tracker-cache-v10:<user>`                     | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
-| `tracker-outbox-v10:<user>`                    | writes not yet sent (§7)                                                        | yes     |
+| `tracker-cache-v11:<user>`                     | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
+| `tracker-outbox-v11:<user>`                    | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`; a `pressAnimation` written before K206 is read once, for the account (§3) | both    |
 | `tracker-open-groups-v1`                       | the open groups' keys, `<tracker>\|g:<lower-case name>`, per device and never synced (K277, K279) | yes     |
+| `tracker-cache-v10:<user>`, `-outbox-v10:<user>` | the cache and outbox from before day values; moved at sign-in as they are     | never   |
 | `tracker-cache-v9:<user>`, `-outbox-v9:<user>` | the cache and outbox from before Steps and Run; moved at sign-in as they are    | never   |
 | `tracker-cache-v8:<user>`, `-outbox-v8:<user>` | the cache and outbox from before rest days; moved at sign-in as they are        | never   |
 | `tracker-cache-v7:<user>`, `-outbox-v7:<user>` | the cache and outbox from before counted sets; moved at sign-in as they are     | never   |
@@ -679,11 +743,23 @@ keeps only its weight and goal, with reps 0. A `-v9` cache and outbox move as th
 items read as reps or time, as before. A tab still open on `-v9` code would write the cache back
 without the measure, so a steps item would read as reps and a run as an empty exercise.
 
+The names went to `-v11` on 2026-12-16 (K290), when a change to a plan came to count from a day (§2). A
+`-v11` cache keeps the `-v10` shape and adds each section's `days` when it has any: the plans'
+day values by week, each week read against its own plan by `normalisePlanDaysByWeek`
+(`src/lib/plans.ts`, the API's `validate.normalise_plan_days`). A value for an item the week
+doesn't have, a field its kind doesn't change by day, or a week with no plan drops. A `-v10`
+cache and outbox move as they are, and read as having no day values; a moved plan write is marked
+`keepDays` and goes without `days`, so the server keeps its own. A tab still open on `-v10`
+code would write the cache back without them. This tab adopts that cache as its state and its
+base, so its next plan write for the week would send `days: {}` and clear the change on the
+server. The outbox moves with the cache, since a plan write reads the week's items and day values
+from the store when it is sent.
+
 **Groups (K277).** A strength or mobility item may carry `group`, a name of 1 to 40 characters
 that `normaliseExercise` and `normaliseMobility` trim, dropping anything else (blank, too long, not
 text). Cardio and food drop it. Items with the same group, case aside, are one block in the plan,
 kept together by the moves that make groups (`src/lib/rowOrder.ts`, §6.10). The cache kept its
-`-v10` name, since an older tab that rewrote it would lose the groups and nothing else: it can't
+`-v10` name (until K290 moved it to `-v11` for day values), since an older tab that rewrote it would lose the groups and nothing else: it can't
 empty a mark, as the earlier changes could. The shared case in `fixtures/transfer/parse/groups.json`
 keeps the app's and the API's rules in step.
 
@@ -917,7 +993,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
     youtube.com in a new tab";
   - Recent weeks (`RecentWeeks.vue`), up to eight weeks ending with the opened week, never before
     the item's first plan. Every mark counts toward a week's count, missed included (K9, K65).
-    A counted day shows its count, read against the sets in that week's plan (K198, K199).
+    A counted day shows its count, read against that day's sets in that week's plan (K198, K199):
+    after a change from Wednesday, Monday's count reads against Monday's sets.
 
   Folded, one column in the same order, each heading over its content.
 
@@ -1181,9 +1258,9 @@ component's own.
 | Group      | Primitives                                                                                                                                                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119), BrandMark, BarAction (the Header's actions, K47) |
-| Forms      | TextField, TextArea, SegmentedControl, Switch, Checkbox (K191), Stepper, RadioCard                                                                                                                                                   |
-| Overlays   | Dialog, ConfirmDialog with ConfirmHost, Popover, Menu with MenuItem (K106)                                                                                                                                                           |
-| Planner    | DayMark, Chip, SectionHeader                                                                                                                                                                                                         |
+| Forms      | TextField, TextArea, SegmentedControl, Switch, Checkbox (K191), Stepper, RadioCard, FromDay (`from-day`, the day a plan change counts from, K286) |
+| Overlays   | Dialog, ConfirmDialog with ConfirmHost, Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106)               |
+| Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), SectionHeader                                 |
 | Feedback   | InlineMessage, Banner, DemoNotice (`demo-notice`, the visitor demo's line, K217)                                                                                                                                                     |
 | Programmes | ProgrammeGrid (`programme-grid`, the plan's weeks, K142), ChangeSheet (`change-sheet`, the two-step change, K144), ProgrammeChart (`programme-chart`, an activity's step chart, K145), WorkChart (`work-chart`, work week by week, K180) |
 | Ask        | Transcript (the turns in rows, answers through `answer()` in `src/lib/markdown.ts`), AnswerProgress (main.css's `pen-write` keyframe), QuotaChip, SidePanel (S1), HistoryList                                                        |
@@ -1626,7 +1703,11 @@ outbox aren't on the server, so the page says how many the answer won't include 
 against `base`, the state the server is known to hold, and turns each difference into an operation
 in the outbox:
 
-- `plan`: a week's plan, sent as `PUT /api/plans/<section>/<week>` with the revision last seen;
+- `plan`: a week's plan, sent as `PUT /api/plans/<section>/<week>` with `{ items, days, rev }`:
+  its items, its day values (§2) and the revision last seen. A change to either queues it. `days`
+  always goes, `{}` for none, since the API keeps the saved day values when the key is missing
+  (a tab on older code); leaving it out could never clear them. A 409 brings the server's items
+  and day values in;
 - `tick`: one day of one item and its mark (or `null`), `PUT /api/ticks/…` with `{ "mark": … }`,
   and `"sets"` beside it on a day with a count (K198), so devices marking different days never collide. An outbox saved before marks had kinds holds
   `done` instead; it is read as `"great"` or `null` on load;
@@ -1698,7 +1779,7 @@ pending (`readPending`), and runs once the held details are sent and the outbox 
 | Reply                                               | What happens                                                                                                                  |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | success                                             | dequeued; a plan's or details' new revision is stored                                                                         |
-| 409 with the server copy                            | that week shows the server's plan, or that week of the item the server's details, with a notice                               |
+| 409 with the server copy                            | that week shows the server's plan and its day values, or that week of the item the server's details, with a notice            |
 | 409 with no server plan or details                  | sent again as a create                                                                                                        |
 | offline, a timeout, or a 5xx with no API error code | kept; retried after 5 s, doubling to 60 s, and at once when the browser is back online                                        |
 | 404 to a details write or a rest write              | kept and retried as for a 5xx, holding the operations behind it (below)                                                       |
@@ -1746,7 +1827,9 @@ Vue runs the watcher after a reply can already have landed. Without that, an edi
 tick as the reply would be overwritten before it was ever queued. A refresh therefore never undoes
 an edit that has not reached the server.
 
-`stateFromApi` reads each tracker's details from `detailsByWeek` and their revisions from
+`stateFromApi` reads each tracker's day values from its section's `days`, each week against its
+own plan; an API from before day values sends none, which reads as none. It reads each tracker's
+details from `detailsByWeek` and their revisions from
 `detailRevsByWeek`, by item and week, `{}` rows included ([api.md](api.md) §3). The API still
 sends the older `details` and `detailRevs`, the current week's document per item, for tabs on older
 code; the app reads them only when `detailsByWeek` is missing. That is an API from before details
@@ -1754,12 +1837,13 @@ had weeks, mid-deploy. Each document then goes at its tracker's first week, as t
 it (§4).
 
 **Export and import** write and send version 7, rows by week (§4). `exportFile` writes every row
-the details store holds, cleared ones too. `importFile` sends the parsed file's rows by week. A
+the details store holds, cleared ones too, and each tracker's day values as `planDays`.
+`importFile` sends the parsed file's rows by week and its `planDays`. A
 file of version 6 or older was given its weeks when it was read, so the server stores the rows as
 they come.
 
-**The cache** holds the last state the stores showed, with each plan's revision and each row of
-an item's details' revision, so a reload or a cold start offline shows data at once. It is written on every change and every read. Another tab's
+**The cache** holds the last state the stores showed, with each plan's revision and day values and
+each row of an item's details' revision, so a reload or a cold start offline shows data at once. It is written on every change and every read. Another tab's
 write to it arrives as a `storage` event, and this tab adopts it as both its state and its `base`:
 that tab's own writes are already in the shared outbox. Adopting it also counts as a local change,
 so a read this tab already had in flight cannot overwrite it. Adopting never writes the cache back:
@@ -2015,6 +2099,17 @@ back.
   of its boxes; `TrackerGrid.vue` puts a lock by a locked day's name, and `DayMark`'s `locked`
   keeps its box from pressing (K146). App.vue routes the two addresses (`src/lib/routes.ts`), and
   the bar's Programmes action opens the page (K160).
+- **A plain tracker's work** (K289, K291). `GET /api/trackers/{id}/work?weeks=8` (`trackerWork`
+  in `src/lib/api.ts`) sends the same shape as a run's `work`, its weeks with no programme week;
+  `total` is null when nothing in the tracker counts reps or kg. `src/stores/work.ts` reads it
+  once the tracker's changes have reached the server (`sync.loaded`, nothing pending), and again
+  when the tracker's plans, day values or marks change or the week turns; nothing is cached, so
+  offline a chart never read says it couldn't load. A programme tracker's and a food tracker's
+  are never read. `WorkChart`'s `dated` labels each week by its Monday ("19 Oct") and names this
+  week "This week", and `plainFrame` (`src/lib/work.ts`) lays every chart on the same Mondays.
+  The item page shows the activity's chart in This week's plan (`ItemWork.vue`); `#/work/<tracker>`
+  is `TrackerWorkPage.vue`, opened from "Work" at the end of the tracker's title line, which Edit
+  plan gives back to Add and Delete tracker.
 - **Refused writes.** The outbox can hold a mark or a rest day made offline that reaches the server
   after its grace day, or a plan write to a programme tracker. The server refuses them with 409
   `locked-day` and `programme-tracker`. The sync store then drops the write, reads

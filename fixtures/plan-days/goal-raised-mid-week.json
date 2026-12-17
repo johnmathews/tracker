@@ -1,0 +1,27 @@
+{
+  "description": "A goal of 3 raised to 5 from Wednesday gives a week goal of 5: (3 + 3 + 5 × 5) / 7 = 31 / 7, rounded up",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 5 }],
+  "days": { "0": { "pu": { "target": 3 } }, "1": { "pu": { "target": 3 } } },
+  "counts": { "pu": [3, 0, 0, 2, 0, 0, 0] },
+  "expected": {
+    "dayItems": [
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 3 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 3 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 5 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 5 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 5 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 5 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 15, "target": 5 }]
+    ],
+    "items": {
+      "pu": {
+        "goal": 5,
+        "countedSets": [3, 3, 3, 3, 3, 3, 3],
+        "marks": ["great-solid", null, null, "partial-solid", null, null, null],
+        "kept": [3, 0, 0, 2, 0, 0, 0]
+      }
+    }
+  }
+}

@@ -12,7 +12,7 @@ import re
 import sqlite3
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from functools import partial
 from typing import Any, cast
 from unittest.mock import ANY
@@ -23,7 +23,7 @@ import pytest
 from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient
 from fastapi.testclient import TestClient
 
-from tracker_api import ask, auth, data
+from tracker_api import ask, auth, data, insights, seed
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect, migrate
@@ -1457,6 +1457,79 @@ def test_the_prompt_says_what_steps_and_a_runs_recovery_days_are() -> None:
         assert "measure steps counts steps a set" in flat
         assert "it has recovery_days instead of counts" in flat
         assert "from 0 for an easy run to 3" in flat
+
+
+def test_the_prompt_and_tools_say_what_amounts_and_their_changes_are() -> None:
+    """W5, D7: the readers give an exercise's amounts and, on a week that changed, `changes`, so
+    Ask can say 12 reps on Monday and Tuesday and 15 from Wednesday. One rule in both voices."""
+    for prompt in (ask.system_prompt(plain_verdicts=True), ask.system_prompt(plain_verdicts=False)):
+        flat = " ".join(prompt.split())
+        for rule in (
+            "An exercise's amounts are its sets, then its reps, steps or seconds a set, its"
+            " weight_kg and per_side",
+            "as they stand on the week's last day",
+            "earlier days keep their own amounts",
+            "the item has changes: each stretch of days, from and to, with the values those days"
+            " had",
+            "A stretch's target is the weekly goal those days count at, and the week's target"
+            " counts each day's",
+        ):
+            assert rule in flat, rule
+    tools = {t["name"]: t["description"] for t in ask.TOOLS}
+    for name in ("item_history", "week_summary"):
+        assert "amounts" in tools[name], name
+        assert "changes" in tools[name], name
+
+
+def test_eight_weeks_of_the_demo_account_fit_under_the_cap(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    """F11: the call the `weeks` tool asks for, 8 weeks, stays under MAX_RESULT on every tracker
+    of the demo account with each item's amounts in it; and so does its Strength tracker once
+    every item of this week changes on Monday and Tuesday, so each has `changes`."""
+    local = replace(config, public_origin="http://localhost:5173", cookie_secure=False)
+    seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    uid = conn.execute("SELECT id FROM users WHERE username = ?", (seed.DEMO_EMAIL,)).fetchone()[0]
+    today = local.today()
+    end = insights.monday_of(today)
+    start = (end - timedelta(weeks=7)).isoformat()
+
+    def weeks_of(tracker: str) -> str:
+        args = {"tracker": tracker, "start": start, "end": end.isoformat()}
+        content, failed = ask.read_tool(local.db_path, uid, today, "weeks", args)
+        assert failed is False, content
+        return content
+
+    trackers = data.load_trackers(conn, uid)
+    assert len(trackers) == 4
+    for t in trackers:
+        assert len(weeks_of(t["id"]).encode()) < ask.MAX_RESULT, t["id"]
+    # The Strength tracker shows all 8 weeks (the programme's only from its start), and the
+    # amounts are in what was measured.
+    strength = weeks_of("exercise")
+    assert len(json.loads(strength)["weeks"]) == 8
+    assert '"reps":' in strength
+
+    week = end.isoformat()
+    items = insights.week_items(
+        "exercise", data.load_tracked(conn, uid, "exercise", week)["plans"], week
+    )
+    changed = {
+        it["id"]: {
+            "target": 0 if it["target"] else 1,
+            **({"reps": it["reps"] + 1} if it.get("reps") else {}),
+        }
+        for it in items
+    }
+    (rev,) = conn.execute(
+        "SELECT rev FROM plans WHERE user_id = ? AND section = 'exercise' AND week = ?", (uid, week)
+    ).fetchone()
+    days = {"0": changed, "1": changed}
+    saved = data.put_plan(conn, uid, "exercise", week, items, rev, quota=10**9, raw_days=days)
+    assert isinstance(saved, data.PlanSaved)
+    content = weeks_of("exercise")
+    assert json.loads(content)["weeks"][-1]["items"][0]["changes"]
+    assert len(content.encode()) < ask.MAX_RESULT
 
 
 def test_the_prompt_says_how_a_rest_day_counts() -> None:

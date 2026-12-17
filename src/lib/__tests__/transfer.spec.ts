@@ -21,12 +21,18 @@ import type {
   RestMasks,
 } from '@/lib/storage'
 import type { ItemSections } from '@/lib/itemSections'
-import type { Plans } from '@/lib/plans'
+import type { PlanDaysByWeek, Plans } from '@/lib/plans'
 import type { TrackerInfo } from '@/lib/trackers'
 import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { fixtureCases, readFixture } from './fixtures'
 
-type Tracked = { plans: Plans<Exercise>; log: Log; details: DetailsMap; rest?: RestMasks }
+type Tracked = {
+  plans: Plans<Exercise>
+  log: Log
+  details: DetailsMap
+  rest?: RestMasks
+  planDays?: PlanDaysByWeek
+}
 /** A case with a `week` reads it as the importing side's current week (D3). */
 type ParseCase = { input?: unknown; inputText?: string; week?: string; expected: unknown }
 type MergeCase = {
@@ -162,6 +168,36 @@ describe('mergeTracked', () => {
     expect(existing.rest).toEqual({ [WEEK]: 1 })
     expect(incoming.rest).toEqual({ [WEEK]: 2 })
   })
+
+  it('copies the day values it keeps and adds, so neither side changes (Day values)', () => {
+    const PU = { id: 'pu', name: 'Push-ups', sets: 3, reps: 15, target: 4 }
+    const NEXT = '2026-10-26'
+    const existing: Tracked = {
+      plans: { [WEEK]: [PU] },
+      log: {},
+      details: {},
+      planDays: { [WEEK]: { '0': { pu: { reps: 12 } } } },
+    }
+    const incoming: Tracked = {
+      plans: { [NEXT]: [PU] },
+      log: {},
+      details: {},
+      planDays: { [NEXT]: { '1': { pu: { reps: 13 } } } },
+    }
+    const merged = mergeTracked(existing, incoming)
+    expect(merged.planDays).toEqual({
+      [WEEK]: { '0': { pu: { reps: 12 } } },
+      [NEXT]: { '1': { pu: { reps: 13 } } },
+    })
+    merged.planDays![WEEK]!['0']!.pu!.reps = 99
+    merged.planDays![NEXT]!['1']!.pu!.reps = 99
+    expect(existing.planDays![WEEK]!['0']!.pu!.reps).toBe(12)
+    expect(incoming.planDays![NEXT]!['1']!.pu!.reps).toBe(13)
+    // Neither side with any: the key is left out.
+    expect(
+      mergeTracked({ ...existing, planDays: undefined }, { ...incoming, planDays: {} }),
+    ).not.toHaveProperty('planDays')
+  })
 })
 
 const STRENGTH: TrackerInfo = {
@@ -275,6 +311,26 @@ describe('buildExport', () => {
       exercise: { plans: {}, log: {}, rest: { '2026-10-19': 4 } },
       diet: { plans: {}, log: {} },
     })
+  })
+
+  it('carries a tracker’s day values as planDays beside its plans, only when it has any', () => {
+    const pu = { id: 'pu', name: 'Push-ups', sets: 3, reps: 15, target: 4 }
+    const days = { '2026-10-19': { '0': { pu: { reps: 12 } }, '1': { pu: { reps: 12 } } } }
+    const file = buildExport({
+      trackers: [STRENGTH, FOOD],
+      sections: {
+        exercise: { plans: { '2026-10-19': [pu] }, log: {}, details: {}, planDays: days },
+        diet: { plans: {}, log: {}, details: {}, planDays: {} },
+      },
+      settings: SETTINGS,
+    })
+    expect(file.sections).toEqual({
+      exercise: { plans: { '2026-10-19': [pu] }, log: {}, planDays: days },
+      diet: { plans: {}, log: {} },
+    })
+    // The file reads back with the same day values.
+    const back = parseExport(JSON.stringify(file))
+    expect(back.ok && back.data.sections.exercise!.planDays).toEqual(days)
   })
 
   it('carries the item pages’ arrangement when there is one (K66)', () => {

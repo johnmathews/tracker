@@ -62,6 +62,7 @@ import type { Tracked } from '@/lib/tracker'
 import { Chip } from '@/components/ui/chip'
 import { DayMark } from '@/components/ui/day-mark'
 import type { Press } from '@/lib/tracker'
+import { chipText, type ChipText } from '@/lib/trackerTypes'
 import { Popover } from '@/components/ui/popover'
 import { RowGrip } from '@/components/ui/row-grip'
 import { renderNote, renderNoteLine } from '@/lib/markdown'
@@ -72,8 +73,11 @@ const props = defineProps<{
   item: Tracked
   /** The item's page (`itemHref`), which its name links to. */
   href: string
-  /** The chips under the name, already in the Chip card's words ("3 × 12", "16 kg"). */
-  details?: string[]
+  /**
+   * The chips under the name, already in the Chip card's words ("3 × 12", "16 kg"); a changed
+   * week's chip says its change, "2 × 12 → 15 from Wed" (K287).
+   */
+  details?: ChipText[]
   /** The item's notes in markdown (K43), from its details: the same on every week. */
   note?: string
   days: Day[]
@@ -81,10 +85,18 @@ const props = defineProps<{
   marks: (Mark | null)[]
   /** The sets counted on each day (K198), Monday first; 0 or none for a day without a count. */
   counts?: number[]
-  /** The item's sets, which a counted day's name counts against: "1 of 2 sets". */
-  sets?: number
-  /** A run (K240): its counted days are days of recovery, drawn and named as such. */
-  recovery?: boolean
+  /**
+   * The item's sets on each day, Monday first, which that day's count reads against: "1 of 2
+   * sets". Each day's own, so a change from a day of the week reads right.
+   */
+  sets?: readonly number[]
+  /**
+   * The item's amount on each day, Monday first, in a week whose amount changed on a day (K287):
+   * a counted day's name says it after its sets, "2 of 2 sets of 12 reps".
+   */
+  amounts?: readonly (string | undefined)[]
+  /** Whether the item is a run on each day (K240): its counted days are days of recovery. */
+  recovery?: readonly boolean[]
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
@@ -220,7 +232,9 @@ const off = (i: number): boolean => props.planned?.[i] === false
             </span>
             <Chip
               v-for="d in details"
-              :key="d"
+              :key="chipText(d)"
+              :parts="typeof d === 'string' ? undefined : d.parts"
+              :said="typeof d === 'string' ? undefined : d.said"
               class="text-(length:--fs-chip) short:hidden"
               data-testid="item-detail"
               >{{ d }}</Chip
@@ -311,8 +325,9 @@ const off = (i: number): boolean => props.planned?.[i] === false
           :today="days[seg.i]!.isToday"
           :mark="marks[seg.i] ?? null"
           :count="counts?.[seg.i] ?? 0"
-          :sets="sets ?? 0"
-          :recovery="recovery ?? false"
+          :sets="sets?.[seg.i] ?? 0"
+          :amount="amounts?.[seg.i]"
+          :recovery="recovery?.[seg.i] ?? false"
           :set="markSet"
           :animation="animation"
           :locked="locked?.[seg.i] ?? false"

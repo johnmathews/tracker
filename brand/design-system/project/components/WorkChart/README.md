@@ -1,8 +1,8 @@
-A programme's work, week by week: a column per week outlined at the work planned and filled to the work done, on the overview's Work tab and an activity's item page.
+A programme's or a plain tracker's work, week by week: a column per week outlined at the work planned and filled to the work done, on a programme's Work tab, a plain tracker's Work page and an activity's item page.
 
 ## Use
 
-- **Where:** two places, one chart (K180, work-charts spec §4). The **Work tab** of a programme's overview (`#/programme/<tracker>`), between Plan and Changes: the whole programme's work, then each activity's. And an activity's **item page**, in its Programme row under the step chart (ProgrammeChart card).
+- **Where:** on a programme, two places, one chart (K180, work-charts spec §4). The **Work tab** of a programme's overview (`#/programme/<tracker>`), between Plan and Changes: the whole programme's work, then each activity's. And an activity's **item page**, in its Programme row under the step chart (ProgrammeChart card).
 - **What it counts** (K179): work is weight × reps × sets, in kg. An activity without weight counts total reps, or seconds held for a hold; cardio counts distance in km, or time in minutes without one. A chart counts one measure: the total adds the weighted activities only. Every amount is the server's (P4).
 - **The column** (K180, option 1A), as an SVG drawn at the chart's own width, so its text stays 16px at every size:
   - **Planned** is the column's outline: 1.5px `ink-secondary` for this week and the weeks before it; dashed `control-border` (5 on, 4 off; 4 on, 3 off when the columns are narrow) for the weeks to come. A week that plans nothing (paused, ended, before the activity starts) has no outline.
@@ -13,6 +13,7 @@ A programme's work, week by week: a column per week outlined at the work planned
 - **The value axis** at the left, from 0, in steps of 1, 2 or 5 times a power of ten, about four of them, with a 1px `line` rule at each. Its unit sits above it ("kg", "s", "reps", "km", "min"). Ticks use a thousands separator ("15,000").
 - **The week numbers** under the plot: "Wk 1", then 2 to the last. When a column has no room for "Wk 1", "Wk" moves to the axis, under its numbers. A week a change split reads "4/5".
 - **A long programme** (K181, option 3A): a column per week, never grouped, at least 18px apart. When the weeks don't fit the chart's width, the plot scrolls sideways inside its own box, as the overview's grid does, never the page. The value axis, its unit and "Wk" stay fixed at the left. **It opens with this week in view, about two thirds across**; an ended programme opens at its end, one still to start at its start. A programme may run 156 weeks (K182).
+- **A plain tracker's weeks are labelled by date** (K289, spec §7): it has no programme weeks, so each column is labelled by its Monday, "19 Oct", where a programme says "Wk 4", and "Wk" never shows. The labels thin out as the numbers do, this week's always shows, and a first or last label wider than its column moves in to stay inside the plot. The panel names a week by its dates, "**12–18 Oct**", this week's "**This week** · 19–25 Oct", and so does the table. A plain tracker plans one week at a time, so it has no weeks to come, and its legend leaves out "Still to come".
 - **Week numbers thin out** to stay apart ("1, 3, 5…", "1, 4, 7…"), each at least 8px from the next. This week's number always shows; a number that would touch it is left out. While the plot scrolls, a number its box's edge would cut is left out too, so "13" never reads "3" beside "Wk".
 - **Pointing at a week** tints its column (`ink` at 6% over the ground) and shows its numbers in a small panel (the Popover's skin: `panel`, 1px `line`, `radius-sm`, `shadow-overlay`): "**Week 4** · 16–22 Nov", "Planned 5,650 kg", "Done 2,400 kg so far". A week to come has no Done line.
 - **The legend,** in `caption` `ink-secondary`, swatches 18 × 12: Planned (an `ink-secondary` outline), Still to come (a dashed `control-border` outline), Done (`pen`). It sits under the line, over the chart.
@@ -27,9 +28,20 @@ A programme's work, week by week: a column per week outlined at the work planned
 - **With no current week** a line counts the whole programme: "In all: **30,150 kg** of 37,800 kg planned."
 - An older server that sends no work leaves the tab out.
 
+## A plain tracker's Work page (K289, K291)
+
+At `#/work/<tracker>`, reached from "Work" at the end of the tracker's title line in the week (PlannerScreen card). The item page's family (ItemPage card): "Back to the week", "Work" in `label` `ink-secondary`, the tracker's name as the `<h1>`, and "The last eight weeks." in `body` `ink-secondary`.
+
+- **"The whole tracker, in reps"** (22u at 600; 20n folded), or "in kg" when any activity has a weight (spec §7). Its line: "This week: **128 reps** of 257 reps planned." Then the legend (Planned, Done), the chart (300px), and one sentence in `caption` `ink-secondary` naming what the total leaves out and why: "Back extensions and Plank count time, and Run counts days of recovery, so they are not in the total." Time and seconds "count time", steps "count steps", distance "counts distance", a run "counts days of recovery". A kg total says the programme's sentence: "Plank has no weight, so it is not in the total."
+- **"By activity",** after a 1px `line` rule, a chart per activity as on the Work tab: its title ("Push Ups, total reps"), its line, the 200px chart. Two to a row, one folded. Every chart lays out the same weeks, so they line up.
+- **No total** (nothing counts reps or kg, as on a Cardio tracker): "Nothing in Cardio counts reps or kg, so there is no total." and the page starts at "By activity", the legend under it. **No activity with an amount**: "Nothing in Food has an amount to chart."
+- **Offline**, with nothing read yet: "Can’t reach the server, so the work couldn’t load. Try again when you’re online." (an InlineMessage, error).
+
 ## The item page
 
-In the activity's Programme row, under the step chart and its ends-short line, before the activity's controls: "Work" (`label` at 600), the activity's line in `body` `ink-secondary`, the legend and its chart (200px). It is left out while a change is previewed in the plan, and when the server sends no work.
+**A plain activity** (K289): inside This week's plan, under the fields and the FromDay line: "Work" (`label` at 600), its line in `body` `ink-secondary` ("This week: **105 reps** of 127 reps planned."), the legend without "Still to come", and its chart (200px), labelled by date. None for a run or a food. Offline with nothing read yet, one line in its place: "Can’t reach the server, so the work chart couldn’t load. Try again when you’re online."
+
+**A programme's activity:** in the activity's Programme row, under the step chart and its ends-short line, before the activity's controls: "Work" (`label` at 600), the activity's line in `body` `ink-secondary`, the legend and its chart (200px). It is left out while a change is previewed in the plan, and when the server sends no work.
 
 ## States
 
@@ -41,6 +53,7 @@ In the activity's Programme row, under the step chart and its ends-short line, b
 | A week that plans nothing   | No column                                                                     |
 | More weeks than fit         | The plot scrolls sideways, the axis fixed; the numbers thin out               |
 | No week this week           | No band; the line counts the whole programme                                  |
+| A plain tracker             | Columns labelled by their Monday's date, no weeks to come, no "Still to come" |
 | Pointer over a week         | Its column tinted, its numbers in the panel                                   |
 
 ## Accessibility
@@ -53,7 +66,7 @@ In the activity's Programme row, under the step chart and its ends-short line, b
 
 ## For the app
 
-`src/components/ui/work-chart/`: `WorkChart` and `WorkLegend`. The words are `src/lib/work.ts`'s; the Work tab is `ProgrammeWork`; the item page's section is `ItemProgramme`'s. Test ids, as in the preview:
+`src/components/ui/work-chart/`: `WorkChart` (`dated` labels a plain tracker's weeks by date) and `WorkLegend` (`to-come` false leaves out "Still to come"). The words are `src/lib/work.ts`'s; the Work tab is `ProgrammeWork`; a programme item page's section is `ItemProgramme`'s. A plain tracker's work comes from `src/stores/work.ts` (`GET /api/trackers/<id>/work`): its page is `TrackerWorkPage`, its activity's section `ItemWork`. Test ids, as in the preview:
 
 | Element                                     | Test id                                                      |
 | ------------------------------------------- | ------------------------------------------------------------ |
@@ -63,7 +76,10 @@ In the activity's Programme row, under the step chart and its ends-short line, b
 | The total's chart, line, left-out line      | `work-total`, `work-total-line`, `work-left-out`             |
 | "By activity", an activity's chart and line | `work-by-activity`, `work-activity`, `work-activity-line`    |
 | The item page's section and line            | `activity-work`, `activity-work-line`                        |
+| A plain tracker's Work page, its total      | `tracker-work`, `work-total`, `work-total-line`, `work-left-out` |
+| Its sentence with no total                  | `work-no-total`                                              |
+| The week's Work link (PlannerScreen)        | `work-link-<tracker>`                                        |
 
 ## You provide
 
-From the run's `work` (spec §3): the series's unit and, per week it has, its Monday, its programme weeks, the amount planned and the amount done (null for a week to come); the run's grid weeks to lay them on; this week's Monday; the height; the label. For the tab and the item page, each activity's key, name and measure, and the names the total leaves out.
+From the run's `work` (spec §3), or a plain tracker's route (spec §7): the series's unit and, per week it has, its Monday, its programme weeks, the amount planned and the amount done (null for a week to come); the run's grid weeks to lay them on; this week's Monday; the height; the label. For the tab and the item page, each activity's key, name and measure, and the names the total leaves out.

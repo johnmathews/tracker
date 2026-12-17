@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { STREAM_IDLE_MS, TIMEOUT_MS, request, stream, type StreamEvent } from '@/lib/api'
+import {
+  STREAM_IDLE_MS,
+  TIMEOUT_MS,
+  request,
+  stream,
+  trackerWork,
+  type StreamEvent,
+} from '@/lib/api'
 
 function respond(status: number, body?: unknown, raw?: string): void {
   vi.stubGlobal(
@@ -428,5 +435,81 @@ describe('stream', () => {
       vi.fn<typeof fetch>(async () => new Response(null, { status: 200 })),
     )
     expect(await stream('/ask', {}, () => {})).toEqual({ ok: false, error: { kind: 'cut' } })
+  })
+})
+
+/** A plain tracker's work (K289; docs/api.md, `GET /trackers/{id}/work`, spec §7). */
+describe('trackerWork', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const WORK = {
+    total: {
+      unit: 'reps',
+      leftOut: ['Plank'],
+      weeks: [{ monday: '2026-12-14', programmeWeeks: [], planned: 127, done: 105 }],
+    },
+    activities: [
+      {
+        key: 'pu',
+        name: 'Push Ups',
+        measure: 'reps',
+        unit: 'reps',
+        weeks: [{ monday: '2026-12-14', programmeWeeks: [], planned: 127, done: 105 }],
+      },
+    ],
+  }
+
+  it('asks for the tracker’s weeks as the signed-in user, and gives the work it read', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json(WORK))
+    vi.stubGlobal('fetch', fetch)
+    expect(await trackerWork('exercise', 8, 'alice')).toEqual({ ok: true, data: WORK })
+    const [url, init] = fetch.mock.calls[0]!
+    expect(url).toBe('/api/trackers/exercise/work?weeks=8')
+    expect(init).toMatchObject({ method: 'GET', headers: { 'X-Expected-User': 'alice' } })
+  })
+
+  it('takes a tracker with no total and no activities (a food tracker)', async () => {
+    respond(200, { total: null, activities: [] })
+    expect(await trackerWork('diet', 8, 'alice')).toEqual({
+      ok: true,
+      data: { total: null, activities: [] },
+    })
+  })
+
+  it('calls a reply that isn’t work the server’s problem, never a crash', async () => {
+    for (const body of [
+      {},
+      { total: null },
+      { total: null, activities: [{ key: 'pu' }] },
+      { total: { unit: 'reps', leftOut: 'Plank', weeks: [] }, activities: [] },
+      {
+        total: null,
+        activities: [{ ...WORK.activities[0], weeks: [{ monday: '2026-12-14', planned: 'x' }] }],
+      },
+    ]) {
+      respond(200, body)
+      expect(await trackerWork('exercise', 8, 'alice')).toEqual({
+        ok: false,
+        error: { kind: 'server', status: 200 },
+      })
+    }
+  })
+
+  it('passes a refusal and a lost connection on as they are', async () => {
+    respond(409, { error: 'programme-tracker' })
+    expect(await trackerWork('prog', 8, 'alice')).toEqual({
+      ok: false,
+      error: { kind: 'refused', status: 409, code: 'programme-tracker' },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () => {
+        throw new TypeError('offline')
+      }),
+    )
+    expect(await trackerWork('exercise', 8, 'alice')).toEqual({
+      ok: false,
+      error: { kind: 'offline' },
+    })
   })
 })

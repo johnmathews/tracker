@@ -3,9 +3,17 @@ import { WorkChart, WorkLegend } from '@/components/ui/work-chart'
 import { chartLabel, workLine } from '@/lib/work'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
-import { LONG_THIS_WEEK, LONG_TOTAL, PLANK, THIS_WEEK, TOTAL } from './workExamples'
+import {
+  LONG_THIS_WEEK,
+  LONG_TOTAL,
+  PLAIN_PUSH_UPS,
+  PLAIN_THIS_WEEK,
+  PLANK,
+  THIS_WEEK,
+  TOTAL,
+} from './workExamples'
 
-/** The card's three charts (components/WorkChart/preview.html), each with its line over it. */
+/** The card's four charts (components/WorkChart/preview.html), each with its line over it. */
 const CHARTS = [
   {
     id: 'sg-work-chart-total-running',
@@ -37,6 +45,17 @@ const CHARTS = [
     label: chartLabel('Two-year strength', 'work'),
     line: workLine(LONG_TOTAL, LONG_THIS_WEEK, true),
   },
+  {
+    id: 'sg-work-chart-plain-dated',
+    state:
+      'A plain tracker (K289), 200px: Push Ups on Strength & Mobility, eight weeks, each labelled by its Monday’s date and thinned to stay apart. No weeks to come, so the legend has no Still to come, and the line says this week only.',
+    series: PLAIN_PUSH_UPS,
+    current: PLAIN_THIS_WEEK,
+    height: 200,
+    label: chartLabel('Push Ups', 'reps'),
+    line: workLine(PLAIN_PUSH_UPS, PLAIN_THIS_WEEK, false, true),
+    dated: true,
+  },
 ]
 </script>
 
@@ -50,8 +69,14 @@ const CHARTS = [
           {{ c.line.before }}<b class="font-semibold text-ink">{{ c.line.value }}</b
           >{{ c.line.after }}
         </p>
-        <WorkLegend />
-        <WorkChart :series="c.series" :current="c.current" :height="c.height" :label="c.label" />
+        <WorkLegend :to-come="!c.dated" />
+        <WorkChart
+          :series="c.series"
+          :current="c.current"
+          :height="c.height"
+          :label="c.label"
+          :dated="c.dated"
+        />
       </div>
     </StateExample>
   </ExampleGroup>

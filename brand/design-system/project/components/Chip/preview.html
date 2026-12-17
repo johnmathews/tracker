@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=340 subtitle="Sets × reps, each side, weight — under an exercise name; Shared, a state after a programme's name" -->
+<!-- @dsCard group="Planner" height=520 subtitle="Sets × reps, each side, weight — under an exercise name; a change from a day of the week (K287); Shared, a state after a programme's name" -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -60,6 +60,23 @@
       .goal {
         color: var(--ink-secondary);
       }
+      /* A changed week (K287): the old number in the chip's ink-secondary at 400, the arrow, the
+         new number in ink at 600, then "from Wed". */
+      .chip .old {
+        font-weight: 400;
+      }
+      .chip .new {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .vh {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
       /* A state after a name, on the name's line (K171): the admin's library row. */
       .state {
         display: flex;
@@ -103,6 +120,37 @@
         ><span class="meta"><span class="chip label">3 sets</span></span>
       </li>
       <li><span class="name">Back extensions</span><span class="meta"></span></li>
+    </ul>
+    <h2 class="label" style="margin-top: var(--space-6)">A changed week: from Wednesday</h2>
+    <ul class="rows">
+      <li>
+        <span class="name">Push Ups</span
+        ><span class="meta"
+          ><span class="chip label"
+            ><span aria-hidden="true">2 × <span class="old">12</span> → <span class="new">15</span> from Wed</span
+            ><span class="vh">2 × 12, then 2 × 15 from Wednesday</span></span
+          ></span
+        >
+      </li>
+      <li>
+        <span class="name">Deep Squats</span
+        ><span class="meta"
+          ><span class="chip label"
+            ><span aria-hidden="true"><span class="old">2</span> → <span class="new">3</span> × 2 min from Wed</span
+            ><span class="vh">2 × 2 min, then 3 × 2 min from Wednesday</span></span
+          ></span
+        >
+      </li>
+      <li>
+        <span class="name">Squats</span
+        ><span class="meta"
+          ><span class="chip label">3 × 15</span
+          ><span class="chip label"
+            ><span aria-hidden="true"><span class="old">16</span> → <span class="new">20</span> kg from Wed</span
+            ><span class="vh">16 kg, then 20 kg from Wednesday</span></span
+          ></span
+        >
+      </li>
     </ul>
     <h2 class="label" style="margin-top: var(--space-6)">A state, after a name</h2>
     <p class="state">

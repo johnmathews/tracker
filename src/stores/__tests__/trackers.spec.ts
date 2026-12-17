@@ -520,6 +520,161 @@ describe('weekly plans', () => {
   })
 })
 
+describe('a change counted from a day (mid-week changes, D5)', () => {
+  const pu = (day: number) =>
+    useTrackersStore()
+      .dayItemsOf(EX, day)
+      .find((it) => it.id === 'pu')!
+  const reps = () => [0, 1, 2, 3, 4, 5, 6].map((d) => (pu(d) as Exercise).reps)
+
+  it('counts Push-ups 12 → 15 from Wednesday: Monday and Tuesday 12, Wednesday to Sunday 15', () => {
+    const t = store()
+    expect(t.updateItem(EX, 'pu', { name: 'Push-ups', sets: 3, reps: 12, perSide: false }, 0)).toBe(
+      true,
+    )
+    expect(t.updateItem(EX, 'pu', { name: 'Push-ups', sets: 4, reps: 15, perSide: false }, 2)).toBe(
+      true,
+    )
+    expect(reps()).toEqual([12, 12, 15, 15, 15, 15, 15])
+    // The week's items are Sunday's; the earlier days hold only what differs.
+    expect(items(EX).find((it) => it.id === 'pu')).toMatchObject({ sets: 4, reps: 15 })
+    expect(t.daysOf(EX)).toEqual({
+      '0': { pu: { sets: 3, reps: 12 } },
+      '1': { pu: { sets: 3, reps: 12 } },
+    })
+    expect(t.planDaysOf(EX)).toEqual({ [WEEK]: t.daysOf(EX) })
+    // A press counts against the pressed day's own sets.
+    expect(t.setsOf(EX, 'pu', 0)).toBe(3)
+    expect(t.setsOf(EX, 'pu', 2)).toBe(4)
+    for (let i = 0; i < 3; i++) {
+      t.toggle(EX, 'pu', 0)
+      t.toggle(EX, 'pu', 2)
+    }
+    expect([t.markOf(EX, 'pu', 0), t.countOf(EX, 'pu', 0)]).toEqual(['great-solid', 3])
+    expect([t.markOf(EX, 'pu', 2), t.countOf(EX, 'pu', 2)]).toEqual(['partial-solid', 3])
+  })
+
+  it('changes the whole week from Monday, clearing only that field’s day values', () => {
+    const t = store()
+    t.updateItem(EX, 'pu', { name: 'Push-ups', sets: 3, reps: 12, perSide: false }, 0)
+    t.updateItem(EX, 'pu', { name: 'Push-ups', sets: 4, reps: 15, perSide: false }, 2)
+    // Monday's item is 3 × 12: raising its reps to 20 from Monday leaves its sets split.
+    t.updateItem(EX, 'pu', { name: 'Push-ups', sets: 3, reps: 20, perSide: false }, 0)
+    expect(reps()).toEqual([20, 20, 20, 20, 20, 20, 20])
+    expect(t.daysOf(EX)).toEqual({ '0': { pu: { sets: 3 } }, '1': { pu: { sets: 3 } } })
+    t.updateItem(EX, 'pu', { name: 'Push-ups', sets: 4, reps: 20, perSide: false })
+    expect(t.daysOf(EX)).toEqual({})
+    expect(t.planDaysOf(EX)).toEqual({})
+  })
+
+  it('counts a goal from a day, relative to that day’s goal, and the week’s goal is the days’', () => {
+    const t = store()
+    t.changeTarget(EX, 'pu', 1, 4)
+    expect([0, 3, 4, 6].map((d) => pu(d).target)).toEqual([4, 4, 5, 5])
+    // (4 × 4 + 5 × 3) / 7 is 4.4, so 5: five marks meet it, four don't.
+    for (const day of [0, 1, 2, 3]) t.toggle(EX, 'pu', day)
+    expect(t.goalsMet(EX)).toBe(0)
+    t.toggle(EX, 'pu', 4)
+    expect(t.goalsMet(EX)).toBe(1)
+    // From Monday, the step is on Monday's goal and reaches the whole week.
+    t.changeTarget(EX, 'pu', -1, 0)
+    expect([0, 6].map((d) => pu(d).target)).toEqual([3, 3])
+    expect(t.daysOf(EX)).toEqual({})
+  })
+
+  it('renames for the whole week, and a change of group never splits', () => {
+    const t = store()
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 12, perSide: false }, 0)
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 15, perSide: false }, 3)
+    const days = t.daysOf(EX)
+    expect(t.renameItem(EX, 'pu', 'Press-ups')).toBe(true)
+    expect([0, 6].map((d) => pu(d).name)).toEqual(['Press-ups', 'Press-ups'])
+    expect(t.daysOf(EX)).toEqual(days)
+    // The name in an edit from a day is the whole week's; 12 reps from Friday leaves Thursday 15.
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 12, perSide: false }, 4)
+    expect([0, 6].map((d) => pu(d).name)).toEqual(['Push-ups', 'Push-ups'])
+    expect(reps()).toEqual([12, 12, 12, 15, 12, 12, 12])
+    expect(t.setGroup(EX, 'pu', 'Upper')).toBe(true)
+    expect(t.daysOf(EX)).toEqual({ '3': { pu: { reps: 15 } } })
+    expect(pu(0)).toMatchObject({ group: 'Upper', reps: 12 })
+    expect(t.renameItem(EX, 'pu', '  ')).toBe(false)
+    expect(t.renameItem(EX, 'nope', 'X')).toBe(false)
+  })
+
+  it('keeps the day values through a new order, and drops an item’s with the item', () => {
+    const t = store()
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 12, perSide: false }, 0)
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 15, perSide: false }, 2)
+    t.updateItem(EX, 'sq', { name: 'Squats', reps: 10, perSide: false }, 0)
+    t.updateItem(EX, 'sq', { name: 'Squats', reps: 12, perSide: false }, 1)
+    expect(t.arrange(EX, [...items(EX)].reverse())).toBe(true)
+    expect(reps()).toEqual([12, 12, 15, 15, 15, 15, 15])
+    t.removeItem(EX, 'pu')
+    expect(t.daysOf(EX)).toEqual({ '0': { sq: { reps: 10 } } })
+    t.removeItem(EX, 'sq')
+    expect(t.planDaysOf(EX)).toEqual({})
+  })
+
+  it('gives a carried week Sunday’s values all week, and none of its own when it is changed', () => {
+    const t = store()
+    const p = usePlannerStore()
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 12, perSide: false }, 0)
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 15, perSide: false }, 2)
+    p.nextWeek()
+    expect(reps()).toEqual([15, 15, 15, 15, 15, 15, 15])
+    expect(t.daysOf(EX)).toEqual({})
+    // A press gives the week its own plan, Sunday's values all week (D1: own() doesn't change).
+    t.toggle(EX, 'pu', 0)
+    expect(t.plansOf(EX)).toHaveProperty('2026-10-26')
+    expect(reps()).toEqual([15, 15, 15, 15, 15, 15, 15])
+    expect(Object.keys(t.planDaysOf(EX))).toEqual([WEEK])
+    // A change in the new week stays in it.
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 20, perSide: false }, 1)
+    p.prevWeek()
+    expect(reps()).toEqual([12, 12, 15, 15, 15, 15, 15])
+  })
+
+  it('keeps its own copy of the day values it adopts, so the caller’s stay apart (F14)', () => {
+    const t = store()
+    const plan = [{ id: 'pu', name: 'Push-ups', reps: 15, target: 4 }]
+    const days = { '0': { pu: { reps: 12 } } }
+    t.adoptWeek(EX, WEEK, plan, days)
+    days['0'].pu.reps = 99
+    expect(t.daysOf(EX)).toEqual({ '0': { pu: { reps: 12 } } })
+    // A change makes new day values: the ones read before it are left as they were.
+    const before = t.daysOf(EX)
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 15, perSide: false }, 0)
+    expect(before).toEqual({ '0': { pu: { reps: 12 } } })
+    expect(t.daysOf(EX)).toEqual({})
+  })
+
+  it('reads the day an edit counts from: today in the current week, Monday in any other', () => {
+    const t = store()
+    const p = usePlannerStore()
+    // Friday 23 October.
+    expect(t.fromDayOf()).toBe(4)
+    expect(t.fromDayOf('2026-10-12')).toBe(0)
+    p.nextWeek()
+    expect(t.fromDayOf()).toBe(0)
+  })
+
+  it('adopts a week’s plan with its day values, and without them clears the week’s', () => {
+    const t = store()
+    const plan = [{ id: 'pu', name: 'Push-ups', reps: 15, target: 4 }]
+    t.adoptWeek(EX, WEEK, plan, { '0': { pu: { reps: 12 } }, '4': { nope: { reps: 1 } } })
+    expect(t.daysOf(EX)).toEqual({ '0': { pu: { reps: 12 } } })
+    t.adoptWeek(EX, WEEK, plan)
+    expect(t.planDaysOf(EX)).toEqual({})
+  })
+
+  it('changes no day of a programme tracker', () => {
+    const t = store()
+    t.setProgrammes([EX])
+    t.updateItem(EX, 'pu', { name: 'Push-ups', reps: 12, perSide: false }, 2)
+    expect(t.planDaysOf(EX)).toEqual({})
+  })
+})
+
 describe('counting sets (K198, K207)', () => {
   /** A strength tracker this week holding Dips with `sets` sets, and its item id. */
   function dips(sets?: number) {
@@ -537,7 +692,7 @@ describe('counting sets (K198, K207)', () => {
       setActivePinia(createPinia())
       usePlannerStore().markSet = set
       const { t, id } = dips(2)
-      expect(t.setsOf(EX, id)).toBe(2)
+      expect(t.setsOf(EX, id, 0)).toBe(2)
       t.toggle(EX, id, 0)
       expect(state(t, id)).toEqual(['partial-solid', 1])
       t.toggle(EX, id, 0)
@@ -631,7 +786,7 @@ describe('counting sets (K198, K207)', () => {
     const { t, id } = dips(1)
     const squats = t.addItem(EX, { name: 'Deep Squats', sets: 1, reps: 0, duration: 120 })!
     for (const item of [id, squats]) {
-      expect(t.setsOf(EX, item)).toBe(1)
+      expect(t.setsOf(EX, item, 0)).toBe(1)
       t.toggle(EX, item, 0)
       expect(state(t, item)).toEqual(['great-solid', 1])
       t.toggle(EX, item, 0)
@@ -655,7 +810,7 @@ describe('counting sets (K198, K207)', () => {
     for (const sets of [undefined, 0]) {
       setActivePinia(createPinia())
       const { t, id } = dips(sets)
-      expect(t.setsOf(EX, id)).toBe(0)
+      expect(t.setsOf(EX, id, 0)).toBe(0)
       t.toggle(EX, id, 0)
       expect(state(t, id)).toEqual(['great', 0])
     }
@@ -707,8 +862,8 @@ describe('Steps and Run (K238–K240)', () => {
       target: 3,
     })
     // Steps count sets as reps do.
-    expect(t.setsOf(EX, id)).toBe(3)
-    expect(t.recoveryOf(EX, id)).toBe(false)
+    expect(t.setsOf(EX, id, 0)).toBe(3)
+    expect(t.recoveryOf(EX, id, 0)).toBe(false)
     t.toggle(EX, id, 0)
     expect(state(t, EX, id)).toEqual(['partial-solid', 1])
   })
@@ -738,8 +893,8 @@ describe('Steps and Run (K238–K240)', () => {
   it('counts a run’s days of recovery: empty → 0 → 1 → 2 → 3 → empty, all green', () => {
     const t = store()
     const id = t.addItem(EX, { name: 'Run', measure: 'run' })!
-    expect(t.setsOf(EX, id)).toBe(1)
-    expect(t.recoveryOf(EX, id)).toBe(true)
+    expect(t.setsOf(EX, id, 2)).toBe(1)
+    expect(t.recoveryOf(EX, id, 2)).toBe(true)
     const seen = []
     for (let i = 0; i < 5; i++) {
       t.toggle(EX, id, 2)
@@ -782,8 +937,8 @@ describe('Steps and Run (K238–K240)', () => {
     const id = t.addItem(EX, { name: 'Run', measure: 'run' })!
     t.updateItem(EX, id, { name: 'Run drills', sets: 2, reps: 10, perSide: false })
     expect(items(EX).find((it) => it.id === id)).not.toHaveProperty('measure')
-    expect(t.recoveryOf(EX, id)).toBe(false)
-    expect(t.setsOf(EX, id)).toBe(2)
+    expect(t.recoveryOf(EX, id, 0)).toBe(false)
+    expect(t.setsOf(EX, id, 0)).toBe(2)
   })
 })
 

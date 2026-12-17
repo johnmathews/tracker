@@ -1,0 +1,132 @@
+{
+  "description": "Day values that aren't an object read as none, as does a week whose day values aren't an object or that holds only values equal to the plan's. A tracker left with none has no planDays key, and its plans come in as they are.",
+  "input": {
+    "format": "tracker-export",
+    "version": 7,
+    "trackers": [],
+    "sections": {
+      "exercise": {
+        "plans": {
+          "2026-10-19": [
+            {
+              "id": "pu",
+              "name": "Push Ups",
+              "sets": 3,
+              "reps": 15,
+              "target": 4
+            }
+          ]
+        },
+        "log": {},
+        "planDays": "not an object"
+      },
+      "cardio": {
+        "plans": {
+          "2026-10-19": [
+            {
+              "id": "run",
+              "name": "Run",
+              "duration": 1800,
+              "distance": 5,
+              "target": 2
+            }
+          ]
+        },
+        "log": {},
+        "planDays": [
+          {
+            "2026-10-19": {}
+          }
+        ]
+      },
+      "diet": {
+        "plans": {
+          "2026-10-19": [
+            {
+              "id": "veg",
+              "name": "Vegetables",
+              "target": 7
+            }
+          ],
+          "2026-10-26": [
+            {
+              "id": "veg",
+              "name": "Vegetables",
+              "target": 7
+            }
+          ]
+        },
+        "log": {},
+        "planDays": {
+          "2026-10-19": "not an object",
+          "2026-10-26": {
+            "0": {
+              "veg": {
+                "target": 7
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [],
+      "sections": {
+        "exercise": {
+          "plans": {
+            "2026-10-19": [
+              {
+                "id": "pu",
+                "name": "Push Ups",
+                "sets": 3,
+                "reps": 15,
+                "target": 4
+              }
+            ]
+          },
+          "log": {},
+          "details": {}
+        },
+        "cardio": {
+          "plans": {
+            "2026-10-19": [
+              {
+                "id": "run",
+                "name": "Run",
+                "duration": 1800,
+                "distance": 5,
+                "target": 2
+              }
+            ]
+          },
+          "log": {},
+          "details": {}
+        },
+        "diet": {
+          "plans": {
+            "2026-10-19": [
+              {
+                "id": "veg",
+                "name": "Vegetables",
+                "target": 7
+              }
+            ],
+            "2026-10-26": [
+              {
+                "id": "veg",
+                "name": "Vegetables",
+                "target": 7
+              }
+            ]
+          },
+          "log": {},
+          "details": {}
+        }
+      },
+      "settings": null
+    }
+  }
+}

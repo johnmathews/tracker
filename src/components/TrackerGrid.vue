@@ -3,6 +3,7 @@ import type { Day, StripMove } from '@/stores/planner'
 import type { Mark, MarkSet } from '@/lib/storage'
 import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Press, Tracked } from '@/lib/tracker'
+import type { ChipText } from '@/lib/trackerTypes'
 import { useGridNav } from '@/composables/gridNav'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { playDaySlide, takeDays } from '@/lib/daySlide'
@@ -37,15 +38,27 @@ const props = defineProps<{
   marksFor: (id: string) => (Mark | null)[]
   /** The sets counted on each day of an item (K198), Monday first; none when not given. */
   countsFor?: (id: string) => number[]
-  /** An item's sets, which a counted day's name counts against (K198). */
-  setsFor?: (item: Tracked) => number
-  /** Whether an item is a run, whose counted days are days of recovery (K240). */
-  recoveryFor?: (item: Tracked) => boolean
+  /**
+   * An item's sets on each day, which that day's count reads against (K198), Monday first: each
+   * day's own, so a change from a day of the week and each week of a rolling window read right.
+   */
+  setsFor?: (item: Tracked) => readonly number[]
+  /** Whether an item is a run on each day, whose counted days are days of recovery (K240). */
+  recoveryFor?: (item: Tracked) => readonly boolean[]
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
   animation?: PressAnimation
-  detailsFor?: (item: Tracked) => string[]
+  /**
+   * The chips under an item's name, in the Chip card's words; a changed week's chip says its change
+   * (K287).
+   */
+  detailsFor?: (item: Tracked) => ChipText[]
+  /**
+   * An item's amount on each day, Monday first, in a week whose amount changed on a day (K287):
+   * "12 reps", which a counted day's name says. None in a week without such a change.
+   */
+  amountsFor?: (item: Tracked) => readonly (string | undefined)[] | undefined
   /** Each item's notes, from its details (the same on every week); none when not given. */
   noteFor?: (item: Tracked) => string
   /**
@@ -252,7 +265,7 @@ function summaries(group: GroupBlock<Tracked>): (GroupDay | null | undefined)[] 
       planned.map((m) => ({
         mark: props.marksFor(m.id)[i] ?? null,
         count: props.countsFor?.(m.id)[i] ?? 0,
-        run: props.recoveryFor?.(m) ?? false,
+        run: props.recoveryFor?.(m)[i] ?? false,
       })),
     )
   })
@@ -611,6 +624,7 @@ watch(
           :marks="marksFor(row.item.id)"
           :counts="countsFor?.(row.item.id)"
           :sets="setsFor?.(row.item)"
+          :amounts="amountsFor?.(row.item)"
           :recovery="recoveryFor?.(row.item)"
           :mark-set="markSet"
           :animation="animation"

@@ -19,7 +19,16 @@ import {
   type Mark,
   type Rest,
 } from '@/lib/storage'
-import { copyPlan, planSource, type Plans } from '@/lib/plans'
+import {
+  changeFrom,
+  copyPlan,
+  dayItems,
+  normalisePlanDays,
+  planSource,
+  type PlanDays,
+  type PlanDaysByWeek,
+  type Plans,
+} from '@/lib/plans'
 import {
   groupNames,
   joinGroup,
@@ -48,9 +57,17 @@ import {
 
 /**
  * One tracker's plans and log, as the sync store fills and saves them, the sets counted on its days
- * (K198) and its rest days (K218), each absent while it has none.
+ * (K198), its rest days (K218) and its plans' day values (docs/architecture.md §2), each absent
+ * while it has none. The day values sit beside the plans, never inside an item: the item
+ * normalisers drop keys they don't know, and a plan copy is shallow.
  */
-export type TrackerData = { plans: Plans<Item>; log: Log; counts?: Counts; rest?: Rest }
+export type TrackerData = {
+  plans: Plans<Item>
+  log: Log
+  counts?: Counts
+  rest?: Rest
+  days?: PlanDaysByWeek
+}
 
 /**
  * What an Add or Edit form gives, for an item of any kind: a name and a weekly goal, and the
@@ -145,6 +162,8 @@ const NO_PLANS: Readonly<Plans<Item>> = Object.freeze({})
 const NO_LOG: Readonly<Log> = Object.freeze({})
 const NO_COUNTS: Readonly<Counts> = Object.freeze({})
 const NO_REST: Readonly<Rest> = Object.freeze({})
+const NO_DAYS: Readonly<PlanDaysByWeek> = Object.freeze({})
+const NO_DAY_VALUES: Readonly<PlanDays> = Object.freeze({})
 
 /**
  * The account's trackers (K123) and, per tracker, its plans and log, keyed by tracker id. The
@@ -245,22 +264,52 @@ export const useTrackersStore = defineStore('trackers', () => {
     return tracker.countOf(countsOf(id)[week], item, day)
   }
 
+  /** The tracker's plans' day values (docs/architecture.md §2), by week: only weeks with any. */
+  function planDaysOf(id: string): Readonly<PlanDaysByWeek> {
+    return data.value[id]?.days ?? NO_DAYS
+  }
+
   /**
-   * The sets a press counts on an item of the visible week (K198, K207): its sets when it has 1 or
-   * more on a strength or mobility tracker, else 0.
+   * The visible week's day values, or `week`'s: its own plan's, `{}` for none. A week carried
+   * forward has none of its own: it shows the plan it carries with Sunday's values all week.
    */
-  function setsOf(id: string, item: string, week = planner.weekKey): number {
+  function daysOf(id: string, week = planner.weekKey): Readonly<PlanDays> {
+    if (!(week in plansOf(id))) return NO_DAY_VALUES
+    return planDaysOf(id)[week] ?? NO_DAY_VALUES
+  }
+
+  /** The visible week's items as they stand on `day`, 0 (Monday) to 6 (Sunday), or `week`'s. */
+  function dayItemsOf(id: string, day: number, week = planner.weekKey): Item[] {
+    return dayItems(itemsOf(id, week), daysOf(id, week), day)
+  }
+
+  /**
+   * The day an edit of `week`'s plan counts from until the Change day picker (K286): today in the
+   * current week, and Monday, the whole week, in any other (D5).
+   */
+  function fromDayOf(week = planner.weekKey): number {
+    return week === planner.currentWeekKey ? (planner.now.getDay() + 6) % 7 : 0
+  }
+
+  /**
+   * The sets a press on `day` counts on an item of the visible week (K198, K207), or of `week`: its
+   * sets on that day when it has 1 or more on a strength or mobility tracker, else 0.
+   */
+  function setsOf(id: string, item: string, day: number, week = planner.weekKey): number {
     return tracker.countedSets(
       kindOf(id),
-      itemsOf(id, week).find((it) => it.id === item),
+      dayItemsOf(id, day, week).find((it) => it.id === item),
     )
   }
 
-  /** Whether an item of the visible week is a run, whose day counts days of recovery (K240). */
-  function recoveryOf(id: string, item: string, week = planner.weekKey): boolean {
+  /**
+   * Whether an item of the visible week, or `week`, is a run on `day`, whose day counts days of
+   * recovery (K240).
+   */
+  function recoveryOf(id: string, item: string, day: number, week = planner.weekKey): boolean {
     return tracker.isRecovery(
       kindOf(id),
-      itemsOf(id, week).find((it) => it.id === item),
+      dayItemsOf(id, day, week).find((it) => it.id === item),
     )
   }
 
@@ -326,8 +375,9 @@ export const useTrackersStore = defineStore('trackers', () => {
     return tracker.grandTotal(itemsOf(id), weekOf(id))
   }
 
+  /** How many of the visible week's items met their goal, each the week's by its days' (D3). */
   function goalsMet(id: string): number {
-    return tracker.goalsMet(itemsOf(id), weekOf(id))
+    return tracker.goalsMet(itemsOf(id), weekOf(id), daysOf(id))
   }
 
   /**
@@ -346,7 +396,8 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   // Any change to a week, marks included, gives it its own plan, so later edits to the week it was
-  // carried from no longer move it.
+  // carried from no longer move it. Its first change copies the items only: a carried week shows
+  // Sunday's values all week, so it starts with no day values of its own.
   /** The visible week's own plan, or `week`'s, copied from what it shows on its first change. */
   function own(id: string, week = planner.weekKey): Item[] {
     const plans = ensure(id).plans
@@ -373,11 +424,12 @@ export const useTrackersStore = defineStore('trackers', () => {
   ): void {
     // A programme's week is written by the server already, and is never this device's to copy.
     if (!isProgramme(id)) own(id, week)
-    const sets = setsOf(id, item, week)
+    // The pressed day's own sets: a change from Wednesday leaves Monday's as they were.
+    const sets = setsOf(id, item, day, week)
     const section = ensure(id)
     if (sets) {
       section.counts ??= {}
-      const recovery = recoveryOf(id, item, week)
+      const recovery = recoveryOf(id, item, day, week)
       tracker.countDay(section.log, section.counts, week, item, day, sets, press, recovery)
       return
     }
@@ -404,10 +456,46 @@ export const useTrackersStore = defineStore('trackers', () => {
     if (!Object.keys(rest).length) delete section.rest
   }
 
-  function changeTarget(id: string, item: string, delta: number): void {
+  /**
+   * Sets a week's day values: `days` for the week, or none, dropping the week, and the map when no
+   * week is left with any.
+   */
+  function setDays(id: string, week: string, days: PlanDays): void {
+    const section = ensure(id)
+    if (Object.keys(days).length) {
+      section.days ??= {}
+      section.days[week] = days
+    } else if (section.days) {
+      delete section.days[week]
+      if (!Object.keys(section.days).length) delete section.days
+    }
+  }
+
+  /**
+   * Puts `next`, the item as it stands on `fromDay` with a change made, into the visible week's
+   * plan, counted from that day (`changeFrom`, docs/architecture.md §2): the new values run from
+   * `fromDay` to Sunday, and the days before keep theirs. The week gets its own plan first.
+   */
+  function changeWeek(id: string, next: Item, fromDay: number): void {
+    const week = planner.weekKey
+    const changed = changeFrom(kindOf(id), own(id, week), daysOf(id, week), next, fromDay)
+    ensure(id).plans[week] = changed.items
+    setDays(id, week, changed.days)
+  }
+
+  /**
+   * Steps an item's goal by `delta` from its goal on `fromDay` (0 for Monday, the whole week, to 6
+   * for Sunday), clamped to 0–7, counted from that day: the days before keep theirs.
+   */
+  function changeTarget(id: string, item: string, delta: number, fromDay = 0): void {
     if (isProgramme(id)) return
-    const it = own(id).find((x) => x.id === item)
-    if (it) it.target = clamp(it.target + delta, MIN_TARGET, MAX_TARGET)
+    const onDay = dayItemsOf(id, fromDay).find((x) => x.id === item)
+    if (!onDay) return
+    changeWeek(
+      id,
+      { ...onDay, target: clamp(onDay.target + delta, MIN_TARGET, MAX_TARGET) },
+      fromDay,
+    )
   }
 
   /**
@@ -427,19 +515,42 @@ export const useTrackersStore = defineStore('trackers', () => {
 
   /**
    * Replaces the item's fields this week, keeping its id and history; the goal stays as it is
-   * when the input leaves it out. False for an empty name, an item not in the week or a
-   * programme tracker.
+   * when the input leaves it out. The input is the item as it stands on `fromDay` (0 for Monday,
+   * the whole week, to 6 for Sunday), and what it changes counts from that day: the days before
+   * keep their values (docs/architecture.md §2). The name and measure are the whole week's. False
+   * for an empty name, an item not in the week or a programme tracker.
    */
-  function updateItem(id: string, item: string, input: NewItem): boolean {
+  function updateItem(id: string, item: string, input: NewItem, fromDay = 0): boolean {
     if (isProgramme(id)) return false
     const current = itemsOf(id).find((it) => it.id === item)
-    if (!current) return false
-    const next = buildItem(kindOf(id), item, input, input.target ?? current.target)
+    const onDay = dayItemsOf(id, fromDay).find((it) => it.id === item)
+    if (!current || !onDay) return false
+    const next = buildItem(kindOf(id), item, input, input.target ?? onDay.target)
     if (!next) return false
     // Its group is the Group field's, which saves on its own (`setGroup`).
     if ('group' in current && current.group) (next as Exercise).group = current.group
-    const items = own(id)
+    changeWeek(id, next, fromDay)
+    return true
+  }
+
+  /**
+   * Renames the item this week, for the whole week: a name never counts from a day, so nothing
+   * splits. The item is Sunday's, rebuilt with the name as an edit stores it (`buildItem`), and
+   * the week's day values stay, read again against it. False for an empty name, an item not in the
+   * week or a programme tracker.
+   */
+  function renameItem(id: string, item: string, name: string): boolean {
+    if (isProgramme(id)) return false
+    const current = itemsOf(id).find((it) => it.id === item)
+    if (!current) return false
+    const next = buildItem(kindOf(id), item, { ...current, name }, current.target)
+    if (!next) return false
+    if ('group' in current && current.group) (next as Exercise).group = current.group
+    const week = planner.weekKey
+    const days = daysOf(id, week)
+    const items = own(id, week)
     items[items.findIndex((it) => it.id === item)] = next
+    setDays(id, week, normalisePlanDays(kindOf(id), items, days))
     return true
   }
 
@@ -457,12 +568,17 @@ export const useTrackersStore = defineStore('trackers', () => {
     if (next.length !== byId.size || new Set(next.map((it) => it.id)).size !== byId.size)
       return false
     if (!next.every((it) => byId.has(it.id)) || sameOrder(current, next)) return false
-    ensure(id).plans[planner.weekKey] = next.map((it) => {
+    const week = planner.weekKey
+    const days = daysOf(id, week)
+    const items = next.map((it) => {
       const copy = { ...byId.get(it.id)! } as Item & { group?: string }
       if (it.group) copy.group = it.group
       else delete copy.group
       return copy
     })
+    ensure(id).plans[week] = items
+    // The day values stay, each day's items in the new order.
+    setDays(id, week, normalisePlanDays(kindOf(id), items, days))
     return true
   }
 
@@ -494,13 +610,15 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
-   * Removes the item from this week's plan; later weeks follow it, as plans carry forward (K127).
-   * Earlier weeks keep it, and its marks and details stay in storage.
+   * Removes the item from this week's plan, and its day values with it; later weeks follow it, as
+   * plans carry forward (K127). Earlier weeks keep it, and its marks and details stay in storage.
    */
   function removeItem(id: string, item: string): void {
     if (isProgramme(id)) return
-    const kept = own(id).filter((it) => it.id !== item)
-    ensure(id).plans[planner.weekKey] = kept
+    const week = planner.weekKey
+    const kept = own(id, week).filter((it) => it.id !== item)
+    ensure(id).plans[week] = kept
+    setDays(id, week, normalisePlanDays(kindOf(id), kept, daysOf(id, week)))
   }
 
   /**
@@ -569,9 +687,14 @@ export const useTrackersStore = defineStore('trackers', () => {
     data.value = sections
   }
 
-  /** Replace one week of a tracker's plan, e.g. with the server's copy after a conflict. */
-  function adoptWeek(id: string, week: string, items: Item[]): void {
+  /**
+   * Replace one week of a tracker's plan and its day values, e.g. with the server's copy after a
+   * conflict. The day values are read against the items (`normalisePlanDays`), so the store keeps
+   * its own copy; none given clears the week's.
+   */
+  function adoptWeek(id: string, week: string, items: Item[], days: unknown = {}): void {
     ensure(id).plans[week] = items
+    setDays(id, week, normalisePlanDays(kindOf(id), items, days))
   }
 
   /** Replace one tracker, or add it, e.g. with the server's copy after a write. */
@@ -603,6 +726,10 @@ export const useTrackersStore = defineStore('trackers', () => {
     countOf,
     restOf,
     restDays,
+    planDaysOf,
+    daysOf,
+    dayItemsOf,
+    fromDayOf,
     setsOf,
     recoveryOf,
     itemsOf,
@@ -620,6 +747,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     changeTarget,
     addItem,
     updateItem,
+    renameItem,
     arrange,
     setGroup,
     renameGroup,

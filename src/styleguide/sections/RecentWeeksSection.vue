@@ -37,12 +37,12 @@ const COUNTED: RecentWeek[] = [
   {
     ...week(2026, 9, 26, 3, ['partial-solid', _, 'great-solid', _, _, _, _]),
     counts: [2, 0, 3, 0, 0, 0, 0],
-    sets: 3,
+    sets: [3, 3, 3, 3, 3, 3, 3],
   },
   {
     ...week(2026, 9, 19, 3, ['great-solid', _, 'great-solid', G, _, _, _]),
     counts: [3, 0, 3, 0, 0, 0, 0],
-    sets: 3,
+    sets: [3, 3, 3, 3, 3, 3, 3],
   },
 ]
 const SETS: { set: MarkSet; state: string; weeks: RecentWeek[] }[] = [

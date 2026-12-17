@@ -32,10 +32,20 @@ import {
   type Cardio,
   type Exercise,
 } from '@/lib/storage'
-import { MEASURE_LABELS, measureOf, type Item } from '@/lib/trackerTypes'
+import { MEASURE_LABELS, measureOf } from '@/lib/trackerTypes'
+import { DAY_FIELDS, dayValue } from '@/lib/plans'
+import { weekGoalFrom } from '@/lib/tracker'
+import {
+  changeSentence,
+  fromDayLine,
+  fromDayOptions,
+  goalSentence,
+  type DayPlan,
+} from '@/lib/words'
 import { ARRANGE_ROW, BODY, FIELDS, H2, LEDE, MOVE, ROW } from '@/lib/itemPage'
 import { moveSection, showSection, shownSections, type SectionKey } from '@/lib/itemSections'
 import ItemProgramme from '@/components/ItemProgramme.vue'
+import ItemWork from '@/components/ItemWork.vue'
 import PlanFields, { type PlanErrors } from '@/components/PlanFields.vue'
 import RecentWeeks from '@/components/RecentWeeks.vue'
 import { Button } from '@/components/ui/button'
@@ -47,6 +57,7 @@ import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
 import { TitleField } from '@/components/ui/title-field'
 import { GroupField } from '@/components/ui/group-field'
+import { FromDay } from '@/components/ui/from-day'
 
 const props = defineProps<{
   /** The item's tracker id. */
@@ -106,6 +117,101 @@ const inWeek = computed(() =>
   programme.value ? null : (src.value.items.find((it) => it.id === itemId.value) ?? null),
 )
 /**
+ * The day picked from Change day (K286), 0 for Monday, for the week on show; null until a pick.
+ * Another week, or leaving the page, starts again at the default.
+ */
+const pickedDay = ref<number | null>(null)
+watch(
+  () => planner.weekKey,
+  () => (pickedDay.value = null),
+)
+/**
+ * The day an edit counts from (docs/architecture.md §2, K286): the day picked, else today in the
+ * current week and Monday in any other. The plan's fields show the item as it stands that day,
+ * and an edit to them counts from it: the days before keep theirs.
+ */
+const fromDay = computed(() => pickedDay.value ?? src.value.fromDay)
+const planItem = computed(() =>
+  inWeek.value
+    ? (src.value.dayItems(fromDay.value).find((it) => it.id === itemId.value) ?? inWeek.value)
+    : null,
+)
+
+/** Today's place in the week on show, 0 for Monday; null on another week. */
+const todayIndex = computed(() =>
+  planner.weekKey === planner.currentWeekKey ? (planner.now.getDay() + 6) % 7 : null,
+)
+/** The item in the week on each day, Monday first, as its day values make it. */
+const weekItems = computed(() =>
+  inWeek.value
+    ? [0, 1, 2, 3, 4, 5, 6].map(
+        (d) => src.value.dayItems(d).find((it) => it.id === itemId.value) ?? inWeek.value!,
+      )
+    : null,
+)
+/** Each day's values of the fields that follow the day (`DAY_FIELDS`), Monday first. */
+const dayPlans = computed<DayPlan[] | null>(
+  () =>
+    weekItems.value?.map((it) =>
+      Object.fromEntries(DAY_FIELDS[type.value.id].map((f) => [f, dayValue(it, f)])),
+    ) ?? null,
+)
+/** The change in force (K288): the one sentence, or null for a week the same every day. */
+const changeWords = computed(() =>
+  dayPlans.value
+    ? changeSentence(dayPlans.value, planner.monday, todayIndex.value, {
+        steps: (inWeek.value as Exercise).measure === 'steps',
+      })
+    : null,
+)
+/** The week's goal and how its days count, when Times a week changed in it (K288). */
+const goalWords = computed(() => {
+  const targets = dayPlans.value?.map((p) => p.target as number)
+  return targets ? goalSentence(targets, weekGoalFrom(targets)) : null
+})
+/** The day the last change in the week counts from (1 for Tuesday to 6 for Sunday), or null. */
+const changeDay = computed(() => {
+  const plans = dayPlans.value
+  if (!plans) return null
+  for (let d = 6; d > 0; d--) {
+    if (Object.keys(plans[d]!).some((f) => plans[d]![f] !== plans[d - 1]![f])) return d
+  }
+  return null
+})
+/** FromDay's words (K286), or the change in force in their place (K288). */
+const fromWords = computed(
+  () => changeWords.value ?? fromDayLine(planner.monday, fromDay.value, todayIndex.value),
+)
+/** Change day's rows: today and the days before it, or every day of another week. */
+const fromOptions = computed(() =>
+  fromDayOptions(planner.monday, todayIndex.value, changeDay.value ?? undefined),
+)
+
+/**
+ * A day picked from Change day (K286): every edit on the page counts from it. With a change in
+ * force (K288), the pick moves that change to the day: the change is taken back from its day, to
+ * the values of the day before it, then made again from the day picked. Only the fields that
+ * change on that day move, so an earlier change of another field stays where it was.
+ */
+function onPickDay(day: number): void {
+  pickedDay.value = day
+  const from = changeDay.value
+  const plans = dayPlans.value
+  if (from === null || day === from || !weekItems.value || !plans) return
+  const id = inWeek.value!.id
+  const before = weekItems.value[from - 1]!
+  const after = weekItems.value[from]! as Record<string, unknown>
+  const moved = Object.keys(plans[from]!).filter((f) => plans[from]![f] !== plans[from - 1]![f])
+  trackers.updateItem(props.section, id, before, from)
+  const onDay = trackers.dayItemsOf(props.section, day).find((it) => it.id === id)!
+  const next: Record<string, unknown> = { ...onDay }
+  for (const f of moved) {
+    if (Object.hasOwn(after, f)) next[f] = after[f]
+    else delete next[f]
+  }
+  trackers.updateItem(props.section, id, next as typeof onDay, day)
+}
+/**
  * The Group field (K280): a strength or mobility item's, in the week or new, not a programme's.
  * A new item's field waits for its name, since until then there is nothing to group.
  */
@@ -133,6 +239,14 @@ const latest = computed(() =>
  * removed it): App goes back to the week then, and until it does the page shows nothing.
  */
 const shown = computed(() => ownItem.value ?? latest.value?.item ?? null)
+/**
+ * The activity's Work chart (K289): a plain strength, mobility or cardio activity's, once it
+ * exists. A run counts days of recovery, not an amount, so it has none, nor has a food.
+ */
+const workable = computed(() => {
+  if (isNew.value || programme.value || type.value.plan === 'food' || !shown.value) return false
+  return !(isExercise.value && measureOf(shown.value as Exercise) === 'run')
+})
 
 // Arriving here moves focus to the item's name, so a screen reader starts there (ItemPage card).
 // A new item opens at the top with the cursor in its name, the one thing it needs (K258).
@@ -196,11 +310,11 @@ const planErrors = reactive<PlanErrors>({})
 const newTarget = ref(type.value.newTarget)
 /** The plan item as this page last left it: a change from anywhere else reloads the controls. */
 let planSeen = ''
-const planJson = () => JSON.stringify(inWeek.value)
+const planJson = () => JSON.stringify(planItem.value)
 
 function loadPlan(): void {
-  if (inWeek.value && isCardio.value) cardioForm.load(inWeek.value as Cardio)
-  else if (inWeek.value) form.load(inWeek.value as Exercise)
+  if (planItem.value && isCardio.value) cardioForm.load(planItem.value as Cardio)
+  else if (planItem.value) form.load(planItem.value as Exercise)
   // A new exercise starts at one set of one rep, Reps, Per set, no weight (K104).
   else if (isNew.value) form.load()
   planErrors.sets = planErrors.reps = planErrors.weight = undefined
@@ -217,12 +331,13 @@ function applyCardio(): void {
   Object.assign(planErrors, cardioPlanErrors(cardioForm))
   // A new item keeps its plan in the form until it is added.
   if (hasPlanErrors(planErrors) || isNew.value) return
-  const item = inWeek.value!
-  trackers.updateItem(props.section, item.id, {
-    ...cardioForm.value(),
-    name: item.name,
-    target: item.target,
-  })
+  const item = planItem.value!
+  trackers.updateItem(
+    props.section,
+    item.id,
+    { ...cardioForm.value(), name: item.name, target: item.target },
+    fromDay.value,
+  )
   planSeen = planJson()
 }
 
@@ -230,12 +345,13 @@ function applyCardio(): void {
 function applyPlan(): void {
   Object.assign(planErrors, exercisePlanErrors(form))
   if (hasPlanErrors(planErrors) || isNew.value) return
-  const item = inWeek.value!
-  trackers.updateItem(props.section, item.id, {
-    ...form.value(),
-    name: item.name,
-    target: item.target,
-  })
+  const item = planItem.value!
+  trackers.updateItem(
+    props.section,
+    item.id,
+    { ...form.value(), name: item.name, target: item.target },
+    fromDay.value,
+  )
   planSeen = planJson()
 }
 
@@ -243,13 +359,13 @@ function onPlanChange(): void {
   if (isCardio.value) applyCardio()
   else if (isExercise.value) applyPlan()
 }
-/** Times a week, through the dialog's goal action. */
+/** Times a week, through the dialog's goal action, counted from the day the page edits from. */
 function onTarget(value: number): void {
   if (isNew.value) {
     newTarget.value = value
     return
   }
-  src.value.changeTarget(itemId.value!, value - inWeek.value!.target)
+  src.value.changeTarget(itemId.value!, value - planItem.value!.target, fromDay.value)
   planSeen = planJson()
 }
 
@@ -303,14 +419,17 @@ watch(
   },
 )
 
-/** Saves the name, trimmed, into this week's plan; an empty name saves nothing (false). */
+/**
+ * Saves the name, trimmed, into this week's plan, for the whole week: a name never counts from a
+ * day. An empty name saves nothing (false).
+ */
 function saveName(): boolean {
   const name = nameDraft.value.trim()
   if (!name) return false
   const item = inWeek.value
   if (!item) return true
   nameDraft.value = name
-  if (name !== item.name) trackers.updateItem(props.section, item.id, { ...(item as Item), name })
+  if (name !== item.name) trackers.renameItem(props.section, item.id, name)
   nameError.value = undefined
   return true
 }
@@ -376,6 +495,7 @@ const weeks = computed(() =>
     plans: src.value.plans,
     log: src.value.log,
     counts: src.value.counts,
+    days: src.value.days,
     id: itemId.value ?? '',
     week: planner.weekKey,
     currentWeek: planner.currentWeekKey,
@@ -940,7 +1060,7 @@ const filled = computed(() =>
             :weighted="type.weighted"
             :form="form"
             :cardio-form="cardioForm"
-            :target="inWeek ? inWeek.target : newTarget"
+            :target="planItem ? planItem.target : newTarget"
             :errors="planErrors"
             :id-base="ids.form"
             @change="onPlanChange"
@@ -952,6 +1072,24 @@ const filled = computed(() =>
               <dd class="body text-(length:--set-text) leading-normal text-ink">{{ value }}</dd>
             </div>
           </dl>
+          <!-- The day a change counts from (K286), or the change in force in its place (K288),
+               ending in Change day; for a goal change, the week's goal under it. -->
+          <FromDay
+            v-if="inWeek"
+            id="item-from-day"
+            :words="fromWords"
+            :options="fromOptions"
+            :model-value="changeWords && changeDay !== null ? changeDay : fromDay"
+            @update:model-value="onPickDay"
+          />
+          <p v-if="inWeek && goalWords" :class="LEDE" data-testid="item-week-goal">
+            <template v-for="(w, i) in goalWords" :key="i"
+              ><strong v-if="w.strong" class="font-semibold text-ink">{{ w.text }}</strong
+              ><template v-else>{{ w.text }}</template></template
+            >
+          </p>
+          <!-- The activity's work, week by week (K289, WorkChart card). -->
+          <ItemWork v-if="workable" :section="section" :item="itemId!" />
         </div>
       </section>
 

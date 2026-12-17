@@ -825,6 +825,10 @@
         .fs .cue {
           display: none;
         }
+        /* "Work" gives way too: the line keeps to the title and the page's title (K291, K285). */
+        .fs .head .prog[data-work] {
+          display: none;
+        }
       }
 
       /* A day that meets the daily pick (K30, K60): its name in pen, underlined. Nothing else. */
@@ -855,6 +859,10 @@
       }
       .fs .head .prog:hover {
         text-decoration-thickness: 2px;
+      }
+      /* A plain tracker's "Work" (K291) is the week's: Edit plan puts Add and Delete tracker there. */
+      .fs[data-bar='docked'] .head .prog[data-work] {
+        display: none;
       }
       /* Folded, the title at the SectionHeader card's 24n, as the mockup drew it, so the link keeps to its line. */
       .fs[data-layout='narrow'] .prog-screen .head h2 {
@@ -1011,6 +1019,11 @@
         const TITLES = { exercises: 'Strength', cardio: 'Cardio', food: 'Food' }
         const ITEM = { exercises: 'Exercise', cardio: 'Cardio', food: 'Food' }
         const ORDER = ['exercises', 'cardio', 'food']
+        /** A plain tracker's "Work", a link to its Work page (K291); a food tracker has none. */
+        const workLink = (section) =>
+          section === 'food'
+            ? ''
+            : `<a class="prog" href="#" aria-label="Work for ${TITLES[section]}" data-work data-testid="work-link-${section}">Work${icon('m9 18 6-6-6-6')}</a>`
         /** Round 3: a day whose marked exercises reach the daily pick. Only the Exercises screen shows it. */
         const dayMet = (rows, i, section) =>
           section === 'exercises' && rows.filter((r) => r.marks[i]).length >= PICK
@@ -1038,7 +1051,7 @@
           const corner = state.option === 'b' || state.short
           const head = corner
             ? ''
-            : `<header class="head"><h2>${TITLES[section]}<span class="wk">${WEEK}</span></h2></header>`
+            : `<header class="head"><h2>${TITLES[section]}<span class="wk">${WEEK}</span></h2>${workLink(section)}</header>`
           const cornerCell = corner
             ? `<div class="hd corner"><h2>${TITLES[section]}</h2><span class="wk">${WEEK}</span></div>`
             : `<div class="hd corner"><span class="vh">${ITEM[section]}</span></div>`
@@ -1081,7 +1094,7 @@
               cells += `<div class="d${i === TODAY ? ' today' : ''}${metHead(met)}${last}">${markButton(row, i, section)}</div>`
             })
           }
-          return `<section class="screen" data-section="${section}" aria-label="${TITLES[section]}"><header class="head"><h2>${TITLES[section]}</h2></header><div class="ngrid" style="--t:${TODAY}">${cells}</div>${cueFor(state, section)}</section>`
+          return `<section class="screen" data-section="${section}" aria-label="${TITLES[section]}"><header class="head"><h2>${TITLES[section]}</h2>${workLink(section)}</header><div class="ngrid" style="--t:${TODAY}">${cells}</div>${cueFor(state, section)}</section>`
         }
 
         // ---- P1: today, full screen. ----

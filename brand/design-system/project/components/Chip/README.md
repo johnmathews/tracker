@@ -1,4 +1,4 @@
-A small quiet tag under an exercise name that says how much: sets × reps or time, each side, or the weight. After a programme's name it can say one state instead: "Shared".
+A small quiet tag under an exercise name that says how much: sets × reps or time, each side, or the weight, and in a week whose plan changed on a day, the change ("2 × 12 → 15 from Wed", K287). After a programme's name it can say one state instead: "Shared".
 
 ## Use
 
@@ -18,6 +18,7 @@ A small quiet tag under an exercise name that says how much: sets × reps or tim
   | nothing | no chip (not a dash) |
 
 - Use the multiplication sign "×" with spaces, never "x" or "*". Figures, not words: chips are data.
+- **A changed week (K287, mockup `261216-plan-changes-from-a-day`, option 2A):** when a week's plan changes on a day (a change that counts from Wednesday, K286), the chip says the change: the week's chip before the change and after it, written once, with the old and new parts side by side. "2 × 12 → 15 from Wed": the old number in the chip's `ink-secondary` at 400, the arrow "→", the new number in `ink` at 600, then "from Wed" back in the chip's own look, as a programme's split week says "40 → 45 kg" (K148). The arrow sits at what changed, so a change of sets reads "2 → 3 × 2 min from Wed", and a weight "16 → 20 kg from Wed"; a weight added or taken off reads "Bodyweight → 16 kg from Wed" and "16 kg → bodyweight from Wed". A chip that didn't change stays as it was. With more than one day of changes, the chip says the last one, against the day before it. A change of Times a week has no chip: the activity's page says it (K288). The row keeps its height: the chip wraps under the name as any chip does. The next week, with no change of its own, has the plain chip again.
 - In WeekGrid the chips share the name's line, wrapping beneath it when they don't fit; the note takes the line below (K43).
 - **A state (K171):** one chip, "Shared", after a library programme's name on the admin's Programmes page, on the name's line, `space-3` after it, wrapping under it on a narrow screen. It says the programme is in the shared library. It is the only state a chip names; a state that needs an action, or a colour, is not a chip. Nobody but the admin sees it.
 - Never the `pen` colour, never a colour per exercise type, never clickable. A chip is information, not a filter or a button.
@@ -25,13 +26,14 @@ A small quiet tag under an exercise name that says how much: sets × reps or tim
 
 ## States
 
-One state. Chips don't hover, select or dismiss. "Shared" is words in a chip, not a state of the chip: it looks like every other.
+One state. Chips don't hover, select or dismiss. "Shared" is words in a chip, not a state of the chip: it looks like every other. A changed week's chip is the same chip with two inks in it (above).
 
 ## Accessibility
 
 - Plain text in a `<span>`; a screen reader reads "Squats, 3 × 15, 16 kg" in order, and "Strength 5×5, Shared" after the name's heading. Read "×" as "by" only if testing shows a screen reader skipping it; VoiceOver and NVDA read "times".
-- `ink-secondary` on `tile` meets 4.5:1 in both themes (measured by the gate).
+- A changed week's chip draws its words for the eye only (`aria-hidden`) and says the change in words for a screen reader: "2 × 12, then 2 × 15 from Wednesday" (the chip before, then after, from the day in full), since an arrow reads as "right arrow".
+- `ink-secondary` on `tile` meets 4.5:1 in both themes (measured by the gate), and so does the new number's `ink` on `tile`.
 
 ## You provide
 
-The text, already formatted as in the table above, or "Shared".
+The text, already formatted as in the table above, or "Shared". For a changed week, the parts in order, each plain, old or new, and the words a screen reader says (`changedDetails` in `src/lib/trackerTypes.ts` writes both from the item before and after the change).

@@ -125,10 +125,7 @@ export const FOOD_KIND_CYCLE: readonly Mark[] = ['great']
  * then its distance, "5 km". None for neither.
  */
 export function cardioDetails(c: Cardio): string[] {
-  const chips: string[] = []
-  if (c.duration) chips.push(durationText(c.duration))
-  if (c.distance) chips.push(`${c.distance} km`)
-  return chips
+  return cardioChips(c).filter((chip) => chip !== null)
 }
 
 /**
@@ -159,25 +156,124 @@ export const MEASURE_LABELS: Readonly<Record<MeasureChoice, string>> = {
 }
 
 /**
+ * An exercise's two chips, each in its place even when it has none (null): its amount ("3 × 12",
+ * "Run") and its weight ("16 kg"). A changed week's chips compare place by place (K287).
+ */
+function exerciseChips(e: Exercise): [string | null, string | null] {
+  const side = e.perSide ? ' each side' : ''
+  const steps = e.measure === 'steps'
+  let amount: string | null = null
+  if (e.measure === 'run') amount = 'Run'
+  else if (e.duration) {
+    const time = durationText(e.duration)
+    amount = e.sets ? `${e.sets} × ${time}${side}` : `${time}${side}`
+  } else if (e.reps && e.sets) amount = `${e.sets} × ${e.reps}${steps ? ' steps' : ''}${side}`
+  else if (e.reps && steps) amount = `${e.reps} steps ${e.perSide ? 'each side' : 'a set'}`
+  else if (e.reps) amount = e.perSide ? `${e.reps} each side` : `${e.reps} reps a set`
+  else if (e.sets) amount = `${e.sets} sets`
+  return [amount, e.weight ? `${e.weight} kg` : null]
+}
+
+/** A cardio item's two chips in their places: its time and its distance (K90). */
+function cardioChips(c: Cardio): [string | null, string | null] {
+  return [c.duration ? durationText(c.duration) : null, c.distance ? `${c.distance} km` : null]
+}
+
+/**
  * The chips under an exercise name, in the Chip card's words: "3 × 12" or "3 × 8 each side" with
  * sets, "10 reps a set" or "8 each side" without, "3 sets" without reps, then "16 kg" when
  * weighted. Steps (K238) say so: "3 × 20 steps", "20 steps a set", "20 steps each side". A run
  * (K239) is "Run", then its weight. None at all when it has none of these (no dash).
  */
 export function exerciseDetails(e: Exercise): string[] {
-  const chips: string[] = []
-  const side = e.perSide ? ' each side' : ''
-  const steps = e.measure === 'steps'
-  if (e.measure === 'run') chips.push('Run')
-  else if (e.duration) {
-    const time = durationText(e.duration)
-    chips.push(e.sets ? `${e.sets} × ${time}${side}` : `${time}${side}`)
-  } else if (e.reps && e.sets) chips.push(`${e.sets} × ${e.reps}${steps ? ' steps' : ''}${side}`)
-  else if (e.reps && steps) chips.push(`${e.reps} steps ${e.perSide ? 'each side' : 'a set'}`)
-  else if (e.reps) chips.push(e.perSide ? `${e.reps} each side` : `${e.reps} reps a set`)
-  else if (e.sets) chips.push(`${e.sets} sets`)
-  if (e.weight) chips.push(`${e.weight} kg`)
-  return chips
+  return exerciseChips(e).filter((c) => c !== null)
+}
+
+/** A part of a changed week's chip (K287): plain, the old value, or the new one. */
+export type ChipPart = { text: string; tone?: 'old' | 'new' }
+
+/**
+ * A chip under a name: its words, or a changed week's chip (K287) as its parts for the eye and
+ * the words a screen reader says ("2 × 12, then 2 × 15 from Wednesday").
+ */
+export type ChipText = string | { parts: ChipPart[]; said: string }
+
+/** A chip's words as they read on screen: "2 × 12 → 15 from Wed". */
+export function chipText(chip: ChipText): string {
+  return typeof chip === 'string' ? chip : chip.parts.map((p) => p.text).join('')
+}
+
+const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+/** A kind's chips in their places, so the same place compares before and after a change. */
+function chipPlaces(kind: TrackerTypeId, item: Tracked): (string | null)[] {
+  if (TRACKER_TYPES[kind].plan === 'exercise') return exerciseChips(item as Exercise)
+  if (TRACKER_TYPES[kind].plan === 'cardio') return cardioChips(item as Cardio)
+  return []
+}
+
+/** What a place says when it has no chip: an exercise's weight is bodyweight; else "none". */
+function noChip(kind: TrackerTypeId, place: number): string {
+  return TRACKER_TYPES[kind].plan === 'exercise' && place === 1 ? 'bodyweight' : 'none'
+}
+
+/** The first letter up, for words that open a chip: "Bodyweight". */
+const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/**
+ * One chip's change, with the arrow at the words that changed: "2 × 12" to "2 × 15" is "2 × "
+ * then 12 → 15; "2 × 2 min" to "3 × 2 min" is 2 → 3 then " × 2 min". The words the two share at
+ * the start and the end stay plain; when one side would be empty (each side added), the shared
+ * word before it goes into both, so both sides say something: "12 → 12 each side".
+ */
+function chipChange(before: string, after: string, from: number): ChipText {
+  const a = before.split(' ')
+  const b = after.split(' ')
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  let tail = 0
+  while (
+    tail < a.length - head &&
+    tail < b.length - head &&
+    a[a.length - 1 - tail] === b[b.length - 1 - tail]
+  )
+    tail++
+  if ((head + tail === a.length || head + tail === b.length) && head > 0) head--
+  else if (head + tail === a.length || head + tail === b.length) tail--
+  const join = (words: string[]) => words.join(' ')
+  const old = join(a.slice(head, a.length - tail))
+  const now = join(b.slice(head, b.length - tail))
+  const start = join(a.slice(0, head))
+  const end = join(a.slice(a.length - tail))
+  const parts: ChipPart[] = [
+    ...(start ? [{ text: `${start} ` }] : []),
+    { text: start ? old : opening(old), tone: 'old' as const },
+    { text: ' → ' },
+    { text: now, tone: 'new' as const },
+    { text: `${end ? ` ${end}` : ''} from ${DAY_SHORT[from]}` },
+  ]
+  return { parts, said: `${opening(before)}, then ${after} from ${DAY_FULL[from]}` }
+}
+
+/**
+ * A changed week's chips (K287): the item's chips on the day before `from` (0 for Monday) and on
+ * Sunday, place by place. A chip the change left alone is its plain words; one it changed says the
+ * change, "2 × 12 → 15 from Wed", and a weight put on or taken off says "Bodyweight → 16 kg from
+ * Wed". Times a week has no chip, so a change of it alone leaves the plain chips.
+ */
+export function changedDetails<T extends Tracked>(
+  kind: TrackerTypeId,
+  before: T,
+  after: T,
+  from: number,
+): ChipText[] {
+  const old = chipPlaces(kind, before)
+  return chipPlaces(kind, after).flatMap((now, place): ChipText[] => {
+    const was = old[place] ?? null
+    if (was === now) return now === null ? [] : [now]
+    return [chipChange(was ?? noChip(kind, place), now ?? noChip(kind, place), from)]
+  })
 }
 
 export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {

@@ -111,6 +111,23 @@ export function parseProgrammeHash(hash: string): string | null {
   return isTrackerId(tracker) ? tracker : null
 }
 
+/** A plain tracker's Work page, `#/work/<tracker>` (K289, K291): its id names it. */
+const WORK = /^#\/work\/([^/]+)$/
+
+/** The address of a plain tracker's Work page. */
+export function workHref(tracker: string): string {
+  return `#/work/${tracker}`
+}
+
+/**
+ * The tracker a Work page's address names, or null for any other address. Whether the account
+ * has the tracker, and whether it is a plain one with amounts, is the app's to check (App.vue).
+ */
+export function parseWorkHash(hash: string): string | null {
+  const tracker = WORK.exec(hash)?.[1]
+  return isTrackerId(tracker) ? tracker : null
+}
+
 /**
  * The Settings page's tabs, in order (K119), each with its own address: `#/settings/<tab>`.
  * `#/settings` alone opens the first.

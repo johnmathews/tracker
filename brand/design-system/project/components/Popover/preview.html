@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=580 subtitle="Anchored under its button: the old Settings panel, kept as the pattern" -->
+<!-- @dsCard group="Overlays" height=900 subtitle="Anchored under its button: the old Settings panel, kept as the pattern; a short choice titled in label (FromDay)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -52,6 +52,18 @@
   .btn:hover { background: var(--tile); }
   .btn svg { width: 20px; height: 20px; }
 
+
+  /* A short choice (FromDay, K286): the title in label, a radio row per option. */
+  .choice-stage { position: relative; margin-top: var(--space-6); max-width: 420px; }
+  .choice-stage .line { margin: 0; color: var(--ink-secondary); font-size: 18px; line-height: 26px; }
+  .choice-stage .line strong { color: var(--ink); font-weight: 600; }
+  .choice-stage .change { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline 2px; text-underline-offset: 3px; }
+  .choice-stage .popover { position: relative; top: auto; right: auto; margin-top: var(--space-2); gap: var(--space-1); }
+  .rr { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; font-size: 18px; line-height: 24px; }
+  .rr .dot { flex: none; width: 22px; height: 22px; border-radius: var(--radius-full); border: 1.5px solid var(--control-border); display: grid; place-items: center; }
+  .rr[aria-checked="true"] .dot { border-color: var(--ink); background: var(--ink); }
+  .rr[aria-checked="true"] .dot::after { content: ""; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--on-ink); }
+  .rr .sub { color: var(--ink-secondary); }
   button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   @media (prefers-reduced-motion: no-preference) { button { transition: background-color 120ms, color 120ms; } }
   @media (max-width: 639px) {
@@ -117,6 +129,17 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+<div class="choice-stage">
+  <p class="line">Changes count from today, <strong>Wed 16 Dec</strong>. <button type="button" class="change" aria-haspopup="dialog" aria-expanded="true" aria-controls="from-day">Change day</button></p>
+  <div class="popover" id="from-day" role="dialog" aria-labelledby="from-day-title">
+    <span class="label" id="from-day-title">Count changes from</span>
+    <div role="radiogroup" aria-labelledby="from-day-title">
+      <div class="rr" role="radio" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span>Today, Wed 16 Dec</span></div>
+      <div class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Tue 15 Dec</span></div>
+      <div class="rr" role="radio" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span>Mon 14 Dec<span class="sub">, the whole week</span></span></div>
     </div>
   </div>
 </div>

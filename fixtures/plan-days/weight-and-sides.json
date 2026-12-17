@@ -1,0 +1,97 @@
+{
+  "description": "Kettlebell halos with no weight and both arms together on Monday, 8 kg on Thursday, and 12 kg each side otherwise: a day's 0 weight and false perSide leave the keys out, as a stored item does",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [
+    {
+      "id": "kh",
+      "name": "Kettlebell halos",
+      "sets": 2,
+      "reps": 8,
+      "perSide": true,
+      "weight": 12,
+      "target": 3
+    }
+  ],
+  "days": { "0": { "kh": { "perSide": false, "weight": 0 } }, "3": { "kh": { "weight": 8 } } },
+  "counts": {},
+  "expected": {
+    "dayItems": [
+      [{ "id": "kh", "name": "Kettlebell halos", "sets": 2, "reps": 8, "target": 3 }],
+      [
+        {
+          "id": "kh",
+          "name": "Kettlebell halos",
+          "sets": 2,
+          "reps": 8,
+          "perSide": true,
+          "weight": 12,
+          "target": 3
+        }
+      ],
+      [
+        {
+          "id": "kh",
+          "name": "Kettlebell halos",
+          "sets": 2,
+          "reps": 8,
+          "perSide": true,
+          "weight": 12,
+          "target": 3
+        }
+      ],
+      [
+        {
+          "id": "kh",
+          "name": "Kettlebell halos",
+          "sets": 2,
+          "reps": 8,
+          "perSide": true,
+          "weight": 8,
+          "target": 3
+        }
+      ],
+      [
+        {
+          "id": "kh",
+          "name": "Kettlebell halos",
+          "sets": 2,
+          "reps": 8,
+          "perSide": true,
+          "weight": 12,
+          "target": 3
+        }
+      ],
+      [
+        {
+          "id": "kh",
+          "name": "Kettlebell halos",
+          "sets": 2,
+          "reps": 8,
+          "perSide": true,
+          "weight": 12,
+          "target": 3
+        }
+      ],
+      [
+        {
+          "id": "kh",
+          "name": "Kettlebell halos",
+          "sets": 2,
+          "reps": 8,
+          "perSide": true,
+          "weight": 12,
+          "target": 3
+        }
+      ]
+    ],
+    "items": {
+      "kh": {
+        "goal": 3,
+        "countedSets": [2, 2, 2, 2, 2, 2, 2],
+        "marks": [null, null, null, null, null, null, null],
+        "kept": [0, 0, 0, 0, 0, 0, 0]
+      }
+    }
+  }
+}

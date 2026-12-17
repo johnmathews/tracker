@@ -772,7 +772,12 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     const row = ex()
       .findAll('[role="rowheader"]')
       .find((r) => r.text().startsWith('Squats'))!
-    expect(row.findAll('[data-testid="item-detail"]').map((c) => c.text())).toEqual(['4 × 15'])
+    // The change counts from today, Friday, so the chip says it (K287); Squats had no sets before.
+    const chips = row.findAll('[data-testid="item-detail"]')
+    expect(chips.map((c) => c.get('[aria-hidden="true"]').text())).toEqual([
+      '15 reps a set → 4 × 15 from Fri',
+    ])
+    expect(chips[0]!.get('.sr-only').text()).toBe('15 reps a set, then 4 × 15 from Friday')
   })
 })
 

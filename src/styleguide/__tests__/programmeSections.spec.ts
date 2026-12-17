@@ -267,7 +267,7 @@ describe('WeekGridSection, a programme tracker’s week', () => {
 })
 
 describe('WorkChartSection', () => {
-  it('draws the whole programme, an activity without weight, and a long programme that scrolls', () => {
+  it('draws the whole programme, an activity without weight, a long programme that scrolls, and a plain tracker’s weeks by date', () => {
     const wrapper = mount(WorkChartSection, { attachTo: document.body })
     const total = wrapper.get('#sg-work-chart-total-running')
     expect(total.text()).toContain('Week 4: 2,400 kg of 5,650 kg planned. 29,775 kg done so far.')
@@ -283,6 +283,15 @@ describe('WorkChartSection', () => {
     expect(long.get('[data-testid="work-chart-plot"]').attributes('data-scroll')).toBeDefined()
     expect(long.findAll('rect[data-planned]')).toHaveLength(104)
     expect(long.get('text[data-current]').text()).toBe('40')
-    expect(captions(wrapper.element)).toHaveLength(3)
+    // A plain tracker (K289): its weeks by date, no weeks to come, and its line says this week.
+    const plain = wrapper.get('#sg-work-chart-plain-dated')
+    expect(plain.text()).toContain('This week: 78 reps of 85 reps planned.')
+    expect(plain.findAll('text[data-label]').at(-1)!.text()).toBe('14 Dec')
+    expect(plain.findAll('rect[data-future]')).toHaveLength(0)
+    expect(plain.findAll('[data-testid="work-chart-legend"] li').map((l) => l.text())).toEqual([
+      'Planned',
+      'Done',
+    ])
+    expect(captions(wrapper.element)).toHaveLength(4)
   })
 })

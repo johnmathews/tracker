@@ -76,6 +76,8 @@ from .validate import (
     Log,
     Mark,
     MarkEventFile,
+    PlanDays,
+    PlanDaysByWeek,
     Plans,
     Portable,
     ProgrammeFile,
@@ -89,9 +91,13 @@ from .validate import (
     Turn,
     WeekDetails,
     check_day,
+    check_plan_days,
+    day_items,
     days_to_masks,
     details_fit,
     encode_details,
+    encode_plan_days,
+    first_week,
     is_date,
     is_press_animation,
     is_rest_colour,
@@ -108,13 +114,14 @@ from .validate import (
     monday_key,
     normalise_details,
     normalise_kind_items,
+    normalise_plan_days,
     normalise_portable,
     normalise_reason,
     pack_counts,
     parse_json,
     unpack_counts,
 )
-from .work import work_json
+from .work import plain_activities, plain_weeks, work_for_weeks, work_json
 
 log = logging.getLogger(__name__)
 
@@ -238,7 +245,8 @@ class TrackerRun:
 
 
 def usage(conn: sqlite3.Connection, user_id: int) -> int:
-    """The bytes of the user's plans', item details' and library programmes' JSON, plus
+    """The bytes of the user's plans' JSON, their day values' included (F18), and of their item
+    details' and library programmes' JSON, plus
     TICK_BYTES per tick row and REST_BYTES per rest row (K218); for the programme runs, the bytes
     of each run's document and parameters, each log entry's change and reason, and each sealed
     day's JSON, plus RUN_ROW_BYTES for each of those rows and each mark event; and for Ask's
@@ -249,7 +257,8 @@ def usage(conn: sqlite3.Connection, user_id: int) -> int:
     library save; sealing and marks never check it (P1)."""
     stored = conn.execute(
         "SELECT"
-        " (SELECT coalesce(sum(length(CAST(items_json AS BLOB))), 0)"
+        " (SELECT coalesce(sum(length(CAST(items_json AS BLOB))"
+        "  + coalesce(length(CAST(days_json AS BLOB)), 0)), 0)"
         "  FROM plans WHERE user_id = :user)"
         " + (SELECT coalesce(sum(length(CAST(details_json AS BLOB))), 0)"
         "  FROM item_details WHERE user_id = :user)"
@@ -330,6 +339,8 @@ class PlanConflict:
     #: The server's copy; None when the server has no plan for the week.
     items: list[Item] | None
     rev: int
+    #: The server's day values for the week, `{}` for none (and for no plan).
+    days: PlanDays = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -628,6 +639,44 @@ def _load_plans(conn: sqlite3.Connection, user_id: int, section: str) -> Plans:
     }
 
 
+def load_plan_days(
+    conn: sqlite3.Connection, user_id: int, section: str, kind: TypeId, plans: Plans
+) -> PlanDaysByWeek:
+    """A tracker's day values by week, each week with any, read against its items in `plans` (the
+    tracker's, as `_load_plans` gives them) by `normalise_plan_days`: a value for an item the week
+    no longer has, or one now equal to the item's own, is not read. Code from before day values
+    writes a plan's items alone, so after a rollback the column may hold such values."""
+    out: PlanDaysByWeek = {}
+    for r in conn.execute(
+        "SELECT week, days_json FROM plans WHERE user_id = ? AND section = ?"
+        " AND days_json IS NOT NULL ORDER BY week",
+        (user_id, section),
+    ):
+        days = normalise_plan_days(kind, plans.get(r["week"], []), parse_json(r["days_json"]))
+        if days:
+            out[r["week"]] = days
+    return out
+
+
+def _week_days(row: sqlite3.Row | None, kind: TypeId, items: list[Item] | None) -> PlanDays:
+    """One stored plan row's day values read against `items`; `{}` for none or no row."""
+    if row is None or row["days_json"] is None or items is None:
+        return {}
+    return normalise_plan_days(kind, items, parse_json(row["days_json"]))
+
+
+def load_week_days(
+    conn: sqlite3.Connection, user_id: int, section: str, kind: TypeId, week: str
+) -> PlanDays:
+    """One week's own day values, read against its own plan's items: `{}` for a week with none,
+    and for a week without a plan of its own, which shows another week's plan all week."""
+    row = conn.execute(
+        "SELECT items_json, days_json FROM plans WHERE user_id = ? AND section = ? AND week = ?",
+        (user_id, section, week),
+    ).fetchone()
+    return {} if row is None else _week_days(row, kind, stored_items(row["items_json"]))
+
+
 def load_tracked(conn: sqlite3.Connection, user_id: int, section: str, week: str) -> Tracked:
     """A tracker's plans, log, counted sets, rest days and item details, by its id (the stored
     `section`). The details are as `week` shows them (`details_in`), the caller's week, such as
@@ -712,7 +761,8 @@ def _revs(
 def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> dict[str, Any]:
     """Everything the client renders: the trackers, ended ones included; per tracker id its plans,
     log and plan revisions by week (`sections`, with `counts` when a day has counted sets,
-    K198, and `rest`, its rest days by Monday, K218), its item details by item id and week
+    K198, `rest`, its rest days by Monday, K218, and `days`, its plans' day values by week, when
+    a week has any), its item details by item id and week
     (`detailsByWeek`, cleared weeks included) and their revisions (`detailRevsByWeek`); settings;
     `today` in the server's time zone, which the app locks past days by (programmes spec §8); and
     each programme run's summary by its tracker's id (`runs`, `run_summaries`), every run sealed
@@ -730,6 +780,8 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
     runs = run_summaries(conn, user_id, when)
     trackers = load_trackers(conn, user_id)
     ids = [t["id"] for t in trackers]
+    kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
+    kinds.update({t["id"]: t["kind"] for t in trackers})
     out: dict[str, Any] = {
         "trackers": trackers,
         "sections": {},
@@ -741,8 +793,9 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
     for tracker_id in ids + [s for s in SECTIONS if s not in ids]:
         rows = load_details(conn, user_id, tracker_id)
         revs, detail_revs = _revs(conn, user_id, tracker_id)
+        plans = _load_plans(conn, user_id, tracker_id)
         out["sections"][tracker_id] = {
-            "plans": _load_plans(conn, user_id, tracker_id),
+            "plans": plans,
             "log": load_log(conn, user_id, tracker_id),
             "revs": revs,
             "rest": load_rest(conn, user_id, tracker_id),
@@ -750,6 +803,9 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
         counts = load_counts(conn, user_id, tracker_id)
         if counts:
             out["sections"][tracker_id]["counts"] = counts
+        days = load_plan_days(conn, user_id, tracker_id, kinds[tracker_id], plans)
+        if days:
+            out["sections"][tracker_id]["days"] = days
         out["detailsByWeek"][tracker_id] = rows
         out["detailRevsByWeek"][tracker_id] = detail_revs
         out["details"][tracker_id] = details_in(rows, week)
@@ -788,10 +844,19 @@ def put_plan(
     rev: int,
     *,
     quota: int,
+    raw_days: Mapping[str, object] | None = None,
 ) -> PlanSaved | PlanConflict:
-    """Store a week's plan if `rev` is current. A stale `rev` conflicts unless the items match."""
+    """Store a week's plan if `rev` is current. A stale `rev` conflicts unless the items match,
+    and the day values too when they are sent."""
     with transaction(conn):
-        return put_plan_locked(conn, user_id, section, week, raw_items, rev, quota=quota)
+        return put_plan_locked(
+            conn, user_id, section, week, raw_items, rev, quota=quota, raw_days=raw_days
+        )
+
+
+def _plan_bytes(items_json: str, days_json: str | None) -> int:
+    """A plan row's share of the quota: its items' JSON and its day values'."""
+    return len(items_json.encode()) + (0 if days_json is None else len(days_json.encode()))
 
 
 def put_plan_locked(
@@ -803,38 +868,55 @@ def put_plan_locked(
     rev: int,
     *,
     quota: int,
+    raw_days: Mapping[str, object] | None = None,
 ) -> PlanSaved | PlanConflict:
     """`put_plan` for a caller already inside `transaction`, so that one transaction can hold
     more writes (edits.py: a plan and an item's notes). The items are validated by the tracker's
     kind; NoTracker when the user has no tracker `section`, and ProgrammeTracker for a programme
     tracker, whose plans only its run writes (programmes spec §11.1), at any week and any rev.
-    Every generic plan write comes through here: REST's PUT, and the MCP's edits."""
+    Every generic plan write comes through here: REST's PUT, and the MCP's edits.
+
+    `raw_days` is the week's day values as sent (docs/api.md §3, Day values), read against the
+    items by `check_plan_days`, which raises PlanDaysInvalid before anything is read or written.
+    Sent, they replace the saved ones; None (left out, as an older tab and the MCP's edits send
+    a week) keeps the saved ones, read again against the new items, so an item the write removes
+    loses its day values (D4, F9). A stale `rev` with the stored items is no conflict only when
+    the day values sent, if any, are the stored ones too (F10); a conflict carries the stored
+    ones. Only a write that saves checks the quota, day values included (F18)."""
     kind = tracker_kind(conn, user_id, section)
     if has_run(conn, user_id, section):
         raise ProgrammeTracker
     items = normalise_kind_items(kind, raw_items)
+    sent_days = None if raw_days is None else check_plan_days(kind, items, raw_days)
     encoded = json.dumps(items)
     row = conn.execute(
-        "SELECT items_json, rev FROM plans WHERE user_id = ? AND section = ? AND week = ?",
+        "SELECT items_json, days_json, rev FROM plans"
+        " WHERE user_id = ? AND section = ? AND week = ?",
         (user_id, section, week),
     ).fetchone()
     current = 0 if row is None else int(row["rev"])
     if rev == current:
+        days = sent_days if sent_days is not None else _week_days(row, kind, items)
+        days_encoded = encode_plan_days(days)
         before = usage(conn, user_id)
-        old_size = 0 if row is None else len(row["items_json"].encode())
-        _check_growth(before, before - old_size + len(encoded.encode()), quota)
+        old_size = 0 if row is None else _plan_bytes(row["items_json"], row["days_json"])
+        _check_growth(before, before - old_size + _plan_bytes(encoded, days_encoded), quota)
         conn.execute(
-            "INSERT INTO plans (user_id, section, week, items_json, rev) VALUES (?, ?, ?, ?, ?)"
-            " ON CONFLICT (user_id, section, week)"
-            " DO UPDATE SET items_json = excluded.items_json, rev = excluded.rev",
-            (user_id, section, week, encoded, current + 1),
+            "INSERT INTO plans (user_id, section, week, items_json, days_json, rev)"
+            " VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT (user_id, section, week) DO UPDATE SET"
+            " items_json = excluded.items_json, days_json = excluded.days_json,"
+            " rev = excluded.rev",
+            (user_id, section, week, encoded, days_encoded, current + 1),
         )
         return PlanSaved(current + 1)
     stored = None if row is None else stored_items(row["items_json"])
+    stored_days = _week_days(row, kind, stored)
     # Two devices creating the same carried-forward week send identical items: not a conflict.
-    if stored is not None and stored == items:
+    # Day values sent must match too, or the write would lose the other device's (F10).
+    if stored is not None and stored == items and sent_days in (None, stored_days):
         return PlanSaved(current)
-    return PlanConflict(stored, current)
+    return PlanConflict(stored, current, stored_days)
 
 
 def put_details(
@@ -1039,24 +1121,34 @@ class Tick(NamedTuple):
 
 
 def _week_item(
-    conn: sqlite3.Connection, user_id: int, section: str, week: str, item_id: str
+    conn: sqlite3.Connection,
+    user_id: int,
+    section: str,
+    kind: TypeId,
+    week: str,
+    day: int,
+    item_id: str,
 ) -> Item | None:
-    """The item as the plan `week` shows has it (`plan_source`'s rule, read in SQL), or None
-    when that plan lacks it or nothing is planned (the defaults have no sets)."""
+    """The item as the plan `week` shows has it on `day` (`plan_source`'s rule, read in SQL, and
+    `day_items` with the week's own day values, D6), or None when that plan lacks it or nothing
+    is planned (the defaults have no sets). A week carried forward has no day values."""
     row = (
         conn.execute(
-            "SELECT items_json FROM plans WHERE user_id = ? AND section = ? AND week <= ?"
-            " ORDER BY week DESC LIMIT 1",
+            "SELECT week, items_json, days_json FROM plans"
+            " WHERE user_id = ? AND section = ? AND week <= ? ORDER BY week DESC LIMIT 1",
             (user_id, section, week),
         ).fetchone()
         or conn.execute(
-            "SELECT items_json FROM plans WHERE user_id = ? AND section = ? ORDER BY week LIMIT 1",
+            "SELECT week, items_json, days_json FROM plans WHERE user_id = ? AND section = ?"
+            " ORDER BY week LIMIT 1",
             (user_id, section),
         ).fetchone()
     )
     if row is None:
         return None
-    return next((it for it in stored_items(row["items_json"]) if it["id"] == item_id), None)
+    items = stored_items(row["items_json"])
+    days = _week_days(row, kind, items) if row["week"] == week else {}
+    return next((it for it in day_items(items, days, day) if it["id"] == item_id), None)
 
 
 def set_tick(
@@ -1078,7 +1170,8 @@ def set_tick(
 
     `sets` is the day's counted sets (K198), 1 to 20 beside a mark, or 0 for none. It replaces
     the day's count, so a tick without one clears it, and clearing the mark clears it too. It is
-    kept only on an item that counts sets in the plan the week shows (`counted_sets`), and on a
+    kept only on an item that counts sets on that day in the plan the week shows (`counted_sets`,
+    by the day's own sets, D6), and on a
     run only from 1 to 4, its recovery days + 1 (`keeps_count`, K238-K241): on any other item,
     or above that on a run, the mark is saved and the count dropped (JOH-15).
 
@@ -1100,7 +1193,7 @@ def set_tick(
         kind = tracker_kind(conn, user_id, section)
         count = sets if mark is not None else 0
         if count and not keeps_count(
-            kind, _week_item(conn, user_id, section, week, item_id), count
+            kind, _week_item(conn, user_id, section, kind, week, day, item_id), count
         ):
             count = 0
         counts = pack_counts([count if i == day else 0 for i in range(7)])
@@ -2535,6 +2628,56 @@ def read_run(
     return None if found is None else _run_json(conn, user_id, *found, when)
 
 
+def _work_mondays(tracker: Tracker, plans: Plans, log: Log, weeks: int, today: date) -> list[date]:
+    """The Mondays of a plain tracker's Work chart (work-charts spec §7): the last `weeks` up to
+    today's, none to come, from its start week (for the first three, which have none, its first
+    plan or mark's, so none before either) and before its end week."""
+    start = tracker["startWeek"] or first_week(plans, log)
+    if start is None:
+        return []
+    last = _monday(today)
+    if tracker["endWeek"] is not None:
+        last = min(last, date.fromisoformat(tracker["endWeek"]) - timedelta(weeks=1))
+    first = max(last - timedelta(weeks=weeks - 1), date.fromisoformat(start))
+    return [first + timedelta(weeks=i) for i in range((last - first).days // 7 + 1)]
+
+
+def tracker_work(
+    conn: sqlite3.Connection, user_id: int, tracker_id: str, weeks: int, when: When
+) -> dict[str, Any] | None:
+    """A plain tracker's `work` over its last `weeks` weeks (work-charts spec §7, K289), as a
+    run's: each week reads the plan it shows (`week_items`, carried forward or the defaults) and
+    its own day values. None when the user has no such tracker; ProgrammeTracker for a programme
+    tracker, whose run carries its work."""
+    # insights imports this module, so its rule is imported when first used.
+    from .insights import week_items as shown_items
+
+    tracker = load_tracker(conn, user_id, tracker_id)
+    if tracker is None:
+        return None
+    if has_run(conn, user_id, tracker_id):
+        raise ProgrammeTracker
+    kind = tracker["kind"]
+    plans = _load_plans(conn, user_id, tracker_id)
+    log = load_log(conn, user_id, tracker_id)
+    plan_days = load_plan_days(conn, user_id, tracker_id, kind, plans)
+    shown = [
+        (
+            monday,
+            shown_items(tracker_id, plans, monday.isoformat()),
+            plan_days.get(monday.isoformat(), {}),
+        )
+        for monday in _work_mondays(tracker, plans, log, weeks, when.today)
+    ]
+    return work_for_weeks(
+        plain_activities(kind, [items for _, items, _ in shown]),
+        plain_weeks(shown),
+        today=when.today,
+        log=log,
+        counts=load_counts(conn, user_id, tracker_id),
+    )
+
+
 # -- starting a run (§4) --
 
 
@@ -3914,18 +4057,19 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
     for t in load_trackers(conn, user_id):
         info: dict[str, Any] = {k: v for k, v in t.items() if k != "rev"}
         trackers.append(info)  # type: ignore[arg-type]
-        sections[t["id"]] = {
-            "plans": _load_plans(conn, user_id, t["id"]),
-            "log": load_log(conn, user_id, t["id"]),
-        }
+        plans = _load_plans(conn, user_id, t["id"])
+        sections[t["id"]] = {"plans": plans, "log": load_log(conn, user_id, t["id"])}
         # Counted sets (K198) take no new version: only a section with any carries them. Rest
-        # days (K218) likewise.
+        # days (K218) and the plans' day values (`planDays`) likewise.
         counts = load_counts(conn, user_id, t["id"])
         if counts:
             sections[t["id"]]["counts"] = counts
         rest = load_rest(conn, user_id, t["id"])
         if rest:
             sections[t["id"]]["rest"] = rest
+        plan_days = load_plan_days(conn, user_id, t["id"], t["kind"], plans)
+        if plan_days:
+            sections[t["id"]]["planDays"] = plan_days
         details[t["id"]] = load_details(conn, user_id, t["id"])
     file: dict[str, Any] = {
         "format": EXPORT_FORMAT,
@@ -3992,7 +4136,11 @@ def import_data(
 
     Rest days (K218) add up, per week and day (`merge_tracked`): an import never clears one. The
     result counts the days added under `rest` when the file carries any. Their rows count
-    towards the quota, as every row the import adds does."""
+    towards the quota, as every row the import adds does.
+
+    A plan's day values come only with a week the import adds, as its plan does, so a week the
+    account has keeps its own, none included. A run that is stored takes its tracker's day values
+    off again: a programme tracker's plans hold none."""
     weeks = ticks = details = rest_added = 0
     kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
     kinds.update({t["id"]: t["kind"] for t in data["trackers"]})
@@ -4012,15 +4160,19 @@ def import_data(
                 "rest": load_rest(conn, user_id, section),
             }
             # A day's count goes with the mark it keeps (K198). The file's counts stay only on an
-            # item that counts sets in the plan its week shows once merged: the account's plan
-            # for a week it has, else the file's (K200). The account's own counts are never
-            # filtered, so an import deletes nothing.
+            # item that counts sets on that day in the plan its week shows once merged: the
+            # account's plan and day values for a week it has, else the file's (K200, D6). The
+            # account's own counts are never filtered, so an import deletes nothing.
+            merged_days = {
+                w: d for w, d in incoming.get("planDays", {}).items() if w not in existing["plans"]
+            } | load_plan_days(conn, user_id, section, kinds[section], existing["plans"])
             file_side: SectionData = {
                 **incoming,
                 "counts": keep_counted(
                     incoming.get("counts", {}),
                     kinds[section],
                     {**incoming["plans"], **existing["plans"]},
+                    merged_days,
                 ),
             }
             counts = merge_counts(existing, file_side)
@@ -4035,12 +4187,19 @@ def import_data(
                 " ON CONFLICT (user_id, section, week) DO UPDATE SET days = days | excluded.days",
                 [(user_id, section, w, days) for w, days in incoming.get("rest", {}).items()],
             )
+            plan_days = incoming.get("planDays", {})
             for plan_week, items in incoming["plans"].items():
                 if plan_week not in existing["plans"]:
                     conn.execute(
-                        "INSERT INTO plans (user_id, section, week, items_json, rev)"
-                        " VALUES (?, ?, ?, ?, 1)",
-                        (user_id, section, plan_week, json.dumps(items)),
+                        "INSERT INTO plans (user_id, section, week, items_json, days_json, rev)"
+                        " VALUES (?, ?, ?, ?, ?, 1)",
+                        (
+                            user_id,
+                            section,
+                            plan_week,
+                            json.dumps(items),
+                            encode_plan_days(plan_days.get(plan_week, {})),
+                        ),
                     )
             for log_week, entries in incoming["log"].items():
                 for item_id, days in entries.items():
@@ -4114,6 +4273,11 @@ def import_data(
                     continue
                 if _usable_run(run, have[tracker], zone):
                     _import_run(conn, user_id, run)
+                    # The plans came in with the tracker's data, before the run was read.
+                    conn.execute(
+                        "UPDATE plans SET days_json = NULL WHERE user_id = ? AND section = ?",
+                        (user_id, tracker),
+                    )
                     result["runs"] += 1
         # Raising inside the transaction rolls the whole merge back.
         _check_growth(before, usage(conn, user_id), quota)

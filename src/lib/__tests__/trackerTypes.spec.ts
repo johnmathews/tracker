@@ -27,6 +27,8 @@ import {
   TRACKER_KINDS,
   TRACKER_TYPES,
   cardioDetails,
+  changedDetails,
+  chipText,
   defaultItems,
   exerciseDetails,
   isSection,
@@ -272,5 +274,71 @@ describe('Steps and Run on an exercise (K238, K239)', () => {
 
   it('says what strength and mobility log', () => {
     expect(TRACKER_TYPES.strength.settings).toBe('Log sets, reps, steps, time, runs and weight.')
+  })
+})
+
+describe('changedDetails: a changed week’s chips (K287)', () => {
+  const PU: Exercise = { id: 'pu', name: 'Push Ups', sets: 2, reps: 12, target: 3 }
+  /** Each chip as its visible text, its old and new parts marked: "2 × [12] → <15> from Wed". */
+  const drawn = (chips: ReturnType<typeof changedDetails>) =>
+    chips.map((c) =>
+      typeof c === 'string'
+        ? c
+        : c.parts
+            .map((p) =>
+              p.tone === 'old' ? `[${p.text}]` : p.tone === 'new' ? `<${p.text}>` : p.text,
+            )
+            .join(''),
+    )
+
+  it('puts the arrow at the number that changed, then the day', () => {
+    expect(drawn(changedDetails('strength', PU, { ...PU, reps: 15 }, 2))).toEqual([
+      '2 × [12] → <15> from Wed',
+    ])
+    const ds: Exercise = {
+      id: 'ds',
+      name: 'Deep Squats',
+      sets: 2,
+      duration: 120,
+      reps: 0,
+      target: 3,
+    }
+    expect(drawn(changedDetails('mobility', ds, { ...ds, sets: 3 }, 2))).toEqual([
+      '[2] → <3> × 2 min from Wed',
+    ])
+  })
+
+  it('says the change in words for a screen reader, and as plain text for the eye', () => {
+    const [chip] = changedDetails('strength', PU, { ...PU, reps: 15 }, 2)
+    expect(chip).toMatchObject({ said: '2 × 12, then 2 × 15 from Wednesday' })
+    expect(chipText(chip!)).toBe('2 × 12 → 15 from Wed')
+    expect(chipText('3 × 12')).toBe('3 × 12')
+  })
+
+  it('keeps a chip that didn’t change, and changes the weight’s own chip', () => {
+    const sq: Exercise = { id: 'sq', name: 'Squats', sets: 3, reps: 15, weight: 16, target: 3 }
+    expect(drawn(changedDetails('strength', sq, { ...sq, weight: 20 }, 4))).toEqual([
+      '3 × 15',
+      '[16] → <20> kg from Fri',
+    ])
+    expect(drawn(changedDetails('strength', PU, { ...PU, weight: 16 }, 2))).toEqual([
+      '2 × 12',
+      '[Bodyweight] → <16 kg> from Wed',
+    ])
+    expect(drawn(changedDetails('strength', sq, { ...sq, weight: 0 }, 2))).toEqual([
+      '3 × 15',
+      '[16 kg] → <bodyweight> from Wed',
+    ])
+  })
+
+  it('shows each side as the words that changed', () => {
+    expect(drawn(changedDetails('strength', PU, { ...PU, perSide: true }, 1))).toEqual([
+      '2 × [12] → <12 each side> from Tue',
+    ])
+  })
+
+  it('is the plain chips when only Times a week changed, or nothing did', () => {
+    expect(changedDetails('strength', PU, { ...PU, target: 5 }, 2)).toEqual(['2 × 12'])
+    expect(changedDetails('strength', PU, PU, 2)).toEqual(['2 × 12'])
   })
 })

@@ -1,0 +1,27 @@
+{
+  "description": "Push Ups 3 × 12 on Monday and Tuesday, 5 × 15 from Wednesday: Monday's 3 sets read 3 of 3 and Tuesday's 2 read 2 of 3, by the day's own sets, while Wednesday's 3 read 3 of 5",
+  "kind": "strength",
+  "week": "2026-12-14",
+  "items": [{ "id": "pu", "name": "Push Ups", "sets": 5, "reps": 15, "target": 4 }],
+  "days": { "0": { "pu": { "sets": 3, "reps": 12 } }, "1": { "pu": { "sets": 3, "reps": 12 } } },
+  "counts": { "pu": [3, 2, 3, 5, 0, 0, 0] },
+  "expected": {
+    "dayItems": [
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 12, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 3, "reps": 12, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 5, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 5, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 5, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 5, "reps": 15, "target": 4 }],
+      [{ "id": "pu", "name": "Push Ups", "sets": 5, "reps": 15, "target": 4 }]
+    ],
+    "items": {
+      "pu": {
+        "goal": 4,
+        "countedSets": [3, 3, 5, 5, 5, 5, 5],
+        "marks": ["great-solid", "partial-solid", "partial-solid", "great-solid", null, null, null],
+        "kept": [3, 2, 3, 5, 0, 0, 0]
+      }
+    }
+  }
+}

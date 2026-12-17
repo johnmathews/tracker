@@ -992,8 +992,9 @@ describe('sync', () => {
       revs: {},
       detailRevs: {},
     })
-    // The plan write moves; no details write is queued, since a -v4 cache holds them already.
-    expect(outbox()).toEqual([plan])
+    // The plan write moves, marked to go without day values (K290); no details write is queued,
+    // since a -v4 cache holds them already.
+    expect(outbox()).toEqual([{ ...plan, keepDays: true }])
     expect(localStorage.getItem(V4_CACHE + USER)).toBeNull()
     expect(localStorage.getItem(V4_OUTBOX + USER)).toBeNull()
   })

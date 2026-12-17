@@ -281,10 +281,13 @@ describe('the planner grids (W10)', () => {
         'Print…',
         // The last action (K106): it opens the profile menu.
         'Profile',
+        // A plain tracker's title line ends with its Work page's link (K291); Food has none.
+        'Work for Strength',
         'Push-ups, Friday 23 October, today',
         // The PlannerScreen's arrows between the screens (K42); the handle is for a finger only.
         'Go to Cardio',
         'Back to Strength',
+        'Work for Cardio',
         // Cardio's grid, empty until something is planned (K90), has its day names: its one stop
         // is Monday's, where a rest day can still be marked (K223).
         'Mon 19 October, rest day',

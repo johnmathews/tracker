@@ -1,0 +1,320 @@
+<title>Plan changes that count from a day</title>
+<meta name="claude:search" content="A design mockup for a weekly training tracker: changing an exercise's plan in the middle of a week (push-ups from 12 to 15 reps on Wednesday) so the earlier days keep their own plan. Phone screens in light and dark for four questions: where the change counts from on the activity page, how the week view shows a changed week, how the activity page shows the change and the week's goal, and a work chart for plain trackers labelled by date.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). proto.js draws each phone window (390×844,
+  at real size) from a description in its data-cfg; proto.css holds the screens' styles, from the
+  cards' preview.html, and every proposed value as a --candidate-* property.
+
+  Data: today is Wednesday 16 December 2026. John's Strength & Mobility tracker. Push Ups is
+  2 × 12, three times a week, 2 sets counted on Monday and Tuesday, changed to 15 reps from today.
+  Deep Squats going from 2 to 3 sets on Wednesday, Times a week going from 3 to 5, this week's other
+  marks and the eight weeks of work are made up.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1300px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-3, 12px); max-width: 72ch; }
+  .mockup-head h1, .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p, .question > p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > p, .question > ul { max-width: 72ch; }
+  .option { display: grid; gap: var(--space-3, 12px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .option > p { max-width: 72ch; }
+  /* Light, then dark. A pane holds its phones in a row; one phone each sit side by side. */
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  .panes.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 424px), 1fr)); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); align-items: flex-start; }
+  .ph { margin: 0; flex: 0 1 390px; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph figcaption { color: var(--ink-secondary); max-width: 390px; }
+
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-16 · Tracker · Round 1</p>
+    <h1 class="title-1">Plan changes that count from a day</h1>
+    <p class="body">Today you changed Push Ups from 12 to 15 reps. Monday and Tuesday keep 12, and the week, Recent weeks, Ask and the charts read each day’s own plan. Four questions decide how that looks on a phone. Each has a recommended option.</p>
+    <p class="body"><strong>Decided already</strong>, from your answers:</p>
+    <ul class="same body">
+      <li>A change counts from today. You can pick an earlier day this week.</li>
+      <li>In another week, earlier or later, you pick a day in that week.</li>
+      <li>Sets, reps, time, steps, weight, each side and times a week follow the day. The name, the group and the measure stay for the whole week.</li>
+      <li>A counted day is read against that day’s own sets.</li>
+      <li>The week’s goal adds each day’s times a week, divides by seven and rounds up, as programmes do.</li>
+      <li>Plain trackers get the Work chart.</li>
+    </ul>
+    <p class="body"><strong>Stays as it is:</strong> the week’s rows, chips and boxes, the counted-set box (K198), the activity page’s layout and its plain fields (K259 to K269), and programme trackers.</p>
+    <p class="caption mockup-meta">Your Strength &amp; Mobility tracker. Push Ups is 2 × 12, three times a week, with 2 sets counted on Monday and Tuesday, changed to 15 reps from today, Wednesday 16 December. It is shown on its own, not in a group. Deep Squats going from 2 to 3 sets, Times a week going from 3 to 5, this week’s other marks and the eight weeks of work are made up. Each phone is 390 × 844, at real size where the page has room for it.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#q1">1. Where a change counts from</a><a href="#q2">2. A changed week in the week view</a><a href="#q3">3. The change on the activity page</a><a href="#q4">4. The Work chart on a plain tracker</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ============================== 1 ============================== -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. Where a change counts from</h2>
+    <p class="body">On the activity page, under the plan’s fields. The day applies to every change you make on the page. In this week it starts at today, and the days after today can’t be picked. In another week it starts at that week’s Monday, so a change covers the whole week as it does now, and any day of the week can be picked. Each phone shows 15 being typed in Reps.</p>
+
+    <section class="option" id="o1-a" aria-labelledby="o1-a-h">
+      <div class="option-head"><h3 class="title-2" id="o1-a-h">A. Seven day chips</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">“Counts from”, then a chip for each day, Mon to Sun, with today chosen. The days after today are faded and can’t be pressed. A line under the chips says what the choice means. It costs a row of seven 44px chips on every visit, and a row of days reads like a choice of training days.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q1":"a","week":"this","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">This week, today Wed 16 Dec</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"a","week":"last","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">Last week, 7 to 13 Dec</figcaption></figure>
+        </div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q1":"a","week":"this","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">This week, today Wed 16 Dec</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"a","week":"last","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">Last week, 7 to 13 Dec</figcaption></figure>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o1-b" aria-labelledby="o1-b-h">
+      <div class="option-head"><h3 class="title-2" id="o1-b-h">B. A From date field</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">A date field labelled “From”, as programmes’ change sheet has. A press opens the phone’s own date picker. The hint says which days it takes. The picker shows every day of the year, so a day outside the week is refused only after it is picked.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q1":"b","week":"this","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">This week, today Wed 16 Dec</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"b","week":"last","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">Last week, 7 to 13 Dec</figcaption></figure>
+        </div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q1":"b","week":"this","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">This week, today Wed 16 Dec</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"b","week":"last","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">Last week, 7 to 13 Dec</figcaption></figure>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o1-c" data-recommended aria-labelledby="o1-c-h">
+      <div class="option-head"><h3 class="title-2" id="o1-c-h">C. A line, and a day to pick when you need one</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">One line: “Changes count from today, Wed 16 Dec. Change day”. Change day opens a small panel with a row for each day the change can count from: today and the days before it in this week, or every day of another week. A pick closes the panel and the line says the new day.</p>
+      <p class="body">Recommended: today is right almost every time, so one quiet line says so, and an earlier day is one press away. Nothing on the page reads as training days.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q1":"c","week":"this","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">This week, today Wed 16 Dec</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"c","week":"this","typing":true,"open":true,"scroll":"[data-from]"}'></div><figcaption class="caption">Change day pressed</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"c","week":"last","typing":true,"open":true,"scroll":"[data-from]"}'></div><figcaption class="caption">Last week, 7 to 13 Dec, with Change day pressed</figcaption></figure>
+        </div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q1":"c","week":"this","typing":true,"scroll":"[data-plan]"}'></div><figcaption class="caption">This week, today Wed 16 Dec</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"c","week":"this","typing":true,"open":true,"scroll":"[data-from]"}'></div><figcaption class="caption">Change day pressed</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q1":"c","week":"last","typing":true,"open":true,"scroll":"[data-from]"}'></div><figcaption class="caption">Last week, 7 to 13 Dec, with Change day pressed</figcaption></figure>
+        </div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ============================== 2 ============================== -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. A changed week in the week view</h2>
+    <p class="body">Push Ups went from 12 to 15 reps on Wednesday. Deep Squats went from 2 to 3 sets on Wednesday (made up), to show the counting: the same 2 sets are green on Monday, 2 of 2, and yellow on Wednesday, 2 of 3. The boxes are the same in every option.</p>
+    <p class="body">A screen reader hears each day’s plan in its box’s name: “Push Ups, Tuesday 15 December, 2 of 2 sets of 12 reps” and “Push Ups, Wednesday 16 December, today, 2 of 2 sets of 15 reps”; “Deep Squats, Monday 14 December, 2 of 2 sets” and “Deep Squats, Wednesday 16 December, today, 2 of 3 sets”.</p>
+
+    <section class="option" id="o2-a" data-recommended aria-labelledby="o2-a-h">
+      <div class="option-head"><h3 class="title-2" id="o2-a-h">A. The chip says the change</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">“2 × 12 → 15 from Wed”: the old number in the chip’s grey, the arrow, the new number in ink at 600, as a programme’s split week says “35 → 32.5 kg” and “from Wed”. The arrow sits at the number that changed, so Deep Squats reads “2 → 3 × 2 min from Wed”. Next week the chip is “2 × 15” again.</p>
+      <p class="body">Recommended: it says the old value, the new one and the day where you already read the plan, and the row keeps its height.</p>
+      <div class="panes two">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"kind":"week","q2":"a"}'></div></figure></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"kind":"week","q2":"a"}'></div></figure></div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o2-b" aria-labelledby="o2-b-h">
+      <div class="option-head"><h3 class="title-2" id="o2-b-h">B. Each stretch says its plan under its boxes</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Under the boxes, a thin rule the width of each stretch of days with one plan, and its amount: “2 × 12” under Monday and Tuesday, “2 × 15” under Wednesday to Sunday, in ink from the change on. A changed row has no chip. It costs a line, about 26px, on every changed row.</p>
+      <div class="panes two">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"kind":"week","q2":"b"}'></div></figure></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"kind":"week","q2":"b"}'></div></figure></div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o2-c" aria-labelledby="o2-c-h">
+      <div class="option-head"><h3 class="title-2" id="o2-c-h">C. A mark where it changed</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">The chip shows today’s plan, “2 × 15”, and a short grey rule between Tuesday’s and Wednesday’s boxes marks the change. The old value is on the activity page. The quietest, but the rule doesn’t say what changed.</p>
+      <div class="panes two">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"kind":"week","q2":"c"}'></div></figure></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"kind":"week","q2":"c"}'></div></figure></div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ============================== 3 ============================== -->
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. The change on the activity page</h2>
+    <p class="body">After the change, Reps says 15, the plan in force today. Something has to say that Monday and Tuesday kept 12, and what the week’s goal is when Times a week changes too. The left phone is your change. The right one adds Times a week going from 3 to 5 from Wednesday (made up).</p>
+    <p class="body">That week’s goal adds each day’s own goal: 3 + 3 + 5 + 5 + 5 + 5 + 5 = 31. Divided by 7 that is 4.4, rounded up to 5. Each phone has 1C’s line, the recommended answer to question 1.</p>
+
+    <section class="option" id="o3-a" data-recommended aria-labelledby="o3-a-h">
+      <div class="option-head"><h3 class="title-2" id="o3-a-h">A. A sentence under the fields</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">“From today, Wed 16 Dec: 15 reps. Mon and Tue keep 12.” It takes the place of 1C’s line and ends in its Change day, which moves the change to another day. When the goal changed too, a second sentence: “This week’s goal is 5. Mon and Tue count at 3 a week, the other days at 5.”</p>
+      <p class="body">Recommended: one sentence covers any field, Sides and Weight included, in words, and reads the same to a screen reader. With 1C it is one line, not two that both say Wed 16 Dec.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q3":"a","change":"reps","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">Reps from 12 to 15 on Wednesday</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q3":"a","change":"goal","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">And Times a week from 3 to 5</figcaption></figure>
+        </div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q3":"a","change":"reps","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">Reps from 12 to 15 on Wednesday</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q3":"a","change":"goal","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">And Times a week from 3 to 5</figcaption></figure>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o3-b" aria-labelledby="o3-b-h">
+      <div class="option-head"><h3 class="title-2" id="o3-b-h">B. In the field: 12 → 15, from Wed</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">A changed field reads “12 → 15” with “from Wed” under it, as a programme’s split week does. The goal’s sentence is A’s, and 1C’s line stays under it. Sides and Weight are switches, so a change to them can’t show an arrow and would need A’s sentence anyway.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q3":"b","change":"reps","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">Reps from 12 to 15 on Wednesday</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q3":"b","change":"goal","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">And Times a week from 3 to 5</figcaption></figure>
+        </div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q3":"b","change":"reps","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">Reps from 12 to 15 on Wednesday</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q3":"b","change":"goal","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">And Times a week from 3 to 5</figcaption></figure>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o3-c" aria-labelledby="o3-c-h">
+      <div class="option-head"><h3 class="title-2" id="o3-c-h">C. A strip of the week</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">A column per day and a row per changed field, the first changed day in ink at 600. The goal’s sentence is A’s, and 1C’s line stays under it. The most exact and the tallest, and it repeats what the week view shows.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q3":"c","change":"reps","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">Reps from 12 to 15 on Wednesday</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q3":"c","change":"goal","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">And Times a week from 3 to 5</figcaption></figure>
+        </div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"q3":"c","change":"reps","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">Reps from 12 to 15 on Wednesday</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"q3":"c","change":"goal","q1":"c","scroll":"[data-plan]"}'></div><figcaption class="caption">And Times a week from 3 to 5</figcaption></figure>
+        </div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ============================== 4 ============================== -->
+  <section class="question" id="q4" aria-labelledby="q4-h">
+    <h2 class="title-1" id="q4-h">4. The Work chart on a plain tracker</h2>
+    <p class="body">Push Ups’ work is its total reps: sets × reps on each day marked, week by week, for the last eight weeks. A column is outlined at the work planned and filled with green to the work done, as on a programme (K180).</p>
+    <p class="body">A plain tracker has no week numbers, so each column is labelled by its Monday, “14 Dec”, where a programme says “Wk 4”. The labels thin out to stay apart, and this week’s always shows. This week plans 85 reps: Monday and Tuesday at 24 a session, the days from Wednesday at 30, three times a week. A plain tracker plans one week at a time, so no weeks to come are drawn.</p>
+
+    <section class="option" id="o4-a" data-recommended aria-labelledby="o4-a-h">
+      <div class="option-head"><h3 class="title-2" id="o4-a-h">A. In This week’s plan</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Under the plan’s fields and lines, as a programme activity’s page has it: “Work”, its line, the legend and the 200px chart.</p>
+      <p class="body">Recommended: the chart sits with the plan it measures, in the same place as on a programme’s page, and needs nothing new.</p>
+      <div class="panes two">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"work":"a","change":"reps","q3":"a","q1":"c","scroll":"[data-work]"}'></div></figure></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"work":"a","change":"reps","q3":"a","q1":"c","scroll":"[data-work]"}'></div></figure></div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o4-b" aria-labelledby="o4-b-h">
+      <div class="option-head"><h3 class="title-2" id="o4-b-h">B. A section of its own</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">“Work” as its own row, after This week’s plan. Arrange sections can hide it or move it, as it does Notes and Recent weeks.</p>
+      <div class="panes two">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"work":"b","change":"reps","q3":"a","q1":"c","scroll":"[data-work]"}'></div></figure></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"work":"b","change":"reps","q3":"a","q1":"c","scroll":"[data-work]"}'></div></figure></div></div>
+      </div>
+    </section>
+
+    <section class="option" id="o4-c" aria-labelledby="o4-c-h">
+      <div class="option-head"><h3 class="title-2" id="o4-c-h">C. A, and a total for the tracker</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">A, and a Work page for the whole tracker: every activity counted in reps added up, then a chart for each. A chart adds one measure only, so activities counted in time, steps or runs stay out, and here that is most of Strength &amp; Mobility. It needs a new page and a way to reach it, such as the tracker’s name in the week.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"work":"a","change":"reps","q3":"a","q1":"c","scroll":"[data-work]"}'></div><figcaption class="caption">The activity page, as A</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"kind":"total"}'></div><figcaption class="caption">The tracker’s Work page</figcaption></figure>
+        </div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage">
+          <figure class="ph"><div class="device" data-cfg='{"work":"a","change":"reps","q3":"a","q1":"c","scroll":"[data-work]"}'></div><figcaption class="caption">The activity page, as A</figcaption></figure>
+          <figure class="ph"><div class="device" data-cfg='{"kind":"total"}'></div><figcaption class="caption">The tracker’s Work page</figcaption></figure>
+        </div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ============================== Contrast ============================== -->
+  <section class="question" id="contrast" aria-labelledby="m-h">
+    <h2 class="title-1" id="m-h">Contrast</h2>
+    <p class="body">Each pairing the options add, measured in both themes. Words need 4.5:1, a mark or a control’s edge 3:1. 1A’s days after today are faded to 40% as disabled controls, which have no target.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--on-ink)" data-bg="var(--ink)" data-min="4.5">1A: the chosen day chip</li>
+      <li data-fg="var(--control-border)" data-bg="var(--canvas)" data-min="3">1A: a day chip’s edge</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">1A, 1B: the hint; 1C, 3A: the line’s words</li>
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="4.5">1C: a day in the panel</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">1C: “, the whole week” in the panel</li>
+      <li data-fg="var(--control-border)" data-bg="var(--panel)" data-min="3">1C: a radio’s ring</li>
+      <li data-fg="var(--candidate-new-ink)" data-bg="var(--tile)" data-min="4.5">2A: the new number in the chip</li>
+      <li data-fg="var(--candidate-old-ink)" data-bg="var(--tile)" data-min="4.5">2A: the old number, the arrow and “from Wed” in the chip</li>
+      <li data-fg="var(--candidate-stretch-ink)" data-bg="var(--canvas)" data-min="4.5">2B: a stretch’s amount</li>
+      <li data-fg="var(--candidate-stretch-rule)" data-bg="var(--canvas)" data-min="3">2B: the rule over a stretch</li>
+      <li data-fg="var(--candidate-split-ink)" data-bg="var(--canvas)" data-min="3">2C: the mark between two days</li>
+      <li data-fg="var(--candidate-old-ink)" data-bg="var(--canvas)" data-min="4.5">3B: the old value and “from Wed”</li>
+      <li data-fg="var(--candidate-strip-ink)" data-bg="var(--canvas)" data-min="4.5">3C: a day’s value in the strip</li>
+      <li data-fg="var(--pen)" data-bg="var(--tile)" data-min="3">4: the work done on this week’s band</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">4: this week’s date on its band</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="3">4: the planned outline</li>
+    </ul>
+  </section>
+</main>
+<script src="proto.js"></script>
+<script>
+  // Draw every phone once the fonts are in, so each page scrolls to the right place.
+  document.fonts.ready.then(() => {
+    for (const el of document.querySelectorAll('.device')) PC.mount(el, { kind: 'item', ...JSON.parse(el.dataset.cfg) })
+  })
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const c = getComputedStyle(probe).color
+      probe.remove()
+      const parts = c.match(/[\d.]+/g).map(Number)
+      // color-mix() computes to color(srgb r g b), each 0 to 1.
+      return c.startsWith('color(') ? parts.slice(0, 3).map((x) => x * 255) : parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

@@ -8,13 +8,13 @@ from functools import partial
 from typing import Annotated, Any
 
 from anthropic import AsyncAnthropic
-from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
-from . import ask, auth, data, oauth, oauth_api, outbox, seed
+from . import ask, auth, data, oauth, oauth_api, outbox, seed, work
 from .backup import BackupThread
 from .config import Config
 from .db import connect, migrate, transaction
@@ -26,6 +26,8 @@ from .programme import SCHEMA_PATH, ProgrammeError, ProgrammeInvalid
 from .validate import (
     ExportError,
     Invalid,
+    PlanDaysInvalid,
+    Problem,
     Tracker,
     check_day,
     check_details_body,
@@ -113,8 +115,9 @@ def error_response(
     )
 
 
-def problems_json(errors: Iterable[ProgrammeError]) -> list[dict[str, str]]:
-    """A programme's problems as REST sends them: `[{path, message}]`, in document order."""
+def problems_json(errors: Iterable[ProgrammeError | Problem]) -> list[dict[str, str]]:
+    """A programme's problems, or a plan's day values', as REST sends them: `[{path, message}]`,
+    in document order."""
     return [{"path": e.path, "message": e.message} for e in errors]
 
 
@@ -230,6 +233,12 @@ def create_app(
     @app.exception_handler(ProgrammeInvalid)
     async def on_programme_invalid(_: Request, e: ProgrammeInvalid) -> JSONResponse:
         return error_response(400, "invalid", errors=problems_json(e.errors))
+
+    @app.exception_handler(PlanDaysInvalid)
+    async def on_plan_days_invalid(_: Request, e: PlanDaysInvalid) -> JSONResponse:
+        """A plan write's `days` it can't take: 400, as for every bad body, with every problem
+        and its JSON path."""
+        return error_response(400, "invalid", errors=problems_json(e.problems))
 
     @app.exception_handler(data.ProgrammeTooLarge)
     async def on_programme_too_large(_: Request, __: data.ProgrammeTooLarge) -> JSONResponse:
@@ -669,14 +678,38 @@ def create_app(
             raise ApiError(404, "not-found")
         return tracker
 
+    @app.get("/api/trackers/{tracker_id}/work")
+    def tracker_work(
+        tracker_id: str,
+        user: User,
+        conn: Conn,
+        weeks: Annotated[int, Query(ge=1, le=work.MAX_WEEKS)] = work.DEFAULT_WEEKS,
+    ) -> dict[str, Any]:
+        """A plain tracker's work, `{total, activities}`, over its last `weeks` weeks up to this
+        one (work-charts spec §7, K289). `weeks` outside 1 to 156 is 400 `invalid`; a programme
+        tracker is 409 `programme-tracker`, its work being its run's."""
+        found = data.tracker_work(conn, user.id, tracker_id, weeks, now())
+        if found is None:
+            raise ApiError(404, "not-found")
+        return found
+
     @app.put("/api/plans/{section}/{week}")
     def put_plan(section: str, week: str, body: Body, user: User, conn: Conn) -> dict[str, int]:
-        items, rev = check_plan_body(body)
+        """A week's plan, `{items, rev, days?}`: `days`, the week's day values, left out keeps the
+        saved ones (docs/api.md §3, Day values). A 409 carries the server's `days` too."""
+        items, rev, days = check_plan_body(body)
         result = data.put_plan(
-            conn, user.id, section, week_key(week), items, rev, quota=config.user_quota_bytes
+            conn,
+            user.id,
+            section,
+            week_key(week),
+            items,
+            rev,
+            quota=config.user_quota_bytes,
+            raw_days=days,
         )
         if isinstance(result, data.PlanConflict):
-            raise ApiError(409, "conflict", items=result.items, rev=result.rev)
+            raise ApiError(409, "conflict", items=result.items, rev=result.rev, days=result.days)
         return {"rev": result.rev}
 
     def save_details(

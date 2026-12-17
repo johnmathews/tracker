@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { detailsSource, planSource, type Plans } from '@/lib/plans'
+import { detailsSource, planSource, type PlanDaysByWeek, type Plans } from '@/lib/plans'
 import {
   defaultCardio,
   defaultExercises,
@@ -16,7 +16,15 @@ import {
   type Mark,
   type MarkKind,
 } from '@/lib/storage'
-import { dayCounts, goalMet, goalsMet, metDays, totalFor, type Tracked } from '@/lib/tracker'
+import {
+  dayCounts,
+  goalMet,
+  goalsMet,
+  metDays,
+  totalFor,
+  weekGoal,
+  type Tracked,
+} from '@/lib/tracker'
 import { SECTIONS, type Section } from '@/lib/trackerTypes'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
@@ -53,6 +61,8 @@ type InsightsCase = {
   details?: DetailsMap
   /** The rest days (K218), by Monday: a 7-bit mask, Monday in bit 0, as the API keeps them. */
   rest?: Record<string, number>
+  /** The plans' day values, by week (docs/api.md §3, Day values); none when left out. */
+  days?: PlanDaysByWeek
   expected: {
     planWeek: string | null
     dayCounts: number[]
@@ -127,7 +137,10 @@ function expectedItems(c: InsightsCase): Required<ExpectedItem>[] {
 
 describe('insights fixtures', () => {
   it('finds the fixture files', () => {
-    expect(CASES.length).toBeGreaterThanOrEqual(13)
+    expect(CASES.length).toBeGreaterThanOrEqual(18)
+    expect(CASES.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['plan-days-goal-raised.json', 'plan-days-goal-to-zero.json']),
+    )
   })
 
   // The rules as src/lib holds them: planSource, the defaults, and the tracker helpers.
@@ -136,6 +149,8 @@ describe('insights fixtures', () => {
     expect(planWeek).toBe(c.expected.planWeek)
     const items: Tracked[] = planWeek !== null ? c.plans[planWeek]! : DEFAULTS[c.section]()
     const week = c.log[c.week] ?? {}
+    // Only a week's own plan has day values; a carried week reads its items all week.
+    const days = c.days?.[c.week] ?? {}
 
     const counts = dayCounts(items, week)
     expect(counts).toEqual(c.expected.dayCounts)
@@ -146,20 +161,21 @@ describe('insights fixtures', () => {
     // are (K219): `metDays` above matches the fixture's, which leaves rest-only days unmet; the
     // grid shows rest over met.
     expect(restIn(c)).toEqual(c.expected.rest ?? Array(7).fill(false))
-    expect(goalsMet(items, week)).toBe(c.expected.goalsMet)
+    expect(goalsMet(items, week, days)).toBe(c.expected.goalsMet)
     expect(
       items.map((it) => {
-        const days = week[it.id] ?? []
+        const marks = week[it.id] ?? []
         const done = totalFor(week, it.id)
         return {
           id: it.id,
           name: it.name,
-          target: it.target,
+          // The week's goal from its days' targets (D3); the item's own with no day values.
+          target: weekGoal(it, days),
           done,
-          great: kindCount(days, 'great'),
-          partial: kindCount(days, 'partial'),
-          missed: kindCount(days, 'missed'),
-          goalMet: goalMet(done, it.target),
+          great: kindCount(marks, 'great'),
+          partial: kindCount(marks, 'partial'),
+          missed: kindCount(marks, 'missed'),
+          goalMet: goalMet(done, weekGoal(it, days)),
           // An item's notes are its details' for the week, never a week's plan's.
           notes: notesIn(c, it.id),
         }

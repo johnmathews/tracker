@@ -143,3 +143,21 @@ export const LONG_TOTAL = totalOf(
   [],
 )
 export const LONG_THIS_WEEK = mondayAfter(LONG_FIRST, LONG_NOW - 1)
+
+// -- a plain tracker (K289): Push Ups on Strength & Mobility, eight weeks to Mon 14 Dec 2026 --
+
+const PLAIN_FIRST = '2026-10-26'
+/** Push Ups 2 × 10 three times a week to 16 Nov, 2 × 12 from 23 Nov, 15 reps from Wed 16 Dec. */
+const PLAIN_PLANNED = [60, 60, 60, 60, 72, 72, 72, 85]
+const PLAIN_DONE = [60, 40, 60, 60, 72, 72, 72, 78]
+/** Push Ups' weeks, each with no programme week: the chart labels them by date (mockup 4A). */
+export const PLAIN_PUSH_UPS: WorkSeries = {
+  unit: 'reps',
+  weeks: PLAIN_PLANNED.map((planned, i) => ({
+    monday: mondayAfter(PLAIN_FIRST, i),
+    programmeWeeks: [],
+    planned,
+    done: PLAIN_DONE[i]!,
+  })),
+}
+export const PLAIN_THIS_WEEK = mondayAfter(PLAIN_FIRST, 7)

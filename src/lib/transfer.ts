@@ -1,5 +1,11 @@
 import { dateKey, mondayOf } from '@/lib/dates'
-import { copyPlan, type Plans } from '@/lib/plans'
+import {
+  copyPlan,
+  normalisePlanDaysByWeek,
+  withPlanDays,
+  type PlanDaysByWeek,
+  type Plans,
+} from '@/lib/plans'
 import {
   cutText,
   isEmptyDetails,
@@ -71,7 +77,10 @@ export const OLD_EXPORT_FORMATS: readonly unknown[] = [
  * sets counted on its days beside its log, came likewise in version 7: a file without them reads as
  * no counts, and a reader from before them drops the key, keeping the days' marks. A tracker's rest
  * days (`rest`, K218) came the same way, in versions 6 and 7: a Monday to a mask of its rest days,
- * Monday in bit 0, left out while the tracker has none.
+ * Monday in bit 0, left out while the tracker has none. A tracker's plans' day values (`planDays`,
+ * docs/architecture.md §2) came the same way: each week with any, read against that week's own
+ * plan, left out while the tracker has none. A reader from before them drops the key, and reads
+ * each week as Sunday's values all week.
  */
 export const EXPORT_VERSION = 7
 /** The last version whose notes live in plan items. */
@@ -92,19 +101,25 @@ const READ_VERSIONS: readonly unknown[] = [
 
 /**
  * One tracker's data in a file: its plans and log, its items' details by item and week, the sets
- * counted on its days (K198) and its rest days as masks (K218), each left out when it has none.
+ * counted on its days (K198), its rest days as masks (K218) and its plans' day values by week
+ * (`planDays`), each left out when it has none.
  */
 export type SectionData<T = Item> = TrackedData<T> & {
   details: DetailsMap
   counts?: Counts
   rest?: RestMasks
+  planDays?: PlanDaysByWeek
 }
 
 /**
- * A tracker's section in a file: its plans and log, and its counts (K198) and rest days (K218) when
- * it has any.
+ * A tracker's section in a file: its plans and log, and its counts (K198), rest days (K218) and
+ * plans' day values (`planDays`) when it has any.
  */
-export type FileSection<T = Item> = TrackedData<T> & { counts?: Counts; rest?: RestMasks }
+export type FileSection<T = Item> = TrackedData<T> & {
+  counts?: Counts
+  rest?: RestMasks
+  planDays?: PlanDaysByWeek
+}
 
 /** Ask's history, in characters (code points, as Python counts them). */
 export const MAX_TITLE = 80
@@ -188,6 +203,7 @@ export function buildExport(input: {
       log: data.log,
       ...withCounts(data.counts),
       ...withRest(data.rest),
+      ...withPlanDays(data.planDays),
     }
     details[id] = data.details
   }
@@ -238,7 +254,8 @@ function fixedSection(
  * One tracker's data in a file of version 6 or 7: its section and its details, read apart. A
  * version 7 file's details are rows by week (`undated` null). A version 6 file's are one document
  * per item, which goes at the tracker's first week, or at `undated` with neither (D3). Its counts
- * (K198) are kept only on days its log marks. Its rest days (K218) need no plan or mark.
+ * (K198) are kept only on days its log marks. Its rest days (K218) need no plan or mark. Its plans'
+ * day values are read against each week's own plan, as the API's `normalise_plan_days_by_week`.
  */
 function trackerSection(
   kind: TrackerTypeId,
@@ -251,6 +268,7 @@ function trackerSection(
   const extra = {
     ...withCounts(normaliseCounts(own(v, 'counts'), log)),
     ...withRest(normaliseRestMasks(own(v, 'rest'))),
+    ...withPlanDays(normalisePlanDaysByWeek(kind, plans, own(v, 'planDays'))),
   }
   if (undated === null) return { plans, log, details: normaliseDetailsByWeek(details), ...extra }
   return { ...dated(plans, log, normaliseDetailsMap(details), undated), ...extra }
@@ -434,7 +452,20 @@ export function mergeTracked<T extends object>(
   for (const [week, mask] of Object.entries(incoming.rest ?? {})) {
     rest[week] = (rest[week] ?? 0) | mask
   }
-  return { plans, log, details, ...withCounts(counts), ...withRest(rest) }
+  // Day values come and stay with their week's plan: a week the account has keeps its own, none
+  // included, and a week the file adds brings the file's.
+  const planDays = structuredClone(existing.planDays ?? {})
+  for (const [week, days] of Object.entries(incoming.planDays ?? {})) {
+    if (!(week in existing.plans)) planDays[week] = structuredClone(days)
+  }
+  return {
+    plans,
+    log,
+    details,
+    ...withCounts(counts),
+    ...withRest(rest),
+    ...withPlanDays(planDays),
+  }
 }
 
 /** How many days a rest mask holds. */

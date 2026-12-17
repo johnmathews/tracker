@@ -24,7 +24,7 @@ from tracker_api.programme import FORMAT, check_programme, programme_schema
 from tracker_api.programme_replay import CHANGE_KEYS, CHANGE_TYPES
 
 from .conftest import ORIGIN, START, Clock
-from .test_insights import CASES, load_case
+from .test_insights import CASES, PUSH_UPS, TWELVE_MON_TUE, load_case
 from .test_insights import load as load_tracked
 from .test_oauth import StubFetch, approve
 from .test_programmes_api import doc
@@ -534,6 +534,63 @@ def test_item_history_gives_the_whole_note_the_other_reads_cut(
     for name in ("add_item", "update_item"):
         assert "item_history" in tools[name]["description"], name
         assert "item_history" in tools[name]["inputSchema"]["properties"]["note"]["description"]
+
+
+#: Push Ups this week, 3 x 12 on Monday and Tuesday and 3 x 15 from Wednesday, as the reads give it.
+PUSH_UPS_CHANGES = [
+    {"from": "2026-10-19", "to": "2026-10-20", "reps": 12},
+    {"from": "2026-10-21", "to": "2026-10-25", "reps": 15},
+]
+
+
+def test_the_reads_give_the_amounts_and_their_changes_in_the_structured_result(
+    agent: TestClient, conn: sqlite3.Connection, uid: int, token: str
+) -> None:
+    """W5, JOH-18: the SDK drops a key the output schema lacks, so the structured result is
+    where a missing declaration would show. Push Ups read `sets` 3 and `reps` 15, with
+    `changes` on this week, the one that changed, and on no other."""
+    saved = data.put_plan(
+        conn, uid, "exercise", THIS_WEEK, [PUSH_UPS], 0, quota=10**9, raw_days=TWELVE_MON_TUE
+    )
+    assert isinstance(saved, data.PlanSaved)
+    history = tool(agent, token, "item_history", item_id="pu", weeks=2)
+    before, changed = history["weeks"]
+    assert (changed["week"], changed["sets"], changed["reps"]) == (THIS_WEEK, 3, 15)
+    assert changed["changes"] == PUSH_UPS_CHANGES
+    # The week before shows the first plan, Sunday's values all week, with no day values.
+    assert (before["in_plan"], before["reps"]) == (True, 15)
+    assert "changes" not in before
+    (pu,) = tool(agent, token, "week_summary")["items"]
+    assert (pu["sets"], pu["reps"], pu["changes"]) == (3, 15, PUSH_UPS_CHANGES)
+    weeks = tool(agent, token, "weeks", start=THIS_WEEK)["weeks"]
+    assert [w["items"][0]["changes"] for w in weeks] == [PUSH_UPS_CHANGES]
+
+
+def test_the_reads_say_what_the_amounts_and_changes_are(agent: TestClient, token: str) -> None:
+    """The help texts and the published output schemas each say it once (W5)."""
+    tools = {t["name"]: t for t in result(call(agent, "tools/list", token=token))["tools"]}
+    for name in ("week_summary", "weeks", "item_history"):
+        description = tools[name]["description"]
+        assert mcp_server.AMOUNTS_HELP in description, name
+    for word in ("`sets`", "`reps`", "`steps`", "`seconds`", "`weight_kg`", "`per_side`"):
+        assert word in mcp_server.AMOUNTS_HELP, word
+    assert "`changes`" in mcp_server.AMOUNTS_HELP
+    assert "`update_item` takes them as `reps`" in mcp_server.AMOUNTS_HELP
+    assert "each day's goal" in tools["goals"]["description"]
+    amounts = {"sets", "reps", "steps", "seconds", "distance_km", "weight_kg", "per_side"}
+    for name, row in (
+        ("week_summary", "ItemWeek"),
+        ("weeks", "ItemWeek"),
+        ("item_history", "HistoryWeek"),
+    ):
+        defs = tools[name]["outputSchema"]["$defs"]
+        assert amounts | {"changes"} <= set(defs[row]["properties"]), name
+        assert "changes" not in defs[row]["required"]
+        assert "mid-week" in defs[row]["description"], name
+        stretch = defs["Stretch"]
+        assert stretch["required"] == ["from", "to"]
+        assert amounts | {"target"} <= set(stretch["properties"])
+        assert stretch["description"].startswith("Days in a row")
 
 
 def test_goals_reports_the_defaults_for_an_account_with_no_plans(
@@ -1147,6 +1204,74 @@ def test_steps_count_sets_as_reps_do(agent: TestClient, uid: int, writer: str) -
     summary = tool(agent, writer, "week_summary")
     (shown,) = [it for it in summary["items"] if it["id"] == lunges["id"]]
     assert (shown["measure"], shown["counts"]) == ("steps", [0, 0, 0, 0, 2, 0, 0])
+
+
+#: Wednesday 21 October 2026, 08:00 UTC: two days before the conftest clock, in the same week.
+WEDNESDAY_8AM = START - 2 * 86_400
+
+
+def test_update_item_counts_a_change_from_today_and_undoes_it_by_from(
+    agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str, clock: Clock
+) -> None:
+    """W6, the run's case over MCP: Push Ups 3 x 12 go to 15 on Wednesday, with no `from_date`.
+    Monday and Tuesday keep 12 in what the reads give; `from` and `week_goal` reach the
+    structured result, which the SDK would drop undeclared; `before` with the same `from_date`
+    undoes it."""
+    clock.now = WEDNESDAY_8AM
+    twelve = {**PUSH_UPS, "reps": 12}
+    saved = data.put_plan(conn, uid, "exercise", THIS_WEEK, [twelve], 0, quota=10**9)
+    assert isinstance(saved, data.PlanSaved)
+    out = write(agent, writer, "update_item", {"item_id": "pu", "reps": 15})
+    assert (out["from"], out["week_goal"], out["week"]) == ("2026-10-21", 4, THIS_WEEK)
+    assert (out["before"][0]["reps"], out["after"][0]["reps"], out["item"]["reps"]) == (12, 15, 15)
+    (pu,) = tool(agent, writer, "week_summary")["items"]
+    assert (pu["reps"], pu["changes"]) == (15, PUSH_UPS_CHANGES)
+    back = write(
+        agent, writer, "update_item", {"item_id": "pu", "reps": 12, "from_date": out["from"]}
+    )
+    assert back["after"] == out["before"]
+    (pu,) = tool(agent, writer, "week_summary")["items"]
+    assert (pu["reps"], "changes" in pu) == (12, False)
+    whole = write(
+        agent, writer, "update_item", {"item_id": "pu", "reps": 20, "from_date": THIS_WEEK}
+    )
+    assert (whole["from"], whole["before"][0]["reps"]) == (THIS_WEEK, 12)
+    assert "changes" not in tool(agent, writer, "week_summary")["items"][0]
+
+
+def test_update_item_refuses_a_from_date_outside_the_week(
+    agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str
+) -> None:
+    text = write_error(
+        agent, writer, "update_item", {"item_id": "sq", "reps": 20, "from_date": "2026-10-26"}
+    )
+    assert text.endswith(
+        "from_date: 2026-10-26 is not in the week of 2026-10-19 to 2026-10-25; give a day from "
+        "2026-10-19 (Monday, the whole week) to 2026-10-25, or leave from_date out"
+    )
+    assert rows(conn) == (0, 0, 0, 0)
+
+
+def test_update_item_says_how_a_from_day_counts_and_is_undone(
+    agent: TestClient, token: str
+) -> None:
+    """The input schema takes `from_date`; the output schema declares `from` and `week_goal`,
+    on update_item alone; the descriptions say how to undo a change from a day."""
+    tools = {t["name"]: t for t in result(call(agent, "tools/list", token=token))["tools"]}
+    update = tools["update_item"]
+    described = update["inputSchema"]["properties"]["from_date"]["description"]
+    for words in ("YYYY-MM-DD", "today", "Monday", "Sunday", "keep"):
+        assert words in described, words
+    assert "from_date" not in update["inputSchema"].get("required", [])
+    output = update["outputSchema"]
+    assert {"from", "week_goal"} <= set(output["properties"])
+    assert {"from", "week_goal"} <= set(output["required"])
+    for name in ("add_item", "remove_item"):
+        assert "from" not in tools[name]["outputSchema"]["properties"], name
+        assert "from_date" not in tools[name]["inputSchema"]["properties"], name
+    assert mcp_server.UNDO_HELP in update["description"]
+    for words in ("`from_date`", "`from`", "`before`", "`changes`"):
+        assert words in mcp_server.UNDO_HELP, words
 
 
 def test_update_item_changes_what_an_exercise_counts(
