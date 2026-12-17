@@ -409,7 +409,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs on every pull request and every 
 "tokens.css is current" (`npm run tokens` followed by
 `git diff --exit-code src/styles/tokens.css`), and "App icon is current"
 (`python3 scripts/app_icon.py --check`). `e2e` installs Chromium and runs `npm run test:e2e`,
-keeping traces of a failure, within 15 minutes. `api` checks the Python service. One convention has no check yet: unit
+keeping traces of a failure, within 25 minutes. `api` checks the Python service. One convention has no check yet: unit
 tests should not query styling classes.
 
 ## 4. Tests
