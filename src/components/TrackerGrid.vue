@@ -150,11 +150,6 @@ function pressName(i: number): void {
   if (!props.lockedDays?.[i]) emit('toggle-rest', i)
 }
 
-defineSlots<{
-  /** A short screen's title in the empty top-left cell (the SectionHeader is hidden there). */
-  corner?: () => unknown
-}>()
-
 // One tab stop for the whole grid, on today's DayMark in the first row (see gridNav for the keys).
 // The day names join it as the heading row (K223).
 const table = ref<HTMLTableElement | null>(null)
@@ -271,13 +266,17 @@ function summaries(group: GroupBlock<Tracked>): (GroupDay | null | undefined)[] 
   })
 }
 
-/** On screen, each row's track: an open group's heading is a shorter line (K279). */
+/**
+ * On screen, each row's track: an open group's heading is a shorter line (K279). The rest share the
+ * grid (`--grid-row-fill`, 1fr), each as tall as the tallest; in a tight list on a laptop each is
+ * its own content's height instead (main.css, mockup 261217-edit-plan-icons Q7 B).
+ */
 const rowTracks = computed(() =>
   rows.value
     .map((r) =>
       r.kind === 'group' && r.open
         ? 'minmax(var(--grid-open-head),auto)'
-        : 'minmax(var(--grid-row-min),1fr)',
+        : 'minmax(var(--grid-row-min),var(--grid-row-fill))',
     )
     .join(' '),
 )
@@ -474,7 +473,9 @@ watch(
   On screen the table is a CSS grid (its row groups and rows `display: contents`, so the explicit
   roles carry the table's meaning). It fills the height its screen leaves (PlannerScreen): rows
   share it, at least --grid-row-min each, and the grid stops at --grid-row-max a row (main.css),
-  so a tracker with few rows keeps its rows' height and space is left under it (K110, K114). Each
+  so a tracker with few rows keeps its rows' height and space is left under it (K110, K114). A
+  tight list on a laptop sizes each row to its own content instead, from the grid's top
+  (--grid-row-fill, --grid-align). Each
   day cell is a size
   container that its DayMark fills. Folded (held upright) the names leave their column: each row's
   name line spans the seven days above its boxes, placed by the row's --line-row and --box-row,
@@ -504,7 +505,7 @@ watch(
     ref="table"
     role="grid"
     :aria-label="tableLabel"
-    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:content-center full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] edit:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
+    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:[align-content:var(--grid-align)] full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] edit:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
     :class="
       strip
         ? 'folded:relative folded:snap-x folded:snap-mandatory folded:grid-cols-[repeat(var(--days),var(--strip-col))] folded:overflow-x-auto folded:overscroll-x-contain'
@@ -541,9 +542,6 @@ watch(
           <span class="sr-only" data-slot="grid-label">{{ label }}</span>
           <!-- What every grip's description says: its keys (K276). Hidden, it is still read. -->
           <span v-if="arrange" :id="helpId" hidden>{{ GRIP_HELP }}</span>
-          <span aria-hidden="true" class="hidden flex-col pb-1 text-left full:corner:flex">
-            <slot name="corner" />
-          </span>
         </th>
         <th
           v-for="(d, i) in days"

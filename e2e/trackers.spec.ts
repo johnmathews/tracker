@@ -1,5 +1,6 @@
-// The account's own trackers (K122, K123, K124): Add tracker in Edit plan's bar opens the new
-// tracker page; a new tracker shows last, with its name; its pen renames it; Delete tracker takes
+// The account's own trackers (K122, K123, K124): Add tracker in Edit plan's bar opens New tracker,
+// a modal on a laptop (K322); a new tracker shows last, with its name; its title renames it in Edit plan (W7);
+// Delete tracker takes
 // it off this week and every week after, and earlier weeks keep it with its marks.
 import { expect, test, type Page } from '@playwright/test'
 import { openApp, settle } from './support'
@@ -15,7 +16,8 @@ async function editPlan(page: Page): Promise<void> {
 /** Adds a tracker from Edit plan's bar, and gives its id: the last screen's. */
 async function addTracker(page: Page, name: string, kind?: string): Promise<string> {
   await page.getByTestId('add-tracker-button').click()
-  await page.getByRole('heading', { level: 1, name: 'New tracker' }).waitFor()
+  // On a laptop New tracker is a modal over Edit plan (K322).
+  await page.getByRole('dialog', { name: 'New tracker' }).waitFor()
   await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused()
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
   if (kind)
@@ -26,7 +28,7 @@ async function addTracker(page: Page, name: string, kind?: string): Promise<stri
   return id!
 }
 
-test('a new tracker shows last, with its name, and its pen renames it (K121, K124)', async ({
+test('a new tracker shows last, with its name, and its title renames it (K124, W7)', async ({
   page,
 }) => {
   await openApp(page)
@@ -38,22 +40,25 @@ test('a new tracker shows last, with its name, and its pen renames it (K121, K12
   const heading = page.locator(`#tracker-${id}-heading`)
   await expect(heading).toHaveText('Upper body')
   await expect(screens.last()).toHaveAttribute('data-kind', 'strength')
-  // Back in Edit plan, with focus on the new tracker's Add.
-  await expect(page.getByTestId(`add-${id}`)).toBeFocused()
-  await expect(page.getByTestId(`add-${id}`)).toHaveText('Add exercise')
+  // Back in Edit plan, on the new tracker's screen, with focus on Add tracker, and the bar's
+  // Delete tracker naming the new one (K316, K318).
+  await expect(page.getByTestId('add-tracker-button')).toBeFocused()
+  await expect(page.getByTestId(`bar-delete-${id}`)).toHaveAccessibleName(
+    'Delete tracker, Upper body',
+  )
   // The tracker before it now has an arrow to it.
   await expect(page.getByTestId(`to-${id}`)).toHaveAccessibleName('Go to Upper body')
 
-  // Enter saves the new name.
-  await page.getByTestId(`rename-${id}`).click()
+  // The title is its field in Edit plan: a click, then Enter saves the new name.
   const field = page.getByTestId(`name-field-${id}`)
+  await field.click()
   await expect(field).toBeFocused()
   await field.fill('Push day')
   await field.press('Enter')
   await expect(heading).toHaveText('Push day')
-  await expect(page.getByTestId(`rename-${id}`)).toBeFocused()
+  await expect(field).not.toBeFocused()
   // Escape puts the old name back, and Edit plan stays on.
-  await page.getByTestId(`rename-${id}`).click()
+  await field.click()
   await field.fill('Nope')
   await field.press('Escape')
   await expect(heading).toHaveText('Push day')
@@ -89,7 +94,7 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
   await expect(page.getByTestId(`${id}-a-day`)).toBeVisible()
 
   // Add mobility: an exercise's plan without Weight.
-  await page.getByTestId(`add-${id}`).click()
+  await page.keyboard.press('a')
   await expect(page.getByTestId('item-type')).toHaveText('New exercise')
   await expect(page.getByRole('group', { name: 'Weight' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Time', exact: true }).click()
@@ -97,7 +102,8 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
   await page.getByRole('button', { name: 'Each side', exact: true }).click()
   await page.getByTestId('item-name-field').fill('Hip hold')
   await page.getByTestId('item-name-field').press('Enter')
-  await page.getByTestId('back-to-week').click()
+  // The modal's ×, the way back to the week (K319).
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   const grid = page.getByTestId(`${id}-grid`)
   await expect(grid.getByRole('link', { name: 'Hip hold' })).toBeVisible()
   await expect(grid.getByTestId('item-detail')).toHaveText(['1 × 45 s each side'])
@@ -111,10 +117,28 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
 
   // This week carries its plan forward; Delete tracker takes it off this week.
   await editPlan(page)
-  await page.getByRole('button', { name: 'Next week' }).click()
+  // By its key (K133): Playwright's own click on the sticky bar's arrow scrolls the page first,
+  // off the tracker on show, whose Delete tracker the bar holds (K316).
+  await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId(`${id}-grid`).getByRole('link', { name: 'Hip hold' })).toBeVisible()
+  // The new week leaves the page on Food, not on Mobility, the tracker on show before it: a
+  // smooth scroll takes it there after K234's rest (App's code for it is unchanged by W11). It
+  // comes to rest first, then Mobility's arrow brings it back.
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((done) => {
+        const at = scrollY
+        setTimeout(() => done(scrollY === at), 500)
+      }),
+  )
+  if ((await page.getByTestId(`bar-delete-${id}`).count()) === 0) {
+    await page.locator(`[data-testid="to-${id}"]:not([inert] *)`).click()
+    await settle(page)
+  }
   const screens = await page.locator('[data-planner-screen]').count()
-  await page.getByTestId(`delete-${id}`).click()
+  // Pressed where it is, as a pointer does: Playwright's own click scrolls first.
+  const bin = (await page.getByTestId(`bar-delete-${id}`).boundingBox())!
+  await page.mouse.click(bin.x + bin.width / 2, bin.y + bin.height / 2)
   const dialog = page.getByRole('alertdialog', { name: 'Delete Mobility?' })
   await expect(dialog).toContainText('Earlier weeks keep it.')
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click()

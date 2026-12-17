@@ -12,15 +12,10 @@ defineProps<{
   /** The h2's id, for the section's aria-labelledby. */
   headingId: string
   /**
-   * The title for a screen reader only, while the `title` slot's field stands in its place
-   * (renaming a tracker in Edit plan, K124).
-   */
-  titleHidden?: boolean
-  /**
    * The page's title again, at the end of the line on a short screen (K285): the first tracker's
-   * header carries the bar's title there ("Last 14 days", "Week 51"), since the bar is out of
-   * sight. It shows only on a short screen, and only for the eye: the bar's title stays the
-   * page's.
+   * header carries the bar's title there ("Last 14 days"), since the bar is out of sight. It shows
+   * only on a short screen, and only for the eye: the bar's title stays the page's. The `page`
+   * slot takes its place when given (Edit plan's week button, 2A).
    */
   page?: string
 }>()
@@ -34,18 +29,18 @@ defineProps<{
   section has a page of its own under it in display (K97). On paper the title
   is title-1 at its own size. No figure: the sections' weekly figures were removed (K31). On paper
   the heading never ends a page without its grid (F20) and the hint stays off the sheet (F24). On
-  the planner's screens the title grows with the screen; on a short screen that doesn't fold the
-  whole line moves into the WeekGrid's corner, so here it stays only for a screen reader; in Edit
-  plan the header itself lies over the corner, the title with its compact controls (K284). Folded
-  (a phone on its side) the corner is gone, and the line stays (K251). On a short screen the line
-  keeps the middle clear for the bar's handle: the title stops short of it, cut with an ellipsis,
-  and the first tracker's line ends with the page's title (K285). In Edit plan there the line keeps
-  the view's height: the actions and the end give way to compact controls in the title slot (K284).
+  the planner's screens the title grows with the screen. On a short screen (a phone on its side,
+  folded or not) the line is one line above the grid: the `start` slot first (the edit toggle and
+  Add, 1A, W7), the title, cut with an ellipsis if it must be, then the first tracker's page title
+  (K285) or the `page` slot (in Edit plan the week, a button that brings the bar down, 2A), and
+  last the `end` slot (outside Edit plan the tracker's Work, W2, W7), at the line's end. In Edit plan
+  there the line keeps the view's height: the actions and the end give way to compact controls in
+  the title slot (K284).
 -->
 <template>
   <header
     data-slot="section-header"
-    class="flex flex-wrap items-baseline gap-x-[max(24px,calc(var(--u)*28))] gap-y-3 pb-6 print:break-after-avoid print:pb-3 screen:grid screen:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] screen:items-center screen:pb-[calc(var(--u)*20)] folded:flex folded:pb-3 short:flex short:gap-x-3 short:gap-y-2 full:corner:sr-only edit:corner:absolute edit:corner:top-2 edit:corner:left-0 edit:corner:z-[1] edit:corner:h-(--grid-head-h) edit:corner:w-(--grid-name-w) edit:corner:items-end edit:corner:pb-1"
+    class="flex flex-wrap items-baseline gap-x-[max(24px,calc(var(--u)*28))] gap-y-3 pb-6 print:break-after-avoid print:pb-3 screen:grid screen:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] screen:items-center screen:pb-[calc(var(--u)*20)] folded:flex folded:pb-3 short:flex short:flex-nowrap short:gap-x-3 short:gap-y-2"
   >
     <!-- On paper, the week over each section's page (K97); on screen, the fixed week has it. It
          repeats the page's h1, so it is hidden from a screen reader. -->
@@ -57,22 +52,22 @@ defineProps<{
     >
       {{ week }}
     </p>
-    <!-- On a short screen the title keeps to its half of the line, clear of the handle in the
-         middle (K285), unless the field that renames it is open. -->
-    <div
-      class="flex min-w-0 flex-col gap-1"
-      :class="!titleHidden && 'short:max-w-[calc(50%-var(--handle-clear))] edit:corner:max-w-full'"
-    >
-      <!-- The title, and after it Edit plan's pen, or the field that renames the tracker (K124). -->
+    <!-- On a short screen the title gives way to the end of the line: it is cut, never the
+         page's title or the week. -->
+    <div class="flex min-w-0 flex-col gap-1">
+      <!-- The start (the edit toggle and Add on a short screen, 1A, W7), the title, and after it
+           the `title` slot (Edit plan's compact controls on a short screen, K284). -->
       <div
         class="flex min-w-0 flex-wrap items-center gap-x-[calc(var(--u)*14)] gap-y-2 short:flex-nowrap short:gap-x-1"
       >
+        <slot name="start" />
+        <!-- The `name` slot stands in for the title's words inside the heading: in Edit plan, the
+             title as its field (TitleField, W7), so the heading still reads as the name. -->
         <h2
           :id="headingId"
-          class="title-1 min-w-0 break-words text-ink screen:text-(length:--fs-section) screen:leading-tight short:truncate edit:corner:text-[24px]"
-          :class="titleHidden && 'sr-only'"
+          class="title-1 min-w-0 break-words text-ink screen:text-(length:--fs-section) screen:leading-tight short:truncate"
         >
-          {{ title }}
+          <slot name="name">{{ title }}</slot>
         </h2>
         <slot name="title" />
       </div>
@@ -84,12 +79,21 @@ defineProps<{
          is three columns on screen, like the Header's, so they sit under the bar's week. Folded
          they follow the title, wrapping under it when the line is too narrow. -->
     <!-- The page's title on a short screen (K285), at the end of the first tracker's line, never
-         cut: the bar's title, out of sight there, stays the page's, so this copy is for the eye. -->
+         cut: the bar's title, out of sight there, stays the page's, so this copy is for the eye.
+         The page slot takes its place: Edit plan's week, a button for everyone (2A). -->
+    <div
+      v-if="$slots.page"
+      data-slot="section-page"
+      class="hidden flex-none items-center short:order-1 short:ml-auto short:flex"
+      data-noprint
+    >
+      <slot name="page" />
+    </div>
     <p
-      v-if="page"
+      v-else-if="page"
       aria-hidden="true"
       data-slot="section-page"
-      class="title-1 hidden flex-none text-(length:--fs-section) leading-tight whitespace-nowrap text-ink tabular-nums short:order-1 short:ml-auto short:block edit:corner:hidden"
+      class="title-1 hidden flex-none text-(length:--fs-section) leading-tight whitespace-nowrap text-ink tabular-nums short:order-1 short:ml-auto short:block"
       data-noprint
     >
       {{ page }}
@@ -99,12 +103,14 @@ defineProps<{
     <div v-if="$slots.actions" class="short:order-3 edit:short:hidden">
       <slot name="actions" />
     </div>
-    <!-- The end of the line (Edit plan's Add, K113): the third column's end, at the end of the
-         grid's width. Folded, the end of the title's line. -->
+    <!-- The end of the line (Edit plan's + and bin, K113, W7): the third column's end, at the end of the
+         grid's width. Folded, the end of the title's line. On a short screen it follows the page's
+         title, or ends the line on its own where there is none. -->
     <div
       v-if="$slots.end"
       data-slot="section-end"
       class="screen:col-start-3 screen:justify-self-end folded:ml-auto short:order-3 edit:short:hidden"
+      :class="$slots.page || page ? 'short:ml-0' : 'short:ml-auto'"
       data-noprint
     >
       <slot name="end" />

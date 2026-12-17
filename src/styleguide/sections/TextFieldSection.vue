@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { TextField } from '@/components/ui/text-field'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
+import LabelColumn from '../parts/LabelColumn.vue'
 
 // Live values, so typing in the examples works as it does in the app.
 const username = ref('')
@@ -69,6 +70,23 @@ const repeat = ref('correct-horse')
         disabled
         class="w-full"
       />
+    </StateExample>
+    <StateExample state="Beside its label, on an activity’s page (K321)" class="w-full">
+      <LabelColumn>
+        <TextField
+          id="sg-text-field-beside"
+          model-value="16 kg kettlebell"
+          label="Equipment"
+          plain
+        />
+        <TextField
+          id="sg-text-field-beside-empty"
+          model-value=""
+          label="Muscle groups"
+          placeholder="Add muscle groups"
+          plain
+        />
+      </LabelColumn>
     </StateExample>
   </ExampleGroup>
 </template>

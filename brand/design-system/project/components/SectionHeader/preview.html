@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=1000 subtitle="The tracker’s name as a title under the fixed week; in Edit plan its pen, daily target, Add and Delete tracker, and renaming; on a phone on its side, the page’s title at the line’s end" -->
+<!-- @dsCard group="Planner" height=1000 subtitle="The tracker’s name as a title under the fixed week; in Edit plan the title as its field and the daily target after it (K316: Add and Delete tracker are the bar’s); on a phone on its side, one line: the edit toggle and Add, the title, the page’s title and Work, or in Edit plan the week’s button" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -19,10 +19,10 @@
   .heading { margin: 0; font: 600 32px/1.15 var(--font-serif); color: var(--ink); }
   @media (max-width: 639px) { .heading { font-size: 24px; } }
   .section-header.centred { align-items: center; }
-  /* Edit plan (K62): three columns like the Header's, the target in the middle one. */
+  /* Edit plan: three columns like the Header's; the daily target follows the title (K309). */
   .section-header.thirds { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   @media (max-width: 639px) { .section-header.thirds { display: flex; } }
-  /* Edit plan's daily target (K56, K62, K63): a Stepper as its card draws it, at 44px, reading "2 per day". */
+  /* Edit plan's daily target (K56, K63, K309): a Stepper as its card draws it, at 44px, reading "3 per day", 12px after the title. */
   .stepper output.with-suffix { min-width: 0; justify-content: flex-end; }
   .stepper .suffix { display: flex; align-items: center; padding: 0 8px 0 4px; font: 600 17px/1 var(--font-sans); white-space: nowrap; }
   .target { display: inline-flex; align-items: center; gap: var(--space-4); }
@@ -30,39 +30,39 @@
   .stepper button { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); }
   .stepper button svg { width: 20px; height: 20px; }
   .stepper output { display: flex; align-items: center; justify-content: center; min-width: 48px; font: 600 17px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
-  /* Edit plan's Add (K113): an outline Button at the end of the line, over the last day. */
-  .end { justify-self: end; margin-left: auto; }
-  .add { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid var(--control-border);
-    border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 16px/1 var(--font-sans); cursor: pointer; }
-  .add:hover { background: var(--tile); }
-  .add svg { width: 20px; height: 20px; }
-  .ends { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
-  /* The title and, in Edit plan, its pen (K124), 14px after it, as an item's name (K121). */
-  .titleline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
-  .pen { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; padding: 0;
-    border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); cursor: pointer; }
-  .pen svg { width: 28px; height: 28px; }
-  .pen:hover { background: var(--tile); color: var(--ink); }
-  /* Renaming: a field in the title's own type, up to 420px, with Done (a secondary Button). */
-  input.rename { width: min(100%, 420px); min-width: 0; padding: 6px 14px; border: 1px solid var(--control-border); border-radius: var(--radius-sm);
-    background: var(--panel); color: var(--ink); font: 600 32px/1.15 var(--font-serif); }
-  input.rename:hover { border-color: var(--ink); }
+  /* The title and, in Edit plan, the daily target 12px after it (K309). */
+  .titleline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+  /* The title as its field (TitleField, K308): no fill, a text cursor; the focus ring by keyboard. */
+  .title-field { display: inline-block; margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); cursor: text; outline: none; caret-color: var(--ink); }
+  .title-field.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 639px) { input.rename { font-size: 24px; } }
 
-  /* A phone on its side (K284, K285): the title clear of the handle in the middle, the page's
-     title at the line's end in the section title's type; in Edit plan the controls on a line
-     under it. Drawn at 667px wide, an iPhone SE's page. */
+  /* A phone on its side (K285, K295, K298): one line above the grid, the edit toggle first, the
+     title cut before anything else gives way, then the page's title in the section title's type,
+     then Work; in Edit plan the toggle pressed and the week a button at the end. Drawn at
+     667px wide, an iPhone SE's page. */
   .phone { width: min(100%, 667px); padding: 8px 14px 12px; border: 1px dashed var(--line); position: relative; }
-  .phone .pill { position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 999px; background: var(--control-border); }
-  .phone .short { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .phone .short .titleline { flex-wrap: nowrap; max-width: calc(50% - 52px); }
+  .phone .short { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 12px; }
+  .phone .short .titleline { flex-wrap: nowrap; min-width: 0; }
+  /* The edit toggle and the line's icons (IconButton, the week's size, a phone's 26px in 44px,
+     K305): in ink-secondary, ink and the tile on hover; the toggle pressed is drawn the same (K315).
+     A 44px target reaching past the line. */
+  .toggle, .line-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -10px 0; padding: 0;
+    border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); cursor: pointer; text-decoration: none; }
+  .toggle svg, .line-icon svg { width: 26px; height: 26px; }
+  .toggle:hover, .line-icon:hover { color: var(--ink); background: var(--tile); }
+  .phone .end-icons { display: inline-flex; flex: none; order: 2; }
+  /* Edit plan's week (K295): a button in the page title's type, its chevron in ink-secondary. */
+  .week-pull { order: 1; display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; margin: -10px 0 -10px auto; padding: 0 8px; border: 0; border-radius: var(--radius-md);
+    background: transparent; color: var(--ink); font: 600 21.6px/1.25 var(--font-serif); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .week-pull:hover { background: var(--tile); }
+  .week-pull svg { width: 20px; height: 20px; color: var(--ink-secondary); }
   .phone .short .heading { font-size: 21.6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .phone .short .page { order: 1; margin: 0 0 0 auto; font: 600 21.6px/1.25 var(--font-serif); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .phone .short .titleline { gap: 4px; }
   .phone .icons { display: inline-flex; flex: none; margin: -10px 0; }
   .phone .pen { width: 44px; height: 44px; }
-  .phone .pen svg { width: 22px; height: 22px; }
+  .phone .pen svg { width: 26px; height: 26px; }
   .phone .pen.is-open { background: var(--tile); }
   /* More's Menu (Menu card): its header, then the items. */
   .more { width: 260px; margin: 8px 0 0 120px; padding: 8px; border-radius: var(--radius-md); background: var(--panel); box-shadow: var(--shadow-overlay); }
@@ -82,61 +82,38 @@
     <h2 class="heading" id="ex">Strength</h2>
   </div>
 </header>
-<p class="variant caption">In Edit plan: the pen after the name, then Add and Delete tracker at the line’s end (K122, K124)</p>
+<p class="variant caption">In Edit plan (K308, K309, K316): the title is its own field and the daily target follows it, reading “3 per day”; nothing ends the line, since Add and Delete tracker are the bar’s</p>
 <header class="section-header centred thirds">
   <div class="titleline">
-    <h2 class="heading" id="st">Strength</h2>
-    <button type="button" class="pen" aria-label="Rename Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
-  </div>
-  <div></div>
-  <div class="end ends">
-    <button type="button" class="add" aria-keyshortcuts="A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add exercise</button>
-    <button type="button" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete tracker</button>
-  </div>
-</header>
-<p class="variant caption">Renaming: the name in a field in its own type, with Done; Enter saves and Escape puts it back</p>
-<header class="section-header centred thirds">
-  <div class="titleline">
-    <h2 class="heading vh" id="rn">Strength</h2>
-    <input class="rename" aria-label="Name" value="Strength">
-    <button type="button" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button>
-  </div>
-  <div></div>
-  <div class="end ends">
-    <button type="button" class="add" aria-keyshortcuts="A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add exercise</button>
-    <button type="button" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete tracker</button>
-  </div>
-</header>
-<p class="variant caption">In Edit plan: the title, the daily target centred on the line, reading “2 per day”, and Add at the line’s end</p>
-<header class="section-header centred thirds">
-  <div class="titles">
-    <h2 class="heading" id="fd">Food</h2>
-  </div>
-  <div class="target" role="group" aria-label="Foods a day">
-    <div class="stepper">
-      <button type="button" aria-label="Fewer foods a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <output aria-live="polite" class="with-suffix">2</output><span class="suffix" aria-hidden="true">per day</span>
-      <button type="button" aria-label="More foods a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+    <h2 class="heading" id="st"><span class="title-field" role="textbox" contenteditable="true" aria-label="Tracker name, Strength">Strength</span></h2>
+    <div class="target" role="group" aria-label="Exercises a day">
+      <div class="stepper">
+        <button type="button" aria-label="Fewer exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <output aria-live="polite" class="with-suffix">3</output><span class="suffix" aria-hidden="true">per day</span>
+        <button type="button" aria-label="More exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div>
     </div>
   </div>
-  <div class="end">
-    <button type="button" class="add" aria-keyshortcuts="A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add food</button>
+</header>
+<p class="variant caption">Renaming by keyboard (K308): the focus ring round the name; Enter or a press away saves, Escape puts the old name back. By pointer, the caret alone</p>
+<header class="section-header centred thirds">
+  <div class="titleline">
+    <h2 class="heading" id="rn"><span class="title-field is-focus" role="textbox" contenteditable="true" aria-label="Tracker name, Cardio">Cardio</span></h2>
   </div>
 </header>
-<p class="variant caption">A phone on its side (K285): the title clear of the handle, the page’s title at the end of the first tracker’s line</p>
+<p class="variant caption">A phone on its side (K285, K298, K304): the edit toggle and Add, the title, the page’s title at the end of the first tracker’s line, then Work</p>
 <div class="phone">
-  <span class="pill" aria-hidden="true"></span>
   <header class="short">
-    <div class="titleline"><h2 class="heading" id="ps">Strength</h2></div>
+    <div class="titleline"><button type="button" class="toggle" aria-label="Edit plan" aria-pressed="false" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></button><button type="button" class="line-icon" aria-label="Add exercise to Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><h2 class="heading" id="ps">Strength</h2></div>
     <p class="page" aria-hidden="true">Last 14 days</p>
+    <span class="end-icons"><a class="line-icon" href="#" aria-label="Work for Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg></a></span>
   </header>
 </div>
-<p class="variant caption">In Edit plan on a phone on its side (K284): the view’s line, Add and More after the pen, the week at its end; More holds the daily target and Delete tracker</p>
+<p class="variant caption">In Edit plan on a phone on its side (K284, K295): the toggle pressed, the title as its field, Add and More after it, the week a button at its end that brings the bar down; More holds the daily target and Delete tracker</p>
 <div class="phone">
-  <span class="pill" aria-hidden="true"></span>
   <header class="short">
-    <div class="titleline"><h2 class="heading" id="pe">Strength</h2><span class="icons"><button type="button" class="pen icon" aria-label="Rename Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><button type="button" class="pen icon" aria-label="Add exercise to Strength" title="Add exercise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button type="button" class="pen icon is-open" aria-label="More for Strength" title="More" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></span></div>
-    <p class="page" aria-hidden="true">Week 51</p>
+    <div class="titleline"><button type="button" class="toggle" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></button><h2 class="heading" id="pe"><span class="title-field" role="textbox" contenteditable="true" aria-label="Tracker name, Strength">Strength</span></h2><span class="icons"><button type="button" class="pen icon" aria-label="Add exercise to Strength" title="Add exercise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button type="button" class="pen icon is-open" aria-label="More for Strength" title="More" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></span></div>
+    <button type="button" class="week-pull" aria-label="Week 51: week and actions" aria-expanded="false">Week 51<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
   </header>
   <div class="more" role="menu" aria-label="More for Strength">
     <div class="more-head"><span class="caption">Exercises a day</span><span class="label">3 per day</span></div>

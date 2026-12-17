@@ -53,15 +53,18 @@ describe('SectionHeader', () => {
     expect(week.classes()).toEqual(expect.arrayContaining(['display', 'hidden', 'print:block']))
   })
 
-  it('keeps the title for a screen reader while the title slot renames it (K124)', () => {
+  it('puts the `name` slot inside the heading, in the title’s place (W7: the title renames)', () => {
     const wrapper = mount(SectionHeader, {
-      props: { title: 'Strength', headingId: 'strength-heading', titleHidden: true },
-      slots: { title: '<input aria-label="Name" />' },
+      props: { title: 'Strength', headingId: 'strength-heading' },
+      slots: { name: '<span role="textbox" aria-label="Tracker name, Strength">Strength</span>' },
     })
-    expect(wrapper.get('h2').classes()).toContain('sr-only')
-    expect(wrapper.get('h2').element.nextElementSibling!.tagName).toBe('INPUT')
+    const h2 = wrapper.get('h2')
+    expect(h2.get('[role="textbox"]').text()).toBe('Strength')
+    expect(h2.text()).toBe('Strength')
+    expect(h2.classes()).not.toContain('sr-only')
     const shown = mount(SectionHeader, { props: { title: 'Strength', headingId: 'h' } })
-    expect(shown.get('h2').classes()).not.toContain('sr-only')
+    expect(shown.get('h2').text()).toBe('Strength')
+    expect(shown.find('h2 [role="textbox"]').exists()).toBe(false)
   })
 
   it('repeats the page’s title at the end of the line on a short screen, hidden from a screen reader (K285)', () => {
@@ -74,8 +77,9 @@ describe('SectionHeader', () => {
     expect(page.classes()).toEqual(
       expect.arrayContaining(['hidden', 'short:block', 'short:ml-auto', 'whitespace-nowrap']),
     )
-    // The title keeps clear of the handle and is cut, never the page's title.
+    // The title is cut, never the page's title; there is no handle left to keep clear of.
     expect(wrapper.get('h2').classes()).toContain('short:truncate')
+    expect(wrapper.html()).not.toContain('handle-clear')
     expect(
       mount(SectionHeader, { props: { title: 'Food', headingId: 'f' } })
         .find('[data-slot="section-page"]')
@@ -92,9 +96,48 @@ describe('SectionHeader', () => {
       'edit:short:hidden',
     )
     expect(wrapper.get('[data-slot="section-end"]').classes()).toContain('edit:short:hidden')
-    // At 760px or wider the header lies over the grid's corner, as the view's title does.
-    expect(wrapper.classes()).toEqual(
-      expect.arrayContaining(['full:corner:sr-only', 'edit:corner:absolute']),
+    // At 760px or wider too, the line stays above the grid: nothing moves into its corner.
+    expect(wrapper.html()).not.toContain('corner:')
+  })
+
+  it('starts the title line with the start slot, and ends it with the page slot (1A, 2A)', () => {
+    const wrapper = mount(SectionHeader, {
+      props: { title: 'Strength', headingId: 'h', page: 'Week 51' },
+      slots: {
+        start: '<button data-x="toggle">Edit plan</button>',
+        page: '<button data-x="week">Week 51</button>',
+      },
+    })
+    const toggle = wrapper.get('[data-x="toggle"]').element
+    const h2 = wrapper.get('h2').element
+    expect(toggle.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
+    // The page slot takes the page's title's place, at the end of the line on a short screen, and
+    // is for everyone: it holds a button.
+    const page = wrapper.get('[data-slot="section-page"]')
+    expect(page.find('[data-x="week"]').exists()).toBe(true)
+    expect(page.attributes('aria-hidden')).toBeUndefined()
+    expect(page.classes()).toEqual(
+      expect.arrayContaining(['hidden', 'short:flex', 'short:ml-auto']),
+    )
+    expect(wrapper.findAll('[data-slot="section-page"]')).toHaveLength(1)
+
+    // One line on a short screen: the title gives way, the line never wraps.
+    expect(wrapper.classes()).toContain('short:flex-nowrap')
+  })
+
+  it('ends a short screen’s line with the end slot, pushed to the end, or after the page (W2)', () => {
+    const alone = mount(SectionHeader, {
+      props: { title: 'Cardio', headingId: 'h' },
+      slots: { end: '<a data-x="work">Work</a>' },
+    }).get('[data-slot="section-end"]')
+    expect(alone.classes()).toEqual(expect.arrayContaining(['short:order-3', 'short:ml-auto']))
+    const after = mount(SectionHeader, {
+      props: { title: 'Strength', headingId: 'h', page: 'Week 51' },
+      slots: { end: '<a data-x="work">Work</a>' },
+    }).get('[data-slot="section-end"]')
+    expect(after.classes()).toEqual(expect.arrayContaining(['short:order-3', 'short:ml-0']))
+    expect(after.classes()).not.toContain('short:ml-auto')
   })
 })

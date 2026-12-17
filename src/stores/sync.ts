@@ -730,6 +730,8 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.restLook !== ls.restLook ||
     bs.restColour !== ls.restColour ||
     bs.weekView !== ls.weekView ||
+    bs.shadeWeeks !== ls.shadeWeeks ||
+    bs.sectionLook !== ls.sectionLook ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
     // No key and `{}` are both every page as it comes (K66).
@@ -973,6 +975,14 @@ export const useSyncStore = defineStore('sync', () => {
     return planner.weekViewKnown ? { weekView: planner.weekView } : {}
   }
 
+  /** Shade even weeks to send and compare, once known, as `restPicks`. */
+  function sectionLook(): Pick<KnownSettings, 'sectionLook'> {
+    return planner.sectionLookKnown ? { sectionLook: planner.sectionLook } : {}
+  }
+  function shadeWeeks(): Pick<KnownSettings, 'shadeWeeks'> {
+    return planner.shadeWeeksKnown ? { shadeWeeks: planner.shadeWeeks } : {}
+  }
+
   /** The settings to cache, or null while the user has none of their own. */
   function savedSettings(): KnownSettings | null {
     const settings = planner.savedSettings()
@@ -1006,6 +1016,8 @@ export const useSyncStore = defineStore('sync', () => {
         ...pressAnimation(),
         ...restPicks(),
         ...weekView(),
+        ...shadeWeeks(),
+        ...sectionLook(),
         goals: planner.goals,
         limits: planner.limits,
         itemSections: planner.itemSections,
@@ -1342,6 +1354,8 @@ export const useSyncStore = defineStore('sync', () => {
       ...pressAnimation(),
       ...restPicks(),
       ...weekView(),
+      ...shadeWeeks(),
+      ...sectionLook(),
       ...(planner.goalsKnown ? { goals: planner.goals } : {}),
       ...(planner.limitsKnown ? { limits: planner.limits } : {}),
     })
@@ -1869,6 +1883,10 @@ export const useSyncStore = defineStore('sync', () => {
         planner.restColourKnown,
         planner.weekView,
         planner.weekViewKnown,
+        planner.shadeWeeks,
+        planner.shadeWeeksKnown,
+        planner.sectionLook,
+        planner.sectionLookKnown,
         planner.goals,
         planner.limits,
         planner.itemSections,

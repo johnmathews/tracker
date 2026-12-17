@@ -4,10 +4,11 @@
  * top, like a page's, with the arrow to the next screen at its foot (K114). The section also carries `data-planner-screen`, which
  * useScreenSprint finds it by (K38). In Edit plan each section is a screen too, at least the window
  * less the sticky bar (`--bar-height`, measured by AppNavbar), its content from the top and any
- * space over left empty at its foot (K99). On paper it is an ordinary section.
+ * space over left empty at its foot (K99); unfolded, from where the view's starts, under a bar the
+ * band's height, so the grid stays put as Edit plan opens (W7, `--edit-screen-top`). On paper it is an ordinary section.
  */
 export const SCREEN =
-  'full:flex full:min-h-[calc(100dvh-var(--week-band))] full:flex-col full:px-(--screen-pad-x) full:pt-(--screen-gap-top) full:pb-(--screen-pad-bottom) short:pt-2 short:pb-1.5 edit:mt-0 edit:flex edit:min-h-[calc(100dvh-var(--bar-height,0px))] edit:flex-col edit:border-0 edit:pt-12 edit:pb-(--screen-pad-bottom)'
+  'full:flex full:min-h-[calc(100dvh-var(--week-band))] full:flex-col full:px-(--screen-pad-x) full:pt-(--screen-gap-top) full:pb-(--screen-pad-bottom) short:pt-2 short:pb-1.5 edit:mt-0 edit:flex edit:min-h-[calc(100dvh-var(--bar-height,0px))] edit:flex-col edit:border-0 edit:pt-(--edit-screen-top) edit:pb-(--screen-pad-bottom)'
 
 /**
  * The WeekGrid on a screen: it takes the height the SectionHeader leaves. Edit plan's too, so its

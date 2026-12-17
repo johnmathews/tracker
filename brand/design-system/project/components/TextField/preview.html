@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=880 subtitle="Visible label, hint and error; 44px tall; every state; and Plain, the value as words with no box (K262)" -->
+<!-- @dsCard group="Forms" height=1080 subtitle="Visible label, hint and error; 44px tall; every state; Plain, the value as words with no box (K262); and beside its label, on an activity's page (K321)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -37,6 +37,12 @@
   @media (prefers-reduced-motion: no-preference) {
     .input { transition: border-color 120ms ease-out; }
   }
+  /* Beside its label (K321): inside an activity's page, the label in a 176px column at the left,
+     the field 24px to its right; folded, 124px and 12px. */
+  .beside-list { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+  .field.beside { display: grid; grid-template-columns: 176px minmax(0, 1fr); align-items: center; column-gap: 24px; row-gap: 4px; min-height: 44px; }
+  .field.beside > .caption { grid-column: 2; }
+  @media (max-width: 639px) { .field.beside { grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; } }
 </style>
 </head>
 <body>
@@ -95,6 +101,12 @@
   <div class="cell"><p class="caption state">Disabled: a run’s Sets, empty</p>
     <div class="field is-disabled"><label class="label" for="g6">Sets</label>
       <input class="plain narrow" id="g6" inputmode="numeric" value="" disabled></div></div>
+</div>
+<h2 class="label section">Beside its label (K321): an activity page’s fields</h2>
+<div class="beside-list">
+  <div class="field beside"><label class="label" for="b1">Equipment</label><input class="plain" id="b1" value="16 kg kettlebell"></div>
+  <div class="field beside"><label class="label" for="b2">Muscle groups</label><input class="plain" id="b2" placeholder="Add muscle groups"></div>
+  <div class="field beside"><label class="label" for="b3">Sets</label><input class="plain narrow" id="b3" inputmode="numeric" value="2.5" aria-invalid="true" aria-describedby="b3-err"><p class="caption error" id="b3-err">Enter a whole number.</p></div>
 </div>
 <script>
   // A pointer's focus in a plain field shows the cursor alone; the keyboard's shows the ring.

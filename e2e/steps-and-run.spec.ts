@@ -11,7 +11,7 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
 }) => {
   await openApp(page)
   await page.keyboard.press('e')
-  await page.getByTestId('add-exercise').click()
+  await page.keyboard.press('a')
   await expect(page.getByTestId('item-type')).toHaveText('New exercise')
 
   // Notes: editable from the start, "Add notes" in them while empty, no button (K254, K262).
@@ -27,6 +27,11 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await expect(page.locator('input[data-field="sets"]')).toBeDisabled()
   await expect(page.locator('input[data-field="sets"]')).toHaveValue('')
   await expect(page.locator('input[data-field="reps"]')).toBeDisabled()
+  // In the plan's table (K328), their headings grey with them; Times a week's stays.
+  const table = page.locator('[data-slot="plan-table"]')
+  await expect(table.getByRole('columnheader', { name: 'Sets' })).toHaveCSS('opacity', '0.4')
+  await expect(table.getByRole('columnheader', { name: 'Reps' })).toHaveCSS('opacity', '0.4')
+  await expect(table.getByRole('columnheader', { name: 'Times a week' })).toHaveCSS('opacity', '1')
   await expect(page.getByRole('button', { name: 'Each side', exact: true })).toBeDisabled()
   await expect(page.getByRole('group', { name: 'Weight' })).toBeVisible()
 
@@ -44,7 +49,8 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await expect(page.getByTestId('item-week-line')).toHaveText(
     'Added to this week’s plan. An edit carries on into the weeks after it.',
   )
-  await page.getByTestId('back-to-week').click()
+  // The modal's ×, the way back to the week (K319).
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   const grid = page.getByTestId('exercise-grid')
   await expect(grid.getByRole('link', { name: 'Park run' })).toBeVisible()
 })

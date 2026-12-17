@@ -130,9 +130,9 @@ export function parseWorkHash(hash: string): string | null {
 
 /**
  * The Settings page's tabs, in order (K119), each with its own address: `#/settings/<tab>`.
- * `#/settings` alone opens the first.
+ * `#/settings` alone opens the first. Labs, last, holds designs still being tried.
  */
-export const SETTINGS_TABS = ['appearance', 'daily-goal', 'data', 'connections'] as const
+export const SETTINGS_TABS = ['appearance', 'daily-goal', 'data', 'connections', 'labs'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 /**
@@ -170,6 +170,32 @@ export function markFromWeek(): void {
   history.replaceState({ ...(isRecord(state) ? state : {}), [FROM_WEEK]: true }, '')
 }
 
+/**
+ * The page under the PageDialog (K319): an item's page, the new item page and, on a laptop, New
+ * tracker (K322) open over the page they were opened from, the week as a rule. Their history
+ * entry keeps that page's address, so Back and Forward onto it, and a reload, show the same page
+ * under the dialog. An address arriving from outside has none: the week.
+ */
+const PANEL_OVER = 'trackerPanelOver'
+
+/** Note on the current history entry the address of the page the dialog opened over. */
+export function markPanelOver(hash: string): void {
+  const state: unknown = history.state
+  history.replaceState({ ...(isRecord(state) ? state : {}), [PANEL_OVER]: hash }, '')
+}
+
+/** The address of the page under the dialog on this entry, or null when none was noted. */
+export function panelOver(): string | null {
+  const state: unknown = history.state
+  return isRecord(state) && typeof state[PANEL_OVER] === 'string' ? state[PANEL_OVER] : null
+}
+
+/** Whether an address opens the PageDialog: an item's page or the new item page, good or not.
+ * New tracker opens it too on a laptop, which App decides (K322). */
+export function isPanelHash(hash: string): boolean {
+  return isItemHash(hash) || parseNewHash(hash) !== null
+}
+
 /** On an overview's history entry: the entry before it is the Programmes page, in this tab. */
 const FROM_PROGRAMMES = 'trackerFromProgrammes'
 
@@ -204,9 +230,10 @@ export function backToWeek(ev: MouseEvent): void {
 }
 
 /**
- * Back to the week from an item's page or the new item page, as its "Back to the week" does: back
- * through history when opened from the week in this tab, else this entry becomes the week. Used
- * after Remove, Add and Cancel too (K104).
+ * Back to the week from a page, as its "Back to the week" does, or closing the PageDialog an item's
+ * page or the new item page is in (W8): back through history when opened from the week (or the
+ * page under the dialog) in this tab, else this entry becomes the week. Used after Remove too
+ * (K104).
  */
 export function leaveForWeek(): void {
   if (cameFromWeek()) history.back()

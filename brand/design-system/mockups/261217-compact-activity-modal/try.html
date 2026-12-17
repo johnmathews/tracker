@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Try it: a compact activity modal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!-- One window, full width, that works. + opens a new exercise, and Squats' name opens its page.
+     Arrange sections arranges: Show, the moves and (in Q3 A) the move across work. Measure, Sides
+     and Weight switch. Escape, × and the dimmed week close the modal. The switches pick each
+     question's option, the window and the theme. The address takes the same switches
+     (?q1=a&q2=a&q3=a&shape=laptop&theme=dark&modal=item&arrange=1&look=next), and bare=1 draws
+     the window alone at its real size. -->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .bar-try { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .bar-try label { display: inline-flex; gap: 6px; align-items: center; }
+  .bar-try select { font: inherit; padding: 4px 6px; }
+  .wrap { padding: 16px; max-width: 1280px; margin: 0 auto; }
+  .wrap[data-shape="phone"] { max-width: 390px; }
+  .fitline { margin: 8px 0 0; color: var(--ink-secondary); }
+  a { color: inherit; }
+  body[data-bare] .bar-try, body[data-bare] .caption { display: none; }
+  body[data-bare] .wrap { padding: 0; max-width: none; }
+</style>
+</head>
+<body data-theme="dark">
+<form class="bar-try caption" aria-label="Options">
+  <a href="index.html">Back to the questions</a>
+  <label>Window <select name="shape"><option value="laptop">Laptop</option><option value="phone">Phone</option></select></label>
+  <label>Look <select name="look"><option value="next">The options</option><option value="today">Today</option></select></label>
+  <label>1. Sections <select name="q1"><option value="a">A: tiles</option><option value="b">B: dividers</option><option value="c">C: header bands</option></select></label>
+  <label>2. The plan’s numbers <select name="q2"><option value="a">A: a table</option><option value="b">B: a sentence</option></select></label>
+  <label>3. Layout <select name="q3"><option value="a">A: two columns, two lists</option><option value="b">B: one column</option><option value="c">C: the plan on the left</option></select></label>
+  <label>Theme <select name="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+</form>
+<div class="wrap"><div class="device" id="try"></div><p class="fitline caption" id="fit" aria-live="polite"></p></div>
+<p class="caption wrap">On the laptop: press + for a new exercise, or Squats’ name for its page. Arrange sections shows how each option arranges. Escape, × and the dimmed week close the modal. On the phone: the page, full screen.</p>
+<script src="proto.js"></script>
+<script>
+  const form = document.querySelector('form')
+  const el = document.getElementById('try')
+  const params = new URLSearchParams(location.search)
+  for (const [k, v] of params) if (form.elements[k]) form.elements[k].value = v
+  if (params.get('bare')) document.body.dataset.bare = ''
+  function draw() {
+    const f = Object.fromEntries(new FormData(form))
+    document.body.dataset.theme = f.theme
+    el.parentElement.dataset.shape = f.shape
+    const modal = params.has('modal') ? params.get('modal') || null : 'item'
+    CM.mount(el, { shape: f.shape, look: f.look, q1: f.q1, q2: f.q2, q3: f.q3, modal, arrange: params.get('arrange') === '1', live: true })
+  }
+  el.addEventListener('measured', (ev) => {
+    const { need, avail } = ev.detail
+    const where = form.elements.shape.value === 'phone' ? 'the screen’s' : 'the window’s most'
+    document.getElementById('fit').textContent = need <= avail
+      ? `The modal’s content is ${need}px tall, within ${where} ${avail}px: no scrolling.`
+      : `The modal’s content is ${need}px tall, over ${where} ${avail}px: it scrolls ${need - avail}px.`
+  })
+  form.addEventListener('change', () => { params.delete('arrange'); draw() })
+  addEventListener('DOMContentLoaded', draw)
+</script>
+</body>
+</html>

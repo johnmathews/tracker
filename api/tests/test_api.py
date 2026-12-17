@@ -1233,6 +1233,119 @@ def test_the_rest_look_and_colour_export_and_import_into_unsaved_settings_only(
     assert (settings["restLook"], settings["restColour"]) == ("band", "blue")
 
 
+def test_settings_carry_shade_weeks_left_out_until_it_is_set(
+    client: TestClient, config: Config
+) -> None:
+    """Shade even weeks is saved with the account as true or false. Until it is set the key is
+    left out, which the app reads as off; the state and the export carry it once set."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    assert "shadeWeeks" not in client.put("/api/settings", json=mine).json()
+    assert "shadeWeeks" not in client.get("/api/state").json()["settings"]
+    for shade in (True, False, True):
+        put = client.put("/api/settings", json={**mine, "shadeWeeks": shade}).json()
+        assert put["shadeWeeks"] is shade
+        assert client.get("/api/state").json()["settings"]["shadeWeeks"] is shade
+        assert client.get("/api/export").json()["settings"]["shadeWeeks"] is shade
+
+
+def test_settings_without_shade_weeks_keep_the_saved_one_and_a_non_boolean_is_not_sent(
+    client: TestClient, config: Config
+) -> None:
+    """A tab from before Shade even weeks sends none, and a value that isn't a boolean counts as
+    not sent: either keeps the saved one, and drops cleanly where nothing is saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    others: list[Any] = [None, "true", "yes", 1, 0, "", [], {}]
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "shadeWeeks": other}).json()
+        assert "shadeWeeks" not in put, other
+    client.put("/api/settings", json={**old_tab, "shadeWeeks": True})
+    assert client.put("/api/settings", json=old_tab).json()["shadeWeeks"] is True
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "shadeWeeks": other}).json()
+        assert put["shadeWeeks"] is True, other
+    # False is a pick, and it replaces the saved true.
+    put = client.put("/api/settings", json={**old_tab, "shadeWeeks": False}).json()
+    assert put["shadeWeeks"] is False
+    assert client.put("/api/settings", json=old_tab).json()["shadeWeeks"] is False
+
+
+def test_shade_weeks_exports_and_imports_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries it; an import applies it only where no settings are saved, and a file
+    without it leaves it unset."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"accent": "#30d158", "dailyPick": 3, "shadeWeeks": True})
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["shadeWeeks"] is True
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        assert "shadeWeeks" not in carol.get("/api/state").json()["settings"]
+
+
+def test_settings_carry_section_look_left_out_until_it_is_set(
+    client: TestClient, config: Config
+) -> None:
+    """The Labs tab's Activity sections look is saved with the account as tiles, dividers or
+    bands. Until it is set the key is left out, which the app reads as tiles; the state and the
+    export carry it once set."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    assert "sectionLook" not in client.put("/api/settings", json=mine).json()
+    assert "sectionLook" not in client.get("/api/state").json()["settings"]
+    for look in ("dividers", "bands", "tiles"):
+        put = client.put("/api/settings", json={**mine, "sectionLook": look}).json()
+        assert put["sectionLook"] == look
+        assert client.get("/api/state").json()["settings"]["sectionLook"] == look
+        assert client.get("/api/export").json()["settings"]["sectionLook"] == look
+
+
+def test_settings_without_a_section_look_keep_the_saved_one_and_an_unknown_is_not_sent(
+    client: TestClient, config: Config
+) -> None:
+    """A tab from before the Labs tab sends none, and a value that isn't one of the three looks
+    counts as not sent: either keeps the saved one, and drops cleanly where nothing is saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    others: list[Any] = [None, "rows", "Tiles", "", 1, True, [], {}]
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "sectionLook": other}).json()
+        assert "sectionLook" not in put, other
+    client.put("/api/settings", json={**old_tab, "sectionLook": "bands"})
+    assert client.put("/api/settings", json=old_tab).json()["sectionLook"] == "bands"
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "sectionLook": other}).json()
+        assert put["sectionLook"] == "bands", other
+    put = client.put("/api/settings", json={**old_tab, "sectionLook": "tiles"}).json()
+    assert put["sectionLook"] == "tiles"
+
+
+def test_section_look_exports_and_imports_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries it; an import applies it only where no settings are saved, and a file
+    without it leaves it unset."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"accent": "#30d158", "dailyPick": 3, "sectionLook": "bands"})
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["sectionLook"] == "bands"
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        assert "sectionLook" not in carol.get("/api/state").json()["settings"]
+
+
 def test_settings_carry_the_week_view_mon_to_sun_by_default(
     client: TestClient, config: Config
 ) -> None:
@@ -1432,6 +1545,42 @@ def test_settings_carry_each_types_item_page_arrangement(
     # Back to the default: the key goes, as for an account that never arranged a page.
     assert client.put("/api/settings", json={**SETTINGS, "itemSections": {}}).json() == SETTINGS
     assert client.get("/api/state").json()["settings"] == SETTINGS
+
+
+def test_the_left_column_round_trips_and_a_default_one_is_left_out(
+    client: TestClient, config: Config
+) -> None:
+    """The columns of a laptop (K327) are kept as `left`, known keys in the default order, and
+    left out while the left column is the plan alone."""
+    sign_up(client, config)
+    columns = {**ARRANGED, "left": ["history", "plan", "map", "plan"]}
+    kept = {**ARRANGED, "left": ["plan", "history"]}
+    saved = {**SETTINGS, "itemSections": {"strength": kept, "exercise": kept}}
+    assert (
+        client.put("/api/settings", json={**SETTINGS, "itemSections": {"strength": columns}}).json()
+        == saved
+    )
+    assert client.get("/api/state").json()["settings"] == saved
+    assert client.get("/api/export").json()["settings"]["itemSections"] == {"strength": kept}
+    stored = connect(config.db_path)
+    try:
+        row = stored.execute("SELECT item_sections FROM settings").fetchone()[0]
+    finally:
+        stored.close()
+    assert json.loads(row) == {"strength": kept}
+    # Back to the plan alone: `left` goes, and an arrangement that is otherwise default goes too.
+    plan_only = {"order": ["plan", "notes", "details", "history"], "hidden": [], "left": ["plan"]}
+    assert (
+        client.put("/api/settings", json={**SETTINGS, "itemSections": {"food": plan_only}}).json()
+        == SETTINGS
+    )
+    # A `left` that is not a list is ignored, as an unusable value is elsewhere.
+    odd = {**ARRANGED, "left": "notes"}
+    expected = {**SETTINGS, "itemSections": {"strength": ARRANGED, "exercise": ARRANGED}}
+    assert (
+        client.put("/api/settings", json={**SETTINGS, "itemSections": {"strength": odd}}).json()
+        == expected
+    )
 
 
 def test_settings_without_item_sections_keep_the_saved_arrangement(

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<title>Edit, Work and Add by the week</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A design mockup for a weekly training tracker: an Edit plan toggle, a Work chart icon and an Add icon on the week number's line, on a laptop and a phone upright and on its side, in light and dark. Three questions: where the icons sit, how the toggle looks in Edit plan, and how much a long list tightens. Also the even-week shade made a setting, off by default.">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- The options' own styles: build from var(--token) and the --candidate-* values. ----
+     Declare each candidate on the option AND its themed subtrees ("#a, #a [data-theme]"): a
+     custom property that names another resolves where it is declared, so declared on #a alone it
+     would keep the page theme's value inside the dark pane. A candidate with its own dark value
+     gets a second rule: #a [data-theme="dark"] { --candidate-pen: #f5c518; } */
+
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p { margin: 0; max-width: 72ch; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 72ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .panes { grid-template-columns: minmax(0, 1fr); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; max-width: 1280px; }
+  .ph.up { flex: 0 1 390px; }
+  .ph.side { flex: 1 1 520px; max-width: 800px; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .mockup-page { max-width: 1340px; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-17 · Tracker · Round 1</p>
+    <h1 class="title-1">Edit, Work and Add by the week</h1>
+    <p class="body">The week view loses its hidden gestures. Edit plan gets an icon you can see, and Work and Add become icons. All three sit on the week number’s line. Three questions decide how that looks. Each has a recommended option.</p>
+    <p class="body"><strong>Decided already</strong>, from your answers:</p>
+    <ul class="same body">
+      <li>Long press, a mouse’s double-click on empty space and the grab bar at the top all stop opening Edit plan. The edit icon and the E key do it.</li>
+      <li>The hidden Add under the last row goes. The + on the week’s line adds to the tracker on screen.</li>
+      <li>A programme tracker gets the same Work icon in place of “Week 3 of 8 ›”. It opens the programme’s overview.</li>
+      <li>Even weeks lose their darker shade. A switch in Settings brings it back, off by default (the last section).</li>
+      <li>A list taller than the window tightens on any screen. On a laptop, rows already shrink to fit down to 56px, so the change shows on phones.</li>
+    </ul>
+    <p class="body"><strong>Stays as it is:</strong> the week’s rows, chips and boxes, a long press on a day’s box (steps it back) or a day’s name (rest day), Edit plan’s bar and its actions, and the E key.</p>
+    <p class="caption mockup-meta">The demo’s Strength tracker in Week 51, 14 to 20 December, today Thursday. Back extensions, Hangs and Forward fold are added in question 3 to make a list longer than the window. Windows are drawn at real size where the page has room, and scaled down where it doesn’t.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#q1">1. Where the icons sit</a><a href="#q2">2. The edit icon in Edit plan</a><a href="#q3">3. A long list</a><a href="#shade">Decided: no stripes</a><a href="#contrast">Contrast</a></nav>
+
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. Where the icons sit (open)</h2>
+    <p class="body">On the week number’s line. On a laptop and an upright phone that line is fixed at the top of the window, and Work and Add act on the tracker on screen. On a phone on its side there is no such line, so the icons join the tracker’s title line, which already ends with the week. Each icon is a 44px target, drawn in ink-secondary, with its name for a screen reader and as a tooltip: “Edit plan”, “Work for Strength”, “Add exercise to Strength”.</p>
+    <section class="option" id="q1-a" data-recommended aria-labelledby="q1-a-h">
+<div class="option-head"><h3 class="title-2" id="q1-a-h">A. Edit on the left, Work and Add on the right</h3><span class="label option-tag">Option A</span></div>
+<p class="body">The edit icon (a pen in a square) on the left of the week number. Work (a line going up and to the right) and Add (+) on the right. The left end is for the whole page, and the right end is for the tracker on screen. On a phone on its side, the tracker’s title line is the week’s line, so the edit icon sits before the title.</p><p class="body">Recommended: each end has one job. Edit plan changes the whole page, and Work and Add act on one tracker. The edit icon also stays at the same place in Edit plan, at the start of the bar (question 2).</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "a", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "a", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "a", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "a", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div></div>
+</section><section class="option" id="q1-b" aria-labelledby="q1-b-h">
+<div class="option-head"><h3 class="title-2" id="q1-b-h">B. All three on the right</h3><span class="label option-tag">Option B</span></div>
+<p class="body">Work, Add, then the edit icon, after the week number. The left end stays empty, as it is today. One group is easy to find, but the edit icon sits beside Add, and a press meant for one can land on the other.</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "b", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "b", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "b", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "b", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "b", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "b", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div></div>
+</section><section class="option" id="q1-c" aria-labelledby="q1-c-h">
+<div class="option-head"><h3 class="title-2" id="q1-c-h">C. Work and Add on the left, Edit on the right</h3><span class="label option-tag">Option C</span></div>
+<p class="body">The mirror of A. Work and Add sit before the week number and the edit icon after it. On a phone on its side, Work and Add come before the tracker’s title.</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "c", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "c", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "c", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "c", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "c", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "c", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div></div>
+</section>
+  </section>
+
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. The edit icon in Edit plan (open)</h2>
+    <p class="body">Edit plan shows its bar, as today: the week with its arrows, then Add tracker, Settings, Programmes, Print, Full screen and Profile. Work and Add leave the week’s line there, since each tracker’s title line has Add already. Drawn with option 1A.</p>
+    <section class="option" id="q2-a" data-recommended aria-labelledby="q2-a-h">
+<div class="option-head"><h3 class="title-2" id="q2-a-h">A. The edit icon, pressed</h3><span class="label option-tag">Option A</span></div>
+<p class="body">The same icon at the same place, drawn pressed: an ink square with the icon in paper. A screen reader hears “Edit plan, pressed”. One press turns Edit plan off. On a laptop and an upright phone it sits at the start of Edit plan’s bar. On a phone on its side the bar stays out of sight, as today, so the title line keeps it. There, with the grab bar gone, the week (“Week 51 ⌄”) is the button that brings the bar down.</p><p class="body">The edit icon is a pen in a square, so it is not mistaken for the bare pen that renames a tracker or an activity.</p><p class="body">Recommended: one control in one place for both ways, and nothing moves when you press it.</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "a", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "a", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "a", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "a", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "a", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "a", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div></div>
+</section><section class="option" id="q2-b" aria-labelledby="q2-b-h">
+<div class="option-head"><h3 class="title-2" id="q2-b-h">B. A Done button</h3><span class="label option-tag">Option B</span></div>
+<p class="body">In Edit plan the edit icon becomes a framed “Done” button with a check mark. It says what a press does, but it is wider than the icon, so the bar’s week moves along by its width when Edit plan opens.</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "b", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "b", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "b", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph lap"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "b", "shape": "laptop"}'></div><figcaption class="caption">Laptop, 1280 × 800</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "b", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 390 × 844</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "edit": true, "done": "b", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 800 × 380, as in your screenshot</figcaption></figure></div></div></div>
+</section>
+  </section>
+
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. How much a long list tightens (open)</h2>
+    <p class="body">Nine exercises, more than a phone shows. The window’s foot cuts the list where the screen ends.</p>
+    <section class="option" id="q3-today" aria-labelledby="q3-today-h">
+<div class="option-head"><h3 class="title-2" id="q3-today-h">Today: As it is now</h3><span class="label option-tag">Today</span></div>
+<p class="body">For comparison. Upright, each exercise takes its name line (10px above it) and a 63px line of boxes. Six of the nine fit; three are below the window.</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph up"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": null, "shape": "phone"}'></div><figcaption class="caption">Phone upright, 9 exercises</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": null, "shape": "side"}'></div><figcaption class="caption">Phone on its side, 9 exercises</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph up"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": null, "shape": "phone"}'></div><figcaption class="caption">Phone upright, 9 exercises</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": null, "shape": "side"}'></div><figcaption class="caption">Phone on its side, 9 exercises</figcaption></figure></div></div></div>
+</section><section class="option" id="q3-a" data-recommended aria-labelledby="q3-a-h">
+<div class="option-head"><h3 class="title-2" id="q3-a-h">A. A little tighter</h3><span class="label option-tag">Option A</span></div>
+<p class="body">Only when the list is taller than the window: 4px above each name, and 52px lines of boxes upright (44px on its side). Boxes keep their 32px. Upright, seven fit instead of six. A list that fits keeps today’s spacing.</p><p class="body">Recommended: scrolling is shorter, and the boxes stay big enough to hit with a thumb.</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph up"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "a", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 9 exercises</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "a", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 9 exercises</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph up"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "a", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 9 exercises</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "a", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 9 exercises</figcaption></figure></div></div></div>
+</section><section class="option" id="q3-b" aria-labelledby="q3-b-h">
+<div class="option-head"><h3 class="title-2" id="q3-b-h">B. Tighter</h3><span class="label option-tag">Option B</span></div>
+<p class="body">2px above each name, and 46px lines of boxes upright (42px on its side). The boxes shrink from 32px to 26px. Upright, eight fit. The rows start to feel cramped, and a box is a smaller target.</p>
+<div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph up"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "b", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 9 exercises</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "b", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 9 exercises</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph up"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "b", "shape": "phone"}'></div><figcaption class="caption">Phone upright, 9 exercises</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "rows": "many", "tight": "b", "shape": "side"}'></div><figcaption class="caption">Phone on its side, 9 exercises</figcaption></figure></div></div></div>
+</section>
+  </section>
+
+  <section class="question" id="shade" aria-labelledby="shade-h">
+    <h2 class="title-1" id="shade-h">Decided: no stripes, and a switch to bring them back</h2>
+    <p class="body">An even week’s days had a darker background, so a whole even week became stripes, as in your screenshot. By default every week now has the same background. Settings gets a “Shade even weeks” switch under Look, off by default.</p>
+    <div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph side"><div class="device" data-cfg='{"place": "a", "shape": "side", "shade": true, "week": "Week 50"}'></div><figcaption class="caption">Before: Week 50, every day shaded</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "shape": "side", "week": "Week 50"}'></div><figcaption class="caption">After: every week the same, by default</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"settings": true, "shape": "phone"}'></div><figcaption class="caption">Settings, Look: the switch, off by default</figcaption></figure></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage"><figure class="ph side"><div class="device" data-cfg='{"place": "a", "shape": "side", "shade": true, "week": "Week 50"}'></div><figcaption class="caption">Before: Week 50, every day shaded</figcaption></figure><figure class="ph side"><div class="device" data-cfg='{"place": "a", "shape": "side", "week": "Week 50"}'></div><figcaption class="caption">After: every week the same, by default</figcaption></figure><figure class="ph up"><div class="device" data-cfg='{"settings": true, "shape": "phone"}'></div><figcaption class="caption">Settings, Look: the switch, off by default</figcaption></figure></div></div></div>
+  </section>
+
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Each new pairing, measured in each theme.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><ul class="measures caption">
+        <li data-fg="var(--candidate-ib-ink)" data-bg="var(--canvas)" data-min="3">An icon on the week’s line</li>
+        <li data-fg="var(--candidate-on-ink)" data-bg="var(--candidate-on-bg)" data-min="3">The pressed edit icon (2A)</li>
+        <li data-fg="var(--candidate-on-bg)" data-bg="var(--canvas)" data-min="3">The pressed square against the page (2A)</li>
+      </ul></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><ul class="measures caption">
+        <li data-fg="var(--candidate-ib-ink)" data-bg="var(--canvas)" data-min="3">An icon on the week’s line</li>
+        <li data-fg="var(--candidate-on-ink)" data-bg="var(--candidate-on-bg)" data-min="3">The pressed edit icon (2A)</li>
+        <li data-fg="var(--candidate-on-bg)" data-bg="var(--canvas)" data-min="3">The pressed square against the page (2A)</li>
+      </ul></div>
+    </div>
+  </section>
+</main>
+<script src="proto.js"></script>
+
+
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

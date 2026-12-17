@@ -62,9 +62,9 @@ when `startWeek <= W` or it has none, and `endWeek > W` or it has none), `inOrde
 then id), `nextPosition` and `firstTrackers`, the three as the API's migration made them.
 
 **The item page.** `src/lib/routes.ts` reads and writes the item page's address,
-`#/item/<tracker>/<id>`, and a new item's, `#/new/<tracker>` (the same page, K259); it checks their shape only, and
+`#/item/<tracker>/<id>`, and a new item's, `#/new/<tracker>` (the same page, K259); both open in the PageDialog over the page they were opened from (K313, K319: `isPanelHash`, and `markPanelOver` and `panelOver`, which note that page's address on the dialog's history entry under the marker `trackerPanelOver`); it checks their shape only, and
 App checks the tracker against the loaded trackers once sync has loaded. `NEW_TRACKER_HREF`
-(`#/new-tracker`, K124) is the new tracker page's address. It does the page's Back (`backToWeek`) and the Link field's site (`webHost`).
+(`#/new-tracker`, K124) is New tracker's address: in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
@@ -97,8 +97,13 @@ labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `sr
 `src/lib/pressAnimation.ts` holds the press animations, when a press plays one
 (`animationPen`) and Random's shuffled deck (`shuffledDeck`, `nextPressAnimation`, and `resetRandomDeck` for tests; K204, K208). `src/lib/editBarMotion.ts` (`playEditBarMotion`, K210) eases the bar and the page in and out as Edit plan opens and closes; App.vue plays it once the new layout is in, and `useScreenSprint` waits for it (`pageEasing`). The planner's screens
 (§6.6) use `src/lib/screens.ts` (a section's screen classes), `useScreenSprint`
-(`src/composables/screenSprint.ts`, never resting across two screens), `useBarReveal`
-(`src/composables/barReveal.ts`, the navbar out of sight) and `useFullscreen`
+(`src/composables/screenSprint.ts`, never resting across two screens), `useBarEscape`
+(`src/composables/barReveal.ts`, Escape out of the floating navbar, with the bar's id, `barDown`
+and `focusEditToggle`), `useTrackerLinks` (`src/composables/trackerLinks.ts`, a tracker's Work and
+Add by the week, K296), `useTrackerOnShow` (`src/composables/trackerOnShow.ts`, the tracker on show
+that the band's icons and Edit plan's bar act on, K316), `useDeleteTracker`
+(`src/composables/deleteTracker.ts`, Delete tracker asked first, K122), `useTightList` (`src/composables/tightList.ts`, a list taller than the
+window marked `data-tight`, K303) and `useFullscreen`
 (`src/composables/fullscreen.ts`, the browser's full screen). The Profile page and the bar's profile
 menu share `useSignOut` (`src/composables/signOut.ts`: sign out at once, or ask first while changes
 are unsent; a visitor demo always asks "End the demo?", with the verb "End demo", since signing out
@@ -132,15 +137,12 @@ Edit plan: no Remove column (K120).
 `TrackerGrid` runs the grid's keyboard model (`useGridNav`, §6.5) and links each name to its item's
 page, the one place an item is renamed or removed. `TrackerSection` wires them to the trackers
 store, one per tracker the week shows (K123), and its Add button opens the page for a new item (K104, K259).
-On the week, a press on the blank space under a tracker's grid shows that Add there too
-(`useBlankSpaceAdd`, `src/composables/blankSpaceAdd.ts`, K236). Empty space is `isEmptySpace` from
-`barReveal.ts`, K193's own test, and only a press below the grid's foot counts. A screen that
-fits the window keeps its height, since the button takes room only while it shows. A screen
-taller than the window (`tall`, measured by a `ResizeObserver` without the row itself) keeps a
-row of space at its foot, so a long list keeps one. A press elsewhere, a wheel, a finger
-scrolling or Esc hides the button, and so does a new week or Edit plan. Back from the new item
-page, the button shows again with focus on it (`rememberBlankAdd`), as Edit plan's Add takes
-focus back (K104). A programme tracker has none.
+On the week, Add is an icon beside the edit toggle at the week band's left end and Work one at
+its right end, for the tracker on show (`WeekHeader`, K296, K304); on a short screen Add starts
+each tracker's title line, after the toggle, and Work ends it (`TrackerSection`). Both read `useTrackerLinks`, so they say the same: Work's address and name
+(the Work page, or a programme tracker's overview named for its week; none for a food tracker),
+and Add's name (none for a programme tracker). The blank space under a grid takes no press
+(K297).
 The item page, new item or not, draws the plan's controls with `PlanFields.vue`, which shows the
 fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. Measure offers
 Reps, Time, Steps and Run (`MEASURE_OPTIONS` in `trackerTypes.ts`, K238, K239): Steps names the
@@ -150,7 +152,7 @@ exercise's field state and input cleaning through
 and a cardio item's Minutes and Distance in km through `useCardioForm`
 (`src/composables/cardioForm.ts`), which stores the minutes as seconds. `planErrors.ts` (in
 `src/composables/`) says when a number is over its limit, and `src/lib/itemPage.ts` holds the two
-pages' row and column classes. `src/lib/problems.ts` turns a sign-in, sign-up, link or
+pages' section, row and arranging classes. `src/lib/problems.ts` turns a sign-in, sign-up, link or
 sign-out refusal into a sentence for the forms, and `describeConnectProblem` does the same for the consent screen; `src/composables/importSummary.ts` says what an import would add,
 for Settings → Import… and the first-login prompt.
 
@@ -159,7 +161,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       item page, the new tracker page, Ask, sign-up, reset or sign-in), the .dark class, clock
 │                       refresh, sync triggers (focus, visibility, online, minute tick,
 │                       storage), the planner-screens class (§6.6), the one ConfirmHost, and
-│                       H or B for back and L for forward on every page (K105)
+│                       H or B for back and L for forward on every page (K105), and Esc
+│                       back from the pages opened from the week (useEscapeBack, K323)
 ├── ConfirmEmail.vue    a confirm-your-email link (#/confirm/<t>), signed in or out: confirms it
 ├── PasswordForm.vue    an invite or reset link (#/invite/<t>, #/reset/<t>): choose a password
 ├── SignupForm.vue      #/signup: email and password twice; field and form-level refusals
@@ -173,13 +176,18 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       plan) for the keyboard; ‹ the week › first, as the page's title (K81),
 │                       by its dates or its number (K131), and "View current week" after the › while
 │                       another week is on screen (K130); then the BarActions Ask (only while the API answers
-│                       questions), Add tracker (in Edit plan only, K124), Settings, Programmes (K160), Print…
+│                       questions), Add tracker (in Edit plan only, K124), then the tracker
+│                       on show's Delete tracker (Edit plan only, not on a short
+│                       screen; useTrackerOnShow, useDeleteTracker, K316, K318), Settings, Programmes (K160), Print…
 │                       and Full screen (useFullscreen, where the browser has one), both left out
 │                       below 640px wide (K160), and Profile, which opens the profile Menu: Signed in
 │                       as, Profile and Sign out (useSignOut, K106); the week's keys E, Esc,
 │                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178), and a sideways swipe for the week on a touch screen other than a phone's strip of days or on a trackpad (useWeekSwipe, K231, K252, K272); full width, sized by main.css's --bar-* (K47, K49); on the
-│                       planner's screens out of sight until a long press or the handle opens
-│                       Edit plan (useBarReveal, §6.6)
+│                       planner's screens out of sight until the edit toggle opens Edit plan,
+│                       where the same toggle, pressed but drawn the same, starts the bar
+│                       (K293, K294, K315, §6.6); on a
+│                       short screen out of sight in Edit plan too, until a tracker's week
+│                       brings it down (barDown, K295)
 ├── DemoStatus.vue      the DemoNotice line under the header while a demo account is signed in,
 │                       with its end time in the visitor's local time; Keep this account opens the
 │                       keep dialog (K217)
@@ -188,7 +196,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 ├── ConnectPage.vue     an OAuth consent link (#/connect/<id>, K73), signed in or out: who is
 │                       asking, email and password, Read only or Read and change, Cancel and
 │                       Connect; then leaves for Claude's callback
-├── SettingsPage.vue    the SettingsPage card, at #/settings: Back to the week, then a tab per
+├── SettingsPage.vue    the SettingsPage card, at #/settings: the arrow back (K311), then a tab per
 │   │                   section (K119, the Tabs primitive), each at #/settings/<tab>:
 │   │                   Appearance (Week title, Marks, Press animation, then Theme, K136,
 │   │                   K205), Daily goal (K85),
@@ -196,23 +204,26 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   account has no Connections tab and no Import…
 │   └── ConnectionsSection.vue   the Connections row (K74): the MCP address with Copy and how to
 │                       connect Claude, the Apps connected by OAuth, and the personal Tokens
-├── ProfilePage.vue     the ProfilePage card, at #/profile (K106): Back to the week, then Account
+├── ProfilePage.vue     the ProfilePage card, at #/profile (K106): the arrow back, then Account
 │                       (who is signed in, or "Signed in to a demo account"; Sign out through
 │                       useSignOut), Your goals and Your
 │                       limits (K107), each a TextArea that saves when typing pauses
 │                       (useNoteDraft, F18)
 ├── AskPage.vue         #/ask (K67–K71, K83, K84): the SidePanel with the HistoryList, and
-│                       beside it Back to the week, the title with the View switch (Document or
+│                       beside it the arrow back, the title with the View switch (Document or
 │                       Conversation, kept per device), the Transcript and the question box with
 │                       the QuotaChip; deleting asks in a ConfirmDialog of its own
-├── ItemPage.vue        the ItemPage card, at #/item/<tracker>/<id> (K64, K65): Back to the week
-│   │                   and Arrange sections, the type, the name as its own field (a
-│   │                   TitleField, K257) and its chips; then rows like
-│   │                   Settings: the week's plan (or the latest, read-only), Notes, Details
-│   │                   and Recent weeks, as the type's arrangement shows them (K66, K104);
-│   │                   Remove last, in both modes (K120)
-│   ├── PlanFields.vue  the plan's controls: an exercise's (a mobility item's without Weight), a
-│   │                   cardio item's or a food's, with Times a week
+├── ItemPage.vue        the ItemPage card, at #/item/<tracker>/<id> (K64, K319), in the PageDialog
+│   │                   App.vue mounts over the week, compact (K330): the name (a TitleField,
+│   │                   K257) and Group teleported to the dialog's head on a laptop, Arrange
+│   │                   sections beside ×; then the sections in two columns (K327): the week's
+│   │                   plan (or the latest, read-only), Notes, Details and Recent weeks, as the
+│   │                   type's arrangement shows them (K66, K104), in the account's look (K326);
+│   │                   Remove under the plan (K331). It provides LABEL_COLUMN, so its fields
+│   │                   sit beside their labels (K321)
+│   ├── PlanFields.vue  the plan's controls: the numbers as a table (K328), then an exercise's
+│   │                   Measure, Sides and Weight with its kg box (K329); a mobility item's
+│   │                   without Weight
 │   ├── RecentWeeks.vue the RecentWeeks card: up to eight weeks, newest first, a met week's count
 │   │                   in pen, a counted day with its number (DayMarkDrawing small, K199)
 │   ├── ItemWork.vue    a plain activity's Work at the foot of This week's plan (K289): its line,
@@ -220,11 +231,15 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   └── ItemProgramme.vue  a programme activity's plan row (§8, K145): the step chart, the
 │                       activity's work chart under it (K180), and the activity's controls, in
 │                       place of PlanFields
-├── NewTrackerPage.vue  the NewTrackerPage card, at #/new-tracker (K124): Back to the week, Cancel
-│                       and Add tracker; "New tracker" and the Name field; Kind, a
+├── NewTrackerPage.vue  the NewTrackerPage card, at #/new-tracker (K124, K322): on a laptop in the
+│                       PageDialog, the trackers list at its left and Cancel and Add tracker in its
+│                       foot; folded a page, with the arrow back, Cancel and Add tracker at the
+│                       top and the list under the form; "New tracker" and the Name field; Kind, a
 │                       SegmentedControl of the registry's kinds with the chosen kind's line;
-│                       Starts, "This week, empty."; Add tracker adds it last, from the week on
-│                       screen (K125), and goes back with focus on its Add
+│                       the list's entries, each name over its kind and size, the new one last
+│                       on tile; Add tracker adds it last, from the week on screen (K125), and
+│                       goes back with focus on Add tracker, the bar showing the new tracker;
+│                       Escape and Cancel too (K318, K322)
 ├── ProgrammesPage.vue  the Programmes page, at #/programmes (§8, K147, K161): the Started,
 │                       Library and Add tabs; Preview and start opens in place in the library
 ├── ProgrammeBuilder.vue  the programme builder, at #/programmes/new and #/programmes/<id>/edit
@@ -237,7 +252,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       chart per activity, two to a row
 ├── TrackerWorkPage.vue a plain tracker's Work page, at #/work/<tracker> (K289, K291): the
 │                       tracker's total with its unit and what it leaves out, then "By activity";
-│                       opened by "Work" at the end of the tracker's title line
+│                       opened by the Work icon at the week band's right end (K296)
 ├── SyncStatus.vue      loading, offline and conflict Banners above the planner
 ├── EmailStatus.vue     "Confirm your email." Banner, with Send it again, until it is confirmed
 ├── ImportPrompt.vue    this browser's log from before accounts, offered once (§7)
@@ -246,15 +261,21 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       hidden in Edit plan, on a short screen and on paper, where each
 │                       SectionHeader prints the week over its own page (K97); by its dates or
 │                       "Week 46" (K131); on another week, "View current week" after it, or
-│                       under it as a quiet link when folded (K130, K235)
+│                       under it as a quiet link when folded (K130, K235); at its left end
+│                       the edit toggle and Add for the tracker on show, at its right end that
+│                       tracker's Work (K293, K296, K304); folded, the title kept clear of
+│                       both ends (K300)
 └── TrackerSection.vue  one per tracker the week shows, in position order (K123): its
-    │                   SectionHeader with the tracker's name; in Edit plan the pen (renaming
-    │                   in a field in the title's type, Enter or Done saves, Escape restores),
-    │                   the daily target's Stepper ("Exercises a day", from the kind's
-    │                   itemsLabel) centred while Daily goal is on and the kind has a target
-    │                   (K62, K85), then the kind's Add and Delete tracker (K113, K122); on the
-    │                   screens "Back to <previous>" on its title line and "Go to <next>" at
-    │                   its foot (K42)
+    │                   SectionHeader with the tracker's name; in Edit plan the title as a
+    │                   TitleField that renames the tracker (Enter or a press away saves,
+    │                   Escape restores; K308), the daily target's Stepper ("Exercises a
+    │                   day", from the kind's itemsLabel) after it while Daily goal is on and
+    │                   the kind has a target (K85, K309); Delete tracker is the
+    │                   bar's (K316), and Add is the week's + (K318); on the screens "Back to <previous>" on its title line
+    │                   and "Go to <next>" at its foot (K42); on a short screen the line starts
+    │                   with the edit toggle and Add and ends with Work, or in Edit plan the
+    │                   week's button (K295, K298, K304); `data-tight` on a list taller than
+    │                   the window (useTightList, K303)
     └── TrackerGrid.vue a <table> (WeekGrid card): day names, one TrackerRow per item, the
         │               kind's chips, and the days that met the tracker's daily target
         │               (in Edit plan a RowGrip per row moves it, K276, §6.9); in a strength
@@ -345,6 +366,8 @@ the settings.
 | `pressAnimationPick`, `pressAnimationKnown` | the sync store: server and per-user cache | the press animation picked (K205, K206): `pop`, `wiggle`, `stardust`, `explosion`, `fireworks`, `whirlpool`, `stamp`, `splat`, `ripple`, `random` or `none`, or null unpicked; sent once known. Before the account's is known it is this device's pick from before K206 (`tracker-settings-v1`), sent once to an account whose settings have none. `pressAnimation` is what plays: the pick, else Pop, or None under reduced motion |
 | `restLook`, `restLookKnown`   | the sync store: server and per-user cache | Rest days (K218): `band` by default, or `name`; sent only once known (F3)   |
 | `restColour`, `restColourKnown` | the sync store: server and per-user cache | Rest day colour (K218, K225): `green` by default, `blue`, `violet` or `sand`; sent only once known |
+| `sectionLook`, `sectionLookKnown` | the sync store: server and per-user cache | How the activity page sets its sections apart (Settings › Labs, K325): `'tiles'` by default and until the account's is read; sent only once known. ItemPage reads it as `data-section-look` |
+| `shadeWeeks`, `shadeWeeksKnown` | the sync store: server and per-user cache | Shade even weeks (K301): `false` by default and until the account's is read; sent only once known |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
@@ -375,7 +398,8 @@ week holding the last column, which Edit plan, the item pages and a programme's 
 rolling `label` is "Last 7 days" on the window ending today, else the window's dates (K246), and
 `nowLabel` says "View today" there. App sets `--days` on the root for the grid's row height.
 
-**Shade and slide (K248–K250, K270, K271).** In a rolling view each day's `shade` is true when its week's ISO
+**Shade and slide (K248–K250, K270, K271, K301).** In a rolling view each day's `shade` is true when
+Shade even weeks is on (`shadeWeeks`, off by default and until the account's is read) and its week's ISO
 number is even; the grid marks a shaded cell `data-shade` and main.css paints it `tile`, under a
 rest day's band (a paused stretch takes `--shade-stops` from TrackerRow). `prevWeek`, `nextWeek`
 and `thisWeek` go through `moveTo`, which records `shift`: the days moved (`by`, back negative) and
@@ -389,7 +413,8 @@ the new copy in instead, over 280ms.
 folded: upright under 600px wide, or on its side 540px tall or less and under 760px wide) and
 `landscape` from another. `strip` is `stripScreen` outside Edit plan; `manyWeeks` (`rolling` or
 `strip`) tells TrackerSection the columns span weeks. On the strip `days` run from a Monday
-`STRIP_WEEKS` (4) weeks back to today, or in Mon–Sun this Sunday, every day shaded by its week;
+`STRIP_WEEKS` (4) weeks back to today, or in Mon–Sun this Sunday, every day shaded by its week
+while Shade even weeks is on;
 `loadEarlier` adds `STRIP_MORE` (4). `stripShown` is 7, or 14 for Last 14 days on its side. At
 today a rolling view's title counts the days on show, `Last ${stripShown} days` (K274). The
 grid keeps the scroll (`src/lib/dayStrip.ts` holds its arithmetic): it measures its width with a
@@ -871,7 +896,10 @@ three ids and each of its trackers, by that tracker's kind; data under any other
 A section with rest days also carries `rest` (K218), a Monday to a mask of its rest days (Monday
 in bit 0, 1 to 127), the shape `GET /api/state` sends. It took no new version: a reader from before
 it drops the key, and a section without one has no rest days. Its `settings` may carry `restLook`
-and `restColour`, each kept only when it is one of its choices.
+and `restColour`, each kept only when it is one of its choices, and `shadeWeeks` (K301), kept only
+when it is a boolean; a file without it leaves Shade even weeks unset, which reads as off. It may
+also carry `sectionLook` (Labs), kept only when it is `tiles`, `dividers` or `bands`; a file without
+it leaves it unset, which reads as tiles.
 
 A file of version 6 or older holds one document per item. `parseExport` puts each one at its
 tracker's first week (D3), so every week shows it, as the `-v6` cache move does. The first week
@@ -973,20 +1001,36 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   the Profile page or from the Menu) drops any page's hash, so the next sign-in opens on the week. The marks' pens are fixed, so
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
-  K225). Both are saved with the account and sync as settings. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds one row, Activity sections, a SegmentedControl of Tiles, Dividers and Bands with a hint under it, saved with the account like the others. All three are saved with the account and sync as settings. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
   chosen animation on a pick or a press (K205), centred on its mark, not the button with its caption. The pick is the account's (K206).
-- **An item's own page** (K64, K65, the ItemPage card). The handoff has nowhere to keep more about
-  an exercise or a food than its row. `ItemPage.vue`, at `#/item/<section>/<id>`, is one of
-  Settings' family: no Header, Settings' sizes, in the page's centred column (K176). Its layout is
-  option A of the mockup `261101-item-page`, rows like Settings (K65; K64 first built option B).
-  Under the head (Back to the week, the type, "Exercise", and the name in `title-1` with its
-  chips), each section is a row with its heading in the week's 320u name column
-  (`--grid-name-w`), its content to the right and a `line` rule above it, in this order (K104 put
-  the plan first):
-  - the plan, its controls (`PlanFields.vue`) in columns at least 300u wide;
+- **An item's own page** (K64, K65, K319, the ItemPage card). The handoff has nowhere to keep more
+  about an exercise or a food than its row. `ItemPage.vue`, at `#/item/<section>/<id>`, is in
+  its own compact sizes (K330: `--set-*` and `--fs-title` set on `[data-slot='item-page']` and the
+  compact PageDialog in `src/styles/main.css`, each `max(Npx, N × u)`, fixed px folded) and, since
+  K313, no page of its own: App.vue mounts it in the PageDialog over the week, `compact`, `height:
+  'fit'` and with the account's `sectionLook` (the dialog's own paragraph is below). Its layout
+  began as option A of the mockup `261101-item-page`, rows like Settings (K65; K64 first built
+  option B). Each section is its heading over its content (`SECTION` in `src/lib/itemPage.ts`;
+  `ROW`, the 320u name column of `--grid-name-w`, stays for the New tracker page). On a laptop
+  the sections sit in two columns, each a list (K327): `columnsOf` in `src/lib/itemSections.ts`
+  splits the arranged order by the arrangement's `left` keys (the plan alone by default), and a
+  column with nothing shown is left out. Folded (`useMediaQuery(FOLDED)`) it is one column in the
+  order. How the sections are set apart is the account's look (K326): the page and the dialog carry
+  `data-section-look` (`tiles`, `dividers`, `bands`), and main.css draws each. The fields sit in a
+  label column (K321): ItemPage provides `LABEL_COLUMN` (`src/lib/labelColumn.ts`), and TextField,
+  SegmentedControl and GroupField then draw the label at the left, `--label-col` wide (112u,
+  K330), `--label-gap` before the value; the read-only lists use `PAIRS`, a dt beside its dd. On a
+  laptop the name and Group go to the dialog's head (the selectors PAGE_DIALOG provides as `name`
+  and `beside`, `Teleport defer`; Group `inline`), under and beside the dialog's title, the type,
+  "Exercise"; folded they lead the body. The
+  sections come in this order (K104 put the plan first):
+  - the plan: its numbers as a table (`PlanFields.vue`, K328), its other controls one to a line
+    beside their labels, and Work (`ItemWork.vue`, a 158px chart) under them; Remove follows the
+    plan in its column (K331);
   - Notes, at the page's text size (`--set-text`), formatted and editable where they stand: a
     NotesEditor (K254), saving markdown as you type (below);
   - Details, the type's fields, saving as you type, where a web address in Link adds "Open
@@ -996,15 +1040,17 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
     A counted day shows its count, read against that day's sets in that week's plan (K198, K199):
     after a change from Wednesday, Monday's count reads against Monday's sets.
 
-  Folded, one column in the same order, each heading over its content.
-
-  That is the default order. **Arrange sections** (K66), a quiet Button at the right of the head's
-  first line, puts the page in arranging: a line saying the choice is every exercise page's (or
-  every food page's), then every section as its heading over a Switch, "Show" (named "Show
-  Notes"), and IconButtons "Move Notes up" and "Move Notes down", with "Shown" or "Hidden" beside
-  it. Each change calls the planner store's `setArrangement` at once, so every page of the type
+  That is the default order. **Arrange sections** (K66), a quiet Button in the dialog's head beside
+  × (the page teleports it there, `Teleport defer`, to the selector the dialog provides under
+  `PAGE_DIALOG`), puts the page in arranging: a line saying the choice is every exercise page's (or
+  every food page's), then on a laptop two lists, one per column (K327, `role="group"`, "Left
+  column, top to bottom"), each section as its heading with a Switch, "Show" (named "Show
+  Notes"), and IconButtons "Move Notes up", "Move Notes down" and "Move Notes to the left column"
+  (`moveInColumn`, `moveAcross`); folded one list in the order (`moveSection`), with no move
+  across. The arrangement's `left` is sent with the settings, but the API keeps only `order` and
+  `hidden` (`item_sections.py`), so a column move holds until a reload (open, K327). Each change calls the planner store's `setArrangement` at once, so every page of the type
   follows and it syncs as a settings operation. The button reads "Done" while arranging; Done or
-  Escape leaves. Focus stays on the button, and after a move on the moved section's same button,
+  Escape leaves (the next Escape closes the dialog, K313). Focus stays on the button, and after a move on the moved section's same button,
   or on its other one when the move reaches an end (the end's button is `aria-disabled` and its
   press does nothing). Outside arranging the page renders only the shown sections, in order, so
   print follows too; with none shown it says "Every section is hidden. Arrange sections to show
@@ -1052,16 +1098,19 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   the week (`leaveForWeek`) only when that week still shows.
 
   **A new item** (K104, K259, K260), at `#/new/<section>`, is the same `ItemPage.vue` with no
-  `itemId`: what Edit plan's Add opens. The head is the item page's (Back to the week, Arrange
-  sections); the type line says "New exercise" and the name is an empty TitleField with "Name" in
-  it, which takes focus (K258). Every row shows, the plan even when the type hides it, Recent weeks
+  `itemId`: what the week's + and Edit plan's Add open. The head is the dialog's (Arrange sections
+  and ×; no Back, Add or Cancel); the type line says "New exercise" and the name is an empty
+  TitleField with "Name" in it, which takes focus (K258). Every row shows, the plan even when the type hides it, Recent weeks
   saying "Nothing marked yet. Each week’s marks show here."; Remove waits. The plan, notes and
   details are held on the page. Enter in the name, or a click away from a name, calls `add()`:
   the trackers store's `addItem` with the plan (the kind's start for a plan with an error), then
   the details store's `add` with the notes and fields that fit, then `history.replaceState` to the
   item's address, so the same component stays mounted, focus stays put and Back still goes to the
   week. From then on it is the item's page (`createdId`), saying "Added to this week’s plan."
-  until left. App keeps it as page `new`, so Back from it puts focus on the Add button.
+  until left. The row shows in the week behind once the name is entered, on Enter or a click away,
+  not per letter. App keeps the dialog's kind as `new`, so closing it puts focus on the Add that
+  opened it: the band's +, the line's + on a short screen, or in Edit plan the edit toggle in the
+  bar (K318).
 
   **Saving** (K259): every typed field saves when it loses focus. TextField and the plan's fields
   emit the native `change`; the notes the editor's `blur`; the switches save as they are pressed.
@@ -1074,27 +1123,59 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   section and whose id the API could name, once the data shows the item is in the visible week or
   in some week's plan. Any other `#/item/…` address opens the week and drops the hash, as does an
   item another tab removed from every plan. Arriving moves focus to the item's name. Opened from the
-  week, the page marks its history entry (`markFromWeek`), so Back to the week goes back through
-  history and the browser's Back agrees. Opened from an address, Back replaces the entry with the
-  week. Either way focus returns to that item's name in its row. The new item page's
-  `#/new/<section>` (`newItemHref`, `parseNewHash`) works the same way: Back, Cancel, Add and an
-  item page's Remove all leave through `leaveForWeek` (`src/lib/routes.ts`), and back on the week
-  focus goes to the section's Add button. Signing out on the page drops the
-  hash, as on Settings.
+  week, App marks its history entry (`markFromWeek`), so closing the dialog goes back through
+  history and the browser's Back agrees. Opened from an address, closing replaces the entry with
+  the page under it. Either way focus returns to that item's name in its row. The new item page's
+  `#/new/<section>` (`newItemHref`, `parseNewHash`) works the same way: the dialog's ×, Escape, a
+  press on the scrim and an item page's Remove all leave through `closeSheet` and `leaveForWeek`
+  (`src/lib/routes.ts`), and back on the week focus goes to the week band's + for that tracker, the
+  page resting on its screen (App's `bandIcon`, K302), or in Edit plan and on a short screen to the
+  section's Add. Signing out on the page drops the hash, as on Settings.
+- **The page dialog** (K319, the Dialog card's Page size, `src/components/ui/dialog/PageDialog.vue`).
+  `PageDialog` is Reka UI's modal Dialog in the middle of the window: 960u wide (960px at
+  1280 × 800), never wider than the window less `--page-dialog-x` a side, and the window's height
+  less `--page-dialog-y` (48u) at the top and the bottom (`height: 'fit'` makes it as tall as its
+  content, as New tracker is and the activity pages are). `compact` (K330) gives the head a `line`
+  under it, smaller padding and ×, and two more places under `PAGE_DIALOG`, `name` and `beside`,
+  where ItemPage teleports the name and Group; `sectionLook` sets `data-section-look`. Its scrim is the system's (`data-slot="page-dialog-scrim"`); a press
+  on it closes the dialog. Folded (a phone or an upright iPad) it covers the screen. The week
+  behind doesn't move: Reka locks the page's scroll, and wheel and touch events inside the dialog
+  or on the scrim stop there, so the screens' sprint and swipe (K38, K98) never hear them. It
+  prints alone. Its head holds the title (the kind, `kicker` drawing it as a small label; New
+  tracker's in `title-2`), the content's actions (the `actions` slot and the selector it provides
+  under `PAGE_DIALOG`, where ItemPage's Arrange sections go) and ×; its body scrolls; a `foot`
+  holds the content's buttons (New tracker's Cancel and Add tracker, teleported there). The title
+  names the dialog. On open focus stays where the content put it (the name), else goes
+  to the body's first control; on close it goes to what had it as the dialog opened, or where the
+  consumer says (`close-auto-focus`: App's `sheetClosed`, the band's + or the activity's name, or
+  Add tracker). Escape closes it, after a field's own Escape: the name puts back a changed name
+  (K262) and Arranging ends first; Escape in a name with nothing to put back asks ItemPage's
+  `close`, which App answers with `closeSheet`.
+  **The address.** App's `sheet` is `item`, `new`, `tracker` or null, from the address, and the
+  dialog opens once the data is here, signed in, with no link's screen in front. `#/new-tracker` is
+  `tracker` only when the window isn't folded (`inDialog`, App's `folded` media query); folded it
+  stays the New tracker page. The dialog opens over `base`, the
+  address of the page on screen: the week as a rule. The dialog's history entry notes that page's
+  address under `trackerPanelOver` (`markPanelOver`), so a reload, Back and Forward put the dialog
+  over the same page; an address from outside, with none noted, has the week under it. `closeSheet`
+  goes back through history when the dialog was opened from the week (`cameFromWeek`), else
+  replaces the entry with `base`; a `closing` flag keeps it to one Back. An address naming no item
+  (`dropSheet`) drops the dialog and keeps the page under it. Signing out forgets both.
 - **The name is a link.** In the week and in Edit plan, each row's name is an `<a href>` to its
   item's page (`data-slot="item-link"`). It looks as it always has, underlines under the pointer and
   prints as plain text. There is no Edit button and no Remove: the page is where an item changes (K104, K120). In the grid the link is the
   name cell's widget, so Enter opens the page in one press, and F2 reaches the cell's other controls
   (§6.5).
-- **Config mode and normal mode.** Normal mode, the default on every load, only marks cells. A
-  long press (anywhere but on a day box that presses, whose long press steps its day back, K201),
-  a mouse's double-click on empty space, the handle, E, or the keyboard's hidden "Edit
-  plan" button (K80, K82, K91, K193) turns on config mode (Edit plan), where the bar is in view.
-  Another long press or double-click, E, Esc or the hidden
-  button (reading "Done") turns it off; the bar has no Done (K91). `useShortcuts`
+- **Config mode and normal mode.** Normal mode, the default on every load, only marks cells. The
+  edit toggle at the week band's left end (on a short screen, at the start of each tracker's title
+  line), E, or the keyboard's hidden "Edit plan" button (K82, K91, K293) turns on config mode (Edit
+  plan), where the bar is in view. The same toggle, pressed (`aria-pressed`) but drawn as on the
+  week, starts the bar there (K294, K315); it, E,
+  Esc or the hidden button (reading "Done") turns Edit plan off. No long press, double-click or
+  handle opens it (K292). `useShortcuts`
   (`src/composables/shortcuts.ts`) carries the week's keys: E, Esc (full screen first, then Edit
-  plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for Ask, or in Edit plan the Add button of the
-  screen showing most under the bar (K109), and ← and → for the previous and the next week, unless
+  plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for Ask, or in Edit plan the new item page of the tracker on show, as the week's + opens it, or
+  on a short screen the Add button of the screen showing most (K109, K318), and ← and → for the previous and the next week, unless
   focus is in a grid, a SegmentedControl, tabs, a menu, a list or a slider, which move by the
   arrows themselves (K133). On a touch screen `useWeekSwipe` (`src/composables/weekSwipe.ts`)
   does the same for a sideways swipe (K231), but on a phone's strip of days, which scrolls (K252): passive touch listeners judge the finger when it
@@ -1107,11 +1188,23 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   with screenSprint's `MomentumWatch` by speed alone (`clicks` false: a late step merged while
   the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H or B for back and L for forward,
   signed in, on every page (K105). `ownedElsewhere` leaves a key alone in a field,
-  with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. Edit plan
-  shows "Add exercise", "Add cardio" and "Add food" buttons at the end of each title line (K113), and
-  the daily targets centred on each title line, under the bar's week: a Stepper at max(44px, 40u)
-  reading "4 per day", its label ("Exercises a day", "Foods a day") for a screen reader only
-  (K56, K62, K63). The week beside the titles is left out there. An item is added on the new item page, and changed
+  with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. Esc goes
+  back from Settings, Profile, Ask, Programmes, an overview, the builder and a Work page (K323):
+  `useEscapeBack` (`src/composables/escapeBack.ts`), on while one of them is on screen and no
+  PageDialog is open, presses the page's own Back, the one control marked `data-page-back`. Esc
+  and Back then share the history step and the focus return (`OPENERS`, `bandIcon`), and a nested
+  page steps back one level, as its Back does. A field with focus is blurred first, so it saves as
+  a press on Back would leave it. Esc stays with an open dialog, confirm, menu, list of options or
+  popover, and with a handler that took it first (`defaultPrevented`); a field counts as the
+  page's, since none of these pages uses Esc in one. New tracker's page keeps its own Escape
+  (K322), which runs first. Edit plan's
+  bar holds, after Add tracker, the tracker on show's Delete tracker ("Delete tracker, Strength",
+  asked first), a BarAction that follows the tracker as the screens move (`useTrackerOnShow`,
+  K316); it has no Add, since the week's + and the A key open the add page (K318). On a
+  short screen, whose bar is out of sight, each title line keeps its + and More (K284). Edit plan
+  puts the daily target right
+  after the title: a Stepper at max(44px, 40u) reading "4 per day", its label ("Exercises a day",
+  "Foods a day") for a screen reader only (K56, K63, K309). The week beside the titles is left out there. An item is added on the new item page, and changed
   and removed on its page (K64, K104, K120), so rows have no Stepper and no Remove: Edit plan's grid
   has the week's columns. The mode is not saved, so the
   app always opens ready for ticking.
@@ -1178,10 +1271,10 @@ have no `<style>` blocks. Everything global is in `src/styles/main.css`.
   `bg-canvas`, `text-ink-secondary` or `border-control-border`, and both themes follow without
   `dark:` variants. The roles are `canvas`, `panel`, `tile`, `line`, `control-border`, `ink`,
   `on-ink`, `ink-secondary`, `error-ink`, `focus`, `pen`, `pen-partial`, `pen-missed`,
-  `caution-ink`, `paused-ink`, `edit` and `scrim`. `paused-ink` draws only a pause: the programme grid's
+  `caution-ink`, `paused-ink` and `scrim`. `paused-ink` draws only a pause: the programme grid's
   "Paused until …" line (K166), and the lead of the week view's paused row and of the item page's
-  lede (K169). `edit` draws only Edit plan's frame (K112): App.vue's
-  `data-slot="edit-frame"`, fixed along the window's top only (K273), `--edit-frame` thick (8px; 4px on a phone, K117, K162), fading in 300ms and out 200ms with the bar (150ms under reduced motion, K210).
+  lede (K169). tokens.css still declares `edit`, which drew Edit plan's line along the window's top
+  (K112, K273) until K314 took the line away; nothing maps or uses it.
 - **No palette.** `--color-*: initial` switches Tailwind's default colours off, keeping only
   `transparent` and `current`, so a palette class such as `bg-red-500` or `text-white` generates
   nothing. Every colour on screen comes from a role.
@@ -1257,9 +1350,9 @@ component's own.
 
 | Group      | Primitives                                                                                                                                                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119), BrandMark, BarAction (the Header's actions, K47) |
-| Forms      | TextField, TextArea, SegmentedControl, Switch, Checkbox (K191), Stepper, RadioCard, FromDay (`from-day`, the day a plan change counts from, K286) |
-| Overlays   | Dialog, ConfirmDialog with ConfirmHost, Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106)               |
+| Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`; a toggle's `aria-pressed` draws nothing of its own, K315; a link with `href`, K296; the `week` size, K305), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119), BrandMark, BarAction (the Header's actions, K47) |
+| Forms      | TextField, TextArea, SegmentedControl (TextField, SegmentedControl and GroupField beside their label under `LABEL_COLUMN`, K321), Switch, Checkbox (K191), Stepper, RadioCard, FromDay (`from-day`, the day a plan change counts from, K286) |
+| Overlays   | Dialog (and its Page size, PageDialog, `page-dialog`: a page in a modal 960u wide and the window's height, K319), ConfirmDialog with ConfirmHost, Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106), Tooltip (`tooltip`, an icon's name in words, in place, K312) |
 | Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), SectionHeader                                 |
 | Feedback   | InlineMessage, Banner, DemoNotice (`demo-notice`, the visitor demo's line, K217)                                                                                                                                                     |
 | Programmes | ProgrammeGrid (`programme-grid`, the plan's weeks, K142), ChangeSheet (`change-sheet`, the two-step change, K144), ProgrammeChart (`programme-chart`, an activity's step chart, K145), WorkChart (`work-chart`, work week by week, K180) |
@@ -1388,22 +1481,24 @@ When a swipe rests partway into a different screen than the last one it rested o
 `place(swiped)` glides on to that screen's top (K116). The app's own moves set `restingOn` so they
 stay where they chose: `focusOnScreen()` rests the page on the focused element's screen
 (`restOn()`: its top, its foot, or the element in the middle) before focusing with
-`preventScroll`, which App.vue uses back on the week from the new item page or an item's page
-(K111); `screenInView()` names the screen showing most under the band, and App.vue notes it the
+`preventScroll`, which App.vue uses back on the week from the page dialog
+(K111, K319); `screenInView()` names the screen showing most under the band, and App.vue notes it the
 moment `configMode` flips (a sync watcher) and calls `restOnScreen()` once the new layout has
 rendered (a post watcher), so Edit plan on or off keeps the tracker on show (K115); AppNavbar's
 A key presses that screen's `[data-add]` (K109). Custom variants in main.css carry
 the layout, all screen-only so paper keeps the table: `screen:` (the WeekGrid is a CSS grid),
 `full:`, `edit:` (Edit plan's screens, K99), `folded:` (upright under 1000px wide, or under 760px
-wide), `short:` (landscape, 540px tall or less, on the week's screens and Edit plan's alike, K284)
-and `corner:` (short and 760px wide or more, the week's screens only, where the title moves into
-the grid's corner; a folded phone on its side keeps the title's line, K251).
+wide) and `short:` (landscape, 540px tall or less, on the week's screens and Edit plan's alike,
+K284), where each tracker's title is a line above its grid whether the week folds or not (K298).
 
 - **Sizes follow the screen.** `--u` in main.css is 1 at 1280×800, clamped between 0.75 and 1.6.
   The named sizes (`--fs-name`, `--grid-name-w`, `--screen-pad-x`, …) derive from it, and folded
   they switch to `--n` (1 on a phone, up to 1.4; 0.9 on a phone on its side, K251). Components set `text-(length:--fs-name)` beside a
   type class, so the class keeps the font and weight and the size follows the screen. The other
-  families: `--bar-*` sizes the Header and its BarActions (K47); `--set-*` the Settings and Ask
+  families: `--bar-*` sizes the Header and its BarActions (K47, K306); `--week-ib` and
+  `--week-ib-icon` the week's icons (IconButton's `week` size: the band's, the bar's, a title
+  line's and the pages' arrow back, 30u in 48u, never under 26px in 44px, a phone's exactly; K305);
+  `--set-*` the Settings and Ask
   pages' and the dialogs' type and controls (K51, K55); `--edit-ib` and `--edit-ib-icon` the
   pages' IconButtons: a dialog's Close, arranging's moves (K54's row
   button; K104 dropped the edit button's `--grid-edit-w`, K120 the Remove column's
@@ -1411,7 +1506,8 @@ the grid's corner; a folded phone on its side keeps the title's line, K251).
   `--grid-row-max` are a fixed max(76px, 100u) (K54); paper keeps its 76px cell.
 - **Edit plan at the view's size (K281).** Edit plan shows the Mon–Sun week, but its rows and
   boxes stay the size the view it was opened from gives them, so opening and closing it moves no
-  row. main.css gives `.edit-screens` the planner's row rules (least 56px, 52px short; tallest
+  row. main.css gives `.edit-screens` the planner's row rules (least 56px, 52px short, less in a
+  tight list, K303; tallest
   82u or 1.25 × the view's day width), working the day width out from `--view-days`, the view's day
   count that App puts on the root (`windowLength`, 7 or 14), not the seven on show. Edit plan's
   screens fill as the week's do (`edit:` beside `full:` in `SCREEN_GRID`, TrackerSection and
@@ -1423,30 +1519,39 @@ the grid's corner; a folded phone on its side keeps the title's line, K251).
   re-renders) and TrackerSection holds that grid's `--grid-row-min` and `--grid-row-max` there. A
   change of the window's width in Edit plan forgets them, and the rules size the rows again; a
   change of height alone (a phone's toolbar) keeps them. The measure skips the screens' wrap copies
-  (`data-wrap-copy`, K92).
+  (`data-wrap-copy`, K92), and a grid whose rows each take their own content's height (a tight list
+  on a laptop, `--grid-row-fill: auto`, K303), which needs no holding. Unfolded, Edit plan's screens
+  start at the view's gap under the band (`--edit-screen-top`), under a bar the band's height, so
+  the title and the grid stay where they were; folded they keep 48px above the title line, the
+  arrow back above it (`--edit-arrow-top`, K306, K310).
 - **Edit plan on a short screen (K284).** `short:` reaches `.edit-screens` too, so TrackerRow's
   chips and note drop out and its row header loses its padding, as in the view; a folded row's grip
   reaches only 11px past its 44px line. App passes AppNavbar `overlay` on Edit plan's screens when
   `(orientation: landscape) and (max-height: 540px)` matches: the bar stays fixed above the top,
   `--bar-height` is 0 (AppNavbar sets it in a sync watcher as Edit plan turns on, before the page
   rests on its screen), and `playEditBarMotion` gets
-  `barStays`, so it doesn't slide. In Edit plan the pinned handle sets AppNavbar's `pulled`, which
-  brings the bar down until a `pointerdown` outside the bar and handle, or Esc (its `escape`
-  shortcut puts the bar back before leaving Edit plan). TrackerSection's title slot carries Add
+  `barStays`, so it doesn't slide. In Edit plan each tracker's week button (SectionHeader's `page`
+  slot, `data-slot="bar-pull"`, `aria-controls` the bar's id, `BAR_ID`) sets `barDown`, a ref
+  shared by TrackerSection and AppNavbar, which brings the bar down until a `pointerdown` outside
+  the bar and the week buttons, or Esc (its `escape` shortcut puts the bar back before leaving
+  Edit plan). Brought down, the bar is laid out as folded (`short:` beside `folded:`), so it fits
+  the window's width (K299). TrackerSection's title slot carries Add
   and More (`hidden edit:short:flex`, `-my-2.5`, so the line keeps the title's height) and
   SectionHeader hides its actions and end there (`edit:short:hidden`); More is a Menu whose daily
   target items `preventDefault` their select to stay open and their pointerup, as Reka presses an
   item again on a pointerup after a select that kept it open. `addIn()` (lib/screens.ts) finds the
-  Add on show for the A key and focus returns (K104, K109). `corner:` reaches Edit plan too: there
-  SectionHeader is `edit:corner:absolute` over the grid's corner cell (name column wide, `--grid-head-h`
-  tall), and TrackerGrid's own corner title is `full:corner:` only. `--grid-row-max` is held at
+  Add on show for the A key and focus returns (K104, K109). `--grid-row-max` is held at
   least `--grid-row-min`, so the grid's max-height never counts rows shorter than they are.
-- **The page's title on a short screen (K285).** TrackerSection gives the first tracker's
-  SectionHeader `page`, the store's `barLabel`, so it follows the strip's `stripLive` as the bar's
-  label does; SectionHeader shows it `short:` only, `aria-hidden`, at the line's end, and holds the
-  title to `calc(50% - var(--handle-clear))` (52px, main.css) so the handle's middle stays clear.
-  The corner (≥760px) hides the whole header but for a screen reader, so the copy shows only where
-  the week folds.
+- **A short screen's title line (K285, K295, K298).** SectionHeader is one line (`short:flex
+  short:flex-nowrap`) on every short screen: its `start` slot (TrackerSection's edit toggle, and
+  outside Edit plan the tracker's Add, `line-add`, K304), the
+  title, cut with an ellipsis before anything else gives way, then the page's title or the `page`
+  slot, then the `end` slot. TrackerSection gives the first tracker's SectionHeader `page`, the
+  store's `barLabel`, so it follows the strip's `stripLive` as the bar's label does; SectionHeader
+  shows it `short:` only, `aria-hidden`. In Edit plan every tracker fills the `page` slot with the
+  week's button (K295). Outside Edit plan the `end` slot holds the tracker's Work
+  (`data-slot="line-icons"`, `short:flex` only). Each control is a 44px target with `-my-2.5`, so
+  the line keeps the title's height.
 - **The grid.** `TrackerGrid` makes the table `display: grid` with its row groups and rows
   `display: contents`, so the cells place themselves and gridNav still walks `table.rows`. Rows
   share the height (`minmax(--grid-row-min, 1fr)`), and a `max-height` of the rows at
@@ -1455,29 +1560,49 @@ the grid's corner; a folded phone on its side keeps the title's line, K251).
   to the next screen at its foot (K114). Each day cell is a size container that `DayMark fill` fills (86%, up to 128px). Folded,
   each `TrackerRow` sets `--line-row` and `--box-row`, the two grid lines it takes. There is no
   band for today (K36).
-- **The navbar.** `useBarReveal` (`src/composables/barReveal.ts`) listens on the document for a
-  long press (K79: 500ms, within 10px, primary button), except on a day box that presses, whose
-  long press steps its day back (K201). `AppNavbar` turns it into a toggle of
-  Edit plan, from the screens and from Edit plan alike, and the handle button (wherever a coarse
-  pointer is present; out of the Tab order) into Edit plan on (K80). The handle's events go to
-  `bandHandle`, from which `WeekHeader` draws the handle inside the week band, so the band is the
-  one thing pinned along the top edge and iOS Safari fills the status bar with its canvas (K233);
-  `AppNavbar`'s own pinned handle shows only on a phone on its side, which has no band. After a
-  week change `App.vue` rests the tracker that was on show under the band again
-  (`trackerInView`, `restOnTracker`, K234). Edit plan's bar is sticky, so
-  the page sits below it and it covers nothing. The only floating bar left is `focus-within`,
-  which slides the fixed bar over the screens for the keyboard; Escape takes focus out of it. A
-  long press arms a capture-phase `click` guard on `window` that swallows the click ending it, so
-  the held cell or button is not pressed; the guard lapses on the next `pointerdown`, any key, a
-  window `blur` or a hidden page, or 300ms after `pointerup`, since a touch hold may end with no
-  click. It also listens for `dblclick` (K193): where a long press counts, a double-click with the
-  primary button toggles Edit plan too, when the last `pointerdown` was a mouse's and the target
-  is not inside a control (`button`, `a[href]`, `label`, `summary`, an ARIA button, link, checkbox,
-  switch, radio, tab, menu item, option or slider) or anywhere a press is never a hold. It clears
-  the word the double-click selected. A day cell's two clicks still mark it as two taps do. A finger's or pen's hold has its `contextmenu` prevented. A press in a field, a popover,
-  `[role="dialog"]` or the bar starts no hold, and `html.planner-screens` turns off text selection
-  and the iOS callout outside fields, popovers and dialogs. The bar is moved out of view with a
-  transform, never hidden, so its controls stay reachable by Tab.
+- **A tight list (K303).** `useTightList` (TrackerSection) marks a screen `data-tight` while its
+  list ends more than a pixel below the screen's least height (the window under the band). It
+  measures with the mark taken off and puts it back before the browser paints, so tightening
+  never undoes it; a ResizeObserver on the screen and the grid, a MutationObserver on the grid's
+  rows and the window's `resize` decide again. Only the planner's screens decide: Edit plan keeps
+  the mark the view had. main.css's `[data-tight]` rules: `--grid-row-min` 48px; folded,
+  `--grid-name-top` 4n (10n otherwise) and `--grid-box-h` at most 52px (`--grid-box-loose` is the
+  size it would have); on a phone on its side 46px rows and boxes' line. Unfolded and not short, the
+  rows' tracks become `minmax(--grid-row-min, auto)` (`--grid-row-fill`), the grid aligns its
+  rows to the top (`--grid-align: start`), a name has 2px above and below (`--grid-name-y`), and
+  `--mark-h` (48px) stands in for DayMark's and a folded group's `86cqh`, so every box is one
+  size whatever its row's height.
+- **The navbar and the edit toggle.** `WeekHeader` draws the edit toggle (`data-slot="edit-toggle"`,
+  `data-place="band"`) and Add at the band's left end and Work alone at its right end, each an
+  IconButton of the `week` size positioned over the band so it keeps its height (K293, K296,
+  K304, K305). Unfolded, Edit plan's bar is the band's height less its hairline
+  (`h-[calc(var(--week-band)-1px)]`), its line where the band's is, so the pressed toggle stands
+  where the band's did and the grid doesn't move (K306). The band stays the one thing pinned along
+  the top edge, so iOS Safari fills the status bar with its canvas (K233). `AppNavbar` starts Edit
+  plan's bar with the toggle pressed (`data-place="bar"`, K294), drawn as the band's (K315), and on a short screen
+  TrackerSection starts each title line with one (`data-place="line"`). A press on the band's or
+  the bar's toggle flips `configMode`; if the toggle had focus, `focusEditToggle` moves it to the
+  other once Vue has drawn it. The band's and the bar's controls take `@mousedown.prevent`, so a
+  pointer's press doesn't focus them: on a touch screen a focused control in the sticky band
+  scrolled the page up onto the copy of the last screen (K100). `WeekHeader` and `AppNavbar` each
+  name the tracker on show with `useTrackerOnShow` (`src/composables/trackerOnShow.ts`:
+  `trackerInView()` on every scroll and resize, and again when a tracker comes or goes); App calls
+  their exposed `show(id)` where it has just rested the page on a tracker, so focus coming back
+  finds that tracker's icon: the band's Add or Work, or after the new tracker page Add tracker in Edit plan's bar (K318). The bar's
+  Delete tracker asks with `useDeleteTracker` (`src/composables/deleteTracker.ts`, K122), then
+  rests the page on the tracker that takes the screen, which the bar names, and focus stays on
+  Delete tracker; with none left it goes to Add tracker. A short screen's More menu asks the same. A Tab
+  into the band can make Chrome scroll the pinned band's control into view where the band would
+  be in the flow, so `WeekHeader` notes the scroll as Tab goes down and puts the page back on
+  `focusin`. Folded, the band's title sits in a three-column grid (`--band-ends-start` 78px,
+  `--band-ends-end` 34px, K304) and `fitTitle` sets a week too long for it a size smaller (K300). After
+  a week change `App.vue` rests the tracker that was on show under the band again
+  (`trackerInView`, `restOnTracker`, K234). Edit plan's bar is sticky, so the page sits below it
+  and it covers nothing. The only floating bar left is `focus-within`, which slides the fixed bar
+  over the screens for the keyboard; Escape takes focus out of it (`useBarEscape`).
+  `html.planner-screens` turns off text selection and the iOS callout outside fields, popovers and
+  dialogs, for a day box's own long press (K201). The bar is moved out of view with a transform,
+  never hidden, so its controls stay reachable by Tab.
 - **The arrows between the screens** (K42, K90). A chevron IconButton at the foot of each screen
   but the last, and one pointing up on each screen but the first, on its title's line just under
   the fixed week. Each names the tracker it goes to: on a new account Strength has "Go to
@@ -1485,12 +1610,17 @@ the grid's corner; a folded phone on its side keeps the title's line, K251).
   to its screen's top with `sprintToScreen`, by the heading's id. A short screen leaves them out.
 - **Test ids and heading ids** follow the tracker's id: the heading is `tracker-<id>-heading`
   (the skip link goes to the first one), the grid `<id>-grid`, the arrows `to-<id>` and
-  `back-to-<id>` (named for the tracker they go to), and in Edit plan the pen `rename-<id>`, its
-  field `name-field-<id>`, the daily target `<id>-a-day`, Add `add-<id>` and Delete tracker
-  `delete-<id>`. The bar's Add tracker is `add-tracker-button`, and the new tracker page
+  `back-to-<id>` (named for the tracker they go to), and in Edit plan the title's field
+  `name-field-<id>`, the daily target `<id>-a-day`, and on a short screen Add `add-icon-<id>`, More
+  `more-<id>` and its Delete tracker `delete-menu-<id>`; the bar's Delete tracker for the
+  tracker on show is `bar-delete-<id>` (K316; the bar has no Add, K318). The edit toggles are `band-edit-toggle`, `bar-edit-toggle` and on a short screen
+  `edit-toggle-<id>`; the band's Work and Add `work-link-<id>` and `band-add-<id>`, a short
+  screen's line's `line-work-<id>` and `line-add-<id>`, and Edit plan's week there
+  `bar-pull-<id>`. The bar's Add tracker is `add-tracker-button`, and the new tracker page
   `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`.
 - **Settings, Profile and Ask** are pages of their own (`#/settings` with its tabs' `#/settings/<tab>`, `#/profile`, `#/ask`), outside the screens and with
-  no bar (K52): each starts with "Back to the week", and leaving one returns focus to the bar button
+  no bar (K52): each starts with the arrow back, an IconButton link of the `week` size named "Back
+  to the week" with a Tooltip (`back-to-week`, K311, K312), and leaving one returns focus to the bar button
   that opened it. Ask fills the window (K67, K70): the SidePanel (`h-dvh`) and the page beside it
   scroll on their own, the page in Settings' rows at about 70% of its sizes (K83:
   `[data-slot="ask-page"]` in main.css sets smaller `--set-*`, `--set-caption`, `--fs-title`,
@@ -1499,7 +1629,7 @@ the grid's corner; a folded phone on its side keeps the title's line, K251).
   chooses the Transcript's `view` (K84): Document, the default (rows, layout A), or Conversation
   (one centred 760u column, questions in tiles at the right); `localStorage`
   `tracker-ask-view-v1` keeps it per device. Folded, the panel is a
-  drawer opened from beside "Back to the week". `#/ask` shows the week while `session.ask` is not
+  drawer opened from beside the arrow back. `#/ask` shows the week while `session.ask` is not
   `true`, and drops the address once it is `false`; signing out on either page drops it too.
 
 ### 6.7 Print
@@ -1510,7 +1640,7 @@ literal colours the system allows (`src/styles/__tests__/print.spec.ts` holds th
 `tokens.json`): words, boxes and marks keep their light colours, chips are outlined, and `--canvas`,
 `--panel` and `--tile` go transparent. Shadows and transitions are off.
 
-- Anything marked `data-noprint` is hidden: the navbar and its handle, the arrows between the screens, the sync status,
+- Anything marked `data-noprint` is hidden: the navbar, the week band's edit toggle, Work and Add, the arrows between the screens, the sync status,
   the import prompt, Edit plan's controls and Add buttons, and a section's hint line if it has one. Dialogs, the
   popover and Banners carry `print:hidden`.
 - Each tracker prints on a page of its own (`print:break-before-page` on every screen after the
@@ -1529,10 +1659,10 @@ literal colours the system allows (`src/styles/__tests__/print.spec.ts` holds th
 - After the first, each tracker's heading stays with its grid (`print:break-inside-avoid`), and a
   section header never ends a page (`print:break-after-avoid`). The trackers print in the week's
   order, each after the first set apart by a rule.
-- An item's page prints its head (the type, the name and its chips), its notes and its filled
-  details, each detail as its label over its value with no box. Back to the week, the plan, Recent
-  weeks, the notes' field and its button are `data-noprint`, and each row prints its heading over
-  its content, with no rule. The
+- An item's page prints alone, as a page, its head (the type and the name), its notes and its
+  filled details, each detail as its label beside its value with no box (K321): the dialog is static on paper
+  and the week behind is left out (K313, K319). The dialog's head, the plan, Recent weeks, the notes' field
+  and its button are `data-noprint`, and each row prints its heading over its content, with no rule. The
   notes print as read even while they are being edited. In the week, a name's link prints as plain
   text.
 
@@ -1584,8 +1714,8 @@ Edit plan's rows move up and down the week's plan by their grips (K276). Three f
   own item, by id, so a list read before a sync can't put an old weight or name back.
 
 The grip takes the press itself (`touch-action: none`), so a finger drags from it at once. The
-gestures that read a touch on the page leave it alone: the bar's long press (`NOT_A_HOLD`), the
-week's swipe (`NOT_A_SWIPE`) and the screens' sprint (`useScreenSprint`). Under reduced motion
+gestures that read a touch on the page leave it alone: the week's swipe (`NOT_A_SWIPE`) and the
+screens' sprint (`useScreenSprint`). Under reduced motion
 nothing slides or settles.
 
 ### 6.10 Groups
@@ -2093,9 +2223,9 @@ back.
   run's grid weeks (`workFrame`), so an activity added later or ended early lines up with the
   total. Columns sit at least 18px apart; when they don't fit, the plot scrolls sideways inside
   itself with the axis fixed at the left, opening on this week (K181). A run from an older
-  server, with no `work`, shows no Work tab and no chart. In the week view,
-  `TrackerSection.vue` puts "Week 4 of 8" at the end of the title line, linked to the overview, and
-  reads the run's week for each paused activity's sentence, which `TrackerRow.vue` shows in place
+  server, with no `work`, shows no Work tab and no chart. In the week view the band's Work icon
+  opens the overview, named for the run's week ("Week 4 of 8. Open the programme", K296), and
+  `TrackerSection.vue` reads the run's week for each paused activity's sentence, which `TrackerRow.vue` shows in place
   of its boxes; `TrackerGrid.vue` puts a lock by a locked day's name, and `DayMark`'s `locked`
   keeps its box from pressing (K146). App.vue routes the two addresses (`src/lib/routes.ts`), and
   the bar's Programmes action opens the page (K160).
@@ -2108,8 +2238,8 @@ back.
   are never read. `WorkChart`'s `dated` labels each week by its Monday ("19 Oct") and names this
   week "This week", and `plainFrame` (`src/lib/work.ts`) lays every chart on the same Mondays.
   The item page shows the activity's chart in This week's plan (`ItemWork.vue`); `#/work/<tracker>`
-  is `TrackerWorkPage.vue`, opened from "Work" at the end of the tracker's title line, which Edit
-  plan gives back to Add and Delete tracker.
+  is `TrackerWorkPage.vue`, opened from the Work icon at the week band's right end, or on a short
+  screen at the end of the tracker's title line (K296); Back puts focus on that icon (K302).
 - **Refused writes.** The outbox can hold a mark or a rest day made offline that reaches the server
   after its grace day, or a plan write to a programme tracker. The server refuses them with 409
   `locked-day` and `programme-tracker`. The sync store then drops the write, reads

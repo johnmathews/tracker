@@ -4,11 +4,14 @@ import {
   cameFromProgrammes,
   cameFromWeek,
   isItemHash,
+  isPanelHash,
   itemHref,
   leaveForWeek,
   markFromProgrammes,
   markFromWeek,
+  markPanelOver,
   newItemHref,
+  panelOver,
   NEW_TRACKER_HREF,
   isNewTrackerHash,
   parseItemHash,
@@ -141,7 +144,7 @@ describe('a plain tracker’s Work page address (#/work/<tracker>, K289)', () =>
 
 describe('the Settings tabs’ addresses (#/settings/<tab>, K119)', () => {
   it('has a tab per section, in the page’s order', () => {
-    expect(SETTINGS_TABS).toEqual(['appearance', 'daily-goal', 'data', 'connections'])
+    expect(SETTINGS_TABS).toEqual(['appearance', 'daily-goal', 'data', 'connections', 'labs'])
   })
 
   it('names each tab, and reads it back', () => {
@@ -152,7 +155,7 @@ describe('the Settings tabs’ addresses (#/settings/<tab>, K119)', () => {
 
   it('leaves Connections out for a guest, who gets no tokens (visitor demo)', () => {
     expect(settingsTabsFor(false)).toEqual(SETTINGS_TABS)
-    expect(settingsTabsFor(true)).toEqual(['appearance', 'daily-goal', 'data'])
+    expect(settingsTabsFor(true)).toEqual(['appearance', 'daily-goal', 'data', 'labs'])
   })
 
   it('opens the first tab at the page’s own address', () => {
@@ -291,5 +294,30 @@ describe('the programme builder’s addresses (#/programmes/new, #/programmes/<i
   it('leaves the Programmes page’s own address exact', () => {
     expect(isProgrammesHash('#/programmes/new')).toBe(false)
     expect(isProgrammesHash('#/programmes/x/edit')).toBe(false)
+  })
+})
+
+describe('the page under the PageDialog (K319)', () => {
+  afterEach(() => history.replaceState(null, '', '/'))
+
+  it('knows the addresses the modal opens: an item’s page and the new item page', () => {
+    expect(isPanelHash('#/item/exercise/sq')).toBe(true)
+    expect(isPanelHash('#/item/exercise/a/b')).toBe(true)
+    expect(isPanelHash('#/new/exercise')).toBe(true)
+    expect(isPanelHash('#/new-tracker')).toBe(false)
+    expect(isPanelHash('#/work/exercise')).toBe(false)
+    expect(isPanelHash('#/')).toBe(false)
+  })
+
+  it('notes the page under it on the entry, beside what else the entry holds', () => {
+    history.replaceState(null, '', '/#/item/exercise/sq')
+    expect(panelOver()).toBeNull()
+    markFromWeek()
+    markPanelOver('#/programme/t1')
+    expect(panelOver()).toBe('#/programme/t1')
+    expect(cameFromWeek()).toBe(true)
+    // Another entry has none.
+    history.pushState(null, '', '/#/new/exercise')
+    expect(panelOver()).toBeNull()
   })
 })

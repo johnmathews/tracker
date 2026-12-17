@@ -14,10 +14,18 @@ export type SectionKey = 'notes' | 'details' | 'plan' | 'history'
 export const DEFAULT_ORDER: readonly SectionKey[] = ['plan', 'notes', 'details', 'history']
 
 /**
- * One type's page: every section once, in the order shown, and those it hides (in the default
- * order, so moving a section never reorders them).
+ * The sections in the left column on a laptop until a page is arranged (K327): the plan, with the
+ * rest in the right column.
  */
-export type Arrangement = { order: SectionKey[]; hidden: SectionKey[] }
+export const DEFAULT_LEFT: readonly SectionKey[] = ['plan']
+
+/**
+ * One type's page: every section once, in the order shown, and those it hides (in the default
+ * order, so moving a section never reorders them). `left` lists the sections in the left column
+ * on a laptop (K327), in the default order; left out, it is `DEFAULT_LEFT`. Each column reads its
+ * sections in `order`'s order, and a phone, with one column, reads `order` itself.
+ */
+export type Arrangement = { order: SectionKey[]; hidden: SectionKey[]; left?: SectionKey[] }
 
 /** Each type's arrangement by type id. A type left out has the default one. */
 export type ItemSections = Partial<Record<TrackerTypeId, Arrangement>>
@@ -63,11 +71,24 @@ export function normaliseArrangement(v: unknown): Arrangement {
   const order = known(raw.order)
   order.push(...DEFAULT_ORDER.filter((k) => !order.includes(k)))
   const hidden = known(raw.hidden)
-  return { order, hidden: DEFAULT_ORDER.filter((k) => hidden.includes(k)) }
+  const out: Arrangement = { order, hidden: DEFAULT_ORDER.filter((k) => hidden.includes(k)) }
+  // The columns only when they are not the default (K327).
+  if (Array.isArray(raw.left)) {
+    const left = known(raw.left)
+    const inOrder = DEFAULT_ORDER.filter((k) => left.includes(k))
+    if (!sameKeys(inOrder, DEFAULT_LEFT)) out.left = inOrder
+  }
+  return out
+}
+
+function sameKeys(a: readonly SectionKey[], b: readonly SectionKey[]): boolean {
+  return a.length === b.length && a.every((k, i) => k === b[i])
 }
 
 function isDefault(a: Arrangement): boolean {
-  return a.hidden.length === 0 && a.order.every((k, i) => k === DEFAULT_ORDER[i])
+  return (
+    a.hidden.length === 0 && a.left === undefined && a.order.every((k, i) => k === DEFAULT_ORDER[i])
+  )
 }
 
 /** The arrangement stored for `type`: under its own key, else under its old one. */
@@ -98,13 +119,18 @@ export function normaliseItemSections(v: unknown): ItemSections {
 /** A type's arrangement, as a copy the caller may change: the default when it has none. */
 export function arrangementOf(sections: ItemSections, type: TrackerTypeId): Arrangement {
   const a = sections[type]
-  return a ? { order: [...a.order], hidden: [...a.hidden] } : normaliseArrangement(null)
+  return a ? copy(a) : normaliseArrangement(null)
+}
+
+/** A copy of `a` the caller may change. */
+function copy(a: Arrangement): Arrangement {
+  return { ...a, order: [...a.order], hidden: [...a.hidden], ...(a.left && { left: [...a.left] }) }
 }
 
 /** The arrangement with `key` shown or hidden. */
 export function showSection(a: Arrangement, key: SectionKey, shown: boolean): Arrangement {
   const hidden = shown ? a.hidden.filter((k) => k !== key) : [...a.hidden, key]
-  return normaliseArrangement({ order: a.order, hidden })
+  return normaliseArrangement({ ...a, hidden })
 }
 
 /** The arrangement with `key` one place earlier (-1) or later (1); unchanged at either end. */
@@ -112,9 +138,49 @@ export function moveSection(a: Arrangement, key: SectionKey, delta: -1 | 1): Arr
   const order = [...a.order]
   const i = order.indexOf(key)
   const j = i + delta
-  if (i < 0 || j < 0 || j >= order.length) return { order, hidden: [...a.hidden] }
+  if (i < 0 || j < 0 || j >= order.length) return copy(a)
   ;[order[i], order[j]] = [order[j]!, order[i]!]
-  return { order, hidden: [...a.hidden] }
+  return { ...copy(a), order }
+}
+
+/** The two columns of a laptop (K327): each one's sections, in the order's order. */
+export function columnsOf(a: Arrangement): { left: SectionKey[]; right: SectionKey[] } {
+  const left = a.left ?? DEFAULT_LEFT
+  return {
+    left: a.order.filter((k) => left.includes(k)),
+    right: a.order.filter((k) => !left.includes(k)),
+  }
+}
+
+/**
+ * The arrangement with `key` one place earlier (-1) or later (1) in its own column (K327): it
+ * changes places with the next section of that column in the order. Unchanged at either end.
+ */
+export function moveInColumn(a: Arrangement, key: SectionKey, delta: -1 | 1): Arrangement {
+  const { left, right } = columnsOf(a)
+  const column = left.includes(key) ? left : right
+  const other = column[column.indexOf(key) + delta]
+  if (other === undefined) return copy(a)
+  const order = [...a.order]
+  const i = order.indexOf(key)
+  const j = order.indexOf(other)
+  ;[order[i], order[j]] = [order[j]!, order[i]!]
+  return { ...copy(a), order }
+}
+
+/**
+ * The arrangement with `key` in the other column, at its end (K327): in the order, it goes after
+ * that column's last section. Back where the columns were the default, they are stored as none.
+ */
+export function moveAcross(a: Arrangement, key: SectionKey): Arrangement {
+  const { left, right } = columnsOf(a)
+  const toLeft = !left.includes(key)
+  const target = toLeft ? left : right
+  const order = a.order.filter((k) => k !== key)
+  const last = target.at(-1)
+  order.splice(last === undefined ? a.order.indexOf(key) : order.indexOf(last) + 1, 0, key)
+  const nextLeft = toLeft ? [...left, key] : left.filter((k) => k !== key)
+  return normaliseArrangement({ order, hidden: a.hidden, left: nextLeft })
 }
 
 /** The sections a page shows, in order. */

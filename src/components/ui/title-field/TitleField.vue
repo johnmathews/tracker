@@ -6,7 +6,9 @@ import { onMounted, ref, useTemplateRef, watch } from 'vue'
  * name in the title's own type, editable where it stands, plain words with no fill under the
  * pointer or while editing (K262): the cursor alone shows it is being edited. It reports each change and Enter, Escape and focus leaving; the page decides
  * what they save (an activity's page saves on Enter and a click away, the new page adds on Enter).
- * Put it inside the page's <h1>, so the heading still reads as the name.
+ * Put it inside the page's <h1>, so the heading still reads as the name. The keyboard's ring names
+ * its style (`outline-solid`): `outline-none` also sets the style `outline-2` reads, which left the
+ * ring at none (found in W7).
  */
 const props = defineProps<{
   /** Shown while the name is empty: "Name" on the new page (K258). */
@@ -126,7 +128,7 @@ defineExpose({
     :data-pointer="byPointer ? '' : undefined"
     data-slot="title-field"
     spellcheck="false"
-    class="-mx-[max(8px,calc(var(--u)*12))] inline-block max-w-[calc(100%+2*max(8px,calc(var(--u)*12)))] min-w-[2ch] cursor-text rounded-sm px-[max(8px,calc(var(--u)*12))] break-words whitespace-pre-wrap text-ink caret-ink outline-none focus-visible:not-data-pointer:outline-2 focus-visible:not-data-pointer:outline-offset-2 focus-visible:not-data-pointer:outline-focus data-empty:before:text-ink-secondary data-empty:before:content-[attr(data-placeholder)]"
+    class="-mx-[max(8px,calc(var(--u)*12))] inline-block max-w-[calc(100%+2*max(8px,calc(var(--u)*12)))] min-w-[2ch] cursor-text rounded-sm px-[max(8px,calc(var(--u)*12))] break-words whitespace-pre-wrap text-ink caret-ink outline-none focus-visible:not-data-pointer:outline-2 focus-visible:not-data-pointer:outline-offset-2 focus-visible:not-data-pointer:outline-focus focus-visible:not-data-pointer:outline-solid data-empty:before:text-ink-secondary data-empty:before:content-[attr(data-placeholder)]"
     @input="onInput"
     @keydown="onKeydown"
     @paste="onPaste"

@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
 import {
   THEMES,
+  callUpBar,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
   rowPitch,
@@ -199,13 +200,102 @@ test('starts a programme from the Library, and its overview opens', async ({ pag
     { name: 'Beginner 5×5', start: '2026-11-12', params: { squat: 40, rate: 5 } },
   ])
   // Opened from the Programmes page, the overview goes back there (K161), and the page's Back
-  // goes on to the week, which shows the new tracker with its "Week 1 of 8" link.
+  // goes on to the week, which shows the new tracker with its Work named "Week 1 of 8" (W2).
   await expect(page.getByTestId('back-to-week')).toHaveCount(0)
   await page.getByTestId('back-to-programmes').click()
   await expect(page).toHaveURL(/#\/programmes$/)
   await expect(page.getByTestId('programmes-page')).toBeVisible()
   await page.getByTestId('back-to-week').click()
-  await expect(page.getByTestId('programme-week-link')).toHaveText('Week 1 of 8')
+  await expectProgrammeWork(page)
+})
+
+test('back from the overview opened by the band’s Work icon, focus is on that icon (K291, W5)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openStory(page, { programmeFirst: true })
+  const band = page.locator('[data-slot="week-band"]')
+  // Tab from the Edit plan toggle: Work, "Week 1 of 8. Open the programme".
+  await band
+    .getByRole('button', { name: 'Edit plan' })
+    .evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }))
+  await page.keyboard.press('Tab')
+  await expect(band.getByTestId(`work-link-${TRACKER}`)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`#/programme/${TRACKER}$`))
+  await page.getByTestId('back-to-week').focus()
+  await page.keyboard.press('Enter')
+  await settle(page)
+  await expect(page.getByTestId('programme-overview')).toHaveCount(0)
+  await expect(band.getByTestId(`work-link-${TRACKER}`)).toBeFocused()
+})
+
+test('back from an overview opened by its address keeps focus on the bar’s Programmes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openStory(page, { hash: `#/programme/${TRACKER}` })
+  await page.getByTestId('back-to-week').focus()
+  await page.keyboard.press('Enter')
+  await settle(page)
+  await expect(page.getByTestId('programmes-button')).toBeFocused()
+})
+
+test('Esc on an overview the band’s Work opened goes back to the week, focus on that icon (K323)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openStory(page, { programmeFirst: true })
+  const band = page.locator('[data-slot="week-band"]')
+  await band.getByTestId(`work-link-${TRACKER}`).click()
+  await expect(page).toHaveURL(new RegExp(`#/programme/${TRACKER}$`))
+  await page.getByTestId('programme-overview').waitFor()
+  await page.keyboard.press('Escape')
+  await settle(page)
+  await expect(page.getByTestId('programme-overview')).toHaveCount(0)
+  await expect(band.getByTestId(`work-link-${TRACKER}`)).toBeFocused()
+})
+
+test('an open menu takes the Esc first; the next Esc goes back to the week (K323)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openStory(page, { account: 'admin', hash: '#/programmes' })
+  await page.getByTestId('programmes-tab-library').click()
+  await page
+    .locator(`[data-testid="library-programme"][data-programme="${PROGRAMME}"]`)
+    .getByTestId('library-more')
+    .click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await settle(page)
+  await expect(page).toHaveURL(/#\/programmes$/)
+  await page.keyboard.press('Escape')
+  await settle(page)
+  await expect(page).toHaveURL(/\/(#\/)?$/)
+  await expect(page.getByTestId('programmes-button')).toBeFocused()
+})
+
+test('Esc steps back one page at a time: an overview to Programmes, then to the week (K323)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openStory(page, {})
+  await callUpBar(page)
+  await page.getByTestId('programmes-button').click()
+  await expect(page.getByTestId('programmes-page')).toBeVisible()
+  await page.getByTestId('programme-run').getByRole('link').first().click()
+  await expect(page).toHaveURL(new RegExp(`#/programme/${TRACKER}$`))
+  await page.getByTestId('programme-overview').waitFor()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/#\/programmes$/)
+  await expect(page.getByTestId('programmes-page')).toBeVisible()
+  await settle(page)
+  await page.keyboard.press('Escape')
+  await settle(page)
+  await expect(page).toHaveURL(/\/(#\/)?$/)
+  await expect(page.getByTestId('programmes-button')).toBeFocused()
 })
 
 test('pauses an activity from its page, then the overview and the week show the pause', async ({
@@ -245,7 +335,7 @@ test('pauses an activity from its page, then the overview and the week show the 
 
   // The week: the paused row's sentence in place of its boxes, and "Week 1 of 8".
   await page.getByTestId('back-to-week').click()
-  await expect(page.getByTestId('programme-week-link')).toHaveText('Week 1 of 8')
+  await expectProgrammeWork(page)
   await expect(week(page).getByTestId('paused-row')).toHaveText('Paused until Thu 26 Nov. Knee.')
 })
 
@@ -766,4 +856,37 @@ test.describe('axe', () => {
       await expectNoAxeViolations(page)
     })
   }
+})
+
+/**
+ * The programme tracker's Work (W2): an icon named for its programme week, "Week 1 of 8", opening
+ * its overview, and no Add, as its title line carries them on a short screen.
+ */
+async function expectProgrammeWork(page: Page): Promise<void> {
+  const line = page.locator(
+    `section[data-planner-screen][data-tracker="${TRACKER}"] [data-slot="section-header"]`,
+  )
+  const work = line.getByTestId(`line-work-${TRACKER}`)
+  await expect(work).toHaveAttribute('aria-label', 'Week 1 of 8. Open the programme')
+  await expect(work).toHaveAttribute('href', `#/programme/${TRACKER}`)
+  await expect(line.getByTestId(`line-add-${TRACKER}`)).toHaveCount(0)
+}
+
+test('an activity opened from the overview opens in the modal over it; Escape returns there, focus on its name (K319)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openStory(page, { hash: `#/programme/${TRACKER}` })
+  const link = page.locator(`a[href="#/item/${TRACKER}/squat"]`).first()
+  await link.click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`#/item/${TRACKER}/squat$`))
+  // The overview stays under it, not the week.
+  await expect(page.getByTestId('programme-overview')).toHaveCount(1)
+  await expect(page.locator('[data-slot="week-band"]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`#/programme/${TRACKER}$`))
+  await expect(link).toBeFocused()
 })

@@ -631,6 +631,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
       :href="PROGRAMMES_HREF"
       class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
       data-testid="builder-back"
+      data-page-back
       @click="onBack"
       ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to programmes</TextLink
     >

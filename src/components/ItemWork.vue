@@ -20,6 +20,9 @@ const FAILED: Record<WorkFailure, string> = {
   server: 'The server had a problem, so the work chart couldn’t load. Try again in a while.',
 }
 
+/** The chart's height in the compact modal (K330): a 88px plot, with its labels round it. */
+const HEIGHT = 158
+
 const planner = usePlannerStore()
 const { work, failure } = useTrackerWork(() => props.section)
 
@@ -39,23 +42,26 @@ const chart = computed(() => {
 </script>
 
 <!--
-  A plain activity's Work (K289, WorkChart card's item page): "Work", its line, the legend with no
-  weeks to come, and its 200px chart, its weeks labelled by their Monday's date. Offline, with
+  A plain activity's Work (K289, WorkChart card's item page): "Work" with the legend beside it, no
+  weeks to come, its line, and its chart (158px, K330), its weeks labelled by their Monday's
+  date. Offline, with
   nothing read yet, one line in its place.
 -->
 <template>
-  <div v-if="chart" class="flex flex-col gap-3" data-testid="activity-work">
-    <h3 class="label text-(length:--set-label) leading-[1.3] font-semibold text-ink">Work</h3>
+  <div v-if="chart" class="flex flex-col gap-2.5" data-testid="activity-work">
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <h3 class="label text-(length:--set-label) leading-[1.3] font-semibold text-ink">Work</h3>
+      <WorkLegend :to-come="false" />
+    </div>
     <p :class="LEDE" data-testid="activity-work-line">
       {{ chart.line.before }}<b class="font-semibold text-ink">{{ chart.line.value }}</b
       >{{ chart.line.after }}
     </p>
-    <WorkLegend :to-come="false" />
     <WorkChart
       :series="chart.series"
       :frame="chart.frame"
       :current="chart.current"
-      :height="200"
+      :height="HEIGHT"
       :label="chart.label"
       dated
     />

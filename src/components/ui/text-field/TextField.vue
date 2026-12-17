@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useAttrs, useId, type HTMLAttributes } from 'vue'
 import { cn, joinIds } from '@/lib/utils'
+import { useLabelColumn } from '@/lib/labelColumn'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { plainFieldClass, textFieldVariants } from '.'
 
@@ -31,6 +32,9 @@ const props = defineProps<{
 
 const model = defineModel<string | number>()
 
+/** In a label column (the activity's page, K321): the label at the left, the input beside it. */
+const beside = useLabelColumn()
+
 const attrs = useAttrs()
 const generatedId = useId()
 const inputId = computed(() => props.id ?? generatedId)
@@ -49,7 +53,16 @@ const describedBy = computed(() =>
 <template>
   <div
     data-slot="text-field"
-    :class="cn('flex flex-col gap-1 has-disabled:opacity-40', props.class)"
+    :data-beside="beside ? '' : undefined"
+    :class="
+      cn(
+        beside
+          ? 'grid grid-cols-[var(--label-col)_minmax(0,1fr)] items-center gap-x-(--label-gap) gap-y-1'
+          : 'flex flex-col gap-1',
+        'has-disabled:opacity-40',
+        props.class,
+      )
+    "
   >
     <label :for="inputId" class="label text-ink">{{ label }}</label>
     <input
@@ -65,7 +78,20 @@ const describedBy = computed(() =>
       @pointerdown="byPointer = true"
       @blur="byPointer = false"
     />
-    <InlineMessage v-if="error" :id="errorId" tone="error" class="mt-1">{{ error }}</InlineMessage>
-    <p v-else-if="hint" :id="hintId" class="caption text-ink-secondary">{{ hint }}</p>
+    <InlineMessage
+      v-if="error"
+      :id="errorId"
+      tone="error"
+      :class="beside ? 'col-start-2' : 'mt-1'"
+      >{{ error }}</InlineMessage
+    >
+    <p
+      v-else-if="hint"
+      :id="hintId"
+      class="caption text-ink-secondary"
+      :class="beside && 'col-start-2'"
+    >
+      {{ hint }}
+    </p>
   </div>
 </template>

@@ -94,7 +94,12 @@ async function openItem(item = 'row', table: Record<string, Route> = {}): Promis
   await settle()
 }
 
-const page = () => wrapper.get('[data-testid="item-page"]')
+/** The item's page, in the PageDialog over the week (K319): teleported to <body>, out of the wrapper. */
+const page = () => {
+  const el = document.querySelector<HTMLElement>('[data-testid="item-page"]')
+  if (!el) throw new Error('no item page')
+  return new DOMWrapper(el)
+}
 const byTestId = (id: string) => page().get(`[data-testid="${id}"]`)
 const inDoc = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 const changeCalls = () => calls.filter((c) => c.path === '/runs/t1/changes')
@@ -365,7 +370,8 @@ describe('changing an activity from its page (spec §7.3)', () => {
 describe('arranging a programme item’s page (K66)', () => {
   it('calls the row Programme there too', async () => {
     await openItem()
-    await byTestId('item-arrange').trigger('click')
+    // Arrange sections is in the modal's head, beside × (K319).
+    await click(inDoc('item-arrange'))
     await settle()
     const headings = page()
       .findAll('h2')

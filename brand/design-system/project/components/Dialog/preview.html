@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=900 subtitle="A modal panel on the scrim, at the page's size: Edit exercise as it was before K104; nothing in the app opens one now" -->
+<!-- @dsCard group="Overlays" height=1800 subtitle="A modal panel on the scrim, at the page's size: Edit exercise as it was before K104, and the Page size (K319), an activity's page 960u wide and the window's height, and compact (K330), the name and Group in its head" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -81,6 +81,34 @@
   .area:hover { border-color: var(--ink); }
   .area:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .hint { display: flex; justify-content: space-between; gap: 16px; margin: 0; } .hint .count { font-variant-numeric: tabular-nums; }
+  /* The Page size (K319), compact (K330): a 1280×800 window drawn at its own size, the dialog 960
+     wide, as tall as its content and centred, at most 48 from the top and the bottom. Its head holds
+     the kind, the name under it and Group beside them, a line under it. Inside, the activity page's
+     compact sizes: text 16, headings 18, a 112 label column; its sections on tiles (K326). */
+  .window { position: relative; overflow: hidden; display: grid; place-items: center; width: 1280px; max-width: 100%; height: 800px; margin-top: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); }
+  .window .behind { position: absolute; inset: 0; padding: 48px; }
+  .page { position: relative; z-index: 1; width: min(960px, calc(100% - 96px)); max-height: calc(100% - 96px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .page-head { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px 8px 24px; border-bottom: 1px solid var(--line); }
+  .page-head .id { display: flex; align-items: flex-end; gap: 40px; margin-right: auto; }
+  .page-head .kicker { margin: 0; color: var(--ink-secondary); font: 400 16px/22px var(--font-sans); }
+  .page-head h1 { margin: 0; font: 600 28px/1.15 var(--font-serif); }
+  .page-head .group { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; margin: 0 0 4px; font-size: 16px; }
+  .page-head .group dt { font-weight: 600; }
+  .page-head .group dd { margin: 0; color: var(--ink-secondary); }
+  .page-head .icon-btn { width: 40px; height: 40px; }
+  .quiet { height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 16px/22px var(--font-sans); cursor: pointer; }
+  .quiet:hover { background: var(--tile); }
+  .page-body { overflow-y: auto; padding: 12px 24px 18px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .sec { padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--tile); }
+  .sec h2 { margin: 0 0 6px; font: 600 18px/1.3 var(--font-sans); }
+  .pairs { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px 12px; align-items: center; margin: 0; }
+  .pairs dt { font: 600 16px/22px var(--font-sans); }
+  .pairs dd { margin: 0; font: 400 16px/22px var(--font-sans); }
+  .pairs dd.empty { color: var(--ink-secondary); }
+  .page-body .btn.secondary { align-self: flex-start; }
+  @media (max-width: 999px) { .window { height: auto; display: block; } .window .behind { display: none; } .page { width: auto; max-height: none; margin: 16px; } .cols { grid-template-columns: 1fr; } .page-head .id { flex-direction: column; align-items: flex-start; gap: 4px; } }
 </style>
 </head>
 <body>
@@ -153,6 +181,42 @@
         <button type="submit" class="btn primary">Save</button>
       </div>
     </form>
+  </div>
+</div>
+<p class="label" style="margin: var(--space-8) 0 0">The Page size, compact (K319, K330): an activity's page at 1280 × 800, over the week</p>
+<div class="window">
+  <div class="behind" aria-hidden="true" inert>
+    <h1 class="title-1">Strength</h1>
+    <p>Push-ups</p>
+    <p>Squats</p>
+    <p>Plank</p>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="page" role="dialog" aria-modal="true" aria-labelledby="pg-title">
+    <div class="page-head">
+      <div class="id"><div><p class="kicker" id="pg-title">Exercise</p><h1>Squats</h1></div>
+        <dl class="group"><dt>Group</dt><dd>Add to a group</dd></dl></div>
+      <button type="button" class="quiet">Arrange sections</button>
+      <button type="button" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+      </button>
+    </div>
+    <div class="page-body">
+      <div class="cols">
+        <div class="col">
+          <section class="sec"><h2>This week’s plan</h2>
+            <dl class="pairs"><dt>Sets</dt><dd>3</dd><dt>Reps</dt><dd>15</dd><dt>Times a week</dt><dd>3</dd><dt>Weight</dt><dd>16 kg</dd></dl>
+          </section>
+          <button type="button" class="btn secondary">Remove from this week on</button>
+        </div>
+        <div class="col">
+          <section class="sec"><h2>Notes</h2><p style="margin:0;font-size:16px">Heels down, chest up.</p></section>
+          <section class="sec"><h2>Details</h2>
+            <dl class="pairs"><dt>Equipment</dt><dd>Kettlebell</dd><dt>Muscle groups</dt><dd class="empty">Add muscle groups</dd><dt>Link</dt><dd class="empty">Add a link</dd></dl>
+          </section>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 <script>

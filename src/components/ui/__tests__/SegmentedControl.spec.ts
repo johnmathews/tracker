@@ -1,6 +1,7 @@
 import { settle } from './setup'
 import { describe, expect, it, vi } from 'vitest'
-import type { Component } from 'vue'
+import { defineComponent, h, provide, type Component } from 'vue'
+import { LABEL_COLUMN } from '@/lib/labelColumn'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import {
   SegmentedControl,
@@ -188,5 +189,39 @@ describe('SegmentedControl', () => {
   it('puts a consumer class on the wrapper', () => {
     const wrapper = mountControl({ label: 'Theme', modelValue: 'system', class: 'mt-2' })
     expect(wrapper.get('[data-slot="segmented-control"]').classes()).toContain('mt-2')
+  })
+})
+
+describe('SegmentedControl beside its label (K321)', () => {
+  it('puts the label in the label column and the segments to its right, wrapping under it when they don’t fit', () => {
+    const Host = defineComponent({
+      setup() {
+        provide(LABEL_COLUMN, true)
+        return () =>
+          h(
+            SegmentedControl as Component,
+            { label: 'Measure', options: theme, modelValue: 'light' },
+            { default: () => h('span', { id: 'after' }, 'kg') },
+          )
+      },
+    })
+    const wrapper = mount(Host)
+    const root = wrapper.get('[data-slot="segmented-control"]')
+    expect(root.attributes('data-beside')).toBe('')
+    expect(root.classes()).toEqual(expect.arrayContaining(['flex-row', 'flex-wrap']))
+    expect(wrapper.get('[data-slot="segmented-control-label"]').classes()).toContain(
+      'basis-(--label-col)',
+    )
+    // Content after the segments (Weight's kg) sits beside them, in the value's place.
+    const value = wrapper.get('[data-slot="segmented-control-value"]')
+    expect(value.find('[role="group"]').exists()).toBe(true)
+    expect(value.find('#after').exists()).toBe(true)
+  })
+
+  it('keeps the label over the segments elsewhere', () => {
+    const wrapper = mountControl({ label: 'Theme', modelValue: 'light' })
+    const root = wrapper.get('[data-slot="segmented-control"]')
+    expect(root.attributes('data-beside')).toBeUndefined()
+    expect(root.classes()).toContain('flex-col')
   })
 })

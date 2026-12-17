@@ -5,6 +5,9 @@ import {
   DEFAULT_ORDER,
   ITEM_SECTION_TYPES,
   arrangementOf,
+  columnsOf,
+  moveAcross,
+  moveInColumn,
   moveSection,
   normaliseItemSections,
   shownSections,
@@ -95,6 +98,83 @@ describe('arranging a type’s page', () => {
     expect(one).toEqual({ strength: ARRANGED })
     expect(withArrangement(two, 'strength', arrangementOf({}, 'strength'))).toEqual({
       food: ARRANGED,
+    })
+  })
+})
+
+describe('two columns, two lists (K327, mockup 261217-compact-activity-modal, Q3 A)', () => {
+  const base = (): Arrangement => arrangementOf({}, 'strength')
+
+  it('puts the plan in the left column and the rest in the right, by default', () => {
+    expect(columnsOf(base())).toEqual({ left: ['plan'], right: ['notes', 'details', 'history'] })
+  })
+
+  it('reads each column in the order’s order, an older order included', () => {
+    const a: Arrangement = { order: ['notes', 'details', 'plan', 'history'], hidden: [] }
+    expect(columnsOf(a)).toEqual({ left: ['plan'], right: ['notes', 'details', 'history'] })
+    expect(columnsOf({ ...a, left: ['history', 'notes'] })).toEqual({
+      left: ['notes', 'history'],
+      right: ['details', 'plan'],
+    })
+  })
+
+  it('moves a section across to the end of the other column', () => {
+    const notesLeft = moveAcross(base(), 'notes')
+    expect(columnsOf(notesLeft)).toEqual({ left: ['plan', 'notes'], right: ['details', 'history'] })
+    expect(notesLeft.left).toEqual(['plan', 'notes'])
+    const planRight = moveAcross(base(), 'plan')
+    expect(columnsOf(planRight)).toEqual({
+      left: [],
+      right: ['notes', 'details', 'history', 'plan'],
+    })
+    expect(planRight.order).toEqual(['notes', 'details', 'history', 'plan'])
+    // And back: the default again, which is stored as no columns at all.
+    const back = moveAcross(moveAcross(base(), 'history'), 'history')
+    expect(columnsOf(back)).toEqual(columnsOf(base()))
+    expect(back).toEqual(base())
+  })
+
+  it('moves a section up and down in its own column, and not past either end', () => {
+    const a = base()
+    expect(columnsOf(moveInColumn(a, 'history', -1)).right).toEqual(['notes', 'history', 'details'])
+    expect(columnsOf(moveInColumn(a, 'notes', 1)).right).toEqual(['details', 'notes', 'history'])
+    // At either end of its column, nothing changes: the plan is alone on the left.
+    expect(moveInColumn(a, 'plan', -1)).toEqual(a)
+    expect(moveInColumn(a, 'plan', 1)).toEqual(a)
+    expect(moveInColumn(a, 'notes', -1)).toEqual(a)
+    expect(moveInColumn(a, 'history', 1)).toEqual(a)
+    // The left column's own sections swap, the right one's stay as they were.
+    const two = moveAcross(a, 'notes')
+    const swapped = moveInColumn(two, 'notes', -1)
+    expect(columnsOf(swapped)).toEqual({ left: ['notes', 'plan'], right: ['details', 'history'] })
+    expect(a.order).toEqual(DEFAULT_ORDER)
+  })
+
+  it('keeps the columns through Show and the one list’s moves', () => {
+    const a = moveAcross(base(), 'notes')
+    expect(showSection(a, 'notes', false).left).toEqual(['plan', 'notes'])
+    expect(moveSection(a, 'history', -1).left).toEqual(['plan', 'notes'])
+  })
+
+  it('stores the columns only when they are not the default', () => {
+    const a = moveAcross(base(), 'notes')
+    expect(withArrangement({}, 'strength', a)).toEqual({
+      strength: {
+        order: ['plan', 'notes', 'details', 'history'],
+        hidden: [],
+        left: ['plan', 'notes'],
+      },
+    })
+    expect(normaliseItemSections({ strength: { ...base(), left: ['plan'] } })).toEqual({})
+    // Unknown and repeated keys drop, and the rest keep the default order.
+    expect(
+      normaliseItemSections({
+        food: { order: [], hidden: [], left: ['notes', 'x', 'plan', 'notes'] },
+      }),
+    ).toEqual({ food: { order: [...DEFAULT_ORDER], hidden: [], left: ['plan', 'notes'] } })
+    // Every section on the right is a choice too.
+    expect(normaliseItemSections({ food: { order: [], hidden: [], left: [] } })).toEqual({
+      food: { order: [...DEFAULT_ORDER], hidden: [], left: [] },
     })
   })
 })

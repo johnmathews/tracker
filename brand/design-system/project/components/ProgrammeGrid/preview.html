@@ -58,20 +58,26 @@
         flex-direction: column;
         min-width: 0;
       }
+      /* The arrow back (K311): an IconButton link at the week's size, 30px in 48px at u = 1, in
+         ink-secondary (ink on hover), its icon on the margin, with a Tooltip (its card). */
       .back {
         align-self: flex-start;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        margin-left: -12px;
+        border-radius: var(--radius-md);
+        color: var(--ink-secondary);
+      }
+      .back:hover {
+        background: var(--tile);
         color: var(--ink);
-        font-size: 19px;
-        line-height: 26px;
-        text-decoration: underline;
-        text-underline-offset: 4px;
       }
       .back svg {
-        width: 26px;
-        height: 26px;
+        width: 30px;
+        height: 30px;
       }
       .type {
         margin: 16px 0 0;
@@ -491,15 +497,21 @@
         .page {
           padding: 20px 16px 48px;
         }
-        .back,
         .meta {
           font-size: 18px;
           line-height: 26px;
         }
-        .back svg,
         .btn svg {
           width: 22px;
           height: 22px;
+        }
+        .back {
+          width: 44px;
+          height: 44px;
+        }
+        .back svg {
+          width: 26px;
+          height: 26px;
         }
         .type {
           font-size: 16px;
@@ -619,7 +631,7 @@
     </p>
     <div class="stage">
       <main class="page" data-testid="programme-overview">
-        <a class="back" href="#" data-testid="back-to-week"
+        <a class="back" href="#" data-testid="back-to-week" aria-label="Back to the week"
           ><svg
             class="i"
             viewBox="0 0 24 24"
@@ -630,9 +642,9 @@
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="m15 18-6-6 6-6" /></svg
-          ><span>Back to the week</span></a
-        >
+            <path d="m12 19-7-7 7-7" />
+            <path d="M19 12H5" /></svg
+        ></a>
         <p class="type">Programme</p>
         <div class="titleline"><h1 id="o1-title">Beginner 5×5</h1></div>
         <p class="meta" data-testid="programme-meta">

@@ -1,0 +1,42 @@
+<!-- @dsCard group="Overlays" height=300 subtitle="An ink bubble naming an icon, 14px on-ink: on hover and on keyboard focus (K312); the arrow back's name (K311)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tooltip — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  h2 { margin: 0 0 var(--space-2); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); align-items: flex-start; }
+  .cell { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  .state { margin: 0; color: var(--ink-secondary); }
+  .anchor { position: relative; }
+
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); text-decoration: none; cursor: pointer; }
+  .icon-btn svg { width: 26px; height: 26px; }
+  .icon-btn.is-hover { background: var(--tile); color: var(--ink); }
+  .icon-btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; color: var(--ink); }
+
+  /* The bubble: ink fill, on-ink 14px semibold, radius-sm, 6px under the control, centred on it. */
+  .tip { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; background: var(--ink); color: var(--on-ink); font: 600 14px / 1.2 var(--font-sans); padding: 6px 10px; border-radius: var(--radius-sm); pointer-events: none; }
+  .tip.start { left: 0; transform: none; }
+  .gap { height: 40px; }
+</style>
+</head>
+<body>
+<section aria-labelledby="h-tip">
+  <h2 class="label" id="h-tip">Under an icon</h2>
+  <div class="row">
+    <div class="cell"><p class="caption state">Hover</p>
+      <div class="anchor"><a class="icon-btn is-hover" href="#" aria-label="Back to the week" aria-describedby="t1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><span class="tip start" role="tooltip" id="t1">Back to the week</span></div>
+      <div class="gap"></div></div>
+    <div class="cell"><p class="caption state">Keyboard focus</p>
+      <div class="anchor"><a class="icon-btn is-focus" href="#" aria-label="Back to the week" aria-describedby="t2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><span class="tip start" role="tooltip" id="t2">Back to the week</span></div>
+      <div class="gap"></div></div>
+    <div class="cell"><p class="caption state">Hidden</p>
+      <div class="anchor"><a class="icon-btn" href="#" aria-label="Back to the week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a></div></div>
+  </div>
+</section>
+</body>
+</html>

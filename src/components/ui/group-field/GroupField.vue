@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { MAX_GROUP_NAME } from '@/lib/rowOrder'
 import { plainFieldClass } from '@/components/ui/text-field'
+import { useLabelColumn } from '@/lib/labelColumn'
 import { groupOffers, type GroupOption } from '.'
 
 const props = defineProps<{
@@ -11,6 +12,11 @@ const props = defineProps<{
   groups: GroupOption[]
   /** A new item before its name goes in: there is nothing to put in a group yet. */
   disabled?: boolean
+  /**
+   * In the activity modal's head on a laptop (K330): "Group" at its own width, the words right
+   * after it, beside the name.
+   */
+  inline?: boolean
 }>()
 const emit = defineEmits<{
   /** The group picked, typed or cleared (""), once it is settled: a pick, Enter or leaving. */
@@ -18,8 +24,9 @@ const emit = defineEmits<{
 }>()
 
 const id = useId()
+/** In a label column (the activity's page, K321): "Group" at the left, the field beside it. */
+const beside = useLabelColumn()
 const listId = `${id}-groups`
-const hintId = `${id}-hint`
 const typed = ref(props.value)
 const open = ref(false)
 const hi = ref(0)
@@ -89,70 +96,86 @@ function onBlur(): void {
 
 <!--
   The activity page's Group field (GroupField card, K280): plain words under its label like the
-  page's other fields (K262), "Add to a group" while empty. Typing offers the tracker's groups whose
-  names hold the words, each with its size, and "New group “Archer”" when no group is called that.
-  A pick, Enter or leaving the field saves it; an empty field takes the item out of its group. The
-  ARIA combobox pattern: the list is the input's, and the arrows move through it while the focus
-  stays in the field.
+  page's other fields (K262), "Add to a group" while empty, at the page's text size. In the label
+  column (K321) "Group" sits at the left; in the activity modal's head (K330) at its own width,
+  beside the name. Typing offers the tracker's groups whose names hold the words, each with its
+  size, and "New group “Archer”" when no group is called that. A pick, Enter or leaving the field
+  saves it; an empty field takes the item out of its group. The ARIA combobox pattern: the list is
+  the input's, and the arrows move through it while the focus stays in the field.
 -->
 <template>
-  <div data-slot="group-field" class="relative flex max-w-[520px] flex-col gap-1">
+  <div
+    data-slot="group-field"
+    :data-beside="beside || inline ? '' : undefined"
+    :data-inline="inline ? '' : undefined"
+    :class="
+      inline
+        ? 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-(--label-gap)'
+        : beside
+          ? 'grid grid-cols-[var(--label-col)_minmax(0,1fr)] items-center gap-x-(--label-gap)'
+          : 'flex max-w-[520px] flex-col gap-1'
+    "
+  >
     <label :for="id" class="label text-ink">Group</label>
-    <input
-      :id="id"
-      ref="input"
-      v-model="typed"
-      type="text"
-      role="combobox"
-      autocomplete="off"
-      spellcheck="false"
-      placeholder="Add to a group"
-      :maxlength="MAX_GROUP_NAME"
-      :disabled="disabled"
-      aria-autocomplete="list"
-      :aria-expanded="shown"
-      :aria-controls="listId"
-      :aria-activedescendant="shown ? optionId(hi) : undefined"
-      :aria-describedby="hintId"
-      :class="plainFieldClass"
-      :data-pointer="byPointer ? '' : undefined"
-      data-plain
-      data-slot="group-field-input"
-      data-testid="item-group-field"
-      @input="onInput"
-      @focus="open = true"
-      @pointerdown="byPointer = true"
-      @keydown="onKeydown"
-      @blur="onBlur"
-    />
-    <ul
-      v-show="shown"
-      :id="listId"
-      role="listbox"
-      aria-label="Groups"
-      class="absolute top-full left-[-8px] z-50 mt-1 w-[min(360px,calc(100vw-2*var(--screen-pad-x)))] rounded-lg border border-line bg-panel p-1.5 text-ink shadow-overlay print:hidden"
-      data-testid="item-group-menu"
-    >
-      <li
-        v-for="(offer, i) in offers"
-        :id="optionId(i)"
-        :key="`${offer.size === null ? 'new' : 'old'}:${offer.name}`"
-        role="option"
-        :aria-selected="i === hi"
-        class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-sm px-3 text-base leading-snug hover:bg-tile aria-selected:bg-tile"
-        data-testid="item-group-option"
-        @pointerdown.prevent="pick(i)"
+    <div class="relative min-w-0">
+      <input
+        :id="id"
+        ref="input"
+        v-model="typed"
+        type="text"
+        role="combobox"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Add to a group"
+        :maxlength="MAX_GROUP_NAME"
+        :disabled="disabled"
+        aria-autocomplete="list"
+        :aria-expanded="shown"
+        :aria-controls="listId"
+        :aria-activedescendant="shown ? optionId(hi) : undefined"
+        :class="plainFieldClass"
+        :data-pointer="byPointer ? '' : undefined"
+        data-plain
+        data-slot="group-field-input"
+        data-testid="item-group-field"
+        @input="onInput"
+        @focus="open = true"
+        @pointerdown="byPointer = true"
+        @keydown="onKeydown"
+        @blur="onBlur"
+      />
+      <!-- Under the words, its options' text level with them. -->
+      <ul
+        v-show="shown"
+        :id="listId"
+        role="listbox"
+        aria-label="Groups"
+        class="absolute top-full left-[-8px] z-50 mt-1 rounded-lg border border-line bg-panel p-1.5 text-ink shadow-overlay print:hidden"
+        :class="
+          beside || inline
+            ? 'w-[min(360px,max(280px,calc(100%+16px)))]'
+            : 'w-[min(360px,calc(100vw-2*var(--screen-pad-x)))]'
+        "
+        data-testid="item-group-menu"
       >
-        <span class="min-w-0 break-words">{{
-          offer.size === null ? `New group “${offer.name}”` : offer.name
-        }}</span>
-        <span v-if="offer.size !== null" class="flex-none text-[16px] text-ink-secondary">{{
-          offer.size === 1 ? '1 activity' : `${offer.size} activities`
-        }}</span>
-      </li>
-    </ul>
-    <p :id="hintId" class="caption text-ink-secondary">
-      Activities with the same group fold together under its name in the week.
-    </p>
+        <li
+          v-for="(offer, i) in offers"
+          :id="optionId(i)"
+          :key="`${offer.size === null ? 'new' : 'old'}:${offer.name}`"
+          role="option"
+          :aria-selected="i === hi"
+          class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-sm px-3 text-base leading-snug hover:bg-tile aria-selected:bg-tile"
+          data-testid="item-group-option"
+          @pointerdown.prevent="pick(i)"
+        >
+          <span class="min-w-0 break-words">{{
+            offer.size === null ? `New group “${offer.name}”` : offer.name
+          }}</span>
+          <span v-if="offer.size !== null" class="flex-none text-[16px] text-ink-secondary">{{
+            offer.size === 1 ? '1 activity' : `${offer.size} activities`
+          }}</span>
+        </li>
+      </ul>
+    </div>
   </div>
 </template>

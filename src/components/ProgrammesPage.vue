@@ -11,8 +11,8 @@ import {
   watch,
 } from 'vue'
 import {
+  ArrowLeft,
   Check,
-  ChevronLeft,
   ChevronRight,
   Copy,
   CopyPlus,
@@ -49,6 +49,7 @@ import { useProgrammesStore } from '@/stores/programmes'
 import { useSessionStore } from '@/stores/session'
 import PublishDialog from '@/components/PublishDialog.vue'
 import SharedPreviewDialog from '@/components/SharedPreviewDialog.vue'
+import { Tooltip } from '@/components/ui/tooltip'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
@@ -57,7 +58,6 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { ProgrammeGrid } from '@/components/ui/programme-grid'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TextField } from '@/components/ui/text-field'
-import { TextLink } from '@/components/ui/text-link'
 
 const TABS = [
   ['running', 'Started'],
@@ -445,13 +445,19 @@ const TWO =
     data-testid="programmes-page"
     data-noprint
   >
-    <TextLink
-      href="#/"
-      class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
-      data-testid="back-to-week"
-      @click="backToWeek"
-      ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to the week</TextLink
-    >
+    <Tooltip text="Back to the week">
+      <IconButton
+        label="Back to the week"
+        href="#/"
+        size="week"
+        class="-ml-3 self-start text-ink-secondary hover:text-ink"
+        data-testid="back-to-week"
+        data-page-back
+        @click="backToWeek"
+      >
+        <ArrowLeft />
+      </IconButton>
+    </Tooltip>
     <h1
       :id="ids.heading"
       ref="heading"

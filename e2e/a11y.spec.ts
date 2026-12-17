@@ -53,10 +53,15 @@ test.describe('the style guide passes axe', () => {
     test(theme, async ({ page }) => {
       await openStyleGuide(page, { theme })
       // Its trackers' sections are on the page axe reads (K123, K124): SectionHeader in Edit plan,
-      // with its pen, Add and Delete tracker, and the new tracker page with its four kinds.
+      // its title as its field (W7), the bar's Delete tracker for the tracker on show
+      // (BarAction, K316, K318), and the new tracker page with its four kinds.
       const header = page.locator('#sg-section-header')
-      await expect(header.getByRole('button', { name: /^Rename / }).first()).toBeVisible()
-      await expect(header.getByRole('button', { name: 'Delete tracker' }).first()).toBeVisible()
+      await expect(
+        header.getByRole('textbox', { name: 'Tracker name, Strength' }).first(),
+      ).toBeVisible()
+      await expect(
+        page.locator('#sg-bar-action').getByRole('button', { name: 'Delete tracker, Strength' }),
+      ).toBeVisible()
       const newTracker = page.locator('#sg-new-tracker-page')
       await expect(newTracker.getByRole('button', { name: 'Mobility' }).first()).toBeVisible()
       await expectNoAxeViolations(page)
@@ -114,7 +119,7 @@ test.describe('the app passes axe', () => {
     test(`week view in Edit plan, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
-      // A long press opens Edit plan (K80).
+      // The edit toggle opens Edit plan (1A).
       await callUpBar(page)
       await expectNoAxeViolations(page)
     })
@@ -226,7 +231,7 @@ test.describe('the app passes axe', () => {
       await page.getByTestId('cardio-grid').waitFor()
       await callUpBar(page)
       await page.getByTestId('cardio-grid').getByRole('link', { name: 'Cycling' }).click()
-      await page.getByRole('textbox', { name: 'Name' }).click()
+      await page.getByRole('textbox', { name: 'Name', exact: true }).click()
       await settle(page)
       await expectNoAxeViolations(page)
     })
@@ -235,8 +240,8 @@ test.describe('the app passes axe', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
-      await page.getByTestId('add-exercise').click()
-      await page.getByRole('textbox', { name: 'Name' }).waitFor()
+      await page.keyboard.press('a')
+      await page.getByRole('textbox', { name: 'Name', exact: true }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
     })
@@ -259,7 +264,8 @@ test.describe('the app passes axe', () => {
       await settle(page)
       await expectNoAxeViolations(page)
       await page.keyboard.press('Escape')
-      await page.getByTestId('back-to-week').click()
+      // The modal's ×, the way back to the week (K319).
+      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
       await expect(
         page.getByTestId('exercise-grid').getByTestId('item-detail').first(),
       ).toContainText('3 × 12 → 15 from Wed')
@@ -291,14 +297,17 @@ test.describe('the app passes axe', () => {
       [1280, 900, 'desktop'],
       [390, 844, 'folded, 390px'],
     ] as const) {
-      test(`the new tracker page (K124), its name asked for, ${where}, ${theme}`, async ({
-        page,
-      }) => {
+      test(`New tracker (K124, K322), its name asked for, ${where}, ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width, height })
         await openApp(page, { theme })
         await callUpBar(page)
         await page.getByTestId('add-tracker-button').click()
-        await page.getByRole('heading', { level: 1, name: 'New tracker' }).waitFor()
+        // On a laptop a modal over Edit plan, folded a page (K322).
+        await (
+          width > 1000
+            ? page.getByRole('dialog', { name: 'New tracker' })
+            : page.getByRole('heading', { level: 1, name: 'New tracker' })
+        ).waitFor()
         await page
           .getByRole('group', { name: 'Kind' })
           .getByRole('button', { name: 'Mobility' })
@@ -317,18 +326,18 @@ test.describe('the app passes axe', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
-      await page.getByTestId('delete-cardio').click()
-      await page.getByRole('alertdialog', { name: 'Delete Cardio?' }).waitFor()
+      await page.getByTestId('bar-delete-exercise').click()
+      await page.getByRole('alertdialog', { name: 'Delete Strength?' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
     })
 
-    test(`a tracker being renamed in Edit plan (K124), desktop, ${theme}`, async ({ page }) => {
+    test(`a tracker being renamed in Edit plan (K124, W7), desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
-      await page.getByTestId('rename-exercise').click()
-      await page.getByTestId('name-field-exercise').waitFor()
+      await page.getByTestId('name-field-exercise').click()
+      await expect(page.getByTestId('name-field-exercise')).toBeFocused()
       await settle(page)
       await expectNoAxeViolations(page)
     })

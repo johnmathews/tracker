@@ -1,0 +1,343 @@
+/* The week and an activity's modal this mockup draws (Header, IconButton, WeekGrid, DayMark,
+   Chip, Dialog, ItemPage, GroupField, TextField, SegmentedControl, Switch, FromDay, WorkChart,
+   RecentWeeks cards) in two windows: a laptop (1280 × 800, u = 1) and a phone upright
+   (390 × 844, folded). One frame (.fs) is one window at its real size; proto.js scales it to fit
+   the page. Colours and fonts are the system's tokens; the proposed values are the --candidate-*
+   properties. "Today" (data-look="today") is drawn at the app's own sizes, from main.css. */
+
+/* The proposed values, declared on every themed subtree (and .fs), so a value that names a token
+   resolves in that subtree's theme, and the page's contrast measures see them too. */
+:root, [data-theme], .fs {
+  /* Every option: one body size for labels, values, notes and lines (today 19px, and 16px in the
+     Group field); headings, the name and the controls smaller (today 27px, 40px and 60px). */
+  --candidate-text: 16px;
+  --candidate-h2: 18px;
+  --candidate-title: 28px;
+  --candidate-control: 36px;
+  --candidate-seg-pad: 12px;
+  /* Every option: the label column, narrower (today 176px, with 24px to the value). */
+  --candidate-label-col: 112px;
+  --candidate-label-gap: 12px;
+  /* Every option: the room between a section's lines, between sections, and between columns. */
+  --candidate-line-gap: 6px;
+  --candidate-sec-gap: 10px;
+  --candidate-col-gap: 16px;
+  /* Every option: the modal's padding (today 32px) and its inset from the window (unchanged). */
+  --candidate-modal-pad: 24px;
+  --candidate-modal-inset: 48px;
+  /* Q2 and Weight: a number's box, on the panel's fill with the control border. */
+  --candidate-num-bg: var(--panel);
+  --candidate-num-border: var(--control-border);
+  --candidate-kg-w: 92px;
+  /* Q2 A: the table's Sets and Reps columns (Times a week takes its heading's width). */
+  --candidate-num-col: 84px;
+  --candidate-times-col: 124px;
+  /* Q1 A: tiles. Each section on the tile fill, a hairline edge, the panel's corner. */
+  --candidate-tile-bg: var(--tile);
+  --candidate-tile-edge: var(--line);
+  --candidate-tile-radius: var(--radius-lg);
+  --candidate-tile-pad: 10px 14px 12px;
+  /* Q1 A: a met week's count on a tile. The pen is 4.5:1 short of a hair there in light, so the
+     count turns ink and its underline stays the pen. */
+  --candidate-met-on-tile: var(--ink);
+  /* Q1 B: dividers. A hairline after each heading, to the column's edge, and between columns. */
+  --candidate-rule: var(--line);
+  /* Q1 C: header bands. Each heading on a band of the tile fill across its column. */
+  --candidate-band-bg: var(--tile);
+}
+
+.device { position: relative; width: 100%; }
+.device > .fs { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.fs {
+  position: relative; overflow: hidden; box-sizing: border-box;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+  /* Today's item page sizes (main.css --set-*, K51, K55, K321), at u = 1 on the laptop. */
+  --label: 19px; --text: 19px; --control: 60px; --h2: 27px; --title: 40px; --sec-y: 32px; --gap: 20px;
+  --label-col: 176px; --label-gap: 24px; --ib: 48px; --ibi: 30px; --pad: 48px;
+}
+.fs[data-shape="phone"] { border-radius: 28px;
+  --label: 16px; --text: 18px; --control: 48px; --h2: 22px; --title: 30px; --sec-y: 24px; --gap: 16px;
+  --label-col: 124px; --label-gap: 12px; --ib: 44px; --ibi: 26px; --pad: 16px;
+  /* The phone keeps 44px controls for a thumb; the rest is as the laptop's. */
+  --candidate-control: 44px; --candidate-title: 26px; --candidate-modal-pad: 16px; }
+.fs[data-shape="laptop"] { border-radius: 10px; }
+.fs[data-unroll] { border-radius: 0; background: transparent; }
+.fs:not([data-unroll])::after { content: ""; position: absolute; inset: 0; z-index: 60; pointer-events: none; border: 2px solid var(--line); border-radius: inherit; }
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.fs p, .fs h1, .fs h2, .fs h3, .fs ul, .fs ol { margin: 0; }
+.fs ul, .fs ol { padding: 0; list-style: none; }
+.fs [role="button"], .fs [role="switch"] { cursor: pointer; }
+.fs :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- IconButton. ---- */
+.fs .ib { position: relative; width: var(--ib); height: var(--ib); flex: none; display: grid; place-items: center;
+          border-radius: var(--radius-md); color: var(--ink-secondary); }
+.fs .ib svg.i { width: var(--ibi); height: var(--ibi); }
+.fs .ib:hover { background: var(--tile); color: var(--ink); }
+.fs .ib[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.fs .ib[aria-disabled="true"]:hover { background: none; }
+
+/* ---- The week's band and the WeekGrid on a laptop (Header, WeekGrid, DayMark cards). ---- */
+.fs .band { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+            height: 85px; padding: 28px 38px 12px; }
+.fs .band h1 { grid-column: 2; font: 600 40px / 1.1 var(--font-serif); white-space: nowrap; }
+.fs .ends { display: flex; align-items: center; gap: 2px; margin-block: -8px; }
+.fs .ends.l { grid-column: 1; justify-self: start; }
+.fs .ends.r { grid-column: 3; justify-self: end; }
+.fs .sec { padding: 20px var(--pad) 24px; position: relative; }
+.fs .shead { display: flex; align-items: center; min-height: 48px; margin: 4px 0 12px; }
+.fs .stitle { font: 600 32px / 1.15 var(--font-serif); white-space: nowrap; }
+.fs .lhead { display: flex; border-bottom: 1px solid var(--ink); }
+.fs .lhead .corner { flex: none; width: 320px; }
+.fs .hd { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; height: 92px; padding-bottom: 22px; font: 600 27px / 1.2 var(--font-sans); }
+.fs .lrow { position: relative; display: flex; min-height: 79px; border-bottom: 1px solid var(--line); }
+.fs .lrow .nmc { position: relative; flex: none; width: 320px; display: flex; align-items: center; padding: 8px 0; }
+.fs .lrow .nmw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.fs .lrow > .c { flex: 1 1 0; display: grid; place-items: center; }
+.fs .nm { display: inline-flex; align-items: center; gap: 6px; font: 600 27px / 1.2 var(--font-sans); }
+.fs .nm:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.fs .nm .chev svg.i { width: 22px; height: 22px; color: var(--ink-secondary); }
+.fs .sub { flex-basis: 100%; font: 400 16px / 22px var(--font-sans); color: var(--ink-secondary); }
+.fs .chip { font: 400 19px / 1.3 var(--font-sans); color: var(--ink-secondary); background: var(--tile); border-radius: var(--radius-sm); padding: 0 8px; white-space: nowrap; }
+.fs .bx { --box: 38px; position: relative; width: var(--box); height: var(--box); display: grid; place-items: center; isolation: isolate; flex: none; }
+.fs .bxsvg { position: absolute; inset: -38%; width: 176%; height: 176%; fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.fs .bx .fill { position: absolute; inset: -4%; z-index: -1; border-radius: 14%; background: var(--pen); transform: rotate(var(--t)); }
+.fs .bx[data-m="p"] .fill { background: var(--pen-partial); }
+.fs .bx b { position: relative; font: 700 calc(var(--box) * 0.55) / 1 var(--font-serif); color: var(--canvas); }
+
+/* ---- The modal (Dialog card, Page): scrim at 40%, panel fill, line border, radius-lg, the
+   overlay shadow, centred; the head stays put while the body scrolls. ---- */
+.fs .scrim { position: absolute; inset: 0; z-index: 20; background: var(--scrim); opacity: 0.4; }
+.fs .dlg { position: absolute; z-index: 21; inset: 0; margin: auto; width: var(--w); height: fit-content;
+           max-height: calc(100% - 2 * var(--candidate-modal-inset)); display: flex; flex-direction: column; overflow: hidden;
+           background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+/* Today: always the window's height less 48px above and below (K319). */
+.fs .dlg.tall { height: calc(100% - 96px); max-height: none; }
+.fs .dlg.un { position: relative; inset: auto; margin: 0; max-height: none; height: auto; }
+.fs .m-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 20px 20px 4px 32px; }
+.fs .m-head .sp { flex: 1; }
+.fs .m-head .close { color: var(--ink); }
+.fs .m-kind { font: 600 var(--label) / 1.3 var(--font-sans); color: var(--ink-secondary); }
+.fs .m-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 32px 32px; }
+.fs .un .m-body { overflow: visible; }
+/* A phone: the sheet covers the screen. */
+.fs .sheet { position: absolute; z-index: 21; inset: 0; display: flex; flex-direction: column; background: var(--panel); }
+.fs .sheet.un { position: relative; inset: auto; }
+.fs .sheet .m-head { padding: 8px 8px 0 16px; }
+.fs .sheet .m-body { padding: 4px 16px 24px; }
+.fs .arrange { display: inline-flex; align-items: center; gap: 10px; height: var(--control); padding: 0 14px; border-radius: var(--radius-md);
+               border: 1px solid transparent; font: 600 var(--label) / 1 var(--font-sans); color: var(--ink); white-space: nowrap; }
+.fs .arrange:hover { background: var(--tile); }
+.fs .arrange.on { border-color: var(--control-border); }
+.fs .arrange svg.i { width: 26px; height: 26px; }
+.fs[data-shape="phone"] .arrange svg.i { width: 22px; height: 22px; }
+.fs .tf { display: inline; }
+.fs .tf.ph { color: var(--ink-secondary); }
+.fs .caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--ink); }
+.fs .lede { font: 400 var(--text) / 1.45 var(--font-sans); color: var(--ink-secondary); max-width: 60ch; }
+.fs .lede b, .fs .lede .ink { color: var(--ink); font-weight: 600; }
+.fs .lede .ink { font-weight: 400; }
+.fs .tl { white-space: nowrap; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.fs .note { font: 400 var(--text) / 1.55 var(--font-sans); max-width: 66ch; }
+.fs .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; vertical-align: middle; flex: none; }
+.fs .seg > span { display: grid; place-items: center; height: calc(var(--control) - 2px); padding: 0 22px; font: 600 var(--label) / 1 var(--font-sans); white-space: nowrap; }
+.fs .seg.measure > span { padding: 0 14px; }
+.fs .seg > span + span { border-left: 1px solid var(--control-border); }
+.fs .seg > span[data-on] { background: var(--ink); color: var(--on-ink); }
+.fs[data-shape="phone"] .seg > span { padding: 0 14px; }
+.fs .btn { height: var(--control); padding: 0 22px; display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
+           border: 1px solid var(--control-border); border-radius: var(--radius-md); font: 600 var(--label) / 1 var(--font-sans); white-space: nowrap; color: var(--ink); }
+.fs .btn svg.i { width: 24px; height: 24px; }
+.fs[data-shape="phone"] .btn { padding: 0 16px; }
+.fs .stand { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 320px; }
+.fs .stand .btn { align-self: center; }
+
+/* Work (WorkChart card) and Recent weeks (RecentWeeks card), sized by the look's --text. */
+.fs .work { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fs .wk-h { font: 600 var(--label) / 1.3 var(--font-sans); }
+.fs .legend { display: flex; gap: 20px; font: 400 14px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .legend span { display: inline-flex; align-items: center; gap: 8px; }
+.fs .legend i { width: 18px; height: 12px; border-radius: 2px; }
+.fs .legend .lp { border: 1.5px solid var(--ink-secondary); }
+.fs .legend .ld { background: var(--pen); }
+.fs .chart { position: relative; padding-left: 36px; margin-top: 4px; }
+.fs .chart .unit { position: absolute; left: 0; top: -6px; font: 400 13px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .plot { position: relative; height: var(--chart-h, 200px); margin: 22px 0 24px; }
+.fs .gl { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 100%); border-top: 1px solid var(--line); }
+.fs .gl span { position: absolute; right: calc(100% + 8px); top: -8px; font: 400 13px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .bcols { position: absolute; inset: 0; display: flex; }
+.fs .col { position: relative; flex: 1 1 0; display: flex; justify-content: center; }
+.fs .col[data-now]::before { content: ""; position: absolute; inset: -10px 8% 0; background: var(--tile); border-radius: var(--radius-sm); }
+.fs .bars { position: relative; width: 44%; height: 100%; }
+.fs .bars span { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--h) * 100%); }
+.fs .bars .done { background: var(--pen); }
+.fs .bars .plan { border: 1.5px solid var(--ink-secondary); }
+.fs .wl { position: absolute; top: calc(100% + 6px); font: 400 12px / 1 var(--font-sans); color: var(--ink-secondary); white-space: nowrap; }
+.fs .col[data-now] .wl { color: var(--ink); font-weight: 600; }
+.fs .col:nth-child(even):not([data-now]) .wl { visibility: hidden; }
+.fs .rw { display: flex; flex-direction: column; gap: var(--rw-gap, 18px); }
+.fs .rw ol { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 14px; }
+.fs .rw li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; border-top: 1px solid var(--line);
+             padding: var(--rw-pad, 8px) 0; font: 400 var(--text) / 1.5 var(--font-sans); }
+.fs .rw li:last-child { border-bottom: 1px solid var(--line); }
+.fs .rw li[data-now] .rwd { font-weight: 600; }
+.fs .rwb { display: flex; gap: 6px; }
+.fs .rwb .bx { --box: var(--rw-box, 24px); }
+.fs .rwb .bx b { font-size: calc(var(--box) * 0.6); }
+.fs .rwc { color: var(--ink-secondary); white-space: nowrap; }
+.fs .rwc[data-met] { color: var(--pen); font-weight: 600; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.22em; }
+.fs [data-q1="a"] .rwc[data-met] { color: var(--candidate-met-on-tile); text-decoration-color: var(--pen); }
+.fs[data-shape="phone"] .rwb { gap: 3px; }
+.fs[data-shape="phone"] .rw ol { column-gap: 10px; }
+
+/* =================== Today (data-look="today"): the modal as built. =================== */
+.fs [data-look="today"] .t-title { font: 600 var(--title) / 1.15 var(--font-serif); margin: 4px 0 28px; }
+.fs .sheet[data-look="today"] .t-title { margin-top: 4px; }
+.fs .t-lede { font: 400 var(--text) / 1.45 var(--font-sans); color: var(--ink-secondary); margin: -12px 0 28px; max-width: 60ch; }
+.fs .kv { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); align-items: center; column-gap: var(--label-gap); min-height: var(--control); }
+.fs .kv > .k { font: 600 var(--label) / 1.3 var(--font-sans); }
+.fs .kv > .v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.fs .kvs { display: flex; flex-direction: column; gap: 8px; }
+.fs .tx { font: 400 var(--text) / 1.5 var(--font-sans); color: var(--ink); min-width: 0; }
+.fs .tx.ph { color: var(--ink-secondary); }
+/* The Group field's input: plainFieldClass's text-base, 16px, beside 19px labels and values. */
+.fs .tx.small { font-size: 16px; }
+/* A plain input clips a hint longer than its box, with an ellipsis (text-ellipsis). */
+.fs .tx.cut { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs .t-group { margin-bottom: 20px; }
+.fs .t-row { display: grid; column-gap: 48px; }
+.fs .dlg .t-row[data-cols="halves"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fs .dlg .t-row[data-cols="wide-first"] { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+.fs .t-sec { display: flex; flex-direction: column; gap: 16px; border-top: 1px solid var(--line); padding: var(--sec-y) 0; min-width: 0; }
+.fs .t-sec h2 { font: 600 var(--h2) / 1.2 var(--font-sans); }
+.fs .t-body { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.fs .t-split { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); column-gap: 48px; align-items: start; }
+.fs .sheet .t-split { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+.fs .t-wt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fs .t-kg { display: inline-flex; align-items: center; gap: 4px; font: 400 var(--text) / 1.5 var(--font-sans); }
+.fs .t-kg .tx { width: 4.5ch; }
+.fs .sheet[data-look="today"] .kv:has(.seg.measure) { grid-template-columns: 1fr; row-gap: 8px; }
+
+/* =================== Next (data-look="next"): the compact modal. =================== */
+.fs [data-look="next"] {
+  --label: var(--candidate-text); --text: var(--candidate-text); --control: var(--candidate-control);
+  --h2: var(--candidate-h2); --ib: 40px; --ibi: 24px;
+  --rw-gap: 4px; --rw-pad: 2px; --rw-box: 18px; --chart-h: 88px;
+}
+.fs .sheet[data-look="next"] { --ib: 44px; }
+/* The compact page's lines: notes and recent weeks a little tighter than the app's. */
+.fs [data-look="next"] .note { line-height: 1.45; }
+.fs [data-look="next"] .rw li { line-height: 1.3; padding-block: 3px; }
+.fs .n-head { padding: 10px 14px 8px var(--candidate-modal-pad); align-items: center; border-bottom: 1px solid var(--line); }
+.fs .sheet[data-look="next"] .m-head { padding: 8px 8px 0 16px; }
+.fs .n-titles { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.fs .n-title { font: 600 var(--candidate-title) / 1.15 var(--font-serif); overflow-wrap: anywhere; }
+.fs .sheet .n-titles { margin: 0 0 14px; }
+.fs [data-look="next"] .arrange { height: var(--candidate-control); padding: 0 12px; gap: 8px; }
+.fs [data-look="next"] .arrange svg.i { width: 20px; height: 20px; }
+.fs .dlg[data-look="next"] .m-body { padding: 12px var(--candidate-modal-pad) 18px; }
+.fs .sheet[data-look="next"] .m-body { padding: 4px var(--candidate-modal-pad) 24px; }
+.fs [data-look="next"] .btn { height: var(--candidate-control); padding: 0 14px; gap: 8px; }
+.fs [data-look="next"] .btn svg.i { width: 20px; height: 20px; }
+.fs [data-look="next"] .seg > span { height: calc(var(--candidate-control) - 2px); padding: 0 var(--candidate-seg-pad); }
+.fs [data-look="next"] .seg.measure > span { padding: 0 10px; }
+
+/* A key and its value: the label column, every line the control's height. */
+.fs .nkvs { display: flex; flex-direction: column; gap: var(--candidate-line-gap); }
+.fs .nkv { display: grid; grid-template-columns: var(--candidate-label-col) minmax(0, 1fr); align-items: center;
+           column-gap: var(--candidate-label-gap); min-height: var(--candidate-control); }
+.fs .nk { font: 600 var(--candidate-text) / 1.3 var(--font-sans); }
+.fs .nv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.fs .ntx { font: 400 var(--candidate-text) / 1.5 var(--font-sans); color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.fs .ntx.ph { color: var(--ink-secondary); }
+/* A line of words (Group, the Details): a line of text tall, not a control's height. */
+.fs .nkv.w { min-height: 28px; }
+.fs .wk-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fs .n-head .n-group { margin-left: 40px; grid-template-columns: auto minmax(0, 1fr); align-self: flex-end; margin-bottom: 4px; }
+.fs .sheet .n-group { margin-bottom: 12px; }
+
+/* The columns: two on the laptop (Q3 A and C), one (Q3 B, and every phone). */
+.fs .n-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--candidate-col-gap); align-items: start; }
+.fs .n-col { display: flex; flex-direction: column; gap: var(--candidate-sec-gap); min-width: 0; }
+.fs .n-remove { margin-top: 2px; }
+.fs .n-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fs .n-sec h2 { font: 600 var(--candidate-h2) / 1.25 var(--font-sans); }
+.fs .n-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fs .pf { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* The plan beside its Work in one column 720 wide (Q3 B); under it in a column of two. */
+.fs .psplit { display: flex; flex-direction: column; gap: 14px; }
+.fs .dlg[data-q3="b"] .psplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 200px); column-gap: 20px; align-items: start; }
+/* On a phone the three choices go under their labels, as the table's numbers do, so Weight's
+   kg box stays on the line with In kg. */
+.fs[data-shape="phone"] .pf .nkv { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+.fs[data-shape="phone"] .pline { row-gap: 4px; }
+.fs[data-shape="phone"] .pline .pk { flex-basis: 100%; }
+
+/* Q1 A: tiles. */
+.fs [data-q1="a"] .n-sec { background: var(--candidate-tile-bg); border: 1px solid var(--candidate-tile-edge);
+                           border-radius: var(--candidate-tile-radius); padding: var(--candidate-tile-pad); }
+/* Q1 B: dividers. The heading, then a hairline to the column's edge; a hairline between columns. */
+.fs [data-q1="b"] .n-sec h2 { display: flex; align-items: center; gap: 12px; }
+.fs [data-q1="b"] .n-sec h2::after { content: ""; flex: 1; border-top: 1px solid var(--candidate-rule); }
+.fs [data-q1="b"] .n-col { gap: 18px; }
+.fs [data-q1="b"] .n-cols { column-gap: 0; }
+.fs [data-q1="b"] .n-cols > .n-col + .n-col { border-left: 1px solid var(--candidate-rule); padding-left: 20px; margin-left: 20px; }
+.fs [data-q1="b"] .n-cols > .n-col:first-child { padding-right: 0; }
+.fs .dlg[data-q1="b"] .n-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* Q1 C: header bands. */
+.fs [data-q1="c"] .n-sec h2 { background: var(--candidate-band-bg); border-radius: var(--radius-sm); padding: 5px 10px; }
+.fs [data-q1="c"] .n-body { padding: 0 2px; }
+.fs [data-q1="c"] .n-col { gap: 16px; }
+
+/* Q2 A: the plan's numbers as a table, labels over one row of boxes. */
+.fs .ptab { display: grid; grid-template-columns: var(--candidate-num-col) var(--candidate-num-col) var(--candidate-times-col); border: 1px solid var(--candidate-num-border);
+            border-radius: var(--radius-md); overflow: hidden; align-self: flex-start; background: var(--candidate-num-bg); }
+.fs .ptr { display: contents; }
+.fs .ptr > span + span { border-left: 1px solid var(--candidate-num-border); }
+.fs .ptr.hd > span { padding: 5px 10px 4px; font: 600 var(--candidate-text) / 1.3 var(--font-sans); border-bottom: 1px solid var(--candidate-num-border); }
+.fs .ptab .nbox { display: block; width: 100%; min-width: 0; height: var(--candidate-control); border: 0; border-radius: 0; padding: 0 10px; background: transparent; }
+/* Q2 B: one bordered group, the numbers as a sentence, the choices under it. */
+.fs .psent { display: flex; flex-direction: column; gap: var(--candidate-line-gap); }
+.fs .pline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: var(--candidate-control); font: 400 var(--candidate-text) / 1.4 var(--font-sans); }
+.fs .pline .pk { font-weight: 600; flex: 0 0 var(--candidate-label-col); }
+.fs .pline.nums { padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.fs .psent .nbox { width: 52px; }
+.fs .pline .np { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* A number's box (Q2), and Weight's kg box. */
+.fs .nbox, .fs .kgbox input { font: 400 var(--candidate-text) / 1 var(--font-sans); color: var(--ink); font-variant-numeric: tabular-nums; }
+.fs .nbox { height: var(--candidate-control); padding: 0 10px; border: 1px solid var(--candidate-num-border); border-radius: var(--radius-sm);
+            background: var(--candidate-num-bg); outline-offset: 1px; }
+.fs .wt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.fs .kgbox { display: inline-flex; align-items: center; width: var(--candidate-kg-w); height: var(--candidate-control); padding: 0 10px;
+             border: 1px solid var(--candidate-num-border); border-radius: var(--radius-sm); background: var(--candidate-num-bg); flex: none; }
+.fs .kgbox:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.fs .kgbox input { width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; outline: none; }
+.fs .kgbox input::placeholder { color: var(--ink-secondary); }
+.fs .kgbox .sfx { font: 400 var(--candidate-text) / 1 var(--font-sans); color: var(--ink-secondary); padding-left: 4px; }
+.fs .lede.fd { font-size: var(--candidate-text); }
+
+/* Arranging: each section as its heading, Show, and its moves; Q3 A adds a move across. */
+.fs .ar-line { margin-bottom: 12px; }
+.fs .ar-cap { font: 600 var(--candidate-text) / 1.3 var(--font-sans); color: var(--ink-secondary); }
+.fs .ar-row { display: flex; align-items: center; gap: 10px; }
+.fs .ar-row h2 { flex: 1; min-width: 0; }
+.fs [data-q1="b"] .ar-row h2::after { display: none; }
+.fs [data-q1="b"] .n-sec.ar { border-bottom: 1px solid var(--candidate-rule); padding-bottom: 8px; }
+.fs [data-q1="c"] .ar-row h2 { background: none; padding: 0; }
+.fs [data-q1="c"] .n-sec.ar { background: var(--candidate-band-bg); border-radius: var(--radius-sm); padding: 4px 6px 4px 10px; }
+.fs .n-sec.ar { padding-block: 6px; }
+.fs .n-sec.ar[data-hidden] h2 { color: var(--ink-secondary); }
+.fs .ar-moves { display: flex; gap: 2px; min-width: 84px; justify-content: flex-end; }
+.fs .swl { display: inline-flex; align-items: center; gap: 8px; font: 600 var(--candidate-text) / 1 var(--font-sans); }
+.fs .sw { position: relative; width: 40px; height: 24px; border-radius: var(--radius-full); border: 1px solid var(--control-border); background: var(--panel); flex: none; }
+.fs .sw i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--control-border); }
+.fs .sw[data-on] { background: var(--ink); border-color: var(--ink); }
+.fs .sw[data-on] i { left: 19px; background: var(--on-ink); }
+/* A phone has one column: Q3 A's two lists stack, the left one first, each under its caption. */
+.fs .sheet .n-cols { grid-template-columns: minmax(0, 1fr); row-gap: 18px; }
+.fs .sheet[data-q1="b"] .n-cols > .n-col + .n-col { border-left: 0; padding-left: 0; margin-left: 0; }
+/* Folded, the Switch's word goes, as in the app: its own name says it (ItemPage card, Arranging). */
+.fs .sheet .swt { display: none; }
+.fs .sheet .ar-moves { min-width: 0; }

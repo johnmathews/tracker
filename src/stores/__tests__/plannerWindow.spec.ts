@@ -121,8 +121,18 @@ describe('the week view’s columns (K243)', () => {
 })
 
 describe('the shade on an even week’s days (K248)', () => {
-  it('shades the days of an even-numbered week in a rolling window, none in Mon–Sun or Edit plan', () => {
+  it('shades no day by default, Shade even weeks being off', () => {
     const p = usePlannerStore()
+    expect([p.shadeWeeks, p.shadeWeeksKnown]).toEqual([false, false])
+    p.setWeekView('last14')
+    expect(p.days.some((d) => d.shade)).toBe(false)
+    p.setWeekView('last7')
+    expect(p.days.some((d) => d.shade)).toBe(false)
+  })
+
+  it('shades the days of an even-numbered week in a rolling window, none in Mon–Sun or Edit plan, once Shade even weeks is on', () => {
+    const p = usePlannerStore()
+    p.setShadeWeeks(true)
     // Mon–Sun: week 50, even, but one week has no shade.
     expect(p.days.map((d) => d.shade)).toEqual(Array(7).fill(false))
     p.setWeekView('last14')

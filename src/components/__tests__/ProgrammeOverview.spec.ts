@@ -143,7 +143,7 @@ describe('the programme overview (spec §9.2)', () => {
   it('is ItemPage’s head with no bar: Back, “Programme”, the name and its line', async () => {
     await openOverview()
     expect(wrapper.find('[data-slot="bar"]').exists()).toBe(false)
-    expect(byTestId('back-to-week').text()).toBe('Back to the week')
+    expect(byTestId('back-to-week').attributes('aria-label')).toBe('Back to the week')
     expect(overview().text()).toContain('Programme')
     expect(overview().get('h1').text()).toBe('Beginner 5×5')
     expect(byTestId('programme-meta').text()).toBe(
@@ -163,7 +163,7 @@ describe('the programme overview (spec §9.2)', () => {
     location.hash = '#/programme/t1'
     await settle()
     const link = byTestId('back-to-programmes')
-    expect(link.text()).toBe('Back to programmes')
+    expect(link.attributes('aria-label')).toBe('Back to programmes')
     expect(link.attributes('href')).toBe('#/programmes')
     expect(overview().find('[data-testid="back-to-week"]').exists()).toBe(false)
     await link.trigger('click')

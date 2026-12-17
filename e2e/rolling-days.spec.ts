@@ -37,6 +37,17 @@ async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14
   await settle(page)
 }
 
+/** Settings › Appearance › Shade even weeks on, then back to the week. */
+async function shadeOn(page: Page) {
+  await page.goto('/#/settings/appearance')
+  const shade = page.getByTestId('shade-weeks')
+  await expect(shade).toHaveAttribute('aria-checked', 'false')
+  await shade.click()
+  await expect(shade).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('link', { name: 'Back to the week' }).click()
+  await settle(page)
+}
+
 test.describe('desktop, 1280 wide', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -86,9 +97,14 @@ test.describe('desktop, 1280 wide', () => {
 test.describe('an even week’s shade and the sliding days (K248–K250)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('shades week 42 in Last 14 days, and Mon–Sun not at all', async ({ page }) => {
+  test('shades week 42 in Last 14 days once Shade even weeks is on, and Mon–Sun not at all', async ({
+    page,
+  }) => {
     await openApp(page)
     await pickView(page, 'Last 14 days')
+    // Off by default: every week shares one background.
+    await expect(strength(page).locator('[data-shade]')).toHaveCount(0)
+    await shadeOn(page)
     // 8–11 October in week 41, 12–18 in week 42, 19–21 in week 43.
     const shaded = await strength(page)
       .locator('[data-testid="day-head"]')
@@ -223,7 +239,11 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
     await expect(label).toHaveText('19–25 October')
     const grid = strength(page)
     expect(await onShow(grid)).toBe(-1)
-    // It opens on this week, Sunday its last day, with weeks before it, shaded by their number.
+    // No stripes by default; with Shade even weeks on, weeks are shaded by their number.
+    expect(await grid.locator('[data-testid="day-head"][data-shade]').count()).toBe(0)
+    await shadeOn(page)
+    expect(await onShow(grid)).toBe(-1)
+    // It opens on this week, Sunday its last day, with weeks before it.
     const names = await grid
       .locator('[data-testid="day-head"]')
       .evaluateAll((els) =>
@@ -350,7 +370,7 @@ test.describe('phone on its side, 750 × 340', () => {
     expect(await onShow(strength(page))).toBe(14)
   })
 
-  test("each tracker's name heads its screen, clear of the handle pinned at the top (K251)", async ({
+  test("each tracker's name heads its screen, after the edit toggle (K251, 1A)", async ({
     page,
   }) => {
     await openApp(page)
@@ -365,22 +385,10 @@ test.describe('phone on its side, 750 × 340', () => {
     expect(box.width).toBeGreaterThan(20)
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(340)
-    // The handle's pill (the bar's, outside main: the band's is hidden with it) touches no text on
-    // the screen: the title, a day's name or an item's.
-    const pill = (await page.locator('[data-slot="bar-handle"]:not(main *) > span').boundingBox())!
-    const hits = await screen
-      .locator('h2, [data-slot="day-name"], [data-testid="item-name"]')
-      .evaluateAll(
-        (els, p) =>
-          els
-            .map((el) => el.getBoundingClientRect())
-            .filter(
-              (r) =>
-                r.left < p.x + p.width && r.right > p.x && r.top < p.y + p.height && r.bottom > p.y,
-            ).length,
-        pill,
-      )
-    expect(hits).toBe(0)
+    // The edit toggle starts the line, before the title; no handle is pinned at the top.
+    const toggle = (await screen.getByRole('button', { name: 'Edit plan' }).boundingBox())!
+    expect(toggle.x + toggle.width).toBeLessThanOrEqual(box.x + 1)
+    await expect(page.locator('[data-slot="bar-handle"]')).toHaveCount(0)
   })
 })
 

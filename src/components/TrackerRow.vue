@@ -204,11 +204,11 @@ const off = (i: number): boolean => props.planned?.[i] === false
     <th
       scope="row"
       role="rowheader"
-      class="py-2 pr-1.5 pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:items-center screen:pl-0 short:py-0"
+      class="py-(--grid-name-y) pr-1.5 pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:items-center screen:pl-0 short:py-0"
       :class="[
         CELL.rule,
         grip && 'relative',
-        'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-[calc(var(--n)*10)] folded:pr-0 folded:pb-0.5',
+        'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
       ]"
     >
       <!-- Folded, held at the left edge while a 14-day window's days scroll under it (K247). -->

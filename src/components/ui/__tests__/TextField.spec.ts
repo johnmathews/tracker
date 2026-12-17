@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { defineComponent, h, provide } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { LABEL_COLUMN } from '@/lib/labelColumn'
 import { TextField, plainFieldClass, textFieldVariants } from '@/components/ui/text-field'
 
 type Props = InstanceType<typeof TextField>['$props']
@@ -195,5 +197,31 @@ describe('TextField', () => {
     expect(input.element.value).toBe('Squats')
     await wrapper.setProps({ modelValue: 'Lunges' })
     expect(input.element.value).toBe('Lunges')
+  })
+})
+
+describe('TextField beside its label (K321)', () => {
+  it('puts the label in the label column and the input to its right, inside a label column', () => {
+    const Host = defineComponent({
+      setup() {
+        provide(LABEL_COLUMN, true)
+        return () => h(TextField, { label: 'Sets', id: 'sets', plain: true, error: 'Too many.' })
+      },
+    })
+    const wrapper = mount(Host)
+    const root = wrapper.get('[data-slot="text-field"]')
+    expect(root.attributes('data-beside')).toBe('')
+    expect(root.classes()).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-[var(--label-col)_minmax(0,1fr)]']),
+    )
+    // The message sits under the value, in its column.
+    expect(wrapper.get('[data-slot="inline-message"]').classes()).toContain('col-start-2')
+  })
+
+  it('keeps the label over the input elsewhere', () => {
+    const wrapper = mountField({ label: 'Sets' })
+    const root = wrapper.get('[data-slot="text-field"]')
+    expect(root.attributes('data-beside')).toBeUndefined()
+    expect(root.classes()).toContain('flex-col')
   })
 })

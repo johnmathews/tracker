@@ -86,7 +86,7 @@
   [data-rest-look="band"] tbody tr:last-child td.d.rest { position: relative; }
   [data-rest-look="band"] tbody tr:last-child td.d.rest::after { content: ""; position: absolute; top: calc(100% + 1px); left: 6px; right: 6px;
     height: 9px; background: var(--rest-band); border-radius: 0 0 12px 12px; pointer-events: none; }
-  /* An even week's days in a rolling window take tile down the column (K248), under a rest day's
+  /* With Shade even weeks on (K301; off by default), an even week's days in a rolling window take tile down the column (K248), under a rest day's
      band, which paints as an image from the content box here. A shaded day's name takes tile-hover
      under the pointer. */
   .d.shade { background-color: var(--tile); }
@@ -248,7 +248,7 @@
 <div class="specimens" id="rest-states" inert></div>
 
 <div class="gap"></div>
-<p class="variant label">A rolling window, Last 7 or Last 14 days (K243): each day its own week's, no box where that week doesn't plan the item (K244), and an even week shaded (K248)</p>
+<p class="variant label">A rolling window, Last 7 or Last 14 days (K243): each day its own week's, no box where that week doesn't plan the item (K244), and, with Shade even weeks on, an even week shaded (K248, K301)</p>
 <div class="specimens" id="rolling" inert></div>
 
 <div class="gap"></div>
@@ -416,7 +416,7 @@
   document.getElementById('rolling').innerHTML = [
     mini({ caption: 'Planned in both weeks', heads: [{ d: 'Sat' }, { d: 'Sun', rest: true }, { d: 'Mon' }], marks: ['zigzag', null, 'hatch'] }),
     mini({ caption: 'Dropped this week: no box from Monday', heads: [{ d: 'Sat' }, { d: 'Sun', rest: true }, { d: 'Mon' }], marks: ['solid', null, 'off'] }),
-    mini({ caption: 'An even week shaded (K248), its rest day banded over the shade', heads: [{ d: 'Sat', shade: true }, { d: 'Sun', rest: true, shade: true }, { d: 'Mon' }], marks: ['zigzag', null, 'hatch'] }),
+    mini({ caption: 'Shade even weeks on (K301): an even week shaded (K248), its rest day banded over the shade', heads: [{ d: 'Sat', shade: true }, { d: 'Sun', rest: true, shade: true }, { d: 'Mon' }], marks: ['zigzag', null, 'hatch'] }),
     mini({ caption: 'A shaded day’s name under the pointer: tile-hover', heads: [{ d: 'Sat', shade: true, state: 'hover' }, { d: 'Mon' }], marks: [null, null] }),
   ].join('');
 })();

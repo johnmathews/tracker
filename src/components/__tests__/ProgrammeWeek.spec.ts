@@ -1,6 +1,7 @@
 /**
  * A programme tracker in the week (PlannerScreen card's programme screen, K146, spec §9.5): its
- * title line ends with "Week 4 of 8", a link to the overview; a locked day has a lock by its name
+ * Work icon, by the week or on a short screen's title line, is named for "Week 4 of 8" and opens
+ * the overview, and it has no Add; a locked day has a lock by its name
  * and boxes that don't press, by the server's today; a paused activity's row reads its sentence in
  * place of its boxes; and Edit plan leaves its items alone.
  */
@@ -14,6 +15,7 @@ import { useSyncStore } from '@/stores/sync'
 import type { Run } from '@/lib/programmes'
 import type { Tracker } from '@/lib/trackers'
 import { USER, emptySection, emptyState, signedIn } from '@/lib/__tests__/signedIn'
+import { showScreen } from '@/lib/__tests__/showScreen'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { withProgrammes, type Call } from './programmesApi'
 import RUN_JSON from '@/lib/__tests__/programmes/run.json'
@@ -128,52 +130,69 @@ afterEach(() => {
 })
 
 describe('a programme tracker’s screen (K146)', () => {
-  it('ends its title line with the programme week, a link to the overview', async () => {
+  it('has Work, named for the programme week, opening the overview, and no Add', async () => {
     await mountWeek()
-    const link = screen('t1').get('[data-testid="programme-week-link"]')
-    expect(link.text()).toBe('Week 4 of 8')
-    expect(link.attributes('href')).toBe('#/programme/t1')
-    expect(link.attributes('aria-label')).toBe('Week 4 of 8. Open the programme')
-    expect(link.find('svg').attributes('aria-hidden')).toBe('true')
-    // An ordinary tracker's title line has none.
-    expect(screen('exercise').find('[data-testid="programme-week-link"]').exists()).toBe(false)
-  })
-
-  it('shows no Add on a press under its rows, as an ordinary tracker does (K236)', async () => {
-    await mountWeek()
-    const press = (id: string) =>
-      screen(id).element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 500 }))
-    press('t1')
+    // On a short screen's title line.
+    const work = screen('t1').get('[data-testid="line-work-t1"]')
+    expect(work.element.tagName).toBe('A')
+    expect(work.attributes('href')).toBe('#/programme/t1')
+    expect(work.attributes('aria-label')).toBe('Week 4 of 8. Open the programme')
+    expect(work.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(screen('t1').find('[data-testid="line-add-t1"]').exists()).toBe(false)
+    // In the band, with its screen on show.
+    const sections = [...document.querySelectorAll<HTMLElement>('section[data-planner-screen]')]
+    const at = sections.findIndex((s) => s.dataset.tracker === 't1')
+    sections.forEach((s, i) => {
+      const top = (i - at) * 800
+      s.getBoundingClientRect = () =>
+        ({
+          top,
+          bottom: top + 800,
+          height: 800,
+          left: 0,
+          right: 0,
+          width: 0,
+          x: 0,
+          y: top,
+        }) as DOMRect
+    })
+    window.dispatchEvent(new Event('scroll'))
     await flushPromises()
-    expect(screen('t1').find('[data-slot="blank-space"]').exists()).toBe(false)
-    press('exercise')
-    await flushPromises()
-    expect(screen('exercise').find('[data-slot="blank-space"]').exists()).toBe(true)
+    const band = wrapper.get('[data-slot="week-band"]')
+    expect(band.get('[data-slot="band-work"]').attributes('href')).toBe('#/programme/t1')
+    expect(band.get('[data-slot="band-work"]').attributes('aria-label')).toBe(
+      'Week 4 of 8. Open the programme',
+    )
+    expect(band.find('[data-slot="band-add"]').exists()).toBe(false)
+    // An ordinary tracker's Work opens its Work page.
+    expect(screen('exercise').get('[data-testid="line-work-exercise"]').attributes('href')).toBe(
+      '#/work/exercise',
+    )
   })
 
   it('names the programme week of the week on screen, and a week a change split', async () => {
     await mountWeek()
+    const label = () => screen('t1').get('[data-testid="line-work-t1"]').attributes('aria-label')
     usePlannerStore().nextWeek()
     await settle()
-    expect(screen('t1').get('[data-testid="programme-week-link"]').text()).toBe('Week 5 of 8')
+    expect(label()).toBe('Week 5 of 8. Open the programme')
     const split = structuredClone(RUN)
     split.grid.weeks[3]!.programmeWeeks = [4, 5]
     wrapper.unmount()
     await mountWeek(split)
-    expect(screen('t1').get('[data-testid="programme-week-link"]').text()).toBe(
-      'Weeks 4 and 5 of 8',
-    )
+    expect(label()).toBe('Weeks 4 and 5 of 8. Open the programme')
   })
 
   it('words the state’s summary until the run has loaded', async () => {
+    const label = () => screen('t1').get('[data-testid="line-work-t1"]').attributes('aria-label')
     await mountWeek(RUN, '2026-11-12', { hold: true })
-    expect(screen('t1').get('[data-testid="programme-week-link"]').text()).toBe('Week 4 of 8')
+    expect(label()).toBe('Week 4 of 8. Open the programme')
     wrapper.unmount()
     await mountWeek(RUN, '2026-11-12', { hold: true, summary: { status: 'upcoming', week: null } })
-    expect(screen('t1').get('[data-testid="programme-week-link"]').text()).toBe('Starts Fri 23 Oct')
+    expect(label()).toBe('Starts Fri 23 Oct. Open the programme')
     wrapper.unmount()
     await mountWeek(RUN, '2026-11-12', { hold: true, summary: { status: 'ended', week: null } })
-    expect(screen('t1').get('[data-testid="programme-week-link"]').text()).toBe('The programme')
+    expect(label()).toBe('The programme. Open the programme')
   })
 })
 
@@ -344,12 +363,35 @@ describe('Edit plan on a programme tracker (spec §9.5)', () => {
     await mountWeek()
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     await settle()
-    expect(screen('t1').find('[data-testid="add-t1"]').exists()).toBe(false)
-    expect(screen('t1').find('[data-testid="delete-t1"]').exists()).toBe(true)
-    expect(screen('t1').find('[data-testid="programme-week-link"]').exists()).toBe(false)
+    // On show, the bar has Delete tracker for it, as the line had (K122), and no Add (K316, K318).
+    showScreen('t1')
+    await flushPromises()
+    const bar = wrapper.get('[data-slot="bar"]')
+    expect(bar.find('[data-testid^="bar-add-"]').exists()).toBe(false)
+    expect(bar.get('[data-testid^="bar-delete-"]').attributes('aria-label')).toBe(
+      `Delete tracker, ${screen('t1').get('h2').text()}`,
+    )
+    expect(screen('t1').find('[data-testid="add-icon-t1"]').exists()).toBe(false)
+    expect(screen('t1').find('[data-testid="line-work-t1"]').exists()).toBe(false)
     expect(screen('t1').get('[data-testid="item-name"]').attributes('href')).toBe('#/item/t1/squat')
-    // An ordinary tracker keeps its Add.
-    expect(screen('exercise').find('[data-testid="add-exercise"]').exists()).toBe(true)
+    // The A key adds nothing to it, where the bar shows (K318); an ordinary tracker takes it.
+    const key = () => {
+      ;(bar.get('[data-testid^="bar-delete-"]').element as HTMLElement).getClientRects = () =>
+        [{ width: 84, height: 60 }] as unknown as DOMRectList
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }),
+      )
+    }
+    key()
+    await flushPromises()
+    expect(location.hash).not.toContain('#/new/')
+    showScreen('exercise')
+    await flushPromises()
+    expect(bar.find('[data-testid^="bar-add-"]').exists()).toBe(false)
+    key()
+    await flushPromises()
+    expect(location.hash).toBe('#/new/exercise')
+    history.replaceState(null, '', location.pathname)
   })
 })
 

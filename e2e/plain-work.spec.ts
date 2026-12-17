@@ -1,9 +1,9 @@
 // The Work chart on a plain tracker (K289, K291; mockup 261216-plan-changes-from-a-day, option 4C),
 // at phone width: Push Ups' page ends its plan with its chart, each week labelled by its Monday's
 // date, this week's planned and done as the server counts them (spec §7: 3 × 12 on Monday and
-// Tuesday, 3 × 15 from Wednesday, three times a week, plans 127 reps); and "Work" on the tracker's
-// title line opens the tracker's Work page, its total in reps and the sentence naming what it
-// leaves out, then a chart per activity.
+// Tuesday, 3 × 15 from Wednesday, three times a week, plans 127 reps); and Work, the up-trend icon
+// at the week band's right end (W2, 1A), opens the tracker's Work page, its total in reps and the
+// sentence naming what it leaves out, then a chart per activity.
 import { expect, test } from '@playwright/test'
 import {
   PLAIN_PUSH_UPS as PUSH_UPS,
@@ -33,7 +33,7 @@ test('Push Ups’ page ends its plan with its Work chart, labelled by date (K289
   expect(asked).toEqual(['/api/trackers/exercise/work?weeks=8'])
   await expect(work.getByTestId('work-chart-legend').locator('li')).toHaveText(['Planned', 'Done'])
   const chart = work.getByTestId('work-chart')
-  await expect(chart).toHaveAttribute('height', '200')
+  await expect(chart).toHaveAttribute('height', '158') // K330's compact chart
   await expect(chart).toHaveAttribute(
     'aria-label',
     'Push Ups: total reps planned and done, week by week',
@@ -51,18 +51,26 @@ test('Push Ups’ page ends its plan with its Work chart, labelled by date (K289
   await expectNoSidewaysScroll(page)
 })
 
-test('Work on the tracker’s title line opens its Work page: the total, what it leaves out, then each activity (K289, K291)', async ({
+test('Work by the week opens the tracker’s Work page: the total, what it leaves out, then each activity (K289, W2)', async ({
   page,
 }) => {
   await openApp(page, { exercises: [PUSH_UPS] })
   await serveWork(page)
-  // By its name: the strip's sliding copy of the screen (aria-hidden) carries the same test id.
-  const link = page.getByRole('link', { name: 'Work for Strength' })
-  await expect(link).toHaveText('Work')
+  // The band's up-trend icon, named for the tracker on show; the title line has no Work.
+  const link = page
+    .locator('[data-slot="week-band"]')
+    .getByRole('link', { name: 'Work for Strength' })
+  await expect(link).toHaveText('')
   await expect(link).toHaveAttribute('data-testid', 'work-link-exercise')
+  await expect(
+    page.locator('[data-slot="section-header"] a:visible', { hasText: 'Work' }),
+  ).toHaveCount(0)
   // Food has no amounts, so no Work.
   await expect(page.getByTestId('work-link-diet')).toHaveCount(0)
-  await link.click()
+  await expect(page.getByTestId('line-work-diet')).toHaveCount(0)
+  // A finger's tap where it is (Playwright's own tap scrolls first, through the band).
+  const box = (await link.boundingBox())!
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page).toHaveURL(/#\/work\/exercise$/)
   const view = page.getByTestId('tracker-work-page')
   await expect(view.getByRole('heading', { level: 1 })).toHaveText('Strength')
@@ -96,7 +104,7 @@ test('Work on the tracker’s title line opens its Work page: the total, what it
     .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
   expect(new Set(lefts).size).toBe(1)
   await expectNoSidewaysScroll(page)
-  // Back to the week, focus on the link that opened it.
+  // Back to the week, focus on the icon that opened it.
   await view.getByTestId('back-to-week').click()
   await settle(page)
   await expect(page.getByRole('link', { name: 'Work for Strength' })).toBeFocused()

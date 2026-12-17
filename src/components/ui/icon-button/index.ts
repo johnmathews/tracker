@@ -5,12 +5,17 @@ export { default as IconButton } from './IconButton.vue'
 
 /**
  * The icon-only button (brand/design-system/project/components/IconButton): a 44px square on
- * every layout, ink icon, tile on hover and while what it opens is open (aria-expanded). Quiet
- * has no border; outlined draws the control border. Only `disabled` fades, to 40%.
+ * every layout (`base`), or the week's size (`week`, W7): the band's icons, Edit plan's bar and a
+ * tracker's title line, 30px icons in 48px targets on a laptop and 26px in 44px on a phone or a
+ * short screen (main.css's --week-ib and --week-ib-icon). An ink icon, tile on hover and while
+ * what it opens is open (aria-expanded). A toggle (aria-pressed, the edit toggle) looks the same
+ * pressed or not: its state is for a screen reader, and the page shows it (K315). Quiet has no
+ * border; outlined draws the control border. Only `disabled` fades, to 40%.
+ * With `href` it is a link in the same look (the week band's Work, W2).
  */
 export const iconButtonVariants = cva(
   [
-    'inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-transparent',
+    'inline-flex shrink-0 items-center justify-center rounded-md border border-transparent',
     'bg-transparent p-0 text-ink hover:not-disabled:not-aria-disabled:bg-tile aria-expanded:bg-tile',
     // At an end (the item page's first Move up, K66) it stays focusable: the icon fades instead.
     'aria-disabled:cursor-default aria-disabled:[&_svg]:opacity-40',
@@ -24,9 +29,14 @@ export const iconButtonVariants = cva(
         quiet: '',
         outlined: 'border-control-border',
       },
+      size: {
+        base: 'size-11',
+        week: 'size-(--week-ib) [&_svg]:size-(--week-ib-icon)',
+      },
     },
     defaultVariants: {
       variant: 'quiet',
+      size: 'base',
     },
   },
 )

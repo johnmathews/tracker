@@ -165,12 +165,12 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
     <th
       scope="row"
       role="rowheader"
-      class="py-2 pr-1.5 pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:items-center screen:pl-0 short:py-0"
+      class="py-(--grid-name-y) pr-1.5 pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:items-center screen:pl-0 short:py-0"
       :class="[
         CELL.rule,
         grip && 'relative',
         open && 'screen:py-1',
-        'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-[calc(var(--n)*10)] folded:pr-0 folded:pb-0.5',
+        'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
         open && 'folded:border-b folded:pb-2.5',
       ]"
     >
@@ -284,7 +284,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           class="relative mx-auto grid size-19 place-items-center screen:size-full"
         >
           <span
-            class="grid size-16 place-items-center screen:size-[min(86cqw,86cqh,var(--mark-max,128px))]"
+            class="grid size-16 place-items-center screen:size-[min(86cqw,var(--mark-h,86cqh),var(--mark-max,128px))]"
           >
             <DayMarkDrawing
               :mark="summaries[i]?.mark ?? null"

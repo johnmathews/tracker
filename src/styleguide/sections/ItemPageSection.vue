@@ -4,9 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { firstTrackers } from '@/lib/trackers'
-import type { Mark } from '@/lib/storage'
+import { SECTION_LOOKS, type Mark, type SectionLook } from '@/lib/storage'
 import { useDetailsStore } from '@/stores/details'
 import ItemPage from '@/components/ItemPage.vue'
+import { Button } from '@/components/ui/button'
+import { PageDialog } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -143,15 +145,44 @@ const OPTIONS = PAGES.map((p) => ({ value: p.id, label: p.label }))
 // make ambiguous landmarks (axe's landmark-unique).
 const showing = ref<string>(PAGES[0].id)
 const page = computed(() => PAGES.find((p) => p.id === showing.value)!)
+
+// The three looks (K326), the account's Settings › Labs choice: set here on this page's store.
+const LOOK_WORDS: Record<SectionLook, string> = {
+  tiles: 'Tiles',
+  dividers: 'Dividers',
+  bands: 'Header bands',
+}
+const LOOK_OPTIONS = SECTION_LOOKS.map((value) => ({ value, label: LOOK_WORDS[value] }))
+const look = computed({
+  get: () => planner.sectionLook,
+  set: (value: string) => planner.setSectionLook(value as SectionLook),
+})
+// The page in the compact modal (K330), as the week opens it on a laptop: the kind its title.
+const modalOpen = ref(false)
+const KINDS: Record<string, string> = { exercise: 'Exercise', cardio: 'Cardio', diet: 'Food' }
+const modalTitle = computed(() => {
+  const kind = KINDS[page.value.section]!
+  return page.value.item ? kind : `New ${kind.toLowerCase()}`
+})
 </script>
 
 <!-- The app's own ItemPage, in a frame on the page's margins, for each state the card shows, one at
-     a time, a new item's included (K259). Notes, details, the plan, the name (K257), Remove (K120)
+     a time, a new item's included (K259), in each of the three looks (K326); Open in the modal
+     shows it in the compact PageDialog, the name and Group in its head (K330). Notes, details, the plan, the name (K257), Remove (K120)
      and Arrange sections (K66) work, in this page's store only; naming the new item adds it there
      too. -->
 <template>
   <ExampleGroup>
-    <SegmentedControl v-model="showing" label="Example" :options="OPTIONS" />
+    <div class="flex flex-wrap items-end gap-x-8 gap-y-3">
+      <SegmentedControl v-model="showing" label="Example" :options="OPTIONS" />
+      <SegmentedControl
+        id="sg-item-page-look"
+        v-model="look"
+        label="Sections look"
+        :options="LOOK_OPTIONS"
+      />
+      <Button id="sg-item-page-modal-open" @click="modalOpen = true">Open in the modal</Button>
+    </div>
     <StateExample :state="page.state" class="w-full">
       <div :id="page.id" class="w-full rounded-lg border border-line px-(--screen-pad-x)">
         <ItemPage
@@ -162,5 +193,20 @@ const page = computed(() => PAGES.find((p) => p.id === showing.value)!)
         />
       </div>
     </StateExample>
+    <PageDialog
+      v-model:open="modalOpen"
+      :title="modalTitle"
+      kicker
+      compact
+      height="fit"
+      :section-look="look as SectionLook"
+    >
+      <ItemPage
+        :key="`modal-${page.id}`"
+        :section="page.section"
+        :item-id="page.item ?? undefined"
+        example
+      />
+    </PageDialog>
   </ExampleGroup>
 </template>

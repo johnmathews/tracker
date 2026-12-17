@@ -123,7 +123,7 @@ test.describe('no sideways scroll at 375px', () => {
 
   test('the app, the folded week in Edit plan', async ({ page }) => {
     await openApp(page)
-    // A long press opens Edit plan (K80).
+    // The edit toggle opens Edit plan (1A).
     await callUpBar(page)
     await expectNoSidewaysScroll(page)
   })
@@ -151,13 +151,13 @@ test.describe('no sideways scroll at 375px', () => {
     await callUpBar(page)
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
-    // The four tabs wrap onto two lines rather than scroll sideways (K119).
+    // The five tabs wrap onto two lines rather than scroll sideways (K119, Labs by K325).
     const tabs = page.getByRole('tab')
-    await expect(tabs).toHaveText(['Appearance', 'Daily goal', 'Your data', 'Connections'])
+    await expect(tabs).toHaveText(['Appearance', 'Daily goal', 'Your data', 'Connections', 'Labs'])
     const first = (await tabs.first().boundingBox())!
     const last = (await tabs.last().boundingBox())!
     expect(last.y).toBeGreaterThan(first.y)
-    for (const name of ['Appearance', 'Daily goal', 'Your data', 'Connections']) {
+    for (const name of ['Appearance', 'Daily goal', 'Your data', 'Connections', 'Labs']) {
       await page.getByRole('tab', { name }).click()
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([name])
       await settle(page)
@@ -175,13 +175,26 @@ test.describe('no sideways scroll at 375px', () => {
       const boxes = await actions.evaluateAll((els) =>
         els.map((el) => {
           const r = el.getBoundingClientRect()
-          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+          const name = el.querySelector('span')!
+          const n = name.getBoundingClientRect()
+          return {
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            // The name whole, inside its action.
+            uncut:
+              name.scrollWidth <= Math.ceil(n.width) + 0.5 &&
+              n.left >= r.left - 0.5 &&
+              n.right <= r.right + 0.5,
+          }
         }),
       )
       const width = page.viewportSize()!.width
       for (const [i, box] of boxes.entries()) {
         expect(box.left).toBeGreaterThanOrEqual(0)
         expect(box.right).toBeLessThanOrEqual(width)
+        expect(box.uncut, `action ${i + 1}'s name`).toBe(true)
         const next = boxes[i + 1]
         if (next && next.top < box.bottom) expect(next.left).toBeGreaterThanOrEqual(box.right)
       }
@@ -192,10 +205,18 @@ test.describe('no sideways scroll at 375px', () => {
     await expect(actions).toHaveText(['Ask', 'Settings', 'Programmes', 'Profile'])
     await expect(page.getByTestId('fullscreen-button')).toBeHidden()
     await expectApart()
-    // Edit plan adds Add tracker (K124), and still fits.
+    // Edit plan adds Add tracker (K124), and the tracker on show's Delete tracker (K316),
+    // and still fits.
     await page.keyboard.press('Escape')
     await callUpBar(page)
-    await expect(actions).toHaveText(['Ask', 'Add tracker', 'Settings', 'Programmes', 'Profile'])
+    await expect(actions).toHaveText([
+      'Ask',
+      'Add tracker',
+      'Delete tracker',
+      'Settings',
+      'Programmes',
+      'Profile',
+    ])
     await expectApart()
     await expectNoSidewaysScroll(page)
   })

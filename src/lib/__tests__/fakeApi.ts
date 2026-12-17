@@ -16,6 +16,7 @@ import {
   isRestColour,
   isRestLook,
   isWeekTitle,
+  isSectionLook,
   isWeekView,
   normalisePortableSettings,
   withCounts,
@@ -738,6 +739,10 @@ export class FakeApi {
         restColour: isRestColour(body.restColour) ? body.restColour : a.settings?.restColour,
         // The week view the same way; the API reads it as Mon–Sun until it is set.
         weekView: isWeekView(body.weekView) ? body.weekView : a.settings?.weekView,
+        // Shade even weeks the same way, with no default: unknown stays unknown.
+        shadeWeeks: typeof body.shadeWeeks === 'boolean' ? body.shadeWeeks : a.settings?.shadeWeeks,
+        // The section look the same way, with no default: unknown stays unknown.
+        sectionLook: isSectionLook(body.sectionLook) ? body.sectionLook : a.settings?.sectionLook,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

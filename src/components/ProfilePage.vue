@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { onMounted, ref, useId, useTemplateRef } from 'vue'
-import { ChevronLeft, LogOut } from '@lucide/vue'
+import { ArrowLeft, LogOut } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { MAX_GOALS, MAX_LIMITS, normaliseGoals, normaliseLimits } from '@/lib/storage'
 import { useNoteDraft } from '@/composables/noteDraft'
 import { useSignOut } from '@/composables/signOut'
+import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { TextArea } from '@/components/ui/text-area'
-import { TextLink } from '@/components/ui/text-link'
 
 const store = usePlannerStore()
 const session = useSessionStore()
@@ -59,11 +60,18 @@ function signOutTarget(): HTMLElement | null {
     data-testid="profile-page"
     data-noprint
   >
-    <TextLink
-      href="#/"
-      class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
-      ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to the week</TextLink
-    >
+    <Tooltip text="Back to the week">
+      <IconButton
+        label="Back to the week"
+        href="#/"
+        size="week"
+        class="-ml-3 self-start text-ink-secondary hover:text-ink"
+        data-testid="back-to-week"
+        data-page-back
+      >
+        <ArrowLeft />
+      </IconButton>
+    </Tooltip>
     <h1
       ref="heading"
       tabindex="-1"

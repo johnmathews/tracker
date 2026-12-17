@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Try it: modals on a laptop, and key and value on one line</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!-- One window, full width, that works: + opens a new activity, a row's name opens its page, the
+     edit icon turns Edit plan on and off, Add tracker opens New tracker; Escape, × and Cancel close
+     each one. The switches pick each question's option and the theme. -->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .bar-try { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .bar-try label { display: inline-flex; gap: 6px; align-items: center; }
+  .bar-try select { font: inherit; padding: 4px 6px; }
+  .wrap { padding: 16px; max-width: 1280px; margin: 0 auto; }
+  .wrap[data-shape="phone"] { max-width: 390px; }
+  a { color: inherit; }
+</style>
+</head>
+<body data-theme="light">
+<form class="bar-try caption" aria-label="Options">
+  <a href="index.html">Back to the questions</a>
+  <label>Window <select name="shape"><option value="laptop">Laptop</option><option value="phone">Phone</option></select></label>
+  <label>1. Modal <select name="q1"><option value="a">A: 720px</option><option value="b">B: 560px</option><option value="c">C: 960px, two columns</option></select></label>
+  <label>2. Fields <select name="q2"><option value="a">A: a label column</option><option value="b">B: pairs side by side</option><option value="c">C: value and unit</option><option value="today">Today</option></select></label>
+  <label>3. Trackers <select name="q3"><option value="a">A: a column at the left</option><option value="b">B: under the form</option><option value="c">C: above the form</option></select></label>
+  <label>Theme <select name="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</form>
+<div class="wrap"><div class="device" id="try"></div></div>
+<p class="caption wrap">On the laptop: press + for a new activity, a row’s name for its page, the edit icon for Edit plan, then Add tracker for New tracker. Type a name there to see it join the list. Escape, × and Cancel close each one. On the phone: the activity’s page and New tracker, full screen.</p>
+<script src="proto.js"></script>
+<script>
+  const form = document.querySelector('form')
+  const el = document.getElementById('try')
+  function draw() {
+    const f = Object.fromEntries(new FormData(form))
+    document.body.dataset.theme = f.theme
+    el.parentElement.dataset.shape = f.shape
+    const phone = f.shape === 'phone'
+    // A phone has no week behind its sheet here: it opens on the activity's page.
+    MF.mount(el, { shape: f.shape, q1: f.q1, q2: f.q2, q3: f.q3, modal: phone ? 'item' : null, typed: '', live: true })
+  }
+  form.addEventListener('change', draw)
+  addEventListener('DOMContentLoaded', draw)
+</script>
+</body>
+</html>

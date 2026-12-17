@@ -20,11 +20,23 @@ export const ROW =
  */
 export const ARRANGE_ROW =
   'grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-center border-t border-line py-[calc(var(--u)*14)] folded:flex folded:flex-col folded:items-stretch'
-/** Show, Move up and Move down at Edit plan's row-button size (K54), with the page's icons. */
-export const MOVE = 'size-(--edit-ib) [&_svg]:size-(--set-icon)'
-/** A row's content, to the right of its heading. */
-export const BODY = 'flex min-w-0 flex-col gap-[calc(var(--u)*20)] folded:gap-4'
+/**
+ * A section of an activity's page (K326, K327): its heading over its content, in a column of the
+ * page. The account's look sets it apart (main.css, `[data-section-look]`): a tile, a divider
+ * after its heading, or a band behind its heading. On paper, none of them.
+ */
+export const SECTION = 'flex min-w-0 flex-col gap-[max(6px,calc(var(--u)*6))]'
+/** A section while arranging (K327): its heading with its controls on one line. */
+export const ARRANGE_SECTION = 'flex min-w-0 flex-col'
+/** Move up, Move down and the move across at Edit plan's row-button size (K54, K330). */
+export const MOVE = 'size-(--edit-ib) [&_svg]:size-(--edit-ib-icon)'
+/** A row's content, to the right of its heading; a section's, under it. */
+export const BODY = 'flex min-w-0 flex-col gap-[max(10px,calc(var(--u)*10))]'
 /** A section's heading. */
 export const H2 = 'title-2 text-(length:--set-h2) leading-tight text-ink'
 /** The line under a heading, in ink-secondary. */
 export const LEDE = 'body max-w-[60ch] text-(length:--set-text) leading-normal text-ink-secondary'
+
+/** The label column's rows of words, read-only (K321): each label beside its value. */
+export const PAIRS =
+  'grid grid-cols-[var(--label-col)_minmax(0,1fr)] items-baseline gap-x-(--label-gap) gap-y-[calc(var(--u)*16)] folded:gap-y-3'

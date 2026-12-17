@@ -30,10 +30,8 @@
  * - `folded:` held upright under 1000px wide, or any screen under 760px wide: the week folds,
  *   each row's name line above its seven boxes (K26).
  * - `short:` the planner's screens and Edit plan's, landscape and 540px tall or less (a phone on
- *   its side): the chips and notes drop out (K284).
- * - `corner:` a short screen 760px wide or more, where the week doesn't fold: the title moves
- *   into the grid's corner, in Edit plan with its controls (K284). Folded the corner is gone, so
- *   the title keeps its line (K251).
+ *   its side): the chips and notes drop out (K284), and each tracker's title line, above its grid
+ *   whether the week folds or not, carries the controls the band has elsewhere (1A, W2).
  *
  * Declared in this order, so a later one wins over an earlier one on the same property.
  */
@@ -64,13 +62,6 @@
     }
   }
 }
-@custom-variant corner {
-  @media screen and (orientation: landscape) and (height <= 540px) and (width >= 760px) {
-    &:where(.planner-screens *, .edit-screens *) {
-      @slot;
-    }
-  }
-}
 
 /*
  * The planner's sizes, which follow the screen (WeekGrid card, Filling the screen). `--u` is 1 on
@@ -90,6 +81,12 @@
   --week-pad-bottom: calc(var(--u) * 12);
   --week-band: calc(var(--screen-pad-top) + var(--fs-title) * 1.1 + var(--week-pad-bottom) + 1px);
   --screen-gap-top: calc(var(--u) * 12);
+  /* Edit plan's screens (W7, Q2 A): unfolded, the title line where the view has it, under a bar
+     the band's height, the arrow back on it as in the view, so the grid stays put as Edit plan
+     opens. Folded (below), 48px, the arrow back above the line, where the daily target can't
+     meet it. */
+  --edit-screen-top: var(--screen-gap-top);
+  --edit-arrow-top: var(--screen-gap-top);
   --grid-name-w: calc(var(--u) * 320);
   --grid-row-min: 76px;
   --grid-row-max: 76px;
@@ -108,8 +105,6 @@
   --rest-inset: 6px;
   --rest-foot-r: 12px;
   --rest-foot: calc(var(--u) * 9 + 3px);
-  /* Edit plan's line along the window's top (K112, K273): 8px, and 4px on a phone below (K117). */
-  --edit-frame: 8px;
   --fs-title: max(30px, calc(var(--u) * 40));
   /* A section's title on the planner, the serif a step under the week's (K86, K87). */
   --fs-section: max(26px, calc(var(--u) * 32));
@@ -120,19 +115,27 @@
   --fs-figure: max(18px, calc(var(--u) * 26));
   --fs-stat: max(22px, calc(var(--u) * 28));
   --fs-stat-words: max(20px, calc(var(--u) * 22));
-  /* The Header and its BarActions (K47): as big as the week below them, on the page's margins. */
-  --bar-pad-y: calc(var(--u) * 14);
+  /* The week's icons (W7, mockup 261217-edit-plan-icons, Q2 A): one size for the band's edit
+     toggle, + and Work, Edit plan's bar and each tracker's title line, so the icons keep the
+     grid's scale in the view and in Edit plan. 30px icons in 48px targets on a 1280 × 800 laptop,
+     growing with the screen as the grid does, never under a phone's 26px in 44px; folded and on a
+     short screen exactly a phone's (below). An IconButton's `week` size reads them. */
+  --week-ib: max(44px, calc(var(--u) * 48));
+  --week-ib-icon: max(26px, calc(var(--u) * 30));
+  /* The Header and its BarActions (K47): as big as the week below them, on the page's margins.
+     Unfolded, the bar is the week band's height (--week-band), so the grid stays put as Edit plan
+     opens (W7, Q2 A); its icons are the week's, its names 14px under them. */
   /* The week, the page's title in the bar (K81): the section titles' size. */
   --bar-week: var(--fs-title);
-  --bar-arrow: max(28px, calc(var(--u) * 32));
-  --bar-arrow-box: max(48px, calc(var(--u) * 60));
+  --bar-arrow: max(28px, calc(var(--u) * 30));
+  --bar-arrow-box: max(48px, calc(var(--u) * 48));
   --bar-gap: calc(var(--u) * 8);
-  --bar-icon: max(26px, calc(var(--u) * 32));
-  --bar-name: max(16px, calc(var(--u) * 17));
-  --bar-tile-min: max(76px, calc(var(--u) * 96));
-  --bar-tile-gap: calc(var(--u) * 6);
-  --bar-tile-pad-x: calc(var(--u) * 12);
-  --bar-tile-pad-y: calc(var(--u) * 10);
+  --bar-icon: var(--week-ib-icon);
+  --bar-name: max(14px, calc(var(--u) * 14));
+  --bar-tile-min: max(76px, calc(var(--u) * 84));
+  --bar-tile-gap: calc(var(--u) * 2);
+  --bar-tile-pad-x: calc(var(--u) * 8);
+  --bar-tile-pad-y: calc(var(--u) * 4);
   /* "This week" (K130): a secondary Button after the week, in the bar and the band. */
   --this-week-h: max(44px, calc(var(--u) * 48));
   --this-week-pad-x: max(12px, calc(var(--u) * 18));
@@ -140,6 +143,11 @@
   --this-week-gap: max(4px, calc(var(--u) * 12));
   /* Folded, the space between the band's title and the button under it. */
   --this-week-under: 4px;
+  /* Folded, the room the band's title leaves at each end of its line (W2, W7): the edit toggle's
+     and Add's 78px past the margin at the start, Work's 34px at the end. The icons sit 9px in
+     from their targets' edges, so a title up to them still keeps clear of them. */
+  --band-ends-start: 78px;
+  --band-ends-end: 34px;
   /* Folded, the band's "View current week" is a link under the title (K235): 15px on a 24px line,
      so the band grows 28px on another week. */
   --band-link-h: 24px;
@@ -154,14 +162,32 @@
   --set-mark: max(48px, calc(var(--u) * 60));
   --set-gap: calc(var(--u) * 28);
   --set-sec-y: calc(var(--u) * 32);
+  /* The label column (K321, mockup 261217-modals-and-fields, Q2 A): on the activity's page each
+     label sits in a column this wide, its value or control this far to its right. 124px and 12px
+     folded (below). */
+  --label-col: calc(var(--u) * 176);
+  --label-gap: calc(var(--u) * 24);
+  /* The page dialog (Dialog card, Page; K319): the room it leaves at the window's sides and above
+     and below it. */
+  --page-dialog-x: max(16px, calc(var(--u) * 48));
+  --page-dialog-y: calc(var(--u) * 48);
   /* A caption on these pages: what an answer read, the notes under a box, the history's links. */
   --set-caption: max(16px, calc(var(--u) * 16));
   /* The pages' IconButton (K54's row button, whose Remove column K120 dropped): the item name's
      pen (K121), a dialog's Close, arranging's moves and Show. */
   --edit-ib: max(44px, calc(var(--u) * 52));
   --edit-ib-icon: max(20px, calc(var(--u) * 28));
-  /* A folded row of boxes: a share of the screen's height, so a tall phone spreads the week. */
-  --grid-box-h: clamp(48px, min(19vw, 7.5dvh), 110px);
+  /* A folded row of boxes: a share of the screen's height, so a tall phone spreads the week.
+     `--grid-box-loose` is the size before a long list tightens it (3A, below). */
+  --grid-box-loose: clamp(48px, min(19vw, 7.5dvh), 110px);
+  --grid-box-h: var(--grid-box-loose);
+  /* Folded, the space above each row's name line. */
+  --grid-name-top: calc(var(--n) * 10);
+  /* Unfolded, the space above and below a row's name, and how the rows fill the grid: each as
+     tall as the tallest (1fr), centred in it. A tight list on a laptop changes all three (below). */
+  --grid-name-y: 8px;
+  --grid-row-fill: 1fr;
+  --grid-align: center;
 }
 
 @media screen {
@@ -194,6 +220,48 @@
   }
   :root.edit-screens {
     --mark-max: min(128px, calc(var(--view-day-w) * 0.86));
+  }
+
+  /* A tight list (3A): a screen whose list, at the sizes above, runs past the window under the
+     week band carries `data-tight` (useTightList, decided on the list untightened, so tightening
+     never undoes it). Folded, each name line has 4px above it and each line of boxes is 52px, or
+     less where the window's share already makes it so: its boxes keep their size, which the
+     day's width sets. Unfolded, the rows' floor drops from 56px to 48px, and on a laptop or an
+     iPad each row takes its own content's height (below, K303). A list that fits keeps today's
+     sizes. Edit plan keeps the mark the view had, as it keeps the view's rows (K281). */
+  :root:is(.planner-screens, .edit-screens) [data-tight] {
+    --grid-row-min: 48px;
+    --grid-name-top: calc(var(--n) * 4);
+    --grid-box-h: min(var(--grid-box-loose), 52px);
+  }
+}
+
+/* A tight list on a laptop or an iPad (unfolded, and not a phone on its side; mockup
+   261217-edit-plan-icons, Q7 B): rows stop taking the tallest row's height. Each is its own
+   content's height, at least the 48px floor, and a name has 2px above and below it, so a row with
+   a second line (a note, a group's names, chips that wrap) stays as tall as it needs and the rest
+   drop to the floor. The rows start at the grid's top, the space left under them. Every box is one
+   size, the floor's, centred in its row (`--mark-h`, which DayMark and a group's box read in place
+   of their cell's height). Edit plan keeps the view's mark, so the view's rows (K281). */
+/* Unfolded, Edit plan's bar holds Add tracker and the tracker on show's Delete tracker as well
+   (K124, K316, K318): each action is as wide as its name and 6u either side, at least 48u, so with
+   Ask the eight keep one row beside the week on this week down to about 1070px wide (980px
+   without Ask); where they still don't fit, they wrap (K317). */
+@media screen and (orientation: landscape) and (width >= 760px) and (height > 540px),
+  screen and (orientation: portrait) and (width >= 1000px) {
+  :root.edit-screens {
+    --bar-tile-min: max(44px, calc(var(--u) * 48));
+    --bar-tile-pad-x: calc(var(--u) * 6);
+  }
+}
+
+@media screen and (orientation: landscape) and (width >= 760px) and (height > 540px),
+  screen and (orientation: portrait) and (width >= 1000px) {
+  :root:is(.planner-screens, .edit-screens) [data-tight] {
+    --grid-row-fill: auto;
+    --grid-align: start;
+    --grid-name-y: 2px;
+    --mark-h: var(--grid-row-min);
   }
 }
 
@@ -243,20 +311,10 @@
   }
 }
 
-/* A phone, upright or on its side (a touch screen whose shorter side is under 600px; not an iPad):
-   Edit plan's line along the top is 4px (K117, K162). */
-@media (pointer: coarse) and (width < 600px), (pointer: coarse) and (height < 600px) {
-  :root {
-    --edit-frame: 4px;
-  }
-}
-
-/* A phone on its side: rows of 52px, so five still fit with the title in the corner, and no
-   room for the fixed week (K88). */
+/* A phone on its side: rows of 52px, so five still fit under the title line where the week
+   doesn't fold (W2), and no room for the fixed week (K88). */
 @media screen and (orientation: landscape) and (height <= 540px) {
   :root:is(.planner-screens, .edit-screens) {
-    /* Half the bar's 88px handle and 8px more: a title line's middle, left clear for it (K285). */
-    --handle-clear: 52px;
     --grid-row-min: 52px;
     /* The name's button sits 4px from the header's top and its rule here (TrackerGrid's
        short:my-1). */
@@ -264,6 +322,21 @@
     --week-band: 0px;
     /* The name's button has 4px above it and 4px of padding, so the band's foot reaches 6px. */
     --rest-foot: 6px;
+  }
+  /* A tight list on a phone on its side (3A): rows of 46px, the line of boxes too where it folds
+     (whose 44px is already less). */
+  :root:is(.planner-screens, .edit-screens) [data-tight] {
+    --grid-row-min: 46px;
+    --grid-box-h: min(var(--grid-box-loose), 46px);
+  }
+}
+
+/* A phone on its side that doesn't fold (W7, Q2): the week's icons are already a phone's there
+   (--u is at its least, so --week-ib and --week-ib-icon are 44px and 26px), and the bar's names
+   keep a phone's 16px rather than a laptop's 14px. */
+@media screen and (orientation: landscape) and (height <= 540px) and (width >= 760px) {
+  :root {
+    --bar-name: 16px;
   }
 }
 
@@ -276,6 +349,8 @@
     --screen-pad-bottom: 12px;
     --week-pad-bottom: 8px;
     --screen-gap-top: 10px;
+    --edit-screen-top: 48px;
+    --edit-arrow-top: 2px;
     --fs-title: calc(var(--n) * 30);
     --fs-section: calc(var(--n) * 24);
     --fs-name: calc(var(--n) * 20);
@@ -285,13 +360,18 @@
     --fs-figure: calc(var(--n) * 20);
     --fs-stat: calc(var(--n) * 20);
     --fs-stat-words: calc(var(--n) * 18);
+    /* A phone's icons by the week: 26px in 44px targets (W7, Q2). */
+    --week-ib: 44px;
+    --week-ib-icon: 26px;
     --bar-week: calc(var(--n) * 26);
     --bar-arrow: calc(var(--n) * 26);
     --bar-arrow-box: calc(var(--n) * 48);
     --bar-gap: 6px;
     --bar-icon: calc(var(--n) * 26);
     --bar-name: calc(var(--n) * 16);
-    --bar-tile-min: 0px;
+    /* No narrower than its name: where the actions don't fit one line (Edit plan's Add and Delete
+       tracker, K317, at phone width) they wrap onto a second, never cut a name short. */
+    --bar-tile-min: min-content;
     --bar-tile-gap: 4px;
     --bar-tile-pad-x: 4px;
     --bar-tile-pad-y: 8px;
@@ -308,6 +388,8 @@
     --set-mark: calc(var(--n) * 44);
     --set-gap: 20px;
     --set-sec-y: 24px;
+    --label-col: 124px;
+    --label-gap: 12px;
     /* Folded, "rest" is 18px tall under the name, with 4px above and below (WeekGrid card), so a
        rest day's box has room round its words (K230). */
     --grid-head-btn: max(44px, calc(var(--fs-day) * 1.25 + 26px));
@@ -333,7 +415,7 @@
 @media screen and (orientation: landscape) and (height <= 540px) and (width < 760px) {
   :root {
     --n: 0.9px;
-    --grid-box-h: 44px;
+    --grid-box-loose: 44px;
     --fold-day-w: minmax(0, 1fr);
     --bar-arrow-box: 48px;
     --set-mark: 44px;
@@ -579,6 +661,7 @@ table[data-slide-copy] > tbody > tr > th {
   )
   [data-slot='text-field']
   > label,
+[data-slot='item-page'] [data-slot='group-field'] > label,
 :is(
     [data-slot='settings-page'],
     [data-slot='item-page'],
@@ -690,10 +773,10 @@ table[data-slide-copy] > tbody > tr > th {
   font-size: var(--set-label);
   line-height: 1.3;
 }
-/* Measure's four options (K238, K239) keep to one row in the plan's column: 14u a side, at least
-   12px, never more than the page's own padding. */
+/* Measure's four options (K238, K239) keep to one row in the plan's column: 10u a side, at least
+   10px, never more than the page's own padding (K330). */
 [data-slot='item-page'] [data-field='measure'] button {
-  padding-inline: min(var(--set-control-pad), max(12px, calc(var(--u) * 14)));
+  padding-inline: min(var(--set-control-pad), max(10px, calc(var(--u) * 10)));
 }
 :is(
     [data-slot='settings-page'],
@@ -836,6 +919,163 @@ table[data-slide-copy] > tbody > tr > th {
   inset: 0 auto auto 0;
   color: var(--ink-secondary);
   pointer-events: none;
+}
+/*
+ * The activity's compact modal (K330, mockup 261217-compact-activity-modal): one 16px body size for
+ * labels, values, notes and lines, 18px headings, the name at 28px, 36px controls (44px folded, for
+ * a thumb), and a 112px label column with 12px to the value. Each grows with `u` from there, as
+ * the rest of the app does. The modal's head takes them too, since on a laptop it holds the kind,
+ * the name, Group and Arrange sections. Between a section's lines 6u, between sections 10u,
+ * between the two columns 16u.
+ */
+[data-slot='item-page'],
+[data-slot='page-dialog'][data-compact] {
+  --fs-title: max(28px, calc(var(--u) * 28));
+  --set-h2: max(18px, calc(var(--u) * 18));
+  --set-label: max(16px, calc(var(--u) * 16));
+  --set-text: max(16px, calc(var(--u) * 16));
+  --set-control: max(36px, calc(var(--u) * 36));
+  --set-control-pad: max(12px, calc(var(--u) * 12));
+  --set-icon: max(20px, calc(var(--u) * 20));
+  --edit-ib: max(40px, calc(var(--u) * 40));
+  --edit-ib-icon: max(24px, calc(var(--u) * 24));
+  --label-col: max(112px, calc(var(--u) * 112));
+  --label-gap: max(12px, calc(var(--u) * 12));
+  --item-line-gap: max(6px, calc(var(--u) * 6));
+  --item-sec-gap: max(10px, calc(var(--u) * 10));
+  --item-col-gap: max(16px, calc(var(--u) * 16));
+  /* Recent weeks, a line to each week (RecentWeeks card). */
+  --rw-gap: max(4px, calc(var(--u) * 4));
+  --rw-pad: max(3px, calc(var(--u) * 3));
+  --rw-box: max(18px, calc(var(--u) * 18));
+  --rw-leading: 1.3;
+}
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  [data-slot='item-page'],
+  [data-slot='page-dialog'][data-compact] {
+    --fs-title: 26px;
+    --set-h2: 18px;
+    --set-label: 16px;
+    --set-text: 16px;
+    --set-control: 44px;
+    --set-control-pad: 12px;
+    --set-icon: 20px;
+    --edit-ib: 44px;
+    --edit-ib-icon: 24px;
+    --label-col: 112px;
+    --label-gap: 12px;
+    --item-line-gap: 6px;
+    --item-sec-gap: 10px;
+  }
+  /* Folded, the plan's three choices go under their labels, so Weight's box stays on In kg's
+     line (K330). */
+  [data-slot='plan-fields'] [data-slot='segmented-control'] {
+    row-gap: 4px;
+  }
+  [data-slot='plan-fields'] [data-slot='segmented-control-label'] {
+    flex-basis: 100%;
+  }
+}
+/* The head's Arrange sections and Group at the page's sizes (K330). */
+[data-slot='page-dialog'][data-compact] [data-slot='page-dialog-head'] [data-slot='button'] {
+  height: var(--set-control);
+  padding-inline: var(--set-control-pad);
+  gap: 8px;
+  font-size: var(--set-label);
+}
+[data-slot='page-dialog'][data-compact] [data-slot='page-dialog-head'] [data-slot='button'] svg {
+  width: var(--set-icon);
+  height: var(--set-icon);
+}
+[data-slot='page-dialog'][data-compact] [data-slot='group-field'] > label {
+  font-size: var(--set-label);
+  line-height: 1.3;
+}
+/* "Add to a group" at the size of every other value (K330). */
+:is([data-slot='item-page'], [data-slot='page-dialog'][data-compact])
+  [data-slot='group-field-input'] {
+  font-size: var(--set-text);
+  line-height: 1.5;
+}
+/* The notes, a little tighter than a page of prose. */
+[data-slot='item-page'] [data-slot='notes-editor-input'] {
+  line-height: 1.45;
+}
+
+/*
+ * How an activity's sections are set apart (K326, the Labs tab in Settings; mockup
+ * 261217-compact-activity-modal, Q1). Tiles: each section on the tile fill with a line edge and
+ * the panel's corner, a met week's count in ink with its pen underline. Dividers: a line after each
+ * heading to the column's edge, and one between the columns. Header bands: each heading on a band
+ * of the tile fill across its column. While arranging, each row takes the same look.
+ */
+[data-section-look='tiles'] [data-slot='item-section'] {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--tile);
+  padding: max(10px, calc(var(--u) * 10)) max(14px, calc(var(--u) * 14))
+    max(12px, calc(var(--u) * 12));
+}
+[data-section-look='tiles'] [data-slot='item-section'][data-arranging] {
+  padding-block: max(6px, calc(var(--u) * 6));
+}
+/* The pen is a hair under 4.5:1 on a light tile: a met count is ink there, its underline the pen. */
+[data-section-look='tiles'] [data-testid='recent-week-count'][data-met] {
+  color: var(--ink);
+  text-decoration-color: var(--pen);
+}
+[data-section-look='dividers'] [data-slot='item-section'] > h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+[data-section-look='dividers'] [data-slot='item-section'] > h2::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+[data-section-look='dividers'] [data-slot='item-section'][data-arranging] {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: max(8px, calc(var(--u) * 8));
+}
+[data-section-look='dividers'] :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+  gap: max(18px, calc(var(--u) * 18));
+}
+[data-section-look='dividers'] :is([data-slot='item-columns'], [data-slot='item-arrange-lists']) {
+  column-gap: 0;
+}
+[data-section-look='dividers']
+  :is([data-slot='item-column'], [data-slot='item-arrange-list'])
+  + :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+  border-left: 1px solid var(--line);
+  margin-left: max(20px, calc(var(--u) * 20));
+  padding-left: max(20px, calc(var(--u) * 20));
+}
+[data-section-look='bands'] [data-slot='item-section'] > h2 {
+  border-radius: var(--radius-sm);
+  background: var(--tile);
+  padding: 5px 10px;
+}
+[data-section-look='bands'] [data-slot='item-section'] > :not(h2) {
+  padding-inline: 2px;
+}
+[data-section-look='bands'] [data-slot='item-section'][data-arranging] {
+  border-radius: var(--radius-sm);
+  background: var(--tile);
+  padding: 4px 6px 4px 10px;
+}
+[data-section-look='bands'] :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+  gap: max(16px, calc(var(--u) * 16));
+}
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  /* Folded, one column: no line beside it. */
+  [data-section-look='dividers']
+    :is([data-slot='item-column'], [data-slot='item-arrange-list'])
+    + :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+    border-left: 0;
+    margin-left: 0;
+    padding-left: 0;
+  }
 }
 /* The band while "View current week" shows (K130). Folded, it sits under the title as a link
    (option P2 of the mockup's round 2, made a link by K235), so the band is a line taller while it
@@ -1203,7 +1443,6 @@ table[data-slide-copy] > tbody > tr > th {
   --color-ink-secondary: var(--ink-secondary);
   --color-error-ink: var(--error-ink);
   --color-focus: var(--focus);
-  --color-edit: var(--edit);
   --color-pen: var(--pen);
   --color-pen-partial: var(--pen-partial);
   --color-pen-missed: var(--pen-missed);
@@ -1273,9 +1512,9 @@ table[data-slide-copy] > tbody > tr > th {
     }
   }
 
-  /* A long press anywhere brings the bar (K79), so on the planner's screens a held press selects
-     no text and opens no iOS callout. A field, a popover (an item's notes) and a dialog still
-     select their own text; a press there is never a hold. */
+  /* A day box and a day's name keep their own long press (K201), so on the planner's screens a
+     held press selects no text and opens no iOS callout. A field, a popover (an item's notes) and
+     a dialog still select their own text; a press there is never a hold. */
   html.planner-screens body {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
@@ -1310,6 +1549,16 @@ table[data-slide-copy] > tbody > tr > th {
  * are the only literal colours the system allows; a test holds them to tokens.json's light values.
  */
 @media print {
+  /* An activity's sections: no tile, line or band on paper, the words alone (K326). */
+  [data-slot='item-section'],
+  [data-slot='item-section'] > h2 {
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+  [data-slot='item-section'] > h2::after {
+    content: none;
+  }
   /* The notes print as they read (NotesEditor, K254): no fill, and no empty box. */
   [data-slot='notes-editor'][data-empty] {
     display: none;
@@ -1492,7 +1741,7 @@ table[data-slide-copy] > tbody > tr > th {
   tr[data-member] > th > div::before {
     content: '';
     position: absolute;
-    top: calc(-1 * var(--n) * 10);
+    top: calc(-1 * var(--grid-name-top));
     bottom: calc(-2px - var(--grid-box-h));
     left: 3px;
     width: 3px;

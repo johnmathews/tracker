@@ -256,3 +256,24 @@ test('an exception week rests the legs in week 3: two ticks, Rest week in their 
     { doc, rev: CONFLICT.rev },
   ])
 })
+
+test('Esc goes back to Programmes as Back does, asking first with changes; Esc in the question keeps the page (K323)', async ({
+  page,
+}) => {
+  const sent = await openBuilder(page, { hash: '#/programmes/new' })
+  await checked(page, sent, 1)
+  await page.getByTestId('builder-name').fill('Squat block')
+  await checked(page, sent, 2)
+  await page.keyboard.press('Escape')
+  const ask = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await expect(ask).toBeVisible()
+  // The question takes the next Esc: it closes, and the builder keeps the draft.
+  await page.keyboard.press('Escape')
+  await expect(ask).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/programmes\/new$/)
+  await expect(page.getByTestId('builder-name')).toHaveValue('Squat block')
+  await page.keyboard.press('Escape')
+  await ask.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).toHaveURL(/#\/programmes$/)
+  await expect(page.getByTestId('programmes-page')).toBeVisible()
+})

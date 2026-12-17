@@ -11,8 +11,10 @@
   /* The page, at u = 1 (a 1280×800 screen): full width on 48px margins, in rows like the week (K51). In the app every size follows the screen. */
   .stage { border: 1px solid var(--line); border-radius: var(--radius-lg); }
   .page { padding: 28px 48px 64px; display: flex; flex-direction: column; }
-  .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 19px; line-height: 26px; text-decoration: underline; text-underline-offset: 4px; }
-  .back svg { width: 26px; height: 26px; }
+  /* The arrow back (K311): an IconButton link at the week's size, 30px in 48px at u = 1, in ink-secondary (ink on hover), its icon on the margin. Its Tooltip is the Tooltip card's. */
+  .back { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-left: -12px; border-radius: var(--radius-md); color: var(--ink-secondary); }
+  .back:hover { background: var(--tile); color: var(--ink); }
+  .back svg { width: 30px; height: 30px; }
   .back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
   h1 { margin: 12px 0 28px; font-size: 40px; line-height: 46px; }
   /* A section is a row: its heading in the week's 320px name column, its content to the right. */
@@ -43,17 +45,19 @@
     h1 { font-size: 30px; line-height: 36px; margin-bottom: 16px; }
     section { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; }
     h2 { font-size: 22px; line-height: 28px; }
-    .who, .back, .area { font-size: 18px; line-height: 26px; }
+    .who, .area { font-size: 18px; line-height: 26px; }
     .field .label { font-size: 16px; line-height: 22px; }
     .btn { height: 48px; padding: 0 16px; font-size: 16px; }
-    .btn svg, .back svg { width: 22px; height: 22px; }
+    .btn svg { width: 22px; height: 22px; }
+    .back { width: 44px; height: 44px; }
+    .back svg { width: 26px; height: 26px; }
   }
 </style>
 </head>
 <body>
 <div class="stage">
   <main class="page">
-    <a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back to the week</a>
+    <a class="back" href="#" aria-label="Back to the week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
     <h1 class="display" tabindex="-1">Profile</h1>
 
     <section aria-labelledby="p-account">

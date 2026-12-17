@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { GroupField } from '@/components/ui/group-field'
 import ExampleGroup from '../parts/ExampleGroup.vue'
+import LabelColumn from '../parts/LabelColumn.vue'
 import StateExample from '../parts/StateExample.vue'
 
 // The card's groups (components/GroupField/preview.html): John's Strength & Mobility tracker.
@@ -34,6 +35,26 @@ const lizard = ref('Push Ups')
     </StateExample>
     <StateExample state="A new activity before its name">
       <GroupField id="sg-group-field-disabled" value="" :groups="groups" disabled />
+    </StateExample>
+    <StateExample state="Beside its label, on an activity’s page (K321)">
+      <LabelColumn>
+        <GroupField
+          id="sg-group-field-beside"
+          :value="lizard"
+          :groups="groups"
+          @change="(name) => (lizard = name)"
+        />
+      </LabelColumn>
+    </StateExample>
+    <StateExample state="In the activity modal’s head, its words right after “Group” (K330)">
+      <GroupField
+        id="sg-group-field-inline"
+        :value="archer"
+        :groups="groups"
+        inline
+        class="w-[max(280px,calc(var(--u)*280))]"
+        @change="(name) => (archer = name)"
+      />
     </StateExample>
   </ExampleGroup>
 </template>

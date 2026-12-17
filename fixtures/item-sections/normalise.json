@@ -170,6 +170,62 @@
       "output": {
         "strength": { "order": ["history", "plan", "notes", "details"], "hidden": [] }
       }
+    },
+    {
+      "name": "left is kept, in the default order, with known keys once each (K327)",
+      "input": {
+        "strength": {
+          "order": ["plan", "notes", "details", "history"],
+          "hidden": [],
+          "left": ["history", "map", "plan", "history", "notes"]
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["plan", "notes", "details", "history"],
+          "hidden": [],
+          "left": ["plan", "notes", "history"]
+        }
+      }
+    },
+    {
+      "name": "left alone makes an arrangement, and an empty left (every section at the right) is kept",
+      "input": { "strength": { "left": [] }, "food": { "left": ["details", "plan"] } },
+      "output": {
+        "strength": { "order": ["plan", "notes", "details", "history"], "hidden": [], "left": [] },
+        "food": {
+          "order": ["plan", "notes", "details", "history"],
+          "hidden": [],
+          "left": ["plan", "details"]
+        }
+      }
+    },
+    {
+      "name": "left that is just the plan is the default and is dropped, even among unknown keys",
+      "input": {
+        "strength": {
+          "order": ["notes", "plan", "details", "history"],
+          "hidden": [],
+          "left": ["map", "plan", "plan"]
+        },
+        "food": { "order": ["plan", "notes", "details", "history"], "hidden": [], "left": ["plan"] }
+      },
+      "output": {
+        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": [] }
+      }
+    },
+    {
+      "name": "a left that is not a list is ignored",
+      "input": {
+        "strength": { "order": ["notes", "plan", "details", "history"], "left": "notes" },
+        "food": { "order": ["notes", "plan", "details", "history"], "left": { "0": "notes" } },
+        "mobility": { "order": ["notes", "plan", "details", "history"], "left": null }
+      },
+      "output": {
+        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": [] },
+        "food": { "order": ["notes", "plan", "details", "history"], "hidden": [] },
+        "mobility": { "order": ["notes", "plan", "details", "history"], "hidden": [] }
+      }
     }
   ]
 }

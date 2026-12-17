@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>A compact activity modal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker, round five of the week's icons: the activity's modal made smaller so a new exercise and an existing one fit a laptop window without scrolling; three questions on telling its sections apart (tiles, dividers, header bands), grouping the plan's numbers (a table or a sentence) and making Arrange sections match a two-column layout. Laptop and phone, light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md): three questions from John's fifth round
+  of notes, each option drawn in its real place by proto.js (the screens) and proto.css (the cards'
+  styles, every proposed value a --candidate-* property). Each stage is drawn twice, in a light
+  pane and a dark pane side by side. Each laptop modal is measured as it is drawn, and its caption
+  says whether it fits. Measures: the Fit and Contrast sections.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 2200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 78ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .reading { border: 1.5px solid var(--ink); border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px) var(--space-6, 24px); display: grid; gap: var(--space-2, 8px); }
+  .reading h2 { margin: 0; }
+  .notes { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; }
+  .notes q { quotes: "“" "”"; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 78ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p { margin: 0; max-width: 78ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  @media (min-width: 1000px) { .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; max-width: 1280px; }
+  .ph.up { flex: 1 1 200px; max-width: 390px; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .ph figcaption .fit { color: var(--ink); }
+  table.fit-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .fit-table th, .fit-table td { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .fit-table td[data-over] { font-weight: 700; }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 100ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  .offstage { position: absolute; left: -20000px; top: 0; width: 1280px; visibility: hidden; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-17 · Tracker · The week’s icons, round 5</p>
+    <h1 class="title-1">A compact activity modal</h1>
+    <p class="body">Your fifth round of notes, on the activity’s modal. Three questions answer them, and each has a recommended option.</p>
+    <section class="reading" aria-labelledby="reading-h">
+      <h2 class="title-2" id="reading-h">How I read your notes. Correct me if this is wrong.</h2>
+      <p class="body">The modal keeps what it holds and how it saves. Everything in it gets smaller and closer together.</p>
+      <p class="body">The aim is no scrolling on a laptop. A new exercise must fit, and so must one with its Work and eight recent weeks. Each laptop window below says whether it fits, measured as it is drawn.</p>
+      <p class="body">Your three-way experiment is question 1. The table for Sets, Reps and Times a week is question 2. Arrange sections against the two columns is question 3.</p>
+      <p class="body">A phone keeps its full-screen sheet. It gets the same sizes and the same choices, and it still scrolls.</p>
+    </section>
+    <p class="body"><strong>Your notes</strong>, word for word:</p>
+    <ol class="notes body">
+      <li><q>the add activity view - remove the "Name it to add .. saves as you go." phrase.</q> (settled, drawn everywhere)</li>
+      <li><q>why is the "Add to group" text so small? lets keep font size standardized and consistent. the arrange sections tool lets you move sections up and down a ranked list but the modal is two columns wide (on a desktop) which makes ordering difficult</q> (settled, and question 3)</li>
+      <li><q>"sets" "reps" and "Times a week" could perhaps be combined into some sort of grouped element, like a table perhaps. The modal is generally very big with lots of space between ui elemnts and the ui elements themselves are very big. lets make the ui elements in the modal somewhat smaller so taht the user doesnt have to scroll.</q> (question 2, and the sizes below)</li>
+      <li value="5"><q>the "Weight" field lets the user input a number for "in kg" but ... the position of the number ("30" in this case) is not at all well spaced out. for this modal, lets consider adding dividers or tiles between each section of the ui ("this weeks plan", "notes", "details", "recent weeks") so that a user can see the structure. we can experiment with dividers, with tiles, and something else.</q> (settled, and question 1)</li>
+    </ol>
+    <p class="body"><strong>Settled</strong>, and drawn in every option:</p>
+    <ul class="same body">
+      <li>A new exercise loses its line “Name it to add it to this week’s plan. The rest saves as you go.”</li>
+      <li>One body size, 16px. “Add to a group”, every label, every value, the notes and the lines all use it. Today the Group field is 16px and the rest 19px.</li>
+      <li>Details’ hints are never cut. Today they are cut when Details sits on the narrow side of a row. Every option gives Details the room for “Add muscle groups”.</li>
+      <li>Weight’s number is a real field with a visible box. It sits right after In kg, with “kg” inside it.</li>
+    </ul>
+    <p class="body"><strong>The sizes</strong>, the same in every option:</p>
+    <ul class="same body">
+      <li>Headings 18px (today 27px). The name 28px (today 40px). Controls 36px tall (today 60px), and 44px on a phone, for a thumb.</li>
+      <li>The label column 112px (today 176px), with 12px to the value. A line of words is 28px tall; a line with a control is the control’s height.</li>
+      <li>On a laptop the name moves into the modal’s head, under its kind, with Group beside it. The head stays put as the body scrolls.</li>
+      <li>Remove loses its heading. Its button says what it does, and it sits under the plan.</li>
+      <li>Numbers get boxes, as Weight’s does. Words stay plain, as today.</li>
+    </ul>
+    <p class="caption mockup-meta">The demo’s Strength tracker in Week 51, 14 to 20 December, today Thursday. The activity is Squats: 3 sets of 15, four times a week, 16 kg, with its Work chart and eight recent weeks. The new exercise is as you showed it, with 30 kg typed. Each window is drawn at its real size (a 1280 × 800 laptop, a 390 × 844 phone), scaled to fit the page.</p>
+    <p class="body"><a href="try.html">Try it</a>: a window that works, in dark. + opens a new exercise, and Squats’ name opens its page. Arrange sections arranges, Measure and Weight switch, and Escape closes. There is a switch for each question, the window and the theme.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#today">Today</a><a href="#q1">1. Telling the sections apart</a><a href="#q2">2. The plan’s numbers</a><a href="#q3">3. Arrange sections and the columns</a><a href="#fit">Fit at 1280 × 800</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ===================================================== Today -->
+  <section class="question" id="today" aria-labelledby="today-h">
+    <h2 class="title-1" id="today-h">Today, for comparison</h2>
+    <p class="body">The modal as built: 960px wide and the window’s height less 48px above and below. Its sections sit in rows of two, each with a rule above it. Labels and values are 19px, and “Add to a group” is 16px. Weight’s 30 has no box.</p>
+    <p class="body">The third window has Details moved to second by Arrange sections. It then sits beside the plan, on the narrow side, and its hints are cut.</p>
+    <div class="pair" data-frames='[
+      {"cap":"Laptop, a new exercise","cfg":{"look":"today","modal":"new"}},
+      {"cap":"Laptop, Squats","cfg":{"look":"today","modal":"item"}},
+      {"cap":"Laptop, a new exercise, Details second","cfg":{"look":"today","modal":"new","order":["plan","details","notes","history"]}},
+      {"cap":"Phone, Squats, its top","cfg":{"look":"today","modal":"item","shape":"phone"}}]'></div>
+  </section>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. Telling the sections apart (open)</h2>
+    <p class="body">Your note 5: dividers, tiles, or something else, so the structure shows. Each option sets This week’s plan, Notes, Details and Recent weeks apart. Drawn with question 2’s table and question 3’s two columns.</p>
+    <section class="option" id="q1-a" data-recommended aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. Tiles</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Each section sits on its own tile: the tile fill, a hairline edge and the panel’s rounded corners. Its heading leads it, inside. The number boxes keep the panel’s fill, so they stand out on the tile.</p>
+      <p class="body">Recommended: each section is a shape you can see, in dark too. Two columns of tiles also read as two columns. It costs the most height of the three, and Squats still fits.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q1":"a"}},
+        {"cap":"Laptop, a new exercise","cfg":{"modal":"new","q1":"a"}},
+        {"cap":"Phone, Squats, its top","cfg":{"modal":"item","q1":"a","shape":"phone"}}]'></div>
+    </section>
+    <section class="option" id="q1-b" aria-labelledby="q1-b-h">
+      <div class="option-head"><h3 class="title-2" id="q1-b-h">B. Dividers</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Each section opens with its heading on a hairline rule, which runs on to the column’s edge. A hairline runs down between the two columns. The sections sit on the panel, with no fill.</p>
+      <p class="body">It is the lightest of the three. In dark the hairline is faint (1.3:1 on the panel), so the headings do most of the work.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q1":"b"}},
+        {"cap":"Laptop, a new exercise","cfg":{"modal":"new","q1":"b"}},
+        {"cap":"Phone, Squats, its top","cfg":{"modal":"item","q1":"b","shape":"phone"}}]'></div>
+    </section>
+    <section class="option" id="q1-c" aria-labelledby="q1-c-h">
+      <div class="option-head"><h3 class="title-2" id="q1-c-h">C. Header bands</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">Each heading sits on a band of the tile fill across its column, like the headed columns of a ledger. The section’s content follows on the panel, with no box round it.</p>
+      <p class="body">The headings stand out more than in B, for less height than A. A ledger’s margin of headings was the other idea; round 4 showed it leaves empty space under each heading, so it is left out.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q1":"c"}},
+        {"cap":"Laptop, a new exercise","cfg":{"modal":"new","q1":"c"}},
+        {"cap":"Phone, Squats, its top","cfg":{"modal":"item","q1":"c","shape":"phone"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. The plan’s numbers (open)</h2>
+    <p class="body">Your note 3: Sets, Reps and Times a week grouped, perhaps as a table. Measure, Sides and Weight follow at the smaller size. Drawn with question 1’s tiles and question 3’s two columns.</p>
+    <section class="option" id="q2-a" data-recommended aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. A table</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">One bordered table: Sets, Reps and Times a week as its headings, and one row of boxes under them. The middle heading follows Measure: Reps, Seconds or Steps. Measure, Sides and Weight follow in the label column, one to a line.</p>
+      <p class="body">Recommended: the three numbers line up under their names, and it reads the same for every kind of tracker. A cardio activity’s would be Minutes, Distance in km and Times a week.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q2":"a"}},
+        {"cap":"Phone, a new exercise","cfg":{"modal":"new","q2":"a","shape":"phone"}}]'></div>
+    </section>
+    <section class="option" id="q2-b" aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. A sentence</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">The numbers read as words: “[3] sets of [15] reps, [4] times a week”, each number in its own box. A hairline sets the sentence off from the choices under it. Measure, Sides and Weight follow, each label before its control.</p>
+      <p class="body">It reads like the week’s chips. The boxes move as the words change, and on a phone the sentence breaks onto a second line.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q2":"b"}},
+        {"cap":"Phone, a new exercise","cfg":{"modal":"new","q2":"b","shape":"phone"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q3 -->
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. Arrange sections and the columns (open)</h2>
+    <p class="body">Your note 2: Arrange sections ranks one list, but a laptop shows two columns, so the order is hard to follow. Each option makes the list match what you see. Drawn with question 1’s tiles and question 2’s table.</p>
+    <p class="body">Every option starts the same way: the plan, then Notes, Details and Recent weeks. A phone always has one column and one list.</p>
+    <section class="option" id="q3-a" data-recommended aria-labelledby="q3-a-h">
+      <div class="option-head"><h3 class="title-2" id="q3-a-h">A. Two columns, two lists</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Each column is its own stack, top to bottom. Arrange sections shows the two columns side by side, each a list. Up and down move a section in its column, and the arrow moves it to the other column.</p>
+      <p class="body">Recommended: what you arrange is what you see, and Squats fits. On a phone the left list comes first, then the right.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats, arranging","cfg":{"modal":"item","q3":"a","arrange":true}},
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q3":"a"}},
+        {"cap":"Phone, arranging","cfg":{"modal":"item","q3":"a","arrange":true,"shape":"phone"}}]'></div>
+    </section>
+    <section class="option" id="q3-b" aria-labelledby="q3-b-h">
+      <div class="option-head"><h3 class="title-2" id="q3-b-h">B. One column</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">The modal is 720px wide, with one column. The order reads top to bottom, as the list does. The plan’s Work sits beside its fields.</p>
+      <p class="body">A new exercise fits. Squats doesn’t: its Notes, Details and eight recent weeks stack under the plan, so it scrolls.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats, arranging","cfg":{"modal":"item","q3":"b","arrange":true}},
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q3":"b"}},
+        {"cap":"Laptop, a new exercise","cfg":{"modal":"new","q3":"b"}}]'></div>
+    </section>
+    <section class="option" id="q3-c" aria-labelledby="q3-c-h">
+      <div class="option-head"><h3 class="title-2" id="q3-c-h">C. The plan on the left, one list on the right</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">The plan always has the left column. Notes, Details and Recent weeks stack in the right column, and Arrange sections ranks only them. The plan can be hidden, and it never moves.</p>
+      <p class="body">It is the simplest list. You can’t put Notes beside the plan’s fields, or under them.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Squats, arranging","cfg":{"modal":"item","q3":"c","arrange":true}},
+        {"cap":"Laptop, Squats","cfg":{"modal":"item","q3":"c"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Fit -->
+  <section class="question" id="fit" aria-labelledby="fit-h">
+    <h2 class="title-1" id="fit-h">Fit at 1280 × 800</h2>
+    <p class="body">The height each modal’s content needs, measured on this page as it is drawn, against the most the window gives it: 800px less 48px above and below, 704px. Each row changes one question and keeps the others at their recommended option.</p>
+    <table class="fit-table body">
+      <thead><tr><th scope="col">Drawn with</th><th scope="col">A new exercise</th><th scope="col">Squats</th></tr></thead>
+      <tbody id="fit-rows"></tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Each pairing these options use, measured in each theme. Words need 4.5:1, and the edges of controls 3:1. No new colour is proposed: every pairing is the system’s.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink)" data-bg="var(--candidate-tile-bg)" data-min="4.5">Words on a tile: headings, labels, values, notes (Q1 A, and C’s bands)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--candidate-tile-bg)" data-min="4.5">Hints and lines on a tile: “Add to a group”, “Add muscle groups”, Change day’s line (Q1 A)</li>
+      <li data-fg="var(--control-border)" data-bg="var(--candidate-tile-bg)" data-min="3">A box’s or a segmented control’s edge on a tile (Q1 A, Q2)</li>
+      <li data-fg="var(--pen)" data-bg="var(--candidate-tile-bg)" data-min="4.5">A met week’s count, “4 of 4”, in the pen on a tile, as the app draws it on the panel (Q1 A): not used</li>
+      <li data-fg="var(--candidate-met-on-tile)" data-bg="var(--candidate-tile-bg)" data-min="4.5">A met week’s count on a tile, as drawn: in ink, its underline in the pen (Q1 A)</li>
+      <li data-fg="var(--pen)" data-bg="var(--candidate-tile-bg)" data-min="3">The met count’s pen underline, and a day’s green mark, on a tile (Q1 A)</li>
+      <li data-fg="var(--ink)" data-bg="var(--candidate-num-bg)" data-min="4.5">A number in its box (Q2, Weight)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--candidate-num-bg)" data-min="4.5">“kg” in Weight’s box</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">Hints and lines on the panel (Q1 B and C)</li>
+      <li data-fg="var(--control-border)" data-bg="var(--panel)" data-min="3">A box’s or a segmented control’s edge on the panel (Q1 B and C)</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--ink)" data-min="4.5">A chosen segment</li>
+      <li data-fg="var(--focus)" data-bg="var(--candidate-tile-bg)" data-min="3">The focus ring on a tile</li>
+      <li data-fg="var(--candidate-tile-bg)" data-bg="var(--panel)">A tile against the panel (no minimum): its hairline edge marks it too (Q1 A)</li>
+      <li data-fg="var(--candidate-tile-edge)" data-bg="var(--candidate-tile-bg)">A tile’s hairline edge (no minimum) (Q1 A)</li>
+      <li data-fg="var(--candidate-rule)" data-bg="var(--panel)">A divider on the panel (no minimum) (Q1 B)</li>
+    </ul>
+  </section>
+</main>
+<div class="offstage" data-theme="dark" aria-hidden="true" id="offstage"></div>
+
+<script>
+  // Each .pair becomes a light pane and a dark pane side by side, each with the same windows.
+  (() => {
+    for (const pair of document.querySelectorAll('.pair[data-frames]')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          const phone = f.cfg.shape === 'phone'
+          fig.className = `ph ${phone ? 'up' : 'lap'}`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.append(f.cap)
+          if (!phone && !f.cfg.unroll) {
+            // Filled in once the window is drawn and measured.
+            const fit = document.createElement('span')
+            fit.className = 'fit'
+            cap.append('. ', fit)
+            dev.addEventListener('measured', (ev) => {
+              const { need, avail } = ev.detail
+              fit.textContent = need <= avail
+                ? `Content ${need}px of ${avail}px: no scrolling.`
+                : `Content ${need}px of ${avail}px: scrolls ${need - avail}px.`
+            })
+          }
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="proto.js"></script>
+<script>
+  // Fit: each row drawn off the page at its real size, measured, and written into the table.
+  (() => {
+    const rows = [
+      ['Today, as built', { look: 'today' }],
+      ['1 A tiles, 2 A table, 3 A two columns (all recommended)', {}],
+      ['1 B dividers', { q1: 'b' }],
+      ['1 C header bands', { q1: 'c' }],
+      ['2 B a sentence', { q2: 'b' }],
+      ['3 B one column', { q3: 'b' }],
+      ['3 C the plan on the left', { q3: 'c' }],
+      ['1 B dividers with 3 B one column', { q1: 'b', q3: 'b' }],
+    ]
+    const stage = document.getElementById('offstage')
+    const body = document.getElementById('fit-rows')
+    for (const [name, cfg] of rows) {
+      const tr = document.createElement('tr')
+      const th = document.createElement('th')
+      th.scope = 'row'
+      th.textContent = name
+      tr.append(th)
+      for (const modal of ['new', 'item']) {
+        const td = document.createElement('td')
+        td.textContent = 'Measuring…'
+        tr.append(td)
+        const dev = document.createElement('div')
+        dev.className = 'device'
+        stage.append(dev)
+        dev.addEventListener('measured', (ev) => {
+          const { need, avail } = ev.detail
+          td.textContent = need <= avail ? `${need}px: fits, ${avail - need}px to spare` : `${need}px: scrolls ${need - avail}px`
+          td.toggleAttribute('data-over', need > avail)
+        })
+        addEventListener('DOMContentLoaded', () => CM.mount(dev, { ...cfg, modal }))
+      }
+      body.append(tr)
+    }
+  })()
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label.
+  ;(() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}${min ? ` (needs ${min}:1)` : ' (no minimum)'}`)
+    }
+  })()
+</script>
+</body>
+</html>

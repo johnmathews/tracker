@@ -1,0 +1,76 @@
+import { computed, type ComputedRef } from 'vue'
+import { usePlannerStore } from '@/stores/planner'
+import { useProgrammesStore } from '@/stores/programmes'
+import { useSyncStore } from '@/stores/sync'
+import { useTrackersStore } from '@/stores/trackers'
+import { dayText, weekName, weekOf } from '@/lib/programmes'
+import { newItemHref, programmeHref, workHref } from '@/lib/routes'
+import { TRACKER_TYPES } from '@/lib/trackerTypes'
+
+/** Work by the week (W2): where its up-trend icon goes, and its name. */
+export type WorkLink = { href: string; label: string }
+
+/**
+ * A tracker's Work and Add by the week (W2, mockup 261217-week-header-icons, 1A): the band's
+ * icons for the tracker on show (WeekHeader), and on a short screen, which has no band, each
+ * tracker's title line's (TrackerSection). One source, so both say the same.
+ *
+ * - `work`: a plain tracker's Work page, "Work for Strength" (K289); a programme tracker's
+ *   overview, named for its week, "Week 4 of 8. Open the programme" (K146); none for a food
+ *   tracker, which has no amounts.
+ * - `addLabel`: "Add exercise to Strength", Add opening the new item page (K104); none for a
+ *   programme tracker, whose items change through its own controls (spec §9.5).
+ *
+ * `id` is the tracker's, or null for none (no tracker on show): then both are null.
+ */
+export function useTrackerLinks(id: () => string | null): {
+  work: ComputedRef<WorkLink | null>
+  addLabel: ComputedRef<string | null>
+  add: () => void
+} {
+  const planner = usePlannerStore()
+  const trackers = useTrackersStore()
+  const sync = useSyncStore()
+  const programmes = useProgrammesStore()
+
+  const tracker = computed(() => {
+    const at = id()
+    return at === null ? null : (trackers.shown.find((t) => t.id === at) ?? null)
+  })
+  /** The run as `/api/state` lists it, or null on an ordinary tracker. */
+  const summary = computed(() => (tracker.value ? (sync.runs[tracker.value.id] ?? null) : null))
+
+  /** "Week 4 of 8": the week on screen's, or the state's until the run has loaded. */
+  const weekText = computed(() => {
+    const run = summary.value
+    if (!run) return null
+    const loaded = programmes.byTracker[tracker.value!.id]
+    const week = loaded ? weekOf(loaded.grid, planner.weekKey) : null
+    if (week?.programmeWeeks.length) return `${weekName(week)} of ${run.weeks}`
+    if (run.status === 'upcoming') return `Starts ${dayText(run.start)}`
+    return run.week === null ? 'The programme' : `Week ${run.week} of ${run.weeks}`
+  })
+
+  const work = computed<WorkLink | null>(() => {
+    const t = tracker.value
+    if (!t) return null
+    if (weekText.value)
+      return { href: programmeHref(t.id), label: `${weekText.value}. Open the programme` }
+    if (trackers.isProgramme(t.id) || TRACKER_TYPES[t.kind].plan === 'food') return null
+    return { href: workHref(t.id), label: `Work for ${t.name}` }
+  })
+
+  const addLabel = computed(() => {
+    const t = tracker.value
+    if (!t || summary.value || trackers.isProgramme(t.id)) return null
+    return `${TRACKER_TYPES[t.kind].addLabel} to ${t.name}`
+  })
+
+  /** Add: the new item page for the tracker (K104), not a dialog. */
+  function add(): void {
+    const at = id()
+    if (at !== null) location.hash = newItemHref(at)
+  }
+
+  return { work, addLabel, add }
+}

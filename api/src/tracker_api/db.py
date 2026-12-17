@@ -612,6 +612,20 @@ MIGRATIONS = [
     """
     ALTER TABLE plans ADD COLUMN days_json TEXT;
     """,
+    # Shade even weeks, saved with the account: 1 shades the even-numbered weeks in Last 7 days,
+    # Last 14 days and the phone's strip, 0 does not. NULL is not set, as every account already
+    # here reads: the app shows no shade. It only adds a column, so older code reads the table
+    # unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN shade_weeks INTEGER CHECK (shade_weeks IN (0, 1));
+    """,
+    # How the activity page sets its sections apart, saved with the account (the Labs tab):
+    # tiles, dividers or bands. NULL is not set, as every account already here reads: tiles. It
+    # only adds a column, so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN section_look TEXT
+        CHECK (section_look IN ('tiles', 'dividers', 'bands'));
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

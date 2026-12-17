@@ -1,0 +1,280 @@
+/* The week, Edit plan's bar, an activity's page and New tracker this mockup draws (Header,
+   BarAction, IconButton, WeekGrid, DayMark, Chip, Dialog, SideSheet, ItemPage, NewTrackerPage,
+   SegmentedControl, TextField, FromDay, WorkChart, RecentWeeks cards) in two windows: a laptop
+   (1280 × 800, u = 1) and a phone upright (390 × 844, folded). One frame (.fs) is one window at its
+   real size; proto.js scales it to fit the page. Colours and fonts are the system's tokens; the
+   proposed values are the --candidate-* properties. */
+
+/* The proposed values, declared on every themed subtree (and .fs), so a value that names a token
+   resolves in that subtree's theme, and the page's contrast measures see them too. */
+:root, [data-theme], .fs {
+  /* Q1: the modal's width on a laptop. A is the Dialog card's md, max(416px, 720u). */
+  --candidate-modal-w-a: 720px;
+  --candidate-modal-w-b: 560px;
+  --candidate-modal-w-c: 960px;
+  /* Q1: the room the modal leaves above and below it at its tallest (A and B grow to it; C is
+     always that tall). 704px of 800. */
+  --candidate-modal-inset: 48px;
+  /* Q1: the modal's padding, the Dialog card's max(24px, 32u). */
+  --candidate-modal-pad: 32px;
+  /* Q1 C: the section headings' column, the page's Layout A (K65) narrowed. */
+  --candidate-sec-col: 240px;
+  /* Q2 A: the label column, and the room between a label and its value. */
+  --candidate-kv-label: 176px;
+  --candidate-kv-label-phone: 124px;
+  --candidate-kv-gap: 24px;
+  /* Q2 B, C: the room between two pairs on one line, and between a label and its value. */
+  --candidate-pair-gap: 40px;
+  --candidate-pair-inner: 14px;
+  /* Q3 A: New tracker's modal, wider for its list column, and the column's width. */
+  --candidate-tracker-w: 880px;
+  --candidate-list-w: 264px;
+  /* Q3: the new tracker's row in the list, as it is named. */
+  --candidate-new-bg: var(--tile);
+}
+
+.device { position: relative; width: 100%; }
+.device > .fs { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.fs {
+  position: relative; overflow: hidden; box-sizing: border-box;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+  /* The item page's sizes (main.css --set-*, K51, K55), at u = 1 on the laptop. */
+  --label: 19px; --text: 19px; --control: 60px; --h2: 27px; --title: 40px; --sec-y: 32px; --gap: 20px; --cap: 16px;
+  --ib: 48px; --ibi: 30px; --pad: 48px;
+}
+.fs[data-shape="phone"] { border-radius: 28px;
+  --label: 16px; --text: 18px; --control: 48px; --h2: 22px; --title: 30px; --sec-y: 24px; --gap: 16px;
+  --ib: 44px; --ibi: 26px; --pad: 16px; --candidate-kv-label: var(--candidate-kv-label-phone); --candidate-kv-gap: 12px;
+  --candidate-pair-gap: 24px; --candidate-pair-inner: 10px; }
+.fs[data-shape="laptop"] { border-radius: 10px; }
+.fs[data-unroll] { border-radius: 0; background: transparent; }
+.fs:not([data-unroll])::after { content: ""; position: absolute; inset: 0; z-index: 60; pointer-events: none; border: 2px solid var(--line); border-radius: inherit; }
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.fs p, .fs h1, .fs h2, .fs h3, .fs ul { margin: 0; }
+.fs ul { padding: 0; list-style: none; }
+.fs [role="button"] { cursor: pointer; }
+.fs :focus-visible, .fs [data-focus] { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- IconButton: the week's size (K305), ink-secondary, ink on its tile under the pointer. ---- */
+.fs .ib { position: relative; width: var(--ib); height: var(--ib); flex: none; display: grid; place-items: center;
+          border-radius: var(--radius-md); color: var(--ink-secondary); }
+.fs .ib svg.i { width: var(--ibi); height: var(--ibi); }
+.fs .ib:hover { background: var(--tile); color: var(--ink); }
+
+/* ---- The week's band: the title centred, edit and + at the left, Work at the right (K304). ---- */
+.fs .band { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+            height: 85px; padding: 28px 38px 12px; }
+.fs .band h1 { grid-column: 2; font: 600 40px / 1.1 var(--font-serif); white-space: nowrap; }
+.fs .ends { display: flex; align-items: center; gap: 2px; margin-block: -8px; }
+.fs .ends.l { grid-column: 1; justify-self: start; }
+.fs .ends.r { grid-column: 3; justify-self: end; }
+
+/* ---- Edit plan's bar (Header card): the toggle as the band's (K315), no line (K314), the week,
+   then Ask, Add tracker, Delete tracker, Settings, Programmes, Print…, Full screen, Profile. No
+   Add exercise (note 4). ---- */
+.fs .bar { position: relative; display: flex; align-items: center; gap: 8px; height: 85px; padding: 10px 38px 0;
+           border-bottom: 1px solid var(--line); }
+.fs .wk { display: flex; align-items: center; gap: 4px; }
+.fs .wk b { font: 600 40px / 1.1 var(--font-serif); padding: 0 8px; white-space: nowrap; min-width: 230px; text-align: center; }
+.fs .wk .arr { width: 48px; height: 48px; display: grid; place-items: center; }
+.fs .wk .arr svg.i { width: 30px; height: 30px; }
+.fs .acts { display: flex; margin-left: auto; gap: 2px; align-items: center; }
+.fs .act { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; padding: 4px 6px;
+           border-radius: var(--radius-md); font: 600 14px / 1.2 var(--font-sans); white-space: nowrap; }
+.fs .act:hover { background: var(--tile); }
+.fs .act svg.i { width: 30px; height: 30px; }
+
+/* ---- A tracker's screen: its title line, then the WeekGrid. ---- */
+.fs .sec { padding: 20px var(--pad) 24px; position: relative; }
+.fs .shead { display: flex; align-items: center; min-height: 48px; margin: 4px 0 12px; }
+.fs .stitle { font: 600 32px / 1.15 var(--font-serif); white-space: nowrap; }
+.fs .lhead { display: flex; border-bottom: 1px solid var(--ink); }
+.fs .lhead .corner { flex: none; width: 320px; }
+.fs .hd { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; height: 92px; padding-bottom: 22px; font: 600 27px / 1.2 var(--font-sans); }
+.fs .lrow { position: relative; display: flex; min-height: 79px; border-bottom: 1px solid var(--line); }
+.fs .lrow .nmc { position: relative; flex: none; width: 320px; display: flex; align-items: center; padding: 8px 0; }
+.fs .lrow .nmw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.fs .lrow .grip { position: absolute; left: -40px; top: 50%; transform: translateY(-50%); color: var(--ink-secondary); }
+.fs .lrow > .c { flex: 1 1 0; display: grid; place-items: center; }
+.fs .nm { display: inline-flex; align-items: center; gap: 6px; font: 600 27px / 1.2 var(--font-sans); cursor: pointer; }
+.fs .nm:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.fs .nm .chev svg.i { width: 22px; height: 22px; color: var(--ink-secondary); }
+.fs .sub { flex-basis: 100%; font: 400 16px / 22px var(--font-sans); color: var(--ink-secondary); }
+.fs .chip { font: 400 19px / 1.3 var(--font-sans); color: var(--ink-secondary); background: var(--tile); border-radius: var(--radius-sm); padding: 0 8px; white-space: nowrap; }
+
+/* A day's box (DayMark): the hand-drawn box over the solid fill, the count on it in paper. */
+.fs .bx { --box: 38px; position: relative; width: var(--box); height: var(--box); display: grid; place-items: center; isolation: isolate; }
+.fs .bxsvg { position: absolute; inset: -38%; width: 176%; height: 176%; fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.fs .bx .fill { position: absolute; inset: -4%; z-index: -1; border-radius: 14%; background: var(--pen); transform: rotate(var(--t)); }
+.fs .bx[data-m="p"] .fill { background: var(--pen-partial); }
+.fs .bx b { position: relative; font: 700 calc(var(--box) * 0.55) / 1 var(--font-serif); color: var(--canvas); }
+
+/* ---- Q1: the modal on a laptop (Dialog card): scrim at 40% on the layer, panel fill, line
+   border, radius-lg, the overlay shadow; centred; as tall as its content up to the window less
+   the inset, the head and foot staying put while the body scrolls. ---- */
+.fs .scrim { position: absolute; inset: 0; z-index: 20; background: var(--scrim); opacity: 0.4; }
+.fs .dlg { position: absolute; z-index: 21; inset: 0; margin: auto; width: var(--w); height: fit-content;
+           max-height: calc(100% - 2 * var(--candidate-modal-inset)); display: flex; flex-direction: column; overflow: hidden;
+           background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+.fs .dlg.tall { height: calc(100% - 2 * var(--candidate-modal-inset)); }
+.fs .dlg.un { position: relative; inset: auto; margin: 0; max-height: none; }
+.fs .m-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 20px 20px 4px var(--candidate-modal-pad); }
+.fs .m-head .sp, .fs .pg-head .sp { flex: 1; }
+.fs .m-head .close { color: var(--ink); }
+.fs .m-kind { font: 600 var(--label) / 1.3 var(--font-sans); color: var(--ink-secondary); }
+.fs .m-title { font: 600 var(--h2) / 1.2 var(--font-sans); }
+.fs .m-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px var(--candidate-modal-pad) var(--candidate-modal-pad); }
+.fs .dlg.un .m-body { overflow: visible; }
+.fs .m-foot { flex: none; display: flex; justify-content: flex-end; gap: 12px; padding: 20px var(--candidate-modal-pad) 24px; border-top: 1px solid var(--line); }
+
+/* Today's side sheet (SideSheet card, K313): 480px, full height, no scrim. */
+.fs .side { position: absolute; z-index: 21; top: 0; right: 0; bottom: 0; width: 480px; display: flex; flex-direction: column;
+            background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow-overlay); }
+.fs .side .m-head, .fs .sheet .m-head { justify-content: flex-end; padding: 20px 18px 0 28px; }
+.fs .side .m-body { padding: 4px 28px 28px; }
+/* A phone: the sheet covers the screen, × at its top right (unchanged). */
+.fs .sheet { position: absolute; z-index: 21; inset: 0; display: flex; flex-direction: column; background: var(--panel); }
+.fs .sheet.un { position: relative; inset: auto; }
+.fs .sheet .m-head { padding: 8px 8px 0 16px; }
+.fs .sheet .m-body { padding: 4px 16px 24px; }
+.fs .sheet.un .m-body { overflow: visible; }
+
+.fs .arrange { display: inline-flex; align-items: center; gap: 10px; height: var(--control); padding: 0 14px; border-radius: var(--radius-md);
+               font: 600 var(--label) / 1 var(--font-sans); color: var(--ink); white-space: nowrap; }
+.fs .arrange:hover { background: var(--tile); }
+.fs .arrange svg.i { width: 26px; height: 26px; }
+.fs[data-shape="phone"] .arrange svg.i { width: 22px; height: 22px; }
+
+/* ---- An activity's page (ItemPage card), stacked: the name, Group, then its sections. ---- */
+.fs .eyebrow { font: 600 var(--label) / 1.3 var(--font-sans); color: var(--ink-secondary); }
+.fs .ititle { font: 600 var(--title) / 1.15 var(--font-serif); margin: 4px 0 24px; }
+.fs .dlg .ititle { margin-top: 0; }
+.fs .tf { display: inline-block; cursor: text; }
+.fs .caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--ink); }
+.fs .lede { font: 400 var(--text) / 1.45 var(--font-sans); color: var(--ink-secondary); margin: -12px 0 24px; max-width: 60ch; }
+.fs .igroup { margin-bottom: 24px; }
+.fs .isec { border-top: 1px solid var(--line); padding: var(--sec-y) 0; display: flex; flex-direction: column; gap: 16px; }
+.fs .isec:last-child { padding-bottom: 0; }
+.fs .isec h2 { font: 600 var(--h2) / 1.2 var(--font-sans); }
+.fs .ibody { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+/* Q1 C: the section's heading in a column of its own, its content beside it (Layout A, K65). */
+.fs .cols .isec { display: grid; grid-template-columns: var(--candidate-sec-col) minmax(0, 1fr); gap: 0 24px; align-items: start; }
+.fs .cols .igroup { margin-left: calc(var(--candidate-sec-col) + 24px); }
+
+/* The pieces: a plain field (words, no box, K262), its hint, a SegmentedControl, a label. */
+.fs .k { font: 600 var(--label) / 1.3 var(--font-sans); color: var(--ink); white-space: nowrap; }
+.fs .tx { font: 400 var(--text) / 1.4 var(--font-sans); color: var(--ink); cursor: text; min-width: 0; overflow-wrap: anywhere; }
+.fs .tx.ph { color: var(--ink-secondary); }
+.fs .hint { font: 400 var(--cap) / 1.4 var(--font-sans); color: var(--ink-secondary); }
+.fs .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; vertical-align: middle; }
+.fs .seg > span { display: grid; place-items: center; height: calc(var(--control) - 2px); padding: 0 22px; font: 600 var(--label) / 1 var(--font-sans); white-space: nowrap; }
+.fs .seg > span + span { border-left: 1px solid var(--control-border); }
+.fs .seg > span[data-on] { background: var(--ink); color: var(--on-ink); }
+.fs[data-shape="phone"] .seg > span { padding: 0 14px; }
+
+/* Today: each label over its value (K265), with the Group hint (note 2 removes it). */
+.fs .stk { display: flex; flex-direction: column; gap: 24px; }
+.fs .st { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.fs .trio { display: grid; grid-template-columns: repeat(3, max-content); gap: 0 48px; }
+.fs .duo { display: flex; flex-wrap: wrap; gap: 24px 48px; }
+.fs .grp { gap: 4px; }
+.fs .stk.det { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px 28px; }
+
+/* Q2 A: a label column, the value or control to its right, one pair a line. A control too wide
+   for the room beside its label goes under it. */
+.fs .kvs { display: flex; flex-direction: column; }
+.fs .kv { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--candidate-kv-gap); min-height: var(--control); padding: 4px 0; }
+.fs .kv > .k { flex: 0 0 var(--candidate-kv-label); white-space: normal; }
+.fs .kv > .v { flex: 1 0 auto; max-width: 100%; display: flex; align-items: center; min-height: calc(var(--control) - 8px); }
+.fs .kv > .v:has(.seg) { flex-grow: 0; }
+/* Q2 B and C: pairs side by side, each a label with its value after it, wrapping as they must;
+   a control (and the Link) on a line of its own. C puts the unit after a number instead. */
+.fs .prs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--candidate-pair-gap); }
+.fs .pr { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: var(--candidate-pair-inner); min-height: var(--control); max-width: 100%; }
+.fs .pr.w { flex-basis: 100%; }
+.fs .pr.u { column-gap: 8px; }
+.fs .pr.u .tx { font-weight: 600; }
+.fs .unit { font: 400 var(--text) / 1.4 var(--font-sans); color: var(--ink); }
+
+/* The day changes count from (FromDay), the work chart (WorkChart), recent weeks (RecentWeeks). */
+.fs .fd { font: 400 var(--text) / 1.45 var(--font-sans); color: var(--ink-secondary); }
+.fs .fd b { color: var(--ink); font-weight: 600; }
+.fs .tl { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.fs .inote { font: 400 var(--text) / 1.55 var(--font-sans); max-width: 66ch; }
+.fs .work { display: flex; flex-direction: column; gap: 10px; }
+.fs .wk-h { font: 600 var(--label) / 1.3 var(--font-sans); }
+.fs .legend { display: flex; gap: 20px; font: 400 var(--cap) / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .legend span { display: inline-flex; align-items: center; gap: 8px; }
+.fs .legend i { width: 18px; height: 12px; border-radius: 2px; }
+.fs .legend .lp { border: 1.5px solid var(--ink-secondary); }
+.fs .legend .ld { background: var(--pen); }
+.fs .chart { position: relative; padding-left: 40px; margin-top: 8px; }
+.fs .chart .unit { position: absolute; left: 0; top: -6px; font: 400 14px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .plot { position: relative; height: 160px; margin: 26px 0 28px; }
+.fs .gl { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 100%); border-top: 1px solid var(--line); }
+.fs .gl span { position: absolute; right: calc(100% + 8px); top: -8px; font: 400 14px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .bcols { position: absolute; inset: 0; display: flex; }
+.fs .col { position: relative; flex: 1 1 0; display: flex; justify-content: center; }
+.fs .col[data-now]::before { content: ""; position: absolute; inset: -12px 8% 0; background: var(--tile); border-radius: var(--radius-sm); }
+.fs .bars { position: relative; width: 40%; height: 100%; }
+.fs .bars span { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--h) * 100%); }
+.fs .bars .done { background: var(--pen); }
+.fs .bars .plan { border: 1.5px solid var(--ink-secondary); }
+.fs .wl { position: absolute; top: calc(100% + 8px); font: 400 13px / 1 var(--font-sans); color: var(--ink-secondary); white-space: nowrap; }
+.fs .col[data-now] .wl { color: var(--ink); font-weight: 600; }
+.fs[data-shape="phone"] .col:nth-child(even):not([data-now]) .wl { visibility: hidden; }
+.fs .rw { display: flex; flex-direction: column; }
+.fs .rwr { display: flex; align-items: center; gap: 16px; min-height: 52px; border-bottom: 1px solid var(--line); font: 400 var(--text) / 1.3 var(--font-sans); }
+.fs .rwd { width: 72px; flex: none; }
+.fs .rwb { display: flex; gap: 6px; }
+.fs .rwb .bx { --box: 26px; }
+.fs[data-shape="phone"] .rwb { gap: 2px; }
+.fs[data-shape="phone"] .rwb .bx { --box: 22px; }
+.fs[data-shape="phone"] .rwd { width: 60px; }
+.fs[data-shape="phone"] .rwr { gap: 10px; }
+.fs .rwc { margin-left: auto; color: var(--ink-secondary); white-space: nowrap; }
+
+/* Buttons: quiet (no border until hovered) and primary (ink fill, K8), the page's size. */
+.fs .btn { height: var(--control); padding: 0 22px; display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
+           border: 1px solid var(--control-border); border-radius: var(--radius-md); font: 600 var(--label) / 1 var(--font-sans); white-space: nowrap; color: var(--ink); }
+.fs .btn svg.i { width: 24px; height: 24px; }
+.fs .btn.quiet { border-color: transparent; }
+.fs .btn.quiet:hover { background: var(--tile); }
+.fs .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.fs[data-shape="phone"] .btn { padding: 0 16px; }
+
+/* ---- New tracker (NewTrackerPage card) in the modal, and on a phone's page. ---- */
+.fs .lab { display: block; font: 600 var(--label) / 1.3 var(--font-sans); color: var(--ink); }
+.fs .ntf { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.fs .ntf .lab + .seg { margin-top: 2px; }
+.fs .ntf p.lab { margin-top: 18px; }
+.fs .field { display: flex; align-items: center; width: 100%; max-width: 560px; height: var(--control); padding: 0 16px; border: 1px solid var(--control-border);
+             border-radius: var(--radius-md); background: var(--panel); font: 400 var(--text) / 1 var(--font-sans); color: var(--ink); }
+.fs input.field { outline-offset: 2px; }
+.fs .seg.kinds { flex-wrap: wrap; max-width: 100%; }
+.fs .kline { font: 400 var(--text) / 1.45 var(--font-sans); color: var(--ink); max-width: 60ch; margin-top: 6px; }
+.fs .nt hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.fs .tlist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fs .tlist .lab { color: var(--ink-secondary); }
+.fs .tlist ul { display: flex; flex-direction: column; }
+.fs .tlist.cols ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.fs .tlist li { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; margin: 0 -12px; border-radius: var(--radius-md); min-width: 0; }
+.fs .tlist li b { font: 600 var(--text) / 1.3 var(--font-sans); overflow-wrap: anywhere; }
+.fs .tlist li span { font: 400 var(--cap) / 1.35 var(--font-sans); color: var(--ink-secondary); }
+.fs .tlist li[data-fresh] { background: var(--candidate-new-bg); }
+.fs .tlist li b[data-empty] { color: var(--ink-secondary); font-weight: 400; }
+/* Q3 A: the list in a column at the left, a line between it and the form. */
+.fs .nt-a { display: grid; grid-template-columns: var(--candidate-list-w) minmax(0, 1fr); }
+.fs .nt-a .tlist { padding-right: 24px; margin-right: 32px; border-right: 1px solid var(--line); }
+.fs .nt-a .tlist li { margin-right: 0; }
+
+/* A phone's New tracker page, as today: the arrow back, Cancel and Add tracker; then the form. */
+.fs .page { position: absolute; inset: 0; z-index: 21; background: var(--canvas); display: flex; flex-direction: column; }
+.fs .pg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 0 4px; }
+.fs .pg-kind { font: 600 var(--label) / 1.3 var(--font-sans); color: var(--ink-secondary); padding: 12px 16px 0; }
+.fs .page .m-body { padding: 10px 16px 24px; flex: 1; overflow-y: auto; }
+.fs .page .field { background: var(--canvas); }
+.fs .stand { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 320px; }
+.fs .stand .btn { align-self: center; }

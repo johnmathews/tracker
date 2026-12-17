@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Modals on a laptop, and key and value on one line</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker, round four of the week's icons: on a laptop, an activity's page, a new activity and New tracker open as one centred modal over the week instead of a side sheet, closed by Escape and ×; an activity's fields with each label and its value on one line; and New tracker showing the account's trackers beside its form. Laptop and phone, light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md): three questions from John's fourth round
+  of notes, each option drawn in its real place by proto.js (the screens) and proto.css (the cards'
+  styles, every proposed value a --candidate-* property). Each stage is drawn twice, in a light
+  pane and a dark pane side by side. Measures: the Contrast section.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 2200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 78ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .reading { border: 1.5px solid var(--ink); border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px) var(--space-6, 24px); display: grid; gap: var(--space-2, 8px); }
+  .reading h2 { margin: 0; }
+  .notes { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; }
+  .notes q { quotes: "“" "”"; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 78ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p { margin: 0; max-width: 78ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  /* The same stage in light and in dark, side by side; stacked on a narrow screen. */
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  @media (min-width: 1000px) { .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; max-width: 1280px; }
+  .ph.up { flex: 1 1 200px; max-width: 390px; }
+  .ph.mod { flex: 1 1 260px; max-width: 720px; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 100ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-17 · Tracker · The week’s icons, round 4</p>
+    <h1 class="title-1">Modals on a laptop, and key and value on one line</h1>
+    <p class="body">Your fourth round of notes. Three questions answer them, and each has a recommended option.</p>
+    <section class="reading" aria-labelledby="reading-h">
+      <h2 class="title-2" id="reading-h">How I read your notes. Correct me if this is wrong.</h2>
+      <p class="body">On a laptop the side sheet goes. An activity’s page, a new activity (from +) and New tracker (from Edit plan’s Add tracker) all open the same way: as a modal in the middle of the window, over the view they came from, which dims behind it.</p>
+      <p class="body">Escape and × close each one, and you are back where you were: the week, or Edit plan. New tracker’s Cancel does the same.</p>
+      <p class="body">An iPad on its side counts as a laptop. A phone, and an iPad held upright, keep today’s full-screen sheet and page. Only notes 2 and 3 change them, and they are drawn here so you can see that.</p>
+    </section>
+    <p class="body"><strong>Your notes</strong>, word for word:</p>
+    <ol class="notes body">
+      <li><q>on my macbook display, i want the modal not the sidebar for editing an activity</q> (question 1)</li>
+      <li><q>on the edit an activity modal the following text is superfluous and should be removed - "Notes and details for this week. An edit carries on into the weeks after it." and "Activities with the same group fold together under its name in the week."</q> (decided, drawn everywhere)</li>
+      <li><q>where possible i want the edit activity modal to have "key": "value" on the same line, not have the "value" on the line after the key</q> (question 2)</li>
+      <li><q>in edit mode ... remove [Add exercise] from the navbar when in edit mode.</q> (decided, drawn wherever the bar shows)</li>
+      <li><q>lets make the edit tracker view also a modal (like "add activity") and lets show a list of the existing trackers, so a user can see the context. lets let the escape key close the "add tracker|activity" view and go back to the previous view.</q> (questions 1 and 3)</li>
+    </ol>
+    <p class="body"><strong>Decided already</strong>, from notes 2 and 4, and drawn in every option:</p>
+    <ul class="same body">
+      <li>The activity’s page loses its week line (“Notes and details for this week. An edit carries on into the weeks after it.”) and the Group field’s hint (“Activities with the same group fold together under its name in the week.”).</li>
+      <li>Edit plan’s bar loses Add exercise. It reads Ask, Add tracker, Delete tracker, Settings, Programmes, Print…, Full screen and Profile. This is being built already.</li>
+    </ul>
+    <p class="body"><strong>Stays as it is:</strong> what the activity’s page holds and how it saves (as you go, with no Save button), Arrange sections, the week behind, the band’s icons, and the phone’s screens apart from notes 2 and 3.</p>
+    <p class="caption mockup-meta">The demo’s Strength tracker in Week 51, 14 to 20 December, today Thursday. The activity is Push-ups, in the group Upper body: 3 sets of 12, four times a week. Each window is drawn at its real size (a 1280 × 800 laptop, a 390 × 844 phone), scaled to fit the page.</p>
+    <p class="body"><a href="try.html">Try it</a>: a laptop window that works. + opens a new activity, a row’s name opens its page, the edit icon turns Edit plan on, and Add tracker opens New tracker. Escape and × close each one. There is a switch for each question and the theme.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#q1">1. The modal on a laptop</a><a href="#q2">2. Key and value on one line</a><a href="#q3">3. The trackers in New tracker</a><a href="#decided">Notes 2 and 4</a><a href="#check">To check</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. The modal on a laptop (open)</h2>
+    <p class="body">Your notes 1 and 5. The modal is the Dialog card’s: panel fill, a line border, rounded corners and a shadow, over the window dimmed by the scrim at 40%. Its head stays put while its body scrolls. The head holds the kind (“Exercise”, “New exercise”), Arrange sections and ×.</p>
+    <p class="body">The activity’s page saves as you go, as it does today, so it has no Save or Cancel: × is the way out. New tracker keeps its Cancel and Add tracker, at the modal’s foot (question 3). A press on the dimmed week closes the modal too. Drawn with question 2’s option A.</p>
+    <section class="option" id="q1-today" aria-labelledby="q1-today-h">
+      <div class="option-head"><h3 class="title-2" id="q1-today-h">Today, for comparison: the side sheet</h3><span class="label option-tag">Today</span></div>
+      <p class="body">480px wide and the window’s full height, the week in sight and not dimmed. Each label sits over its value, with the two lines note 2 removes.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, Push-ups’ page, as built","cfg":{"modal":"side","q2":"today"}}]'></div>
+    </section>
+    <section class="option" id="q1-a" data-recommended aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. 720px wide, as tall as it needs</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">The Dialog card’s own width, 720px on this laptop. It is as tall as its content, up to the window less 48px above and below (704px here). Push-ups’ page is taller than that, so it scrolls inside. A new activity is too, once its sections show.</p>
+      <p class="body">Recommended: it is the system’s dialog, unchanged, and there is room for a label column beside the values (question 2).</p>
+      <div class="pair" data-frames='[
+        {"cap":"Push-ups, opened from its name","cfg":{"modal":"item","q1":"a"}},
+        {"cap":"Scrolled to the plan","cfg":{"modal":"item","q1":"a","scroll":160}},
+        {"cap":"A new exercise, from +, named Hip thrusts","cfg":{"modal":"new","q1":"a"}}]'></div>
+    </section>
+    <section class="option" id="q1-b" aria-labelledby="q1-b-h">
+      <div class="option-head"><h3 class="title-2" id="q1-b-h">B. 560px wide, as tall as it needs</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Narrower, so more of the week shows around it. The label column leaves less room beside it, so Measure’s four choices go under their label.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Push-ups, scrolled to the plan","cfg":{"modal":"item","q1":"b","scroll":160}}]'></div>
+    </section>
+    <section class="option" id="q1-c" aria-labelledby="q1-c-h">
+      <div class="option-head"><h3 class="title-2" id="q1-c-h">C. 960px wide, the window’s height less 48px, the page’s two columns</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">Wide, and always the same height. Each section’s heading takes a column of its own, with its fields beside it, as the page had before the side sheet. You scroll less, but you see little of the week.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Push-ups, scrolled to the plan","cfg":{"modal":"item","q1":"c","scroll":120}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. Key and value on one line (open)</h2>
+    <p class="body">Your note 3. Each option sets Group, the plan’s fields (Sets, Reps, Times a week, Measure, Sides, Weight) and the Details (Equipment, Muscle groups, Link). The section headings stay over their sections. Notes, the work chart, Recent weeks and Remove don’t have a key and a value, so they stay as they are.</p>
+    <p class="body">Each option is drawn three ways: in the modal on a laptop (question 1’s option A), the whole modal unrolled, and the whole page on a phone, the narrowest case.</p>
+    <section class="option" id="q2-a" data-recommended aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. A label column</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Each label in a column 176px wide, its value or control to its right, one pair to a line. Every value starts at the same edge. On a phone the column is 124px. A control too wide for the room beside its label goes under it, as Measure does on the phone.</p>
+      <p class="body">Recommended: it reads as a table, it works the same for every kind of tracker, and on a phone only the widest control drops.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, scrolled to the plan","cfg":{"modal":"item","q2":"a","scroll":160}},
+        {"kind":"mod","cap":"The whole modal","cfg":{"modal":"item","q2":"a","unroll":true}},
+        {"cap":"Phone, the whole page","cfg":{"shape":"phone","modal":"item","q2":"a","unroll":true}}]'></div>
+    </section>
+    <section class="option" id="q2-b" aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. Pairs side by side</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Each label with its value right after it. The short pairs share a line: Sets 3, Reps 12, Times a week 4. Each choice control takes a line of its own, its label before it. Where a pair doesn’t fit, it moves to the next line.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, scrolled to the plan","cfg":{"modal":"item","q2":"b","scroll":160}},
+        {"kind":"mod","cap":"The whole modal","cfg":{"modal":"item","q2":"b","unroll":true}},
+        {"cap":"Phone, the whole page","cfg":{"shape":"phone","modal":"item","q2":"b","unroll":true}}]'></div>
+    </section>
+    <section class="option" id="q2-c" aria-labelledby="q2-c-h">
+      <div class="option-head"><h3 class="title-2" id="q2-c-h">C. The value with its unit</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">Numbers read as the week’s chips do: “3 sets”, “12 reps”, “4 times a week”. The number is the field, and the word after it is its label. The choice controls lose their labels, since their choices name them; a screen reader still hears “Measure”, “Sides” and “Weight”. Group and the Details are as in B.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, scrolled to the plan","cfg":{"modal":"item","q2":"c","scroll":160}},
+        {"kind":"mod","cap":"The whole modal","cfg":{"modal":"item","q2":"c","unroll":true}},
+        {"cap":"Phone, the whole page","cfg":{"shape":"phone","modal":"item","q2":"c","unroll":true}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q3 -->
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. The trackers in New tracker (open)</h2>
+    <p class="body">Your note 5. New tracker opens from Edit plan’s Add tracker as a modal (question 1), headed “New tracker” with ×, and Cancel and Add tracker at its foot. The list shows your trackers in their order, each with its kind and size. The new one is at the end, where Add tracker puts it, on a tile. Its name fills in as you type, and its kind follows the Kind control.</p>
+    <p class="body">On a phone New tracker stays a page of its own, as today, with the list on it too. Escape, × and Cancel go back to Edit plan; Add tracker adds the tracker and goes back to Edit plan, as today.</p>
+    <section class="option" id="q3-a" data-recommended aria-labelledby="q3-a-h">
+      <div class="option-head"><h3 class="title-2" id="q3-a-h">A. A column at the left</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">The list in a column 264px wide, the form to its right. The modal is 880px wide to hold both. On a phone the list goes under the form, as in B.</p>
+      <p class="body">Recommended: you see every tracker and the new one beside the name you type, and the form doesn’t move as the list grows.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, from Edit plan, naming Climbing","cfg":{"view":"edit","modal":"tracker","q3":"a"}},
+        {"cap":"Phone, the page","cfg":{"shape":"phone","modal":"tracker","q3":"a"}}]'></div>
+    </section>
+    <section class="option" id="q3-b" aria-labelledby="q3-b-h">
+      <div class="option-head"><h3 class="title-2" id="q3-b-h">B. Under the form</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">The form first, then a line and the list, in two columns on a laptop. The modal keeps question 1’s width. With five trackers it is already as tall as the window allows, so the list’s last line scrolls inside it, and more trackers scroll further.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, from Edit plan, naming Climbing","cfg":{"view":"edit","modal":"tracker","q3":"b"}},
+        {"cap":"Phone, the page","cfg":{"shape":"phone","modal":"tracker","q3":"b"}}]'></div>
+    </section>
+    <section class="option" id="q3-c" aria-labelledby="q3-c-h">
+      <div class="option-head"><h3 class="title-2" id="q3-c-h">C. Above the form</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">The list first, then the form. You read what you have before you name the new one. The cursor still starts in Name, lower down. With five trackers the modal is as tall as the window allows, so the kind’s line under Kind scrolls out of sight.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, from Edit plan, naming Climbing","cfg":{"view":"edit","modal":"tracker","q3":"c"}},
+        {"cap":"Phone, the page","cfg":{"shape":"phone","modal":"tracker","q3":"c"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Decided -->
+  <section class="question" id="decided" aria-labelledby="decided-h">
+    <h2 class="title-1" id="decided-h">Notes 2 and 4, decided</h2>
+    <p class="body">Edit plan’s bar without Add exercise, and Push-ups opened from Edit plan with its two help lines gone. Drawn with the recommended options.</p>
+    <div class="pair" data-frames='[
+      {"cap":"Laptop, Edit plan","cfg":{"view":"edit"}},
+      {"cap":"Laptop, Edit plan, Push-ups open","cfg":{"view":"edit","modal":"item"}},
+      {"cap":"Phone, Push-ups’ page, its top","cfg":{"shape":"phone","modal":"item"}}]'></div>
+  </section>
+
+  <!-- ===================================================== To check -->
+  <section class="question" id="check" aria-labelledby="check-h">
+    <h2 class="title-1" id="check-h">To check (no options)</h2>
+    <ul class="same body">
+      <li>The week line has other wordings, which note 2 didn’t name. On an earlier week it says “Notes and details for the week of 7 December. An edit changes only that week.” Proposed: it goes too, since the plan’s heading names the week and Change day’s line says which days count.</li>
+      <li>A new activity keeps its line, “Name it to add it to this week’s plan. The rest saves as you go.”, since nothing else says how it is added. Once it has a name, the line reads “Added to this week’s plan.”, without the sentence note 2 removes. The new row now appears behind the scrim, so this line is the only sign it was added.</li>
+      <li>An activity that isn’t in the week keeps its line, “Push-ups isn’t in this week’s plan. Its plan, notes and details are from the week of 7 December.”, since it says why nothing can be changed.</li>
+      <li>With Add exercise gone from Edit plan’s bar, Edit plan has no way to add an activity on a laptop: the band’s + shows only outside Edit plan. That is for the build of note 4 to settle.</li>
+    </ul>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Each pairing these options use, measured in each theme. Words need 4.5:1, and edges and icons 3:1. No new colour is proposed: every pairing is the system’s.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="4.5">The modal’s words: the name, labels, values, headings and × (Q1, Q2, Q3)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">The kind in the head, empty fields’ words (“Add equipment”), Change day’s line, “Your trackers” and each tracker’s kind (Q1, Q2, Q3)</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--ink)" data-min="4.5">A chosen segment and Add tracker (Q2, Q3)</li>
+      <li data-fg="var(--control-border)" data-bg="var(--panel)" data-min="3">A segmented control’s edge and the Name field’s box (Q2, Q3)</li>
+      <li data-fg="var(--focus)" data-bg="var(--panel)" data-min="3">The focus ring inside the modal</li>
+      <li data-fg="var(--ink)" data-bg="var(--candidate-new-bg)" data-min="4.5">The new tracker’s name on its tile (Q3)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--candidate-new-bg)" data-min="4.5">The new tracker’s kind, and “New tracker” before a name is typed, on its tile (Q3)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">The phone’s New tracker page: “New tracker” and each tracker’s kind (Q3)</li>
+      <li data-fg="var(--panel)" data-bg="var(--canvas)">The modal’s fill against the page before the scrim dims it (no minimum): the 40% scrim, the line border and, in light, the shadow mark its edge</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Each .pair becomes a light pane and a dark pane side by side, each with the same windows.
+  (() => {
+    for (const pair of document.querySelectorAll('.pair[data-frames]')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          fig.className = `ph ${f.kind || (f.cfg.shape === 'phone' ? 'up' : 'lap')}`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.textContent = f.cap
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="proto.js"></script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}${min ? ` (needs ${min}:1)` : ' (no minimum)'}`)
+    }
+  })()
+</script>
+</body>
+</html>

@@ -1,24 +1,23 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import {
-  Check,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   Ellipsis,
   Minus,
-  Pencil,
   Plus,
+  SquarePen,
   Trash2,
+  TrendingUp,
 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
 import { useProgrammesStore } from '@/stores/programmes'
 import { useSyncStore } from '@/stores/sync'
-import { useConfirm } from '@/composables/useConfirm'
+import { useDeleteTracker } from '@/composables/deleteTracker'
 import { focusOnScreen, sprintToScreen } from '@/composables/screenSprint'
-import { rememberBlankAdd, useBlankSpaceAdd } from '@/composables/blankSpaceAdd'
+import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
 import { isRecovery, metDays as daysMet } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
@@ -29,14 +28,15 @@ import { durationText } from '@/lib/words'
 import type { Exercise } from '@/lib/storage'
 import { SCREEN, SCREEN_GRID, addIn } from '@/lib/screens'
 import { viewRowStyle } from '@/lib/viewRows'
-import { newItemHref, programmeHref, workHref } from '@/lib/routes'
-import { useMediaQuery } from '@/composables/useMediaQuery'
-import { dayText, reasonText, weekName, weekOf } from '@/lib/programmes'
+import { newItemHref } from '@/lib/routes'
+import { useTrackerLinks } from '@/composables/trackerLinks'
+import { useTightList } from '@/composables/tightList'
+import { dayText, reasonText, weekOf } from '@/lib/programmes'
 import type { Press, Tracked } from '@/lib/tracker'
 import { SectionHeader } from '@/components/ui/section-header'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
-import { Button } from '@/components/ui/button'
+import { TitleField } from '@/components/ui/title-field'
 import { Stepper } from '@/components/ui/stepper'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import TrackerGrid from '@/components/TrackerGrid.vue'
@@ -230,31 +230,17 @@ const runWeek = computed(() => {
   const run = programmes.byTracker[id.value]
   return run && summary.value ? weekOf(run.grid, planner.weekKey) : null
 })
-/** "Week 4 of 8" at the end of the title line: the week on screen's, or the state's until the
- * run has loaded. */
-const weekLink = computed(() => {
-  const run = summary.value
-  if (!run) return null
-  const week = runWeek.value
-  if (week?.programmeWeeks.length) return `${weekName(week)} of ${run.weeks}`
-  if (run.status === 'upcoming') return `Starts ${dayText(run.start)}`
-  return run.week === null ? 'The programme' : `Week ${run.week} of ${run.weeks}`
-})
-// A short screen (a phone on its side, main.css's `short:`): the line keeps to the title and the
-// first tracker's page title (K285), and in the grid's corner it is for a screen reader only.
-const shortScreen = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
 /**
- * "Work" at the end of a plain tracker's title line, a link to its Work page (K291): not a
- * programme's, whose week links its overview, nor a food tracker's, which has no amounts. A short
- * screen leaves it out, as Edit plan there leaves out the end (K284).
+ * Work and Add at the end of the title line on a short screen, which has no band (W2): the band's
+ * own for this tracker (useTrackerLinks), a programme's Work named for its week and opening its
+ * overview, no Work for a food tracker and no Add for a programme.
  */
-const workLink = computed(
-  () =>
-    !shortScreen.value &&
-    !summary.value &&
-    !trackers.isProgramme(id.value) &&
-    type.value.plan !== 'food',
-)
+const links = useTrackerLinks(() => id.value)
+/**
+ * A list taller than the window tightens (3A): the screen carries `data-tight` while its list, at
+ * today's sizes, ends below the window under the band, and main.css shortens its rows.
+ */
+useTightList(useTemplateRef<HTMLElement>('screen'))
 /** The days locked by the server's today (spec §8); none on an ordinary tracker. */
 const lockedDays = computed(() =>
   summary.value ? planner.days.map((d) => sync.locked(id.value, d.key)) : undefined,
@@ -302,6 +288,17 @@ function announce(text: string): void {
   void nextTick(() => (said.value = text))
 }
 
+/* ---- A short screen's line: the edit toggle and Edit plan's week (1A, 2A, K284). ---- */
+
+/** The edit toggle at the start of the line: Edit plan on, or off from Edit plan. */
+function toggleEditPlan(): void {
+  planner.setConfigMode(!planner.configMode)
+}
+/** Edit plan's week at the end of the line: brings the bar down over the screen, or puts it back. */
+function pullBar(): void {
+  barDown.value = !barDown.value
+}
+
 /** Edit plan's Add opens the new item page (K104), not a dialog. */
 function add(): void {
   location.hash = newItemHref(id.value)
@@ -325,101 +322,74 @@ function holdOpen(ev: PointerEvent): void {
 /** The daily target shows: Daily goal on, and a kind with one (not cardio). */
 const targetShown = computed(() => planner.dailyGoal && dailyTarget.value !== null)
 
-/* ---- Add from the blank space under the last row, on the week (K236). ---- */
-
-const screen = useTemplateRef<HTMLElement>('screen')
-/** The blank space takes presses on the week only, and a programme tracker has no Add (spec §9.5). */
-const blankSpace = computed(() => !planner.configMode && !summary.value)
-const blank = useBlankSpaceAdd(
-  screen,
-  () => id.value,
-  () => blankSpace.value,
-)
-watch([() => planner.weekKey, () => planner.configMode], () => {
-  blank.shown.value = false
-})
-/** The blank space's Add: the new item page, and Add again under the list on the way back. */
-function addFromBlank(): void {
-  rememberBlankAdd(id.value)
-  add()
-}
-
-/* ---- The title's pen: renaming in the title's own type (K121, K124). ---- */
+/* ---- The title as its field in Edit plan (W7, Q3 A; TitleField card, K257, K262). ---- */
 
 const nameId = useId()
-const pen = useTemplateRef<InstanceType<typeof IconButton>>('pen')
-const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
-const renaming = ref(false)
-const nameDraft = ref('')
+const titleField = useTemplateRef<InstanceType<typeof TitleField>>('titleField')
+/** What the title's field says: the tracker's name, until it is typed in. */
+const nameDraft = ref(props.tracker.name)
 const nameError = ref<string | undefined>()
-/** The name renaming started from: a change from elsewhere replaces a draft still the same. */
-let nameFrom = ''
+// A name typed into an empty one clears "Enter a name.".
+watch(nameDraft, (now) => {
+  if (now.trim()) nameError.value = undefined
+})
+/** The name the field last showed: a change from elsewhere replaces a draft still the same. */
+let nameFrom = nameDraft.value
 watch(
   () => props.tracker.name,
   (now) => {
-    if (!renaming.value) return
     if (nameDraft.value === nameFrom) nameDraft.value = now
     nameFrom = now
   },
 )
-// Leaving Edit plan leaves renaming, with the name as it was.
+// Leaving Edit plan leaves the field, with the name as it was.
 watch(
   () => planner.configMode,
-  (on) => {
-    if (!on) {
-      renaming.value = false
-      nameError.value = undefined
-    }
+  () => {
+    nameDraft.value = nameFrom = props.tracker.name
+    nameError.value = undefined
   },
 )
 
-/** The pen: the title becomes the field, with the name selected. */
-async function rename(): Promise<void> {
-  nameDraft.value = nameFrom = props.tracker.name
+/**
+ * Saves the name, trimmed and cut to the longest a tracker's name can be; an unchanged name saves
+ * nothing. An empty name saves nothing either (false).
+ */
+function saveName(): boolean {
+  const name = nameDraft.value.trim().slice(0, MAX_TRACKER_NAME)
+  if (!name) return false
+  nameDraft.value = name
   nameError.value = undefined
-  renaming.value = true
-  await nextTick()
-  nameInput.value!.focus()
-  nameInput.value!.select()
+  if (name !== props.tracker.name) trackers.renameTracker(id.value, name)
+  return true
 }
 
-/** Leaves renaming with focus back on the pen. */
-async function stopRenaming(): Promise<void> {
-  renaming.value = false
-  nameError.value = undefined
-  await nextTick()
-  ;(pen.value?.$el as HTMLElement | undefined)?.focus()
-}
-
-/** Enter or Done: saves the name; an empty name shows an error and waits. */
-function commitName(): void {
-  const name = nameDraft.value.trim()
-  if (!name) {
+/** Enter saves and leaves the field; an empty name says so, and stays. */
+function onNameEnter(): void {
+  if (!saveName()) {
     nameError.value = 'Enter a name.'
-    nameInput.value!.focus()
     return
   }
-  if (name !== props.tracker.name) trackers.renameTracker(id.value, name)
-  void stopRenaming()
+  titleField.value?.blur()
 }
 
-/** Enter in the field saves, unless it ends an input method's composition. */
-function onNameEnter(ev: KeyboardEvent): void {
-  if (ev.isComposing) return
-  ev.preventDefault()
-  commitName()
+/** Escape: the old name back, and out of the field. Edit plan stays on (the field keeps Escape). */
+function onNameEscape(): void {
+  nameDraft.value = nameFrom
+  nameError.value = undefined
+  titleField.value?.blur()
 }
 
-/** Escape: the old name back, and the title again. Edit plan stays on (the bar's Escape). */
-function cancelName(ev: KeyboardEvent): void {
-  ev.preventDefault()
-  ev.stopPropagation()
-  void stopRenaming()
+/** A press away saves; from an empty name, it puts the old name back. */
+function onNameBlur(): void {
+  if (saveName()) return
+  nameDraft.value = nameFrom
+  nameError.value = undefined
 }
 
-/* ---- Delete tracker (K122). ---- */
+/* ---- Delete tracker from a short screen's More menu (K122, K284). ---- */
 
-const { confirm } = useConfirm()
+const deleteTracker = useDeleteTracker()
 
 /**
  * Where focus goes once the tracker has gone from the week: the Add button of the tracker that
@@ -435,35 +405,14 @@ function focusAfterDelete(): HTMLElement | null {
 }
 
 /**
- * Delete tracker asks first, then ends the tracker from the week on screen: it comes off this
- * week and the weeks after, and earlier weeks keep it with its marks and notes (K122). The week is
- * pinned when asking: past midnight on Sunday the question no longer applies, and nothing ends.
+ * Delete tracker from the More menu (K284), asked first (useDeleteTracker): focus comes back to
+ * More if it stays. Elsewhere Edit plan's bar has Delete tracker for the tracker on show (K316).
  */
-async function remove(ev: MouseEvent): Promise<void> {
-  await removeFrom(ev.currentTarget as HTMLElement)
-}
-/** Delete tracker from the More menu (K284): focus comes back to More if it stays. */
 function removeFromMenu(): void {
   const more = document.querySelector<HTMLElement>(
     `[aria-labelledby="${headingId(props.tracker)}"] [data-slot="section-more"]`,
   )
-  if (more) void removeFrom(more)
-}
-/** Delete tracker, asked first, focus returning to `button` if it stays (K122). */
-async function removeFrom(button: HTMLElement): Promise<void> {
-  const week = planner.weekKey
-  const name = props.tracker.name
-  let after: HTMLElement | null = null
-  const yes = await confirm({
-    title: `Delete ${name}?`,
-    message: 'It comes off this week and the weeks after. Earlier weeks keep it.',
-    confirmLabel: 'Delete',
-    returnFocus: () => (button.isConnected ? button : after),
-  })
-  if (!yes || planner.weekKey !== week) return
-  trackers.endTracker(id.value)
-  await nextTick()
-  after = focusAfterDelete()
+  if (more) void deleteTracker(props.tracker, more, focusAfterDelete)
 }
 </script>
 
@@ -473,9 +422,18 @@ async function removeFrom(button: HTMLElement): Promise<void> {
   words. The week shows one per tracker shown in it, in position order (App.vue). The first screen
   holds the slot's messages at its top, under the fixed week (K88); each screen after it is set
   apart as Cardio and Food were (56u on screen, a rule elsewhere) and starts a page of its own on
-  paper (K97). In Edit plan the title line holds the pen that renames the tracker (K124), the daily
-  target centred while Daily goal is on (K56, K62, K63), then Add (K113) and Delete tracker (K122)
-  at its end. The arrows go to the trackers before and after it (K42).
+  paper (K97). In Edit plan the title is its field, which renames the tracker (W7, Q3 A; TitleField
+  card), and the daily target follows it while Daily goal is on (K56, K63). Add (K113) and Delete
+  tracker (K122) are Edit plan's bar's, for the tracker on show (K316), not the line's.
+  The arrows go to the trackers before and after it (K42). On a short screen, which has no band,
+  the edit toggle starts the line (1A), pressed in Edit plan though drawn as in the view (K315),
+  with the tracker's Add beside it
+  outside Edit plan (W7, Q1 A); in Edit plan the line ends with the week, a button that brings the
+  bar down over the screen (K284): on every tracker's line, so the bar is in reach from each
+  screen; 760px or wider too, where the line is above the grid as on a narrower short screen.
+  Outside Edit plan the line ends with the tracker's Work (W2, W7), the band's icon, since a short
+  screen has no band. A screen whose list runs past the window at today's sizes carries
+  `data-tight`, and its rows are a little shorter (3A, useTightList, main.css).
 -->
 <template>
   <section
@@ -502,11 +460,12 @@ async function removeFrom(button: HTMLElement): Promise<void> {
     />
     <slot />
     <!-- The way back (PlannerScreen card, K42): on the title's line just under the fixed week,
-         sprinting to the top of the tracker before. -->
+         sprinting to the top of the tracker before. In Edit plan in the same place (W7), so the
+         title and the grid stay put as it opens; folded, above the line (--edit-arrow-top). -->
     <IconButton
       v-if="prev"
       :label="`Back to ${prev.name}`"
-      class="absolute top-(--screen-gap-top) left-1/2 hidden -translate-x-1/2 text-ink-secondary hover:text-ink full:inline-flex edit:top-0.5 edit:inline-flex short:hidden"
+      class="absolute top-(--screen-gap-top) left-1/2 hidden -translate-x-1/2 text-ink-secondary hover:text-ink full:inline-flex edit:top-(--edit-arrow-top) edit:inline-flex short:hidden"
       data-noprint
       :data-testid="`back-to-${prev.id}`"
       @click="sprintToScreen(headingId(prev))"
@@ -522,72 +481,120 @@ async function removeFrom(button: HTMLElement): Promise<void> {
         :title="tracker.name"
         :heading-id="headingId(tracker)"
         :week="planner.label"
-        :title-hidden="renaming"
         :page="first ? planner.barLabel : undefined"
       >
+        <!-- The edit toggle on a short screen (1A, 2A), pressed in Edit plan but drawn the same
+             (K315), then outside Edit plan the tracker's Add beside it (W7, Q1 A), as the band has
+             them: 44px targets reaching past the line, so the line stays the title's height. -->
+        <template #start>
+          <div class="-my-2.5 hidden flex-none items-center short:flex" data-noprint>
+            <IconButton
+              label="Edit plan"
+              size="week"
+              :aria-pressed="planner.configMode ? 'true' : 'false'"
+              aria-keyshortcuts="E"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="edit-toggle"
+              data-place="line"
+              :data-testid="`edit-toggle-${tracker.id}`"
+              @click="toggleEditPlan"
+              ><SquarePen
+            /></IconButton>
+            <IconButton
+              v-if="!planner.configMode && links.addLabel.value"
+              :label="links.addLabel.value"
+              size="week"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="line-add"
+              data-add
+              :data-testid="`line-add-${tracker.id}`"
+              @click="add"
+              ><Plus
+            /></IconButton>
+          </div>
+        </template>
+        <!-- In Edit plan the title is its field (W7, Q3 A; TitleField card, K257, K262): a press
+             puts the cursor in the name, Enter or a press away saves it, Escape puts the old name
+             back. Inside the heading, so it still reads as the name. On a short screen it starts
+             where the title does, clear of the toggle before it. -->
+        <template v-if="planner.configMode" #name>
+          <TitleField
+            ref="titleField"
+            v-model="nameDraft"
+            :label="`Tracker name, ${tracker.name}`"
+            :error="!!nameError"
+            :describedby="nameError ? `${nameId}-error` : undefined"
+            class="short:ml-0"
+            :data-testid="`name-field-${tracker.id}`"
+            @enter="onNameEnter"
+            @escape="onNameEscape"
+            @blur="onNameBlur"
+          />
+        </template>
+        <!-- Edit plan's week on a short screen (2A, K284): the bar's title, a button that brings
+             the bar down over the screen, on every tracker's line. -->
+        <template v-if="planner.configMode" #page>
+          <button
+            type="button"
+            :aria-label="`${planner.barLabel}: week and actions`"
+            :aria-expanded="barDown ? 'true' : 'false'"
+            :aria-controls="BAR_ID"
+            class="title-1 -my-2.5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 text-(length:--fs-section) leading-tight whitespace-nowrap text-ink tabular-nums hover:bg-tile motion-safe:transition-[background-color] motion-safe:duration-120"
+            data-slot="bar-pull"
+            :data-testid="`bar-pull-${tracker.id}`"
+            @click="pullBar"
+          >
+            {{ planner.barLabel
+            }}<ChevronDown
+              :stroke-width="1.5"
+              aria-hidden="true"
+              class="size-5 flex-none text-ink-secondary"
+            />
+          </button>
+        </template>
         <template v-if="planner.configMode" #title>
-          <!-- Renaming (K121, K124): a field in the title's own type where the name was, with
-               Done. The <h2> stays, visually hidden. -->
-          <template v-if="renaming">
-            <div
-              class="flex w-[min(100%,max(16rem,calc(var(--u)*420)))] min-w-0 flex-col gap-1"
-              data-noprint
-            >
-              <input
-                :id="nameId"
-                ref="nameInput"
-                v-model="nameDraft"
-                type="text"
-                aria-label="Name"
-                autocomplete="off"
-                :maxlength="MAX_TRACKER_NAME"
-                :aria-invalid="nameError ? 'true' : undefined"
-                :aria-describedby="nameError ? `${nameId}-error` : undefined"
-                class="title-1 w-full min-w-0 rounded-sm border border-control-border bg-panel px-[max(10px,calc(var(--u)*14))] py-[calc(var(--u)*6)] text-(length:--fs-section) leading-tight text-ink hover:not-aria-invalid:border-ink aria-invalid:border-error-ink motion-safe:transition-[border-color] motion-safe:duration-120 motion-safe:ease-out"
-                :data-testid="`name-field-${tracker.id}`"
-                @keydown.enter="onNameEnter"
-                @keydown.esc="cancelName"
-              />
-              <InlineMessage
-                v-if="nameError"
-                :id="`${nameId}-error`"
-                tone="error"
-                class="mt-1 text-(length:--set-caption)"
-                >{{ nameError }}</InlineMessage
-              >
-            </div>
-            <Button
-              class="h-(--set-control) px-(--set-control-pad) text-(length:--set-label) [&_svg]:size-(--set-icon)"
-              data-noprint
-              :data-testid="`rename-done-${tracker.id}`"
-              @click="commitName"
-              ><Check :stroke-width="1.5" />Done</Button
-            >
-          </template>
-          <!-- The pen, right after the name, as an item's (K121). -->
-          <IconButton
-            v-else
-            ref="pen"
-            :label="`Rename ${tracker.name}`"
-            class="size-(--edit-ib) text-ink-secondary hover:text-ink short:-my-2.5 [&_svg]:size-(--edit-ib-icon)"
-            data-noprint
-            :data-testid="`rename-${tracker.id}`"
-            @click="rename"
-            ><Pencil
-          /></IconButton>
-          <!-- On a short screen, Edit plan's title line is the view's (K284): Add as an icon after
-               the pen, and the daily target and Delete tracker behind More. Each a 44px target that
-               reaches past the line, so the line stays the title's height. -->
+          <!-- The daily target right after the title, clear of the title's focus ring (K56, K63;
+               W7 moved it from the line's middle, K62, which the arrow back takes in Edit plan as
+               in the view, so the days' row stays put): the Stepper alone, reading "− 3 per day +", its label, "Exercises a day", for
+               a screen reader. On a short screen More has it (K284). -->
           <div
-            v-if="!renaming"
-            class="-my-2.5 hidden flex-none items-center edit:short:flex"
+            v-if="targetShown"
+            data-slot="day-target"
+            class="-my-[calc((44px-var(--fs-section)*1.25)/2)] ml-[max(8px,calc(var(--u)*12))] short:hidden"
             data-noprint
           >
+            <Stepper
+              v-model="dayTarget"
+              :label="`${type.itemsLabel} a day`"
+              :lower-label="`Fewer ${type.itemsLabel.toLowerCase()} a day`"
+              :raise-label="`More ${type.itemsLabel.toLowerCase()} a day`"
+              :min="MIN_DAILY_PICK"
+              :max="MAX_DAILY_PICK"
+              hide-label
+              suffix="per day"
+              :data-testid="`${tracker.id}-a-day`"
+            />
+          </div>
+          <!-- An empty name's message, under the title (W7). -->
+          <InlineMessage
+            v-if="nameError"
+            :id="`${nameId}-error`"
+            tone="error"
+            class="basis-full text-(length:--set-caption) short:hidden"
+            data-noprint
+            >{{ nameError }}</InlineMessage
+          >
+          <!-- On a short screen, Edit plan's title line is the view's (K284): Add as an icon after
+               the title, and the daily target and Delete tracker behind More, since the bar
+               there is out of sight until a week brings it down, and holds neither (K316). Each a
+               44px target that reaches past the line, so the line stays the title's height. -->
+          <div class="-my-2.5 hidden flex-none items-center edit:short:flex" data-noprint>
             <IconButton
               v-if="!summary"
               :label="`${type.addLabel} to ${tracker.name}`"
               :title="type.addLabel"
-              class="size-11 text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)"
+              size="week"
+              class="text-ink-secondary hover:text-ink"
               data-add
               aria-keyshortcuts="A"
               data-slot="section-add"
@@ -604,7 +611,8 @@ async function removeFrom(button: HTMLElement): Promise<void> {
                 <IconButton
                   :label="`More for ${tracker.name}`"
                   title="More"
-                  class="size-11 text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)"
+                  size="week"
+                  class="text-ink-secondary hover:text-ink"
                   data-slot="section-more"
                   :data-testid="`more-${tracker.id}`"
                   ><Ellipsis
@@ -632,63 +640,21 @@ async function removeFrom(button: HTMLElement): Promise<void> {
             </Menu>
           </div>
         </template>
-        <template v-if="planner.configMode && targetShown" #actions>
-          <!-- Centred on the title line (K62), the Stepper alone, reading "− 3 per day +" (K63): its
-               label, "Exercises a day", is for a screen reader. -->
-          <div data-slot="day-target" data-noprint>
-            <Stepper
-              v-model="dayTarget"
-              :label="`${type.itemsLabel} a day`"
-              :lower-label="`Fewer ${type.itemsLabel.toLowerCase()} a day`"
-              :raise-label="`More ${type.itemsLabel.toLowerCase()} a day`"
-              :min="MIN_DAILY_PICK"
-              :max="MAX_DAILY_PICK"
-              hide-label
-              suffix="per day"
-              :data-testid="`${tracker.id}-a-day`"
-            />
-          </div>
-        </template>
-        <!-- Add, at the end of the title line (K113), opens the new item page (K104); Delete
-             tracker, bordered like it, follows (K122). Both at the page's control size. -->
-        <template v-if="planner.configMode || weekLink || workLink" #end>
-          <!-- A programme tracker's week, a link to its overview, where Edit plan puts Add
-               (K146). -->
-          <a
-            v-if="!planner.configMode && weekLink"
-            :href="programmeHref(tracker.id)"
-            :aria-label="`${weekLink}. Open the programme`"
-            class="body inline-flex items-center gap-1 rounded-[2px] text-[max(18px,calc(var(--u)*19))] leading-[1.4] font-semibold whitespace-nowrap text-ink underline decoration-1 underline-offset-4 hover:decoration-2"
-            data-testid="programme-week-link"
-            >{{ weekLink
-            }}<ChevronRight :stroke-width="1.5" aria-hidden="true" class="size-5 flex-none"
-          /></a>
-          <!-- A plain tracker's Work page, in the programme week's place and look (K291). -->
-          <a
-            v-else-if="!planner.configMode"
-            :href="workHref(tracker.id)"
-            :aria-label="`Work for ${tracker.name}`"
-            class="body inline-flex items-center gap-1 rounded-[2px] text-[max(18px,calc(var(--u)*19))] leading-[1.4] font-semibold whitespace-nowrap text-ink underline decoration-1 underline-offset-4 hover:decoration-2"
-            :data-testid="`work-link-${tracker.id}`"
-            >Work<ChevronRight :stroke-width="1.5" aria-hidden="true" class="size-5 flex-none"
-          /></a>
-          <div v-else class="flex flex-wrap items-center justify-end gap-[calc(var(--u)*12)]">
-            <!-- A programme's items change through its own controls (spec §9.5): no Add. -->
-            <Button
-              v-if="!summary"
-              class="h-(--set-control) px-(--set-control-pad) text-(length:--set-label) [&_svg]:size-(--set-icon)"
-              data-add
-              aria-keyshortcuts="A"
-              :data-testid="`add-${tracker.id}`"
-              @click="add"
-              ><Plus :stroke-width="1.5" />{{ type.addLabel }}</Button
-            >
-            <Button
-              class="h-(--set-control) px-(--set-control-pad) text-(length:--set-label) [&_svg]:size-(--set-icon)"
-              :data-testid="`delete-${tracker.id}`"
-              @click="remove"
-              ><Trash2 :stroke-width="1.5" />Delete tracker</Button
-            >
+        <!-- The end of the line, outside Edit plan, on a short screen only, which has no band: the
+             tracker's Work (W2, W7), after the week. It reaches past the line, so the line stays
+             the title's height. In Edit plan the line ends with its title (or on a short screen
+             with its week): Add and Delete tracker are the bar's, for the tracker on show (K316). -->
+        <template v-if="!planner.configMode && links.work.value" #end>
+          <div class="-my-2.5 hidden flex-none items-center short:flex" data-slot="line-icons">
+            <IconButton
+              :href="links.work.value.href"
+              :label="links.work.value.label"
+              size="week"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="line-work"
+              :data-testid="`line-work-${tracker.id}`"
+              ><TrendingUp
+            /></IconButton>
           </div>
         </template>
       </SectionHeader>
@@ -737,9 +703,6 @@ async function removeFrom(button: HTMLElement): Promise<void> {
         @rename-group="renameGroup"
         @announce="announce"
       >
-        <template #corner>
-          <span class="title-1 text-[24px] leading-7 text-ink">{{ tracker.name }}</span>
-        </template>
       </TrackerGrid>
       <!-- A row's moves, said to a screen reader as they happen (K276). -->
       <p
@@ -750,28 +713,6 @@ async function removeFrom(button: HTMLElement): Promise<void> {
       >
         {{ said }}
       </p>
-      <!-- The blank space under the last row (K236). A press anywhere under the grid that is not a
-           control shows the tracker's Add here, Edit plan's own button, fading in (none under
-           reduced motion); it takes room only while it shows, so a screen that fits stays as it
-           is. A screen taller than the window keeps a row of space at its foot. The button carries
-           data-add, so focus comes back to it from the new item page (K104). -->
-      <div
-        v-if="blankSpace && (blank.shown.value || blank.tall.value)"
-        class="flex-none pt-[calc(var(--u)*16)] folded:pt-3"
-        :class="blank.tall.value && 'min-h-(--grid-row-max) folded:min-h-24'"
-        data-noprint
-        data-slot="blank-space"
-        :data-testid="`blank-space-${tracker.id}`"
-      >
-        <Button
-          v-if="blank.shown.value"
-          class="h-(--set-control) px-(--set-control-pad) text-(length:--set-label) motion-safe:transition-[color,background-color,border-color,opacity] starting:opacity-0 [&_svg]:size-(--set-icon)"
-          data-add
-          :data-testid="`blank-add-${tracker.id}`"
-          @click="addFromBlank"
-          ><Plus :stroke-width="1.5" />{{ type.addLabel }}</Button
-        >
-      </div>
     </div>
     <!-- The way on (PlannerScreen card, K42): an arrow, no words, at the screen's foot (K114),
          sprinting to the next tracker. -->

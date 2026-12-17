@@ -18,6 +18,7 @@ import SwitchSection from './sections/SwitchSection.vue'
 import CheckboxSection from './sections/CheckboxSection.vue'
 import StepperSection from './sections/StepperSection.vue'
 import PopoverSection from './sections/PopoverSection.vue'
+import TooltipSection from './sections/TooltipSection.vue'
 import FromDaySection from './sections/FromDaySection.vue'
 import MenuSection from './sections/MenuSection.vue'
 import DialogSection from './sections/DialogSection.vue'
@@ -212,6 +213,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     component: PopoverSection,
   },
   {
+    id: 'sg-tooltip',
+    title: 'Tooltip',
+    summary:
+      'The name of an icon in words, in an ink bubble under it, on hover and on keyboard focus; Escape hides it. It never replaces the control’s own accessible name.',
+    component: TooltipSection,
+  },
+  {
     id: 'sg-from-day',
     title: 'FromDay',
     summary:
@@ -229,7 +237,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-dialog',
     title: 'Dialog',
     summary:
-      'A modal panel for one focused task over a dimmed page. Nothing in the app opens one since K104.',
+      'A modal panel for one focused task over a dimmed page: Keep this account. Its Page size holds a page in a modal, 960u wide and the window’s height: an activity’s page, a new activity and New tracker on a laptop (K319).',
     component: DialogSection,
   },
   {

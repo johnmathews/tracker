@@ -6,6 +6,7 @@ import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
+import { showScreen } from '@/lib/__tests__/showScreen'
 import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { CACHE_PREFIX, OLD_CACHE_PREFIXES, type SyncState } from '@/stores/sync'
 import {
@@ -102,6 +103,20 @@ function settingsButton() {
   return wrapper.get('[data-testid="settings-button"]')
 }
 /** Back from the Settings page to the week, as its link goes. */
+/**
+ * The whole document: an item's page and the new item page are in the PageDialog (K319), which
+ * Reka teleports to <body>, out of the wrapper.
+ */
+function doc(): DOMWrapper<Element> {
+  return new DOMWrapper(document.body)
+}
+
+/** Presses the PageDialog's ×, as a person closes an item's page or the new item page (K319). */
+async function closeSheet(): Promise<void> {
+  await doc().get('[data-slot="page-dialog"] button[aria-label="Close"]').trigger('click')
+  await settle()
+}
+
 async function backToWeek(): Promise<void> {
   location.hash = '#/'
   await settle()
@@ -147,23 +162,31 @@ function target(testid: 'exercise-a-day' | 'diet-a-day'): string | undefined {
 async function askRemove(section: string, id: string): Promise<void> {
   location.hash = `#/item/${section}/${id}`
   await settle()
-  await wrapper.get('[data-testid="item-remove-button"]').trigger('click')
+  await doc().get('[data-testid="item-remove-button"]').trigger('click')
   await settle()
 }
 
 /** Opens the new item page from a tracker's Add button, on its title line (K104, K113). */
+/** Edit plan's Add for `tracker`: its screen on show and the A key, as the bar has no Add (K318). */
 async function openAdd(tracker = 'exercise') {
-  await wrapper.get(`[data-testid="add-${tracker}"]`).trigger('click')
+  showScreen(tracker)
+  await flushPromises()
+  // jsdom lays nothing out: the bar's Delete tracker has a box, as it does on a laptop.
+  ;(
+    wrapper.get(`[data-slot="bar"] [data-testid="bar-delete-${tracker}"]`).element as HTMLElement
+  ).getClientRects = () => [{ width: 84, height: 60 }] as unknown as DOMRectList
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }))
   await settle()
-  return wrapper.get('[data-testid="new-item-page"]')
+  doc().get('[data-testid="new-item-page"]')
+  // The page's PageDialog: on a laptop its kind and name are in the modal's head (K330).
+  return doc().get('[data-slot="page-dialog"]')
 }
 
 /** Adds the item on the new item page, as Enter in its name does, and goes back to the week. */
 async function submit(page: Omit<DOMWrapper<Element>, 'exists'>): Promise<void> {
   await page.get('[data-testid="item-name-field"]').trigger('keydown', { key: 'Enter' })
   await settle()
-  await page.get('[data-testid="back-to-week"]').trigger('click')
-  await settle()
+  await closeSheet()
 }
 
 describe('App', () => {
@@ -241,7 +264,7 @@ describe('App', () => {
     expect(foodTotal(3)).toBe('1 of 3')
     location.hash = '#/item/diet/nuts'
     await settle()
-    await wrapper.get('[data-testid="item-page"]').get('input[data-field="target"]').setValue('1')
+    await doc().get('[data-testid="item-page"]').get('input[data-field="target"]').setValue('1')
     await backToWeek()
     expect(foodTotal(3)).toBe('1 of 1')
   })
@@ -250,7 +273,10 @@ describe('App', () => {
     await mountConfig()
     expect(wrapper.find('[data-testid="exercise-grid"] [role="spinbutton"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="diet-grid"] [role="spinbutton"]').exists()).toBe(false)
-    expect(wrapper.find('button[aria-label^="Edit "]').exists()).toBe(false)
+    // (The edit toggle, "Edit plan", is no row's.)
+    expect(
+      wrapper.find('button[aria-label^="Edit "]:not([data-slot="edit-toggle"])').exists(),
+    ).toBe(false)
   })
 
   it('draws the marks in the set chosen in Settings, and the device remembers it', async () => {
@@ -382,14 +408,14 @@ describe('App', () => {
     )
     await answer('Cancel')
     expect(confirmation()).toBeNull()
-    expect(wrapper.find('[data-testid="item-page"]').exists()).toBe(true)
+    expect(doc().find('[data-testid="item-page"]').exists()).toBe(true)
     expect(trackerView('exercise').items.map((e) => e.name)).toContain('Squats')
-    await wrapper.get('[data-testid="item-remove-button"]').trigger('click')
+    await doc().get('[data-testid="item-remove-button"]').trigger('click')
     await settle()
     await answer('Remove')
     await settle()
     // Back on the week, without the row.
-    expect(wrapper.find('[data-testid="item-page"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="item-page"]').exists()).toBe(false)
     expect(rowCells('Pull-ups')).toHaveLength(7)
     expect(rowCells('Squats')).toHaveLength(0)
   })
@@ -488,7 +514,7 @@ describe('the addresses that name a tracker (K123, K124)', () => {
     history.replaceState(null, '', '/#/new/xnope')
     mountApp()
     await settle()
-    expect(wrapper.find('[data-testid="new-item-page"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="new-item-page"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
     expect(location.hash).toBe('')
   })
@@ -502,16 +528,17 @@ describe('the addresses that name a tracker (K123, K124)', () => {
     a.trackers.push(cache.trackers[3]!)
     a.plans.xup = { '2026-10-19': { items: cache.sections.xup!.plans['2026-10-19']!, rev: 1 } }
     await settle()
-    expect(wrapper.get('[data-testid="item-page"]').get('h1').text()).toBe('Dips')
+    expect(doc().get('[data-slot="page-dialog"]').get('h1').text()).toBe('Dips')
     location.hash = '#/new/xup'
     await settle()
-    const page = wrapper.get('[data-testid="new-item-page"]')
+    doc().get('[data-testid="new-item-page"]')
+    const page = doc().get('[data-slot="page-dialog"]')
     expect(page.get('[data-testid="item-type"]').text()).toBe('New exercise')
     await typeTitle(page.get('[data-testid="item-name-field"]'), 'Rows')
     await submit(page)
     // Back on the week, outside Edit plan: there is no Add button to take focus.
     expect(location.hash).toBe('#/')
-    expect(wrapper.find('[data-testid="new-item-page"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="new-item-page"]').exists()).toBe(false)
     expect(
       useTrackersStore()
         .itemsOf('xup')
@@ -519,14 +546,18 @@ describe('the addresses that name a tracker (K123, K124)', () => {
     ).toEqual(['Rows', 'Dips'])
   })
 
-  it('opens the new tracker page at its address, with no bar (K124)', async () => {
+  it('opens New tracker at its address as a modal over the week on a laptop (K124, K322)', async () => {
     history.replaceState(null, '', '/#/new-tracker')
     mountApp()
     await settle()
     expect(location.hash).toBe('#/new-tracker')
-    expect(wrapper.find('[data-testid="new-tracker-page"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
-    expect(wrapper.find('[data-slot="bar"]').exists()).toBe(false)
+    const modal = doc().get('[data-slot="page-dialog"]')
+    expect(modal.find('[data-testid="new-tracker-page"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
+    // × goes to the week, the address with it.
+    await closeSheet()
+    expect(doc().find('[data-testid="new-tracker-page"]').exists()).toBe(false)
+    expect(location.hash).not.toContain('new-tracker')
   })
 })
 
@@ -543,6 +574,8 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
   })
 
   const PAGE = '[data-testid="item-page"]'
+  /** The page's PageDialog: on a laptop, its name is in the modal's head (K330). */
+  const DIALOG = '[data-slot="page-dialog"]'
   /** A row's name link, in the exercise or food grid. */
   function nameLink(name: string, grid = ex()) {
     return grid.findAll('[data-testid="item-name"]').find((n) => n.text() === name)!
@@ -554,10 +587,9 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     location.hash = a.getAttribute('href')!
     await settle()
   }
-  /** Press "Back to the week". */
+  /** Press the modal's × (K319). */
   async function back(): Promise<void> {
-    await wrapper.get('[data-testid="back-to-week"]').trigger('click')
-    await settle()
+    await closeSheet()
   }
 
   it('makes each name a link to its item’s page, in both grids and in Edit plan', async () => {
@@ -572,18 +604,36 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     expect(ex().find('button[aria-label="Edit Squats"]').exists()).toBe(false)
   })
 
-  it('opens as a page with no bar and no planner screens, focus on its name', async () => {
+  it('opens in the PageDialog over the week, which stays with its screens, focus on its name (K319)', async () => {
     mountApp()
     expect(document.documentElement.classList.contains('planner-screens')).toBe(true)
     await openItem('Squats')
     expect(location.hash).toBe('#/item/exercise/sq')
-    const page = wrapper.get(PAGE)
-    expect(page.get('h1').text()).toBe('Squats')
-    expect(document.activeElement).toBe(page.get('h1').element)
-    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="edit-plan-button"]').exists()).toBe(false)
-    expect(document.documentElement.classList.contains('planner-screens')).toBe(false)
-    expect(wrapper.get('main').classes()).toContain('px-(--screen-pad-x)')
+    const sheet = doc().get('[data-slot="page-dialog"]')
+    expect(sheet.attributes('role')).toBe('dialog')
+    expect(sheet.attributes('aria-modal')).toBe('true')
+    // Named by its kind, the small title in its head; the scrim dims the week behind.
+    expect(document.getElementById(sheet.attributes('aria-labelledby')!)!.textContent!.trim()).toBe(
+      'Exercise',
+    )
+    expect(doc().find('[data-slot="page-dialog-scrim"]').exists()).toBe(true)
+    sheet.get(PAGE)
+    // The compact modal (K330): the name in its head, under the kind, Group beside them.
+    const head = sheet.get('[data-slot="page-dialog-head"]')
+    expect(sheet.attributes('data-compact')).toBe('')
+    expect(sheet.attributes('data-section-look')).toBe('tiles')
+    expect(head.get('h1').text()).toBe('Squats')
+    expect(head.find('[data-slot="group-field"][data-inline]').exists()).toBe(true)
+    expect(document.activeElement).toBe(head.get('h1').element)
+    // Arrange sections in the dialog's head, beside ×.
+    expect(
+      sheet
+        .get('[data-slot="page-dialog-head"]')
+        .findAll('button')
+        .map((b) => b.attributes('aria-label') ?? b.text()),
+    ).toEqual(['Arrange sections', 'Close'])
+    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
+    expect(document.documentElement.classList.contains('planner-screens')).toBe(true)
   })
 
   it('goes back through history to the week, with focus on the item’s name', async () => {
@@ -592,7 +642,7 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     await openItem('Squats')
     expect(history.length).toBe(before + 1)
     await back()
-    expect(wrapper.find(PAGE).exists()).toBe(false)
+    expect(doc().find(PAGE).exists()).toBe(false)
     expect(history.length).toBe(before + 1)
     expect(location.hash).toBe('')
     expect(document.activeElement).toBe(nameLink('Squats').element)
@@ -607,10 +657,9 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     history.replaceState(null, '', '/#/item/exercise/pl')
     mountApp()
     await settle()
-    expect(wrapper.get(PAGE).get('h1').text()).toBe('Pull-ups')
+    expect(doc().get(DIALOG).get('h1').text()).toBe('Pull-ups')
     const back = vi.spyOn(history, 'back')
-    await wrapper.get('[data-testid="back-to-week"]').trigger('click')
-    await settle()
+    await closeSheet()
     expect(back).not.toHaveBeenCalled()
     expect(location.hash).toBe('#/')
     expect(document.activeElement).toBe(nameLink('Pull-ups').element)
@@ -621,7 +670,7 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
       history.replaceState(null, '', `/${hash}`)
       mountApp()
       await settle()
-      expect(wrapper.find(PAGE).exists()).toBe(false)
+      expect(doc().find(PAGE).exists()).toBe(false)
       expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
       expect(location.hash).toBe('')
       wrapper.unmount()
@@ -649,8 +698,8 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     for (const [week, items] of Object.entries(state.sections.exercise.plans))
       api.accounts.get(USER)!.plans.exercise[week] = { items, rev: 1 }
     await settle()
-    expect(wrapper.get(PAGE).get('h1').text()).toBe('Kettlebell swings')
-    expect(wrapper.get(PAGE).text()).toContain('Latest plan')
+    expect(doc().get(DIALOG).get('h1').text()).toBe('Kettlebell swings')
+    expect(doc().get(PAGE).text()).toContain('Latest plan')
   })
 
   it('waits for the data before saying an item isn’t there', async () => {
@@ -660,11 +709,11 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
-    expect(wrapper.find(PAGE).exists()).toBe(false)
+    expect(doc().find(PAGE).exists()).toBe(false)
     expect(location.hash).toBe('#/item/exercise/sq')
     await flushPromises()
     await settle()
-    expect(wrapper.get(PAGE).get('h1').text()).toBe('Squats')
+    expect(doc().get(DIALOG).get('h1').text()).toBe('Squats')
   })
 
   it('drops the address when signing out on the page', async () => {
@@ -673,7 +722,7 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     await useSessionStore().logout()
     await flushPromises()
     expect(location.hash).toBe('')
-    expect(wrapper.find(PAGE).exists()).toBe(false)
+    expect(doc().find(PAGE).exists()).toBe(false)
   })
 
   it('goes back to the week when another tab removes the item from every plan', async () => {
@@ -682,7 +731,7 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     trackerView('exercise').plans = { '2026-10-19': [] }
     await settle()
     expect(location.hash).toBe('')
-    expect(wrapper.find(PAGE).exists()).toBe(false)
+    expect(doc().find(PAGE).exists()).toBe(false)
   })
 
   /**
@@ -713,7 +762,7 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     expect(note().text()).toBe('Old')
     await openItem('Squats')
     await settle()
-    typeNotes(wrapper.get('[data-testid="item-notes-field"]').element, 'Knees **out**')
+    typeNotes(doc().get('[data-testid="item-notes-field"]').element, 'Knees **out**')
     await back()
     expect(note().html()).toContain('<strong>out</strong>')
     await next()
@@ -729,9 +778,9 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     await prev()
     await prev()
     await openItem('Squats')
-    expect(wrapper.get(PAGE).text()).toContain('Plan for the week of 5 October')
+    expect(doc().get(PAGE).text()).toContain('Plan for the week of 5 October')
     await settle()
-    typeNotes(wrapper.get('[data-testid="item-notes-field"]').element, 'Two weeks back')
+    typeNotes(doc().get('[data-testid="item-notes-field"]').element, 'Two weeks back')
     await back()
     expect(note().text()).toBe('Two weeks back')
     await prev()
@@ -747,27 +796,25 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     mountNoted()
     await settle()
     await openItem('Squats')
-    await wrapper.get('input[data-field="equipment"]').setValue('Barbell')
+    await doc().get('input[data-field="equipment"]').setValue('Barbell')
     await back()
     await next()
     await openItem('Squats')
-    expect(wrapper.get<HTMLInputElement>('input[data-field="equipment"]').element.value).toBe(
+    expect(doc().get<HTMLInputElement>('input[data-field="equipment"]').element.value).toBe(
       'Barbell',
     )
-    expect(wrapper.get(PAGE).text()).toContain('Plan for the week of 26 October')
+    expect(doc().get(PAGE).text()).toContain('Plan for the week of 26 October')
     await back()
     await prev()
     await prev()
     await openItem('Squats')
-    expect(wrapper.get<HTMLInputElement>('input[data-field="equipment"]').element.value).toBe(
-      'Rack',
-    )
+    expect(doc().get<HTMLInputElement>('input[data-field="equipment"]').element.value).toBe('Rack')
   })
 
   it('shows a plan change in this week’s row', async () => {
     mountApp()
     await openItem('Squats')
-    await wrapper.get('input[data-field="sets"]').setValue('4')
+    await doc().get('input[data-field="sets"]').setValue('4')
     await back()
     const row = ex()
       .findAll('[role="rowheader"]')
@@ -801,7 +848,7 @@ describe('the Settings page', () => {
         .get(PANEL)
         .findAll('[role="tab"]')
         .map((t) => t.text()),
-    ).toEqual(['Appearance', 'Daily goal', 'Your data', 'Connections'])
+    ).toEqual(['Appearance', 'Daily goal', 'Your data', 'Connections', 'Labs'])
     expect(wrapper.get(PANEL).get('[role="tablist"]').attributes('aria-labelledby')).toBe(
       heading.attributes('id'),
     )
@@ -836,7 +883,7 @@ describe('the Settings page', () => {
     expect(wrapper.get(PANEL).find('[role="radiogroup"][aria-label="Ink"]').exists()).toBe(false)
     expect(wrapper.get(PANEL).text()).not.toContain('Ink')
 
-    expect(wrapper.get(PANEL).get('a[href="#/"]').text()).toBe('Back to the week')
+    expect(wrapper.get(PANEL).get('a[href="#/"]').attributes('aria-label')).toBe('Back to the week')
     await backToWeek()
     expect(wrapper.find(PANEL).exists()).toBe(false)
     expect(document.activeElement).toBe(settingsButton().element)
@@ -942,7 +989,7 @@ describe('the Settings page', () => {
         .get(PANEL)
         .findAll('[role="tab"]')
         .map((t) => t.text()),
-    ).toEqual(['Appearance', 'Daily goal', 'Your data'])
+    ).toEqual(['Appearance', 'Daily goal', 'Your data', 'Labs'])
     await openSettings('data')
     const page = wrapper.get(PANEL)
     expect(page.findAll('button').map((b) => b.text())).toContain('Export')
@@ -1717,6 +1764,7 @@ describe('config mode and weekly plans', () => {
     expect(wrapper.find('button[aria-label^="Raise"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="add-exercise"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="add-diet"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid^="bar-add-"]').exists()).toBe(false)
     expect(button('Copy plan to next week')).toBeUndefined()
     expect(wrapper.find('[data-testid="exercise-a-day"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="diet-a-day"]').exists()).toBe(false)
@@ -1733,7 +1781,9 @@ describe('config mode and weekly plans', () => {
     expect(wrapper.find('button[aria-label="Edit Squats"]').exists()).toBe(false)
     // No Remove on the rows either: an item comes off the week on its page (K120).
     expect(wrapper.find('button[aria-label^="Remove"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="add-diet"]').exists()).toBe(true)
+    // The bar holds Delete tracker for the tracker on show and no Add (K318).
+    expect(wrapper.find('[data-testid="bar-delete-exercise"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="bar-add-exercise"]').exists()).toBe(false)
   })
 
   it('fixes the week above the screens once, as the page’s h1, with a hairline under it once scrolled (K88)', async () => {
@@ -1855,22 +1905,26 @@ describe('config mode and weekly plans', () => {
     expect(trackerView('exercise').items.map((e) => e.name)).toContain('Squats')
   })
 
-  it('opens Add as a page with no bar, and comes back with focus on that Add button (K104)', async () => {
+  it('opens Add in the PageDialog over Edit plan, and comes back with focus on the edit toggle (K104, K319, K318)', async () => {
     await mountConfig()
     const add = await openAdd('diet')
     expect(location.hash).toBe('#/new/diet')
-    expect(wrapper.find('[data-slot="bar"]').exists()).toBe(false)
+    // Edit plan stays behind it, its bar too.
+    expect(wrapper.find('[data-slot="bar"]').exists()).toBe(true)
+    expect(doc().get('[data-slot="page-dialog"]').attributes('role')).toBe('dialog')
     expect(add.get('[data-testid="item-type"]').text()).toBe('New food')
     await typeTitle(add.get('[data-testid="item-name-field"]'), 'Beans')
     await submit(add)
     expect(location.hash).toBe('')
-    expect(document.activeElement).toBe(wrapper.get('[data-testid="add-diet"]').element)
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-slot="edit-toggle"][data-place="bar"]').element,
+    )
     // Signing out from the page lands on the sign-in screen, and the address forgets it.
     await openAdd()
     await useSessionStore().logout()
     await settle()
     expect(location.hash).toBe('')
-    expect(wrapper.find('[data-testid="new-item-page"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="new-item-page"]').exists()).toBe(false)
     // Signed out, B, H and L are the page's, not the app's (K105).
     const back = vi.spyOn(history, 'back')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', cancelable: true }))

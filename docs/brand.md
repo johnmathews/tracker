@@ -19,7 +19,7 @@ are in the [brand design](specs/2026-10-24-brand-design.md), and the rulings in
 
 The design system is a claude.ai Design System artifact:
 <https://claude.ai/artifact/9pkE17ugXFGGyBirapyCgH>. It holds the brand book, the tokens in a light
-and a dark theme, 56 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
+and a dark theme, 63 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
 Feedback, Screens, Ask), the cover and the assets. The artifact is private to its owner until it is shared, so
 other readers work from the source below. Agents designing for Tracker read its README
 first.
@@ -59,7 +59,7 @@ Nine project roles each mean one thing, and nothing else may use them:
 | `pen-missed`  | Too difficult: a day's mark                                                                                                                                                                                                                                                                                           | Errors                      |
 | `caution-ink` | A caution, always with words; nothing on the planner uses it (K28). The consent screen's warning does (K73)                                                                                                                                                                                                           | Errors                      |
 | `paused-ink`  | A pause, at weight 600: "Paused until …" in the programme overview's grid (K166), and the lead of the week view's paused row and of the item page's lede, "Paused until Mon 28 Dec." or "Paused." (K169). It has `error-ink`'s values but not its meaning: a pause is a plan, not a fault                             | Errors, a too-difficult day |
-| `edit`        | Edit plan is on: a line along the window's top, 8px; 4px on a phone (K112, K117, K162, K273). A brighter blue than `focus`, so the two never read as one thing                                                                                                                                       | Text, buttons, decoration   |
+| `edit`        | Retired (K314): it drew the line along the window's top while Edit plan showed (K112, K117, K162, K273), and Edit plan has no line now; the bar says it is on. The token stays in tokens.json until it is removed with a regenerated tokens.css | Anything |
 | `rest-<colour>` | A rest day: its name in the week's heading and "rest" under it, and a Rest day colour swatch's words (K218). One of `rest-green` (the default), `rest-blue`, `rest-violet` and `rest-sand`, by the account's Rest day colour | A met day, links, buttons, decoration |
 | `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, or on a phone a rounded box in each cell, when Rest days is Band (K218, K224, K230), and the swatch. Paired with its `rest-<colour>` | Surfaces, hover, marking today, paper |
 | `rest-hover-<colour>` | A rest day's name under the pointer, when Rest days is Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex | A band, surfaces, a day at rest |
@@ -166,8 +166,8 @@ drawing's height, not half, so it reads at that size (K199).
 
 **Presses** (K201). A press steps a day on. A long press steps it back: one set fewer, or the mark
 before. Three quick presses empty it. On the keyboard, Enter or Space steps it on, Backspace back
-and Delete empties it. A long press on a day's box is the box's own, so it never opens Edit plan;
-everywhere else it still does (K79, K80). Each box turns and tilts its scribble its own way, by its row
+and Delete empties it. A long press on a day's box is the box's own. No long press opens Edit
+plan: the edit toggle by the week does (K292, K293). Each box turns and tilts its scribble its own way, by its row
 and day, so a week of marks looks drawn by hand rather than stamped (K203).
 
 **Mark sets** (K20, K21). Settings' **Marks** chooses how marked days are drawn on this device:
@@ -190,9 +190,10 @@ Pop, or None when the device asks for reduced motion. Ripple is a soft wave of i
 rings (K209). The mockups are `brand/design-system/mockups/261201-press-animation` and, for
 Ripple and the Edit plan bar, `261202-ripple-and-edit-bar`.
 
-**The Edit plan bar eases in** (K210): opening Edit plan, the bar slides down from above while the
-page eases down under it, 300ms; closing, both go back up, 200ms. Under reduced motion the bar
-fades, 150ms, and nothing moves.
+**The Edit plan bar eases in** (K210): opening Edit plan, the bar slides down from above, 300ms;
+closing, it goes back up, 200ms. On a laptop the bar is the week band's height and takes its place,
+so the page under it stays put (K306); folded, the page eases down under it and back up with it.
+Under reduced motion the bar fades, 150ms, and nothing moves.
 
 **The app icon** (K139) is a stamped tick: the icon in `pen` green, the box and tick in paper.
 It is the favicon (which follows the browser's light or dark theme), the iPhone home-screen icon and
@@ -227,10 +228,17 @@ The tokens reach the app as `src/styles/tokens.css`, generated by `npm run token
 `src/styles/main.css` maps each role to a Tailwind utility (`bg-canvas`, `text-ink-secondary`).
 Components are built from the primitives in `src/components/ui/`, which follow the cards, and the
 dev-only `/styleguide` route renders them in both themes. The planner is a screen per tracker, the
-week filling each (K24–K27, K123; the PlannerScreen card). Edit plan's Add tracker opens the
-new tracker page (the NewTrackerPage card, K124), whose Kind control lists the registry's kinds:
+week filling each (K24–K27, K123; the PlannerScreen card). Edit plan's Add tracker opens
+New tracker (the NewTrackerPage card, K124, K322), and the bar's Delete tracker after it
+acts on the tracker on screen (BarAction card, K316, K318). On a laptop, an activity's page, a new
+activity and New tracker open in the Dialog card's Page size, 960u wide over the scrim (K319);
+folded they cover the screen. On an activity's page the sections sit in rows of two columns
+(K320), and each field's label sits in a column at its left, `--label-col` wide (K321). The Kind control lists the registry's kinds:
 Strength, Cardio, Food and Mobility; main.css's `screen:`, `full:`, `folded:` and
-`short:` variants and its `--u` sizes carry that layout.
+`short:` variants and its `--u` sizes carry that layout. The week's icons (the band's, Edit plan's
+bar, a tracker's title line and the pages' arrow back) share one size, IconButton's `week`: 30px in
+48px targets on a laptop, a phone's 26px in 44px (K305). An icon-only control whose name is worth
+showing gets a Tooltip (K312).
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

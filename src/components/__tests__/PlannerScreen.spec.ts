@@ -1,12 +1,12 @@
 /**
- * The planner's screens (PlannerScreen and Header cards, K24–K27, K79, K80): the bar out of
- * sight until a long press opens Edit plan, the ways on to Cardio and Food, and the ordinary sticky bar in Edit plan, mounted in the real app.
+ * The planner's screens (PlannerScreen and Header cards, K24–K27): the bar out of sight until the
+ * edit toggle opens Edit plan, the ways on to Cardio and Food, and the ordinary sticky bar in Edit
+ * plan, mounted in the real app.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
-import { HOLD_MS } from '@/composables/barReveal'
 import { signedIn } from '@/lib/__tests__/signedIn'
 
 const NOW = new Date(2026, 9, 23, 18, 0)
@@ -27,11 +27,6 @@ const finger = { pointerType: 'touch' }
 const editing = () => wrapper.get('[data-testid="edit-plan-button"]').text() === 'Done'
 const screens = () => document.documentElement.classList.contains('planner-screens')
 const editScreens = () => document.documentElement.classList.contains('edit-screens')
-/** A pointer event at a height on the screen (trigger can't set clientY). */
-async function press(el: Element, type: string, clientY: number): Promise<void> {
-  el.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }))
-  await flushPromises()
-}
 /** The first day cell of the week, a button that toggles its mark on click. */
 const dayCell = () => wrapper.get('[data-slot="day-mark-button"]')
 
@@ -80,11 +75,6 @@ async function doubleClick(el: Element, init: PointerInit = {}): Promise<void> {
   }
   el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
   await flushPromises()
-}
-/** A whole long press on the page: held, then let go. */
-async function longPress(init: PointerInit = {}): Promise<void> {
-  await hold(document.body, HOLD_MS, init)
-  await release(document.body as unknown as Element, init)
 }
 
 describe('the planner’s screens (K24–K27)', () => {
@@ -163,14 +153,17 @@ describe('the planner’s screens (K24–K27)', () => {
     }
     const wayOn = wrapper.get('[data-testid="to-cardio"]').element.parentElement!
     expect(wayOn.className).toContain('edit:mt-auto')
-    // Each Add is at the end of its title line (K113), not beside the way on.
+    // Add is the week's + (K318): none at a title line's end, none beside the way on, and none in
+    // the bar.
     expect(wayOn.querySelector('[data-add]')).toBeNull()
-    for (const add of ['add-exercise', 'add-cardio', 'add-diet']) {
-      const slot = wrapper
-        .get(`[data-testid="${add}"]`)
-        .element.closest('[data-slot="section-end"]')
-      expect(slot?.closest('[data-slot="section-header"]')).not.toBeNull()
+    for (const id of ['exercise', 'cardio', 'diet']) {
+      expect(wrapper.find(`[data-testid="add-${id}"]`).exists()).toBe(false)
+      expect(wrapper.find(`[data-testid="delete-${id}"]`).exists()).toBe(false)
     }
+    expect(wrapper.find('[data-slot="bar"] [data-testid^="bar-add-"]').exists()).toBe(false)
+    expect(wrapper.find('[data-slot="bar"] [data-testid="bar-delete-exercise"]').exists()).toBe(
+      true,
+    )
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     expect(editScreens()).toBe(false)
     expect(screens()).toBe(true)
@@ -421,8 +414,9 @@ describe('the planner’s screens (K24–K27)', () => {
         await press('e')
         expect(editing()).toBe(true)
         const adds = wrapper.findAll('[data-add]')
-        // Each tracker's worded Add and its short screen's icon (K284).
-        expect(adds.map((b) => b.attributes('aria-keyshortcuts'))).toEqual(Array(6).fill('A'))
+        // Each tracker's short screen icon (K284); the bar holds no Add (K318).
+        expect(adds.map((b) => b.attributes('aria-keyshortcuts'))).toEqual(Array(3).fill('A'))
+        expect(wrapper.find('[data-slot="bar"] [data-testid^="bar-add-"]').exists()).toBe(false)
         // jsdom lays nothing out: put Cardio's screen in the window and the others out of it.
         const sections = [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')]
         sections.forEach((s, i) => {
@@ -441,6 +435,26 @@ describe('the planner’s screens (K24–K27)', () => {
         })
         expect((await press('a')).defaultPrevented).toBe(true)
         expect(location.hash).toBe('#/new/cardio')
+      } finally {
+        history.replaceState(null, '', location.pathname)
+      }
+    })
+
+    it('A in Edit plan opens the new item page for the tracker on show where the bar shows (K318)', async () => {
+      try {
+        mountApp()
+        await press('e')
+        // jsdom lays nothing out: the bar's Delete tracker has a box, as it does on a laptop.
+        const bar = wrapper.get('[data-slot="bar"] [data-testid="bar-delete-exercise"]')
+        ;(bar.element as HTMLElement).getClientRects = () =>
+          [{ width: 84, height: 60 }] as unknown as DOMRectList
+        // The screens are all out of the window, so a press of the screen's own Add finds none:
+        // only the tracker on show can answer.
+        const add = vi.fn<() => void>()
+        document.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', add))
+        expect((await press('a')).defaultPrevented).toBe(true)
+        expect(add).not.toHaveBeenCalled()
+        expect(location.hash).toBe('#/new/exercise')
       } finally {
         history.replaceState(null, '', location.pathname)
       }
@@ -512,282 +526,112 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(bar().classes()).toContain('focus-within:translate-y-0')
   })
 
-  it('turns Edit plan on with a long press, by mouse or finger, and off with another (K80)', async () => {
-    mountApp()
-    await hold(document.body, HOLD_MS - 1)
-    expect(editing()).toBe(false)
-    vi.advanceTimersByTime(1)
-    await flushPromises()
-    expect(editing()).toBe(true)
-    expect(screens()).toBe(false)
-    await release(document.body as unknown as Element)
-    // A press is just a press in Edit plan; a finger held as long turns it off.
-    pointer(document.body, 'pointerdown', finger)
-    pointer(document.body, 'pointerup', finger)
-    vi.advanceTimersByTime(HOLD_MS)
-    await flushPromises()
-    expect(editing()).toBe(true)
-    await longPress(finger)
-    expect(editing()).toBe(false)
-    expect(screens()).toBe(true)
-  })
+  /** The edit toggle (1A, 2A): the band's on the screens, the bar's in Edit plan. */
+  const bandToggle = () => wrapper.get('[data-slot="week-band"] [data-slot="edit-toggle"]')
+  const barToggle = () => bar().get('[data-slot="edit-toggle"]')
+  /** A second: longer than any hold the app ever counted. */
+  const SECOND = 1000
 
-  it('does not count a press let go, moved, cancelled or made with another button', async () => {
+  it('opens Edit plan from the toggle at the band’s left end, and closes it from the bar’s, pressed (1A, 2A)', async () => {
     mountApp()
-    // Let go early.
-    pointer(document.body, 'pointerdown')
-    vi.advanceTimersByTime(HOLD_MS - 100)
-    pointer(document.body, 'pointerup')
-    vi.advanceTimersByTime(HOLD_MS)
-    await flushPromises()
-    expect(editing()).toBe(false)
-    // Moved a little still counts; moved further does not (a scroll or a swipe).
-    pointer(document.body, 'pointerdown', { x: 200, y: 300 })
-    pointer(document.body, 'pointermove', { x: 206, y: 306 })
-    pointer(document.body, 'pointermove', { x: 200, y: 312 })
-    vi.advanceTimersByTime(HOLD_MS)
-    await flushPromises()
-    expect(editing()).toBe(false)
-    // Cancelled by the browser, as a touch scroll does.
-    pointer(document.body, 'pointerdown', finger)
-    pointer(document.body, 'pointercancel', finger)
-    vi.advanceTimersByTime(HOLD_MS)
-    await flushPromises()
-    expect(editing()).toBe(false)
-    // A right click held.
-    await hold(document.body, HOLD_MS, { button: 2 })
-    expect(editing()).toBe(false)
-    // Within the slop, it counts.
-    pointer(document.body, 'pointerup')
-    pointer(document.body, 'pointerdown', { x: 200, y: 300 })
-    pointer(document.body, 'pointermove', { x: 206, y: 306 })
-    vi.advanceTimersByTime(HOLD_MS)
-    await flushPromises()
-    expect(editing()).toBe(true)
-  })
+    const toggle = bandToggle()
+    expect(toggle.element.tagName).toBe('BUTTON')
+    expect(toggle.attributes('aria-label')).toBe('Edit plan')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(toggle.attributes('aria-keyshortcuts')).toBe('E')
+    // An IconButton at the week's size (W7), the icon in ink-secondary; shown on the planner's
+    // screens, not on a short screen (no band there) or on paper.
+    expect(toggle.attributes('data-slot')).toBe('edit-toggle')
+    expect(toggle.attributes('data-size')).toBe('week')
+    expect(toggle.classes()).toContain('text-ink-secondary')
+    const ends = toggle.element.parentElement!
+    expect([...ends.classList]).toEqual(
+      expect.arrayContaining(['full:flex', 'short:hidden', 'absolute']),
+    )
+    expect(ends.hasAttribute('data-noprint')).toBe(true)
+    // At the left end: before the week's title, which stays centred.
+    const title = wrapper.get('[data-slot="week-band-title"]').element
+    expect(toggle.element.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    // The bar has none out of Edit plan.
+    expect(bar().find('[data-slot="edit-toggle"]').exists()).toBe(false)
 
-  it('turns Edit plan on with a mouse’s double-click on empty space, and off with another (K193)', async () => {
-    mountApp()
-    await doubleClick(document.body)
+    await toggle.trigger('click')
     expect(editing()).toBe(true)
     expect(editScreens()).toBe(true)
-    // Text that is no control is empty space too: a tracker's heading.
-    await doubleClick(wrapper.get('h2').element)
+    // No line along the window's top says so (K314): the bar does.
+    expect(wrapper.find('[data-slot="edit-frame"]').exists()).toBe(false)
+    // In Edit plan the band's goes, and the bar starts with it, pressed, but drawn as the band's
+    // (K315): ink-secondary, ink on hover, no ink square.
+    expect(wrapper.find('[data-slot="week-band"] [data-slot="edit-toggle"]').exists()).toBe(false)
+    const pressed = barToggle()
+    expect(pressed.attributes('aria-label')).toBe('Edit plan')
+    expect(pressed.attributes('aria-pressed')).toBe('true')
+    expect(pressed.attributes('aria-keyshortcuts')).toBe('E')
+    expect(pressed.classes()).toEqual(
+      expect.arrayContaining(['text-ink-secondary', 'hover:text-ink']),
+    )
+    expect(pressed.classes().filter((c) => c.includes('aria-pressed'))).toEqual([])
+    const nav = bar().get('nav[aria-label="Week"]').element
+    expect(pressed.element.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    for (const action of bar().findAll('[data-slot="bar-action"]'))
+      expect(
+        pressed.element.compareDocumentPosition(action.element) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    await pressed.trigger('click')
     expect(editing()).toBe(false)
     expect(screens()).toBe(true)
-    // Not a word left selected by it.
-    expect(window.getSelection()?.rangeCount ?? 0).toBe(0)
+    expect(bandToggle().attributes('aria-pressed')).toBe('false')
   })
 
-  it('leaves a double-click on a control, a field or the bar alone, and a finger’s (K193)', async () => {
+  it('keeps focus on the toggle as it moves between the band and the bar', async () => {
     mountApp()
-    // A day cell: its two clicks did what two clicks do, and the double-click nothing more.
-    const cell = dayCell().element
-    for (let i = 0; i < 2; i++) {
-      pointer(cell, 'pointerdown')
-      await release(cell)
-    }
-    const afterTwoClicks = cell.outerHTML
-    cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+    ;(bandToggle().element as HTMLElement).focus()
+    await bandToggle().trigger('click')
     await flushPromises()
-    expect(cell.outerHTML).toBe(afterTwoClicks)
-    expect(editing()).toBe(false)
-    // A button in the bar.
-    await doubleClick(wrapper.get('[data-testid="edit-plan-button"]').element)
-    expect(editing()).toBe(false)
-    // A finger's double-tap is the browser's.
-    await doubleClick(document.body, finger)
-    expect(editing()).toBe(false)
-    // In Edit plan, a field (a tracker's name being renamed) keeps its double-click for words.
-    await longPress()
-    expect(editing()).toBe(true)
-    await wrapper.get('[data-testid="add-exercise"]').trigger('dblclick')
-    expect(editing()).toBe(true)
-    const field = document.createElement('input')
-    document.body.append(field)
-    await doubleClick(field)
-    field.remove()
-    expect(editing()).toBe(true)
+    expect(document.activeElement).toBe(barToggle().element)
+    await barToggle().trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(bandToggle().element)
   })
 
-  it('leaves a long press on a day cell to the cell, which steps its day back (K201)', async () => {
+  it('opens nothing for a pointer held a second, by mouse or finger, on the screens or in Edit plan', async () => {
     mountApp()
-    pointer(dayCell().element, 'pointerdown')
-    await release(dayCell().element)
-    pointer(dayCell().element, 'pointerdown')
-    await release(dayCell().element)
-    expect(dayCell().attributes('aria-label')).toContain('partly done')
-    // Held: the cell steps back to great, and Edit plan stays off.
-    await hold(dayCell().element, HOLD_MS)
-    expect(editing()).toBe(false)
-    await release(dayCell().element)
-    expect(dayCell().attributes('aria-pressed')).toBe('true')
-    expect(dayCell().attributes('aria-label')).not.toContain('partly done')
-    expect(editing()).toBe(false)
-  })
-
-  it('leaves a long press on a day’s name to the name: Edit plan stays off (K223, F10)', async () => {
-    mountApp()
-    const name = () => wrapper.get('[data-slot="rest-day-button"]')
     for (const init of [{}, finger]) {
-      await hold(name().element, HOLD_MS, init)
+      await hold(document.body, SECOND, init)
       expect(editing()).toBe(false)
-      await release(name().element, init)
+      await release(document.body as unknown as Element, init)
       expect(editing()).toBe(false)
     }
-    // Each release is the name's own press: on, then off again.
-    expect(name().attributes('aria-pressed')).toBe('false')
-  })
-
-  it('never presses the button held in Edit plan to leave it', async () => {
-    mountApp()
-    await longPress()
-    // Hold Add exercise: Edit plan goes off, and the new item page never opens.
-    const add = wrapper.get('[data-testid="add-exercise"]').element
-    await hold(add, HOLD_MS)
-    expect(editing()).toBe(false)
-    // Leaving Edit plan takes the button away, so the release lands on what is under the
-    // pointer now: the week. That click is swallowed too.
-    expect(add.isConnected).toBe(false)
-    const under = dayCell().element
-    await release(under)
-    expect(location.hash).not.toBe('#/new/exercise')
-    expect(wrapper.find('[data-testid="new-item-page"]').exists()).toBe(false)
-    expect(under.getAttribute('aria-pressed')).toBe('false')
-  })
-
-  it('swallows only the click that ends the long press, not a later one', async () => {
-    mountApp()
-    // A finger's long press may end with no click at all.
-    await hold(document.body, HOLD_MS, finger)
-    pointer(document.body, 'pointerup', finger)
-    vi.advanceTimersByTime(1000)
-    await flushPromises()
-    // A click with no press first, as Enter on a focused button sends, still goes through.
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    expect(editing()).toBe(false)
-    await dayCell().trigger('click')
-    expect(dayCell().attributes('aria-pressed')).toBe('true')
-  })
-
-  it('keeps the context menu from a finger’s long press, not from a mouse', async () => {
-    mountApp()
-    pointer(document.body, 'pointerdown', finger)
-    const touchMenu = pointer(document.body, 'contextmenu', finger)
-    expect(touchMenu.defaultPrevented).toBe(true)
-    pointer(document.body, 'pointerup', finger)
-    pointer(document.body, 'pointerdown', { button: 2 })
-    const mouseMenu = pointer(document.body, 'contextmenu', { button: 2 })
-    expect(mouseMenu.defaultPrevented).toBe(false)
-    pointer(document.body, 'pointerup', { button: 2 })
-    // Android sends the menu as the hold is reached, or after it: still kept back.
-    await hold(document.body, HOLD_MS, finger)
-    expect(editing()).toBe(true)
-    expect(pointer(document.body, 'contextmenu', finger).defaultPrevented).toBe(true)
-    pointer(document.body, 'pointerup', finger)
-    // A pen's hold is a right click on Windows: its menu is kept back too.
-    pointer(document.body, 'pointerdown', { pointerType: 'pen' })
-    expect(pointer(document.body, 'contextmenu', { pointerType: 'pen' }).defaultPrevented).toBe(
-      true,
-    )
-  })
-
-  it('swallows no click once the window has lost the press, or a key was pressed', async () => {
-    mountApp()
-    // The window loses focus mid-hold, after the hold came: no pointerup arrives.
-    await hold(document.body, HOLD_MS)
-    window.dispatchEvent(new Event('blur'))
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    expect(editing()).toBe(false)
-    // A key pressed after a long press: its click goes through.
-    await hold(document.body, HOLD_MS)
-    expect(editing()).toBe(true)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    expect(editing()).toBe(false)
-  })
-
-  it('follows the finger that started the hold, and never a second one', async () => {
-    mountApp()
-    const one = { pointerType: 'touch', pointerId: 1, isPrimary: true }
-    const two = { pointerType: 'touch', pointerId: 2, isPrimary: false }
-    // A second finger is never a hold of its own.
-    await hold(document.body, HOLD_MS, two)
-    expect(editing()).toBe(false)
-    pointer(document.body, 'pointerup', two)
-    // The first finger's hold ignores the second one moving and lifting.
-    pointer(document.body, 'pointerdown', one)
-    pointer(document.body, 'pointermove', { ...two, x: 400, y: 600 })
-    pointer(document.body, 'pointerup', two)
-    vi.advanceTimersByTime(HOLD_MS)
-    await flushPromises()
-    expect(editing()).toBe(true)
-  })
-
-  it('drops a hold when the page is hidden, and keeps it while the page shows', async () => {
-    mountApp()
-    const visibility = vi.spyOn(document, 'visibilityState', 'get')
-    pointer(document.body, 'pointerdown')
-    visibility.mockReturnValue('visible')
-    document.dispatchEvent(new Event('visibilitychange'))
-    visibility.mockReturnValue('hidden')
-    document.dispatchEvent(new Event('visibilitychange'))
-    vi.advanceTimersByTime(HOLD_MS)
-    await flushPromises()
-    expect(editing()).toBe(false)
-  })
-
-  it('takes no press in a field, a popover, a dialog or the bar for a hold', async () => {
-    mountApp()
-    const field = document.createElement('input')
-    const pop = document.createElement('div')
-    pop.dataset.slot = 'popover-content'
-    const dialog = document.createElement('div')
-    dialog.setAttribute('role', 'dialog')
-    document.body.append(field, pop, dialog)
-    for (const el of [field, pop, dialog, bar().element]) {
-      await hold(el, HOLD_MS)
-      expect(editing()).toBe(false)
-      pointer(el, 'pointerup')
+    await bandToggle().trigger('click')
+    for (const init of [{}, finger]) {
+      await hold(document.body, SECOND, init)
+      await release(document.body as unknown as Element, init)
+      expect(editing()).toBe(true)
     }
-    // In Edit plan too: holding a field to select its text keeps Edit plan on.
-    await longPress()
-    await hold(field, HOLD_MS)
-    expect(editing()).toBe(true)
-    pointer(field, 'pointerup')
-    field.remove()
-    pop.remove()
-    dialog.remove()
   })
 
-  // Two handles: the week band's, upright, and the bar's own, pinned, for a phone on its side
-  // (K233). CSS shows one; both open Edit plan.
-  for (const [where, inBand] of [
-    ['the week band’s', true],
-    ['the pinned one', false],
-  ] as const) {
-    it(`opens Edit plan with ${where} handle, pressed or pulled down (K80, K233)`, async () => {
-      mountApp()
-      const handle = () =>
-        wrapper
-          .findAll('[data-slot="bar-handle"]')
-          .find((h) => (h.element.closest('[data-slot="week-band"]') !== null) === inBand)!
-      expect(handle().attributes('tabindex')).toBe('-1')
-      expect(handle().attributes('aria-label')).toBe('Edit plan')
-      await handle().trigger('click')
-      expect(editing()).toBe(true)
-      // Edit plan has no handle: the bar is in view.
-      expect(wrapper.find('[data-slot="bar-handle"]').exists()).toBe(false)
-      await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-      await press(handle().element, 'pointerdown', 0)
-      await press(handle().element, 'pointermove', 6)
-      expect(editing()).toBe(false)
-      await press(handle().element, 'pointermove', 20)
-      expect(editing()).toBe(true)
-    })
-  }
+  it('opens nothing for a mouse’s double-click on empty space, on the screens or in Edit plan', async () => {
+    mountApp()
+    await doubleClick(document.body)
+    expect(editing()).toBe(false)
+    await doubleClick(wrapper.get('h2').element)
+    expect(editing()).toBe(false)
+    await bandToggle().trigger('click')
+    await doubleClick(document.body)
+    expect(editing()).toBe(true)
+  })
 
-  it('keeps the bar out of sight in Edit plan on a short screen, brought down by the handle (K284)', async () => {
+  it('draws no handle, on the screens or in Edit plan, upright or on a short screen', async () => {
+    mountApp()
+    expect(wrapper.find('[data-slot="bar-handle"]').exists()).toBe(false)
+    await bandToggle().trigger('click')
+    expect(wrapper.find('[data-slot="bar-handle"]').exists()).toBe(false)
+    wrapper.unmount()
     vi.stubGlobal(
       'matchMedia',
       vi.fn<(q: string) => MediaQueryList>(
@@ -799,42 +643,146 @@ describe('the planner’s screens (K24–K27)', () => {
           }) as unknown as MediaQueryList,
       ),
     )
+    try {
+      mountApp()
+      expect(wrapper.find('[data-slot="bar-handle"]').exists()).toBe(false)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }))
+      await flushPromises()
+      expect(editing()).toBe(true)
+      expect(wrapper.find('[data-slot="bar-handle"]').exists()).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('leaves a long press on a day cell to the cell, which steps its day back (K201)', async () => {
     mountApp()
-    const handle = () =>
-      wrapper
-        .findAll('[data-slot="bar-handle"]')
-        .find((h) => h.element.closest('[data-slot="week-band"]') === null)!
-    await handle().trigger('click')
-    expect(editing()).toBe(true)
-    expect(editScreens()).toBe(true)
-    // Out of sight, the bar takes no room, and the handle stays to bring it down.
-    expect(bar().classes()).toEqual(expect.arrayContaining(['fixed', '-translate-y-[110%]']))
-    await flushPromises()
-    expect(document.documentElement.style.getPropertyValue('--bar-height')).toBe('0px')
-    expect(handle().attributes('aria-label')).toBe('Week and actions')
-    expect(handle().attributes('aria-expanded')).toBe('false')
-    await handle().trigger('click')
-    expect(editing()).toBe(true)
-    expect(handle().attributes('aria-expanded')).toBe('true')
-    expect(bar().classes()).toEqual(expect.arrayContaining(['translate-y-0', 'shadow-overlay']))
-    // A press in the bar keeps it down; one elsewhere puts it back.
-    pointer(bar().element, 'pointerdown')
-    await flushPromises()
-    expect(handle().attributes('aria-expanded')).toBe('true')
     pointer(dayCell().element, 'pointerdown')
-    await flushPromises()
-    expect(handle().attributes('aria-expanded')).toBe('false')
-    expect(bar().classes()).toContain('-translate-y-[110%]')
-    // Escape puts it back before it leaves Edit plan.
-    await handle().trigger('click')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    await flushPromises()
-    expect(handle().attributes('aria-expanded')).toBe('false')
-    expect(editing()).toBe(true)
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    await flushPromises()
+    await release(dayCell().element)
+    pointer(dayCell().element, 'pointerdown')
+    await release(dayCell().element)
+    expect(dayCell().attributes('aria-label')).toContain('partly done')
+    // Held: the cell steps back to great, and Edit plan stays off.
+    await hold(dayCell().element, SECOND)
     expect(editing()).toBe(false)
-    vi.unstubAllGlobals()
+    await release(dayCell().element)
+    expect(dayCell().attributes('aria-pressed')).toBe('true')
+    expect(dayCell().attributes('aria-label')).not.toContain('partly done')
+    expect(editing()).toBe(false)
+  })
+
+  it('leaves a long press on a day’s name to the name: Edit plan stays off (K223, F10)', async () => {
+    mountApp()
+    const name = () => wrapper.get('[data-slot="rest-day-button"]')
+    for (const init of [{}, finger]) {
+      await hold(name().element, SECOND, init)
+      expect(editing()).toBe(false)
+      await release(name().element, init)
+      expect(editing()).toBe(false)
+    }
+    // Each release is the name's own press: on, then off again.
+    expect(name().attributes('aria-pressed')).toBe('false')
+  })
+
+  it('on a short screen starts every tracker’s title line with the toggle, and in Edit plan its week brings the bar down (K284)', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn<(q: string) => MediaQueryList>(
+        (q) =>
+          ({
+            matches: q.includes('max-height: 540px'),
+            addEventListener() {},
+            removeEventListener() {},
+          }) as unknown as MediaQueryList,
+      ),
+    )
+    try {
+      mountApp()
+      const sections = () => wrapper.findAll('section[data-planner-screen]')
+      const lineToggle = (i: number) =>
+        sections()[i]!.get('[data-slot="section-header"] [data-slot="edit-toggle"]')
+      const weeks = () => wrapper.findAll('[data-slot="bar-pull"]')
+      expect(sections()).toHaveLength(3)
+      for (let i = 0; i < 3; i++) {
+        const toggle = lineToggle(i)
+        expect(toggle.attributes('aria-label')).toBe('Edit plan')
+        expect(toggle.attributes('aria-pressed')).toBe('false')
+        expect(toggle.attributes('aria-keyshortcuts')).toBe('E')
+        // Only on a short screen, where there is no band; before the title.
+        expect([...toggle.element.parentElement!.classList]).toEqual(
+          expect.arrayContaining(['hidden', 'short:flex']),
+        )
+        const h2 = sections()[i]!.get('h2').element
+        expect(toggle.element.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+      }
+      // The view's week is no button.
+      expect(weeks()).toHaveLength(0)
+
+      // Cardio's toggle: Edit plan, pressed on every line, the bar out of sight taking no room.
+      await lineToggle(1).trigger('click')
+      expect(editing()).toBe(true)
+      expect(editScreens()).toBe(true)
+      for (let i = 0; i < 3; i++) {
+        expect(lineToggle(i).attributes('aria-pressed')).toBe('true')
+        // Drawn as in the view (K315).
+        expect(lineToggle(i).classes()).toEqual(
+          expect.arrayContaining(['text-ink-secondary', 'hover:text-ink']),
+        )
+        expect(
+          lineToggle(i)
+            .classes()
+            .filter((c) => c.includes('aria-pressed')),
+        ).toEqual([])
+      }
+      expect(bar().classes()).toEqual(expect.arrayContaining(['fixed', '-translate-y-[110%]']))
+      await flushPromises()
+      expect(document.documentElement.style.getPropertyValue('--bar-height')).toBe('0px')
+
+      // Every tracker's line ends with the week, a button for the bar.
+      const label = bar().get('[data-testid="week-label"]').text()
+      const barId = bar().attributes('id')
+      expect(barId).toBeTruthy()
+      expect(weeks()).toHaveLength(3)
+      for (const week of weeks()) {
+        expect(week.element.tagName).toBe('BUTTON')
+        expect(week.text()).toContain(label)
+        expect(week.attributes('aria-expanded')).toBe('false')
+        expect(week.attributes('aria-controls')).toBe(barId)
+        expect(week.find('svg').exists()).toBe(true)
+      }
+      // The last tracker's brings it down.
+      await weeks()[2]!.trigger('click')
+      for (const week of weeks()) expect(week.attributes('aria-expanded')).toBe('true')
+      expect(bar().classes()).toEqual(expect.arrayContaining(['translate-y-0', 'shadow-overlay']))
+      // A press in the bar keeps it down; one elsewhere puts it back, and Edit plan stays.
+      pointer(bar().element, 'pointerdown')
+      await flushPromises()
+      expect(weeks()[0]!.attributes('aria-expanded')).toBe('true')
+      pointer(dayCell().element, 'pointerdown')
+      await flushPromises()
+      expect(weeks()[0]!.attributes('aria-expanded')).toBe('false')
+      expect(bar().classes()).toContain('-translate-y-[110%]')
+      expect(editing()).toBe(true)
+      // The week pressed again puts it back too.
+      await weeks()[0]!.trigger('click')
+      expect(weeks()[0]!.attributes('aria-expanded')).toBe('true')
+      await weeks()[0]!.trigger('click')
+      expect(weeks()[0]!.attributes('aria-expanded')).toBe('false')
+      // Escape puts it back before it leaves Edit plan.
+      await weeks()[1]!.trigger('click')
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await flushPromises()
+      expect(weeks()[1]!.attributes('aria-expanded')).toBe('false')
+      expect(editing()).toBe(true)
+      // The line's pressed toggle leaves Edit plan.
+      await lineToggle(0).trigger('click')
+      expect(editing()).toBe(false)
+      expect(weeks()).toHaveLength(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('repeats the bar’s title at the end of the first tracker’s line, for the eye (K285)', async () => {
@@ -846,9 +794,13 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(page.attributes('aria-hidden')).toBe('true')
     expect(page.text()).toBe(wrapper.get('[data-testid="week-label"]').text())
     expect(page.classes()).toEqual(expect.arrayContaining(['hidden', 'short:block', 'title-1']))
+    // In Edit plan every tracker's line ends with the week, the bar's button (K284).
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    expect(pages()).toHaveLength(1)
-    expect(pages()[0]!.text()).toBe(wrapper.get('[data-testid="week-label"]').text())
+    expect(pages()).toHaveLength(3)
+    for (const p of pages())
+      expect(p.get('[data-slot="bar-pull"]').text()).toBe(
+        wrapper.get('[data-testid="week-label"]').text(),
+      )
   })
 
   it('takes focus out of the floating bar on Escape, and leaves Escape alone in Edit plan', async () => {

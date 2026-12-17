@@ -17,7 +17,7 @@ A programme's or a plain tracker's work, week by week: a column per week outline
 - **Week numbers thin out** to stay apart ("1, 3, 5…", "1, 4, 7…"), each at least 8px from the next. This week's number always shows; a number that would touch it is left out. While the plot scrolls, a number its box's edge would cut is left out too, so "13" never reads "3" beside "Wk".
 - **Pointing at a week** tints its column (`ink` at 6% over the ground) and shows its numbers in a small panel (the Popover's skin: `panel`, 1px `line`, `radius-sm`, `shadow-overlay`): "**Week 4** · 16–22 Nov", "Planned 5,650 kg", "Done 2,400 kg so far". A week to come has no Done line.
 - **The legend,** in `caption` `ink-secondary`, swatches 18 × 12: Planned (an `ink-secondary` outline), Still to come (a dashed `control-border` outline), Done (`pen`). It sits under the line, over the chart.
-- **Sizes:** 300px tall for the whole programme, 200px for an activity's.
+- **Sizes:** 300px tall for the whole programme, 200px for an activity's; 158px (an 88px plot) on a plain activity's page, in the compact modal (K330).
 - Nothing animates.
 
 ## The Work tab (K180, option 2A)
@@ -30,7 +30,7 @@ A programme's or a plain tracker's work, week by week: a column per week outline
 
 ## A plain tracker's Work page (K289, K291)
 
-At `#/work/<tracker>`, reached from "Work" at the end of the tracker's title line in the week (PlannerScreen card). The item page's family (ItemPage card): "Back to the week", "Work" in `label` `ink-secondary`, the tracker's name as the `<h1>`, and "The last eight weeks." in `body` `ink-secondary`.
+At `#/work/<tracker>`, reached from the Work icon (`trending-up`) alone at the week band's right end, or on a short screen at the end of the tracker's title line (PlannerScreen card, K296, K304); back on the week, focus is on that icon (K302). The item page's family (ItemPage card): the arrow back to the week (`arrow-left`, "Back to the week", an IconButton link at the week's size with a Tooltip; K311; Esc does the same, K323), "Work" in `label` `ink-secondary`, the tracker's name as the `<h1>`, and "The last eight weeks." in `body` `ink-secondary`.
 
 - **"The whole tracker, in reps"** (22u at 600; 20n folded), or "in kg" when any activity has a weight (spec §7). Its line: "This week: **128 reps** of 257 reps planned." Then the legend (Planned, Done), the chart (300px), and one sentence in `caption` `ink-secondary` naming what the total leaves out and why: "Back extensions and Plank count time, and Run counts days of recovery, so they are not in the total." Time and seconds "count time", steps "count steps", distance "counts distance", a run "counts days of recovery". A kg total says the programme's sentence: "Plank has no weight, so it is not in the total."
 - **"By activity",** after a 1px `line` rule, a chart per activity as on the Work tab: its title ("Push Ups, total reps"), its line, the 200px chart. Two to a row, one folded. Every chart lays out the same weeks, so they line up.
@@ -39,7 +39,7 @@ At `#/work/<tracker>`, reached from "Work" at the end of the tracker's title lin
 
 ## The item page
 
-**A plain activity** (K289): inside This week's plan, under the fields and the FromDay line: "Work" (`label` at 600), its line in `body` `ink-secondary` ("This week: **105 reps** of 127 reps planned."), the legend without "Still to come", and its chart (200px), labelled by date. None for a run or a food. Offline with nothing read yet, one line in its place: "Can’t reach the server, so the work chart couldn’t load. Try again when you’re online."
+**A plain activity** (K289): inside This week's plan, under the fields and the FromDay line: "Work" (`label` at 600), its line in `body` `ink-secondary` ("This week: **105 reps** of 127 reps planned."), the legend without "Still to come" beside "Work" (K330), and its chart (158px), labelled by date. None for a run or a food. Offline with nothing read yet, one line in its place: "Can’t reach the server, so the work chart couldn’t load. Try again when you’re online."
 
 **A programme's activity:** in the activity's Programme row, under the step chart and its ends-short line, before the activity's controls: "Work" (`label` at 600), the activity's line in `body` `ink-secondary`, the legend and its chart (200px). It is left out while a change is previewed in the plan, and when the server sends no work.
 
@@ -78,7 +78,7 @@ At `#/work/<tracker>`, reached from "Work" at the end of the tracker's title lin
 | The item page's section and line            | `activity-work`, `activity-work-line`                        |
 | A plain tracker's Work page, its total      | `tracker-work`, `work-total`, `work-total-line`, `work-left-out` |
 | Its sentence with no total                  | `work-no-total`                                              |
-| The week's Work link (PlannerScreen)        | `work-link-<tracker>`                                        |
+| The week band's Work icon (PlannerScreen)   | `work-link-<tracker>`                                        |
 
 ## You provide
 

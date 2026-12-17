@@ -14,14 +14,21 @@ from .types import TYPES, TypeId
 type SectionKey = Literal["notes", "details", "plan", "history"]
 #: The order a page shows them in until it is arranged, every one shown: the plan first (K104).
 DEFAULT_ORDER: tuple[SectionKey, ...] = ("plan", "notes", "details", "history")
+#: The sections in the left column on a laptop until a page is arranged (K327): the plan.
+DEFAULT_LEFT: tuple[SectionKey, ...] = ("plan",)
 
 
-class Arrangement(TypedDict):
-    """One type's page: every section once, in the order shown, and those it hides (in the
-    default order, so moving a section never reorders them)."""
-
+class _ArrangementRequired(TypedDict):
     order: list[SectionKey]
     hidden: list[SectionKey]
+
+
+class Arrangement(_ArrangementRequired, total=False):
+    """One type's page: every section once, in the order shown, and those it hides (in the
+    default order, so moving a section never reorders them). `left` lists the sections in the
+    left column on a laptop (K327), in the default order; left out, it is `DEFAULT_LEFT`."""
+
+    left: list[SectionKey]
 
 
 #: Each type's arrangement by type id. A type left out has the default one.
@@ -46,17 +53,28 @@ def _known(v: object) -> list[SectionKey]:
 
 def normalise_arrangement(v: object) -> Arrangement:
     """One type's arrangement: known keys once each, the missing ones after them in the default
-    order; `hidden` a subset of the keys, in the default order. Anything unusable reads as the
-    default."""
+    order; `hidden` a subset of the keys, in the default order; `left`, when a list, the known keys
+    in the default order, left out when it is `DEFAULT_LEFT` (K327). Anything unusable reads as
+    the default."""
     raw: dict[str, Any] = v if isinstance(v, dict) else {}
     order = _known(raw.get("order"))
     order += [k for k in DEFAULT_ORDER if k not in order]
     hidden = set(_known(raw.get("hidden")))
-    return {"order": order, "hidden": [k for k in DEFAULT_ORDER if k in hidden]}
+    out: Arrangement = {"order": order, "hidden": [k for k in DEFAULT_ORDER if k in hidden]}
+    if isinstance(raw.get("left"), list):
+        left = set(_known(raw["left"]))
+        in_order = [k for k in DEFAULT_ORDER if k in left]
+        if tuple(in_order) != DEFAULT_LEFT:
+            out["left"] = in_order
+    return out
 
 
 def is_default(arrangement: Arrangement) -> bool:
-    return tuple(arrangement["order"]) == DEFAULT_ORDER and not arrangement["hidden"]
+    return (
+        tuple(arrangement["order"]) == DEFAULT_ORDER
+        and not arrangement["hidden"]
+        and "left" not in arrangement
+    )
 
 
 def _renamed(v: dict[str, Any]) -> dict[str, Any]:

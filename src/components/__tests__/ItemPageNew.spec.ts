@@ -64,6 +64,9 @@ async function typeIn(markdown: string): Promise<void> {
   await nextTick()
 }
 const field = (key: string) => wrapper!.get<HTMLInputElement>(`input[data-field="${key}"]`)
+/** A plan number's name: the table heading its box is labelled by (K328). */
+const labelOf = (key: string) =>
+  document.getElementById(field(key).attributes('aria-labelledby')!)!.textContent!.trim()
 /** Weight's switch to In kg (K268). */
 async function inKg(): Promise<void> {
   await wrapper!
@@ -80,15 +83,16 @@ async function add(): Promise<void> {
 const added = () => trackerView('exercise').items.at(0)!
 
 describe('the activity page for a new item (K104, K259)', () => {
-  it('is the item page, opening at the top on an empty Name, one set of one rep three times a week', () => {
+  it('is the item page, on an empty Name, one set of one rep three times a week; the week behind doesn’t move (W8)', () => {
     document.documentElement.scrollTop = 900
     mountPage()
-    expect(document.documentElement.scrollTop).toBe(0)
+    expect(document.documentElement.scrollTop).toBe(900)
     const page = wrapper!.get('[data-testid="new-item-page"]')
     expect(page.attributes('data-slot')).toBe('item-page')
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('New exercise')
-    expect(wrapper!.get('[data-testid="back-to-week"]').attributes('href')).toBe('#/')
-    // The item page's head: Back and Arrange sections, no Cancel or Add (K259).
+    // The modal's × is the way back (K319).
+    expect(wrapper!.find('[data-testid="back-to-week"]').exists()).toBe(false)
+    // The item page's head: Arrange sections, no Cancel or Add (K259).
     expect(wrapper!.find('[data-testid="item-arrange"]').exists()).toBe(true)
     expect(wrapper!.text()).not.toContain('Cancel')
     expect(wrapper!.find('form').exists()).toBe(false)
@@ -101,9 +105,8 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(wrapper!.find('input[data-field="weight"]').exists()).toBe(false)
     // Every row, as the item's page has them; Remove comes once it exists (K260).
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
-    expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
-      'Name it to add it to this week’s plan. The rest saves as you go.',
-    )
+    // No line under the name until it is added (K324).
+    expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
     expect(wrapper!.get('[data-testid="item-weeks-none"]').text()).toBe(
       'Nothing marked yet. Each week’s marks show here.',
     )
@@ -147,7 +150,11 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
       'Added to this week’s plan. An edit carries on into the weeks after it.',
     )
-    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks', 'Remove'])
+    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
+    // Remove, under the plan with no heading (K331).
+    expect(wrapper!.get('[data-testid="item-remove"]').element.previousElementSibling).toBe(
+      wrapper!.get('[data-testid="item-plan"]').element,
+    )
     expect(wrapper!.find('[data-testid="item-weeks-none"]').exists()).toBe(false)
   })
 
@@ -194,16 +201,15 @@ describe('the activity page for a new item (K104, K259)', () => {
       hidden: ['notes', 'plan'],
     })
     mountPage()
-    expect(headings()).toEqual(['Recent weeks', 'Details', 'This week’s plan'])
+    // The plan in its column at the left, the rest at the right in the order (K327).
+    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Details'])
   })
 
-  it('names another week in its plan heading and its line', () => {
+  it('names another week in its plan heading, with no line under the name (K324)', () => {
     usePlannerStore().nextWeek()
     mountPage()
     expect(headings()[0]).toBe('Plan for the week of 26 October')
-    expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
-      'Name it to add it to the plan for the week of 26 October. The rest saves as you go.',
-    )
+    expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
   })
 
   it('adds an exercise with the plan, notes and details typed before its name', async () => {
@@ -269,7 +275,7 @@ describe('the activity page for a new item (K104, K259)', () => {
       .findAll('button')
       .find((r) => r.text() === 'Time')!
       .trigger('click')
-    expect(wrapper!.get('label[for$="-reps"]').text()).toBe('Seconds')
+    expect(labelOf('reps')).toBe('Seconds')
     await field('reps').setValue('45')
     await wrapper!
       .findAll('button')
@@ -323,7 +329,7 @@ describe('the activity page for a new item (K104, K259)', () => {
       .findAll('button')
       .find((b) => b.text() === 'Steps')!
       .trigger('click')
-    expect(wrapper!.get(`label[for="${field('reps').attributes('id')}"]`).text()).toBe('Steps')
+    expect(labelOf('reps')).toBe('Steps')
     await field('sets').setValue('3')
     await field('reps').setValue('20')
     await typeName('Walking lunges')

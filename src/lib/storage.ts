@@ -241,6 +241,18 @@ export function isWeekView(v: unknown): v is WeekView {
 export const DEFAULT_WEEK_VIEW: WeekView = 'week'
 
 /**
+ * How the activity page sets its sections apart (Settings › Labs): tiles, dividers or header
+ * bands. Saved with the account; the API's SECTION_LOOKS.
+ */
+export const SECTION_LOOKS = ['tiles', 'dividers', 'bands'] as const
+export type SectionLook = (typeof SECTION_LOOKS)[number]
+export function isSectionLook(v: unknown): v is SectionLook {
+  return (SECTION_LOOKS as readonly unknown[]).includes(v)
+}
+/** Tiles until the account's look is known, as the API's default. */
+export const DEFAULT_SECTION_LOOK: SectionLook = 'tiles'
+
+/**
  * A rest day's colour (K218): one of the four measured pairs of ink and band (K225), each the
  * tokens `rest-<colour>` and `rest-band-<colour>`. Saved with the account; the API's REST_COLOURS.
  */
@@ -867,6 +879,18 @@ export type PortableSettings = Pick<
    * it keeps the account's.
    */
   weekView?: WeekView
+  /**
+   * Shade even weeks, saved with the account: whether Last 7 days, Last 14 days and a phone's
+   * strip give even-numbered weeks a darker background. Left out where it isn't known (a cache,
+   * file or tab from before it): it then reads as off, and a body without it keeps the account's.
+   */
+  shadeWeeks?: boolean
+  /**
+   * How the activity page sets its sections apart (Labs), saved with the account. Left out where
+   * it isn't known (a cache, file or tab from before it): it then reads as tiles, and a body
+   * without it keeps the account's.
+   */
+  sectionLook?: SectionLook
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -887,7 +911,7 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
  * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
  * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
- * it is one of WEEK_VIEWS, My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
+ * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
  * them, and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
@@ -917,6 +941,8 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(isRestLook(v.restLook) ? { restLook: v.restLook } : {}),
     ...(isRestColour(v.restColour) ? { restColour: v.restColour } : {}),
     ...(isWeekView(v.weekView) ? { weekView: v.weekView } : {}),
+    ...(typeof v.shadeWeeks === 'boolean' ? { shadeWeeks: v.shadeWeeks } : {}),
+    ...(isSectionLook(v.sectionLook) ? { sectionLook: v.sectionLook } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

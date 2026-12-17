@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { ArrowLeft } from '@lucide/vue'
 import { computed, onMounted, useId, useTemplateRef } from 'vue'
-import { ChevronLeft } from '@lucide/vue'
+import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { InlineMessage } from '@/components/ui/inline-message'
-import { TextLink } from '@/components/ui/text-link'
 import { WorkChart, WorkLegend } from '@/components/ui/work-chart'
 import { backToWeek } from '@/lib/routes'
 import {
@@ -83,14 +84,20 @@ const CAPTION = 'caption text-(length:--set-caption) leading-[1.35] text-ink-sec
     data-slot="item-page"
     data-testid="tracker-work-page"
   >
-    <TextLink
-      href="#/"
-      class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
-      data-noprint
-      data-testid="back-to-week"
-      @click="backToWeek"
-      ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to the week</TextLink
-    >
+    <Tooltip text="Back to the week">
+      <IconButton
+        label="Back to the week"
+        href="#/"
+        size="week"
+        class="-ml-3 self-start text-ink-secondary hover:text-ink"
+        data-noprint
+        data-testid="back-to-week"
+        data-page-back
+        @click="backToWeek"
+      >
+        <ArrowLeft />
+      </IconButton>
+    </Tooltip>
     <p
       class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary"
       data-testid="tracker-work-type"

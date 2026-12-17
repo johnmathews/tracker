@@ -51,6 +51,9 @@ describe('the strip of days on a phone (K252)', () => {
     const p = phone('week')
     expect(p.days.at(-1)!.key).toBe('2026-12-13')
     expect(p.days).toHaveLength(7 * STRIP_WEEKS)
+    // Off by default: no stripes on a phone until Shade even weeks is on.
+    expect(p.days.some((d) => d.shade)).toBe(false)
+    p.setShadeWeeks(true)
     // Week 50 (7–13 Dec) is even, week 49 (30 Nov – 6 Dec) odd.
     expect(p.days.at(-1)!.shade).toBe(true)
     expect(p.days.at(-8)!.shade).toBe(false)

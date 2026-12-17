@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef } from 'vue'
 import {
+  ArrowLeft,
   ChevronLeft,
   CircleStop,
   Pause,
@@ -41,7 +42,8 @@ import { InlineMessage } from '@/components/ui/inline-message'
 import ProgrammeWork from '@/components/ProgrammeWork.vue'
 import { ProgrammeGrid } from '@/components/ui/programme-grid'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { TextLink } from '@/components/ui/text-link'
+import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/tooltip'
 
 const props = defineProps<{
   /** The programme tracker's id, from the address (`#/programme/<tracker>`). */
@@ -262,24 +264,34 @@ function backToProgrammes(ev: MouseEvent): void {
     data-testid="programme-overview"
     :data-previewing="previewing ? '' : undefined"
   >
-    <TextLink
-      v-if="fromProgrammes"
-      :href="PROGRAMMES_HREF"
-      class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
-      data-noprint
-      data-testid="back-to-programmes"
-      @click="backToProgrammes"
-      ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to programmes</TextLink
-    >
-    <TextLink
-      v-else
-      href="#/"
-      class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
-      data-noprint
-      data-testid="back-to-week"
-      @click="backToWeek"
-      ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to the week</TextLink
-    >
+    <Tooltip v-if="fromProgrammes" text="Back to programmes">
+      <IconButton
+        label="Back to programmes"
+        :href="PROGRAMMES_HREF"
+        size="week"
+        class="-ml-3 self-start text-ink-secondary hover:text-ink"
+        data-noprint
+        data-testid="back-to-programmes"
+        data-page-back
+        @click="backToProgrammes"
+      >
+        <ArrowLeft />
+      </IconButton>
+    </Tooltip>
+    <Tooltip v-else text="Back to the week">
+      <IconButton
+        label="Back to the week"
+        href="#/"
+        size="week"
+        class="-ml-3 self-start text-ink-secondary hover:text-ink"
+        data-noprint
+        data-testid="back-to-week"
+        data-page-back
+        @click="backToWeek"
+      >
+        <ArrowLeft />
+      </IconButton>
+    </Tooltip>
     <p
       class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary"
     >

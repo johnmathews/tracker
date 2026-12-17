@@ -102,7 +102,7 @@ describe('the head', () => {
   it('links back to the week, then says Work over the tracker’s name and the weeks it covers', async () => {
     serve(STRENGTH)
     await mountPage()
-    expect(get('back-to-week').text()).toBe('Back to the week')
+    expect(get('back-to-week').attributes('aria-label')).toBe('Back to the week')
     expect(get('back-to-week').attributes('href')).toBe('#/')
     expect(get('tracker-work-type').text()).toBe('Work')
     expect(wrapper!.get('h1').text()).toBe('Strength')

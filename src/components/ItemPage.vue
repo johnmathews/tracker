@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import {
   computed,
+  inject,
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   reactive,
   ref,
   useId,
   useTemplateRef,
   watch,
 } from 'vue'
-import { ArrowDown, ArrowUp, Check, ChevronLeft, List, Trash2 } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, List, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -23,7 +25,7 @@ import { dayMonth } from '@/lib/dates'
 import { itemHistory, latestPlanWith, weekMonday } from '@/lib/history'
 import { renderNote } from '@/lib/markdown'
 import { detailsIdProblem } from '@/lib/problems'
-import { backToWeek, itemHref, leaveForWeek, webHost } from '@/lib/routes'
+import { itemHref, leaveForWeek, webHost } from '@/lib/routes'
 import {
   MAX_DETAILS_NOTES,
   MAX_FIELD,
@@ -42,8 +44,19 @@ import {
   goalSentence,
   type DayPlan,
 } from '@/lib/words'
-import { ARRANGE_ROW, BODY, FIELDS, H2, LEDE, MOVE, ROW } from '@/lib/itemPage'
-import { moveSection, showSection, shownSections, type SectionKey } from '@/lib/itemSections'
+import { ARRANGE_SECTION, BODY, H2, LEDE, MOVE, PAIRS, SECTION } from '@/lib/itemPage'
+import { LABEL_COLUMN } from '@/lib/labelColumn'
+import {
+  columnsOf,
+  moveAcross,
+  moveInColumn,
+  moveSection,
+  showSection,
+  shownSections,
+  type SectionKey,
+} from '@/lib/itemSections'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { FOLDED } from '@/components/ui/programme-grid'
 import ItemProgramme from '@/components/ItemProgramme.vue'
 import ItemWork from '@/components/ItemWork.vue'
 import PlanFields, { type PlanErrors } from '@/components/PlanFields.vue'
@@ -55,6 +68,7 @@ import { Switch } from '@/components/ui/switch'
 import { NotesEditor } from '@/components/ui/notes-editor'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
+import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { TitleField } from '@/components/ui/title-field'
 import { GroupField } from '@/components/ui/group-field'
 import { FromDay } from '@/components/ui/from-day'
@@ -72,12 +86,41 @@ const props = defineProps<{
   example?: boolean
 }>()
 
+const emit = defineEmits<{
+  /**
+   * Escape in the name with nothing to put back: the person means to leave (W8). App closes the
+   * modal, as Escape anywhere else in it does; the name's own Escape never reaches the modal.
+   */
+  close: []
+}>()
+
+/**
+ * The PageDialog's head, when the page is in one (K319): Arrange sections goes there, beside its ×,
+ * and the kind is its title. Elsewhere (the style guide) Arrange sections heads the page.
+ */
+const dialog = inject(PAGE_DIALOG, null)
+const headActions = dialog?.actions ?? null
+/** Folded (a phone, an iPad held upright): one column, and the name leads the body (K327, K330). */
+const folded = useMediaQuery(FOLDED)
+/** On a laptop, the compact modal's head holds the name, under the kind (K330); else the page. */
+const headName = computed(() => (!folded.value && dialog?.name) || null)
+/** On a laptop, the compact modal's head holds Group beside the name (K330); else the page. */
+const headBeside = computed(() => (!folded.value && dialog?.beside) || null)
+
+// Each field's label beside its value, in the label column (K321).
+provide(LABEL_COLUMN, true)
+
 /** Notes within 20,000 characters that the API still can't store (32 KB), as the dialogs say. */
 const NOTES_TOO_BIG = 'These notes are too long to save. Shorten them.'
 /** A field within 500 characters whose document the API can't store, beside long notes. */
 const DETAILS_TOO_BIG = 'These details are too long to save. Shorten them or the notes.'
 
 const planner = usePlannerStore()
+/**
+ * How the page sets its sections apart (K326, the Labs tab in Settings): tiles, dividers or header
+ * bands, the account's setting; tiles until it is known.
+ */
+const sectionLook = computed(() => planner.sectionLook)
 const trackers = useTrackersStore()
 const details = useDetailsStore()
 const source = useItemSource()
@@ -250,12 +293,13 @@ const workable = computed(() => {
 
 // Arriving here moves focus to the item's name, so a screen reader starts there (ItemPage card).
 // A new item opens at the top with the cursor in its name, the one thing it needs (K258).
-onMounted(() => {
+onMounted(async () => {
   if (props.example) return
-  if (isNew.value) {
-    document.documentElement.scrollTop = 0
-    titleField.value?.focus()
-  } else heading.value?.focus()
+  // In the modal's head on a laptop (K330), the name arrives once the head's place is there.
+  if (headName.value) await nextTick()
+  // In the modal: nothing moves the week behind it (W8).
+  if (isNew.value) titleField.value?.focus()
+  else heading.value?.focus({ preventScroll: true })
 })
 
 /* ---- This week's plan: the Edit dialog's controls, each change applied at once (D4). ---- */
@@ -275,14 +319,15 @@ const planHeading = computed(() => {
 const absent = computed(() => !ownItem.value && latest.value !== null)
 /**
  * One line under the name, for the whole page (option B, mockup 261129-week-notes): which week's
- * notes and details the page shows and how far an edit reaches. An edit on a week before this one
- * changes only that week (D5); on this week or a later one it carries on into the weeks after.
- * For an item not in the week, it says whose plan, notes and details are showing instead.
+ * notes and details the page shows and how far an edit reaches, said only where it is news. An
+ * edit on a week before this one changes only that week (D5). On this week or a later one it
+ * carries on into the weeks after, as a person expects, and the line is left out (K318). For an
+ * item not in the week, it says whose plan, notes and details are showing instead. A new item has
+ * no line until its name adds it (K324).
  */
 const weekLine = computed(() => {
+  if (isNew.value) return ''
   const plan = isCurrent.value ? 'this week’s plan' : `the plan for the week of ${weekName.value}`
-  // Not yet an item: how it is saved (K259, K260).
-  if (isNew.value) return `Name it to add it to ${plan}. The rest saves as you go.`
   // No plan holds it any more (another tab removed it): App leaves, and the page shows nothing.
   if (!shown.value) return ''
   if (absent.value) {
@@ -292,13 +337,12 @@ const weekLine = computed(() => {
     const from = dayMonth(weekMonday(latest.value!.week))
     return `${shown.value!.name} isn’t in ${where}. Its plan, notes and details are from the week of ${from}.`
   }
-  const which = isCurrent.value ? 'this week' : `the week of ${weekName.value}`
-  const reach =
-    planner.weekKey < planner.currentWeekKey
-      ? 'An edit changes only that week.'
-      : 'An edit carries on into the weeks after it.'
+  const earlier = planner.weekKey < planner.currentWeekKey
+  const reach = earlier
+    ? 'An edit changes only that week.'
+    : 'An edit carries on into the weeks after it.'
   if (justAdded.value) return `Added to ${plan}. ${reach}`
-  return `Notes and details for ${which}. ${reach}`
+  return earlier ? `Notes and details for the week of ${weekName.value}. ${reach}` : ''
 })
 
 const form = useExerciseForm()
@@ -448,8 +492,15 @@ function onNameEnter(): void {
   titleField.value?.blur()
 }
 
-/** Escape: the old name back, and out of the field. Arranging keeps on. */
+/**
+ * Escape: the old name back, and out of the field. Arranging keeps on. With nothing to put back,
+ * it closes the modal the page is in (W8).
+ */
 function onNameEscape(): void {
+  if (nameDraft.value === (isNew.value ? '' : nameFrom) && !nameError.value) {
+    emit('close')
+    return
+  }
   nameDraft.value = isNew.value ? '' : nameFrom
   nameError.value = undefined
   titleField.value?.blur()
@@ -716,6 +767,33 @@ const TEST_IDS: Record<SectionKey, string> = {
   plan: 'item-plan',
   history: 'item-weeks',
 }
+/** A column of the page (K327): `left` and `right` on a laptop, `one` folded. */
+type Column = { name: 'left' | 'right' | 'one'; keys: (SectionKey | 'remove')[] }
+/** Two columns on a laptop, each its own stack (K327); one folded. */
+const twoColumns = computed(() => !folded.value)
+/**
+ * The shown sections in the page's columns (K327): on a laptop each column's sections in order,
+ * Remove under the plan in its column (at the end of the first column when the plan is hidden),
+ * and a column with nothing shown left out. Folded, one column in the order, Remove last.
+ */
+const columns = computed<Column[]>(() => {
+  const remove = inWeek.value ? (['remove'] as const) : []
+  if (!twoColumns.value) return [{ name: 'one', keys: [...visible.value, ...remove] }]
+  const { left, right } = columnsOf(arrangement.value)
+  const shownKeys = (keys: SectionKey[]) => keys.filter((k) => visible.value.includes(k))
+  const cols: Column[] = [
+    { name: 'left', keys: shownKeys(left) },
+    { name: 'right', keys: shownKeys(right) },
+  ]
+  if (inWeek.value) {
+    const col =
+      cols.find((c) => c.keys.includes('plan')) ?? cols.find((c) => c.keys.length) ?? cols[0]!
+    const at = col.keys.indexOf('plan')
+    col.keys.splice(at < 0 ? col.keys.length : at + 1, 0, 'remove')
+  }
+  return cols.filter((c) => c.keys.length)
+})
+
 const arrangeLine = computed(
   () =>
     `Choose which sections every ${type.value.itemLabel.toLowerCase()} page shows, and their order.`,
@@ -748,23 +826,51 @@ function onShow(key: SectionKey, shown: boolean): void {
   planner.setArrangement(type.value.id, showSection(arrangement.value, key, shown))
 }
 
+/**
+ * Arrange sections' lists (K327): on a laptop the two columns side by side, each a list top to
+ * bottom; folded, one list in the order.
+ */
+const arrangeLists = computed<{ name: Column['name']; caption: string; keys: SectionKey[] }[]>(
+  () => {
+    if (!twoColumns.value) return [{ name: 'one', caption: '', keys: arrangement.value.order }]
+    const { left, right } = columnsOf(arrangement.value)
+    return [
+      { name: 'left', caption: 'Left column, top to bottom', keys: left },
+      { name: 'right', caption: 'Right column, top to bottom', keys: right },
+    ]
+  },
+)
+
+/** Whether `key` is at the top (-1) or the bottom (1) of its list. */
 function atEnd(key: SectionKey, delta: -1 | 1): boolean {
-  const i = arrangement.value.order.indexOf(key)
-  return delta < 0 ? i === 0 : i === arrangement.value.order.length - 1
+  const list = arrangeLists.value.find((l) => l.keys.includes(key))!.keys
+  const i = list.indexOf(key)
+  return delta < 0 ? i === 0 : i === list.length - 1
 }
 
 /**
- * Moves a section one place; at an end the press does nothing (its button is aria-disabled, so
- * focus stays on it). Focus stays on the moved section's same button, or goes to its other one
- * when the move took it to an end.
+ * Moves a section one place in its list (its column on a laptop, K327); at an end the press does
+ * nothing (its button is aria-disabled, so focus stays on it). Focus stays on the moved section's
+ * same button, or goes to its other one when the move took it to an end.
  */
 async function onMove(key: SectionKey, delta: -1 | 1): Promise<void> {
   if (atEnd(key, delta)) return
-  planner.setArrangement(type.value.id, moveSection(arrangement.value, key, delta))
+  const move = twoColumns.value ? moveInColumn : moveSection
+  planner.setArrangement(type.value.id, move(arrangement.value, key, delta))
   await nextTick()
   const button = (d: number) =>
     root.value!.querySelector<HTMLElement>(`[data-move-key="${key}"][data-move="${d}"]`)!
   ;(atEnd(key, delta) ? button(-delta) : button(delta)).focus()
+}
+
+/**
+ * Moves a section to the end of the other column (K327). Focus follows it, to its move across in
+ * that column's list.
+ */
+async function onAcross(key: SectionKey): Promise<void> {
+  planner.setArrangement(type.value.id, moveAcross(arrangement.value, key))
+  await nextTick()
+  root.value!.querySelector<HTMLElement>(`[data-move-key="${key}"][data-move="across"]`)!.focus()
 }
 
 /** The Link field's site, when its value is a web address: "Open youtube.com in a new tab". */
@@ -777,35 +883,34 @@ const filled = computed(() =>
 
 <!--
   An item's own page (brand/design-system/project/components/ItemPage), at #/item/<section>/<id>,
-  and the same page for a new item at #/new/<section> (K259): one of the Settings page's family, no
-  Header (K52), Settings' sizes (K51). The head (Back to the week and Arrange sections, the type,
-  the name as its field), then layout A (K65), rows like Settings: This week's plan, Notes,
-  Details and Recent weeks, each heading in the week's name column and its content beside it, a
-  line rule above each row. Every typed field is plain words, saved when it loses focus (K259,
-  K262). A new item shows every row, empty where it has nothing yet (K260), and is added when its
-  name goes in. Folded, one column in the same order. On paper: the head, the notes and the details.
+  and the same page for a new item at #/new/<section> (K259), in the compact PageDialog over the
+  view it opened from (K319, K330; mockup 261217-compact-activity-modal). On a laptop the modal's
+  head holds the kind, the name as its field and Group (K330); folded they lead the page. Then the
+  sections: on a laptop two columns, each its own stack in the arranged order, the plan at the left
+  and Notes, Details and Recent weeks at the right by default (K327); folded one column. Each
+  section is its heading over its content, set apart by the account's look (K326): tiles, dividers
+  or header bands. Remove sits under the plan with no heading. Each field's label sits in a label
+  column with its value beside it (K321); the plan's numbers are a table (K328). Every typed field
+  saves when it loses focus (K259). A new item shows every row, empty where it has nothing yet
+  (K260), and is added when its name goes in. On paper: the head, the notes and the details.
 -->
 <template>
   <div
     v-if="shown || isNew"
     ref="root"
-    class="flex flex-col pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)] print:pt-0"
+    class="@container flex flex-col print:pt-0"
+    :class="!dialog && 'pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]'"
     data-slot="item-page"
+    :data-section-look="sectionLook"
     :data-testid="isNew ? 'new-item-page' : 'item-page'"
   >
-    <div class="flex flex-wrap items-center justify-between gap-x-[calc(var(--u)*16)] gap-y-2">
-      <TextLink
-        href="#/"
-        class="inline-flex items-center gap-1.5 self-center text-(length:--set-text) [&_svg]:size-(--set-icon)"
-        data-noprint
-        data-testid="back-to-week"
-        @click="backToWeek"
-        ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to the week</TextLink
-      >
+    <!-- Arrange sections: in the dialog's head beside its × (Dialog card, Page; K319), else
+         heading the page. The dialog's × is the way back to the view it opened from. -->
+    <Teleport defer :to="headActions ?? 'body'" :disabled="!headActions">
       <Button
         ref="arrangeButton"
         variant="quiet"
-        :class="arranging && 'border-control-border'"
+        :class="[arranging && 'border-control-border', !headActions && 'self-end']"
         data-noprint
         data-testid="item-arrange"
         @click="toggleArranging"
@@ -813,318 +918,397 @@ const filled = computed(() =>
         <template v-if="arranging"><Check :stroke-width="1.5" />Done</template>
         <template v-else><List :stroke-width="1.5" />Arrange sections</template>
       </Button>
-    </div>
-    <p
-      class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary print:mt-0"
-      data-testid="item-type"
-    >
-      {{ isNew ? `New ${type.itemLabel.toLowerCase()}` : type.itemLabel }}
-    </p>
-    <div class="mt-[calc(var(--u)*4)] mb-[calc(var(--u)*28)] flex flex-col gap-2">
-      <!-- The name is the title's own field (K257): a click puts the cursor in it. A new item's is
-           empty with "Name" in it (K258). Not in the week (or a programme's), the plain title. -->
-      <h1
-        ref="heading"
-        tabindex="-1"
-        class="title-1 min-w-0 text-(length:--fs-title) leading-tight break-words text-ink focus:outline-none"
+    </Teleport>
+    <!-- The kind and the name: under the dialog's title in its head on a laptop (K330), else
+         leading the page. -->
+    <Teleport :defer="!!headName" :to="headName ?? 'body'" :disabled="!headName">
+      <div
+        class="flex min-w-0 flex-col"
+        :class="!headName && 'mb-[max(14px,calc(var(--u)*14))]'"
+        data-slot="item-title"
       >
-        <TitleField
-          v-if="inWeek || isNew"
-          ref="titleField"
-          v-model="nameDraft"
-          placeholder="Name"
-          :error="!!nameError"
-          :describedby="nameError ? `${ids.name}-error` : undefined"
-          data-testid="item-name-field"
-          @enter="onNameEnter"
-          @escape="onNameEscape"
-          @blur="onNameBlur"
-        />
-        <template v-else>{{ shown!.name }}</template>
-      </h1>
-      <InlineMessage
-        v-if="nameError"
-        :id="`${ids.name}-error`"
-        tone="error"
-        class="text-(length:--set-caption)"
+        <!-- The kind: in a dialog its title says it; folded (and on paper), here. -->
+        <p
+          class="label text-(length:--set-label) leading-snug text-ink-secondary"
+          :class="headName ? 'hidden' : dialog && 'hidden print:block folded:block'"
+          data-testid="item-type"
+        >
+          {{ isNew ? `New ${type.itemLabel.toLowerCase()}` : type.itemLabel }}
+        </p>
+        <!-- The name is the title's own field (K257): a click puts the cursor in it. A new item's
+             is empty with "Name" in it (K258). Not in the week (or a programme's), the plain
+             title. -->
+        <h1
+          ref="heading"
+          tabindex="-1"
+          class="title-1 min-w-0 text-(length:--fs-title) leading-[1.15] break-words text-ink focus:outline-none"
+        >
+          <TitleField
+            v-if="inWeek || isNew"
+            ref="titleField"
+            v-model="nameDraft"
+            placeholder="Name"
+            :error="!!nameError"
+            :describedby="nameError ? `${ids.name}-error` : undefined"
+            data-testid="item-name-field"
+            @enter="onNameEnter"
+            @escape="onNameEscape"
+            @blur="onNameBlur"
+          />
+          <template v-else>{{ shown!.name }}</template>
+        </h1>
+        <InlineMessage
+          v-if="nameError"
+          :id="`${ids.name}-error`"
+          tone="error"
+          class="text-(length:--set-caption)"
+          data-noprint
+          >{{ nameError }}</InlineMessage
+        >
+      </div>
+    </Teleport>
+    <!-- The Group field (K280): beside the name in the head on a laptop (K330), else under it.
+         Activities with one group fold together. -->
+    <Teleport :defer="!!headBeside" :to="headBeside ?? 'body'" :disabled="!headBeside">
+      <GroupField
+        v-if="groupable && (headBeside || !arranging)"
+        :class="
+          headBeside ? 'mb-1 w-[max(280px,calc(var(--u)*280))]' : 'mb-[max(12px,calc(var(--u)*12))]'
+        "
+        :inline="!!headBeside"
+        :value="groupValue"
+        :groups="trackers.groupsOf(section)"
+        :disabled="isNew"
         data-noprint
-        >{{ nameError }}</InlineMessage
-      >
-    </div>
+        @change="onGroup"
+      />
+    </Teleport>
 
     <!-- Whose notes and details these are, and how far an edit reaches (option B). Arranging has
          its own line in this place. -->
     <p
-      v-if="!arranging"
+      v-if="!arranging && weekLine"
       :class="LEDE"
-      class="-mt-[calc(var(--u)*12)] mb-[calc(var(--u)*28)]"
+      class="mb-[max(10px,calc(var(--u)*10))]"
       data-testid="item-week-line"
     >
       {{ weekLine }}
     </p>
-    <!-- The Group field (K280), under the week line: activities with one group fold together. -->
-    <GroupField
-      v-if="groupable && !arranging"
-      class="mb-[calc(var(--u)*28)]"
-      :value="groupValue"
-      :groups="trackers.groupsOf(section)"
-      :disabled="isNew"
-      data-noprint
-      @change="onGroup"
-    />
-    <!-- Arranging (K66): every section, hidden ones too, as its heading over Show and the moves. -->
+    <!-- Arranging (K66, K327): every section, hidden ones too, as its heading beside Show and the
+         moves. On a laptop the two columns side by side, each a list, with a move across; folded,
+         one list. -->
     <template v-if="arranging">
-      <p :class="LEDE" class="mb-[calc(var(--u)*16)]" data-testid="item-arrange-line">
+      <p :class="LEDE" class="mb-[max(12px,calc(var(--u)*12))]" data-testid="item-arrange-line">
         {{ arrangeLine }}
       </p>
-      <section
-        v-for="key in arrangement.order"
-        :key="key"
-        :aria-labelledby="headingIds[key]"
-        :class="ARRANGE_ROW"
-        :data-testid="TEST_IDS[key]"
+      <div
+        :class="
+          twoColumns ? 'grid grid-cols-2 items-start gap-x-(--item-col-gap)' : 'flex flex-col'
+        "
+        data-slot="item-arrange-lists"
       >
         <div
-          class="flex flex-col items-start gap-[calc(var(--u)*6)] folded:flex-row folded:items-center folded:justify-between folded:gap-2"
+          v-for="list in arrangeLists"
+          :key="list.name"
+          :role="list.caption ? 'group' : undefined"
+          :aria-labelledby="list.caption ? `${ids.form}-arrange-${list.name}` : undefined"
+          class="flex min-w-0 flex-col gap-(--item-sec-gap)"
+          :data-column="list.name"
+          data-slot="item-arrange-list"
         >
-          <h2 :id="headingIds[key]" :class="H2" class="folded:min-w-0 folded:flex-1">
-            {{ titles[key] }}
-          </h2>
-          <div class="flex items-center gap-[calc(var(--u)*8)] folded:gap-0">
-            <Switch
-              :model-value="!arrangement.hidden.includes(key)"
-              label="Show"
-              :context="titles[key]"
-              @update:model-value="onShow(key, $event)"
-            />
-            <IconButton
-              :label="`Move ${titles[key]} up`"
-              :aria-disabled="atEnd(key, -1) ? 'true' : undefined"
-              :class="MOVE"
-              :data-move-key="key"
-              data-move="-1"
-              @click="onMove(key, -1)"
-              ><ArrowUp
-            /></IconButton>
-            <IconButton
-              :label="`Move ${titles[key]} down`"
-              :aria-disabled="atEnd(key, 1) ? 'true' : undefined"
-              :class="MOVE"
-              :data-move-key="key"
-              data-move="1"
-              @click="onMove(key, 1)"
-              ><ArrowDown
-            /></IconButton>
-          </div>
+          <p
+            v-if="list.caption"
+            :id="`${ids.form}-arrange-${list.name}`"
+            class="label text-(length:--set-label) leading-[1.3] font-semibold text-ink-secondary"
+          >
+            {{ list.caption }}
+          </p>
+          <p v-if="!list.keys.length" :class="LEDE">No sections in this column.</p>
+          <section
+            v-for="key in list.keys"
+            :key="key"
+            :aria-labelledby="headingIds[key]"
+            :class="ARRANGE_SECTION"
+            data-slot="item-section"
+            data-arranging
+            :data-hidden="arrangement.hidden.includes(key) ? '' : undefined"
+            :data-testid="TEST_IDS[key]"
+          >
+            <!-- The heading and its controls on one line; the Switch says whether it shows. -->
+            <div class="flex flex-row items-center gap-[max(10px,calc(var(--u)*10))]">
+              <h2 :id="headingIds[key]" :class="H2" class="min-w-0 flex-1">
+                {{ titles[key] }}
+              </h2>
+              <Switch
+                :model-value="!arrangement.hidden.includes(key)"
+                label="Show"
+                :context="titles[key]"
+                @update:model-value="onShow(key, $event)"
+              />
+              <div class="flex items-center gap-0.5">
+                <IconButton
+                  :label="`Move ${titles[key]} up`"
+                  :aria-disabled="atEnd(key, -1) ? 'true' : undefined"
+                  :class="MOVE"
+                  :data-move-key="key"
+                  data-move="-1"
+                  @click="onMove(key, -1)"
+                  ><ArrowUp
+                /></IconButton>
+                <IconButton
+                  :label="`Move ${titles[key]} down`"
+                  :aria-disabled="atEnd(key, 1) ? 'true' : undefined"
+                  :class="MOVE"
+                  :data-move-key="key"
+                  data-move="1"
+                  @click="onMove(key, 1)"
+                  ><ArrowDown
+                /></IconButton>
+                <IconButton
+                  v-if="list.name !== 'one'"
+                  :label="`Move ${titles[key]} to the ${list.name === 'left' ? 'right' : 'left'} column`"
+                  :class="MOVE"
+                  :data-move-key="key"
+                  data-move="across"
+                  @click="onAcross(key)"
+                  ><ArrowRight v-if="list.name === 'left'" /><ArrowLeft v-else
+                /></IconButton>
+              </div>
+            </div>
+          </section>
         </div>
-        <!-- One word, so the order reads at a glance; folded, the Switch says it. -->
-        <p
-          class="body text-(length:--set-text) leading-normal folded:hidden"
-          :class="arrangement.hidden.includes(key) ? 'text-ink-secondary' : 'text-ink'"
-          data-testid="item-arrange-state"
-        >
-          {{ arrangement.hidden.includes(key) ? 'Hidden' : 'Shown' }}
-        </p>
-      </section>
+      </div>
     </template>
-    <p v-else-if="!visible.length" :class="LEDE" data-testid="item-all-hidden">
+    <p v-if="!arranging && !visible.length" :class="LEDE" data-testid="item-all-hidden">
       Every section is hidden. Arrange sections to show one.
     </p>
-    <!-- The shown sections, in the type's order. -->
-    <template v-for="key in arranging ? [] : visible" :key="key">
-      <!-- Notes: the person's own words, formatted, edited where they stand (K254). -->
-      <section
-        v-if="key === 'notes'"
-        :aria-labelledby="ids.notes"
-        :class="ROW"
-        data-testid="item-notes"
-      >
-        <h2 :id="ids.notes" :class="H2">Notes</h2>
-        <div :class="BODY">
-          <!-- Not in the week: the notes read-only, as written. -->
-          <template v-if="absent">
-            <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
-            <div
-              v-if="storedNotes"
-              class="note-body max-w-[66ch] font-sans text-(length:--set-text) leading-[1.55] text-ink [&_em]:italic"
-              data-testid="item-notes-body"
-              v-html="notesHtml"
-            ></div>
-            <!-- eslint-enable vue/no-v-html -->
-            <p v-else :class="LEDE">No notes.</p>
-          </template>
-          <!-- In the week, or a new item's: formatted, a click is in them (K254), plain words
-               like the other fields with "Add notes" when empty (K262), saved on leaving (K259). -->
-          <NotesEditor
-            v-else
-            :id="`${ids.notes}-field`"
-            :model-value="draft"
-            :labelledby="ids.notes"
-            placeholder="Add notes"
-            :error="notesError"
-            :max-length="notesCount"
-            data-testid="item-notes-field"
-            @update:model-value="onNotes"
-            @blur="saveNotes"
-          />
-        </div>
-      </section>
-
-      <section
-        v-else-if="key === 'details'"
-        :aria-labelledby="ids.details"
-        :class="ROW"
-        data-testid="item-details"
-      >
-        <h2 :id="ids.details" :class="H2">Details</h2>
-        <div v-if="absent" :class="BODY">
-          <!-- Read-only, from the closest plan's week: each label over its value. -->
-          <dl v-if="filled.length" :class="FIELDS" data-testid="item-latest-details">
-            <div v-for="f in filled" :key="f.key" class="flex min-w-0 flex-col gap-1">
-              <dt class="label text-(length:--set-label) leading-snug text-ink">{{ f.label }}</dt>
-              <dd class="body text-(length:--set-text) leading-normal break-words text-ink">
-                {{ f.value }}
-              </dd>
-            </div>
-          </dl>
-          <p v-else :class="LEDE">No details.</p>
-        </div>
-        <div v-else :class="BODY">
-          <div :class="FIELDS" class="print:hidden">
-            <div
-              v-for="f in type.fields"
-              :key="f.key"
-              class="flex min-w-0 flex-col gap-2"
-              :class="f.key === 'link' && 'col-span-full'"
-            >
-              <TextField
-                :id="`${ids.details}-${f.key}`"
-                :model-value="fieldDrafts[f.key]"
-                :label="f.label"
-                :placeholder="f.placeholder"
-                plain
-                :error="fieldErrors[f.key]"
-                :data-field="f.key"
-                @update:model-value="onField(f.key, $event)"
-                @change="saveField(f.key)"
-              />
-              <TextLink
-                v-if="f.key === 'link' && linkHost"
-                :href="fieldDrafts.link!.trim()"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="self-start text-(length:--set-text) break-all"
-                data-testid="item-link-open"
-                >Open {{ linkHost }} in a new tab</TextLink
-              >
-            </div>
-          </div>
-          <!-- On paper, each detail as its label over its value, with no box. -->
-          <dl class="hidden flex-col gap-3 print:flex">
-            <div v-for="f in filled" :key="f.key">
-              <dt class="label text-ink">{{ f.label }}</dt>
-              <dd class="body text-ink">{{ f.value }}</dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-
-      <!-- A programme's activity: the Programme row in the plan's place (ProgrammeChart card,
-           K145). -->
-      <section
-        v-else-if="key === 'plan' && programme"
-        :aria-labelledby="ids.plan"
-        :class="ROW"
-        data-noprint
-        data-testid="programme-section"
-      >
-        <h2 :id="ids.plan" :class="H2">Programme</h2>
-        <div :class="BODY">
-          <ItemProgramme :tracker="section" :activity="itemId!" />
-        </div>
-      </section>
-
-      <!-- This week's plan, or the latest one read-only. -->
-      <section
-        v-else-if="key === 'plan'"
-        :aria-labelledby="ids.plan"
-        :class="ROW"
-        data-noprint
-        data-testid="item-plan"
-      >
-        <h2 :id="ids.plan" :class="H2">{{ planHeading }}</h2>
-        <div :class="BODY">
-          <PlanFields
-            v-if="inWeek || isNew"
-            :kind="planKind"
-            :weighted="type.weighted"
-            :form="form"
-            :cardio-form="cardioForm"
-            :target="planItem ? planItem.target : newTarget"
-            :errors="planErrors"
-            :id-base="ids.form"
-            @change="onPlanChange"
-            @update:target="onTarget"
-          />
-          <dl v-else :class="FIELDS" data-testid="item-latest-plan">
-            <div v-for="[label, value] in latestRows" :key="label" class="flex flex-col gap-1">
-              <dt class="label text-(length:--set-label) leading-snug text-ink">{{ label }}</dt>
-              <dd class="body text-(length:--set-text) leading-normal text-ink">{{ value }}</dd>
-            </div>
-          </dl>
-          <!-- The day a change counts from (K286), or the change in force in its place (K288),
-               ending in Change day; for a goal change, the week's goal under it. -->
-          <FromDay
-            v-if="inWeek"
-            id="item-from-day"
-            :words="fromWords"
-            :options="fromOptions"
-            :model-value="changeWords && changeDay !== null ? changeDay : fromDay"
-            @update:model-value="onPickDay"
-          />
-          <p v-if="inWeek && goalWords" :class="LEDE" data-testid="item-week-goal">
-            <template v-for="(w, i) in goalWords" :key="i"
-              ><strong v-if="w.strong" class="font-semibold text-ink">{{ w.text }}</strong
-              ><template v-else>{{ w.text }}</template></template
-            >
-          </p>
-          <!-- The activity's work, week by week (K289, WorkChart card). -->
-          <ItemWork v-if="workable" :section="section" :item="itemId!" />
-        </div>
-      </section>
-
-      <section
-        v-else
-        :aria-labelledby="ids.weeks"
-        :class="ROW"
-        data-noprint
-        data-testid="item-weeks"
-      >
-        <h2 :id="ids.weeks" :class="H2">Recent weeks</h2>
-        <div :class="BODY">
-          <!-- A new item has no weeks yet (K260). -->
-          <p v-if="isNew" :class="LEDE" data-testid="item-weeks-none">
-            Nothing marked yet. Each week’s marks show here.
-          </p>
-          <RecentWeeks v-else :weeks="weeks" :mark-set="planner.markSet" :labelledby="ids.weeks" />
-        </div>
-      </section>
-    </template>
-    <!-- Remove, last on the page in a section of its own, in Edit plan and outside it (K104,
-         K120). Not one of the sections a type arranges. -->
-    <section
-      v-if="inWeek && !arranging"
-      :aria-labelledby="ids.remove"
-      :class="ROW"
-      data-noprint
-      data-testid="item-remove"
+    <!-- The shown sections in the page's columns (K327): two on a laptop, each its own stack;
+         one folded. Remove under the plan, with no heading. -->
+    <div
+      v-if="!arranging && columns.length"
+      :class="
+        columns.length > 1
+          ? 'grid grid-cols-2 items-start gap-x-(--item-col-gap) print:block'
+          : 'flex flex-col'
+      "
+      data-slot="item-columns"
     >
-      <h2 :id="ids.remove" :class="H2">Remove</h2>
-      <div :class="BODY">
-        <Button class="self-start" data-testid="item-remove-button" @click="remove"
-          ><Trash2 :stroke-width="1.5" />Remove from this week on</Button
-        >
+      <div
+        v-for="col in columns"
+        :key="col.name"
+        class="flex min-w-0 flex-col gap-(--item-sec-gap) print:gap-[calc(var(--u)*18)]"
+        data-slot="item-column"
+        :data-column="col.name"
+      >
+        <template v-for="key in col.keys" :key="key">
+          <!-- Notes: the person's own words, formatted, edited where they stand (K254). -->
+          <section
+            v-if="key === 'notes'"
+            :aria-labelledby="ids.notes"
+            :class="SECTION"
+            data-slot="item-section"
+            data-testid="item-notes"
+          >
+            <h2 :id="ids.notes" :class="H2">Notes</h2>
+            <div :class="BODY">
+              <!-- Not in the week: the notes read-only, as written. -->
+              <template v-if="absent">
+                <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+                <div
+                  v-if="storedNotes"
+                  class="note-body max-w-[66ch] font-sans text-(length:--set-text) leading-[1.55] text-ink [&_em]:italic"
+                  data-testid="item-notes-body"
+                  v-html="notesHtml"
+                ></div>
+                <!-- eslint-enable vue/no-v-html -->
+                <p v-else :class="LEDE">No notes.</p>
+              </template>
+              <!-- In the week, or a new item's: formatted, a click is in them (K254), plain words
+                 like the other fields with "Add notes" when empty (K262), saved on leaving (K259). -->
+              <NotesEditor
+                v-else
+                :id="`${ids.notes}-field`"
+                :model-value="draft"
+                :labelledby="ids.notes"
+                placeholder="Add notes"
+                :error="notesError"
+                :max-length="notesCount"
+                data-testid="item-notes-field"
+                @update:model-value="onNotes"
+                @blur="saveNotes"
+              />
+            </div>
+          </section>
+
+          <section
+            v-else-if="key === 'details'"
+            :aria-labelledby="ids.details"
+            :class="SECTION"
+            data-slot="item-section"
+            data-testid="item-details"
+          >
+            <h2 :id="ids.details" :class="H2">Details</h2>
+            <div v-if="absent" :class="BODY">
+              <!-- Read-only, from the closest plan's week: each label over its value. -->
+              <dl v-if="filled.length" :class="PAIRS" data-testid="item-latest-details">
+                <template v-for="f in filled" :key="f.key">
+                  <dt class="label text-(length:--set-label) leading-snug text-ink">
+                    {{ f.label }}
+                  </dt>
+                  <dd
+                    class="body min-w-0 text-(length:--set-text) leading-normal break-words text-ink"
+                  >
+                    {{ f.value }}
+                  </dd>
+                </template>
+              </dl>
+              <p v-else :class="LEDE">No details.</p>
+            </div>
+            <div v-else :class="BODY">
+              <!-- One field to a line, each label beside its value (K321). -->
+              <div class="flex flex-col gap-(--item-line-gap) print:hidden">
+                <div v-for="f in type.fields" :key="f.key" class="flex min-w-0 flex-col gap-1">
+                  <TextField
+                    :id="`${ids.details}-${f.key}`"
+                    :model-value="fieldDrafts[f.key]"
+                    :label="f.label"
+                    :placeholder="f.placeholder"
+                    plain
+                    :error="fieldErrors[f.key]"
+                    class="min-h-[max(28px,calc(var(--u)*28))]"
+                    :data-field="f.key"
+                    @update:model-value="onField(f.key, $event)"
+                    @change="saveField(f.key)"
+                  />
+                  <TextLink
+                    v-if="f.key === 'link' && linkHost"
+                    :href="fieldDrafts.link!.trim()"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="ml-[calc(var(--label-col)+var(--label-gap))] self-start text-(length:--set-text) break-all"
+                    data-testid="item-link-open"
+                    >Open {{ linkHost }} in a new tab</TextLink
+                  >
+                </div>
+              </div>
+              <!-- On paper, each detail as its label over its value, with no box. -->
+              <dl class="hidden flex-col gap-3 print:flex">
+                <div v-for="f in filled" :key="f.key">
+                  <dt class="label text-ink">{{ f.label }}</dt>
+                  <dd class="body text-ink">{{ f.value }}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <!-- A programme's activity: the Programme row in the plan's place (ProgrammeChart card,
+             K145). -->
+          <section
+            v-else-if="key === 'plan' && programme"
+            :aria-labelledby="ids.plan"
+            :class="SECTION"
+            data-slot="item-section"
+            data-noprint
+            data-testid="programme-section"
+          >
+            <h2 :id="ids.plan" :class="H2">Programme</h2>
+            <div :class="BODY">
+              <ItemProgramme :tracker="section" :activity="itemId!" />
+            </div>
+          </section>
+
+          <!-- This week's plan, or the latest one read-only. -->
+          <section
+            v-else-if="key === 'plan'"
+            :aria-labelledby="ids.plan"
+            :class="SECTION"
+            data-slot="item-section"
+            data-noprint
+            data-testid="item-plan"
+          >
+            <h2 :id="ids.plan" :class="H2">{{ planHeading }}</h2>
+            <!-- With its Work, the plan's fields over the chart, in the plan's column (K327). -->
+            <div
+              class="flex min-w-0 flex-col gap-[max(14px,calc(var(--u)*14))]"
+              data-slot="plan-split"
+            >
+              <div :class="BODY">
+                <PlanFields
+                  v-if="inWeek || isNew"
+                  :kind="planKind"
+                  :weighted="type.weighted"
+                  :form="form"
+                  :cardio-form="cardioForm"
+                  :target="planItem ? planItem.target : newTarget"
+                  :errors="planErrors"
+                  :id-base="ids.form"
+                  @change="onPlanChange"
+                  @update:target="onTarget"
+                />
+                <dl v-else :class="PAIRS" data-testid="item-latest-plan">
+                  <template v-for="[label, value] in latestRows" :key="label">
+                    <dt class="label text-(length:--set-label) leading-snug text-ink">
+                      {{ label }}
+                    </dt>
+                    <dd class="body text-(length:--set-text) leading-normal text-ink">
+                      {{ value }}
+                    </dd>
+                  </template>
+                </dl>
+                <!-- The day a change counts from (K286), or the change in force in its place (K288),
+                 ending in Change day; for a goal change, the week's goal under it. -->
+                <FromDay
+                  v-if="inWeek"
+                  id="item-from-day"
+                  :words="fromWords"
+                  :options="fromOptions"
+                  :model-value="changeWords && changeDay !== null ? changeDay : fromDay"
+                  @update:model-value="onPickDay"
+                />
+                <p v-if="inWeek && goalWords" :class="LEDE" data-testid="item-week-goal">
+                  <template v-for="(w, i) in goalWords" :key="i"
+                    ><strong v-if="w.strong" class="font-semibold text-ink">{{ w.text }}</strong
+                    ><template v-else>{{ w.text }}</template></template
+                  >
+                </p>
+              </div>
+              <!-- The activity's work, week by week (K289, WorkChart card). -->
+              <ItemWork v-if="workable" :section="section" :item="itemId!" />
+            </div>
+          </section>
+
+          <section
+            v-else-if="key === 'history'"
+            :aria-labelledby="ids.weeks"
+            :class="SECTION"
+            data-slot="item-section"
+            data-noprint
+            data-testid="item-weeks"
+          >
+            <h2 :id="ids.weeks" :class="H2">Recent weeks</h2>
+            <div :class="BODY">
+              <!-- A new item has no weeks yet (K260). -->
+              <p v-if="isNew" :class="LEDE" data-testid="item-weeks-none">
+                Nothing marked yet. Each week’s marks show here.
+              </p>
+              <RecentWeeks
+                v-else
+                :weeks="weeks"
+                :mark-set="planner.markSet"
+                :labelledby="ids.weeks"
+              />
+            </div>
+          </section>
+
+          <!-- Remove, under the plan with no heading (K331): in Edit plan and outside it (K104,
+               K120). Not one of the sections a type arranges. -->
+          <div v-else class="flex" data-noprint data-testid="item-remove">
+            <Button data-testid="item-remove-button" @click="remove"
+              ><Trash2 :stroke-width="1.5" />Remove from this week on</Button
+            >
+          </div>
+        </template>
       </div>
-    </section>
+    </div>
   </div>
 </template>

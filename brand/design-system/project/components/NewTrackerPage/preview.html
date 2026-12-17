@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=1500 subtitle="The page Add tracker opens: Back, Cancel and Add tracker; a name; the kind as a SegmentedControl with a line on what you log (K124, K128)" -->
+<!-- @dsCard group="Screens" height=2400 subtitle="New tracker (K124, K322): on a laptop the Dialog card's Page size over Edit plan, your trackers at its left, the new one filling in as it is named, Cancel and Add tracker at its foot; on a phone a page, the list under the form" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -9,112 +9,225 @@
   body { margin: 0; padding: var(--space-6); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
   .variant { margin: 0 0 var(--space-3); color: var(--ink-secondary); }
   .gap { height: var(--space-8); }
-  /* The page, at u = 1 (a 1280×800 screen), at the item page's sizes (K51, K104), with no bar. */
-  .stage { border: 1px solid var(--line); border-radius: var(--radius-lg); }
-  .page { padding: 28px 48px 64px; display: flex; flex-direction: column; }
-  .topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 19px; line-height: 26px; text-decoration: underline; text-underline-offset: 4px; }
-  .back svg { width: 26px; height: 26px; }
-  .acts { display: flex; align-items: center; gap: 12px; }
-  /* Button at the page's size: secondary, quiet and primary. */
+
+  /* A laptop, at u = 1 (a 1280×800 screen): Edit plan under the scrim, and the Dialog card's Page
+     size in the middle, 960 wide and as tall as its content (K319, K322). */
+  .stage { position: relative; display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); }
+  .stage > .behind, .stage > .modal { grid-area: 1 / 1; }
+  .behind { position: relative; padding: 24px 48px; }
+  .behind::after { content: ''; position: absolute; inset: 0; background: var(--scrim); opacity: 0.4; }
+  .behind .bar { display: flex; justify-content: flex-end; gap: 24px; height: 64px; align-items: center; color: var(--ink); font-size: 14px; font-weight: 600; }
+  .behind h2 { margin: 24px 0 12px; font: 600 36px / 1 var(--font-serif); }
+  .behind p { margin: 0; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 22px; font-weight: 600; }
+  .modal { position: relative; z-index: 1; align-self: start; justify-self: center; width: min(960px, calc(100% - 32px)); margin: 72px 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .mhead { display: flex; align-items: center; gap: 12px; padding: 20px 20px 0 32px; }
+  .mhead h2 { margin: 0 auto 0 0; font-size: 27px; line-height: 34px; }
+  .ib { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }
+  .ib:hover { background: var(--tile); }
+  .ib svg { width: 28px; height: 28px; }
+  .mbody { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; padding: 12px 32px 32px; }
+  .mbody > form { grid-column: 2; grid-row: 1; padding-left: 32px; }
+  .mbody > .list { grid-column: 1; grid-row: 1; align-self: stretch; padding-right: 24px; border-right: 1px solid var(--line); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 12px; padding: 20px 32px; border-top: 1px solid var(--line); }
+
+  /* The trackers list (Q3 A): "Your trackers" in label ink-secondary, then each tracker's name over
+     its kind and size in caption ink-secondary; the new one last, on tile. */
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .list h3 { margin: 0; color: var(--ink-secondary); font-size: 19px; line-height: 25px; font-weight: 600; }
+  .list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--radius-md); }
+  .list li .n { font-size: 19px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+  .list li .k { color: var(--ink-secondary); font-size: 16px; line-height: 1.35; }
+  .list li.fresh { background: var(--tile); }
+  .list li.fresh .n[data-empty] { color: var(--ink-secondary); font-weight: 400; }
+
+  /* Button at the page's size: quiet and primary. */
   .btn { height: 60px; padding: 0 22px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; }
   .btn:hover { background: var(--tile); }
   .btn.quiet { border-color: transparent; }
   .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .btn.primary:hover { background: color-mix(in srgb, var(--ink) 82%, var(--canvas)); }
-  h1.type { margin: 16px 0 0; color: var(--ink-secondary); font-size: 19px; line-height: 25px; font-weight: 600; }
+
   /* TextField at the page's size, up to 560px. */
-  .field { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; max-width: 560px; margin: 12px 0 28px; }
+  .field { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; max-width: 560px; margin: 0 0 28px; }
   .field > .label { font-size: 19px; line-height: 25px; }
   input { height: 60px; width: 100%; padding: 0 15px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: inherit; font-size: 19px; }
   input:hover { border-color: var(--ink); }
   input[aria-invalid="true"] { border-color: var(--error-ink); }
   .err { display: flex; align-items: flex-start; gap: var(--space-2); margin: 4px 0 0; color: var(--error-ink); font-size: 16px; line-height: 22px; }
   .err svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
-  /* Rows like an item's page (Layout A, K65): a rule, the heading in the 320px name column. */
-  .sec { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; padding: 32px 0; border-top: 1px solid var(--line); }
-  .sec > .content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-  h2.title-2 { margin: 0; font-size: 27px; line-height: 34px; }
-  .lede { margin: 0; max-width: 60ch; color: var(--ink-secondary); font-size: 19px; line-height: 28px; }
-  .kind { display: flex; flex-direction: column; gap: 16px; }
-  .kind-line { display: grid; gap: 4px; max-width: 60ch; color: var(--ink); font-size: 19px; line-height: 28px; }
-  .kind-line p { margin: 0; }
-  .seg-field { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  /* SegmentedControl, as its card, at the page's size. */
+  /* Kind: in the modal its label over the control (Q3 A); on the page a row like an item page's. */
+  .kind-sec { display: flex; flex-direction: column; gap: 10px; }
+  .kind-sec h3 { margin: 0; font-size: 19px; line-height: 25px; font-weight: 600; }
+  .kind { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+  .kind-line { max-width: 60ch; margin: 0; color: var(--ink); font-size: 19px; line-height: 28px; }
   .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
   .seg button { height: 58px; padding: 0 22px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; text-wrap: nowrap; }
   .seg button:hover { background: var(--tile); }
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
   .seg button:focus-visible { z-index: 1; }
+
+  /* Folded (a phone, 390 wide here): a page of its own, as before K322, with the list under the
+     form. Sizes on n (1 on a phone). */
+  .phone { width: 390px; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+  .phone .page { padding: 20px 16px 48px; }
+  .topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .back { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; border-radius: var(--radius-md); color: var(--ink-secondary); }
+  .back:hover { background: var(--tile); color: var(--ink); }
+  .back svg { width: 26px; height: 26px; }
+  .acts { display: flex; gap: 8px; }
+  .phone .btn { height: 48px; padding: 0 14px; font-size: 16px; }
+  .phone h1 { margin: 16px 0 0; color: var(--ink-secondary); font-size: 16px; line-height: 22px; font-weight: 600; }
+  .phone .field { margin: 8px 0 24px; }
+  .phone .field > .label, .phone .list h3 { font-size: 16px; line-height: 22px; }
+  .phone input { height: 48px; font-size: 18px; }
+  .phone .row { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; border-top: 1px solid var(--line); }
+  .phone .row h2 { margin: 0; font-size: 22px; line-height: 28px; }
+  .phone .seg button { height: 46px; padding: 0 16px; font-size: 16px; }
+  .phone .kind-line { font-size: 18px; line-height: 26px; }
+  .phone .list { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
+  .phone .list li { margin: 0 -12px; }
+  .phone .list li .n { font-size: 18px; }
+
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   @media (prefers-reduced-motion: no-preference) { button, input { transition: background-color 120ms, border-color 120ms, color 120ms; } }
-  @media (max-width: 639px) {
+  @media (max-width: 899px) {
     body { padding: var(--space-4); }
-    .page { padding: 20px 16px 48px; }
-    .back, .lede, .kind-line { font-size: 18px; line-height: 26px; }
-    .back svg { width: 22px; height: 22px; }
-    h1.type, .field > .label { font-size: 16px; line-height: 22px; }
-    h2.title-2 { font-size: 22px; line-height: 28px; }
-    .sec { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; }
-    .sec > .content { gap: 16px; }
-    input, .btn { height: 48px; }
-    input { font-size: 18px; }
-    .btn { font-size: 16px; }
-    .seg button { height: 46px; padding: 0 16px; font-size: 16px; }
+    .modal { width: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+    .behind { display: none; }
+    .mbody { display: flex; flex-direction: column; padding: 8px 16px 24px; }
+    .mbody > form { padding-left: 0; }
+    .mbody > .list { margin-top: 24px; padding: 24px 0 0; border-right: 0; border-top: 1px solid var(--line); }
   }
 </style>
 </head>
 <body>
-<p class="variant label">Opened from Add tracker: Name empty and focused, Strength chosen</p>
+<p class="variant label">A laptop: Add tracker in Edit plan’s bar opens it over Edit plan. A name typed and Mobility chosen; the new tracker fills in at the end of the list</p>
 <div class="stage">
-  <form class="page" onsubmit="return false" data-page="a">
-    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><div class="acts"><button type="button" class="btn quiet">Cancel</button><button type="submit" class="btn primary">Add tracker</button></div></div>
-    <h1 class="type">New tracker</h1>
-    <div class="field"><label class="label" for="a-name">Name</label><input id="a-name" maxlength="60" autocomplete="off" value=""></div>
-    <section class="sec" aria-labelledby="a-kind">
-      <h2 class="title-2" id="a-kind">Kind</h2>
-      <div class="content">
-        <div class="kind">
-          <div class="seg-field"><div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button></div></div>
-          <div class="kind-line" aria-live="polite"><p class="v">Log sets, reps, steps, time, runs and weight.</p></div>
-        </div>
-      </div>
-    </section>
-  </form>
+  <div class="behind" aria-hidden="true" inert>
+    <div class="bar"><span>Add tracker</span><span>Delete tracker</span><span>Settings</span><span>Programmes</span><span>Profile</span></div>
+    <h2>Strength</h2>
+    <p>Push-ups</p><p>Squats</p><p>Plank</p><p>Walking lunges</p><p>Park run</p>
+  </div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="a-title" data-tracker="a">
+    <div class="mhead">
+      <h2 id="a-title">New tracker</h2>
+      <button type="button" class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
+    </div>
+    <div class="mbody">
+      <form id="a-form" onsubmit="return false">
+        <div class="field"><label class="label" for="a-name">Name</label><input id="a-name" maxlength="60" autocomplete="off" value="Climbing" data-name></div>
+        <section class="kind-sec" aria-labelledby="a-kind">
+          <h3 id="a-kind">Kind</h3>
+          <div class="kind">
+            <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="false" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="true" data-kind="mobility">Mobility</button></div>
+            <p class="kind-line" aria-live="polite">Log sets, reps, steps or hold time, each side, and runs.</p>
+          </div>
+        </section>
+      </form>
+      <section class="list" aria-labelledby="a-list">
+        <h3 id="a-list">Your trackers</h3>
+        <ul>
+          <li><span class="n">Strength</span><span class="k">Strength · 7 activities</span></li>
+          <li><span class="n">Cardio</span><span class="k">Cardio · 2 activities</span></li>
+          <li><span class="n">Food</span><span class="k">Food · 4 activities</span></li>
+          <li><span class="n">Beginner 5×5</span><span class="k">Strength · a programme, week 3 of 12</span></li>
+          <li class="fresh" aria-hidden="true"><span class="n">Climbing</span><span class="k">Mobility · new</span></li>
+        </ul>
+      </section>
+    </div>
+    <div class="mfoot"><button type="button" class="btn quiet">Cancel</button><button type="submit" form="a-form" class="btn primary">Add tracker</button></div>
+  </div>
 </div>
 
 <div class="gap"></div>
-<p class="variant label">Add tracker with no name: the field’s error, nothing added; Food chosen</p>
+<p class="variant label">Add tracker with no name: the field’s error, nothing added; the new tile says “New tracker”</p>
 <div class="stage">
-  <form class="page" onsubmit="return false" data-page="b">
-    <div class="topline"><a class="back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Back to the week</span></a><div class="acts"><button type="button" class="btn quiet">Cancel</button><button type="submit" class="btn primary">Add tracker</button></div></div>
-    <h1 class="type">New tracker</h1>
-    <div class="field"><label class="label" for="b-name">Name</label><input id="b-name" maxlength="60" autocomplete="off" value="" aria-invalid="true" aria-describedby="b-name-error"><p class="err" id="b-name-error"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Enter a name.</span></p></div>
-    <section class="sec" aria-labelledby="b-kind">
-      <h2 class="title-2" id="b-kind">Kind</h2>
-      <div class="content">
-        <div class="kind">
-          <div class="seg-field"><div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="false" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="true" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button></div></div>
-          <div class="kind-line" aria-live="polite"><p class="v">Log portions.</p></div>
-        </div>
+  <div class="behind" aria-hidden="true" inert>
+    <div class="bar"><span>Add tracker</span><span>Delete tracker</span><span>Settings</span><span>Programmes</span><span>Profile</span></div>
+    <h2>Strength</h2>
+    <p>Push-ups</p><p>Squats</p><p>Plank</p><p>Walking lunges</p><p>Park run</p>
+  </div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="b-title" data-tracker="b">
+    <div class="mhead">
+      <h2 id="b-title">New tracker</h2>
+      <button type="button" class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
+    </div>
+    <div class="mbody">
+      <form id="b-form" onsubmit="return false">
+        <div class="field"><label class="label" for="b-name">Name</label><input id="b-name" maxlength="60" autocomplete="off" value="" aria-invalid="true" aria-describedby="b-name-error" data-name><p class="err" id="b-name-error"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Enter a name.</span></p></div>
+        <section class="kind-sec" aria-labelledby="b-kind">
+          <h3 id="b-kind">Kind</h3>
+          <div class="kind">
+            <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button></div>
+            <p class="kind-line" aria-live="polite">Log sets, reps, steps, time, runs and weight.</p>
+          </div>
+        </section>
+      </form>
+      <section class="list" aria-labelledby="b-list">
+        <h3 id="b-list">Your trackers</h3>
+        <ul>
+          <li><span class="n">Strength</span><span class="k">Strength · 7 activities</span></li>
+          <li><span class="n">Cardio</span><span class="k">Cardio · 2 activities</span></li>
+          <li><span class="n">Food</span><span class="k">Food · 4 activities</span></li>
+          <li class="fresh" aria-hidden="true"><span class="n" data-empty>New tracker</span><span class="k">Strength · new</span></li>
+        </ul>
+      </section>
+    </div>
+    <div class="mfoot"><button type="button" class="btn quiet">Cancel</button><button type="submit" form="b-form" class="btn primary">Add tracker</button></div>
+  </div>
+</div>
+
+<div class="gap"></div>
+<p class="variant label">A phone, 390 wide: a page of its own, Back, Cancel and Add tracker at the top, the list under the form</p>
+<div class="phone">
+  <form class="page" onsubmit="return false" data-tracker="c">
+    <div class="topline"><a class="back" href="#" aria-label="Back to the week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><div class="acts"><button type="button" class="btn quiet">Cancel</button><button type="submit" class="btn primary">Add tracker</button></div></div>
+    <h1>New tracker</h1>
+    <div class="field"><label class="label" for="c-name">Name</label><input id="c-name" maxlength="60" autocomplete="off" value="" data-name></div>
+    <section class="row" aria-labelledby="c-kind">
+      <h2 id="c-kind">Kind</h2>
+      <div class="kind">
+        <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button></div>
+        <p class="kind-line" aria-live="polite">Log sets, reps, steps, time, runs and weight.</p>
       </div>
+    </section>
+    <section class="list" aria-labelledby="c-list">
+      <h3 id="c-list">Your trackers</h3>
+      <ul>
+        <li><span class="n">Strength</span><span class="k">Strength · 7 activities</span></li>
+        <li><span class="n">Cardio</span><span class="k">Cardio · 2 activities</span></li>
+        <li><span class="n">Food</span><span class="k">Food · 4 activities</span></li>
+        <li class="fresh" aria-hidden="true"><span class="n" data-empty>New tracker</span><span class="k">Strength · new</span></li>
+      </ul>
     </section>
   </form>
 </div>
 <script>
 (() => {
-  // The Kind control works: one kind chosen, and its line under the control.
+  // The Kind control and the name work: one kind chosen, its line under the control, and the new
+  // tracker's tile following both.
   const LINES = {
     strength: 'Log sets, reps, steps, time, runs and weight.',
     cardio: 'Log time and distance.',
     food: 'Log portions.',
     mobility: 'Log sets, reps, steps or hold time, each side, and runs.',
   }
-  for (const form of document.querySelectorAll('form[data-page]')) {
-    const line = form.querySelector('.kind-line')
-    for (const button of form.querySelectorAll('.seg button')) {
+  const LABELS = { strength: 'Strength', cardio: 'Cardio', food: 'Food', mobility: 'Mobility' }
+  for (const scope of document.querySelectorAll('[data-tracker]')) {
+    const line = scope.querySelector('.kind-line')
+    const fresh = scope.querySelector('.fresh')
+    const name = scope.querySelector('[data-name]')
+    name.addEventListener('input', () => {
+      const n = fresh.querySelector('.n')
+      n.textContent = name.value.trim() || 'New tracker'
+      n.toggleAttribute('data-empty', !name.value.trim())
+    })
+    for (const button of scope.querySelectorAll('.seg button')) {
       button.addEventListener('click', () => {
-        for (const b of form.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b === button))
-        line.querySelector('.v').textContent = LINES[button.dataset.kind]
+        for (const b of scope.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b === button))
+        line.textContent = LINES[button.dataset.kind]
+        fresh.querySelector('.k').textContent = `${LABELS[button.dataset.kind]} · new`
       })
     }
   }

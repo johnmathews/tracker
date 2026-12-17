@@ -127,7 +127,7 @@ afterEach(() => {
 })
 
 describe('Settings › Connections', () => {
-  it('is the last tab, after Your data, and its address opens it (K106, K119)', async () => {
+  it('comes after Your data and before Labs, and its address opens it (K106, K119, K325)', async () => {
     await openSettings()
     const page = wrapper.get('[data-testid="settings-page"]')
     expect(page.findAll('[role="tab"]').map((t) => t.text())).toEqual([
@@ -135,6 +135,7 @@ describe('Settings › Connections', () => {
       'Daily goal',
       'Your data',
       'Connections',
+      'Labs',
     ])
     expect(page.get('[role="tab"][aria-selected="true"]').text()).toBe('Connections')
     expect(page.findAll('h2').map((h) => h.text())).toEqual(['Connections'])

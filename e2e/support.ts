@@ -21,7 +21,7 @@ export type Settings = {
   accent: string
   dailyPick: number
   foodPick: number
-  itemSections?: Record<string, { order: string[]; hidden: string[] }>
+  itemSections?: Record<string, { order: string[]; hidden: string[]; left?: string[] }>
 }
 
 const G = 'great'
@@ -138,7 +138,7 @@ function state() {
   }
 }
 
-type MockState = ReturnType<typeof state>
+export type MockState = ReturnType<typeof state>
 
 /** The Monday of a date key's week, as the API reads a tracker's `week`. */
 function mondayOf(key: string): string {
@@ -349,6 +349,7 @@ export async function openApp(
     ask = false,
     exercises = [],
     groups = {},
+    seed,
   }: {
     theme?: Theme
     /** The account's email is not confirmed yet, so the confirm banner shows. */
@@ -367,6 +368,8 @@ export async function openApp(
     exercises?: Record<string, unknown>[]
     /** Each exercise's group by its id (K277): `{ pu: 'Upper body' }`. */
     groups?: Record<string, string>
+    /** Changes to the account before it loads: earlier weeks, settings (the activity modal). */
+    seed?: (s: MockState) => void
   } = {},
 ): Promise<{ settings: Settings | null }> {
   await page.clock.setFixedTime(TODAY)
@@ -386,6 +389,7 @@ export async function openApp(
     s.cardio.plans[MONDAY] = []
     s.cardio.log[MONDAY] = {} as (typeof s.cardio.log)[typeof MONDAY]
   }
+  seed?.(s)
   if (moreFoods) {
     s.diet.plans = {
       [MONDAY]: Array.from({ length: moreFoods }, (_, i) => ({
@@ -471,17 +475,32 @@ function cacheOf(s: MockState) {
 }
 
 /**
- * Calls up the bar from the planner's screens (Header card, Out of sight; K79, K80): a long press
- * with the mouse, in the page's left margin halfway down, where nothing is pressed by it. It
- * opens Edit plan, where the bar is sticky and in view; its controls are out of view until then.
+ * Calls up the bar from the planner's screens (Header card, Out of sight): a press on the edit
+ * toggle on show, at the week band's left end (1A). It opens Edit plan, where the bar is sticky and
+ * in view; its controls are out of view until then. The press is at the toggle's place, as a
+ * pointer's: Playwright's own click scrolls first, and on a touch screen the band is the scroll's
+ * top padding, so it would scroll the page round to the last tracker.
  */
 export async function callUpBar(page: Page): Promise<void> {
-  const height = page.viewportSize()?.height ?? 800
-  await page.mouse.move(4, height / 2)
-  await page.mouse.down()
-  // Edit plan is on once the bar is sticky in the page (K80).
+  // Already in Edit plan: the bar is in view.
+  if (await page.locator('html.edit-screens').count()) return
+  // Focus in the bar (Back to the week leaves it there) floats it over the band: out of it
+  // first, and the press waits for the bar to slide away, so it lands on the toggle.
+  await page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null
+    if (active?.closest('[data-slot="bar"]')) active.blur()
+  })
+  await page.waitForFunction(
+    () => document.querySelector('[data-slot="bar"]')!.getBoundingClientRect().bottom <= 1,
+  )
+  // Not in a screen's inert copy beyond an end (K100).
+  const toggle = page
+    .locator('[data-slot="edit-toggle"][aria-pressed="false"]:not([inert] *):visible')
+    .first()
+  const box = (await toggle.boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  // Edit plan is on once the bar is sticky in the page.
   await page.locator('[data-slot="bar"].sticky').waitFor()
-  await page.mouse.up()
   await settle(page)
 }
 

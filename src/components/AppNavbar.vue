@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
   toRef,
   useTemplateRef,
   watch,
-  watchEffect,
 } from 'vue'
 import {
   CalendarRange,
@@ -21,6 +21,8 @@ import {
   Plus,
   Printer,
   Settings,
+  SquarePen,
+  Trash2,
   UserRound,
 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
@@ -34,63 +36,49 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { IconButton } from '@/components/ui/icon-button'
-import { bandHandle, useBarReveal } from '@/composables/barReveal'
+import { BAR_ID, barDown, focusEditToggle, useBarEscape } from '@/composables/barReveal'
 import { useFullscreen } from '@/composables/fullscreen'
-import { screenInView } from '@/composables/screenSprint'
+import { restOnTracker, screenInView } from '@/composables/screenSprint'
+import { useDeleteTracker } from '@/composables/deleteTracker'
+import { useTrackerLinks } from '@/composables/trackerLinks'
+import { useTrackerOnShow } from '@/composables/trackerOnShow'
 import { useShortcuts } from '@/composables/shortcuts'
 import { useWeekSwipe } from '@/composables/weekSwipe'
 import { useSignOut } from '@/composables/signOut'
 
 const props = defineProps<{
   /**
-   * On the planner's screens the bar is out of sight (Header card, K25, K80): a long press or
-   * the handle opens Edit plan, where it is in view, and focus floats it over the screen. On a
-   * short screen it stays out of sight in Edit plan too, and the handle brings it down (K284).
+   * On the planner's screens the bar is out of sight (Header card, K25): the edit toggle at the
+   * week band's left end opens Edit plan, where it is in view (1A), and focus floats it over the
+   * screen. On a short screen it stays out of sight in Edit plan too, and each tracker's week
+   * brings it down (K284, 2A).
    */
   overlay?: boolean
 }>()
 
 const store = usePlannerStore()
 const header = ref<HTMLElement | null>(null)
-const handle = ref<HTMLElement | null>(null)
-/**
- * In Edit plan on a short screen (K284), the bar brought down by its handle over the screen, until
- * a press outside it or Esc puts it back. Down, it covers the handle.
- */
-const pulled = ref(false)
-const editHandle = computed(() => props.overlay && store.configMode)
-watch(editHandle, () => {
-  pulled.value = false
+/** In Edit plan on a short screen the bar stays out of sight (K284), until a week brings it down. */
+const editOverlay = computed(() => props.overlay && store.configMode)
+watch(editOverlay, () => {
+  barDown.value = false
 })
-/** A press outside the bar and its handle puts a pulled bar back. */
+onBeforeUnmount(() => {
+  barDown.value = false
+})
+/** A press outside the bar and the weeks that bring it down puts it back. */
 function onOutsidePress(ev: PointerEvent): void {
-  if (!pulled.value || !(ev.target instanceof Node)) return
-  if (header.value?.contains(ev.target) || handle.value?.contains(ev.target)) return
-  pulled.value = false
+  if (!barDown.value || !(ev.target instanceof Element)) return
+  if (header.value?.contains(ev.target) || ev.target.closest('[data-slot="bar-pull"]')) return
+  barDown.value = false
 }
 onMounted(() => document.addEventListener('pointerdown', onOutsidePress, true))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePress, true))
-/** The handle: Edit plan from the screens; in Edit plan on a short screen, the bar (K284). */
-function onHandle(): void {
-  if (store.configMode) pulled.value = true
-  else store.setConfigMode(true)
-}
-// A long press, or a mouse's double-click on empty space, toggles Edit plan, on the screens and in
-// Edit plan; the handle opens it (K80, K193).
-const reveal = useBarReveal(header, {
-  overlay: toRef(() => props.overlay),
-  holdable: toRef(() => props.overlay || store.configMode),
-  onLongPress: toggleEditPlan,
-  onDoubleClick: toggleEditPlan,
-  onHandle,
-})
-// The week band draws the handle while the bar is out of sight (K233).
-watchEffect(() => {
-  bandHandle.value = props.overlay ? reveal : null
-})
-onBeforeUnmount(() => {
-  bandHandle.value = null
-})
+// Escape takes focus out of the bar floating over the screens.
+useBarEscape(
+  header,
+  toRef(() => !!props.overlay),
+)
 const fullscreen = useFullscreen()
 
 // Edit plan's screens fill the window under the sticky bar (K99): main.css reads its height as
@@ -100,11 +88,11 @@ let barSize: ResizeObserver | undefined
 // turns on, before the page rests on its screen.
 function measureBar(): void {
   if (header.value) {
-    const height = editHandle.value ? 0 : header.value.offsetHeight
+    const height = editOverlay.value ? 0 : header.value.offsetHeight
     document.documentElement.style.setProperty('--bar-height', `${height}px`)
   }
 }
-watch(editHandle, measureBar, { flush: 'sync' })
+watch(editOverlay, measureBar, { flush: 'sync' })
 onMounted(() => {
   measureBar()
   if (typeof ResizeObserver === 'undefined' || !header.value) return
@@ -126,6 +114,64 @@ function print(): void {
 function toggleEditPlan(): void {
   store.setConfigMode(!store.configMode)
 }
+
+/**
+ * The bar's pressed edit toggle (2A): Edit plan off. Focus, if it was on the toggle, goes to the
+ * band's, in the same place.
+ */
+async function leaveEditPlan(ev: MouseEvent): Promise<void> {
+  const focused = document.activeElement === ev.currentTarget
+  store.setConfigMode(false)
+  if (!focused) return
+  await nextTick()
+  focusEditToggle(false)
+}
+
+/*
+ * Edit plan's Delete tracker, for the tracker on show (K316): the screen showing most of itself
+ * under the bar, followed as the screens move, as the week band's icons follow it (W2). The bar
+ * holds no Add: the week's + opens the add page (K318). While the one named has just gone from the
+ * week, the first tracker stands in, so the bar's Delete tracker stays where it is and focus can
+ * stay on it.
+ */
+const { onShow, show } = useTrackerOnShow()
+const here = computed(
+  () => trackers.shown.find((t) => t.id === onShow.value) ?? trackers.shown[0] ?? null,
+)
+const hereLinks = useTrackerLinks(() => here.value?.id ?? null)
+const deleteTracker = useDeleteTracker()
+/**
+ * Delete tracker for the tracker on show, asked first (K122). Once it has gone the page rests on
+ * the tracker that takes its screen, the next or else the one before, and the bar names it, so
+ * focus stays on Delete tracker; with none left, focus goes to Add tracker.
+ */
+async function deleteHere(ev: MouseEvent): Promise<void> {
+  const tracker = here.value
+  if (!tracker) return
+  const button = ev.currentTarget as HTMLElement
+  const ids = trackers.shown.map((t) => t.id)
+  const at = ids.indexOf(tracker.id)
+  const near = ids[at + 1] ?? ids[at - 1] ?? null
+  await deleteTracker(tracker, button, () => {
+    if (near !== null && trackers.shown.some((t) => t.id === near)) {
+      restOnTracker(near)
+      show(near)
+      return button
+    }
+    const add = document.querySelector<HTMLElement>('[data-testid="add-tracker-button"]')
+    add?.focus()
+    return add
+  })
+}
+
+defineExpose({
+  /**
+   * Names tracker `id` as the one on show, where App has just rested the page on its screen, so
+   * the bar's Delete tracker is its before the scroll event says so (back from the new tracker
+   * page, K124).
+   */
+  show,
+})
 
 /** Settings is a page of its own (#/settings, its first tab); App shows it on the hash change. */
 function openSettings(): void {
@@ -172,10 +218,19 @@ async function startSignOut(): Promise<void> {
 }
 
 /**
- * Edit plan's Add for the tracker on screen (K109): the screen showing most of itself in the
- * window, under the bar, presses its Add button, which opens the new item page.
+ * Edit plan's A (K109): opens the new item page for the tracker on show, as the week's + does
+ * (K318). Where the bar is in sight, that is the tracker the bar names (its Delete tracker is the
+ * mark); a programme tracker has no Add (spec §9.5), so nothing opens. Where the bar is out of
+ * sight (a short screen), the screen showing most of itself in the window presses its own Add
+ * button.
  */
 function addHere(): boolean {
+  const bar = header.value?.querySelector<HTMLElement>('[data-testid^="bar-delete-"]')
+  if (bar && bar.getClientRects().length > 0) {
+    if (!hereLinks.addLabel.value) return false
+    hereLinks.add()
+    return true
+  }
   const add = addIn(screenInView())
   add?.click()
   return !!add
@@ -207,7 +262,7 @@ useShortcuts(() => ({
   e: toggleEditPlan,
   escape: () => {
     if (fullscreen.active.value) void fullscreen.toggle()
-    else if (pulled.value) pulled.value = false
+    else if (barDown.value) barDown.value = false
     else if (store.configMode) store.setConfigMode(false)
     else return false
   },
@@ -248,13 +303,17 @@ function skipToToday(): void {
 
 <!--
   The Header card (brand/design-system/project/components/Header), full width and as big as the
-  week below it (K47). The week navigation comes first, at the start, its label set as the page's
-  title (K81), and the BarActions follow at the end: "This week" while another week is on screen,
-  Ask (only while the API answers questions), Add tracker in Edit plan only (K124), Settings,
+  week below it (K47): unfolded, the week band's height, its icons the week's 30px in 48px targets
+  and its actions' names 14px under them (W7, Q2 A). In Edit plan the edit toggle starts it,
+  pressed (2A) though drawn as the band's, ink-secondary with no ink square (K315), where the
+  band's stood on the week; a press leaves Edit plan. The week navigation follows, its label set
+  as the page's title (K81), and the BarActions follow at the end: "This week" while another week
+  is on screen, Ask (only while the API answers questions), and in Edit plan only Add tracker
+  (K124), then the tracker on show's Delete tracker (K316), Settings,
   Programmes (spec §9.1), Print and Full screen (K49). At phone width Print and Full screen hide,
   and Programmes stays (K160). There is no
-  wordmark and no Edit plan or Done button: the bar showing and Edit plan are one thing (K80),
-  and a long press, a double-click on empty space, E or Esc leave it (K91, K193). The Settings and Ask pages have no bar (K52). Every size is a `--bar-*`
+  wordmark and no worded Edit plan or Done button: the bar showing and Edit plan are one thing,
+  and the toggle, E or Esc leave it (K91). The Settings and Ask pages have no bar (K52). Every size is a `--bar-*`
   size from main.css, so the bar follows the screen. Folded, the week takes the first row and the
   actions share the second; the markup stays in the desktop order, which is the tab order.
 
@@ -263,38 +322,19 @@ function skipToToday(): void {
   the focus ring.
 
   With `overlay` (the planner's screens) the bar is fixed above the top edge (Header card, Out of
-  sight). A long press anywhere but on a day box that presses (its own, K201), a mouse's
-  double-click on empty space (K193), or the handle at the top centre wherever a finger may be, opens Edit plan (K80), where the bar is sticky and the page
-  sits below it, so it covers nothing; a long press or double-click there, E or Esc closes it
-  again. Focus inside the bar slides it down over the screen,
-  so it stays reachable by Tab: it is moved out of view, never hidden.
+  sight). The edit toggle at the week band's left end (WeekHeader, 1A), or on a short screen at
+  the start of each tracker's title line, opens Edit plan, where the bar is sticky and the page
+  sits below it, so it covers nothing; the toggle, pressed, E or Esc closes it again. On a short
+  screen the bar stays out of sight in Edit plan, and each tracker's week, "Week 51 ⌄" at the end of
+  its line, brings it down over the screen (K284, 2A), 760px or wider too. On a short screen the
+  bar is laid out as folded, whether the week folds or not: the toggle and the week on the first
+  line, the actions sharing the second, so it fits the window's width (W2). Focus inside the bar
+  slides it down over the screen, so it stays reachable by Tab: it is moved out of view, never
+  hidden.
 -->
 <template>
-  <template v-if="overlay">
-    <!-- The handle (Header card): a 40 × 5px pill in an 88 × 44px target. A raw button, since
-         no primitive draws a handle; it is named for what it does, opening Edit plan (K80). It
-         is for a finger, so it stays out of the Tab order: the keyboard has the bar's hidden
-         "Edit plan" button (K82). The week band draws it (WeekHeader, K233); this one, pinned at
-         the top, is for a phone on its side, which has no band. There the bar stays out of sight
-         in Edit plan too, and the handle, "Week and actions", brings it down over the screen
-         (K284). -->
-    <button
-      ref="handle"
-      type="button"
-      :aria-label="editHandle ? 'Week and actions' : 'Edit plan'"
-      :aria-expanded="editHandle ? pulled : undefined"
-      tabindex="-1"
-      data-slot="bar-handle"
-      class="fixed top-0 left-1/2 z-10 hidden h-11 w-22 -translate-x-1/2 touch-none [@media(any-pointer:coarse)]:short:block"
-      data-noprint
-      @pointerdown="reveal.onHandleDown"
-      @pointermove="reveal.onHandleMove"
-      @click="reveal.onHandleClick"
-    >
-      <span class="mx-auto mt-2 block h-1.25 w-10 rounded-full bg-control-border" />
-    </button>
-  </template>
   <header
+    :id="BAR_ID"
     ref="header"
     data-slot="bar"
     class="top-0 z-20 border-b border-line bg-canvas"
@@ -302,7 +342,7 @@ function skipToToday(): void {
       overlay
         ? [
             'fixed inset-x-0 motion-safe:transition-transform motion-safe:duration-160 motion-safe:ease-out',
-            pulled
+            barDown
               ? 'translate-y-0 shadow-overlay'
               : '-translate-y-[110%] focus-within:translate-y-0 focus-within:shadow-overlay',
           ]
@@ -312,7 +352,7 @@ function skipToToday(): void {
   >
     <!-- The first two Tab stops, out of sight until each has focus, then shown over the start
          of the bar with the focus ring: "Skip to today" (F15), and "Edit plan", "Done" in Edit
-         plan (K82, K91), so the keyboard reaches Edit plan and leaves it without a long press. -->
+         plan (K82, K91), so the keyboard reaches Edit plan and leaves it from the bar. -->
     <div class="absolute top-1.5 left-2 z-30">
       <!-- not-sr-only zeroes the link's padding, so the span carries it. -->
       <a
@@ -332,61 +372,94 @@ function skipToToday(): void {
         <span class="block px-3 py-2">{{ store.configMode ? 'Done' : 'Edit plan' }}</span>
       </button>
     </div>
-    <!-- The week first, at the start, as the page's title (K81); the actions at the end. Folded,
-         the week takes the whole first line, centred, and the actions share the second. -->
+    <!-- In Edit plan the pressed edit toggle, then the week, as the page's title (K81); the
+         actions at the end. Unfolded, the bar is the week band's height and its line sits where
+         the band's does (the band's top padding less its foot's above it), so the grid stays put
+         as Edit plan opens and the toggle doesn't move (W7, Q2 A). Folded, and on any short
+         screen (W2), the week takes the whole first line, centred, the toggle at its left end,
+         and the actions share the second. -->
     <div
-      class="flex items-center justify-between gap-x-4 px-(--screen-pad-x) py-(--bar-pad-y) folded:flex-wrap folded:gap-x-(--bar-gap) folded:gap-y-1.5 folded:px-3 folded:pt-2 folded:pb-2.5"
+      class="flex min-h-[calc(var(--week-band)-1px)] items-center justify-between gap-x-4 px-(--screen-pad-x) pt-[calc(var(--screen-pad-top)-var(--week-pad-bottom))] folded:h-auto folded:min-h-0 folded:flex-wrap folded:gap-x-(--bar-gap) folded:gap-y-1.5 folded:px-3 folded:pt-2 folded:pb-2.5 short:h-auto short:min-h-0 short:flex-wrap short:gap-x-(--bar-gap) short:gap-y-1.5 short:px-3 short:pt-2 short:pb-2.5"
     >
-      <nav
-        class="flex items-center folded:basis-full folded:flex-wrap folded:justify-center folded:gap-y-1"
-        aria-label="Week"
+      <div
+        class="flex items-center gap-x-(--bar-gap) folded:relative folded:basis-full folded:justify-center short:relative short:basis-full short:justify-center"
       >
+        <!-- The edit toggle, pressed (2A), drawn as the band's (K315): ink-secondary, ink and the
+             tile on hover, no ink square. At the week's size (W7, Q2 A), where the band's is on
+             the week, on the margin less 10px, its middle level with the band's; folded, at the
+             first line's left end, the week still centred. A press doesn't focus it, as the
+             band's doesn't (WeekHeader). -->
         <IconButton
-          label="Previous week"
-          aria-keyshortcuts="ArrowLeft"
-          class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
-          @click="store.prevWeek"
-          ><ChevronLeft
+          v-if="store.configMode"
+          label="Edit plan"
+          size="week"
+          aria-pressed="true"
+          aria-keyshortcuts="E"
+          class="-ml-2.5 text-ink-secondary hover:text-ink folded:absolute folded:top-1/2 folded:left-0 folded:ml-0 folded:-translate-y-1/2 short:absolute short:top-1/2 short:left-0 short:ml-0 short:-translate-y-1/2"
+          data-slot="edit-toggle"
+          data-place="bar"
+          data-testid="bar-edit-toggle"
+          @mousedown.prevent
+          @click="leaveEditPlan"
+          ><SquarePen
         /></IconButton>
-        <!-- The week by its dates or its number (K131); with the number, a screen reader hears
+        <nav
+          class="flex items-center folded:flex-wrap folded:justify-center folded:gap-y-1"
+          aria-label="Week"
+        >
+          <IconButton
+            label="Previous week"
+            aria-keyshortcuts="ArrowLeft"
+            class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
+            @click="store.prevWeek"
+            ><ChevronLeft
+          /></IconButton>
+          <!-- The week by its dates or its number (K131); with the number, a screen reader hears
              the dates too. -->
-        <span
-          class="title-1 min-w-[6.5em] px-2 text-center text-(length:--bar-week) leading-tight whitespace-nowrap tabular-nums"
-          aria-live="polite"
-          data-testid="week-label"
-          >{{ store.barLabel
-          }}<span v-if="store.numberedWeek" class="sr-only"
-            >, {{ weekRange(store.numberedWeek) }}</span
-          ></span
-        >
-        <IconButton
-          label="Next week"
-          aria-keyshortcuts="ArrowRight"
-          class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
-          @click="store.nextWeek"
-          ><ChevronRight
-        /></IconButton>
-        <!-- "View current week" after the arrow while another week is on screen (K130). Folded, a long
+          <span
+            class="title-1 min-w-[6.5em] px-2 text-center text-(length:--bar-week) leading-tight whitespace-nowrap tabular-nums"
+            aria-live="polite"
+            data-testid="week-label"
+            >{{ store.barLabel
+            }}<span v-if="store.numberedWeek" class="sr-only"
+              >, {{ weekRange(store.numberedWeek) }}</span
+            ></span
+          >
+          <IconButton
+            label="Next week"
+            aria-keyshortcuts="ArrowRight"
+            class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
+            @click="store.nextWeek"
+            ><ChevronRight
+          /></IconButton>
+          <!-- "View current week" after the arrow while another week is on screen (K130). Folded, a long
              week leaves no room after the arrow, so it wraps under the week. -->
-        <Button
-          v-if="store.otherWeek"
-          class="ml-(--this-week-gap) h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text)"
-          data-testid="this-week-button"
-          @click="store.thisWeek"
-          >{{ store.nowLabel }}</Button
-        >
-      </nav>
+          <Button
+            v-if="store.otherWeek"
+            class="ml-(--this-week-gap) h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text)"
+            data-testid="this-week-button"
+            @click="store.thisWeek"
+            >{{ store.nowLabel }}</Button
+          >
+        </nav>
+      </div>
       <!-- The actions: Ask (only
            once the API has said it answers questions, so it never flashes in or out), Add tracker
-           in Edit plan only (K124), Settings, Programmes, Print and Full screen, each naming its
+           in Edit plan only (K124) and the tracker on show's Delete tracker after it
+           (K316, K318), Settings, Programmes, Print and Full screen, each naming its
            key (K91), and last Profile, which opens the profile menu (K106). Folded, they share the
-           second row equally; at phone width without Print and Full screen (K160). -->
-      <div class="flex items-stretch gap-(--bar-gap) folded:contents">
+           second row equally; at phone width without Print and Full screen (K160). Unfolded, where
+           Edit plan's eight don't fit beside the week (under about 1070px wide with Ask, 980px
+           without, or another week's View current week), they wrap onto a second row at the end rather than
+           run past the window (K317). -->
+      <div
+        class="flex min-w-0 flex-wrap items-stretch justify-end gap-x-(--bar-gap) gap-y-1 folded:contents short:contents"
+      >
         <BarAction
           v-if="session.ask === true"
           label="Ask"
           aria-keyshortcuts="A"
-          class="folded:flex-1 folded:basis-0"
+          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
           data-testid="ask-button"
           @click="openAsk"
           ><MessageCircle
@@ -394,15 +467,28 @@ function skipToToday(): void {
         <BarAction
           v-if="store.configMode"
           label="Add tracker"
-          class="folded:flex-1 folded:basis-0"
+          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
           data-testid="add-tracker-button"
           @click="openNewTracker"
           ><Plus
         /></BarAction>
+        <!-- The tracker on show's Delete tracker ("Delete tracker, Strength", asked first), in
+             Edit plan only (K316): it follows the tracker as the screens move. Not on a short
+             screen, whose bar is out of sight until a week brings it down: each tracker's line
+             keeps its + and More (K284). The bar has no Add (K318). -->
+        <BarAction
+          v-if="store.configMode && here"
+          label="Delete tracker"
+          :aria-label="`Delete tracker, ${here.name}`"
+          class="folded:flex-1 folded:basis-0 short:hidden"
+          :data-testid="`bar-delete-${here.id}`"
+          @click="deleteHere"
+          ><Trash2
+        /></BarAction>
         <BarAction
           label="Settings"
           aria-keyshortcuts="S"
-          class="folded:flex-1 folded:basis-0"
+          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
           data-testid="settings-button"
           @click="openSettings"
           ><Settings
@@ -410,7 +496,7 @@ function skipToToday(): void {
         <BarAction
           label="Programmes"
           aria-keyshortcuts="P"
-          class="folded:flex-1 folded:basis-0"
+          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
           data-testid="programmes-button"
           @click="openProgrammes"
           ><CalendarRange
@@ -418,7 +504,10 @@ function skipToToday(): void {
         <!-- Printing from a phone is rare, and the bar has no room for it there. Below `sm`
              (the folded bar at phone width) Print and Full screen hide, so Ask, Settings,
              Programmes and Profile share the row (K160). -->
-        <BarAction label="Print…" class="max-sm:hidden folded:flex-1 folded:basis-0" @click="print"
+        <BarAction
+          label="Print…"
+          class="max-sm:hidden folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+          @click="print"
           ><Printer
         /></BarAction>
         <!-- Full screen (K34): left out where the browser has none, as on an iPhone, and hidden
@@ -427,7 +516,7 @@ function skipToToday(): void {
           v-if="fullscreen.supported"
           :label="fullscreen.active.value ? 'Exit full screen' : 'Full screen'"
           aria-keyshortcuts="F"
-          class="max-sm:hidden folded:flex-1 folded:basis-0"
+          class="max-sm:hidden folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
           data-testid="fullscreen-button"
           @click="fullscreen.toggle"
           ><Minimize v-if="fullscreen.active.value" /><Maximize v-else
@@ -438,7 +527,7 @@ function skipToToday(): void {
             <BarAction
               ref="profileButton"
               label="Profile"
-              class="folded:flex-1 folded:basis-0"
+              class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
               data-testid="profile-button"
               ><CircleUserRound
             /></BarAction>

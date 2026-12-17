@@ -245,6 +245,50 @@ describe('planner store', () => {
     expect(s.savedSettings()).toMatchObject({ restLook: 'band', restColour: 'green' })
   })
 
+  it('shows no shade until the account’s Shade even weeks is known, and never sends the stand-in', () => {
+    const s = usePlannerStore()
+    expect([s.shadeWeeks, s.shadeWeeksKnown]).toEqual([false, false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect('shadeWeeks' in s.portableSettings()).toBe(false)
+    // The same as the stand-in is still a pick once unknown: it becomes known and goes out.
+    s.setShadeWeeks(false)
+    expect(s.portableSettings()).toMatchObject({ shadeWeeks: false })
+    s.setShadeWeeks(true)
+    expect(s.savedSettings()).toMatchObject({ shadeWeeks: true })
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect([s.shadeWeeks, s.portableSettings()]).toEqual([
+      true,
+      expect.objectContaining({ shadeWeeks: true }),
+    ])
+    s.adopt({ accent: '#30d158', goals: '', limits: '', shadeWeeks: false })
+    expect(s.shadeWeeks).toBe(false)
+    s.clear()
+    expect([s.shadeWeeks, s.shadeWeeksKnown]).toEqual([false, false])
+  })
+
+  it('shows tiles until the account’s section look is known, and never sends the stand-in', () => {
+    const s = usePlannerStore()
+    expect([s.sectionLook, s.sectionLookKnown]).toEqual(['tiles', false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect('sectionLook' in s.portableSettings()).toBe(false)
+    // The same as the stand-in is still a pick once unknown: it becomes known and goes out.
+    s.setSectionLook('tiles')
+    expect(s.portableSettings()).toMatchObject({ sectionLook: 'tiles' })
+    s.setSectionLook('dividers')
+    expect(s.savedSettings()).toMatchObject({ sectionLook: 'dividers' })
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect([s.sectionLook, s.portableSettings()]).toEqual([
+      'dividers',
+      expect.objectContaining({ sectionLook: 'dividers' }),
+    ])
+    s.adopt({ accent: '#30d158', goals: '', limits: '', sectionLook: 'bands' })
+    expect(s.sectionLook).toBe('bands')
+    s.clear()
+    expect([s.sectionLook, s.sectionLookKnown]).toEqual(['tiles', false])
+  })
+
   it('shows Mon–Sun until the account’s Week view is known, and never sends the stand-in', () => {
     const s = usePlannerStore()
     expect([s.weekView, s.weekViewKnown]).toEqual(['week', false])

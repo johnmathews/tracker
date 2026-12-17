@@ -61,7 +61,8 @@ test('Push Ups to 15 on Wednesday: Monday and Tuesday keep 12, and the chip says
     'From today, Wed 21 Oct: 15 reps. Mon and Tue keep 12. Change day',
   )
 
-  await page.getByTestId('back-to-week').click()
+  // The modal's ×, the way back to the week (K319).
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   const chip = grid(page)
     .getByRole('rowheader')
     .filter({ hasText: 'Push Ups' })
@@ -116,7 +117,8 @@ test('Change day picks an earlier day, and another week offers all seven, Monday
   await expect(line(page)).toHaveText('From Tue 20 Oct: 15 reps. Mon keeps 12. Change day')
 
   // Another week: every day, Monday first and chosen.
-  await page.getByTestId('back-to-week').click()
+  // The modal's ×, the way back to the week (K319).
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   await nextWeek(page)
   await openPushUps(page)
   await expect(line(page)).toHaveText('Changes count from Mon 26 Oct, the whole week. Change day')

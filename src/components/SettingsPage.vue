@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
-import { ChevronLeft, Download, Upload } from '@lucide/vue'
+import { ArrowLeft, Download, Upload } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useAskStore } from '@/stores/ask'
 import { useSessionStore } from '@/stores/session'
@@ -12,12 +12,15 @@ import {
   MARK_SETS,
   REST_COLOURS,
   REST_LOOKS,
+  SECTION_LOOKS,
   WEEK_VIEWS,
   isMarkSet,
+  isSectionLook,
   isWeekTitle,
   type MarkSet,
   type RestColour,
   type RestLook,
+  type SectionLook,
   type WeekView,
 } from '@/lib/storage'
 import { THEMES, type Theme } from '@/lib/theme'
@@ -32,6 +35,8 @@ import {
 import { APP_NAME } from '@/lib/app'
 import { settingsHref, settingsTabsFor, type SettingsTab } from '@/lib/routes'
 import { downloadExport, parseExport, type ExportData, type ParseError } from '@/lib/transfer'
+import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
 import { InlineMessage } from '@/components/ui/inline-message'
@@ -39,7 +44,6 @@ import { RadioCard, RadioCardSwatch } from '@/components/ui/radio-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { TextLink } from '@/components/ui/text-link'
 import ConnectionsSection from '@/components/ConnectionsSection.vue'
 
 /** The tabs' names (K119): the same words as their sections' headings. */
@@ -48,6 +52,7 @@ const TAB_NAMES: Record<SettingsTab, string> = {
   'daily-goal': 'Daily goal',
   data: 'Your data',
   connections: 'Connections',
+  labs: 'Labs',
 }
 
 const THEME_NAMES: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
@@ -109,6 +114,7 @@ const ids = {
   dailyGoal: useId(),
   data: useId(),
   connections: useId(),
+  labs: useId(),
 }
 
 // Arriving here moves focus to the page's heading, so a screen reader starts at the top.
@@ -137,6 +143,13 @@ const dailyGoal = computed({
   set: (on: boolean) => store.setDailyGoal(on),
 })
 const dailyGoalHint = useId()
+
+/** Shade even weeks: the switch reads and sets the store's, which syncs with the account. */
+const shadeWeeks = computed({
+  get: () => store.shadeWeeks,
+  set: (on: boolean) => store.setShadeWeeks(on),
+})
+const shadeWeeksHint = useId()
 
 const fileInput = ref<HTMLInputElement | null>(null)
 /** A parsed file waiting for "Import". */
@@ -173,6 +186,22 @@ const WEEK_VIEW_OPTIONS = WEEK_VIEWS.map((v) => ({ value: v, label: WEEK_VIEW_NA
 const weekView = computed({
   get: () => store.weekView,
   set: (value: string) => store.setWeekView(value as WeekView),
+})
+/**
+ * Labs › Activity sections: how the activity page sets its sections apart, saved with the account
+ * and synced like the week view.
+ */
+const SECTION_LOOK_NAMES: Record<SectionLook, string> = {
+  tiles: 'Tiles',
+  dividers: 'Dividers',
+  bands: 'Bands',
+}
+const SECTION_LOOK_OPTIONS = SECTION_LOOKS.map((l) => ({ value: l, label: SECTION_LOOK_NAMES[l] }))
+const sectionLook = computed({
+  get: () => store.sectionLook,
+  set: (value: string) => {
+    if (isSectionLook(value)) store.setSectionLook(value)
+  },
 })
 /**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
@@ -279,7 +308,7 @@ async function confirmImport(data: ExportData): Promise<void> {
   The Settings page (brand/design-system/project/components/SettingsPage), at #/settings, with no
   Header (K52): a link back to the week, the heading, then a tab per section (K119, the Tabs card):
   Appearance (Week title, Week view, Marks, Rest days and Rest day colour (K218), Press animation
-  (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection),
+  (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection) and Labs (Activity sections),
   each at #/settings/<tab>. My goals, Your limits and the account are on the Profile page (K106,
   K107). The daily targets are set in Edit plan (K56). Full width in rows like the week (K51): the
   open section's heading in the week's name column, its settings beside it, controls beside their
@@ -293,11 +322,18 @@ async function confirmImport(data: ExportData): Promise<void> {
     data-testid="settings-page"
     data-noprint
   >
-    <TextLink
-      href="#/"
-      class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
-      ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to the week</TextLink
-    >
+    <Tooltip text="Back to the week">
+      <IconButton
+        label="Back to the week"
+        href="#/"
+        size="week"
+        class="-ml-3 self-start text-ink-secondary hover:text-ink"
+        data-testid="back-to-week"
+        data-page-back
+      >
+        <ArrowLeft />
+      </IconButton>
+    </Tooltip>
     <h1
       :id="headingId"
       ref="heading"
@@ -341,6 +377,22 @@ async function confirmImport(data: ExportData): Promise<void> {
               :options="WEEK_VIEW_OPTIONS"
               data-testid="week-view-control"
             />
+            <div class="flex flex-col items-start gap-[calc(var(--u)*6)]">
+              <Switch
+                v-model="shadeWeeks"
+                label="Shade even weeks"
+                class="-ml-2"
+                :aria-describedby="shadeWeeksHint"
+                data-testid="shade-weeks"
+              />
+              <p
+                :id="shadeWeeksHint"
+                class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+              >
+                In Last 7 days and Last 14 days, even weeks get a darker background, so you can see
+                where a week starts.
+              </p>
+            </div>
             <RadioCard v-model="markSet" label="Marks" :options="MARK_SET_OPTIONS">
               <template #picture="{ option }">
                 <span
@@ -539,6 +591,30 @@ async function confirmImport(data: ExportData): Promise<void> {
             Connections
           </h2>
           <ConnectionsSection />
+        </section>
+      </TabsContent>
+
+      <TabsContent value="labs">
+        <section
+          :aria-labelledby="ids.labs"
+          class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
+        >
+          <h2 :id="ids.labs" class="title-2 text-(length:--set-h2) leading-tight text-ink">Labs</h2>
+          <!-- Designs still being tried: the activity page's sections, in one of three looks. -->
+          <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+            <SegmentedControl
+              v-model="sectionLook"
+              label="Activity sections"
+              :options="SECTION_LOOK_OPTIONS"
+              data-testid="section-look-control"
+            />
+            <p
+              class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+              data-testid="section-look-hint"
+            >
+              How the activity page sets its sections apart. Try each one on an activity.
+            </p>
+          </div>
         </section>
       </TabsContent>
     </Tabs>

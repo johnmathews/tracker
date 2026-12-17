@@ -60,7 +60,10 @@ function count(week: RecentWeek): string {
   met their goal, in words. Each line reads as one sentence to a screen reader.
 -->
 <template>
-  <div class="flex flex-col gap-[calc(var(--u)*18)] folded:gap-4" data-slot="recent-weeks">
+  <div
+    class="flex flex-col gap-[var(--rw-gap,calc(var(--u)*18))] folded:gap-[var(--rw-gap,16px)]"
+    data-slot="recent-weeks"
+  >
     <p
       v-if="phrase"
       class="body text-(length:--set-text) leading-normal text-ink-secondary"
@@ -77,7 +80,7 @@ function count(week: RecentWeek): string {
         v-for="week in weeks"
         :key="week.week"
         :aria-current="week.current ? 'date' : undefined"
-        class="body col-span-full grid grid-cols-subgrid items-center border-t border-line py-[calc(var(--u)*8)] text-(length:--set-text) leading-normal last:border-b"
+        class="body col-span-full grid grid-cols-subgrid items-center border-t border-line py-[var(--rw-pad,calc(var(--u)*8))] text-(length:--set-text) leading-[var(--rw-leading,1.5)] last:border-b"
         data-testid="recent-week"
       >
         <span v-if="week.current" class="font-semibold whitespace-nowrap text-ink"
@@ -95,7 +98,7 @@ function count(week: RecentWeek): string {
           <span
             v-for="(mark, d) in week.marks"
             :key="d"
-            class="grid size-[max(20px,calc(var(--u)*24))] shrink-0 place-items-center folded:size-[min(calc(var(--n)*24),5.4vw)] [&_svg]:size-full"
+            class="grid size-[var(--rw-box,max(20px,calc(var(--u)*24)))] shrink-0 place-items-center folded:size-[var(--rw-box,min(calc(var(--n)*24),5.4vw))] [&_svg]:size-full"
           >
             <DayMarkDrawing
               :mark="mark"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { ChevronLeft, PanelLeft, Send, Square, SquarePen } from '@lucide/vue'
+import { ArrowLeft, PanelLeft, Send, Square, SquarePen } from '@lucide/vue'
 import { ASK_COPY, askAgainNote, unsyncedNote } from '@/lib/ask'
 import { useAskStore } from '@/stores/ask'
 import { usePlannerStore } from '@/stores/planner'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { HistoryList } from '@/components/ui/history-list'
 import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { QuotaChip } from '@/components/ui/quota-chip'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -244,6 +245,18 @@ function deleteFocus(): HTMLElement | null {
           <SyncStatus />
           <EmailStatus />
           <div class="flex items-center gap-1 self-start">
+            <Tooltip text="Back to the week">
+              <IconButton
+                label="Back to the week"
+                href="#/"
+                size="week"
+                class="-ml-3 text-ink-secondary hover:text-ink"
+                data-testid="back-to-week"
+                data-page-back
+              >
+                <ArrowLeft />
+              </IconButton>
+            </Tooltip>
             <IconButton
               v-if="folded"
               label="Show history"
@@ -254,11 +267,6 @@ function deleteFocus(): HTMLElement | null {
               @click="panelOpen = true"
               ><PanelLeft
             /></IconButton>
-            <TextLink
-              href="#/"
-              class="inline-flex items-center gap-1.5 text-(length:--set-text) [&_svg]:size-(--set-icon)"
-              ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to the week</TextLink
-            >
           </div>
           <!-- The title line: the heading, and the View switch at its end (K84). -->
           <div

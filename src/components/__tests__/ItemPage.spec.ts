@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ItemPage from '@/components/ItemPage.vue'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
+import { FOLDED } from '@/components/ui/programme-grid'
 import { usePlannerStore } from '@/stores/planner'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { useTrackersStore } from '@/stores/trackers'
@@ -72,6 +73,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   wrapper?.unmount()
   wrapper = undefined
   document.body.innerHTML = ''
@@ -87,6 +89,34 @@ const section = (id: string) => wrapper!.get(`[data-testid="item-${id}"]`)
 const notesField = () => wrapper!.get('[data-testid="item-notes-field"]')
 const field = (key: string) => wrapper!.get<HTMLInputElement>(`input[data-field="${key}"]`)
 const stored = () => trackerView('exercise').plans['2026-10-19']!.find((e) => e.id === 'ks')!
+/** A plan number's name: the table heading its box is labelled by (K328). */
+const headingOf = (key: string) =>
+  document.getElementById(field(key).attributes('aria-labelledby')!)!.textContent!.trim()
+/** The plan table's headings, in order (K328). */
+const tableHeads = () =>
+  section('plan')
+    .findAll('[data-slot="plan-table"] th')
+    .map((th) => th.text())
+
+/** A read-only list's rows (K321): each label and its value, dt beside dd. */
+function pairsOf(dl: { findAll(s: string): { text(): string }[] }): [string, string][] {
+  const dts = dl.findAll('dt').map((d) => d.text())
+  const dds = dl.findAll('dd').map((d) => d.text())
+  return dts.map((t, i) => [t, dds[i]!])
+}
+
+/** A phone, or an iPad held upright (main.css's `folded`), or a laptop. */
+function foldedScreen(folded: boolean): void {
+  vi.stubGlobal(
+    'matchMedia',
+    (query: string) =>
+      ({
+        matches: folded && query === FOLDED,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  )
+}
 
 /** Type into an input as a person does: the value, then the input event. */
 async function type(el: { setValue(value: string): Promise<void> }, text: string) {
@@ -94,12 +124,10 @@ async function type(el: { setValue(value: string): Promise<void> }, text: string
 }
 
 describe('the head', () => {
-  it('links back to the week, then says the type and the name, with no chips beside it (K261)', () => {
+  it('says the type and the name, with no chips beside it (K261) and no link back: the modal’s × is the way back (K319)', () => {
     mountPage()
-    const back = wrapper!.get('[data-testid="back-to-week"]')
-    expect(back.attributes('href')).toBe('#/')
-    expect(back.text()).toBe('Back to the week')
-    expect(back.attributes('data-noprint')).toBeDefined()
+    expect(wrapper!.find('[data-testid="back-to-week"]').exists()).toBe(false)
+    expect(wrapper!.text()).not.toContain('Back to the week')
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('Exercise')
     const h1 = wrapper!.get('h1')
     expect(h1.text()).toBe('Kettlebell swings')
@@ -117,7 +145,7 @@ describe('the head', () => {
     expect(document.activeElement).not.toBe(wrapper!.get('h1').element)
   })
 
-  it('has the sections as rows in layout A’s order, the plan first and Remove last, each labelled by its heading (K65, K104, K120)', () => {
+  it('has the sections in layout A’s order, the plan first and Remove under it with no heading, each labelled by its heading (K65, K104, K120, K331)', () => {
     mountPage()
     const sections = page().findAll('section')
     expect(sections.map((s) => s.get('h2').text())).toEqual([
@@ -125,23 +153,132 @@ describe('the head', () => {
       'Notes',
       'Details',
       'Recent weeks',
-      'Remove',
     ])
     for (const s of sections) {
       expect(s.attributes('aria-labelledby')).toBe(s.get('h2').attributes('id'))
-      // Each a row of the page, like Settings' (K51): no column holds it, its heading sits in the
-      // week's name column and its content beside it.
-      expect(s.element.parentElement).toBe(page().element)
-      expect(s.classes()).toContain('grid-cols-[var(--grid-name-w)_minmax(0,1fr)]')
+      // Each its heading over its content, in a column of the page (K327).
+      expect(s.attributes('data-slot')).toBe('item-section')
+      expect(s.element.parentElement!.getAttribute('data-slot')).toBe('item-column')
+      expect(s.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col']))
+      expect(s.classes()).not.toContain('border-t')
       expect(s.element.firstElementChild!.tagName).toBe('H2')
       expect(s.element.children).toHaveLength(2)
     }
+    // Remove: a button under the plan, no heading of its own (K331).
+    const remove = section('remove')
+    expect(remove.element.tagName).toBe('DIV')
+    expect(remove.find('h2').exists()).toBe(false)
+    expect(remove.element.previousElementSibling).toBe(section('plan').element)
     // On paper: the head, Notes and Details; the plan and Recent weeks stay off it.
     expect(section('plan').attributes('data-noprint')).toBeDefined()
     expect(section('weeks').attributes('data-noprint')).toBeDefined()
     expect(section('notes').attributes('data-noprint')).toBeUndefined()
     expect(section('details').attributes('data-noprint')).toBeUndefined()
-    expect(section('remove').attributes('data-noprint')).toBeDefined()
+    expect(remove.attributes('data-noprint')).toBeDefined()
+  })
+
+  it('stacks the sections in two columns on a laptop: the plan with its Work and Remove at the left, the rest at the right (K327)', () => {
+    mountPage()
+    const columns = page().findAll('[data-slot="item-column"]')
+    expect(
+      columns.map((c) => [
+        c.attributes('data-column'),
+        c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid')),
+      ]),
+    ).toEqual([
+      ['left', ['item-plan', 'item-remove']],
+      ['right', ['item-notes', 'item-details', 'item-weeks']],
+    ])
+    expect(page().get('[data-slot="item-columns"]').classes()).toContain('grid-cols-2')
+    // The plan's fields over its Work, in the plan's column.
+    const split = section('plan').get('[data-slot="plan-split"]')
+    expect(split.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col']))
+  })
+
+  it('stacks the sections in one column folded, in the order, Remove last (K327)', () => {
+    foldedScreen(true)
+    mountPage()
+    const columns = page().findAll('[data-slot="item-column"]')
+    expect(columns).toHaveLength(1)
+    expect(columns[0]!.attributes('data-column')).toBe('one')
+    expect(
+      columns[0]!.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid')),
+    ).toEqual(['item-plan', 'item-notes', 'item-details', 'item-weeks', 'item-remove'])
+    expect(page().get('[data-slot="item-columns"]').classes()).not.toContain('grid-cols-2')
+  })
+
+  it('draws the account’s section look, tiles until it is known (K326)', async () => {
+    mountPage()
+    expect(page().attributes('data-section-look')).toBe('tiles')
+    for (const look of ['dividers', 'bands', 'tiles'] as const) {
+      usePlannerStore().setSectionLook(look)
+      await nextTick()
+      expect(page().attributes('data-section-look')).toBe(look)
+    }
+  })
+
+  it('leaves a column with nothing shown out, and keeps Remove under a plan at the right', () => {
+    usePlannerStore().setArrangement('strength', {
+      order: ['plan', 'notes', 'details', 'history'],
+      hidden: ['notes', 'details', 'history'],
+      left: [],
+    })
+    mountPage()
+    const columns = page().findAll('[data-slot="item-column"]')
+    expect(columns.map((c) => c.attributes('data-column'))).toEqual(['right'])
+    expect(
+      columns[0]!.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid')),
+    ).toEqual(['item-plan', 'item-remove'])
+    expect(page().get('[data-slot="item-columns"]').classes()).not.toContain('grid-cols-2')
+  })
+
+  it('puts Remove at the end of the left column when the plan is hidden', () => {
+    usePlannerStore().setArrangement('strength', {
+      order: ['plan', 'notes', 'details', 'history'],
+      hidden: ['plan'],
+      left: ['plan', 'notes'],
+    })
+    mountPage()
+    expect(
+      page()
+        .findAll('[data-slot="item-column"]')
+        .map((c) => c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid'))),
+    ).toEqual([
+      ['item-notes', 'item-remove'],
+      ['item-details', 'item-weeks'],
+    ])
+  })
+})
+
+describe('each label beside its value (K321)', () => {
+  it('puts every field’s label in the label column, its value to the right: Group, the plan, the details', () => {
+    mountPage()
+    const beside = (el: { findAll(s: string): { attributes(n: string): string | undefined }[] }) =>
+      el.findAll(
+        '[data-slot="text-field"], [data-slot="segmented-control"], [data-slot="group-field"]',
+      )
+    const all = beside(wrapper!)
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.every((f) => f.attributes('data-beside') === '')).toBe(true)
+    // The plan's numbers are a table (K328); its choices beside their labels.
+    expect(
+      section('plan')
+        .findAll('[data-beside] > [data-slot="segmented-control-label"]')
+        .map((l) => l.text()),
+    ).toEqual(['Measure', 'Sides', 'Weight'])
+    expect(
+      section('details')
+        .findAll('[data-beside] > label')
+        .map((l) => l.text()),
+    ).toEqual(['Equipment', 'Muscle groups', 'Link'])
+    expect(wrapper!.get('[data-slot="group-field"]').attributes('data-beside')).toBe('')
+  })
+
+  it('reads an item not in the week the same way: each label beside its value', () => {
+    mountPage('exercise', 'pl')
+    const rows = wrapper!.get('[data-testid="item-latest-plan"]')
+    expect(rows.classes()).toContain('grid-cols-[var(--label-col)_minmax(0,1fr)]')
+    expect(rows.findAll('dt').map((d) => d.text())).toContain('Measure')
   })
 })
 
@@ -319,8 +456,8 @@ describe('details', async () => {
     await type(field('works'), 'Glutes, hamstrings ')
     expect(useDetailsStore().fieldOf('exercise', 'ks', WEEK, 'works')).toBe('Glutes, hamstrings')
     expect(field('works').element.value).toBe('Glutes, hamstrings ')
-    // Link takes a row of its own.
-    expect(field('link').element.closest('div.col-span-full')).not.toBeNull()
+    // One field to a line, each label beside its value (K321).
+    expect(field('link').element.closest('[data-beside]')).not.toBeNull()
   })
 
   it('says a field over 500 characters is too long, and saves nothing until it fits', async () => {
@@ -379,11 +516,10 @@ describe('details', async () => {
 describe('the line saying whose notes and details the page shows (option B, 261129-week-notes)', () => {
   const line = () => wrapper!.get('[data-testid="item-week-line"]').text()
 
-  it('says an edit on this week carries on into the weeks after it', () => {
+  it('says nothing on this week: the sentence John called superfluous is gone (K318)', () => {
     mountPage()
-    expect(line()).toBe(
-      'Notes and details for this week. An edit carries on into the weeks after it.',
-    )
+    expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
+    expect(wrapper!.text()).not.toContain('Notes and details for this week')
   })
 
   it('says an edit on an earlier week changes only that week', () => {
@@ -394,16 +530,16 @@ describe('the line saying whose notes and details the page shows (option B, 2611
     )
   })
 
-  it('says an edit on a later week carries on, as nothing after it is pinned', () => {
+  it('says nothing on a later week either, as an edit there carries on (K318)', () => {
     usePlannerStore().nextWeek()
     mountPage()
-    expect(line()).toBe(
-      'Notes and details for the week of 26 October. An edit carries on into the weeks after it.',
-    )
+    expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
   })
 
   it('goes while arranging, where the arranging line takes its place', async () => {
+    usePlannerStore().prevWeek()
     mountPage()
+    expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(true)
     await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
     expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
   })
@@ -454,11 +590,18 @@ describe('this week’s plan', async () => {
     mountPage()
     const plan = section('plan')
     expect(wrapper!.find('[data-testid="item-plan-line"]').exists()).toBe(false)
+    // The numbers as one table, its headings over one row of boxes (K328); the choices after it.
+    expect(tableHeads()).toEqual(['Sets', 'Reps', 'Times a week'])
+    expect(plan.findAll('[data-slot="plan-table"] tbody tr')).toHaveLength(1)
+    expect(
+      plan.findAll('[data-slot="plan-table"] th').every((th) => th.attributes('scope') === 'col'),
+    ).toBe(true)
+    expect(['sets', 'reps', 'target'].map(headingOf)).toEqual(['Sets', 'Reps', 'Times a week'])
     expect(
       plan
         .findAll('label, [data-slot="segmented-control-label"], [data-slot="stepper-label"]')
         .map((l) => l.text()),
-    ).toEqual(['Sets', 'Reps', 'Times a week', 'Measure', 'Sides', 'Weight'])
+    ).toEqual(['Measure', 'Sides', 'Weight'])
     expect(field('sets').element.value).toBe('3')
     expect(field('reps').element.value).toBe('15')
     // Times a week typed like Sets, no − and + (K266).
@@ -471,6 +614,24 @@ describe('this week’s plan', async () => {
     expect(field('weight').element.value).toBe('16')
     expect(field('weight').attributes('aria-label')).toBe('Weight in kg')
     expect(plan.find('input[id$="-name"]').exists()).toBe(false)
+  })
+
+  it('puts the kg number in a box of its own right after In kg, "kg" inside it (K329)', () => {
+    mountPage()
+    const mode = section('plan').get('[data-field="weight-mode"]')
+    const box = mode.get('[data-slot="kg-field"]')
+    // In the choice's line, right after its segments.
+    const segments = mode.get('[role="group"], [data-slot="segmented-control-value"] > *')
+    expect(box.element.previousElementSibling).toBe(segments.element)
+    expect(box.classes()).toEqual(
+      expect.arrayContaining(['border', 'border-control-border', 'bg-panel', 'h-(--set-control)']),
+    )
+    expect(box.get('input').element).toBe(field('weight').element)
+    expect(box.get('input').attributes('data-plain')).toBeUndefined()
+    const suffix = box.get('span[aria-hidden="true"]')
+    expect(suffix.text()).toBe('kg')
+    expect(suffix.classes()).toContain('text-ink-secondary')
+    expect(box.element.lastElementChild).toBe(suffix.element)
   })
 
   it('switches Weight to Bodyweight and back, saying so when In kg is left empty (K268)', async () => {
@@ -575,7 +736,13 @@ describe('this week’s plan', async () => {
       .find((b) => b.text() === 'Steps')!
       .trigger('click')
     expect(stored()).toMatchObject({ measure: 'steps', sets: 3, reps: 15 })
-    expect(wrapper!.get(`label[for="${field('reps').attributes('id')}"]`).text()).toBe('Steps')
+    expect(headingOf('reps')).toBe('Steps')
+    expect(tableHeads()).toEqual(['Sets', 'Steps', 'Times a week'])
+    await measure
+      .findAll('button')
+      .find((b) => b.text() === 'Time')!
+      .trigger('click')
+    expect(tableHeads()).toEqual(['Sets', 'Seconds', 'Times a week'])
   })
 
   it('greys out Sets, the amount and Sides on a run, keeping Weight and Times a week (K239)', async () => {
@@ -598,9 +765,11 @@ describe('this week’s plan', async () => {
     for (const key of ['sets', 'reps']) {
       expect(field(key).element.value).toBe('')
       expect(field(key).attributes('disabled')).toBeDefined()
-      expect(field(key).element.closest('[data-slot="text-field"]')!.className).toContain(
-        'has-disabled:opacity-40',
-      )
+      // Its box and its heading fade (K241).
+      expect(field(key).element.closest('td')!.className).toContain('opacity-40')
+      expect(
+        document.getElementById(field(key).attributes('aria-labelledby')!)!.className,
+      ).toContain('opacity-40')
     }
     const sides = section('plan').get('[data-field="sides"]')
     expect(sides.classes()).toContain('opacity-40')
@@ -677,6 +846,8 @@ describe('this week’s plan', async () => {
     expect(plan.findAll('input[data-field]').map((i) => i.attributes('data-field'))).toEqual([
       'target',
     ])
+    // A table of one column: Times a week (K328).
+    expect(tableHeads()).toEqual(['Times a week'])
     expect(plan.find('[data-slot="segmented-control"]').exists()).toBe(false)
     await type(field('target'), '1')
     expect(trackerView('diet').plans['2026-10-19']![0]!.target).toBe(1)
@@ -696,7 +867,9 @@ describe('a cardio item (K90)', () => {
     mountPage('cardio', 'ru')
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('Cardio')
     const plan = section('plan')
-    expect(plan.findAll('label, [data-slot="stepper-label"]').map((l) => l.text())).toEqual([
+    // Its numbers in the table, in its own terms (K328).
+    expect(tableHeads()).toEqual(['Minutes', 'Distance in km', 'Times a week'])
+    expect(['minutes', 'distance', 'target'].map(headingOf)).toEqual([
       'Minutes',
       'Distance in km',
       'Times a week',
@@ -754,7 +927,7 @@ describe('a cardio item (K90)', () => {
   it('shows its latest plan as words when it isn’t in the week', () => {
     mountPage('cardio', 'cy')
     const dl = section('plan').get('dl')
-    expect(dl.findAll('div').map((d) => [d.get('dt').text(), d.get('dd').text()])).toEqual([
+    expect(pairsOf(dl)).toEqual([
       ['Minutes', '90.5'],
       ['Times a week', '2'],
     ])
@@ -774,12 +947,7 @@ describe('a cardio item (K90)', () => {
       target: 2,
     }
     mountPage('cardio', 'cy')
-    expect(
-      section('plan')
-        .get('dl')
-        .findAll('div')
-        .map((d) => [d.get('dt').text(), d.get('dd').text()]),
-    ).toEqual([
+    expect(pairsOf(section('plan').get('dl'))).toEqual([
       ['Distance in km', '40'],
       ['Times a week', '2'],
     ])
@@ -810,7 +978,7 @@ describe('a mobility item (W8)', () => {
     wrapper.unmount()
     wrapper = mount(ItemPage, { props: { section: id, itemId: 'hip' }, attachTo: document.body })
     const dl = section('plan').get('dl')
-    expect(dl.findAll('div').map((d) => [d.get('dt').text(), d.get('dd').text()])).toEqual([
+    expect(pairsOf(dl)).toEqual([
       ['Sets', '2'],
       ['Measure', 'Time'],
       ['Seconds', '45'],
@@ -827,11 +995,8 @@ describe('an item not in the week, by measure', () => {
       { id: 'ks', name: 'Walking lunges', measure: 'steps', sets: 3, reps: 20, target: 2 },
     ]
     mountPage()
-    const rows = () =>
-      section('plan')
-        .get('dl')
-        .findAll('div')
-        .map((d) => [d.get('dt').text(), d.get('dd').text()])
+    const rows = () => pairsOf(section('plan').get('dl'))
+
     expect(rows()).toEqual([
       ['Sets', '3'],
       ['Measure', 'Steps'],
@@ -866,7 +1031,7 @@ describe('an item not in the week', () => {
     )
     const dl = plan.get('[data-testid="item-latest-plan"]')
     expect(dl.element.tagName).toBe('DL')
-    expect(dl.findAll('div').map((d) => [d.get('dt').text(), d.get('dd').text()])).toEqual([
+    expect(pairsOf(dl)).toEqual([
       ['Sets', '3'],
       ['Measure', 'Reps'],
       ['Reps', '15'],
@@ -880,12 +1045,9 @@ describe('an item not in the week', () => {
     expect(wrapper!.get('[data-testid="item-notes-body"]').text()).toContain('Hinge, don’t squat.')
     expect(section('notes').findAll('button, textarea, [contenteditable]')).toHaveLength(0)
     expect(section('details').findAll('input')).toHaveLength(0)
-    expect(
-      section('details')
-        .get('[data-testid="item-latest-details"]')
-        .findAll('div')
-        .map((d) => [d.get('dt').text(), d.get('dd').text()]),
-    ).toEqual([['Equipment', '16 kg kettlebell']])
+    expect(pairsOf(section('details').get('[data-testid="item-latest-details"]'))).toEqual([
+      ['Equipment', '16 kg kettlebell'],
+    ])
   })
 
   it('reads its notes and details from the latest plan’s week, not the week opened', () => {
@@ -918,7 +1080,7 @@ describe('an item not in the week', () => {
       'Plank isn’t in the plan for the week of 12 October. Its plan, notes and details are from the week of 5 October.',
     )
     const dl = section('plan').get('dl')
-    expect(dl.findAll('div').map((d) => [d.get('dt').text(), d.get('dd').text()])).toEqual([
+    expect(pairsOf(dl)).toEqual([
       ['Measure', 'Time'],
       ['Seconds', '45'],
       ['Weight in kg', 'Bodyweight'],
@@ -1008,10 +1170,11 @@ describe('recent weeks', () => {
 
 describe('arranging the sections (K66)', () => {
   const arrange = () => wrapper!.get<HTMLButtonElement>('[data-testid="item-arrange"]')
-  /** The arranged sections' headings: Remove ends the page, and no type arranges it (K120). */
+  /** The arranged sections' headings, in the page's order: Remove has none, and no type
+   * arranges it (K120, K331). */
   const headings = () =>
     page()
-      .findAll('section:not([data-testid="item-remove"]) h2')
+      .findAll('section h2')
       .map((h) => h.text())
   const control = (label: string) =>
     wrapper!.get<HTMLButtonElement>(`button[aria-label="${label}"]`)
@@ -1026,22 +1189,28 @@ describe('arranging the sections (K66)', () => {
     expect(arrange().attributes('data-variant')).toBe('quiet')
     expect(arrange().find('svg').exists()).toBe(true)
     expect(arrange().attributes('data-noprint')).toBeDefined()
-    // Back at the left, the button at the right, on one line.
-    const line = arrange().element.parentElement!
-    expect(line.firstElementChild).toBe(wrapper!.get('[data-testid="back-to-week"]').element)
-    expect(line.lastElementChild).toBe(arrange().element)
+    // Outside a sheet (the style guide), it heads the page at the right; in one, it goes to the
+    // sheet's head beside × (W8, App.spec).
+    expect(arrange().element.parentElement).toBe(page().element)
+    expect(arrange().classes()).toContain('self-end')
   })
 
-  it('shows only the shown sections, in the type’s order, on every page of the type', () => {
+  it('shows only the shown sections, each column in the type’s order, on every page of the type', () => {
     usePlannerStore().setArrangement('strength', {
       order: ['history', 'notes', 'details', 'plan'],
       hidden: ['details'],
     })
     mountPage()
-    expect(headings()).toEqual(['Recent weeks', 'Notes', 'This week’s plan'])
+    // On a laptop: the plan at the left, the rest at the right in the order (K327).
+    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Notes'])
     expect(wrapper!.find('[data-testid="item-details"]').exists()).toBe(false)
     wrapper!.unmount()
     mountPage('exercise', 'pu')
+    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Notes'])
+    // Folded, one column in the order.
+    wrapper!.unmount()
+    foldedScreen(true)
+    mountPage()
     expect(headings()).toEqual(['Recent weeks', 'Notes', 'This week’s plan'])
     // A food's page has its own, still the default.
     wrapper!.unmount()
@@ -1049,7 +1218,7 @@ describe('arranging the sections (K66)', () => {
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
   })
 
-  it('lists every section with Show, Move up and Move down; focus stays on the button', async () => {
+  it('lists the two columns side by side on a laptop, each with Show, Move up, Move down and a move across; focus stays on the button (K327)', async () => {
     usePlannerStore().setArrangement('strength', {
       order: ['notes', 'details', 'plan', 'history'],
       hidden: ['details'],
@@ -1062,22 +1231,37 @@ describe('arranging the sections (K66)', () => {
     expect(wrapper!.get('[data-testid="item-arrange-line"]').text()).toBe(
       'Choose which sections every exercise page shows, and their order.',
     )
-    expect(headings()).toEqual(['Notes', 'Details', 'This week’s plan', 'Recent weeks'])
+    const lists = page().findAll('[data-slot="item-arrange-list"]')
+    expect(page().get('[data-slot="item-arrange-lists"]').classes()).toContain('grid-cols-2')
+    expect(
+      lists.map((l) => [
+        l.attributes('role'),
+        document.getElementById(l.attributes('aria-labelledby')!)!.textContent!.trim(),
+        l.findAll('h2').map((h) => h.text()),
+      ]),
+    ).toEqual([
+      ['group', 'Left column, top to bottom', ['This week’s plan']],
+      ['group', 'Right column, top to bottom', ['Notes', 'Details', 'Recent weeks']],
+    ])
     for (const row of page().findAll('section')) {
       const name = row.get('h2').text()
+      const side = row.element.closest('[data-column]')!.getAttribute('data-column')
       expect(row.attributes('aria-labelledby')).toBe(row.get('h2').attributes('id'))
       const sw = row.get('[role="switch"]')
       expect(sw.text()).toBe(`Show ${name}`)
       expect(sw.attributes('aria-checked')).toBe(String(name !== 'Details'))
       expect(row.find(`button[aria-label="Move ${name} up"]`).exists()).toBe(true)
       expect(row.find(`button[aria-label="Move ${name} down"]`).exists()).toBe(true)
-      expect(row.get('[data-testid="item-arrange-state"]').text()).toBe(
-        name === 'Details' ? 'Hidden' : 'Shown',
-      )
+      const across = `Move ${name} to the ${side === 'left' ? 'right' : 'left'} column`
+      expect(row.find(`button[aria-label="${across}"]`).exists()).toBe(true)
+      // No word beside it: the Switch says whether it shows (W8).
+      expect(row.find('[data-testid="item-arrange-state"]').exists()).toBe(false)
       // Arranging shows no section's content.
       expect(row.find('input, textarea, ol').exists()).toBe(false)
     }
-    // At the ends, the move is aria-disabled rather than disabled, so focus stays on it.
+    // At the ends of its column, the move is aria-disabled rather than disabled, so focus stays.
+    expect(control('Move This week’s plan up').attributes('aria-disabled')).toBe('true')
+    expect(control('Move This week’s plan down').attributes('aria-disabled')).toBe('true')
     expect(control('Move Notes up').attributes('aria-disabled')).toBe('true')
     expect(control('Move Notes up').attributes('disabled')).toBeUndefined()
     expect(control('Move Recent weeks down').attributes('aria-disabled')).toBe('true')
@@ -1085,7 +1269,32 @@ describe('arranging the sections (K66)', () => {
     await arrange().trigger('click')
     expect(arrange().text()).toBe('Arrange sections')
     expect(document.activeElement).toBe(arrange().element)
-    expect(headings()).toEqual(['Notes', 'This week’s plan', 'Recent weeks'])
+    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Recent weeks'])
+  })
+
+  it('lists one list folded, in the order, with no move across (K327)', async () => {
+    foldedScreen(true)
+    usePlannerStore().setArrangement('strength', {
+      order: ['notes', 'details', 'plan', 'history'],
+      hidden: [],
+    })
+    mountPage()
+    await arrange().trigger('click')
+    const lists = page().findAll('[data-slot="item-arrange-list"]')
+    expect(lists).toHaveLength(1)
+    expect(lists[0]!.attributes('role')).toBeUndefined()
+    expect(lists[0]!.text()).not.toContain('column')
+    expect(headings()).toEqual(['Notes', 'Details', 'This week’s plan', 'Recent weeks'])
+    expect(page().find('button[data-move="across"]').exists()).toBe(false)
+    expect(control('Move Notes up').attributes('aria-disabled')).toBe('true')
+    // Its moves go through the one order, across what a laptop shows as two columns.
+    await control('Move This week’s plan up').trigger('click')
+    expect(usePlannerStore().arrangementFor('strength').order).toEqual([
+      'notes',
+      'plan',
+      'details',
+      'history',
+    ])
   })
 
   it('names food pages in a food’s line', async () => {
@@ -1103,12 +1312,11 @@ describe('arranging the sections (K66)', () => {
     expect(usePlannerStore().arrangementFor('strength').hidden).toEqual(['details'])
     expect(usePlannerStore().arrangementFor('food').hidden).toEqual([])
     expect(toggle('Details').attributes('aria-checked')).toBe('false')
-    expect(section('details').get('[data-testid="item-arrange-state"]').text()).toBe('Hidden')
     await toggle('Details').trigger('click')
     expect(usePlannerStore().itemSections).toEqual({})
   })
 
-  it('moves a section, keeping focus on its same button, or the other at an end', async () => {
+  it('moves a section up and down its column, keeping focus on its same button, or the other at an end (K327)', async () => {
     mountPage()
     await arrange().trigger('click')
     control('Move Recent weeks up').element.focus()
@@ -1117,26 +1325,64 @@ describe('arranging the sections (K66)', () => {
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Recent weeks', 'Details'])
     expect(document.activeElement).toBe(control('Move Recent weeks up').element)
     await control('Move Recent weeks up').trigger('click')
-    await control('Move Recent weeks up').trigger('click')
     await nextTick()
-    expect(headings()).toEqual(['Recent weeks', 'This week’s plan', 'Notes', 'Details'])
-    // At the top its Move up is at an end, so focus goes to its Move down.
+    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Notes', 'Details'])
+    // At the top of its column its Move up is at an end, so focus goes to its Move down.
     expect(control('Move Recent weeks up').attributes('aria-disabled')).toBe('true')
     expect(document.activeElement).toBe(control('Move Recent weeks down').element)
-    // A press at an end does nothing.
+    // A press at an end does nothing: the plan is alone in its column.
     await control('Move Recent weeks up').trigger('click')
     await control('Move Details down').trigger('click')
-    expect(headings()).toEqual(['Recent weeks', 'This week’s plan', 'Notes', 'Details'])
+    await control('Move This week’s plan down').trigger('click')
+    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Notes', 'Details'])
     expect(usePlannerStore().arrangementFor('strength').order).toEqual([
-      'history',
       'plan',
+      'history',
       'notes',
       'details',
     ])
-    await control('Move This week’s plan down').trigger('click')
+  })
+
+  it('moves a section to the end of the other column, focus going with it (K327)', async () => {
+    mountPage()
+    await arrange().trigger('click')
+    const listed = () =>
+      page()
+        .findAll('[data-slot="item-arrange-list"]')
+        .map((l) => l.findAll('h2').map((h) => h.text()))
+    await control('Move Notes to the left column').trigger('click')
     await nextTick()
-    expect(document.activeElement).toBe(control('Move This week’s plan down').element)
-    expect(headings()).toEqual(['Recent weeks', 'Notes', 'This week’s plan', 'Details'])
+    expect(listed()).toEqual([
+      ['This week’s plan', 'Notes'],
+      ['Details', 'Recent weeks'],
+    ])
+    expect(document.activeElement).toBe(control('Move Notes to the right column').element)
+    expect(usePlannerStore().arrangementFor('strength').left).toEqual(['plan', 'notes'])
+    // Its up and down now move it in the left column.
+    expect(control('Move Notes down').attributes('aria-disabled')).toBe('true')
+    await control('Move Notes up').trigger('click')
+    await nextTick()
+    expect(listed()[0]).toEqual(['Notes', 'This week’s plan'])
+    // The plan across to the right: at its end. The page then reads the columns as arranged.
+    await control('Move This week’s plan to the right column').trigger('click')
+    await nextTick()
+    expect(listed()).toEqual([['Notes'], ['Details', 'Recent weeks', 'This week’s plan']])
+    expect(document.activeElement).toBe(control('Move This week’s plan to the left column').element)
+    await arrange().trigger('click')
+    expect(
+      page()
+        .findAll('[data-slot="item-column"]')
+        .map((c) => c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid'))),
+    ).toEqual([['item-notes'], ['item-details', 'item-weeks', 'item-plan', 'item-remove']])
+  })
+
+  it('says when a column has nothing in it while arranging', async () => {
+    mountPage()
+    await arrange().trigger('click')
+    await control('Move This week’s plan to the right column').trigger('click')
+    const left = page().get('[data-slot="item-arrange-list"][data-column="left"]')
+    expect(left.findAll('section')).toHaveLength(0)
+    expect(left.text()).toContain('No sections in this column.')
   })
 
   it('leaves arranging on Escape, with focus on the button', async () => {
@@ -1162,9 +1408,10 @@ describe('arranging the sections (K66)', () => {
     expect(wrapper!.find('[data-testid="item-all-hidden"]').exists()).toBe(false)
     await arrange().trigger('click')
     // Only Remove is left: it isn't one of the sections a type arranges.
+    expect(page().findAll('section')).toHaveLength(0)
     expect(
       page()
-        .findAll('section')
+        .findAll('[data-slot="item-column"] > [data-testid]')
         .map((s) => s.attributes('data-testid')),
     ).toEqual(['item-remove'])
     expect(wrapper!.get('[data-testid="item-all-hidden"]').text()).toBe(
@@ -1210,7 +1457,7 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
   }
 
   for (const configMode of [false, true]) {
-    it(`shows the name as its own field in the title, nothing beside it and Remove last, Edit plan ${configMode ? 'on' : 'off'} (K257, K261)`, () => {
+    it(`shows the name as its own field in the title, nothing beside it and Remove under the plan, Edit plan ${configMode ? 'on' : 'off'} (K257, K261, K331)`, () => {
       usePlannerStore().setConfigMode(configMode)
       mountPage()
       const h1 = wrapper!.get('h1')
@@ -1224,9 +1471,8 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
       expect(wrapper!.find('[data-testid="item-rename-done"]').exists()).toBe(false)
       expect(h1.element.nextElementSibling).toBeNull()
       expect(nameField().attributes('data-placeholder')).toBe('Name')
-      const sections = page().findAll('section')
-      expect(sections.at(-1)!.attributes('data-testid')).toBe('item-remove')
-      expect(section('remove').find('p').exists()).toBe(false)
+      expect(section('remove').element.previousElementSibling).toBe(section('plan').element)
+      expect(section('remove').find('p, h2').exists()).toBe(false)
       expect(section('remove').get('button').text()).toBe('Remove from this week on')
     })
   }
@@ -1281,6 +1527,18 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
     expect(nameField().text()).toBe('Kettlebell swings')
     // The field's Escape is its own: the page stays in arranging.
     expect(wrapper!.find('[data-testid="item-arrange-line"]').exists()).toBe(true)
+  })
+
+  it('asks to close the modal on Escape with nothing to put back, and not while it puts a name back (W8)', async () => {
+    mountPage()
+    nameField().element.focus()
+    await typeName('Swings')
+    await key('Escape')
+    expect(wrapper!.emitted('close')).toBeUndefined()
+    expect(nameField().text()).toBe('Kettlebell swings')
+    nameField().element.focus()
+    await key('Escape')
+    expect(wrapper!.emitted('close')).toHaveLength(1)
   })
 
   it('says “Enter a name.” for an empty name on Enter, and a click away puts the old name back', async () => {
@@ -1648,7 +1906,16 @@ describe('Work on a plain activity (K289)', () => {
         .findAll('[data-testid="work-chart-legend"] li')
         .map((l) => l.text()),
     ).toEqual(['Planned', 'Done'])
-    expect(work().get('[data-testid="work-chart"]').attributes('height')).toBe('200')
+    // "Work" with its legend beside it, over the line and the compact chart (K330).
+    expect(work().get('h3').element.nextElementSibling!.getAttribute('data-testid')).toBe(
+      'work-chart-legend',
+    )
+    expect(work().get('[data-testid="work-chart"]').attributes('height')).toBe('158')
+    expect(
+      section('plan')
+        .get('[data-slot="plan-split"]')
+        .element.lastElementChild!.getAttribute('data-testid'),
+    ).toBe('activity-work')
     expect(work().get('text[data-current]').text()).toBe('19 Oct')
     expect(work().get('[data-testid="work-chart"]').attributes('aria-label')).toBe(
       'Push-ups: total reps planned and done, week by week',

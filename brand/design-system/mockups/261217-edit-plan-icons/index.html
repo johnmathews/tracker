@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>The week's icons, Edit plan and the add page, round 2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker, round two of the week's icons: where the Edit plan, Add and Work icons sit; one icon size for the week and Edit plan's bar on a laptop; the tracker's title line in Edit plan with icons and renaming in place; the add-activity page as a modal (a centred dialog or a panel from the right); an activity's page in the same modal; the way back from Work and other pages; and how many rows of a long list fit on a laptop. Laptop and phone, light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md): seven questions from John's second round
+  of notes on the week's icons, each option drawn in its real place by proto.js (the screens) and
+  proto.css (the cards' styles, every proposed value a --candidate-* property). Each stage is drawn
+  twice, in a light pane and a dark pane side by side. Measures: the Contrast section.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 2200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 78ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .notes { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; }
+  .notes q { quotes: "“" "”"; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 78ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p { margin: 0; max-width: 78ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  /* The same stage in light and in dark, side by side; stacked on a narrow screen. */
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  @media (min-width: 1000px) { .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; max-width: 1280px; }
+  .ph.up { flex: 1 1 200px; max-width: 390px; }
+  .ph.line { flex: 1 1 240px; max-width: 640px; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 100ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-17 · Tracker · The week’s icons, round 2</p>
+    <h1 class="title-1">The week’s icons, Edit plan and the add page</h1>
+    <p class="body">Your second round of notes, after the first build. Seven questions answer them. Each question has a recommended option.</p>
+    <p class="body"><strong>Your notes</strong>, word for word:</p>
+    <ol class="notes body">
+      <li><q>the size of the new icons at the top left and top right seems a bit small compared to the scale of other elements on the page</q> (question 2)</li>
+      <li><q>when i click + id like the add activity screen to be a modal, and `esc` should close the modal.</q> (questions 4 and 5)</li>
+      <li><q>the edit and + buttons should be next to each other because they are conceptually similar. the `work` link should be separate.</q> (question 1)</li>
+      <li><q>the `back to the week` link is awkward - lets replace it with a back arrow or something that is well designed. maybe "view tracker" is better than "back to week".</q> (question 6)</li>
+      <li><q>when i click the edit button and im in edit mode the size of the elements in the navbar seems too big. ... the size of the icons in the navbar in edit mode should always be harmonious with the size of ui elements in the main section of the view.</q> (question 2)</li>
+      <li><q>in edit mode, lets make the "add exercise" and "delete tracker" buttons icons like all the other buttons on the view.</q> (question 3)</li>
+      <li><q>in edit mode, the pencil button next to the trackers title is not necessary because the design language of the entire app now is in-line editing. a user can simply click on the title to begin editing it like they can with individual activities.</q> (question 3)</li>
+    </ol>
+    <p class="body"><strong>Decided already</strong>, from notes 6 and 7:</p>
+    <ul class="same body">
+      <li>In Edit plan, Add exercise and Delete tracker become icons. Question 3 asks where Delete tracker goes.</li>
+      <li>The pencil beside the tracker’s title goes. A press on the title renames the tracker where it stands. It works like an activity’s title on its page and a group’s name in Edit plan (the TitleField card).</li>
+    </ul>
+    <p class="body"><strong>Stays as it is:</strong> the rows, chips and boxes, the bar’s six actions and their order, the E key, and the blue line along the top in Edit plan.</p>
+    <p class="caption mockup-meta">The demo’s Strength tracker in Week 51, 14 to 20 December, today Thursday. Measured in today’s app at 1288 wide: the band’s title 40px (44px in Edit plan); the band’s icons 26px in 44px targets; Edit plan’s bar 32px icons over 16px labels in 80px-tall buttons; the grid’s boxes about 36px. Each window is drawn at its real size, scaled to fit the page.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#q1">1. Where the icons sit</a><a href="#q2">2. One icon size</a><a href="#q3">3. The tracker’s line</a><a href="#q4">4. Add as a modal</a><a href="#q5">5. An activity’s page</a><a href="#q6">6. The way back</a><a href="#q7">7. A long list on a laptop</a><a href="#check">To check</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. Where the icons sit (open)</h2>
+    <p class="body">Your note 3. The edit icon and + both change the plan, so they sit together. Work only shows the plan, so it sits alone at the other end. Each window shows the week and Edit plan. Drawn at question 2’s recommended size.</p>
+    <section class="option" id="q1-a" data-recommended aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. Edit and + at the left, Work at the right</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">The edit icon keeps its place, and + moves beside it. Work stays alone at the right end. In Edit plan, the edit icon stays at the same place, pressed. The + moves to each tracker’s line there (question 3), since the bar already has Add tracker.</p>
+      <p class="body">Recommended: the edit icon never moves, so a press to open Edit plan and a press to close it land in the same place.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week","cfg":{"shape":"laptop","place":"a"}},
+        {"cap":"Laptop, Edit plan","cfg":{"shape":"laptop","place":"a","edit":true}},
+        {"cap":"Phone, the week","cfg":{"shape":"phone","place":"a"}},
+        {"cap":"Phone, Edit plan","cfg":{"shape":"phone","place":"a","edit":true}}]'></div>
+    </section>
+    <section class="option" id="q1-b" aria-labelledby="q1-b-h">
+      <div class="option-head"><h3 class="title-2" id="q1-b-h">B. Work at the left, + and edit at the right</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Work moves to the left end. The + and the edit icon sit together at the right end. In Edit plan, the pressed edit icon is at the end of the bar, after Profile. On a laptop the bar’s week then starts at the left edge.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week","cfg":{"shape":"laptop","place":"b"}},
+        {"cap":"Laptop, Edit plan","cfg":{"shape":"laptop","place":"b","edit":true}},
+        {"cap":"Phone, the week","cfg":{"shape":"phone","place":"b"}},
+        {"cap":"Phone, Edit plan","cfg":{"shape":"phone","place":"b","edit":true}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. One icon size for the week (open)</h2>
+    <p class="body">Your notes 1 and 5. On a laptop, the band’s icons, Edit plan’s bar and the tracker’s line share one size: 30px icons in 48px targets. Edit plan’s week takes the band’s 40px. The bar becomes as tall as the band, so the grid doesn’t move when Edit plan opens. Phones keep 26px icons in 44px targets, which already match their 20px names. Drawn with question 1’s option A and question 3’s option A.</p>
+    <section class="option" id="q2-today" aria-labelledby="q2-today-h">
+      <div class="option-head"><h3 class="title-2" id="q2-today-h">Today, for comparison</h3><span class="label option-tag">Today</span></div>
+      <p class="body">The bar’s 32px icons over 16px labels make it taller than the band, so the grid moves down when Edit plan opens. The band’s icons are 26px.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, Edit plan, as built","report":true,"cfg":{"shape":"laptop","edit":true,"size":"today","line":"today"}}]'></div>
+    </section>
+    <section class="option" id="q2-a" data-recommended aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. 30px icons, the bar keeps its labels at 14px</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Each action keeps its name under its icon, at 14px instead of 16px. The bar gets shorter and fits the band’s height.</p>
+      <p class="body">Recommended: every action still says what it does, and the bar no longer outweighs the grid.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, Edit plan","report":true,"cfg":{"shape":"laptop","edit":true,"size":"a"}}]'></div>
+    </section>
+    <section class="option" id="q2-b" aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. 30px icons, the bar shows icons only</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">The bar’s actions become icons on one line, level with the week. Each has its name for a screen reader, and in a tooltip under the pointer (drawn on Programmes). The bar is the quietest of the three. A new Tooltip card would be needed.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, Edit plan, the pointer on Programmes","report":true,"cfg":{"shape":"laptop","edit":true,"size":"b","tip":"Programmes"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q3 -->
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. The tracker’s line in Edit plan (open)</h2>
+    <p class="body">Your notes 6 and 7. The pencil goes, and the title renames the tracker. Add exercise and Delete tracker become icons at question 2’s size, in ink-secondary like the band’s. The question is where Delete tracker goes.</p>
+    <section class="option" id="q3-a" data-recommended aria-labelledby="q3-a-h">
+      <div class="option-head"><h3 class="title-2" id="q3-a-h">A. + and a bin at the line’s end</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Add exercise (+) and Delete tracker (a bin) sit side by side at the end of the line. Delete still asks before it deletes, as today.</p>
+      <p class="body">Recommended: both are one press away, and the line matches the band.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Edit plan","cfg":{"shape":"laptop","edit":true,"line":"a"}},
+        {"cap":"Phone, Edit plan","cfg":{"shape":"phone","edit":true,"line":"a"}}]'></div>
+    </section>
+    <section class="option" id="q3-b" aria-labelledby="q3-b-h">
+      <div class="option-head"><h3 class="title-2" id="q3-b-h">B. + at the line’s end, Delete tracker under More</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">The + stays at the end of the line. A More icon (⋯) after it opens a menu with Delete tracker. Deleting takes one more press, and is harder to hit by mistake. A short screen already keeps Delete tracker under More. Drawn with the menu open.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Edit plan, More open","cfg":{"shape":"laptop","edit":true,"line":"b","menu":true}},
+        {"cap":"Phone, Edit plan","cfg":{"shape":"phone","edit":true,"line":"b"}}]'></div>
+    </section>
+    <section class="option" id="q3-rename" aria-labelledby="q3-rename-h">
+      <div class="option-head"><h3 class="title-2" id="q3-rename-h">Both: the title renames the tracker in place</h3><span class="label option-tag">Decided</span></div>
+      <p class="body">The title is the field, in the title’s own type, as on an activity’s page and a group’s name in Edit plan. Under the pointer it shows a text cursor and no fill. A press puts the cursor in the words. A keyboard user tabs to it and sees the focus ring. Enter or a press elsewhere saves the name. Escape puts the old name back. An empty name keeps its error under the title, as today. Outside Edit plan the title is plain text.</p>
+      <div class="pair" data-frames='[
+        {"cap":"At rest","kind":"line","cfg":{"shape":"laptop","screen":"line","edit":true,"rename":"rest"}},
+        {"cap":"Under the pointer: a text cursor, no fill","kind":"line","cfg":{"shape":"laptop","screen":"line","edit":true,"rename":"hover"}},
+        {"cap":"Keyboard focus: the focus ring","kind":"line","cfg":{"shape":"laptop","screen":"line","edit":true,"rename":"focus"}},
+        {"cap":"Editing: the caret in the words","kind":"line","cfg":{"shape":"laptop","screen":"line","edit":true,"rename":"editing"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q4 -->
+  <section class="question" id="q4" aria-labelledby="q4-h">
+    <h2 class="title-1" id="q4-h">4. Add as a modal (open)</h2>
+    <p class="body">Your note 2. A press on + opens the new activity in a modal over the week, not a page of its own. It holds what the page holds today: New exercise, the name, Group, This week’s plan and Notes, with Arrange sections at the top. Escape closes it, and so does the × at its top right. Focus stays inside while it is open, and goes back to + when it closes. On a phone both options are a full-screen sheet with × at the top.</p>
+    <p class="body"><a href="try.html">Try it</a>: a window where + opens the modal and Escape closes it, with a switch for each option and the theme.</p>
+    <section class="option" id="q4-a" aria-labelledby="q4-a-h">
+      <div class="option-head"><h3 class="title-2" id="q4-a-h">A. A dialog in the middle</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">A dialog 640px wide, at most 85% of the window high, over a scrim. It scrolls inside when its content is taller. A press on the scrim closes it too. The week behind is dimmed.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, naming Hip thrusts","cfg":{"shape":"laptop","modal":"a","fresh":true,"scroll":70}}]'></div>
+    </section>
+    <section class="option" id="q4-b" data-recommended aria-labelledby="q4-b-h">
+      <div class="option-head"><h3 class="title-2" id="q4-b-h">B. A panel from the right</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">A panel 480px wide and the window’s full height, on the right. It scrolls inside. The week stays in sight on the left, not dimmed. As you name the new exercise, its row appears at the end of the list, on a tile. A press on the week closes the panel.</p>
+      <p class="body">Recommended: you see the new row take shape in the week while you set it up.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, naming Hip thrusts","cfg":{"shape":"laptop","modal":"b","fresh":true,"scroll":70}}]'></div>
+    </section>
+    <section class="option" id="q4-phone" aria-labelledby="q4-phone-h">
+      <div class="option-head"><h3 class="title-2" id="q4-phone-h">Both, on a phone: a full-screen sheet</h3><span class="label option-tag">A and B</span></div>
+      <div class="pair" data-frames='[{"cap":"Phone, naming Hip thrusts","cfg":{"shape":"phone","modal":"sheet"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q5 -->
+  <section class="question" id="q5" aria-labelledby="q5-h">
+    <h2 class="title-1" id="q5-h">5. An activity’s page (open)</h2>
+    <p class="body">In Edit plan, a press on an activity’s name opens its page today. The page holds the same sections as the new one, with its values and Delete exercise at the end.</p>
+    <section class="option" id="q5-a" data-recommended aria-labelledby="q5-a-h">
+      <div class="option-head"><h3 class="title-2" id="q5-a-h">A. In the same modal as Add</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Squats opens in the modal question 4 picks, drawn here as its option B. Its row is on a tile in the week. Escape and × close it.</p>
+      <p class="body">Recommended: adding and changing an activity look and work the same, and you never leave the week.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, Edit plan, Squats open","cfg":{"shape":"laptop","edit":true,"modal":"b","content":"item","open":"Squats"}}]'></div>
+    </section>
+    <section class="option" id="q5-b" aria-labelledby="q5-b-h">
+      <div class="option-head"><h3 class="title-2" id="q5-b-h">B. A page of its own</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Squats keeps its page, as today, with question 6’s way back at the top. Adding and changing an activity then look different.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, Squats’ page","cfg":{"shape":"laptop","screen":"item","back":"a"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q6 -->
+  <section class="question" id="q6" aria-labelledby="q6-h">
+    <h2 class="title-1" id="q6-h">6. The way back (open)</h2>
+    <p class="body">Your note 4. Today an underlined “Back to the week” heads Work, a programme’s overview, Settings, Profile, Programmes, Ask, New tracker and an activity’s page. Each option replaces it on all of them. Drawn on Strength’s Work page.</p>
+    <section class="option" id="q6-a" data-recommended aria-labelledby="q6-a-h">
+      <div class="option-head"><h3 class="title-2" id="q6-a-h">A. An arrow icon at the top left</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">An arrow pointing left, at question 2’s size, in ink-secondary. It sits where the edit icon sits on the week, so going and coming back use the same corner. Its name, “Back to the week”, is for a screen reader and shows in a tooltip under the pointer.</p>
+      <p class="body">Recommended: it matches the week’s icons, and it needs no words to read.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Work","cfg":{"shape":"laptop","screen":"work","back":"a"}},
+        {"cap":"Under the pointer","cfg":{"shape":"laptop","screen":"work","back":"a","hover":true,"crop":170}},
+        {"cap":"Phone, Work","cfg":{"shape":"phone","screen":"work","back":"a"}}]'></div>
+    </section>
+    <section class="option" id="q6-b" aria-labelledby="q6-b-h">
+      <div class="option-head"><h3 class="title-2" id="q6-b-h">B. “View tracker” as a quiet link</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">An arrow and “View tracker” in ink-secondary, with no underline. Under the pointer it turns ink and underlined. It keeps today’s place, at the start of the page’s column.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Work","cfg":{"shape":"laptop","screen":"work","back":"b"}},
+        {"cap":"Under the pointer","cfg":{"shape":"laptop","screen":"work","back":"b","hover":true,"crop":170}},
+        {"cap":"Phone, Work","cfg":{"shape":"phone","screen":"work","back":"b"}}]'></div>
+    </section>
+    <section class="option" id="q6-c" aria-labelledby="q6-c-h">
+      <div class="option-head"><h3 class="title-2" id="q6-c-h">C. The place it goes, as the link</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">The link names where it goes: “← Strength” on a tracker’s pages (Work, a programme’s overview), and “← Week 51” on the others. Same look as B.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Work","cfg":{"shape":"laptop","screen":"work","back":"c"}},
+        {"cap":"On an activity’s page, under the pointer","cfg":{"shape":"laptop","screen":"item","back":"c","backTo":"Week 51","hover":true,"crop":170}},
+        {"cap":"Phone, Work","cfg":{"shape":"phone","screen":"work","back":"c"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q7 -->
+  <section class="question" id="q7" aria-labelledby="q7-h">
+    <h2 class="title-1" id="q7-h">7. A long list on a laptop (open)</h2>
+    <p class="body">Left open from the first round. On a laptop the 48px row floor never binds. Every row takes the tallest row’s height, and a name keeps 8px above and below it. Nine exercises, with a note under Back extensions. Each row that fits whole in the 800px window is numbered.</p>
+    <section class="option" id="q7-a" data-recommended aria-labelledby="q7-a-h">
+      <div class="option-head"><h3 class="title-2" id="q7-a-h">A. No change on a laptop</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Every row stays the tallest row’s height. The rows line up as an even grid.</p>
+      <p class="body">Recommended: a laptop has room to scroll, and the even rows read as a table.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, nine exercises","report":"rows","cfg":{"shape":"laptop","rows":"many","fit":"a","count":true}}]'></div>
+    </section>
+    <section class="option" id="q7-b" aria-labelledby="q7-b-h">
+      <div class="option-head"><h3 class="title-2" id="q7-b-h">B. Each row its own height</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Only when the list runs past the window. Each row sizes to its own content, down to 48px, and a name keeps 2px above and below. A row with a second line (a group’s names, a note, chips that wrap) stays tall. The rest drop to 48px.</p>
+      <div class="pair" data-frames='[{"cap":"Laptop, nine exercises","report":"rows","cfg":{"shape":"laptop","rows":"many","fit":"b","count":true}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== To check -->
+  <section class="question" id="check" aria-labelledby="check-h">
+    <h2 class="title-1" id="check-h">To check: a long week on a phone</h2>
+    <p class="body">With question 1’s option A, the phone’s band holds two icons at the left and one at the right. A week’s title too wide for the room between them is set a size smaller, just enough to fit, and moves off centre (K300). Each caption gives the size measured here. The top of each window.</p>
+    <div class="pair" data-frames='[
+      {"cap":"Week 51","report":"title","cfg":{"shape":"phone","crop":120}},
+      {"cap":"21–27 September","report":"title","cfg":{"shape":"phone","crop":120,"week":"21–27 September"}},
+      {"cap":"28 Dec – 3 Jan 2027","report":"title","cfg":{"shape":"phone","crop":120,"week":"28 Dec – 3 Jan 2027"}}]'></div>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Each pairing these options use, measured in each theme. Icons and other marks need 3:1, and words need 4.5:1.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--candidate-ib-ink)" data-bg="var(--canvas)" data-min="3">An icon on the band, on the tracker’s line, and the arrow back (Q1, Q3, Q6 A)</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--ink)" data-min="3">The pressed edit icon on its square (Q1)</li>
+      <li data-fg="var(--ink)" data-bg="var(--canvas)" data-min="3">The pressed square against the page (Q1)</li>
+      <li data-fg="var(--ink)" data-bg="var(--canvas)" data-min="4.5">The bar’s icons and 14px labels (Q2 A, B)</li>
+      <li data-fg="var(--candidate-tip-ink)" data-bg="var(--candidate-tip-bg)" data-min="4.5">A tooltip’s words (Q2 B, Q6 A)</li>
+      <li data-fg="var(--candidate-ib-ink)" data-bg="var(--tile)" data-min="3">An icon on its hover tile, before it turns ink (Q1 to Q6)</li>
+      <li data-fg="var(--focus)" data-bg="var(--canvas)" data-min="3">The focus ring on the title (Q3)</li>
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="4.5">The modal’s words, the × and the menu’s item (Q3 B, Q4, Q5)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">The modal’s “New exercise”, hints and placeholders (Q4)</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">The new row’s name on its tile (Q4 B)</li>
+      <li data-fg="var(--control-border)" data-bg="var(--candidate-fresh-bg)" data-min="3">The new row’s boxes on its tile (Q4 B)</li>
+      <li data-fg="var(--candidate-back-ink)" data-bg="var(--canvas)" data-min="4.5">The way back as a link (Q6 B, C)</li>
+      <li data-fg="var(--panel)" data-bg="var(--canvas)">The panel’s fill against the page, close in both themes: its 1px line border marks the edge, with the shadow in light (Q4)</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Each .pair becomes a light pane and a dark pane side by side, each with the same windows.
+  (() => {
+    for (const pair of document.querySelectorAll('.pair[data-frames]')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          fig.className = `ph ${f.kind || (f.cfg.shape === 'laptop' ? 'lap' : 'up')}`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.textContent = f.cap
+          if (f.report) cap.dataset.report = f.report
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="proto.js"></script>
+<script>
+  // Reports measured on the drawn windows, once the fonts are in: the bar's height against the
+  // band's, the rows that fit, and the week title's size.
+  ;(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(() => {
+    for (const cap of document.querySelectorAll('figcaption[data-report]')) {
+      const fs = cap.previousElementSibling.querySelector('.fs')
+      if (!fs) continue
+      const s = fs.getBoundingClientRect().width / fs.offsetWidth
+      const r = cap.dataset.report
+      if (r === 'true') {
+        const bar = fs.querySelector('.bar')
+        const rule = fs.querySelector('.lhead')
+        if (bar) cap.textContent += `: the bar ${Math.round(bar.getBoundingClientRect().height / s)}px tall (the band 85px); the days’ row starts ${Math.round((rule.getBoundingClientRect().top - fs.getBoundingClientRect().top) / s)}px down (169px on the week)`
+      } else if (r === 'rows') {
+        const sum = fs.querySelector('.countsum')
+        const h = fs.dataset.rowH
+        cap.textContent += `: ${sum ? sum.textContent : ''}${h ? `, each ${h}px` : ''}`
+      } else if (r === 'title') {
+        cap.textContent += fs.dataset.shrunk ? `: set at ${fs.dataset.shrunk}px to fit (30px when it fits)` : ': fits at 30px'
+      }
+    }
+  }, 50))
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}${min ? ` (needs ${min}:1)` : ' (no minimum)'}`)
+    }
+  })()
+</script>
+</body>
+</html>

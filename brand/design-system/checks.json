@@ -20,6 +20,7 @@
     "Dialog",
     "ConfirmDialog",
     "Popover",
+    "Tooltip",
     "FromDay",
     "Menu",
     "ProfilePage",

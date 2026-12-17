@@ -1,7 +1,9 @@
+import type { InjectionKey } from 'vue'
 import type { VariantProps } from 'class-variance-authority'
 import { cva } from 'class-variance-authority'
 
 export { default as Dialog } from './Dialog.vue'
+export { default as PageDialog } from './PageDialog.vue'
 
 /**
  * The layer behind a modal (Dialog and ConfirmDialog cards): `scrim` with the 40% opacity on the
@@ -39,3 +41,50 @@ export const dialogPanelVariants = cva(
 )
 
 export type DialogPanelVariants = VariantProps<typeof dialogPanelVariants>
+
+/**
+ * The Dialog card's page size (K319, mockup 261217-modals-and-fields, Q1 C): a page in a modal, an
+ * activity's or New tracker. 960u wide (max(416px, 960u)), never wider than the window less
+ * `--page-dialog-x` at each side; `full` the window's height less `--page-dialog-y` above and below,
+ * `fit` as tall as its content up to that. A Dialog's panel otherwise: panel fill, a 1px line
+ * border, radius-lg, the overlay shadow, centred without a transform. It appears at once. Folded (a
+ * phone, an iPad held upright) it covers the screen with no edge, as a page does. On paper it
+ * prints alone, as a page: everything else in <body> stays off it while one is open.
+ */
+export const pageDialogVariants = cva(
+  [
+    'fixed inset-0 z-50 m-auto flex flex-col outline-none',
+    'w-[min(calc(100%-2*var(--page-dialog-x)),max(26rem,calc(var(--u)*960)))]',
+    'rounded-lg border border-line bg-panel text-ink shadow-overlay',
+    'folded:h-full folded:max-h-none folded:w-full folded:rounded-none folded:border-0 folded:shadow-none',
+    'print:static print:h-auto print:max-h-none print:w-auto print:rounded-none print:border-0 print:shadow-none',
+    'print:[body:has(&)>:not([data-slot=page-dialog])]:hidden',
+  ],
+  {
+    variants: {
+      height: {
+        full: 'h-[calc(100dvh-2*var(--page-dialog-y))]',
+        fit: 'h-fit max-h-[calc(100dvh-2*var(--page-dialog-y))]',
+      },
+    },
+    defaultVariants: {
+      height: 'full',
+    },
+  },
+)
+
+export type PageDialogVariants = VariantProps<typeof pageDialogVariants>
+
+/**
+ * Where a page dialog holds the content's own controls: `actions` in its head before ×, `foot` at
+ * its foot; in a compact one (K330), `name` under its title and `beside` after them. Selectors, for
+ * a `<Teleport defer>` in the content (ItemPage's Arrange sections, name and Group,
+ * NewTrackerPage's Cancel and Add tracker), each null where the dialog has no such place. The
+ * injection is null outside a page dialog.
+ */
+export const PAGE_DIALOG: InjectionKey<{
+  actions: string
+  foot: string | null
+  name: string | null
+  beside: string | null
+}> = Symbol('page-dialog')

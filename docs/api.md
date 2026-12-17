@@ -187,7 +187,7 @@ Every reader keeps these rules:
 | `oauth_retired`     | `(grant_id, refresh_hash)`          | the hashes of a grant's replaced refresh tokens, kept so a reused one is recognised                                                                                                                                                                                                                                                                            |
 | `oauth_codes`       | `code_hash`                         | `grant_id`, `client_id`, `redirect_uri`, `code_challenge`, `resource`, `expires_at`, `redeemed_at`: one authorization code                                                                                                                                                                                                                                     |
 | `oauth_access`      | `token_hash`                        | `grant_id`, `created_at`, `expires_at`: an access token                                                                                                                                                                                                                                                                                                        |
-| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`) |
+| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301) |
 | `plans`             | `(user_id, section, week)`          | `items_json`, `days_json` (the week's day values, NULL for none: §3, Plans), `rev`                                                                                                                                                                                                                                                                             |
 | `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); `counts`: seven 5-bit counted sets (K198); see below                                                                                                                                                                                                                             |
 | `rest_days`         | `(user_id, section, week)`          | `days`: a 7-bit mask of the week's rest days, 0 to 127 (bit 0 is Monday), K218. `week` is a Monday. A week with no rest day has no row                                                                                                                                                                                                                         |
@@ -370,6 +370,14 @@ code reads each week's items for every day. That code writes a plan without touc
 so day values left beside a week it changed would apply to the new items once this code is back.
 `UPDATE plans SET days_json = NULL` before rolling forward again drops them all.
 
+Version 28 adds Shade even weeks: `settings.shade_weeks`, nullable, with a CHECK that it is 0 or 1.
+NULL is not set, as every saved settings row reads: the app shows no shade. It only adds a column,
+so rolling the code back leaves it unused.
+
+Version 29 adds the Labs tab's Activity sections look: `settings.section_look`, nullable text, with a
+CHECK that it is `tiles`, `dividers` or `bands`. NULL is not set, as every saved settings row reads:
+the app shows tiles. It only adds a column, so rolling the code back leaves it unused.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -423,7 +431,7 @@ but the same `Content-Type` header.
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
-| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
+| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
 | `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes` and `runs` for a file with them |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
@@ -518,7 +526,7 @@ keys. Plan items differ by kind:
   weight is. Each is left out when not set, and an exercise's fields drop;
 - a food is `{id, name, target}`.
 
-`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, goals, limits, itemSections?}`, or null before any are saved.
+`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
@@ -602,8 +610,21 @@ Mon–Sun (`"week"`) until it is set, so every device shows the same days. Only 
 the MCP tools and the export's marks keep Mon–Sun weeks. A body without `weekView`, or with any
 other value, keeps the saved one. The state and the export always carry it. A file without it
 reads as Mon–Sun, and an import applies a file's only where no settings are saved.
+`shadeWeeks` is Shade even weeks: `true` gives the even-numbered weeks (ISO) a darker background
+in Last 7 days, Last 14 days and a phone's strip, and `false` gives every week one shade. It is
+saved with the account and left out until it is set, which the app reads as off, so the state and
+the export carry it only once set. Only the app reads it. A body without `shadeWeeks`, or with a
+value that isn't a boolean, keeps the saved one, unset included. A file without it leaves it
+unset, and an import applies a file's only where no settings are saved.
+`sectionLook` is the Labs tab's Activity sections: `"tiles"`, `"dividers"` or `"bands"`, how the
+activity page sets its sections apart. It is saved with the account and left out until it is set,
+which the app reads as `tiles`, so the state and the export carry it only once set. Only the app
+reads it. A body without `sectionLook`, or with any other value, keeps the saved one, unset
+included. A file without it leaves it unset, and an import applies a file's only where no settings
+are saved.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
-`food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "notes", "details", "plan"], "hidden": ["details"]}}`.
+`food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "notes", "details", "plan"], "hidden": ["details"], "left": ["plan", "history"]}}`.
+`left` (K327) lists the sections in the left column on a laptop. It keeps the known keys once each, in the default order, and is left out when it is the plan alone, so an absent `left` means the plan at the left and the rest at the right. A `left` that is not a list is ignored. An empty list is kept: every section at the right.
 The key `exercise`, the kind's name before K123, reads as `strength`, and a `strength` key wins
 over it. The state and `PUT /settings` send the strength arrangement under both keys, so a tab on
 older code keeps it; an export sends `strength` alone.
@@ -853,8 +874,8 @@ of the wrong type. A `planDays` that isn't an object reads as none, and a sectio
 has no `planDays` key.
 
 A settings `restLook`,
-`restColour` or `weekView` that isn't one of its choices is left out, so the account's saved one
-stays.
+`restColour` or `weekView` that isn't one of its choices, a `shadeWeeks` that isn't a boolean, or a `sectionLook` that isn't one of its three, is
+left out, so the account's saved one stays.
 
 A file of version 6 or older holds one document per item. Reading it puts each document at one
 week of its tracker (D3), so every week shows it. That week is the Monday of the tracker's
@@ -2293,8 +2314,11 @@ Tests sit in `api/tests/`:
   imported, a marked day keeping its count in a merge, and a count kept only on an item that
   counts sets in the plan its week shows, by the tick write and the import, which never drops the
   account's own), import and export
-  (the sample round trip, version 1 files, existing marks winning), and the strength arrangement
-  under its old key for a tab on older code.
+  (the sample round trip, version 1 files, existing marks winning), the strength arrangement
+  under its old key for a tab on older code, and Shade even weeks (K301): left out of the settings
+  until set, a body without it or with a non-boolean keeping the saved one, and exported, then
+  imported only into an account with no settings; and the Labs tab's section look: the same checks
+  with its three values.
 - `test_trackers.py`: the tracker endpoints (create, the client's id sent again, rename, move, the
   daily target, revisions and conflicts, 400s, 404s and the cap), the weeks a tracker shows in and
   Delete tracker keeping its history, writes checked against the user's trackers and validated by
@@ -2410,7 +2434,9 @@ Tests sit in `api/tests/`:
   `guest_client` as NULL on every account, with an index and every other row and table kept; a
   nested `transaction` is a savepoint, so a guest's creation and seed commit as one; the hourly
   backup thread deletes ended guests before its copy, and a failed sweep doesn't stop the copy;
-  `token create` makes none for a guest; and `users` marks guests and counts them apart.
+  `token create` makes none for a guest; and `users` marks guests and counts them apart. Step 28
+  leaves every saved settings row's `shade_weeks` NULL, read as off, and its CHECK takes 0 and 1
+  only.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`

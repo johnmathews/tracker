@@ -4,6 +4,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { MEASURE_OPTIONS } from '@/lib/trackerTypes'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
+import LabelColumn from '../parts/LabelColumn.vue'
 
 const THEMES = [
   { value: 'system', label: 'System' },
@@ -66,6 +67,16 @@ const measure = ref('run')
         :options="REPS_COUNT"
         disabled
       />
+    </StateExample>
+    <StateExample state="Beside its label, on an activity’s page (K321)">
+      <LabelColumn>
+        <SegmentedControl
+          id="sg-segmented-control-beside"
+          v-model="measure"
+          label="Measure"
+          :options="MEASURE_OPTIONS"
+        />
+      </LabelColumn>
     </StateExample>
   </ExampleGroup>
 </template>

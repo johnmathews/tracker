@@ -6,6 +6,10 @@
  * band against the bar and its controls), so the shares would differ by a pixel or three. So as
  * Edit plan opens, each tracker's row height is measured in the view and Edit plan holds its rows
  * there; a window that changes size in Edit plan lets main.css size them again.
+ *
+ * A tight list on a laptop (mockup 261217-edit-plan-icons, Q7 B) is left alone: each of its rows is
+ * its own content's height (main.css's `--grid-row-fill: auto`), the same in Edit plan as in the
+ * view, and Edit plan keeps the view's mark (useTightList), so its rows stay where they were.
  */
 import { shallowReactive } from 'vue'
 
@@ -14,16 +18,18 @@ export const viewRows = shallowReactive(new Map<string, number>())
 
 /**
  * A row's day cell in each tracker's grid, measured: an item's row or a folded group's, never an
- * open group's heading, which is a shorter line (K279). A tracker with no such row is left out.
+ * open group's heading, which is a shorter line (K279). A tracker with no such row is left out, and
+ * so is one whose rows each take their own content's height (a tight list on a laptop).
  */
 export function measureViewRows(root: ParentNode): Map<string, number> {
   const rows = new Map<string, number>()
   for (const screen of root.querySelectorAll<HTMLElement>(
     '[data-planner-screen][data-tracker]:not([data-wrap-copy])',
   )) {
-    const cell = screen.querySelector<HTMLElement>(
-      '[role="grid"] tr[data-row-kind]:not([data-open]) > td',
-    )
+    const grid = screen.querySelector<HTMLElement>('[role="grid"]')
+    if (grid && getComputedStyle(grid).getPropertyValue('--grid-row-fill').trim() === 'auto')
+      continue
+    const cell = grid?.querySelector<HTMLElement>('tr[data-row-kind]:not([data-open]) > td')
     const height = cell?.getBoundingClientRect().height ?? 0
     if (height > 0) rows.set(screen.dataset.tracker!, height)
   }

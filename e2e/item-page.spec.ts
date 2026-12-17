@@ -1,17 +1,21 @@
-// An item's own page (ItemPage card, K64; rows like Settings, K65): pressing a name opens it, by
-// the pointer or by Enter on its cell (F9); its notes save as you type, belong to the week on
-// show, and an edit on an earlier week stays there (option B, 261129-week-notes);
-// Back returns to the week with focus on the name; nothing scrolls sideways on a phone.
+// An item's own page (ItemPage card, K64; rows like Settings, K65), in the compact PageDialog over
+// the week (K319, K330): pressing a name opens it, by the pointer or by Enter on its cell (F9); its notes save as
+// you type, belong to the week on show, and an edit on an earlier week stays there (option B,
+// 261129-week-notes); closing returns to the week with focus on the name; nothing scrolls sideways
+// on a phone.
 import { expect, test, type Page } from '@playwright/test'
 import { callUpBar, expectNoSidewaysScroll, openApp, settle } from './support'
 
 const grid = (page: Page) => page.getByTestId('exercise-grid')
+/** Closes the PageDialog the page is in by its × (K319): the way back to the week. */
+const closeSheet = (page: Page) =>
+  page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
 const nameOf = (page: Page, name: string) => grid(page).getByRole('link', { name, exact: true })
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('a press on a name opens its page, and Back returns with focus on the name', async ({
+  test('a press on a name opens its page in the modal, and × returns with focus on the name', async ({
     page,
   }) => {
     await openApp(page)
@@ -19,37 +23,49 @@ test.describe('desktop', () => {
     await expect(page).toHaveURL(/#\/item\/exercise\/pu$/)
     const h1 = page.getByRole('heading', { level: 1, name: 'Push-ups' })
     await expect(h1).toBeFocused()
-    await expect(page.getByText('Exercise', { exact: true })).toBeVisible()
+    // The kind is the dialog's title, in its head (K319).
+    await expect(page.getByRole('dialog', { name: 'Exercise' })).toBeVisible()
+    await settle(page)
     // No chips beside the name: the plan is right under it (K261).
     await expect(page.getByTestId('item-chip')).toHaveCount(0)
-    // Layout A (K65): rows like Settings, in the order This week's plan, Notes, Details, Recent
-    // weeks (K104); each heading in the week's 320u name column, its content to the right of it.
+    // The modal's head holds the name under the kind, Group beside it (K330).
+    const head = page.locator('[data-slot="page-dialog-head"]')
+    await expect(head.getByRole('heading', { level: 1, name: 'Push-ups' })).toBeVisible()
+    await expect(head.getByRole('combobox', { name: 'Group' })).toBeVisible()
+    // Layout A's order (K65): This week's plan, Notes, Details, Recent weeks, each heading over
+    // its content, in two columns (K327): the plan with Work and Remove at the left, the rest at the
+    // right. Remove has no heading (K331).
     const heads = page.getByRole('heading', { level: 2 })
-    await expect(heads).toHaveText([
-      'This week’s plan',
-      'Notes',
-      'Details',
-      'Recent weeks',
-      'Remove',
-    ])
+    await expect(heads).toHaveText(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
     const boxes = await Promise.all((await heads.all()).map(async (h) => (await h.boundingBox())!))
-    for (const [i, box] of boxes.entries()) {
-      expect(Math.abs(box.x - boxes[0]!.x)).toBeLessThan(2)
-      if (i) expect(box.y).toBeGreaterThan(boxes[i - 1]!.y)
-    }
-    // u is 1 at 1280×800: the name column is 320px, so the content starts 320px from the heading.
+    const [plan, notes, details, recent] = boxes as [
+      (typeof boxes)[0],
+      (typeof boxes)[0],
+      (typeof boxes)[0],
+      (typeof boxes)[0],
+    ]
+    for (const right of [notes, details, recent]) expect(right.x).toBeGreaterThan(plan.x + 300)
+    expect(Math.abs(notes.y - plan.y)).toBeLessThan(2)
+    expect(details.y).toBeGreaterThan(notes.y)
+    expect(recent.y).toBeGreaterThan(details.y)
+    const remove = (await page.getByTestId('item-remove').boundingBox())!
+    expect(Math.abs(remove.x - plan.x)).toBeLessThan(20)
+    expect(remove.y).toBeGreaterThan(plan.y)
     await expect(page.getByTestId('item-plan-line')).toHaveCount(0)
+    // The numbers' table under the plan's heading (K328).
     const sets = (await page
       .getByTestId('item-plan')
-      .getByText('Sets', { exact: true })
+      .getByRole('columnheader', { name: 'Sets' })
       .boundingBox())!
     const planHead = boxes[0]!
-    expect(Math.abs(sets.x - planHead.x - 320)).toBeLessThan(2)
-    expect(Math.abs(sets.y - planHead.y)).toBeLessThan(12)
-    // No bar on this page.
-    await expect(page.locator('[data-slot="bar"]')).toHaveCount(0)
+    expect(Math.abs(sets.x - planHead.x)).toBeLessThan(2)
+    expect(sets.y).toBeGreaterThan(planHead.y + planHead.height)
+    // All of it inside the modal.
+    const sheet = (await page.getByRole('dialog').boundingBox())!
+    expect(planHead.x).toBeGreaterThan(sheet.x)
+    expect(recent.x + recent.width).toBeLessThan(sheet.x + sheet.width)
 
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await closeSheet(page)
     await expect(page).not.toHaveURL(/#\/item/)
     await expect(nameOf(page, 'Push-ups')).toBeFocused()
   })
@@ -64,7 +80,7 @@ test.describe('desktop', () => {
     await expect(nameOf(page, 'Push-ups')).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1, name: 'Push-ups' })).toBeFocused()
-    // The browser's Back agrees with the page's.
+    // The browser's Back closes it, as × does.
     await page.goBack()
     await expect(nameOf(page, 'Push-ups')).toBeFocused()
   })
@@ -79,7 +95,7 @@ test.describe('desktop', () => {
     // Markdown typed turns into its format as it goes.
     await field.pressSequentially('Knees **out**, chest up.')
     await expect(field.locator('strong')).toHaveText('out')
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await closeSheet(page)
     const note = grid(page)
       .getByRole('row', { name: /Squats/ })
       .getByTestId('item-note')
@@ -106,7 +122,7 @@ test.describe('desktop', () => {
     await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
     await expect(field.locator('strong')).toHaveText('Knees')
     await expect(field).toBeFocused()
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await closeSheet(page)
     const note = grid(page)
       .getByRole('row', { name: /Squats/ })
       .getByTestId('item-note')
@@ -118,7 +134,7 @@ test.describe('desktop', () => {
   }) => {
     await openApp(page)
     await nameOf(page, 'Squats').click()
-    const name = page.getByRole('textbox', { name: 'Name' })
+    const name = page.getByRole('textbox', { name: 'Name', exact: true })
     await expect(page.getByRole('heading', { level: 1, name: 'Squats' })).toBeVisible()
     // The cursor goes where the click lands: here, after the last letter.
     const box = (await name.boundingBox())!
@@ -133,7 +149,7 @@ test.describe('desktop', () => {
     await page.keyboard.type('xx')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('heading', { level: 1, name: 'Squats (goblet)' })).toBeVisible()
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await closeSheet(page)
     await expect(nameOf(page, 'Squats (goblet)')).toBeVisible()
   })
 
@@ -146,7 +162,7 @@ test.describe('desktop', () => {
       /^Notes and details for the week of .+\. An edit changes only that week\.$/,
     )
     await page.getByRole('textbox', { name: 'Notes' }).fill('Last week, on the knees.')
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await closeSheet(page)
     const note = () =>
       grid(page)
         .getByRole('row', { name: /Push-ups/ })
@@ -161,7 +177,7 @@ test.describe('desktop', () => {
     await openApp(page)
     await nameOf(page, 'Squats').click()
     await page.getByLabel('Sets').fill('5')
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await closeSheet(page)
     // The change counts from today, Wednesday, so the chip says it (K287); the weight is as it was.
     const chips = grid(page)
       .getByRole('row', { name: /Squats/ })
@@ -191,7 +207,9 @@ test.describe('desktop', () => {
       'background-color',
       'rgba(0, 0, 0, 0)',
     )
-    await expect(page.getByRole('link', { name: 'Back to the week' })).toBeHidden()
+    // The modal prints alone: no ×, and the week behind it is off the paper (K319).
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Close' })).toBeHidden()
+    await expect(page.locator('main')).toBeHidden()
     await expect(page.getByTestId('item-plan')).toBeHidden()
     await expect(page.getByTestId('item-weeks')).toBeHidden()
     await expect(page.getByTestId('item-details')).toBeVisible()
@@ -221,51 +239,69 @@ test.describe('arranging the sections (K66)', () => {
     await expect(details).toHaveAttribute('aria-checked', 'false')
     await expect(details).toBeFocused()
 
-    // Move up by Enter, three times: focus stays on the button, then moves to Move down at the top.
+    // Two lists, one per column (K327): Recent weeks moves up in the right column by Enter, twice;
+    // focus stays on the button, then moves to Move down at the column's top.
+    await expect(page.getByRole('group', { name: 'Right column, top to bottom' })).toBeVisible()
     const up = page.getByRole('button', { name: 'Move Recent weeks up' })
     await up.focus()
     await page.keyboard.press('Enter')
     await expect(heads(page)).toHaveText(['This week’s plan', 'Notes', 'Recent weeks', 'Details'])
     await expect(up).toBeFocused()
     await page.keyboard.press('Enter')
-    await page.keyboard.press('Enter')
-    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes', 'Details'])
+    await expect(heads(page)).toHaveText(['This week’s plan', 'Recent weeks', 'Notes', 'Details'])
     await expect(up).toHaveAttribute('aria-disabled', 'true')
     await expect(page.getByRole('button', { name: 'Move Recent weeks down' })).toBeFocused()
+    // Across to the left column, under the plan, then up to the top.
+    await page.getByRole('button', { name: 'Move Recent weeks to the left column' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(
+      page.getByRole('button', { name: 'Move Recent weeks to the right column' }),
+    ).toBeFocused()
+    await up.focus()
+    await page.keyboard.press('Enter')
+    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes', 'Details'])
 
     // Escape leaves arranging, with focus back on the button.
     await page.keyboard.press('Escape')
     await expect(arrange).toBeFocused()
-    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes', 'Remove'])
+    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes'])
     await expect(page.getByTestId('item-details')).toHaveCount(0)
 
-    // It reached the server, as the account's settings.
+    // It is sent as the account's settings, the left column with it. (The mock keeps what it is
+    // sent, so this and the reload below do not run the API's normaliser: api/tests/test_api.py
+    // covers `left` through the real one, and fixtures/item-sections/normalise.json both sides.)
     await expect
       .poll(() => server.settings?.itemSections)
       .toEqual({
-        strength: { order: ['history', 'plan', 'notes', 'details'], hidden: ['details'] },
+        strength: {
+          order: ['history', 'plan', 'notes', 'details'],
+          hidden: ['details'],
+          left: ['plan', 'history'],
+        },
       })
 
     // Every exercise's page takes it; a food's page doesn't.
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await closeSheet(page)
     await nameOf(page, 'Squats').click()
-    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes', 'Remove'])
+    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes'])
     await page.goto('/#/item/diet/veg')
     await expect(page.getByRole('heading', { level: 1, name: 'Vegetables' })).toBeVisible()
-    await expect(heads(page)).toHaveText([
-      'This week’s plan',
-      'Notes',
-      'Details',
-      'Recent weeks',
-      'Remove',
-    ])
+    await expect(heads(page)).toHaveText(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
 
     // It survives a reload, read back from the server.
     await page.goto('/#/item/exercise/sq')
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Squats' })).toBeVisible()
     await settle(page)
-    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes', 'Remove'])
+    await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes'])
+    // The columns held too: Recent weeks is still in the plan's column, with Notes at the right.
+    const [weeks, plan, notes] = await Promise.all(
+      ['item-weeks', 'item-plan', 'item-notes'].map(async (id) =>
+        page.getByTestId(id).boundingBox(),
+      ),
+    )
+    expect(Math.abs(weeks!.x - plan!.x)).toBeLessThan(2)
+    expect(notes!.x).toBeGreaterThan(plan!.x + plan!.width)
   })
 })
 
@@ -278,14 +314,19 @@ test.describe('phone, 390px', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Kettlebell halos' })).toBeFocused()
     await settle(page)
     const heads = await page.getByRole('heading', { level: 2 }).allTextContents()
-    expect(heads).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks', 'Remove'])
-    // Each heading over its content: the plan's first field starts under its heading, not beside it.
+    expect(heads).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
+    // Remove last, with no heading (K331).
+    const order = await page
+      .locator('[data-slot="item-column"] > [data-testid]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+    expect(order.at(-1)).toBe('item-remove')
+    // Each heading over its content: the plan's table starts under its heading, not beside it.
     const plan = (await page
       .getByRole('heading', { level: 2, name: 'This week’s plan' })
       .boundingBox())!
     const sets = (await page
       .getByTestId('item-plan')
-      .getByText('Sets', { exact: true })
+      .getByRole('columnheader', { name: 'Sets' })
       .boundingBox())!
     expect(sets.y).toBeGreaterThan(plan.y + plan.height)
     expect(Math.abs(sets.x - plan.x)).toBeLessThan(2)

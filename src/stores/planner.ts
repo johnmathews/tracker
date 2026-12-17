@@ -20,6 +20,7 @@ import {
   DEFAULT_REST_COLOUR,
   DEFAULT_REST_LOOK,
   DEFAULT_SETTINGS,
+  DEFAULT_SECTION_LOOK,
   DEFAULT_WEEK_VIEW,
   SETTINGS_KEY,
   isRecord,
@@ -34,6 +35,7 @@ import {
   type RestColour,
   type RestLook,
   type WeekTitle,
+  type SectionLook,
   type WeekView,
   parsePressAnimation,
 } from '@/lib/storage'
@@ -62,7 +64,10 @@ export type Day = {
   key: string
   week: string
   index: number
-  /** Whether a rolling window shades the day: its week's number is even (K248). */
+  /**
+   * Whether the day is shaded: Shade even weeks is on, a rolling window or a strip shows it, and
+   * its week's number is even (K248).
+   */
   shade: boolean
   isToday: boolean
   isFuture: boolean
@@ -73,6 +78,7 @@ export type Day = {
  * their trackers (K123). The sync store adds `dailyPick` and `foodPick` from the `exercise` and
  * `diet` trackers wherever settings are sent or cached, so a tab on older code still reads them.
  */
+export type { SectionLook }
 export type PlannerSettings = Omit<KnownSettings, 'dailyPick' | 'foodPick'>
 
 /** The chips under an exercise name: the strength kind's (src/lib/trackerTypes.ts). */
@@ -137,6 +143,14 @@ export const usePlannerStore = defineStore('planner', () => {
    * is a stand-in, never sent or cached: a tab that hasn't read it would reset the saved one.
    */
   const weekViewKnown = ref(false)
+  /** Shade even weeks: even-numbered weeks get a darker background in a rolling window or a strip. */
+  const shadeWeeks = ref(false)
+  /** Whether `shadeWeeks` is known, as `weekViewKnown`: off until then, and not sent. */
+  const shadeWeeksKnown = ref(false)
+  /** How the activity page sets its sections apart (Settings › Labs); tiles until it is known. */
+  const sectionLook = ref<SectionLook>(DEFAULT_SECTION_LOOK)
+  /** Whether `sectionLook` is known, as `weekViewKnown`: tiles until then, and not sent. */
+  const sectionLookKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -359,7 +373,8 @@ export const usePlannerStore = defineStore('planner', () => {
       key: dateKey(d),
       week: dateKey(mondayOf(d)),
       index: (d.getDay() + 6) % 7,
-      shade: (rolling.value || strip.value) && isoWeek(mondayOf(d)).week % 2 === 0,
+      shade:
+        shadeWeeks.value && (rolling.value || strip.value) && isoWeek(mondayOf(d)).week % 2 === 0,
       isToday: dateKey(d) === todayKey,
       // Keys are YYYY-MM-DD, so they compare as dates.
       isFuture: dateKey(d) > todayKey,
@@ -474,6 +489,14 @@ export const usePlannerStore = defineStore('planner', () => {
       weekView.value = settings.weekView
       weekViewKnown.value = true
     }
+    if (settings?.shadeWeeks !== undefined) {
+      shadeWeeks.value = settings.shadeWeeks
+      shadeWeeksKnown.value = true
+    }
+    if (settings?.sectionLook !== undefined) {
+      sectionLook.value = settings.sectionLook
+      sectionLookKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -501,6 +524,10 @@ export const usePlannerStore = defineStore('planner', () => {
     restColourKnown.value = false
     weekView.value = DEFAULT_WEEK_VIEW
     weekViewKnown.value = false
+    shadeWeeks.value = false
+    shadeWeeksKnown.value = false
+    sectionLook.value = DEFAULT_SECTION_LOOK
+    sectionLookKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -564,6 +591,20 @@ export const usePlannerStore = defineStore('planner', () => {
     weekViewKnown.value = true
     settingsSaved.value = true
   }
+  /** How the activity page sets its sections apart, from Settings › Labs; it syncs. */
+  function setSectionLook(next: SectionLook): void {
+    if (sectionLookKnown.value && next === sectionLook.value) return
+    sectionLook.value = next
+    sectionLookKnown.value = true
+    settingsSaved.value = true
+  }
+  /** Shade even weeks, from Settings; it syncs. */
+  function setShadeWeeks(next: boolean): void {
+    if (shadeWeeksKnown.value && next === shadeWeeks.value) return
+    shadeWeeks.value = next
+    shadeWeeksKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -594,6 +635,8 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(restLookKnown.value ? { restLook: restLook.value } : {}),
       ...(restColourKnown.value ? { restColour: restColour.value } : {}),
       ...(weekViewKnown.value ? { weekView: weekView.value } : {}),
+      ...(shadeWeeksKnown.value ? { shadeWeeks: shadeWeeks.value } : {}),
+      ...(sectionLookKnown.value ? { sectionLook: sectionLook.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -661,6 +704,12 @@ export const usePlannerStore = defineStore('planner', () => {
     weekView,
     weekViewKnown,
     setWeekView,
+    shadeWeeks,
+    shadeWeeksKnown,
+    setShadeWeeks,
+    sectionLook,
+    sectionLookKnown,
+    setSectionLook,
     otherWeek,
     windowLength,
     rolling,

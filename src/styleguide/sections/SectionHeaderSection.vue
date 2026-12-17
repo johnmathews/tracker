@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { Ellipsis, Minus, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ref } from 'vue'
+import { ChevronDown, Ellipsis, Minus, Plus, SquarePen, Trash2, TrendingUp } from '@lucide/vue'
 import { SectionHeader } from '@/components/ui/section-header'
-import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { InlineMessage } from '@/components/ui/inline-message'
 import { Menu, MenuItem } from '@/components/ui/menu'
+import { TitleField } from '@/components/ui/title-field'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
-/** Edit plan's buttons at the page's control size, as TrackerSection sets them. */
-/** The compact line's icons (K284): 44px targets reaching past the title's line. */
-const COMPACT = 'size-11 text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)'
+/** On a short screen the week's icons are a phone's: 26px in 44px targets. */
+const SHORT = 'text-ink-secondary hover:text-ink [&_svg]:size-6.5'
 
-const CONTROL =
-  'h-(--set-control) px-(--set-control-pad) text-(length:--set-label) [&_svg]:size-(--set-icon)'
+// The title as its field in Edit plan (W7): at rest, and emptied, with its message.
+const named = ref('Strength')
+const emptied = ref('')
 </script>
 
 <!-- The card's headers (components/SectionHeader/preview.html), in its copy. The week is the
@@ -27,32 +29,56 @@ const CONTROL =
         heading-id="sg-section-header-strength-title"
       />
     </StateExample>
-    <StateExample state="In Edit plan: the pen, Add and Delete tracker" class="w-full">
+    <!-- In Edit plan (W7, Q3 A): the title is its field (TitleField card): an I-beam under the
+         pointer and no fill, a click puts the cursor in it, Tab shows the focus ring; Enter or a
+         click away saves, Escape puts the old name back. Add and Delete tracker are the bar's, for
+         the tracker on show (K316): nothing ends the line. -->
+    <StateExample state="In Edit plan: the title renames on a click" class="w-full">
       <SectionHeader
         id="sg-section-header-edit"
         class="w-full"
         title="Strength"
         heading-id="sg-section-header-edit-title"
       >
-        <template #title>
-          <IconButton
-            label="Rename Strength"
-            class="size-(--edit-ib) text-ink-secondary hover:text-ink [&_svg]:size-(--edit-ib-icon)"
-            ><Pencil
-          /></IconButton>
+        <template #name>
+          <TitleField
+            id="sg-section-header-edit-field"
+            v-model="named"
+            label="Tracker name, Strength"
+          />
         </template>
-        <template #end>
-          <div class="flex flex-wrap items-center justify-end gap-[calc(var(--u)*12)]">
-            <Button :class="CONTROL"><Plus :stroke-width="1.5" />Add exercise</Button>
-            <Button :class="CONTROL"><Trash2 :stroke-width="1.5" />Delete tracker</Button>
-          </div>
+      </SectionHeader>
+    </StateExample>
+    <StateExample state="In Edit plan: an emptied name, after Enter" class="w-full">
+      <SectionHeader
+        id="sg-section-header-edit-error"
+        class="w-full"
+        title="Cardio"
+        heading-id="sg-section-header-edit-error-title"
+      >
+        <template #name>
+          <TitleField
+            v-model="emptied"
+            label="Tracker name, Cardio"
+            error
+            describedby="sg-section-header-edit-error-message"
+          />
+        </template>
+        <template #title>
+          <InlineMessage
+            id="sg-section-header-edit-error-message"
+            tone="error"
+            class="basis-full text-(length:--set-caption)"
+            >Enter a name.</InlineMessage
+          >
         </template>
       </SectionHeader>
     </StateExample>
     <!-- The page's title shows on a short screen only (K285): here the example stands in for
-         one, the line a row with the page's title at its end. -->
+         one, the line a row with the edit toggle and Add at its start (K293, W7), then the
+         page's title, and the tracker's Work at its end (K296, W7). -->
     <StateExample
-      state="On a phone on its side: the page's title at the end of the first tracker's line"
+      state="On a phone on its side: the edit toggle and Add, the title, the page's title, then Work"
       class="w-full [&_[data-slot=section-header]]:flex [&_[data-slot=section-page]]:ml-auto [&_[data-slot=section-page]]:block"
     >
       <SectionHeader
@@ -61,30 +87,64 @@ const CONTROL =
         title="Strength"
         heading-id="sg-section-header-short-title"
         page="Last 14 days"
-      />
+      >
+        <template #start>
+          <div class="-my-2.5 flex flex-none items-center">
+            <IconButton label="Edit plan" aria-pressed="false" :class="SHORT"
+              ><SquarePen
+            /></IconButton>
+            <IconButton label="Add exercise to Strength" :class="SHORT"><Plus /></IconButton>
+          </div>
+        </template>
+        <template #end>
+          <div class="-my-2.5 flex flex-none items-center">
+            <IconButton href="#sg-section-header" label="Work for Strength" :class="SHORT"
+              ><TrendingUp
+            /></IconButton>
+          </div>
+        </template>
+      </SectionHeader>
     </StateExample>
-    <!-- Edit plan on a short screen (K284): the view's line, with Add as an icon and More holding
-         the daily target and Delete tracker; shown here as on such a screen. -->
+    <!-- Edit plan on a short screen (K284): the view's line, the toggle pressed but drawn as in
+         the view (K315), with Add as an icon and More holding the daily target and Delete
+         tracker, since the bar is out of sight there; shown here as on such a screen. -->
     <StateExample
-      state="In Edit plan on a phone on its side: Add and More after the pen, the week at the end"
-      class="w-full [&_[data-slot=section-header]]:flex [&_[data-slot=section-page]]:ml-auto [&_[data-slot=section-page]]:block"
+      state="In Edit plan on a phone on its side: the toggle pressed, the title, Add and More, the week a button at the end"
+      class="w-full [&_[data-slot=section-header]]:flex [&_[data-slot=section-page]]:ml-auto [&_[data-slot=section-page]]:flex"
     >
       <SectionHeader
         id="sg-section-header-compact"
         class="w-full"
         title="Strength"
         heading-id="sg-section-header-compact-title"
-        page="Week 51"
       >
+        <template #start>
+          <IconButton label="Edit plan" aria-pressed="true" :class="['-my-2.5', SHORT]"
+            ><SquarePen
+          /></IconButton>
+        </template>
+        <template #page>
+          <button
+            type="button"
+            aria-label="Week 51: week and actions"
+            aria-expanded="false"
+            class="title-1 -my-2.5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 text-(length:--fs-section) leading-tight whitespace-nowrap text-ink tabular-nums hover:bg-tile"
+          >
+            Week 51<ChevronDown
+              :stroke-width="1.5"
+              aria-hidden="true"
+              class="size-5 flex-none text-ink-secondary"
+            />
+          </button>
+        </template>
         <template #title>
           <div class="-my-2.5 flex flex-none items-center">
-            <IconButton label="Rename Strength" :class="COMPACT"><Pencil /></IconButton>
-            <IconButton label="Add exercise to Strength" title="Add exercise" :class="COMPACT"
+            <IconButton label="Add exercise to Strength" title="Add exercise" :class="SHORT"
               ><Plus
             /></IconButton>
             <Menu align="start" header-caption="Exercises a day" header="3 per day">
               <template #trigger>
-                <IconButton label="More for Strength" title="More" :class="COMPACT"
+                <IconButton label="More for Strength" title="More" :class="SHORT"
                   ><Ellipsis
                 /></IconButton>
               </template>

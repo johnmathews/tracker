@@ -48,6 +48,8 @@ GUEST_STEP = "ADD COLUMN guest_until"
 REST_DAYS_STEP = "CREATE TABLE IF NOT EXISTS rest_days"
 WEEK_VIEW_STEP = "ADD COLUMN week_view"
 PLAN_DAYS_STEP = "ADD COLUMN days_json"
+SHADE_WEEKS_STEP = "ADD COLUMN shade_weeks"
+SECTION_LOOK_STEP = "ADD COLUMN section_look"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -65,8 +67,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
     week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
     sets, 22 the press animation, 23 who may ask, 24 guest accounts, 25 rest days, 26 the
-    week view and 27 the plans' day values (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 27
+    week view, 27 the plans' day values, 28 Shade even weeks and 29 the section look
+    (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 29
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -90,8 +93,10 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         REST_DAYS_STEP,
         WEEK_VIEW_STEP,
         PLAN_DAYS_STEP,
+        SHADE_WEEKS_STEP,
+        SECTION_LOOK_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 28)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 30)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -2149,8 +2154,6 @@ def test_week_view_migration_gives_saved_settings_mon_to_sun(
     """Step 26 adds `settings.week_view`. A production-shaped database at schema 25 keeps every row
     of every table and every saved setting, each saved settings row reads as Mon-Sun (`week`), the
     week the app showed, and a second run changes nothing. The CHECK takes the three views only."""
-    from tracker_api.data import load_settings
-
     c = before_rest_days(tmp_path / "f.db", monkeypatch)
     migrate_through(c, REST_DAYS_STEP, monkeypatch)
     assert c.execute("PRAGMA user_version").fetchone()[0] == 25
@@ -2170,17 +2173,14 @@ def test_week_view_migration_gives_saved_settings_mon_to_sun(
     assert ("week_view", "TEXT", 1) in columns_of(c, "settings")
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    saved = load_settings(c, 1)
-    assert saved is not None
-    assert (saved["weekView"], saved["restLook"], saved["pressAnimation"]) == (
-        "week",
-        "name",
-        "ripple",
-    )
+    assert tuple(
+        c.execute(
+            "SELECT week_view, rest_look, press_animation FROM settings WHERE user_id = 1"
+        ).fetchone()
+    ) == ("week", "name", "ripple")
     for view in ("last7", "last14", "week"):
         c.execute("UPDATE settings SET week_view = ? WHERE user_id = 1", (view,))
-        picked = load_settings(c, 1)
-        assert picked is not None and picked["weekView"] == view
+        assert c.execute("SELECT week_view FROM settings WHERE user_id = 1").fetchone()[0] == view
     for bad in ("NULL", "'Week'", "'last'", "'last21'", "''", "7"):
         with pytest.raises(sqlite3.IntegrityError):
             c.execute(f"UPDATE settings SET week_view = {bad}")  # noqa: S608
@@ -2224,12 +2224,12 @@ def test_plan_days_migration_keeps_every_row_and_reads_each_plan_the_same_all_we
     migrate_through(c, WEEK_VIEW_STEP, monkeypatch)
     assert c.execute("PRAGMA user_version").fetchone()[0] == 26
     names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
-    others = [n for n in names if n != "plans"]
+    others = [n for n in names if n not in ("plans", "settings")]
     before = table_rows(c, *others)
     plans_before = table_rows(c, "plans")["plans"]
     assert plans_before, "the production-shaped database has plans"
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 27
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 29
     assert table_rows(c, *others) == before
     assert (
         sorted(
@@ -2273,3 +2273,79 @@ def test_a_fresh_database_stores_a_plan_without_day_values_as_null(
         " VALUES (1, 'exercise', '2026-10-19', '[]', 1)"
     )
     assert conn.execute("SELECT days_json FROM plans").fetchone()[0] is None
+
+
+def test_shade_weeks_migration_leaves_saved_settings_unset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 28 adds `settings.shade_weeks`, nullable. A production-shaped database at schema 27
+    keeps every row of every table, each saved settings row reads with no `shadeWeeks` (off), a
+    second run changes nothing, and the CHECK takes 0 and 1 only."""
+    from tracker_api.data import load_settings
+
+    c = before_rest_days(tmp_path / "f.db", monkeypatch)
+    migrate_through(c, PLAN_DAYS_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 27
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "settings"]
+    before = table_rows(c, *others)
+    settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings"))  # noqa: S608
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 29
+    assert table_rows(c, *others) == before
+    assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings")) == (  # noqa: S608
+        settings_before
+    )
+    assert ("shade_weeks", "INTEGER", 0) in columns_of(c, "settings")
+    assert [r[0] for r in c.execute("SELECT shade_weeks FROM settings")] == [None, None]
+    saved = load_settings(c, 1)
+    assert saved is not None and "shadeWeeks" not in saved
+    for value, shade in ((1, True), (0, False)):
+        c.execute("UPDATE settings SET shade_weeks = ? WHERE user_id = 1", (value,))
+        picked = load_settings(c, 1)
+        assert picked is not None and picked["shadeWeeks"] is shade
+    for bad in ("2", "-1", "'yes'"):
+        with pytest.raises(sqlite3.IntegrityError):
+            c.execute(f"UPDATE settings SET shade_weeks = {bad}")  # noqa: S608
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    after = table_rows(c, *names)
+    migrate(c)
+    assert table_rows(c, *names) == after
+    c.close()
+
+
+def test_section_look_migration_leaves_saved_settings_unset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 29 adds `settings.section_look`, nullable. A database at schema 28 keeps every row of
+    every table, each saved settings row reads with no `sectionLook` (tiles), a second run
+    changes nothing, and the CHECK takes the three looks only."""
+    from tracker_api.data import load_settings
+
+    c = before_rest_days(tmp_path / "f.db", monkeypatch)
+    migrate_through(c, SHADE_WEEKS_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 28
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "settings"]
+    before = table_rows(c, *others)
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 29
+    assert table_rows(c, *others) == before
+    assert ("section_look", "TEXT", 0) in columns_of(c, "settings")
+    assert [r[0] for r in c.execute("SELECT section_look FROM settings")] == [None, None]
+    saved = load_settings(c, 1)
+    assert saved is not None and "sectionLook" not in saved
+    for look in ("tiles", "dividers", "bands"):
+        c.execute("UPDATE settings SET section_look = ? WHERE user_id = 1", (look,))
+        picked = load_settings(c, 1)
+        assert picked is not None and picked["sectionLook"] == look
+    for bad in ("'rows'", "'Tiles'", "1", "''"):
+        with pytest.raises(sqlite3.IntegrityError):
+            c.execute(f"UPDATE settings SET section_look = {bad}")  # noqa: S608
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    after = table_rows(c, *names)
+    migrate(c)
+    assert table_rows(c, *names) == after
+    c.close()

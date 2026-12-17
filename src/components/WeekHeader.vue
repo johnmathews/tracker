@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useWindowScroll } from '@vueuse/core'
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
+import { useEventListener, useWindowScroll } from '@vueuse/core'
+import { Plus, SquarePen, TrendingUp } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { weekTitle } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
-import { bandHandle } from '@/composables/barReveal'
+import { IconButton } from '@/components/ui/icon-button'
+import { focusEditToggle } from '@/composables/barReveal'
+import { useTrackerOnShow } from '@/composables/trackerOnShow'
+import { useTrackerLinks } from '@/composables/trackerLinks'
 
 const store = usePlannerStore()
 const { y } = useWindowScroll()
@@ -12,6 +16,86 @@ const { y } = useWindowScroll()
 const under = computed(() => y.value > 0)
 /** "View current week" shows in the band: another week, in the week view (K130). */
 const showButton = computed(() => store.otherWeek && !store.configMode)
+
+/**
+ * The edit toggle (1A): Edit plan on. Focus, if it was on the toggle, goes to the bar's, pressed
+ * in the same place (2A).
+ */
+async function openEditPlan(ev: MouseEvent): Promise<void> {
+  const focused = document.activeElement === ev.currentTarget
+  store.setConfigMode(true)
+  if (!focused) return
+  await nextTick()
+  focusEditToggle(true)
+}
+
+/** The tracker on show (K115), whose Add and Work are on the band (W2, W7), followed as it moves. */
+const { onShow, show } = useTrackerOnShow()
+const links = useTrackerLinks(() => onShow.value)
+
+/**
+ * Focus coming into the band by Tab: Chrome scrolls a pinned (sticky) box's control into view
+ * where the box would be in the flow, before the focus event, which took the page back towards
+ * the first screen. The band is always in view, so the page goes back to where it was as Tab was
+ * pressed, before anything is drawn. Only a Tab's own move: the app's focus there scrolls nothing
+ * (preventScroll), and may follow a scroll of its own (App, K104, K291).
+ */
+let tabFrom: number | null = null
+useEventListener(
+  document,
+  'keydown',
+  (ev: KeyboardEvent) => {
+    if (ev.key !== 'Tab') return
+    tabFrom = window.scrollY
+    setTimeout(() => (tabFrom = null))
+  },
+  { capture: true },
+)
+function keepPlace(): void {
+  if (tabFrom !== null && window.scrollY !== tabFrom)
+    window.scrollTo({ top: tabFrom, behavior: 'instant' })
+}
+
+const titleRow = useTemplateRef<HTMLElement>('titleRow')
+const titleEl = useTemplateRef<HTMLElement>('titleEl')
+/**
+ * Folded, a week too long for the room between the toggle and the icons (last year's, "22–28
+ * September 2025", or the new year's, "28 Dec – 3 Jan 2027") a size smaller, just enough to fit:
+ * the row's width less its two ends', over the title's own width. A week that fits keeps the
+ * title's size (K130); elsewhere the row is the band's own and nothing changes.
+ */
+function fitTitle(): void {
+  const row = titleRow.value
+  const h1 = titleEl.value
+  if (!row || !h1) return
+  h1.style.removeProperty('font-size')
+  const css = getComputedStyle(row)
+  if (css.display !== 'grid') return
+  const room =
+    row.clientWidth -
+    parseFloat(css.getPropertyValue('--band-ends-start')) -
+    parseFloat(css.getPropertyValue('--band-ends-end'))
+  const width = h1.getBoundingClientRect().width
+  // Out of sight (Edit plan, a short screen), the band has no room to measure.
+  if (room > 0 && width > room)
+    h1.style.fontSize = `${(parseFloat(getComputedStyle(h1).fontSize) * room) / width}px`
+}
+onMounted(() => {
+  fitTitle()
+  void document.fonts?.ready.then(fitTitle)
+})
+useEventListener(window, 'resize', fitTitle, { passive: true })
+// A new week, or the band back in sight from Edit plan.
+watch([() => store.label, () => store.configMode], fitTitle, { flush: 'post' })
+
+defineExpose({
+  /**
+   * Names tracker `id` as the one on show, where App has just rested the page on its screen, so
+   * the band's icons are its before the scroll event says so (focus back from the new item page
+   * and the Work page, K104, K291).
+   */
+  show,
+})
 </script>
 
 <!--
@@ -30,45 +114,103 @@ const showButton = computed(() => store.otherWeek && !store.configMode)
   ink-secondary, underlined, no frame, on a 24px line, its target 44px tall; the band is a line
   taller while it shows (main.css, the week band).
 
-  While the bar is out of sight on a touch screen, the band draws its handle at its top centre
-  (Header card), with the bar's events (`bandHandle`, K233): the band is then the one thing pinned
-  along the window's top edge, so iOS Safari fills the status bar with its canvas. A handle
-  pinned there on its own, narrower than the window, kept Safari from doing so, and the screens
-  showed through behind the status bar. On a phone on its side there is no band, and the bar's
-  own pinned handle shows instead.
+  The edit toggle (1A) sits at the band's left end, level with the title, which stays centred: an
+  IconButton, "Edit plan", Lucide's square-pen at the week's size (W7, Q2 A: 30px in a 48px target
+  on a laptop, 26px in 44px on a phone) in ink-secondary, its left edge on the margin less 10px so
+  the icon lines up with the page. Add, a
+  plus that opens the new item page for the tracker on show, sits beside it (W7, Q1 A: the two
+  that change the plan together). They are positioned over the band, so the band keeps its height
+  (--week-band). Only on the week: in Edit plan the bar starts with the toggle, pressed though drawn
+  as here (AppNavbar, 2A, K315), and has Add for the tracker on show; on a short screen, which has no band, each
+  tracker's title line starts with both (TrackerSection). The band is the one thing pinned along
+  the window's top edge (K233), so iOS Safari fills the status bar with its canvas: anything pinned
+  there on its own, narrower than the window, kept Safari from doing so, and the screens showed
+  through behind the status bar. The icons lie inside the band, so that holds. A press doesn't
+  focus them: on a touch screen the band is the scroll's top padding, so a focused control in it
+  scrolled the page up, onto the copy of the last screen above the first and round to it (K100).
+
+  At the right end, alone (W7, Q1 A): the tracker on show's Work, Lucide's trending-up, a link to
+  its Work page or a programme's overview, the same size and colour as the toggle, its right edge
+  on the margin less 10px. The icons follow the tracker as the screens move; a food tracker has no Work and a
+  programme tracker no Add (useTrackerLinks). Tab to any of them leaves the page where it is. A
+  short screen has no band: each tracker's title line has its own (TrackerSection).
 -->
 <template>
   <div
     data-slot="week-band"
     :data-under="under || undefined"
+    @focusin="keepPlace"
     :data-other-week="showButton || undefined"
     class="pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:flex full:h-(--week-band) full:items-center full:justify-center full:border-b full:border-transparent full:bg-canvas full:px-(--screen-pad-x) full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:text-center full:data-under:border-line motion-safe:full:transition-colors folded:flex-col folded:gap-y-(--this-week-under) short:sr-only"
   >
-    <!-- The handle: a 40 × 5px pill in an 88 × 44px target, named for what it opens, out of the Tab
-         order (the keyboard has the bar's hidden "Edit plan" button, K82). -->
-    <button
-      v-if="bandHandle"
-      type="button"
-      aria-label="Edit plan"
-      tabindex="-1"
-      data-slot="bar-handle"
-      class="absolute top-0 left-1/2 z-10 hidden h-11 w-22 -translate-x-1/2 touch-none [@media(any-pointer:coarse)]:block"
+    <!-- The edit toggle, then Add beside it, at the band's left end (W7, Q1 A), level with the
+         title's line (its middle 0.55 of the title's size under the band's top padding), whether
+         or not "View current week" adds a line under it. The toggle's left edge on the margin
+         less 10px, so its icon lines up with the page. -->
+    <div
+      v-if="!store.configMode"
+      class="absolute top-[calc(var(--screen-pad-top)+var(--fs-title)*0.55)] left-[calc(var(--screen-pad-x)-10px)] hidden -translate-y-1/2 items-center full:flex short:hidden"
       data-noprint
-      @pointerdown="bandHandle.onHandleDown"
-      @pointermove="bandHandle.onHandleMove"
-      @click="bandHandle.onHandleClick"
     >
-      <span class="mx-auto mt-2 block h-1.25 w-10 rounded-full bg-control-border" />
-    </button>
-    <h1
-      data-slot="week-band-title"
-      class="display whitespace-nowrap text-ink full:text-(length:--fs-title) full:leading-[1.1]"
+      <IconButton
+        label="Edit plan"
+        size="week"
+        aria-pressed="false"
+        aria-keyshortcuts="E"
+        class="text-ink-secondary hover:text-ink"
+        data-slot="edit-toggle"
+        data-place="band"
+        data-testid="band-edit-toggle"
+        @mousedown.prevent
+        @click="openEditPlan"
+        ><SquarePen
+      /></IconButton>
+      <IconButton
+        v-if="links.addLabel.value"
+        :label="links.addLabel.value"
+        size="week"
+        class="text-ink-secondary hover:text-ink"
+        data-slot="band-add"
+        data-add
+        :data-testid="`band-add-${onShow}`"
+        @mousedown.prevent
+        @click="links.add"
+        ><Plus
+      /></IconButton>
+    </div>
+    <!-- Work for the tracker on show, alone at the right end, its right edge on the margin less
+         10px (W7, Q1 A). -->
+    <IconButton
+      v-if="!store.configMode && links.work.value"
+      :href="links.work.value.href"
+      :label="links.work.value.label"
+      size="week"
+      class="absolute top-[calc(var(--screen-pad-top)+var(--fs-title)*0.55)] right-[calc(var(--screen-pad-x)-10px)] hidden -translate-y-1/2 text-ink-secondary hover:text-ink full:inline-flex short:hidden"
+      data-slot="band-work"
+      :data-testid="`work-link-${onShow}`"
+      data-noprint
+      @mousedown.prevent
+      ><TrendingUp
+    /></IconButton>
+    <!-- Folded, the title's row keeps clear of the toggle and the icons: centred while it fits
+         between them, else moved over from the icons' side ("21–27 September"), and a week
+         longer still a size smaller (fitTitle), so it never runs under them. Its line keeps the
+         title's height, so nothing else moves. Elsewhere the row is the band's own. -->
+    <div
+      ref="titleRow"
+      class="contents folded:grid folded:w-full folded:grid-cols-[minmax(var(--band-ends-start),1fr)_auto_minmax(var(--band-ends-end),1fr)]"
     >
-      {{ store.label
-      }}<span v-if="store.numberedWeek" class="sr-only"
-        >, {{ weekTitle(store.numberedWeek, store.now) }}</span
+      <h1
+        ref="titleEl"
+        data-slot="week-band-title"
+        class="display whitespace-nowrap text-ink full:text-(length:--fs-title) full:leading-[1.1] folded:col-start-2 folded:leading-[calc(var(--fs-title)*1.1)]"
       >
-    </h1>
+        {{ store.label
+        }}<span v-if="store.numberedWeek" class="sr-only"
+          >, {{ weekTitle(store.numberedWeek, store.now) }}</span
+        >
+      </h1>
+    </div>
     <Button
       v-if="showButton"
       class="relative hidden h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text) full:ml-(--this-week-gap) full:inline-flex folded:ml-0 folded:h-(--band-link-h) folded:border-transparent folded:px-2 folded:text-(length:--band-link-text) folded:text-ink-secondary folded:underline folded:underline-offset-[3px] folded:before:absolute folded:before:inset-x-0 folded:before:top-1/2 folded:before:h-11 folded:before:-translate-y-1/2 folded:before:content-[''] short:hidden"

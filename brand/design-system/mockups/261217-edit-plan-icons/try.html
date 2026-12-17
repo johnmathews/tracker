@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Try it: the week's icons, round 2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!-- One window, full width, that works: + opens the add modal, Escape and × close it, the edit
+     icon turns Edit plan on and off. The switches pick each question's option and the theme. -->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .bar-try { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .bar-try label { display: inline-flex; gap: 6px; align-items: center; }
+  .bar-try select { font: inherit; padding: 4px 6px; }
+  .wrap { padding: 16px; max-width: 1280px; margin: 0 auto; }
+  .wrap[data-shape="phone"] { max-width: 390px; }
+  a { color: inherit; }
+</style>
+</head>
+<body data-theme="light">
+<form class="bar-try caption" aria-label="Options">
+  <a href="index.html">Back to the questions</a>
+  <label>Window <select name="shape"><option value="laptop">Laptop</option><option value="phone">Phone</option></select></label>
+  <label>1. Icons <select name="place"><option value="a">A: edit and + left</option><option value="b">B: Work left</option></select></label>
+  <label>2. Size <select name="size"><option value="a">A: labels at 14px</option><option value="b">B: icons only</option><option value="today">Today</option></select></label>
+  <label>3. Line <select name="line"><option value="a">A: + and bin</option><option value="b">B: + and More</option></select></label>
+  <label>4. Modal <select name="modalKind"><option value="b">B: panel</option><option value="a">A: dialog</option></select></label>
+  <label>Theme <select name="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</form>
+<div class="wrap"><div class="device" id="try"></div></div>
+<p class="caption wrap">Press + to add an exercise. Press Escape or × to close it. Press the edit icon to turn Edit plan on and off.</p>
+<script src="proto.js"></script>
+<script>
+  const form = document.querySelector('form')
+  const el = document.getElementById('try')
+  function draw() {
+    const f = Object.fromEntries(new FormData(form))
+    document.body.dataset.theme = f.theme
+    el.parentElement.dataset.shape = f.shape
+    EP.mount(el, { shape: f.shape, place: f.place, size: f.size, line: f.line, modalKind: f.modalKind, live: true })
+  }
+  form.addEventListener('change', draw)
+  addEventListener('DOMContentLoaded', draw)
+</script>
+</body>
+</html>

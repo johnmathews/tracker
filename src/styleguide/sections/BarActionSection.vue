@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Maximize, MessageCircle, Pencil, Printer, Settings } from '@lucide/vue'
+import { Maximize, MessageCircle, Pencil, Plus, Printer, Settings, Trash2 } from '@lucide/vue'
 import { BarAction } from '@/components/ui/bar-action'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -32,6 +32,23 @@ const editing = ref(true)
           ><Pencil
         /></BarAction>
       </StateExample>
+    </ExampleGroup>
+    <!-- Edit plan's bar (K316): Add tracker, then the tracker on show's Add, its shown name the
+         kind's and its accessible name the tracker's, then its Delete tracker, which asks first. -->
+    <ExampleGroup title="In Edit plan, for the tracker on show">
+      <div class="flex flex-wrap gap-(--bar-gap)">
+        <BarAction label="Add tracker"><Plus /></BarAction>
+        <BarAction id="sg-bar-action-add" label="Add exercise" aria-label="Add exercise to Strength"
+          ><Plus
+        /></BarAction>
+        <BarAction
+          id="sg-bar-action-delete"
+          label="Delete tracker"
+          aria-label="Delete tracker, Strength"
+          ><Trash2
+        /></BarAction>
+        <BarAction label="Settings"><Settings /></BarAction>
+      </div>
     </ExampleGroup>
     <ExampleGroup title="At the Header’s right">
       <div class="flex flex-wrap gap-(--bar-gap)">

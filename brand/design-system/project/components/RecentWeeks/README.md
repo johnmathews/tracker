@@ -2,7 +2,7 @@ An item's last eight weeks, newest first, one line a week: when, its seven marks
 
 ## Use
 
-- **Where:** the Recent weeks row of the ItemPage, the last row, to the right of its heading (K65). It is part of the record layer: quiet, small marks, `ink-secondary` around them. Nothing else uses it.
+- **Where:** the Recent weeks section of the ItemPage, under its heading, by default the last in the right column (K327). It is part of the record layer: quiet, small marks, `ink-secondary` around them. Nothing else uses it.
 - **One line a week**, newest first, up to eight weeks, ending with the week the page was opened from. A newer item shows only the weeks since it first appeared in a plan. Lines are separated by 1px `line` hairlines, with one above the first and one below the last.
 - **When:** "This week" (weight 600) for the current week, otherwise the week's Monday as "26 Oct", in `body` `ink`. The column is as wide as its longest label, so "This week" never wraps.
 - **The seven marks,** Monday to Sunday: each day's DayMark drawing (DayMark, `DayMarkDrawing`) in the device's mark set (K20), max(20px, 24u) square, 6u apart. They are pictures, not buttons: nothing on the line can be pressed. An empty day is the empty `control-border` box. The preview shows the Stamped ticks set. The squiggles and the other sets draw at the same size.
@@ -13,7 +13,7 @@ An item's last eight weeks, newest first, one line a week: when, its seven marks
   - **A week whose goal was 0** shows only the days marked, "2 days", and is never met.
 - **The line above the list,** in `body` `ink-secondary`: "You met the goal in three of the last eight weeks.", with "three of the last eight weeks" in `ink`. Small numbers are words, as in any sentence (voice.md). The line counts the weeks shown, so a week not planned counts as not met. It is left out when no week met its goal, and when only one week shows: the counts already say it.
 - No chart, no totals beyond that line, no run of weeks met, no comparison between weeks.
-- **Sizes:** text at the ItemPage's body size, max(18px, 19u), with 8u above and below each line and 14u between the three columns. **Folded,** text 18n, marks min(24n, 5.4vw) with 3px between them, 10px between the columns. The marks shrink on a narrow phone so a week stays on one line down to 320px wide.
+- **Sizes:** on the ItemPage, compact (K330): text 16u, 3u above and below each line, marks 18u square 4u apart, 14u between the three columns. Elsewhere, text max(18px, 19u), 8u above and below each line. On a tile, a met count is `ink` with its `pen` underline (K326). **Folded,** text 18n, marks min(24n, 5.4vw) with 3px between them, 10px between the columns. The marks shrink on a narrow phone so a week stays on one line down to 320px wide.
 - **Print:** prints as shown, in the light theme's colours on white paper (K16), with the ItemPage.
 
 ## States

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { defineComponent, h, provide } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { LABEL_COLUMN } from '@/lib/labelColumn'
 import { GroupField, groupOffers } from '@/components/ui/group-field'
 
 /** The activity page's Group field (GroupField card, K280). */
@@ -46,16 +48,14 @@ describe('what the Group field offers', () => {
 })
 
 describe('the Group field (K280)', () => {
-  it('is a labelled combobox in plain words, with its hint', () => {
+  it('is a labelled combobox in plain words, with no hint line (K318)', () => {
     mountField()
     expect(input().attributes('role')).toBe('combobox')
     expect(input().attributes('placeholder')).toBe('Add to a group')
     expect(input().attributes('maxlength')).toBe('40')
     expect(wrapper!.get('label').text()).toBe('Group')
-    const hint = document.getElementById(input().attributes('aria-describedby')!)!
-    expect(hint.textContent!.trim()).toBe(
-      'Activities with the same group fold together under its name in the week.',
-    )
+    expect(input().attributes('aria-describedby')).toBeUndefined()
+    expect(wrapper!.text()).not.toContain('fold together')
   })
 
   it('lists the groups with their sizes as it takes focus, and a pick saves it', async () => {
@@ -136,5 +136,45 @@ describe('the Group field (K280)', () => {
   it('waits, disabled, while a new item has no name', () => {
     mountField({ disabled: true })
     expect(input().attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('the Group field beside its label (K321)', () => {
+  it('puts “Group” in the label column and the field to its right on the activity page', () => {
+    const Host = defineComponent({
+      setup() {
+        provide(LABEL_COLUMN, true)
+        return () => h(GroupField, { value: 'Upper body', groups: GROUPS })
+      },
+    })
+    wrapper = mount(Host, { attachTo: document.body })
+    const root = wrapper.get('[data-slot="group-field"]')
+    expect(root.attributes('data-beside')).toBe('')
+    expect(root.classes()).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-[var(--label-col)_minmax(0,1fr)]']),
+    )
+  })
+
+  it('keeps the label over the field elsewhere', () => {
+    mountField()
+    expect(wrapper!.get('[data-slot="group-field"]').attributes('data-beside')).toBeUndefined()
+  })
+
+  it('in the activity modal’s head, puts “Group” at its own width with the words right after it (K330)', async () => {
+    mountField({ inline: true })
+    const root = wrapper!.get('[data-slot="group-field"]')
+    expect(root.attributes('data-inline')).toBe('')
+    expect(root.classes()).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-[auto_minmax(0,1fr)]']),
+    )
+    expect(root.classes()).not.toContain('grid-cols-[var(--label-col)_minmax(0,1fr)]')
+    expect(root.get('label').text()).toBe('Group')
+    expect(input().attributes('placeholder')).toBe('Add to a group')
+    // Its list opens under the words, as in the label column.
+    await input().trigger('focus')
+    const menu = wrapper!.get('[role="listbox"]')
+    expect(menu.element.parentElement).toBe(input().element.parentElement)
+    expect(menu.classes()).toContain('left-[-8px]')
+    expect(options()).toEqual(['Push Ups4 activities', 'Hangs1 activity'])
   })
 })

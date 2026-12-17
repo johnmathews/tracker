@@ -1,21 +1,17 @@
-// A phone held upright, by touch (K98): Edit plan's frame is half its desktop width there (K117).
+// A phone held upright, by touch (K98). Edit plan draws no line along the window's top (K314).
 // The fling test (K116, K118) was removed on 2026-12-10: it timed the browser's momentum frame by
 // frame, and slow machines failed it at random (JOH-32).
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
-import { openApp } from './support'
+import { openApp, settle } from './support'
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-test('Edit plan’s frame is a 4px line along the top on a phone, with no sides (K117, K162)', async ({
-  page,
-}) => {
+test('Edit plan draws no line along the top on a phone either (K314)', async ({ page }) => {
   await openApp(page)
   await page.keyboard.press('e')
-  const widths = await page.locator('[data-slot="edit-frame"]').evaluate((el) => {
-    const s = getComputedStyle(el)
-    return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]
-  })
-  expect(widths).toEqual(['4px', '0px', '0px', '0px'])
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
+  await settle(page)
+  await expect(page.locator('[data-slot="edit-frame"]')).toHaveCount(0)
 })
 
 /**
@@ -92,7 +88,7 @@ test.describe('on an iPad held upright', () => {
   })
 })
 
-test('along the top edge only the week band is pinned, the handle inside it, so iOS Safari fills the status bar with its canvas (K233)', async ({
+test('along the top edge only the week band is pinned, the edit toggle inside it, so iOS Safari fills the status bar with its canvas (K233)', async ({
   page,
 }) => {
   await openApp(page)
@@ -107,23 +103,87 @@ test('along the top edge only the week band is pinned, the handle inside it, so 
       return null
     }
     const band = document.querySelector('[data-slot="week-band"]')!
-    // The handle on show: the band's (the bar's own, pinned, is for a phone on its side).
-    const handle = [...document.querySelectorAll('[data-slot="bar-handle"]')].find(
-      (h) => getComputedStyle(h).display !== 'none',
+    const toggle = [...document.querySelectorAll('[data-slot="edit-toggle"]')].find(
+      (t) => getComputedStyle(t).display !== 'none',
     )!
-    const r = handle.getBoundingClientRect()
     return {
       pinned: [5, 100, 195, 290, 385].map(pinned),
-      handleInBand: band.contains(handle),
-      handle: { top: Math.round(r.top), centre: Math.round(r.left + r.width / 2) },
+      toggleInBand: band.contains(toggle),
+      handles: document.querySelectorAll('[data-slot="bar-handle"]').length,
       canvas:
         getComputedStyle(band).backgroundColor === getComputedStyle(document.body).backgroundColor,
     }
   })
   expect(edge).toEqual({
     pinned: Array(5).fill('week-band'),
-    handleInBand: true,
-    handle: { top: 0, centre: 195 },
+    toggleInBand: true,
+    handles: 0,
     canvas: true,
   })
+})
+
+test('a tap on the band’s edit toggle opens Edit plan, and its pressed twin at the bar’s start closes it; a held finger opens nothing (1A, 2A)', async ({
+  page,
+}) => {
+  await openApp(page)
+  const cdp = await page.context().newCDPSession(page)
+  const band = page.locator('[data-slot="week-band"]')
+  const bar = page.locator('[data-slot="bar"]')
+  const done = page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })
+  const toggle = band.getByRole('button', { name: 'Edit plan' })
+  /** A finger held a second at (x, y), then lifted. */
+  const holdAt = async (x: number, y: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await page.waitForTimeout(1000)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(300)
+  }
+  // The margin and a row's name, held: nothing opens.
+  await holdAt(6, 500)
+  await expect(done).toHaveCount(0)
+  const name = (await page.getByTestId('item-name').first().boundingBox())!
+  await holdAt(name.x + 4, name.y + name.height / 2)
+  await expect(done).toHaveCount(0)
+  // At the left end of the week's line, level with the title.
+  const t = (await toggle.boundingBox())!
+  const title = (await band.locator('h1').boundingBox())!
+  expect(t.width).toBe(44)
+  expect(t.x).toBeLessThan(16)
+  expect(t.x + t.width).toBeLessThan(title.x)
+  expect(Math.abs(t.y + t.height / 2 - (title.y + title.height / 2))).toBeLessThan(4)
+  // A finger's tap where it is (Playwright's own tap scrolls first, onto the last tracker).
+  /** The tracker on show: the screen whose top is in the window's upper half. */
+  const screen = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('section[data-planner-screen]')].findIndex((s) => {
+        const top = s.getBoundingClientRect().top
+        return top >= 0 && top < innerHeight / 2
+      }),
+    )
+  const before = await screen()
+  await page.touchscreen.tap(t.x + t.width / 2, t.y + t.height / 2)
+  await expect(done).toHaveCount(1)
+  await expect(bar).toHaveClass(/sticky/)
+  // The bar slides in (K210): measured at rest, both at once.
+  await settle(page)
+  await expect(bar.getByRole('button', { name: 'Edit plan', pressed: true })).toBeVisible()
+  const [p, label] = await page.evaluate(() =>
+    ['[data-slot="bar"] [data-slot="edit-toggle"]', '[data-testid="week-label"]'].map((q) => {
+      const r = document.querySelector(q)!.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    }),
+  )
+  // The folded bar's first line: the toggle at its left, the week centred.
+  expect(p!.x).toBeLessThan(16)
+  expect(Math.abs(p!.y + p!.height / 2 - (label!.y + label!.height / 2))).toBeLessThan(6)
+  expect(Math.abs(label!.x + label!.width / 2 - 195)).toBeLessThan(2)
+  // The tracker on show stays (K115).
+  expect(await screen()).toBe(before)
+  await holdAt(6, 600)
+  await expect(done).toHaveCount(1)
+  await page.touchscreen.tap(p!.x + p!.width / 2, p!.y + p!.height / 2)
+  await expect(done).toHaveCount(0)
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await settle(page)
+  expect(await screen()).toBe(before)
 })

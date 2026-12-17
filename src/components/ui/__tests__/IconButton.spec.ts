@@ -16,6 +16,39 @@ describe('IconButton', () => {
     expect(button.text()).toBe('')
   })
 
+  it('is a link with `href`, in the same look, named by its label (W2)', () => {
+    const wrapper = mount(IconButton, {
+      props: { label: 'Work for Strength', href: '#/work/exercise' },
+      slots: { default: () => h(ChevronLeft) },
+    })
+    const link = wrapper.get('a')
+    expect(link.attributes('href')).toBe('#/work/exercise')
+    expect(link.attributes('aria-label')).toBe('Work for Strength')
+    expect(link.attributes('type')).toBeUndefined()
+    expect(link.attributes('data-slot')).toBe('icon-button')
+    expect(link.classes()).toEqual(expect.arrayContaining(['size-11', 'rounded-md', 'text-ink']))
+    expect(wrapper.find('button').exists()).toBe(false)
+  })
+
+  it('has the week’s size (W7, Q2 A): a --week-ib target and a --week-ib-icon icon', () => {
+    const base = mount(IconButton, {
+      props: { label: 'Previous week' },
+      slots: { default: () => h(ChevronLeft) },
+    }).get('button')
+    expect(base.attributes('data-size')).toBe('base')
+    expect(base.classes()).toContain('size-11')
+    const week = mount(IconButton, {
+      props: { label: 'Edit plan', size: 'week' },
+      slots: { default: () => h(ChevronLeft) },
+    }).get('button')
+    expect(week.attributes('data-size')).toBe('week')
+    expect(week.classes()).toEqual(
+      expect.arrayContaining(['size-(--week-ib)', '[&_svg]:size-(--week-ib-icon)']),
+    )
+    expect(week.classes()).not.toContain('size-11')
+    expect(iconButtonVariants({ size: 'week' })).toContain('size-(--week-ib)')
+  })
+
   it('requires a label at the type level', () => {
     // vue-tsc fails `npm run type-check` here if `label` ever becomes optional.
     // @ts-expect-error label is required
@@ -60,6 +93,16 @@ describe('IconButton', () => {
       ]),
     )
     expect(button.classes()).not.toContain('border-control-border')
+  })
+
+  it('draws a toggle the same pressed or not: no ink square, the tile on hover (K315)', () => {
+    const button = mount(IconButton, {
+      props: { label: 'Edit plan' },
+      attrs: { 'aria-pressed': 'true' },
+    }).get('button')
+    expect(button.attributes('aria-pressed')).toBe('true')
+    expect(button.classes()).toContain('hover:not-disabled:not-aria-disabled:bg-tile')
+    expect(button.classes().filter((c) => c.includes('aria-pressed'))).toEqual([])
   })
 
   it('draws the control border when outlined', () => {

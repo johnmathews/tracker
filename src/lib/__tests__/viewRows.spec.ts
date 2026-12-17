@@ -63,4 +63,13 @@ describe('the view’s rows, as Edit plan opens (K281)', () => {
     expect(viewRows.size).toBe(0)
     expect(viewRowStyle('exercise', true)).toEqual({})
   })
+
+  it('leaves out a tight list on a laptop, whose rows are each their own height (Q7 B)', () => {
+    page()
+    // main.css sets `--grid-row-fill: auto` there; Edit plan's rows, the same content, keep it.
+    document
+      .querySelector<HTMLElement>('[data-tracker="exercise"] [role="grid"]')!
+      .style.setProperty('--grid-row-fill', 'auto')
+    expect([...measureViewRows(document)]).toEqual([])
+  })
 })

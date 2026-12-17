@@ -1,4 +1,4 @@
-<!-- @dsCard group="Basics" height=400 subtitle="44px square, 20px Lucide icon, always a label; quiet and outlined" -->
+<!-- @dsCard group="Basics" height=400 subtitle="44px square, 20px Lucide icon, always a label; quiet and outlined; the week's size, 30px in 48px on a laptop (K305); a toggle, pressed (K294), drawn the same (K315); a link in the same look (K296)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -18,9 +18,13 @@
   .icon-btn:hover, .icon-btn.is-hover, .icon-btn[aria-expanded="true"] { background: var(--tile); }
   .icon-btn:focus-visible, .icon-btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
   .icon-btn.outlined { border-color: var(--control-border); }
-  .icon-btn.pen { color: var(--ink-secondary); }
-  .icon-btn.pen:hover, .icon-btn.pen.is-hover { color: var(--ink); }
   .icon-btn:disabled { opacity: .4; cursor: not-allowed; background: transparent; }
+  /* The week's size (K305), at u = 1 (a 1280×800 laptop): a 30px icon in a 48px target, in
+     ink-secondary, ink on hover; a phone's is 26px in 44px. A link has no underline. */
+  .icon-btn.week { width: 48px; height: 48px; color: var(--ink-secondary); text-decoration: none; }
+  .icon-btn.week svg { width: 30px; height: 30px; }
+  .icon-btn.week:hover, .icon-btn.week.is-hover { color: var(--ink); }
+  /* A toggle, pressed (aria-pressed): drawn as unpressed, the state for a screen reader (K315). */
   @media (prefers-reduced-motion: no-preference) {
     .icon-btn { transition: background-color 120ms ease-out; }
   }
@@ -43,12 +47,34 @@
   </div>
 </section>
 <section aria-labelledby="h-row">
-  <h2 class="label" id="h-row">The item name's pen (K121): ink-secondary, ink on hover</h2>
+  <h2 class="label" id="h-row">The week's size (K305): the band's Add (K304), the way back (K311)</h2>
   <div class="row">
-    <div class="cell"><p class="caption state">Rename</p>
-      <button class="icon-btn pen" type="button" aria-label="Rename Push-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></div>
+    <div class="cell"><p class="caption state">Add</p>
+      <button class="icon-btn week" type="button" aria-label="Add exercise to Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+    <div class="cell"><p class="caption state">Back, hover</p>
+      <a class="icon-btn week is-hover" href="#" aria-label="Back to the week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a></div>
+  </div>
+</section>
+<section aria-labelledby="h-toggle">
+  <h2 class="label" id="h-toggle">A toggle (K293, K294): the edit toggle by the week, and pressed in Edit plan, drawn the same (K315)</h2>
+  <div class="row">
+    <div class="cell"><p class="caption state">Off</p>
+      <button class="icon-btn week" type="button" aria-label="Edit plan" aria-pressed="false" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></button></div>
     <div class="cell"><p class="caption state">Hover</p>
-      <button class="icon-btn pen is-hover" type="button" aria-label="Rename Pull-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></div>
+      <button class="icon-btn week is-hover" type="button" aria-label="Edit plan" aria-pressed="false" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></button></div>
+    <div class="cell"><p class="caption state">Pressed</p>
+      <button class="icon-btn week" type="button" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></button></div>
+    <div class="cell"><p class="caption state">Pressed, focus</p>
+      <button class="icon-btn week is-focus" type="button" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></button></div>
+  </div>
+</section>
+<section aria-labelledby="h-link">
+  <h2 class="label" id="h-link">A link (K296): the week's Work, alone at the band's right end (K304)</h2>
+  <div class="row">
+    <div class="cell"><p class="caption state">Work</p>
+      <a class="icon-btn week" href="#" aria-label="Work for Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg></a></div>
+    <div class="cell"><p class="caption state">Hover</p>
+      <a class="icon-btn week is-hover" href="#" aria-label="Work for Cardio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg></a></div>
   </div>
 </section>
 <section aria-labelledby="h-outlined">

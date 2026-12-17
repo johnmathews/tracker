@@ -2,6 +2,7 @@
 import { useId, type HTMLAttributes } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import { useLabelColumn } from '@/lib/labelColumn'
 import { segmentedControlVariants, segmentVariants } from '.'
 
 /** A visible label ("Theme"), or, when the segment words name the choice themselves
@@ -23,6 +24,17 @@ const props = defineProps<
 
 const model = defineModel<string>({ required: true })
 
+defineSlots<{
+  /** Content after the segments, beside them: Weight's number in kg (K268). */
+  default?: () => unknown
+}>()
+
+/**
+ * In a label column (the activity's page, K321): the label at the left and the segments to its
+ * right, or under it when they don't fit beside it.
+ */
+const beside = useLabelColumn()
+
 const labelId = useId()
 
 if (!props.label && !props.ariaLabel) {
@@ -40,29 +52,51 @@ function onValue(value: unknown): void {
   <div
     v-if="label || ariaLabel"
     data-slot="segmented-control"
-    :class="cn('flex max-w-full flex-col items-start gap-1', disabled && 'opacity-40', props.class)"
+    :data-beside="beside ? '' : undefined"
+    :class="
+      cn(
+        'flex max-w-full',
+        beside
+          ? 'flex-row flex-wrap items-center gap-x-(--label-gap) gap-y-2'
+          : 'flex-col items-start gap-1',
+        disabled && 'opacity-40',
+        props.class,
+      )
+    "
   >
-    <span v-if="label" :id="labelId" data-slot="segmented-control-label" class="label text-ink">
+    <span
+      v-if="label"
+      :id="labelId"
+      data-slot="segmented-control-label"
+      class="label text-ink"
+      :class="beside && 'shrink-0 grow-0 basis-(--label-col)'"
+    >
       {{ label }}
     </span>
-    <ToggleGroupRoot
-      type="single"
-      :model-value="model"
-      :disabled="disabled"
-      :aria-labelledby="label ? labelId : undefined"
-      :aria-label="label ? undefined : ariaLabel"
-      :aria-disabled="disabled ? 'true' : undefined"
-      :class="segmentedControlVariants()"
-      @update:model-value="onValue"
+    <div
+      data-slot="segmented-control-value"
+      class="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2"
     >
-      <ToggleGroupItem
-        v-for="option in options"
-        :key="option.value"
-        :value="option.value"
-        :class="segmentVariants()"
+      <ToggleGroupRoot
+        type="single"
+        :model-value="model"
+        :disabled="disabled"
+        :aria-labelledby="label ? labelId : undefined"
+        :aria-label="label ? undefined : ariaLabel"
+        :aria-disabled="disabled ? 'true' : undefined"
+        :class="segmentedControlVariants()"
+        @update:model-value="onValue"
       >
-        {{ option.label }}
-      </ToggleGroupItem>
-    </ToggleGroupRoot>
+        <ToggleGroupItem
+          v-for="option in options"
+          :key="option.value"
+          :value="option.value"
+          :class="segmentVariants()"
+        >
+          {{ option.label }}
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
+      <slot />
+    </div>
   </div>
 </template>

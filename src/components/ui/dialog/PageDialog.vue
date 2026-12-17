@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import { provide, useId, useTemplateRef, watch, type HTMLAttributes } from 'vue'
+import { X } from '@lucide/vue'
+import {
+  DialogClose,
+  DialogContent,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+} from 'reka-ui'
+import { cn } from '@/lib/utils'
+import type { SectionLook } from '@/lib/storage'
+import { IconButton } from '@/components/ui/icon-button'
+import { PAGE_DIALOG, pageDialogVariants, scrimVariants, type PageDialogVariants } from '.'
+
+const props = withDefaults(
+  defineProps<{
+    /** The dialog's name, shown in its head: "New tracker", or the kind ("Exercise"). */
+    title: string
+    /**
+     * The title as the kind over a page ("Exercise", "New exercise"): small, in ink-secondary.
+     * Folded, the page shows the kind itself, and the head's copy is for screen readers only.
+     * Otherwise the title is the dialog's heading, an h2.
+     */
+    kicker?: boolean
+    /** `full` the window's height less the margins; `fit` as tall as its content, up to that. */
+    height?: PageDialogVariants['height']
+    /** A foot under the body for the content's actions (New tracker's Cancel and Add tracker). */
+    foot?: boolean
+    /**
+     * The activity's compact modal (K330, mockup 261217-compact-activity-modal): a head with a
+     * line under it that holds the page's name under the title and its Group beside them (on a
+     * laptop), at the activity page's compact sizes, and a tighter body.
+     */
+    compact?: boolean
+    /**
+     * How the page in it sets its sections apart (K326): `tiles`, `dividers` or `bands`, on the
+     * panel as `data-section-look`, so the modal and the phone's sheet draw it.
+     */
+    sectionLook?: SectionLook
+    /** Classes for the panel. */
+    class?: HTMLAttributes['class']
+  }>(),
+  { height: 'full' },
+)
+
+defineSlots<{
+  /** The content's own actions, in the head before ×: ItemPage's Arrange sections. */
+  actions?: () => unknown
+  /** The body, which scrolls inside. */
+  default?: () => unknown
+  /** The foot's actions, at its right: secondary first, then the primary. */
+  foot?: () => unknown
+}>()
+
+const emit = defineEmits<{
+  /**
+   * On close, before focus goes back to what opened the dialog. `preventDefault()` keeps it from
+   * moving, for a consumer that puts it somewhere of its own (App: the week's + or the name).
+   */
+  closeAutoFocus: [event: Event]
+}>()
+
+const open = defineModel<boolean>('open', { default: false })
+
+const body = useTemplateRef<HTMLElement>('body')
+
+// The head's and the foot's places for the content's own controls, which it can teleport to.
+const actionsId = useId()
+const footId = useId()
+const nameId = useId()
+const besideId = useId()
+provide(PAGE_DIALOG, {
+  actions: `[id="${actionsId}"]`,
+  get foot() {
+    return props.foot ? `[id="${footId}"]` : null
+  },
+  get name() {
+    return props.compact ? `[id="${nameId}"]` : null
+  },
+  get beside() {
+    return props.compact ? `[id="${besideId}"]` : null
+  },
+})
+
+// What had focus as the dialog opened, which gets it back on close (the card); also when it
+// mounts already open (an address that opens it).
+let opener: HTMLElement = document.body
+watch(
+  open,
+  (isOpen) => {
+    if (isOpen) opener = document.activeElement as HTMLElement
+  },
+  { immediate: true },
+)
+
+// On open, focus stays where the content put it (ItemPage: the new item's name, or the activity's
+// name as its heading); with nowhere chosen, it goes to the body's first control, not × before it.
+function onOpenAutoFocus(event: Event): void {
+  event.preventDefault()
+  const panel = event.currentTarget as HTMLElement | null
+  if (panel?.contains(document.activeElement)) return
+  const first = body.value?.querySelector<HTMLElement>(
+    'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]',
+  )
+  ;(first ?? panel)?.focus()
+}
+
+function onCloseAutoFocus(event: Event): void {
+  emit('closeAutoFocus', event)
+  if (event.defaultPrevented) return
+  event.preventDefault()
+  // Without scrolling: the page behind stays where it was (the card).
+  if (opener.isConnected) opener.focus({ preventScroll: true })
+}
+</script>
+
+<!--
+  A page in a modal (brand/design-system/project/components/Dialog, Page): Reka UI's modal Dialog,
+  centred over the system's scrim, its head (the title, the content's actions, ×) and foot staying
+  put while the body scrolls. Compact (K330), the head has a line under it and room for the page's
+  name under the title and its Group beside them. The page behind doesn't move while it is open: Reka locks the page's
+  scroll, and wheel and touch events, inside the dialog or on the scrim, stop here, so the page's
+  own listeners (the screens' sprint and swipe, K38, K98) never hear them.
+-->
+<template>
+  <DialogRoot v-model:open="open">
+    <DialogPortal>
+      <DialogOverlay
+        data-slot="page-dialog-scrim"
+        :class="scrimVariants()"
+        @wheel.prevent.stop
+        @touchstart.stop
+        @touchmove.prevent.stop
+        @touchend.stop
+        @touchcancel.stop
+      />
+      <DialogContent
+        data-slot="page-dialog"
+        :data-compact="compact ? '' : undefined"
+        :data-section-look="sectionLook"
+        aria-modal="true"
+        :aria-describedby="undefined"
+        :class="cn(pageDialogVariants({ height }), props.class)"
+        @open-auto-focus="onOpenAutoFocus"
+        @close-auto-focus="onCloseAutoFocus"
+        @wheel.stop
+        @touchstart.stop
+        @touchmove.stop
+        @touchend.stop
+        @touchcancel.stop
+      >
+        <div
+          data-slot="page-dialog-head"
+          class="flex shrink-0 items-center justify-end gap-2"
+          :class="
+            compact
+              ? 'border-b border-line pt-[max(10px,calc(var(--u)*10))] pr-[max(14px,calc(var(--u)*14))] pb-[max(8px,calc(var(--u)*8))] pl-[max(24px,calc(var(--u)*24))] print:flex print:border-0 print:p-0 folded:border-0 folded:pt-2 folded:pr-2 folded:pb-0 folded:pl-4'
+              : 'pt-[calc(var(--u)*20)] pr-[calc(var(--u)*20)] pl-[max(24px,calc(var(--u)*32))] print:hidden folded:pt-2 folded:pr-2 folded:pl-4'
+          "
+        >
+          <!-- The title, the page's name under it and its Group beside them (compact). -->
+          <div class="mr-auto flex min-w-0 items-end gap-x-[max(40px,calc(var(--u)*40))]">
+            <div class="flex min-w-0 flex-col">
+              <DialogTitle
+                data-slot="page-dialog-title"
+                :as="kicker ? 'p' : 'h2'"
+                class="min-w-0"
+                :class="
+                  kicker
+                    ? 'label text-(length:--set-label) leading-snug text-ink-secondary folded:sr-only'
+                    : 'title-2 text-(length:--set-h2) leading-tight text-ink'
+                "
+                >{{ title }}</DialogTitle
+              >
+              <div v-if="compact" :id="nameId" class="contents" />
+            </div>
+            <div v-if="compact" :id="besideId" class="contents" />
+          </div>
+          <div :id="actionsId" class="contents print:hidden"><slot name="actions" /></div>
+          <DialogClose as-child>
+            <IconButton
+              label="Close"
+              size="week"
+              :class="
+                compact &&
+                'size-[max(40px,calc(var(--u)*40))] print:hidden folded:size-11 [&_svg]:size-[max(24px,calc(var(--u)*24))] folded:[&_svg]:size-[26px]'
+              "
+              ><X
+            /></IconButton>
+          </DialogClose>
+        </div>
+        <div
+          ref="body"
+          data-slot="page-dialog-body"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible print:p-0"
+          :class="
+            compact
+              ? 'px-[max(24px,calc(var(--u)*24))] pt-[max(12px,calc(var(--u)*12))] pb-[max(18px,calc(var(--u)*18))] folded:px-4 folded:pt-1 folded:pb-6'
+              : 'px-[max(24px,calc(var(--u)*32))] pb-[max(24px,calc(var(--u)*32))] folded:px-4 folded:pb-6'
+          "
+        >
+          <slot />
+        </div>
+        <div
+          v-if="foot"
+          :id="footId"
+          data-slot="page-dialog-foot"
+          class="flex shrink-0 flex-wrap justify-end gap-3 border-t border-line px-[max(24px,calc(var(--u)*32))] py-[max(16px,calc(var(--u)*20))] print:hidden folded:px-4"
+        >
+          <slot name="foot" />
+        </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
+</template>

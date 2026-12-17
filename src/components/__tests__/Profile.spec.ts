@@ -73,7 +73,7 @@ describe('the Profile page (K106)', () => {
   it('opens at #/profile with no bar: Back to the week, the title, then its three sections', async () => {
     await openProfile()
     expect(wrapper.find('[data-testid="settings-button"]').exists()).toBe(false)
-    expect(page().get('a').text()).toBe('Back to the week')
+    expect(page().get('a').attributes('aria-label')).toBe('Back to the week')
     expect(page().get('a').attributes('href')).toBe('#/')
     expect(page().get('h1').text()).toBe('Profile')
     expect(document.activeElement).toBe(page().get('h1').element)

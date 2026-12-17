@@ -68,7 +68,7 @@ afterEach(() => {
 })
 
 describe('Settings without goals and account (K107)', () => {
-  it('has Appearance, Daily goal, Your data and Connections; goals and Sign out are on Profile', async () => {
+  it('has Appearance, Daily goal, Your data, Connections and Labs; goals and Sign out are on Profile', async () => {
     await openSettings()
     const page = wrapper.get('[data-testid="settings-page"]')
     expect(page.findAll('[role="tab"]').map((t) => t.text())).toEqual([
@@ -76,8 +76,9 @@ describe('Settings without goals and account (K107)', () => {
       'Daily goal',
       'Your data',
       'Connections',
+      'Labs',
     ])
-    for (const tab of ['appearance', 'daily-goal', 'data', 'connections'] as const) {
+    for (const tab of ['appearance', 'daily-goal', 'data', 'connections', 'labs'] as const) {
       await page.get(`[data-testid="settings-tab-${tab}"]`).trigger('mousedown')
       await settle()
       expect(page.find('[data-testid="goals"]').exists()).toBe(false)
@@ -291,6 +292,117 @@ describe('Daily goal in Settings (K85)', () => {
       goals: 'Run 5 km.',
       limits: '',
     })
+  })
+})
+
+describe('Shade even weeks in Settings', () => {
+  const shade = () => wrapper.get('[data-testid="shade-weeks"]')
+
+  it('is a switch under Appearance, off by default, with what it does', async () => {
+    await openSettings({ tab: 'appearance' })
+    expect(shade().attributes('data-slot')).toBe('switch')
+    expect(shade().text()).toBe('Shade even weeks')
+    expect(shade().attributes('aria-checked')).toBe('false')
+    const hint = document.getElementById(shade().attributes('aria-describedby')!)!
+    expect(hint.textContent).toContain(
+      'In Last 7 days and Last 14 days, even weeks get a darker background, so you can see where a week starts.',
+    )
+    expect(usePlannerStore().shadeWeeksKnown).toBe(false)
+    expect(puts()).toEqual([])
+  })
+
+  it('turned on, saves with the account and survives a reload from the server', async () => {
+    await openSettings({ tab: 'appearance' })
+    await shade().trigger('click')
+    await settle()
+    expect(shade().attributes('aria-checked')).toBe('true')
+    expect(puts()).toEqual([{ ...SENT, shadeWeeks: true, goals: 'Ten pull-ups by March.' }])
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ shadeWeeks: true })
+    expect(localStorage.getItem(SETTINGS_KEY)).toBeNull()
+
+    wrapper.unmount()
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    await settle()
+    expect(shade().attributes('aria-checked')).toBe('true')
+    expect(usePlannerStore().shadeWeeks).toBe(true)
+  })
+
+  it('reads an on from the cache when the server is out of reach', async () => {
+    await openSettings({
+      saved: { ...PICKS, goals: '', limits: '', shadeWeeks: true },
+      offline: true,
+      tab: 'appearance',
+    })
+    expect(shade().attributes('aria-checked')).toBe('true')
+  })
+})
+
+describe('Labs in Settings', () => {
+  const control = () => wrapper.get('[data-testid="section-look-control"]')
+  const segment = (name: string) =>
+    control()
+      .findAll('button')
+      .find((b) => b.text() === name)!
+
+  it('is the last tab, at #/settings/labs, with its heading and the Activity sections row', async () => {
+    await openSettings({ tab: 'labs' })
+    const page = wrapper.get('[data-testid="settings-page"]')
+    expect(page.get('[aria-selected="true"]').text()).toBe('Labs')
+    expect(page.findAll('[role="tab"]').at(-1)!.text()).toBe('Labs')
+    expect(page.findAll('h2').map((h) => h.text())).toEqual(['Labs'])
+    expect(page.get('[data-slot="segmented-control-label"]').text()).toBe('Activity sections')
+    expect(
+      control()
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Tiles', 'Dividers', 'Bands'])
+    expect(segment('Tiles').attributes('aria-pressed')).toBe('true')
+    expect(page.get('[data-testid="section-look-hint"]').text()).toBe(
+      'How the activity page sets its sections apart. Try each one on an activity.',
+    )
+    // Unknown until the server says or the person picks: nothing is sent for it.
+    expect(usePlannerStore().sectionLookKnown).toBe(false)
+    expect(puts()).toEqual([])
+  })
+
+  it('opens by its tab and moves the address with it', async () => {
+    await openSettings({ tab: 'appearance' })
+    await wrapper.get('[data-testid="settings-tab-labs"]').trigger('mousedown')
+    await settle()
+    expect(location.hash).toBe('#/settings/labs')
+    expect(wrapper.find('[data-testid="section-look-control"]').exists()).toBe(true)
+  })
+
+  it('picked, saves with the account; a reload from the server keeps it', async () => {
+    await openSettings({ tab: 'labs' })
+    await segment('Dividers').trigger('click')
+    await settle()
+    expect(segment('Dividers').attributes('aria-pressed')).toBe('true')
+    expect(usePlannerStore().sectionLook).toBe('dividers')
+    expect(puts()).toEqual([{ ...SENT, sectionLook: 'dividers', goals: 'Ten pull-ups by March.' }])
+    expect(api.accounts.get(USER)!.settings!.sectionLook).toBe('dividers')
+    expect(localStorage.getItem(SETTINGS_KEY)).toBeNull()
+
+    wrapper.unmount()
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    await settle()
+    expect(segment('Dividers').attributes('aria-pressed')).toBe('true')
+    expect(usePlannerStore().sectionLook).toBe('dividers')
+  })
+
+  it('reads the account’s look from the cache when the server is out of reach', async () => {
+    await openSettings({
+      saved: { ...PICKS, goals: '', limits: '', sectionLook: 'bands' },
+      offline: true,
+      tab: 'labs',
+    })
+    expect(segment('Bands').attributes('aria-pressed')).toBe('true')
   })
 })
 

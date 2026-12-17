@@ -281,18 +281,30 @@ describe('the planner grids (W10)', () => {
         'Print…',
         // The last action (K106): it opens the profile menu.
         'Profile',
-        // A plain tracker's title line ends with its Work page's link (K291); Food has none.
+        // The edit toggle and the tracker on show's Add at the week band's left end, and its
+        // Work at the right end (1A, W2, W7).
+        'Edit plan',
+        'Add exercise to Strength',
+        'Work for Strength',
+        // Each title line's own toggle and Add, then Work after the title, shown on a short screen
+        // only (CSS, which jsdom lacks, hides them here); Food has no Work.
+        'Edit plan',
+        'Add exercise to Strength',
         'Work for Strength',
         'Push-ups, Friday 23 October, today',
-        // The PlannerScreen's arrows between the screens (K42); the handle is for a finger only.
+        // The PlannerScreen's arrows between the screens (K42).
         'Go to Cardio',
         'Back to Strength',
+        'Edit plan',
+        'Add cardio to Cardio',
         'Work for Cardio',
         // Cardio's grid, empty until something is planned (K90), has its day names: its one stop
         // is Monday's, where a rest day can still be marked (K223).
         'Mon 19 October, rest day',
         'Go to Food',
         'Back to Cardio',
+        'Edit plan',
+        'Add food to Food',
         'Vegetables, Friday 23 October, today',
       ])
     })

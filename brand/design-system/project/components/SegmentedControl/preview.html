@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=330 subtitle="Two to five choices, one selected in ink; theme, measure and per-side" -->
+<!-- @dsCard group="Forms" height=520 subtitle="Two to five choices, one selected in ink; theme, measure and per-side; beside its label on an activity's page (K321), and Weight with its kg box after it (K329)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -24,6 +24,21 @@
   @media (prefers-reduced-motion: no-preference) {
     .seg button { transition: background-color 120ms ease-out, color 120ms ease-out; }
   }
+  /* Beside its label (K321): inside an activity's page, the label in a 176px column, the control
+     24px to its right; too wide for the room, it wraps under its label. Weight's number follows
+     the segments. */
+  .beside-list { display: flex; flex-direction: column; gap: 8px; margin-top: var(--space-6); max-width: 560px; }
+  .field.beside { display: flex; flex-flow: row wrap; align-items: center; gap: 8px 12px; }
+  .field.beside > .label { flex: 0 0 112px; }
+  .field.beside .value { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; }
+  /* The activity page's compact size (K330): 36px tall, 16px type. Weight's kg box (K329). */
+  .field.beside .seg button { height: 34px; padding: 0 12px; font-size: 16px; }
+  .kg { display: inline-flex; align-items: center; width: 92px; height: 36px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); font-size: 16px; }
+  .kg input { flex: 1; width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; }
+  .kg span { padding-left: 4px; color: var(--ink-secondary); }
+  .kg:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .kg input:focus-visible { outline: none; }
+  @media (max-width: 639px) { .field.beside > .label { flex-basis: 100%; } .field.beside .seg button, .kg { height: 44px; } }
 </style>
 </head>
 <body>
@@ -58,6 +73,11 @@
       <div class="seg" role="group" aria-labelledby="l5" aria-disabled="true">
         <button type="button" tabindex="0" aria-pressed="true" disabled>Per set</button><button type="button" tabindex="-1" aria-pressed="false" disabled>Each side</button>
       </div></div></div>
+</div>
+<p class="caption state" style="margin-top: var(--space-6)">Beside its label, on an activity’s page (K321, K330); Weight’s kg box follows its segments (K329)</p>
+<div class="beside-list">
+  <div class="field beside"><span class="label" id="b1">Measure</span><div class="value"><div class="seg" role="group" aria-labelledby="b1"><button type="button" tabindex="0" aria-pressed="true">Reps</button><button type="button" tabindex="-1" aria-pressed="false">Time</button><button type="button" tabindex="-1" aria-pressed="false">Steps</button><button type="button" tabindex="-1" aria-pressed="false">Run</button></div></div></div>
+  <div class="field beside"><span class="label" id="b2">Weight</span><div class="value"><div class="seg" role="group" aria-labelledby="b2"><button type="button" tabindex="-1" aria-pressed="false">Bodyweight</button><button type="button" tabindex="0" aria-pressed="true">In kg</button></div><span class="kg"><input inputmode="decimal" value="16" placeholder="0" aria-label="Weight in kg"><span aria-hidden="true">kg</span></span></div></div>
 </div>
 <script>
 (() => {
