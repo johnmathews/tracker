@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-14T21:26:13Z",
+    "at": "2026-12-17T07:11:29Z",
     "via": "Claude Code",
-    "note": "K281-K285: Edit plan keeps the view's row height and box size (WeekGrid, PlannerScreen); a group is renamed by clicking its name in Edit plan, and a new group opens with its name selected (GroupRow, TitleField); the focus ring stays off after a press (K283); on a phone on its side Edit plan keeps the bar folded and one title line with Add and More, and the first tracker's line ends with the page's title (Header, SectionHeader)."
+    "note": "K286-K291: a mid-week change counts from a day: the from-day line and its Change day picker (FromDay, Popover, ItemPage); the chip says the change, \"3 × 12 → 15 from Thu\" (Chip), and each day counts against its own sets (DayMark); one sentence in the plan says what changed (ItemPage); the Work chart on a plain activity, labelled by date, and the tracker's Work page, reached from \"Work\" on its title line (WorkChart, PlannerScreen)."
   },
   "layout": "files",
   "libraries": [],
