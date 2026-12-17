@@ -43,8 +43,9 @@ jobs:
   # focus ring, and focus clear of the sticky name column, against the dev server with /api mocked.
   e2e:
     runs-on: ubuntu-latest
-    # The suite runs 7 to 10 minutes on GitHub's runners; a retry or two must not cut it off.
-    timeout-minutes: 15
+    # The suite runs 13 to 17 minutes on GitHub's runners (381 tests in December 2026); a slow
+    # runner or a retry or two must not cut it off.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

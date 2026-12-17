@@ -276,6 +276,9 @@ looks, chosen in Labs (W17); "A Table (Recommended)"; "A Two lists (Recommended)
   in proportion to its size, and the title was scaled once by room over width. It now measures
   again until it fits (K300's fit, `WeekHeader.vue`), with a unit test that narrows the way Linux
   did. The Mac drew it to fit, so the local run passed.
+- The second run on main was cancelled at the e2e job's 15-minute limit, at test 328 of 381: the
+  suite had taken 13.5 minutes on the first run, and a slower runner went over. The limit is now
+  25 minutes.
 
 ## 5. Found along the way
 
