@@ -48,6 +48,14 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note-line strong { font-weight: 600; } .note-line em { font-style: normal; }
   .note-line .note-link { text-decoration: underline; text-underline-offset: 2px; }
+  /* A note hidden from the week (K335, K340): no note line, a NoteMark after the chips that opens
+     it (NoteMark card). Its target is 44px round the corner; under the pointer it turns ink. */
+  .nmk { position: relative; flex: none; align-self: flex-start; width: 10px; height: 10px; margin-top: 8.4px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .nmk::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  .nmk::after { content: ""; position: absolute; inset: 0; background: var(--ink-secondary); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  .nmk:hover::after, .nmk[aria-expanded="true"]::after { background: var(--ink); }
+  .nmk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .print .nmk { display: none; }
   .goal { color: var(--ink-secondary); }
   /* A row's chips sit one size above the Chip card's label, at 18 (K46); on screen with no fill or
      side padding, at 400 and a 1.25 line (K342). Paper keeps the outlined chip. */
@@ -219,7 +227,7 @@
 </style>
 </head>
 <body>
-<p class="variant label">On screen, Band in Green. Today is Thursday, a rest day whose marks also meet the pick; Saturday is planned as one. Press a day to step its mark, a name to open its page, or a day's name to mark it as a rest day.</p>
+<p class="variant label">On screen, Band in Green. Today is Thursday, a rest day whose marks also meet the pick; Saturday is planned as one. Pull-ups' note is hidden from the week: its NoteMark follows the chip (K335, K340). Press a day to step its mark, a name to open its page, or a day's name to mark it as a rest day.</p>
 <div class="scroller" id="screen" data-rest-look="band" data-rest-colour="green">
   <table class="grid" role="grid" aria-label="Exercises, week of 19 October">
     <colgroup><col class="c-name"><col span="7"></colgroup>
@@ -241,7 +249,7 @@
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Push-ups, Sunday 25 October"></button></div></td>
       </tr>
       <tr role="row" data-goal="3">
-        <th scope="row" role="rowheader" tabindex="-1"><span class="nl"><a class="name" href="#/item/exercise/pull-ups" tabindex="-1">Pull-ups</a><span class="chip label">3 × 5</span></span></th>
+        <th scope="row" role="rowheader" tabindex="-1"><span class="nl"><a class="name" href="#/item/exercise/pull-ups" tabindex="-1">Pull-ups</a><span class="chip label">3 × 5</span><button type="button" class="nmk" tabindex="-1" aria-haspopup="dialog" aria-expanded="false" aria-label="Pull-ups: a hidden note"></button></span></th>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-mark="great" data-drawing="solid" class="mark" tabindex="-1" aria-pressed="true" aria-label="Pull-ups, Monday 19 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="zigzag" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Tuesday 20 October"></button></div></td>
         <td role="gridcell" class="d"><div class="day"><button type="button" data-drawing="hatch" class="mark" tabindex="-1" aria-pressed="false" aria-label="Pull-ups, Wednesday 21 October"></button></div></td>

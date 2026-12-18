@@ -1133,7 +1133,7 @@ from `261218-week-rows`, decided in two rounds (K340 to K344).
 
 | ID | Decision | Why |
 | --- | --- | --- |
-| K332 | The activity modal gets a foot bar. Delete sits at its right end, bottom right, with `trash-2`. On a just-added activity, Add another sits left of it. Add another clears the modal for the next new activity in the same tracker, with the cursor in the name. Enter in a new activity's name adds it and moves focus to Add another, so a second Enter starts the next one. Delete says "Delete" and does what Remove did (K127): it takes the activity off this week and the weeks after, after a confirm whose button also says "Delete" (ink, as K122). Its tooltip: "Takes it off this week and the weeks after. Earlier weeks keep it, with its marks and notes." For a new activity, Recent weeks and the Work chart are hidden while empty. Amends K331 (Remove under the plan) and K104 | John's point 5: "lets put the delete button at the bottom right and give it a pale red background to show its dangerous. lets change the delete buttons wording to "Delete"." Tooltip: "as you recommend" (his own wording promised saved activities the app doesn't have) |
+| K332 | The activity modal gets a foot bar. Delete sits at its right end, bottom right, with `trash-2`. On a just-added activity, Add another sits left of it. Add another clears the modal for the next new activity in the same tracker, with the cursor in the name. Enter in a new activity's name adds it and moves focus to Add another, so a second Enter starts the next one. Delete says "Delete" and does what Remove did (K127): it takes the activity off this week and the weeks after, after a confirm whose button also says "Delete" (ink, as K122). Its tooltip: "Takes it off this week and the weeks after. Earlier weeks keep it, with its marks and notes." Recent weeks hides while its weeks hold no marks, and the Work chart while no week has work done; a new activity always shows neither. The foot costs 57px, so a long activity in tiles scrolls at 1280 × 800 (Squats 52px), as the mockup showed. Amends K331 (Remove under the plan), K104 and K330's fit | John's point 5: "lets put the delete button at the bottom right and give it a pale red background to show its dangerous. lets change the delete buttons wording to "Delete"." Tooltip: "as you recommend" (his own wording promised saved activities the app doesn't have) |
 | K333 | Delete is the one red button: a `danger` Button variant, a pale red fill (`danger-fill`, hover `danger-fill-hover`) with `error-ink` text and icon. Light: fill #f9e4e1, hover #f3d3ce. Dark: fill #3a2220, hover #4a2a27. `error-ink` on them is 6.45:1 and 5.63:1 in light, 6.04:1 and 5.23:1 in dark. Every other destructive action keeps the ink buttons. Amends K8 and the ConfirmDialog rule "No red button". The tooltip on a text button amends the Tooltip rule (icon-only controls) for this one case | Q1 of `261218-activity-modal`: "Delete A" |
 | K334 | Arrange sections keeps the modal's real tiles in their columns at full size. Each tile's heading line gets a grip (`grip-vertical`, RowGrip) and its Show switch. Dragging a grip lifts the tile, and the other tiles slide to make room in either column. Hidden sections show faded. The keyboard: Space lifts, the arrows move (left and right change column), Space drops, Esc puts it back, each step announced. Under reduced motion nothing slides. Folded, one column. The stored layout `{order, hidden, left}` stays. Amends K66 and K327 | John's point 6: "can we make the "arrange sections" button make "grip icons" appear, so that a user can drag elements around the modal". Q2: "arranging A" |
 | K335 | An activity's notes can be hidden from the week: a Switch "Show in the week" on the Notes section's heading line, on by default, saved at once. It is per activity, kept in the item's details beside the notes (`notesHidden`), so it follows the notes' rule: it holds from the week it was set on, and earlier weeks keep theirs. No migration: the details are JSON | John's point 4: "id like to be able to hide and unhide the "notes" row". Which scope: "Each activity". Q3: "Notes switch A" |
@@ -1167,6 +1167,36 @@ How K340 and K341 are built (2026-12-18):
   name's 1.2 line, 21.6px at its least, holds it.
 - Folded and tight, the name keeps K303's 4n above it, so folded rows are 6 to 9px shorter than
   the mockup's, which has no tight list.
+
+How K335 is built (2026-12-18):
+
+- The switch is a key of the week's details document, `notesHidden`, kept only as `true`. The
+  app's `normaliseDetails` and the API's `normalise_details` drop any other value and write the
+  keys in one order: notes, fields, then `notesHidden`. The sync store compares rows as JSON, so
+  the order keeps a pin or a server copy from reading as a change.
+- A document that only hides the notes is not empty (`isEmptyDetails`), so the row stays when
+  its notes are cleared. Notes written into it later stay hidden.
+- `setNotesHidden` writes through `editWeek`, as a notes edit does. On the current week or a later
+  one, the weeks after with no row of their own follow it. On an earlier week only that week
+  changes. Earlier weeks keep their own.
+- An agent's note write merges into the stored document (`set_notes_locked`), so it keeps the
+  switch. MCP has no parameter for the switch.
+- The week reads the switch in `TrackerSection`: `noteFor` gives '' for a hidden note, so the
+  note takes no line and `data-two-lines` follows the notes on show. `hiddenNoteFor` gives the
+  note to the row's NoteMark, a button after the chips that opens a Popover.
+- The NoteMark's 44px target is a `::before`, so the name line counts only the 10px corner. The
+  day cells paint after the name cell, and the name's link is `z-1`, so where the target reaches
+  them they keep their presses. On a phone with one-line rows the name cell is 36px tall, and the
+  target is 44 × 35 there.
+- Folded, the name cell is sticky, so it is a stacking context that paints under the day cells
+  (each a size container, so a stacking context too). A Popover rendered in it, the note line's
+  or the NoteMark's, drew under the boxes. While a panel is open in it, the cell takes `z-5`,
+  above the day cells and the sticky day names (`z-4`), and the NoteMark's target goes.
+- The switch sits on the Notes heading's line (`data-slot="item-section-head"`) for an item in
+  the week. It is a negative margin taller than the line, so the heading keeps its height. The
+  section looks style the heading inside that line, and a band runs behind the whole line.
+- The shared fixtures `notes-hidden.json` and `notes-hidden-v6.json` (fixtures/transfer/parse/)
+  hold the import rule for both sides.
 
 How K342 and K343 are built (2026-12-18):
 
@@ -1235,3 +1265,72 @@ How K344 is built (2026-12-18):
 - Measured by `e2e/sticky-days.spec.ts`: the names stand at the band's foot within 1px at
   1440 × 900, 820 × 1180 and 390 × 844, and at the bar's foot in Edit plan. The strip's copy lines
   up with its columns within 1px after a sideways scroll.
+
+How K332 and K333 are built (2026-12-18):
+
+- The tokens `danger-fill` and `danger-fill-hover` are in `tokens.json`, light and dark, and the
+  gate holds `error-ink` on each to 4.5:1 (`checks.json`). `main.css` maps them to Tailwind's
+  `bg-danger-fill` and `bg-danger-fill-hover`. Nothing else uses them, and paper never shows them:
+  the foot is `data-noprint`.
+- Button's `danger` variant is the fill and `error-ink` words, with a transparent border, as
+  primary has. Its hover deepens the fill only. Measured in `e2e/activity-modal.spec.ts`, on the
+  computed colours: 6.45:1 at rest and 5.63:1 under the pointer in light, 6.04:1 and 5.23:1 in dark.
+  axe passes ink on a coloured fill without measuring it, so the test computes the ratio itself.
+- The foot is PageDialog's. App gives every sheet a foot, and the foot hides while it is empty
+  (`empty:hidden`): Vue's Teleport leaves only empty text nodes and a comment there, which `:empty`
+  ignores. ItemPage teleports Add another and Delete into it, deferred, since the foot mounts after
+  the body. Without a dialog (the style guide) the same buttons end the page. Compact, the foot's
+  padding mirrors the head's, and `main.css` gives its buttons the page's control size (36u, 44px
+  folded), as the head's.
+- The foot shows for an item in the week, outside arranging. `inWeek` is null for a programme's
+  activity and an item not in the week, so neither has one. Add another shows while `justAdded`.
+- Enter in a new item's name adds it, waits a tick for the foot, and focuses Add another. A click
+  away adds it too and leaves focus where the click put it. Add another emits `another`. App
+  replaces the address with `#/new/<section>` (`history.replaceState`, keeping the entry's state,
+  which notes the page under the dialog) and bumps a counter in the new page's key, so a fresh
+  ItemPage mounts and its `onMounted` focuses the empty name. The old page's unmount saves what
+  its fields held. Closing still goes back through history to the page under the modal.
+- Delete's Tooltip is the Tooltip card's, `side="top"`, with a class that keeps the line break
+  (`whitespace-pre-line`), caps it at 340px and sets a 1.35 line height. The ConfirmDialog asks
+  "Delete <name>?" with its old body, and its Delete is the ink primary.
+- Recent weeks hides while none of its eight weeks has a mark: ItemPage draws `visible` less
+  `history` then. The Work chart hides while no week of its series has work done: `ItemWork`'s
+  chart is null then. This holds for any activity, so a new one has neither. The stored
+  arrangement is untouched, Arrange sections still lists Recent weeks, and "Every section is
+  hidden" still counts only what the arrangement hides.
+- The foot costs 57px at 1280 × 800. Squats with its Work and eight weeks needs 756px of 704px in
+  tiles, so its body scrolls 52px; in dividers and bands it needs 701px and 703px and still fits.
+  The mockup measured the same cost (Back extensions, 726px of 704px). K330's fit test now leaves
+  the foot out of Squats' height. A new activity has no foot and no Recent weeks, and needs 352px.
+
+How K334 is built (2026-12-18):
+
+- Arranging draws the page's own tiles in their columns, as `arranged` lays them out: the
+  arrangement, or the keyboard's preview while a tile is carried. Hidden sections stay, marked
+  `data-hidden` and faded. Folded, one column holds them all in the stored order. Each section's
+  content is `inert`, so Tab goes from grip to Show to the next grip.
+- RowGrip takes `tile`: 32 × 36 with a 20px icon, 40 × 44 and 22px folded, negative margins so the
+  heading line keeps its height. Its press is `touch-action: none`, so a finger on a grip drags
+  and a finger anywhere else scrolls the dialog's body.
+- `src/composables/carry.ts` holds what a row and a tile share: the press that follows the pointer
+  (`followPress`: capture, window listeners, Escape in the capture phase, a frame loop), the
+  keyboard's steps (`carryKey`), the edge scroll step, the slide (`slideFrom`) and the live region
+  (`useAnnouncer`). `rowArrange.ts` uses it with the same numbers as before, and keeps the stuck
+  names in its top edge (`headOver`).
+- `src/composables/tileArrange.ts` drives the tiles. It listens on the columns' box itself, not
+  through Vue's template, for the grips' presses, keys and focus. At a press it measures every
+  column and tile against the box. Past 4px the tile lifts and follows the pointer by `translate`.
+  The column under the pointer and the count of tiles whose middle is above it give the slot.
+  The other tiles move by `translate` to open it, under a 160ms transition. The DOM keeps its
+  order until the drop, so the pointer's capture holds on iOS.
+- On the drop, `placeSection` (`src/lib/itemSections.ts`) puts the key in the column at the slot,
+  and the planner saves the arrangement if it changed. Each tile slides from where it was drawn to
+  its new place (160ms). Escape, a cancelled pointer and arranging that ends put the tile back.
+- The keyboard carries a preview: `stepSection` moves the key one place up or down, or across at
+  the same index. Nothing saves until Space puts it down; Escape and a focus that leaves put it
+  back or down. Each step announces the tile's place ("Notes, 2 of 2 in the left column.").
+- The dialog's body scrolls within 56px of its top or foot while a tile is carried, 8px a frame.
+  A keyboard step scrolls only the body, to keep the carried tile's heading in view.
+- Reduced motion (`planner.reducedMotion`) plays no slide, and the transition is set only under
+  `prefers-reduced-motion: no-preference`. `e2e/arrange-sections.spec.ts` counts the tiles'
+  animations under both.

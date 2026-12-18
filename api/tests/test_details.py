@@ -28,6 +28,7 @@ from tracker_api.validate import (
 )
 
 from .conftest import Clock
+from .fixtures import read_fixture
 from .test_api import DAY, PASSWORD, PUSHUPS, WEEK, other_client, post_import, sign_up, usage
 
 # The conftest clock's week is WEEK, so the route without a week writes it.
@@ -235,6 +236,32 @@ def test_field_keys_values_and_their_count() -> None:
     assert out is not None
     # Blanks do not take a place; the first 32 that count are kept.
     assert list(out["fields"]) == [f"f{i}" for i in range(MAX_FIELDS)]
+
+
+def test_the_notes_switch_is_kept_only_as_true() -> None:
+    """K335: `notesHidden` hides the notes from the app's week. It stays only as true, after the
+    notes and fields, and anything else is notes on show. The notes themselves are untouched."""
+    assert normalise_details({"notesHidden": True, "notes": " Slow. "}) == {
+        "notes": "Slow.",
+        "notesHidden": True,
+    }
+    out = normalise_details({"notesHidden": True, "fields": {"equipment": "Mat"}, "notes": "x"})
+    assert list(out or {}) == ["notes", "fields", "notesHidden"]
+    assert normalise_details({"notesHidden": True}) == {"notesHidden": True}
+    shown: object
+    for shown in (False, None, 1, "true", [True], {"on": True}):
+        assert normalise_details({"notes": "Slow.", "notesHidden": shown}) == {"notes": "Slow."}
+    assert encode_details({"notes": "a", "notesHidden": True}) == '{"notes":"a","notesHidden":true}'
+
+
+def test_the_notes_switch_fixture_reads_as_the_app_reads_it() -> None:
+    """The shared fixture (fixtures/transfer/parse/notes-hidden.json), which the app's tests read
+    too: each week's row keeps its own switch, and a row that only hides the notes stays."""
+    case = read_fixture("parse/notes-hidden.json")
+    rows = case["input"]["details"]["exercise"]
+    expected = case["expected"]["data"]["sections"]["exercise"]["details"]
+    assert normalise_details_by_week(rows) == expected
+    assert expected["pu"]["2026-11-09"] == {"notesHidden": True}
 
 
 def test_the_document_size_is_measured_as_stored() -> None:
@@ -529,6 +556,47 @@ def test_unknown_field_keys_survive_a_round_trip(client: TestClient, config: Con
     client.put(PU, json={"details": doc, "rev": 0})
     assert state(client)["exercise"]["details"]["pu"] == doc
     assert client.get("/api/export").json()["details"]["exercise"]["pu"] == {WEEK: doc}
+
+
+def test_hiding_the_notes_holds_from_its_week_on_and_round_trips(
+    client: TestClient, config: Config
+) -> None:
+    """K335: the app hides an item's notes from the week as a write of the week's row with the
+    switch, pinned as any edit is. Earlier weeks keep the notes on show, the weeks after follow,
+    and the state, the export and an import carry the switch."""
+    sign_up(client, config)
+    client.put(f"{PU}/{TWO_BACK}", json={"details": {"notes": "Slow."}, "rev": 0})
+    hidden = {"notes": "Slow.", "notesHidden": True}
+    r = client.put(PU_WEEK, json={"details": hidden, "rev": 0, "pin": True, "current": WEEK})
+    assert r.json() == {"rev": 1, "pins": {}}
+    assert shows(client, "pu", TWO_BACK) == shows(client, "pu", EARLIER) == {"notes": "Slow."}
+    assert shows(client, "pu", WEEK) == shows(client, "pu", LATER) == hidden
+    # The older one-document key carries it too.
+    assert state(client)["exercise"]["details"]["pu"] == hidden
+    exported = client.get("/api/export").json()
+    assert exported["details"]["exercise"]["pu"] == {TWO_BACK: {"notes": "Slow."}, WEEK: hidden}
+    # Showing them again is a write without it.
+    r = client.put(PU_WEEK, json={"details": {"notes": "Slow."}, "rev": 1})
+    assert r.json() == {"rev": 2}
+    assert shows(client, "pu", LATER) == {"notes": "Slow."}
+    # Another account's import brings it back as it was exported.
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, exported).status_code == 200
+        assert by_week(bob)["pu"] == {TWO_BACK: {"notes": "Slow."}, WEEK: hidden}
+
+
+def test_a_switch_alone_is_a_row_of_its_own(client: TestClient, config: Config) -> None:
+    """The switch can be set before any notes are written: the row holds it alone, and a note
+    written into that week later keeps it."""
+    sign_up(client, config)
+    assert client.put(PU_WEEK, json={"details": {"notesHidden": True}, "rev": 0}).json() == {
+        "rev": 1
+    }
+    assert by_week(client) == {"pu": {WEEK: {"notesHidden": True}}}
+    doc = {"notes": "Later.", "notesHidden": True}
+    client.put(PU_WEEK, json={"details": doc, "rev": 1})
+    assert shows(client, "pu", WEEK) == doc
 
 
 @pytest.mark.parametrize(

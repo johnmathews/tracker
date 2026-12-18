@@ -59,6 +59,13 @@ const NOTES: Record<string, string> = {
   pu: 'Slow on the way down, and a pause at the bottom of each one.',
   kh: '**Ribs down.** Change direction each set.',
 }
+/**
+ * A note hidden from the week (K335): Squats' note takes no line, and the NoteMark after its chips
+ * opens it. With no other note on show, every row keeps one line.
+ */
+const HIDDEN_NOTES: Record<string, string> = {
+  sq: 'Knees out over the toes. **Heels down.**',
+}
 const longRows = computed(() =>
   rows.map((r) => (r.id === 'kh' ? { ...r, name: 'Kettlebell halos, standing, both hands' } : r)),
 )
@@ -219,6 +226,25 @@ function stripAsk(by: number | null): void {
           :marks-for="marksFor"
           :details-for="(item) => (item as Row).chips"
           :note-for="(item) => NOTES[item.id] ?? ''"
+          @toggle="(id, day) => cycleDay(log, WEEK, id, day, EXERCISE_CYCLE)"
+        />
+      </div>
+    </StateExample>
+    <StateExample
+      state="A note hidden from the week (K335): Squats' note takes no line, and the NoteMark after its chips opens it, with “Hidden in the week. Show it again on its page.” No other note shows, so every row keeps one line."
+      class="w-full"
+    >
+      <div id="sg-week-grid-hidden-note" class="w-full">
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises with a hidden note, week of 19 October"
+          :items="rows"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :note-for="() => ''"
+          :hidden-note-for="(item) => HIDDEN_NOTES[item.id] ?? ''"
           @toggle="(id, day) => cycleDay(log, WEEK, id, day, EXERCISE_CYCLE)"
         />
       </div>

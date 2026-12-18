@@ -9,9 +9,14 @@ import {
   defaultCardio,
   defaultExercises,
   defaultFoods,
+  detailsFit,
+  isEmptyDetails,
   migrateKeyPrefix,
   isExerciseMeasure,
   normaliseCardio,
+  normaliseDetails,
+  normaliseDetailsByWeek,
+  normaliseDetailsMap,
   normaliseDistance,
   normaliseExercise,
   normaliseGoals,
@@ -31,6 +36,7 @@ import {
   withRest,
   writeKey,
 } from '@/lib/storage'
+import { readFixture } from '@/lib/__tests__/fixtures'
 
 const WEEK = '2026-10-19'
 
@@ -503,6 +509,47 @@ describe('normaliseGoals', () => {
 
   it('reads blank text and anything that is not a string as no goals', () => {
     for (const v of [' \n\t ', '', null, undefined, 42, ['Run']]) expect(normaliseGoals(v)).toBe('')
+  })
+})
+
+describe('an item’s details, the notes switch (K335)', () => {
+  it('keeps notesHidden only as true, after the notes and fields, and leaves the notes as they are', () => {
+    expect(normaliseDetails({ notesHidden: true, notes: ' Slow. ' })).toEqual({
+      notes: 'Slow.',
+      notesHidden: true,
+    })
+    const doc = normaliseDetails({ notesHidden: true, fields: { equipment: 'Mat' }, notes: 'x' })
+    expect(Object.keys(doc!)).toEqual(['notes', 'fields', 'notesHidden'])
+    expect(normaliseDetails({ notesHidden: true })).toEqual({ notesHidden: true })
+    for (const shown of [false, null, 1, 'true', [true], { on: true }]) {
+      expect(normaliseDetails({ notes: 'Slow.', notesHidden: shown })).toEqual({ notes: 'Slow.' })
+    }
+    // As the API stores it: the same compact text, so its size is what the cap counts.
+    expect(JSON.stringify(normaliseDetails({ notesHidden: true, notes: 'a' }))).toBe(
+      '{"notes":"a","notesHidden":true}',
+    )
+    expect(detailsFit({ notes: 'a', notesHidden: true })).toBe(true)
+  })
+
+  it('counts a document that only hides the notes as a document, not an empty one', () => {
+    expect(isEmptyDetails({ notesHidden: true })).toBe(false)
+    expect(isEmptyDetails({})).toBe(true)
+    expect(isEmptyDetails(undefined)).toBe(true)
+    // So a version 6 document that only hides them stays.
+    expect(normaliseDetailsMap({ pu: { notesHidden: true }, sq: { notesHidden: false } })).toEqual({
+      pu: { notesHidden: true },
+    })
+  })
+
+  it('reads the shared fixture as the API does (fixtures/transfer/parse/notes-hidden.json)', () => {
+    type Case = {
+      input: { details: { exercise: unknown } }
+      expected: { data: { sections: { exercise: { details: unknown } } } }
+    }
+    const c = readFixture<Case>('parse/notes-hidden.json')
+    expect(normaliseDetailsByWeek(c.input.details.exercise)).toEqual(
+      c.expected.data.sections.exercise.details,
+    )
   })
 })
 

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=7600 subtitle="An item's own page, in the Dialog card's Page size over the dimmed week (K319), compact (K330): the type, the name and Group in its head, Arrange sections and ×, the sections in two columns in the account's look, tiles, dividers or header bands (K326, K327), the plan's numbers as a table (K328), each field beside its label (K321), the name as its own field, the week line, this week's plan and the day a change counts from (K286, K288), notes, details and recent weeks stacked, every typed field plain words saved as it is left, shown and ordered per type, and Remove; the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
+<!-- @dsCard group="Screens" height=7600 subtitle="An item's own page, in the Dialog card's Page size over the dimmed week (K319), compact (K330): the type, the name and Group in its head, Arrange sections and ×, the sections in two columns in the account's look, tiles, dividers or header bands (K326, K327), the plan's numbers as a table (K328), each field beside its label (K321), the name as its own field, the week line, this week's plan and the day a change counts from (K286, K288), notes, details and recent weeks stacked, every typed field plain words saved as it is left, shown and ordered per type by dragging the tiles by their grips (K334), and the foot with Add another and Delete (K332, K333); the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -169,13 +169,7 @@
   .namefield { display: inline-block; min-width: 2ch; max-width: calc(100% + 24px); margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); cursor: text; outline: none; overflow-wrap: anywhere; caret-color: var(--ink); }
   .namefield:empty::before, .namefield[data-empty]::before { content: attr(data-placeholder); color: var(--ink-secondary); }
 
-  /* Arranging (K66): every section as its heading with Show, Move up and Move down under it, and
-     one word beside it. Switch and IconButton as their cards, at Edit plan's 52px. */
-  .ar-lede { margin: 0 0 16px; }
-  .sec.ar { padding: 14px 0; gap: 0; }
-  .ar-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
-  .ar-head h2 { flex: 1; min-width: 0; }
-  .ar-ctl { display: flex; align-items: center; gap: 4px; }
+  /* Show (Switch card), at Edit plan's 52px. */
   .sw { display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; white-space: nowrap; }
   .sw:hover { background: var(--tile); }
   .track { position: relative; box-sizing: border-box; flex: none; width: 40px; height: 24px; border: 1px solid var(--control-border); border-radius: var(--radius-full); }
@@ -231,8 +225,6 @@
     .weeks { column-gap: 10px; }
     .wk-marks { gap: 3px; }
     .mk { width: min(24px, 5.4vw); height: min(24px, 5.4vw); }
-    .ar-head { gap: 4px; }
-    .ar-ctl { gap: 0; }
     .sw { height: 44px; padding: 0 6px; font-size: 16px; }
     .ib { width: 44px; height: 44px; }
     .ib svg { width: 22px; height: 22px; }
@@ -311,6 +303,11 @@
   .cm-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .cm-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .cm-sec > h2 { margin: 0; font: 600 18px / 1.3 var(--font-sans); }
+  /* Notes' heading line (K335): the heading, then Show in the week at its right end. The switch
+     keeps the heading's line height, so the heading stands level with its neighbours'. */
+  .cm-hl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .cm-hl > h2 { flex: 1; min-width: 0; margin: 0; font: 600 18px / 1.3 var(--font-sans); }
+  .cm .cm-hl .sw { margin-block: -7px; margin-right: -8px; }
   .cm-sec > .cm-in { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .cm .kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 28px; font-size: 16px; }
   .cm .kv > .label { font-size: 16px; }
@@ -352,22 +349,48 @@
   .cm[data-section-look="tiles"] .wk-count[data-met] { color: var(--ink); text-decoration-color: var(--pen); }
   .cm[data-section-look="dividers"] .cm-sec > h2 { display: flex; align-items: center; gap: 12px; }
   .cm[data-section-look="dividers"] .cm-sec > h2::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+  .cm[data-section-look="dividers"] .cm-hl > h2 { display: flex; align-items: center; gap: 12px; }
+  .cm[data-section-look="dividers"] .cm-hl > h2::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
   .cm[data-section-look="dividers"] .cm-col { gap: 18px; }
   .cm[data-section-look="dividers"] .cm-cols { column-gap: 0; }
   .cm[data-section-look="dividers"] .cm-col + .cm-col { margin-left: 20px; padding-left: 20px; border-left: 1px solid var(--line); }
-  .cm[data-section-look="bands"] .cm-sec > h2 { padding: 5px 10px; border-radius: var(--radius-sm); background: var(--tile); }
+  .cm[data-section-look="bands"] .cm-sec > h2, .cm[data-section-look="bands"] .cm-sec > .cm-hl { padding: 5px 10px; border-radius: var(--radius-sm); background: var(--tile); }
+  .cm[data-section-look="bands"] .cm-hl .sw { margin-block: -5px; }
   .cm[data-section-look="bands"] .cm-sec > .cm-in { padding-inline: 2px; }
   .cm[data-section-look="bands"] .cm-col { gap: 16px; }
-  /* Arranging (K327): two lists side by side, a caption over each; each row its heading, Show, up,
-     down and the move across. */
-  .cm-cap { margin: 0 0 6px; color: var(--ink-secondary); font-size: 16px; font-weight: 600; }
-  .cm-sec.cm-ar { flex-direction: row; align-items: center; gap: 4px; }
-  .cm[data-section-look="dividers"] .cm-sec.cm-ar { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  .cm[data-section-look="dividers"] .cm-sec.cm-ar > h2::after { display: none; }
-  .cm-ar h2 { flex: 1; min-width: 0; }
+  /* Arranging (K334): the tiles keep their size. A grip leads each heading line (RowGrip, a
+     tile's: 32 by 36, a 20px icon, panel under the pointer and while carried) and Show ends it;
+     the content under it can't be used. */
   .cm .sw { height: 36px; font-size: 16px; }
-  .cm[data-section-look="tiles"] .cm-sec.cm-ar { padding-block: 6px; }
+  .ar-grip { flex: none; display: grid; place-items: center; width: 32px; height: 36px; margin: -7px 0 -7px -8px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-secondary); cursor: grab; touch-action: none; }
+  .ar-grip svg { width: 20px; height: 20px; }
+  .ar-grip:hover, .ar-grip[aria-pressed="true"] { color: var(--ink); background: var(--panel); }
+  .cm-phone .ar-grip { width: 40px; height: 44px; margin: -11px 0 -11px -10px; }
+  .cm-phone .ar-grip svg { width: 22px; height: 22px; }
+  .cm-cols[data-arranging] { position: relative; }
+  .cm-cols[data-arranging] .cm-sec { user-select: none; }
+  .cm-cols[data-arranging] .cm-hl { gap: 4px; }
+  /* A hidden section: a faded tile, its edge dashed, its heading in ink-secondary. */
+  .cm-cols[data-arranging] .cm-sec[data-hidden] { background: transparent; border-style: dashed; border-color: var(--control-border); }
+  .cm-cols[data-arranging] .cm-sec[data-hidden] h2 { color: var(--ink-secondary); }
+  .cm-cols[data-arranging] .cm-sec[data-hidden] > .cm-in { opacity: 0.4; }
+  /* A tile on the move: lifted off the page, following the grip. The keyboard's lifts in place. */
+  .cm-sec.ar-lifted { position: absolute; z-index: 2; background: var(--panel); border-color: var(--control-border); box-shadow: var(--shadow-overlay); cursor: grabbing; }
+  .cm-sec.ar-carried { position: relative; z-index: 2; background: var(--panel); border-color: var(--control-border); box-shadow: var(--shadow-overlay); }
+  /* Where it will land: a dashed control-border outline, the tile's height. */
+  .ar-slot { flex: none; border: 1.5px dashed var(--control-border); border-radius: var(--radius-lg); }
   .look-pick { margin: 0 0 var(--space-3); }
+  /* The foot (K332): a line over it; Add another on a just-added activity, then Delete at the right
+     end, the danger Button (K333). Delete's tooltip sits over it, on two lines. */
+  .cm-foot, .sfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 14px 10px 24px; border-top: 1px solid var(--line); }
+  .cm-foot .btn, .sfoot .btn { align-self: center; height: 36px; padding: 0 12px; gap: 8px; font-size: 16px; }
+  .cm-foot .btn svg, .sfoot .btn svg { width: 20px; height: 20px; }
+  .btn.danger { border-color: transparent; background: var(--danger-fill); color: var(--error-ink); }
+  .btn.danger:hover, .btn.danger.is-hover { background: var(--danger-fill-hover); }
+  .btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .tipwrap { position: relative; display: inline-flex; }
+  .tip-over { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 2; width: max-content; max-width: 340px; white-space: pre-line; background: var(--ink); color: var(--on-ink); font: 600 14px / 1.35 var(--font-sans); padding: 6px 10px; border-radius: var(--radius-sm); pointer-events: none; }
+  .foot-room { height: 64px; }
   @media (max-width: 639px) {
     .cm .sheet { width: 100%; margin: 0; }
     .cm-head { border-bottom: 0; padding: 8px 8px 0 16px; justify-content: flex-end; }
@@ -380,7 +403,8 @@
     .cm .ib, .cm .ib.close { width: 44px; height: 44px; }
     .cm .kv:has(.seg) { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
     .cm-kg { height: 44px; }
-    .cm-arrange .cm-cols { grid-template-columns: minmax(0, 1fr); }
+    .cm-foot, .sfoot { padding: 10px 16px 14px; }
+    .cm-foot .btn, .sfoot .btn { height: 44px; }
   }
   /* The parts' examples after the compact ones, at the compact sizes (K330). */
   h2.title-2 { font-size: 18px; line-height: 24px; }
@@ -399,7 +423,7 @@
 </style>
 </head>
 <body>
-<p class="variant label">The compact modal (K330): Kettlebell swings at 1280 × 800, its kind, name and Group in the head; the plan, its Work and Remove at the left; Notes, Details and Recent weeks at the right (K327). Pick a look, as Settings › Labs does (K326)</p>
+<p class="variant label">The compact modal (K330): Kettlebell swings at 1280 × 800, its kind, name and Group in the head; the plan and its Work at the left; Notes, with Show in the week on its heading's line (K335), Details and Recent weeks at the right (K327); Delete at the right end of the foot (K332, K333). Pick a look, as Settings › Labs does (K326)</p>
 <div class="look-pick seg" role="group" aria-label="Sections look"><button type="button" aria-pressed="true" data-look="tiles">Tiles</button><button type="button" aria-pressed="false" data-look="dividers">Dividers</button><button type="button" aria-pressed="false" data-look="bands">Header bands</button></div>
 <div class="stage cm" data-section-look="tiles"><div class="week" aria-hidden="true"><div class="band"><h1>26 Oct – 1 Nov</h1></div><div class="rows"><div class="wrow2"><span class="name">Kettlebell swings</span><span class="box done"></span><span class="box"></span></div><div class="wrow2"><span class="name">Push-ups</span><span class="box"></span><span class="box"></span></div></div></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cm-kind">
@@ -423,10 +447,9 @@
               <p class="lede">This week: <strong>90 reps</strong> of 135 reps planned.</p>
               <div class="cm-bars" aria-hidden="true"><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:92%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:75%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:83%"></b></span><span style="height:90%"><b style="height:75%"></b></span></div></div>
           </div></section>
-          <div><button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Remove from this week on</button></div>
         </div>
         <div class="cm-col">
-          <section class="cm-sec" aria-labelledby="cm-s-notes"><h2 id="cm-s-notes">Notes</h2><div class="cm-in"><div class="note-body editable" contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-labelledby="cm-s-notes"><p><strong>Hinge, don’t squat.</strong> The hips drive the bell. The arms only guide it.</p></div></div></section>
+          <section class="cm-sec" aria-labelledby="cm-s-notes"><div class="cm-hl"><h2 id="cm-s-notes">Notes</h2><button type="button" class="sw" role="switch" aria-checked="true" data-notes-switch>Show in the week <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in"><div class="note-body editable" contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-labelledby="cm-s-notes"><p><strong>Hinge, don’t squat.</strong> The hips drive the bell. The arms only guide it.</p></div></div></section>
           <section class="cm-sec" aria-labelledby="cm-s-details"><h2 id="cm-s-details">Details</h2><div class="cm-in">
             <div class="kv"><label class="label" for="cm-eq">Equipment</label><input id="cm-eq" placeholder="Add equipment" value="16 kg kettlebell"></div>
             <div class="kv"><label class="label" for="cm-works">Muscle groups</label><input id="cm-works" placeholder="Add muscle groups"></div>
@@ -436,17 +459,36 @@
         </div>
       </div>
     </div>
+    <div class="cm-foot"><button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
   </div>
 </div>
 <div class="gap"></div>
-<p class="variant label">Arranging (K327): two lists, one per column, each row its heading, Show, Move up, Move down and the move across; the first and last of each list at an end. Folded, one list with no move across</p>
+<p class="variant label">Just added (K332): Enter in the new activity's name added it, and focus went to Add another, so a second Enter starts the next one in an empty modal. Delete's tooltip, on hover or keyboard focus, sits over it on two lines (K333). Recent weeks and the Work chart stay hidden while they have no marks</p>
+<div class="stage solo cm" data-section-look="tiles"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise">
+  <div class="foot-room"></div>
+  <div class="cm-foot"><button type="button" class="btn is-focus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add another</button><span class="tipwrap"><button type="button" class="btn danger is-hover" aria-describedby="ft-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button><span class="tip-over" role="tooltip" id="ft-tip">Takes it off this week and the weeks after.
+Earlier weeks keep it, with its marks and notes.</span></span></div>
+</div></div>
+<div class="gap"></div>
+<p class="variant label">Arranging (K334): the modal's own tiles at full size, in their columns. Each heading line leads with a grip and ends with Show; the content under it can't be used. Details is hidden, so its tile is faded with a dashed edge. The foot is gone while arranging</p>
 <div class="stage solo cm cm-arrange" data-section-look="tiles"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise">
-  <div class="cm-head"><div class="cm-id"><div><p class="cm-kind">Exercise</p><p class="title-1" style="margin:0;font-size:28px">Kettlebell swings</p></div></div>
-    <div class="cm-acts"><button type="button" class="btn quiet" data-arranging="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button><button type="button" class="ib close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
-  <div class="cm-body"><p class="lede" style="margin:0 0 10px">Choose which sections every exercise page shows, and their order.</p>
-    <div class="cm-cols">
-      <div class="cm-col" role="group" aria-labelledby="cm-cap-l"><p class="cm-cap" id="cm-cap-l">Left column, top to bottom</p><section class="cm-sec cm-ar" aria-label="This week’s plan"><h2>This week’s plan</h2><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show This week’s plan">Show <span class="track"><span class="thumb"></span></span></button><button type="button" class="ib" aria-label="Move This week’s plan up" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button><button type="button" class="ib" aria-label="Move This week’s plan down" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button><button type="button" class="ib" aria-label="Move This week’s plan to the right column"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button></section></div>
-      <div class="cm-col" role="group" aria-labelledby="cm-cap-r"><p class="cm-cap" id="cm-cap-r">Right column, top to bottom</p><section class="cm-sec cm-ar" aria-label="Notes"><h2>Notes</h2><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show Notes">Show <span class="track"><span class="thumb"></span></span></button><button type="button" class="ib" aria-label="Move Notes up" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button><button type="button" class="ib" aria-label="Move Notes down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button><button type="button" class="ib" aria-label="Move Notes to the left column"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button></section><section class="cm-sec cm-ar" aria-label="Details"><h2>Details</h2><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show Details">Show <span class="track"><span class="thumb"></span></span></button><button type="button" class="ib" aria-label="Move Details up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button><button type="button" class="ib" aria-label="Move Details down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button><button type="button" class="ib" aria-label="Move Details to the left column"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button></section><section class="cm-sec cm-ar" aria-label="Recent weeks"><h2>Recent weeks</h2><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show Recent weeks">Show <span class="track"><span class="thumb"></span></span></button><button type="button" class="ib" aria-label="Move Recent weeks up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button><button type="button" class="ib" aria-label="Move Recent weeks down" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button><button type="button" class="ib" aria-label="Move Recent weeks to the left column"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button></section></div>
+  <div class="cm-head"><div class="cm-id"><div><p class="cm-kind">Exercise</p><p class="title-1" style="margin:0;font-size:28px">Kettlebell swings</p></div></div><div class="cm-acts"><button type="button" class="btn quiet" data-arranging="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button><button type="button" class="ib close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
+  <div class="cm-body"><p class="lede" style="margin:0 0 10px">Drag a section by its grip to move it. Every exercise page follows this layout.</p>
+    <div class="cm-cols" data-arranging>
+      <div class="cm-col"><section class="cm-sec" aria-labelledby="ar-plan"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move This week’s plan" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-plan">This week’s plan</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> This week’s plan</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><table class="cm-table"><thead><tr><th scope="col">Sets</th><th scope="col">Reps</th><th scope="col">Times a week</th></tr></thead><tbody><tr><td><input inputmode="numeric" value="3" aria-label="Sets"></td><td><input inputmode="numeric" value="15" aria-label="Reps"></td><td class="wide"><input inputmode="numeric" value="3" aria-label="Times a week"></td></tr></tbody></table><div class="kv"><span class="label">Measure</span><div class="seg" role="group" aria-label="Measure"><button type="button" aria-pressed="true">Reps</button><button type="button" aria-pressed="false">Time</button><button type="button" aria-pressed="false">Steps</button><button type="button" aria-pressed="false">Run</button></div></div><div class="kv"><span class="label">Sides</span><div class="seg" role="group" aria-label="Sides"><button type="button" aria-pressed="true">Per set</button><button type="button" aria-pressed="false">Each side</button></div></div><p class="fromline">Changes count from today, <strong>Wed 28 Oct</strong>.</p></div></section></div>
+      <div class="cm-col"><section class="cm-sec" aria-labelledby="ar-notes"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Notes" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-notes">Notes</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> Notes</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><div class="note-body"><p><strong>Hinge, don’t squat.</strong> The hips drive the bell.</p></div></div></section><section class="cm-sec" aria-labelledby="ar-details" data-hidden><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Details" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-details">Details</h2><button type="button" class="sw" role="switch" aria-checked="false">Show<span class="vh"> Details</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><div class="kv"><span class="label">Equipment</span><span>16 kg kettlebell</span></div><div class="kv"><span class="label">Muscle groups</span><span style="color:var(--ink-secondary)">Add muscle groups</span></div></div></section><section class="cm-sec" aria-labelledby="ar-history"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Recent weeks" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-history">Recent weeks</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> Recent weeks</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><p class="lede">8 weeks, 3 of 3 this week.</p></div></section></div>
+    </div></div>
+</div></div>
+<p class="vh" id="ar-help">Space picks the section up. The arrow keys move it. Space puts it down; Escape puts it back.</p>
+<div class="gap"></div>
+<p class="variant label">Mid-drag (K334): Notes lifted by its grip over the left column, on the panel with a control-border edge and the overlay shadow. A dashed slot under the plan shows where it lands, and Details and Recent weeks have slid up to close its old place (160ms; 240ms for a key; nothing slides under reduced motion)</p>
+<div class="stage solo cm cm-arrange" data-section-look="tiles"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise">
+  <div class="cm-head"><div class="cm-id"><div><p class="cm-kind">Exercise</p><p class="title-1" style="margin:0;font-size:28px">Kettlebell swings</p></div></div><div class="cm-acts"><button type="button" class="btn quiet" data-arranging="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button><button type="button" class="ib close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
+  <div class="cm-body"><p class="lede" style="margin:0 0 10px">Drag a section by its grip to move it. Every exercise page follows this layout.</p>
+    <div class="cm-cols ar-drag" data-arranging>
+      <div class="cm-col"><section class="cm-sec" aria-labelledby="ar-plan2"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move This week’s plan" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-plan2">This week’s plan</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> This week’s plan</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><table class="cm-table"><thead><tr><th scope="col">Sets</th><th scope="col">Reps</th><th scope="col">Times a week</th></tr></thead><tbody><tr><td><input inputmode="numeric" value="3" aria-label="Sets"></td><td><input inputmode="numeric" value="15" aria-label="Reps"></td><td class="wide"><input inputmode="numeric" value="3" aria-label="Times a week"></td></tr></tbody></table><div class="kv"><span class="label">Measure</span><div class="seg" role="group" aria-label="Measure"><button type="button" aria-pressed="true">Reps</button><button type="button" aria-pressed="false">Time</button><button type="button" aria-pressed="false">Steps</button><button type="button" aria-pressed="false">Run</button></div></div><div class="kv"><span class="label">Sides</span><div class="seg" role="group" aria-label="Sides"><button type="button" aria-pressed="true">Per set</button><button type="button" aria-pressed="false">Each side</button></div></div><p class="fromline">Changes count from today, <strong>Wed 28 Oct</strong>.</p></div></section><div class="ar-slot" style="height:96px"></div></div>
+      <div class="cm-col"><section class="cm-sec" aria-labelledby="ar-details2" data-hidden><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Details" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-details2">Details</h2><button type="button" class="sw" role="switch" aria-checked="false">Show<span class="vh"> Details</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><div class="kv"><span class="label">Equipment</span><span>16 kg kettlebell</span></div><div class="kv"><span class="label">Muscle groups</span><span style="color:var(--ink-secondary)">Add muscle groups</span></div></div></section><section class="cm-sec" aria-labelledby="ar-history2"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Recent weeks" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-history2">Recent weeks</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> Recent weeks</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><p class="lede">8 weeks, 3 of 3 this week.</p></div></section></div>
+      <section style="left:24px;top:300px;width:448px" class="cm-sec ar-lifted" aria-labelledby="ar-notes2"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Notes" aria-describedby="ar-help" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-notes2">Notes</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> Notes</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><div class="note-body"><p><strong>Hinge, don’t squat.</strong> The hips drive the bell.</p></div></div></section>
     </div></div>
 </div></div>
 <div class="gap"></div>
@@ -503,15 +545,7 @@
       <div class="content" id="weeks"></div>
     </section>
     </div>
-    <div class="srow" data-cols="one">
-    <section class="sec" aria-labelledby="s-remove">
-      <h2 class="title-2" id="s-remove">Remove</h2>
-      <div class="content">
-        <button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Remove from this week on</span></button>
-      </div>
-    </section>
-    </div>
-  </main></div></div></div>
+  </main></div><div class="sfoot"><button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div></div></div>
 
 <div class="gap"></div>
 <p class="variant label">A change in force (K288): Push Ups went from 12 to 15 reps, and from 3 to 5 times a week, from today, Wednesday. The sentence takes the FromDay line’s place and ends in its Change day</p>
@@ -548,7 +582,7 @@
   </div></div></div></div>
 
 <div class="gap"></div>
-<p class="variant label">A new item (K259, K260), in the same modal: the same page, empty. The name adds it to this week’s plan and its row appears in the week behind it; the rest saves as it is left. Every row shows; Remove comes once it exists</p>
+<p class="variant label">A new item (K259, K260), in the same modal: the same page, empty. The name adds it to this week’s plan and its row appears in the week behind it; the rest saves as it is left. Every row shows but Recent weeks, which a new item hides while it has no marks (K332); the foot, with Add another and Delete, comes once it exists</p>
 <div class="stage"><div class="week" aria-hidden="true"><div class="band"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></span><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span><h1>Week 51</h1></div><div class="rows"><div class="wrow2"><span class="name">Squats</span><span class="box done"></span><span class="box done"></span><span class="box"></span></div><div class="wrow2"><span class="name">Plank</span><span class="box done"></span><span class="box"></span><span class="box"></span></div><div class="wrow2"><span class="name">Walking lunges</span><span class="box"></span><span class="box done"></span><span class="box"></span></div></div></div><div class="sheet" role="dialog" aria-modal="true" aria-label="New exercise"><div class="shead"><p class="type label head">New exercise</p><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button><button type="button" class="ib close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div class="sbody"><div class="page">
     <p class="type label folded-only">New exercise</p>
     <div class="titleline"><h1 class="title-1" tabindex="-1"><span class="namefield" contenteditable="plaintext-only" role="textbox" tabindex="0" aria-label="Name" spellcheck="false" data-placeholder="Name" data-new></span></h1></div>
@@ -595,10 +629,6 @@
       </div>
     </section>
 
-    <section class="sec" aria-labelledby="n-weeks">
-      <h2 class="title-2" id="n-weeks">Recent weeks</h2>
-      <div class="content"><p class="lede">Nothing marked yet. Each week’s marks show here.</p></div>
-    </section>
   </div></div></div></div>
 
 <div class="gap"></div>
@@ -678,71 +708,24 @@
   </div></div></div></div>
 
 <div class="gap"></div>
-<p class="variant label">Arranging, after Arrange sections (K66): Details hidden, Recent weeks moved to the top. Changes apply at once to every exercise page</p>
-<div class="stage solo"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise"><div class="shead"><p class="type label head">Exercise</p><button type="button" class="btn quiet" data-arranging="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Done</span></button><button type="button" class="ib close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div class="sbody"><div class="page">
-    <p class="type label folded-only">Exercise</p>
-    <div class="titleline"><h1 class="title-1" tabindex="-1">Kettlebell swings</h1></div>
-    <p class="lede ar-lede">Choose which sections every exercise page shows, and their order.</p>
-    <div id="arrange"></div>
-  </div></div></div></div>
+<p class="variant label">Arranging, folded (K334): one column in the order. The keyboard carries Notes (Space): its grip shows pressed and its tile is lifted in place; Up and Down move it, Space puts it down, Escape puts it back</p>
+<div class="stage solo cm cm-arrange cm-phone" data-section-look="tiles"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise" style="width:390px">
+  <div class="cm-head" style="justify-content:flex-end;border-bottom:0"><div class="cm-acts"><button type="button" class="btn quiet" data-arranging="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button></div></div>
+  <div class="cm-body"><p class="lede" style="margin:0 0 10px">Drag a section by its grip to move it. Every exercise page follows this layout.</p>
+    <div class="cm-cols" data-arranging style="grid-template-columns:minmax(0,1fr)">
+      <div class="cm-col"><section class="cm-sec" aria-labelledby="ar-plan3"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move This week’s plan" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-plan3">This week’s plan</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> This week’s plan</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><table class="cm-table"><thead><tr><th scope="col">Sets</th><th scope="col">Reps</th><th scope="col">Times a week</th></tr></thead><tbody><tr><td><input inputmode="numeric" value="3" aria-label="Sets"></td><td><input inputmode="numeric" value="15" aria-label="Reps"></td><td class="wide"><input inputmode="numeric" value="3" aria-label="Times a week"></td></tr></tbody></table><div class="kv"><span class="label">Measure</span><div class="seg" role="group" aria-label="Measure"><button type="button" aria-pressed="true">Reps</button><button type="button" aria-pressed="false">Time</button><button type="button" aria-pressed="false">Steps</button><button type="button" aria-pressed="false">Run</button></div></div><div class="kv"><span class="label">Sides</span><div class="seg" role="group" aria-label="Sides"><button type="button" aria-pressed="true">Per set</button><button type="button" aria-pressed="false">Each side</button></div></div><p class="fromline">Changes count from today, <strong>Wed 28 Oct</strong>.</p></div></section><section class="cm-sec ar-carried" aria-labelledby="ar-notes3"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Notes" aria-describedby="ar-help" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-notes3">Notes</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> Notes</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><div class="note-body"><p><strong>Hinge, don’t squat.</strong> The hips drive the bell.</p></div></div></section><section class="cm-sec" aria-labelledby="ar-details3"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Details" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-details3">Details</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> Details</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><div class="kv"><span class="label">Equipment</span><span>16 kg kettlebell</span></div><div class="kv"><span class="label">Muscle groups</span><span style="color:var(--ink-secondary)">Add muscle groups</span></div></div></section><section class="cm-sec" aria-labelledby="ar-history3"><div class="cm-hl"><button type="button" class="ar-grip" aria-label="Move Recent weeks" aria-describedby="ar-help" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><h2 id="ar-history3">Recent weeks</h2><button type="button" class="sw" role="switch" aria-checked="true">Show<span class="vh"> Recent weeks</span> <span class="track" aria-hidden="true"><span class="thumb"></span></span></button></div><div class="cm-in" inert><p class="lede">8 weeks, 3 of 3 this week.</p></div></section></div>
+    </div></div>
+</div></div>
 
 <div class="gap"></div>
-<p class="variant label">Every section hidden: Remove still ends the page, since no type arranges it</p>
+<p class="variant label">Every section hidden: Delete still ends the modal, in its foot, since no type arranges it</p>
 <div class="stage solo"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise"><div class="shead"><p class="type label head">Food</p><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg><span>Arrange sections</span></button><button type="button" class="ib close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div class="sbody"><div class="page">
     <p class="type label folded-only">Food</p>
     <div class="titleline"><h1 class="title-1" tabindex="-1">Fish</h1></div>
     <p class="lede">Every section is hidden. Arrange sections to show one.</p>
-   
-    <section class="sec" aria-labelledby="h-remove">
-      <h2 class="title-2" id="h-remove">Remove</h2>
-      <div class="content">
-        <button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Remove from this week on</span></button>
-      </div>
-    </section>
-  </div></div></div></div>
+  </div></div><div class="sfoot"><button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div></div></div>
 
 <div class="gap"></div>
-<script>
-(() => {
-  // Arranging: Show, Move up and Move down work; focus stays on the control, or moves to the
-  // other move button when a section reaches an end.
-  const TITLES = { notes: 'Notes', details: 'Details', plan: 'This week’s plan', history: 'Recent weeks' }
-  const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>'
-  const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>'
-  const st = { order: ['history', 'plan', 'notes', 'details'], hidden: new Set(['details']) }
-  const box = document.getElementById('arrange')
-  function draw(focus) {
-    box.innerHTML = st.order.map((k, i) => {
-      const on = !st.hidden.has(k)
-      const end = (d) => ((d < 0 ? i === 0 : i === st.order.length - 1) ? ' aria-disabled="true"' : '')
-      return `<section class="sec ar" data-shown="${on}" aria-labelledby="a-${k}"><div class="ar-head"><h2 class="title-2" id="a-${k}">${TITLES[k]}</h2><div class="ar-ctl">` +
-        `<button type="button" class="sw" role="switch" aria-checked="${on}" data-toggle="${k}">Show<span class="vh"> ${TITLES[k]}</span><span class="track" aria-hidden="true"><span class="thumb"></span></span></button>` +
-        `<button type="button" class="ib" aria-label="Move ${TITLES[k]} up" data-move="-1" data-key="${k}"${end(-1)}>${UP}</button>` +
-        `<button type="button" class="ib" aria-label="Move ${TITLES[k]} down" data-move="1" data-key="${k}"${end(1)}>${DOWN}</button>` +
-        `</div></div></section>`
-    }).join('')
-    if (focus) {
-      const el = box.querySelector(focus[0])
-      ;(el.getAttribute('aria-disabled') === 'true' ? box.querySelector(focus[1]) : el).focus()
-    }
-  }
-  box.addEventListener('click', (e) => {
-    const tg = e.target.closest('[data-toggle]')
-    if (tg) {
-      const k = tg.dataset.toggle
-      if (st.hidden.has(k)) st.hidden.delete(k)
-      else st.hidden.add(k)
-      return draw([`[data-toggle="${k}"]`])
-    }
-    const mv = e.target.closest('[data-move]')
-    if (!mv || mv.getAttribute('aria-disabled') === 'true') return
-    const k = mv.dataset.key, d = Number(mv.dataset.move), i = st.order.indexOf(k)
-    ;[st.order[i], st.order[i + d]] = [st.order[i + d], st.order[i]]
-    draw([`[data-key="${k}"][data-move="${d}"]`, `[data-key="${k}"][data-move="${-d}"]`])
-  })
-  draw()
-})()
-</script>
 <script>
 (() => {
   // Recent weeks, drawn as the RecentWeeks card draws them (Stamped ticks).
@@ -858,6 +841,10 @@
     input.addEventListener('blur', () => { if (!input.closest('.kg').hidden && !input.value) message(input, row, 'Enter a weight.') })
   }
 
+  // Show in the week (K335): a press turns it off or on, saved at once.
+  for (const sw of document.querySelectorAll('[data-notes-switch]')) {
+    sw.addEventListener('click', () => sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true')))
+  }
   // NotesEditor: "Add notes" holds the line while there are none.
   for (const notes of document.querySelectorAll('.note-body.editable')) {
     notes.addEventListener('input', () => {

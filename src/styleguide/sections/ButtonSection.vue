@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -55,6 +56,24 @@ const VARIANTS: readonly {
         <Button :id="`sg-button-${v.variant}-disabled`" :variant="v.variant" disabled>{{
           v.disabled
         }}</Button>
+      </StateExample>
+    </ExampleGroup>
+    <!-- Danger: the one red button, the activity modal's Delete (K333). -->
+    <ExampleGroup title="Danger: the activity modal’s Delete only">
+      <StateExample state="Default">
+        <Button id="sg-button-danger-default" variant="danger"
+          ><Trash2 :stroke-width="1.5" />Delete</Button
+        >
+      </StateExample>
+      <StateExample state="Focus (Tab to it)">
+        <Button id="sg-button-danger-focus" variant="danger"
+          ><Trash2 :stroke-width="1.5" />Delete</Button
+        >
+      </StateExample>
+      <StateExample state="Small">
+        <Button id="sg-button-danger-sm" variant="danger" size="sm"
+          ><Trash2 :stroke-width="1.5" />Delete</Button
+        >
       </StateExample>
     </ExampleGroup>
   </div>

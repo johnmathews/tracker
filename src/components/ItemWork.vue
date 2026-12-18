@@ -26,10 +26,13 @@ const HEIGHT = 158
 const planner = usePlannerStore()
 const { work, failure } = useTrackerWork(() => props.section)
 
-/** The activity's chart: none until read, and none for an activity the work leaves out (a run). */
+/**
+ * The activity's chart: none until read, none for an activity the work leaves out (a run), and none
+ * while no week has work done, so a new activity has none (K332).
+ */
 const chart = computed(() => {
   const series = work.value?.activities.find((a) => a.key === props.item)
-  if (!series) return null
+  if (!series || !series.weeks.some((w) => (w.done ?? 0) > 0)) return null
   const current = planner.currentWeekKey
   return {
     series,
@@ -44,8 +47,8 @@ const chart = computed(() => {
 <!--
   A plain activity's Work (K289, WorkChart card's item page): "Work" with the legend beside it, no
   weeks to come, its line, and its chart (158px, K330), its weeks labelled by their Monday's
-  date. Offline, with
-  nothing read yet, one line in its place.
+  date. Hidden while no week has work done (K332). Offline, with nothing read yet, one line in its
+  place.
 -->
 <template>
   <div v-if="chart" class="flex flex-col gap-2.5" data-testid="activity-work">

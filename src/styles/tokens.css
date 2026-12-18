@@ -10,6 +10,8 @@
   --on-ink: #faf8f3;
   --ink-secondary: #5f5a52;
   --error-ink: #9f1d1d;
+  --danger-fill: #f9e4e1;
+  --danger-fill-hover: #f3d3ce;
   --focus: #2b4c7e;
   --edit: #2563c9;
   --pen: #2e7a4c;
@@ -43,6 +45,8 @@
   --on-ink: #1b1a18;
   --ink-secondary: #b3ac9f;
   --error-ink: #f08a7e;
+  --danger-fill: #3a2220;
+  --danger-fill-hover: #4a2a27;
   --focus: #9db8e8;
   --edit: #6b9ef2;
   --pen: #3fd273;

@@ -1,0 +1,59 @@
+{
+  "description": "An item's notes can be hidden from the week (K335): its details keep notesHidden beside the notes and fields, or alone, and only as true; false, a string or 1 drops it, as notes on show. A row that only hides the notes is kept, since notes written into it later stay hidden, and so is a version 6 file's document that only hides them. In a version 7 file each week's row keeps its own switch, so a week can hide what an earlier week showed.",
+  "input": {
+    "format": "tracker-export",
+    "version": 7,
+    "sections": {
+      "exercise": {
+        "plans": { "2026-10-19": [{ "id": "pu", "name": "Push-ups", "reps": 10, "target": 4 }] }
+      }
+    },
+    "details": {
+      "exercise": {
+        "pu": {
+          "2026-10-05": { "notes": "Shown." },
+          "2026-10-12": {
+            "notesHidden": true,
+            "notes": "  Hidden from the week. ",
+            "fields": { "equipment": "Mat" }
+          },
+          "2026-10-19": { "notes": "Shown again.", "notesHidden": false },
+          "2026-10-26": { "notesHidden": "true" },
+          "2026-11-02": { "notes": "One is not true.", "notesHidden": 1 },
+          "2026-11-09": { "notesHidden": true }
+        },
+        "kh": { "2026-10-19": { "notes": "  ", "notesHidden": true } }
+      }
+    }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [],
+      "sections": {
+        "exercise": {
+          "plans": { "2026-10-19": [{ "id": "pu", "name": "Push-ups", "reps": 10, "target": 4 }] },
+          "log": {},
+          "details": {
+            "pu": {
+              "2026-10-05": { "notes": "Shown." },
+              "2026-10-12": {
+                "notes": "Hidden from the week.",
+                "fields": { "equipment": "Mat" },
+                "notesHidden": true
+              },
+              "2026-10-19": { "notes": "Shown again." },
+              "2026-10-26": {},
+              "2026-11-02": { "notes": "One is not true." },
+              "2026-11-09": { "notesHidden": true }
+            },
+            "kh": { "2026-10-19": { "notesHidden": true } }
+          }
+        },
+        "cardio": { "plans": {}, "log": {}, "details": {} },
+        "diet": { "plans": {}, "log": {}, "details": {} }
+      },
+      "settings": null
+    }
+  }
+}

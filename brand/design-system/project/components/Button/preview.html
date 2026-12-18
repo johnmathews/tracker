@@ -1,4 +1,4 @@
-<!-- @dsCard group="Basics" height=520 subtitle="Primary, secondary and quiet; md 44px and sm 36px; every state" -->
+<!-- @dsCard group="Basics" height=660 subtitle="Primary, secondary, quiet and danger; md 44px and sm 36px; every state" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -22,6 +22,9 @@
   .secondary:hover, .secondary.is-hover { background: var(--tile); }
   .quiet { background: transparent; color: var(--ink); }
   .quiet:hover, .quiet.is-hover { background: var(--tile); }
+  .danger { background: var(--danger-fill); color: var(--error-ink); }
+  .danger:hover, .danger.is-hover { background: var(--danger-fill-hover); }
+  .danger svg { width: 20px; height: 20px; flex: none; }
   .btn[aria-busy="true"] { cursor: progress; }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
   .btn:disabled:hover { background: transparent; }
@@ -60,6 +63,15 @@
     <div class="cell"><p class="caption state">Focus</p><button class="btn quiet is-focus" type="button">Later</button></div>
     <div class="cell"><p class="caption state">Small</p><button class="btn quiet sm" type="button">This week</button></div>
     <div class="cell"><p class="caption state">Disabled</p><button class="btn secondary" type="button" disabled>Import…</button></div>
+  </div>
+</section>
+<section aria-labelledby="h-danger">
+  <h2 class="label" id="h-danger">Danger: the activity modal's Delete only (K333)</h2>
+  <div class="row">
+    <div class="cell"><p class="caption state">Default</p><button class="btn danger" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
+    <div class="cell"><p class="caption state">Hover</p><button class="btn danger is-hover" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
+    <div class="cell"><p class="caption state">Focus</p><button class="btn danger is-focus" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
+    <div class="cell"><p class="caption state">Small</p><button class="btn danger sm" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
   </div>
 </section>
 <script></script>

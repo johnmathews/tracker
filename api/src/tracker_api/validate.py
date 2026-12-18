@@ -201,13 +201,16 @@ DAY_KEYS: tuple[str, ...] = ("0", "1", "2", "3", "4", "5")
 
 
 class Details(TypedDict, total=False):
-    """One item's details for one week (D1). A key is left out when blank, so `{}` is a week with
-    none."""
+    """One item's details for one week (D1). A key is left out when blank, and `notesHidden`
+    while the notes show, so `{}` is a week with none."""
 
     notes: str
     #: Text fields by key. The type's field list (types.py) names the ones the app shows; keys it
     #: does not list are kept, so changing the list never loses text.
     fields: dict[str, str]
+    #: The notes are hidden from the app's week (K335): kept only as true. The notes themselves
+    #: stay, for the item's page, the export and an agent.
+    notesHidden: Literal[True]
 
 
 #: Each item's details by item id, as one week shows them; an item with none (an empty document)
@@ -611,8 +614,10 @@ def normalise_fields(v: object) -> dict[str, str]:
 
 def normalise_details(v: object) -> Details | None:
     """An item's details document, or None when `v` is not an object. Blank notes and an empty
-    `fields` are left out, so an item with no details is `{}`; other keys are dropped. The size
-    cap is separate (`details_fit`): normalising never refuses."""
+    `fields` are left out, so an item with no details is `{}`. `notesHidden` stays only as true
+    (K335): anything else is notes on show, and leaves it out. Other keys are dropped. The keys
+    come in the app's order, notes, fields, then notesHidden. The size cap is separate
+    (`details_fit`): normalising never refuses. The app's `normaliseDetails`."""
     if not isinstance(v, dict):
         return None
     out: Details = {}
@@ -622,6 +627,8 @@ def normalise_details(v: object) -> Details | None:
     fields = normalise_fields(v.get("fields"))
     if fields:
         out["fields"] = fields
+    if v.get("notesHidden") is True:
+        out["notesHidden"] = True
     return out
 
 

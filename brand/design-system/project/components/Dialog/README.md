@@ -14,7 +14,7 @@ A modal panel for one focused task over a dimmed page.
   - **Size:** 960u wide (960px at 1280 × 800), never wider than the window less max(16px, 48u) a side, and the window's height less 48u at the top and at the bottom. Its body scrolls inside; its head stays put. `height: 'fit'` makes it as tall as its content, at most that height: New tracker's.
   - **Head:** the title at the left, then the page's actions (ItemPage's Arrange sections, a quiet Button), then ×. An activity's page draws its title, the kind ("Exercise", "New exercise"), small (`label`, `ink-secondary`), as the line over the name; New tracker's is `title-2`. Padding 20u at the top and right, max(24px, 32u) at the left; the body's max(24px, 32u).
   - **Compact (K330, `compact`),** an activity's page in the app: the head gets a 1px `line` under it and two places for the page's own parts, the name under the title and, beside them, 40u to the right, what sits by the name (ItemPage's Group field). Its padding is 10u at the top, 14u at the right, 8u at the bottom and 24u at the left; × is 40u with a 24u icon; the body's padding 24u at the sides, 12u above and 18u below. The page's compact sizes apply inside (ItemPage card). It is `height: 'fit'`, as tall as its content up to the window's height less 48u at each end. It carries `data-section-look`, the account's look for the sections (K326). Folded, the head keeps its buttons only, and the page draws its own name.
-  - **Foot:** when the content has buttons (New tracker's Cancel and Add tracker), a `line` rule over them, right-aligned.
+  - **Foot:** when the content has buttons (New tracker's Cancel and Add tracker; the activity modal's Add another and Delete, K332), a `line` rule over them, right-aligned, 12px apart; it stays put while the body scrolls. A foot with nothing in it doesn't show: the activity modal's is empty for a new activity until its name adds it, while arranging, and for an activity not in the week. Compact, its padding mirrors the head's, 10u above and below, 14u at the right and 24u at the left (10px, 16px and 14px folded), and its buttons take the page's control size, 36u (44px folded), with 20u icons.
   - **Folded** (a phone, an iPad held upright, K26) it covers the screen with no border or radius, × at its top right, and the title is left to the page.
   - Esc, ×, a press on the scrim and, in the app, the browser's Back close it. It prints alone, as a page.
 - One dialog at a time. For a yes-or-no question use ConfirmDialog; for a small panel attached to a control use Popover.
@@ -28,6 +28,7 @@ A modal panel for one focused task over a dimmed page.
 | Error on save | an InlineMessage (error) above the actions; the dialog stays open with the person's input |
 | Busy | the primary button keeps its label and gets `aria-busy="true"` |
 | Page, compact | the head with the kind, the name under it, Group beside them, a line under the head; as tall as its content (K330) |
+| Page, compact, with a foot | a line over the foot; Add another (secondary) on a just-added activity, then Delete (danger) at the right end (K332, K333) |
 
 ## Accessibility
 

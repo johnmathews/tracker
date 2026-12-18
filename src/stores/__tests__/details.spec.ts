@@ -282,6 +282,78 @@ describe('details store', () => {
     }
   })
 
+  it('hides an item’s notes from this week and the weeks after, never from earlier ones (K335)', () => {
+    const details = useDetailsStore()
+    details.adopt({ exercise: { sq: { '2026-10-05': { notes: 'Knees out' } } } })
+    expect(details.notesHiddenOf('exercise', 'sq', W)).toBe(false)
+    expect(details.setNotesHidden('exercise', 'sq', W, true)).toBe(true)
+    const weeks = ['2026-10-05', '2026-10-12', W, '2026-10-26', '2026-11-02']
+    expect(weeks.map((w) => details.notesHiddenOf('exercise', 'sq', w))).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+    ])
+    // The notes stay: the page still shows them, and so does an earlier week.
+    expect(weeks.map((w) => details.notesOf('exercise', 'sq', w))).toEqual(
+      Array(5).fill('Knees out'),
+    )
+    expect(details.rowsOf('exercise', 'sq')).toEqual({
+      '2026-10-05': { notes: 'Knees out' },
+      [W]: { notes: 'Knees out', notesHidden: true },
+    })
+    expect(details.takeEdits()).toEqual([
+      { section: 'exercise', item: 'sq', week: W, pins: [], current: W },
+    ])
+    // Showing them again writes the week's row without the switch.
+    expect(details.setNotesHidden('exercise', 'sq', W, false)).toBe(true)
+    expect(details.get('exercise', 'sq', '2026-10-26')).toEqual({ notes: 'Knees out' })
+  })
+
+  it('keeps the switch through notes and field edits, and an edit of the notes keeps it', () => {
+    const details = useDetailsStore()
+    expect(details.setNotesHidden('exercise', 'sq', W, true)).toBe(true)
+    // An item with no rows: the week before is pinned as it showed, nothing.
+    expect(details.rowsOf('exercise', 'sq')).toEqual({
+      '2026-10-12': {},
+      [W]: { notesHidden: true },
+    })
+    details.setNotes('exercise', 'sq', W, 'Slow')
+    details.setField('exercise', 'sq', W, 'equipment', 'Bar')
+    expect(details.get('exercise', 'sq', W)).toEqual({
+      notes: 'Slow',
+      fields: { equipment: 'Bar' },
+      notesHidden: true,
+    })
+    details.setNotes('exercise', 'sq', W, '')
+    expect(details.get('exercise', 'sq', W)).toEqual({
+      fields: { equipment: 'Bar' },
+      notesHidden: true,
+    })
+  })
+
+  it('writes nothing for a switch already where it is, and refuses an id it can’t name', () => {
+    const details = useDetailsStore()
+    details.adopt({ exercise: { sq: { [W]: { notes: 'A', notesHidden: true } } } })
+    expect(details.setNotesHidden('exercise', 'sq', W, true)).toBe(true)
+    expect(details.takeEdits()).toEqual([])
+    for (const id of ['__proto__', 'a/b', '.', '..']) {
+      expect(details.setNotesHidden('exercise', id, W, true)).toBe(false)
+    }
+    expect(Object.keys(details.docs.exercise!)).toEqual(['sq'])
+  })
+
+  it('changes only that week for a switch on an earlier week (D5)', () => {
+    const details = useDetailsStore()
+    details.adopt({ exercise: { sq: { '2026-09-28': { notes: 'Old' } } } })
+    expect(details.setNotesHidden('exercise', 'sq', '2026-10-05', true)).toBe(true)
+    const hidden = ['2026-09-28', '2026-10-05', '2026-10-12', W].map((w) =>
+      details.notesHiddenOf('exercise', 'sq', w),
+    )
+    expect(hidden).toEqual([false, true, false, false])
+  })
+
   it('never lets a caller change the shared empty document or rows', () => {
     const details = useDetailsStore()
     expect(Object.isFrozen(details.get('exercise', 'none', W))).toBe(true)

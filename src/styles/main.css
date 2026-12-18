@@ -1051,14 +1051,20 @@ table[data-slide-copy] > tbody > tr > th {
     flex-basis: 100%;
   }
 }
-/* The head's Arrange sections and Group at the page's sizes (K330). */
-[data-slot='page-dialog'][data-compact] [data-slot='page-dialog-head'] [data-slot='button'] {
+/* The head's Arrange sections and Group, and the foot's Add another and Delete (K332), at the
+   page's sizes (K330). */
+[data-slot='page-dialog'][data-compact]
+  :is([data-slot='page-dialog-head'], [data-slot='page-dialog-foot'])
+  [data-slot='button'] {
   height: var(--set-control);
   padding-inline: var(--set-control-pad);
   gap: 8px;
   font-size: var(--set-label);
 }
-[data-slot='page-dialog'][data-compact] [data-slot='page-dialog-head'] [data-slot='button'] svg {
+[data-slot='page-dialog'][data-compact]
+  :is([data-slot='page-dialog-head'], [data-slot='page-dialog-foot'])
+  [data-slot='button']
+  svg {
   width: var(--set-icon);
   height: var(--set-icon);
 }
@@ -1082,7 +1088,7 @@ table[data-slide-copy] > tbody > tr > th {
  * 261217-compact-activity-modal, Q1). Tiles: each section on the tile fill with a line edge and
  * the panel's corner, a met week's count in ink with its pen underline. Dividers: a line after each
  * heading to the column's edge, and one between the columns. Header bands: each heading on a band
- * of the tile fill across its column. While arranging, each row takes the same look.
+ * of the tile fill across its column. While arranging (K334), the tiles keep the same look.
  */
 [data-section-look='tiles'] [data-slot='item-section'] {
   border: 1px solid var(--line);
@@ -1091,65 +1097,110 @@ table[data-slide-copy] > tbody > tr > th {
   padding: max(10px, calc(var(--u) * 10)) max(14px, calc(var(--u) * 14))
     max(12px, calc(var(--u) * 12));
 }
-[data-section-look='tiles'] [data-slot='item-section'][data-arranging] {
-  padding-block: max(6px, calc(var(--u) * 6));
-}
 /* The pen is a hair under 4.5:1 on a light tile: a met count is ink there, its underline the pen. */
 [data-section-look='tiles'] [data-testid='recent-week-count'][data-met] {
   color: var(--ink);
   text-decoration-color: var(--pen);
 }
-[data-section-look='dividers'] [data-slot='item-section'] > h2 {
+/* A heading with a control at its line's end (Notes' Show in the week, K335): the heading's own
+   look stays on the heading, its line running to the control; a band runs behind both. */
+[data-section-look='dividers'] [data-slot='item-section'] > h2,
+[data-section-look='dividers'] [data-slot='item-section-head'] > h2 {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-[data-section-look='dividers'] [data-slot='item-section'] > h2::after {
+[data-section-look='dividers'] [data-slot='item-section'] > h2::after,
+[data-section-look='dividers'] [data-slot='item-section-head'] > h2::after {
   content: '';
   flex: 1;
   border-top: 1px solid var(--line);
 }
-[data-section-look='dividers'] [data-slot='item-section'][data-arranging] {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: max(8px, calc(var(--u) * 8));
-}
-[data-section-look='dividers'] :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+[data-section-look='dividers'] [data-slot='item-column'] {
   gap: max(18px, calc(var(--u) * 18));
 }
-[data-section-look='dividers'] :is([data-slot='item-columns'], [data-slot='item-arrange-lists']) {
+[data-section-look='dividers'] [data-slot='item-columns'] {
   column-gap: 0;
 }
-[data-section-look='dividers']
-  :is([data-slot='item-column'], [data-slot='item-arrange-list'])
-  + :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+[data-section-look='dividers'] [data-slot='item-column'] + [data-slot='item-column'] {
   border-left: 1px solid var(--line);
   margin-left: max(20px, calc(var(--u) * 20));
   padding-left: max(20px, calc(var(--u) * 20));
 }
-[data-section-look='bands'] [data-slot='item-section'] > h2 {
+[data-section-look='bands'] [data-slot='item-section'] > :is(h2, [data-slot='item-section-head']) {
   border-radius: var(--radius-sm);
   background: var(--tile);
   padding: 5px 10px;
 }
-[data-section-look='bands'] [data-slot='item-section'] > :not(h2) {
+[data-section-look='bands'] [data-slot='item-section'] > :not(h2, [data-slot='item-section-head']) {
   padding-inline: 2px;
 }
-[data-section-look='bands'] [data-slot='item-section'][data-arranging] {
-  border-radius: var(--radius-sm);
-  background: var(--tile);
-  padding: 4px 6px 4px 10px;
-}
-[data-section-look='bands'] :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+[data-section-look='bands'] [data-slot='item-column'] {
   gap: max(16px, calc(var(--u) * 16));
 }
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
   /* Folded, one column: no line beside it. */
-  [data-section-look='dividers']
-    :is([data-slot='item-column'], [data-slot='item-arrange-list'])
-    + :is([data-slot='item-column'], [data-slot='item-arrange-list']) {
+  [data-section-look='dividers'] [data-slot='item-column'] + [data-slot='item-column'] {
     border-left: 0;
     margin-left: 0;
     padding-left: 0;
+  }
+}
+/*
+ * Arranging an activity's page by its tiles (K334, ItemPage card; src/composables/tileArrange.ts).
+ * The tiles keep their size and look; no words in them are picked by a drag. A hidden section is
+ * faded: no fill, a dashed control-border edge, its heading ink-secondary and its content at 40%.
+ * A tile a pointer carries is lifted on the panel with a control-border edge and the overlay
+ * shadow, following the pointer (`translate`), and the keyboard's is lifted in place. The other
+ * tiles slide to their places (160ms), and a dashed slot shows where it lands. Nothing slides
+ * under reduced motion.
+ */
+[data-slot='item-columns'][data-arranging] [data-slot='item-section'] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-slot='item-columns'][data-arranging] [data-slot='item-column'] {
+  min-height: 64px;
+}
+[data-section-look='tiles'] [data-slot='item-section'][data-arranging][data-hidden] {
+  border-style: dashed;
+  border-color: var(--control-border);
+  background: transparent;
+}
+[data-slot='item-section'][data-arranging][data-hidden] h2 {
+  color: var(--ink-secondary);
+}
+[data-slot='item-section'][data-arranging][data-hidden] > :not([data-slot='item-section-head']) {
+  opacity: 0.4;
+}
+[data-slot='item-section']:is([data-lifted], [data-carried]) {
+  position: relative;
+  z-index: 2;
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-overlay);
+}
+[data-section-look='tiles'] [data-slot='item-section']:is([data-lifted], [data-carried]) {
+  border-color: var(--control-border);
+}
+/* Dividers and bands have no tile: the lifted section's panel reaches 8px past its words. */
+:is([data-section-look='dividers'], [data-section-look='bands'])
+  [data-slot='item-section']:is([data-lifted], [data-carried]) {
+  box-shadow:
+    0 0 0 8px var(--panel),
+    var(--shadow-overlay);
+}
+[data-slot='item-section'][data-lifted],
+[data-slot='item-section'][data-lifted] [data-slot='row-grip'] {
+  cursor: grabbing;
+}
+[data-slot='item-drop-slot'] {
+  border: 1.5px dashed var(--control-border);
+  border-radius: var(--radius-lg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='item-columns'][data-dragging] [data-slot='item-section']:not([data-lifted]) {
+    transition: translate 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 }
 /* The band while "View current week" shows (K130). Folded, it sits under the title as a link
@@ -1517,6 +1568,9 @@ table[data-slide-copy] > tbody > tr > th {
   --color-on-ink: var(--on-ink);
   --color-ink-secondary: var(--ink-secondary);
   --color-error-ink: var(--error-ink);
+  /* The danger Button's fill and its hover (K333): the activity modal's Delete, and nothing else. */
+  --color-danger-fill: var(--danger-fill);
+  --color-danger-fill-hover: var(--danger-fill-hover);
   --color-focus: var(--focus);
   --color-pen: var(--pen);
   --color-pen-partial: var(--pen-partial);
@@ -1626,12 +1680,13 @@ table[data-slide-copy] > tbody > tr > th {
 @media print {
   /* An activity's sections: no tile, line or band on paper, the words alone (K326). */
   [data-slot='item-section'],
-  [data-slot='item-section'] > h2 {
+  [data-slot='item-section'] > :is(h2, [data-slot='item-section-head']) {
     border: 0;
     background: none;
     padding: 0;
   }
-  [data-slot='item-section'] > h2::after {
+  [data-slot='item-section'] > h2::after,
+  [data-slot='item-section-head'] > h2::after {
     content: none;
   }
   /* The notes print as they read (NotesEditor, K254): no fill, and no empty box. */

@@ -3,21 +3,21 @@ A small modal question before something that can't be undone: what will happen, 
 ## Use
 
 - A Dialog without a close button or fields: `panel`, 1px `line` border, `radius-lg`, `shadow-overlay`, on the `scrim` at 40%, at the page's size (K55): max(24px, 32u) padding, at most max(400px, 600u) wide, buttons 60u tall.
-- **Title** in `title-2` at max(22px, 27u): the question, naming the thing ("Remove Push-ups?").
+- **Title** in `title-2` at max(22px, 27u): the question, naming the thing ("Delete Push-ups?").
 - **Body** in `body` at max(18px, 19u): the facts, briefly, then what stays. No "Are you sure", no warning icon, no capitals. A line break in the message is kept, so each sentence can sit on its own line (K129).
-- **Buttons:** secondary "Cancel", then primary with the verb from the title ("Remove", "Sign out"). Never "OK" or "Yes".
-- **No red button.** A destructive action still uses the `ink` primary (K8); the verb does the work. `error-ink` is only for errors.
+- **Buttons:** secondary "Cancel", then primary with the verb from the title ("Delete", "Sign out"). Never "OK" or "Yes".
+- **No red button here.** A destructive action still uses the `ink` primary (K8); the verb does the work. The activity modal's Delete, which opens this question, is the one red button in the app (Button card, danger, K333); the question's own Delete stays ink (K332). `error-ink` is otherwise only for errors.
 - Ask only when something is lost. Importing a file only adds plans and marks ("Existing plans and marks stay as they are"), so it confirms inline in Settings, not here.
 
 The app's cases, rewritten in voice:
 
 | Where | Today (`window.confirm`) | ConfirmDialog |
 | --- | --- | --- |
-| `ItemPage.vue`, Remove from this week on (K120, K127) | "Remove Push-ups?" | **Remove Push-ups?** It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes. · Cancel · Remove |
+| `ItemPage.vue`, the modal's Delete (K120, K127, K332) | "Remove Push-ups?" | **Delete Push-ups?** It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes. · Cancel · Delete |
 | `ProfilePage.vue` and the profile Menu, Sign out | "2 changes haven't synced yet. Sign out anyway?" | **Sign out now?** Two changes on this device haven't reached the server yet. Signing out now loses them. · Cancel · Sign out |
 | `ProfilePage.vue` and the profile Menu, Sign out of a visitor demo (5A, `mockups/261205-visitor-demo`) | (new with the visitor demo) | **End the demo?** This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead. · Cancel · End demo |
 
-A demo always asks before signing out, changes waiting or not, because signing out deletes it; a member is asked only when changes haven't reached the server. Removing a food uses the first pattern ("Remove Fish?"). The removal touches only this week's plan and the weeks that follow it without a plan of their own; it never deletes the log.
+A demo always asks before signing out, changes waiting or not, because signing out deletes it; a member is asked only when changes haven't reached the server. Deleting a food uses the first pattern ("Delete Fish?"). The removal touches only this week's plan and the weeks that follow it without a plan of their own; it never deletes the log.
 
 ## States
 

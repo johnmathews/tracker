@@ -156,7 +156,7 @@ function target(testid: 'exercise-a-day' | 'diet-a-day'): string | undefined {
 }
 
 /**
- * Opens an item's page and presses its "Remove from this week on" (K120: the one Remove), leaving the
+ * Opens an item's page and presses its foot's Delete (K120, K332: the one way off the week), leaving the
  * question open.
  */
 async function askRemove(section: string, id: string): Promise<void> {
@@ -402,7 +402,7 @@ describe('App', () => {
   it('removes an exercise from its page only after confirmation, outside Edit plan too (K120)', async () => {
     mountApp()
     await askRemove('exercise', 'sq')
-    expect(confirmation()!.get('h2').text()).toBe('Remove Squats?')
+    expect(confirmation()!.get('h2').text()).toBe('Delete Squats?')
     expect(confirmation()!.text()).toContain(
       'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
     )
@@ -412,7 +412,7 @@ describe('App', () => {
     expect(trackerView('exercise').items.map((e) => e.name)).toContain('Squats')
     await doc().get('[data-testid="item-remove-button"]').trigger('click')
     await settle()
-    await answer('Remove')
+    await answer('Delete')
     await settle()
     // Back on the week, without the row.
     expect(doc().find('[data-testid="item-page"]').exists()).toBe(false)
@@ -1897,7 +1897,7 @@ describe('config mode and weekly plans', () => {
     vi.setSystemTime(new Date(2026, 9, 26, 0, 5))
     usePlannerStore().refreshNow()
     await flushPromises()
-    await answer('Remove')
+    await answer('Delete')
     // Neither the week it asked about nor the new one loses Squats.
     expect(usePlannerStore().weekKey).toBe('2026-10-26')
     expect(trackerView('exercise').items.map((e) => e.name)).toContain('Squats')
@@ -1929,6 +1929,45 @@ describe('config mode and weekly plans', () => {
     const back = vi.spyOn(history, 'back')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', cancelable: true }))
     expect(back).not.toHaveBeenCalled()
+  })
+
+  it('adds two activities with Enter, Enter, a name and Enter, through Add another (K332)', async () => {
+    await mountConfig()
+    const add = await openAdd()
+    await typeTitle(add.get('[data-testid="item-name-field"]'), 'Goblet squats')
+    await add.get('[data-testid="item-name-field"]').trigger('keydown', { key: 'Enter' })
+    await settle()
+    // Added: the modal's foot holds Add another, then Delete, and Add another has focus.
+    const foot = doc().get('[data-slot="page-dialog-foot"]')
+    expect(foot.findAll('button').map((b) => b.text())).toEqual(['Add another', 'Delete'])
+    expect(document.activeElement).toBe(foot.get('[data-testid="item-another"]').element)
+    expect(location.hash).toMatch(/^#\/item\/exercise\//)
+    // A second Enter presses it: a fresh new item page in the same modal, at the new item's
+    // address, its name empty and focused, and no foot until it has one.
+    const before = doc().get('[data-testid="new-item-page"], [data-testid="item-page"]').element
+    ;(document.activeElement as HTMLElement).click()
+    await settle()
+    const fresh = doc().get('[data-testid="new-item-page"]')
+    expect(fresh.element).not.toBe(before)
+    expect(location.hash).toBe('#/new/exercise')
+    // On a laptop the name is in the modal's head (K330).
+    const name = doc().get('[data-slot="page-dialog"] [data-testid="item-name-field"]')
+    expect(name.text()).toBe('')
+    expect(document.activeElement).toBe(name.element)
+    expect(doc().find('[data-testid="item-foot"]').exists()).toBe(false)
+    expect(doc().get('[data-slot="page-dialog-foot"]').element.children).toHaveLength(0)
+    await typeTitle(name, 'Lunges')
+    await name.trigger('keydown', { key: 'Enter' })
+    await settle()
+    expect(trackerView('exercise').items.map((e) => e.name)).toEqual(
+      expect.arrayContaining(['Goblet squats', 'Lunges']),
+    )
+    // Closing goes back to Edit plan, as from one new item.
+    await closeSheet()
+    expect(location.hash).toBe('')
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-slot="edit-toggle"][data-place="bar"]').element,
+    )
   })
 
   it('adds an exercise with sets from the new item page (K104)', async () => {

@@ -114,6 +114,68 @@ describe('TrackerRow notes (K43)', () => {
   })
 })
 
+describe('TrackerRow’s hidden note (K335, NoteMark card)', () => {
+  const corner = () => document.querySelector<HTMLElement>('[data-testid="item-hidden-note"]')
+
+  it('has no note line, but a NoteMark after the chips, on the name’s line, named for the row', () => {
+    mountRow(undefined, { hiddenNote: 'Slow **down**.', details: ['3 × 12', '5 kg'] })
+    expect(document.querySelector('[data-testid="item-note"]')).toBeNull()
+    const line = document.querySelector<HTMLElement>('[data-slot="name-line"]')!
+    const mark = corner()!
+    expect(mark.parentElement).toBe(line)
+    expect(line.lastElementChild).toBe(mark)
+    expect(mark.previousElementSibling!.textContent).toBe('5 kg')
+    expect(mark.tagName).toBe('BUTTON')
+    expect(mark.getAttribute('aria-label')).toBe('Push-ups: a hidden note')
+    expect(mark.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(mark.getAttribute('aria-expanded')).toBe('false')
+    expect(mark.getAttribute('data-slot')).toBe('note-mark')
+    // The folded corner, 10u square, 0.3 of the name's line down, its target 44px round it.
+    expect(mark.className).toContain('size-[max(10px,calc(var(--u)*10))]')
+    expect(mark.className).toContain('mt-[calc(var(--row-name-lh)*0.3)]')
+    expect(mark.className).toContain('flex-none')
+    expect(mark.className).toContain('before:size-11')
+    expect(mark.className).toContain('print:hidden')
+    // Open, the corner alone closes it: the target goes, so it never lies over a box.
+    expect(mark.className).toContain('aria-expanded:before:hidden')
+    // The name's link keeps its own presses where the target reaches it.
+    const link = line.querySelector<HTMLElement>('[data-testid="item-name"]')!
+    expect(link.classList).toContain('relative')
+    expect(link.classList).toContain('z-1')
+    // Folded, the sticky name cell stands above the day cells while a panel is open in it.
+    const cell = line.closest<HTMLElement>('[data-slot="row-lines"]')!.parentElement!
+    expect(cell.className).toContain('folded:sticky')
+    expect(cell.className).toContain('folded:has-[[data-slot=popover-content]]:z-5')
+    const fold = mark.querySelector<HTMLElement>('span')!
+    expect(fold.getAttribute('aria-hidden')).toBe('true')
+    expect(fold.className).toContain('[clip-path:polygon(0_0,100%_0,100%_100%)]')
+    expect(fold.className).toContain('bg-ink-secondary')
+    expect(fold.className).toContain('group-aria-expanded:bg-ink')
+  })
+
+  it('opens the whole note, rendered, titled with the name, and says where to show it again', async () => {
+    mountRow(undefined, { hiddenNote: 'Slow **down**. [Form video](https://example.com/push-ups)' })
+    corner()!.focus()
+    corner()!.click()
+    await settle()
+    expect(corner()!.getAttribute('aria-expanded')).toBe('true')
+    const body = document.querySelector('[data-testid="item-hidden-note-body"]')!
+    expect(body.innerHTML).toContain('<strong>down</strong>')
+    expect(body.querySelector('a')!.getAttribute('target')).toBe('_blank')
+    const panel = body.closest<HTMLElement>('[data-slot="popover-content"]')!
+    expect(panel.querySelector('h2')!.textContent).toBe('Push-ups')
+    expect(panel.textContent).toContain('Hidden in the week. Show it again on its page.')
+  })
+
+  it('has no corner while the note shows, or with no note to hide', () => {
+    mountRow('Slow.')
+    expect(corner()).toBeNull()
+    wrapper!.unmount()
+    mountRow(undefined, { hiddenNote: '' })
+    expect(corner()).toBeNull()
+  })
+})
+
 describe('TrackerRow in Edit plan (K120)', () => {
   it('ends with the seven days: no Remove cell, and nothing but the name’s link in its header', () => {
     mountRow()

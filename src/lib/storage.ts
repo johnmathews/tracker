@@ -63,12 +63,13 @@ export type Cardio = {
 }
 
 /**
- * An item's details for a week (D2): its notes in markdown (K43) and its text fields by key. A key
- * is left out when blank, so `{}` is a document with none. The type's field list
+ * An item's details for a week (D2): its notes in markdown (K43), its text fields by key, and
+ * `notesHidden` while its notes are hidden from the week (K335). A key is left out when blank, and
+ * `notesHidden` while the notes show, so `{}` is a document with none. The type's field list
  * (src/lib/trackerTypes.ts) names the fields the app shows; other keys are kept, so changing the
  * list never loses text.
  */
-export type ItemDetails = { notes?: string; fields?: Record<string, string> }
+export type ItemDetails = { notes?: string; fields?: Record<string, string>; notesHidden?: true }
 
 /**
  * An item's details by week Monday `YYYY-MM-DD`. A week without a row reads another week's
@@ -459,8 +460,11 @@ export function normaliseFields(v: unknown): Record<string, string> {
 
 /**
  * An item's details document, or null when `v` is not an object. Blank notes and an empty `fields`
- * are left out, so an item with no details is `{}`; other keys are dropped. The size cap is
- * separate (`detailsFit`): normalising never refuses. As the API's `normalise_details`.
+ * are left out, so an item with no details is `{}`. `notesHidden` stays only as `true` (K335):
+ * anything else is notes on show, and leaves it out. Other keys are dropped. The keys come in one
+ * order, notes, fields, then notesHidden, so two copies of a document compare as the same text.
+ * The size cap is separate (`detailsFit`): normalising never refuses. As the API's
+ * `normalise_details`.
  */
 export function normaliseDetails(v: unknown): ItemDetails | null {
   if (!isRecord(v)) return null
@@ -469,6 +473,7 @@ export function normaliseDetails(v: unknown): ItemDetails | null {
   if (notes !== undefined) out.notes = notes
   const fields = normaliseFields(v.fields)
   if (Object.keys(fields).length) out.fields = fields
+  if (v.notesHidden === true) out.notesHidden = true
   return out
 }
 
@@ -477,8 +482,17 @@ export function detailsFit(details: ItemDetails): boolean {
   return new TextEncoder().encode(JSON.stringify(details)).length <= MAX_DETAILS_BYTES
 }
 
+/**
+ * Whether a document holds nothing: no notes, no fields, and notes on show. A document that only
+ * hides the notes (K335) is not empty: notes written into it later stay hidden.
+ */
 export function isEmptyDetails(details: ItemDetails | undefined): boolean {
-  return !details || (details.notes === undefined && details.fields === undefined)
+  return (
+    !details ||
+    (details.notes === undefined &&
+      details.fields === undefined &&
+      details.notesHidden === undefined)
+  )
 }
 
 /**

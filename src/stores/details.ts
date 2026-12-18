@@ -9,6 +9,7 @@ import {
   codePoints,
   detailsFit,
   isDetailsId,
+  isEmptyDetails,
   normaliseDetails,
   normaliseText,
   type DetailRows,
@@ -101,6 +102,11 @@ export const useDetailsStore = defineStore('details', () => {
     return get(section, id, week).fields?.[key] ?? ''
   }
 
+  /** Whether an item's notes are hidden from the week in `week` (K335). */
+  function notesHiddenOf(section: string, id: string, week: string): boolean {
+    return get(section, id, week).notesHidden === true
+  }
+
   /** The document `next` makes, normalised, or null when it is over the API's size cap. */
   function make(next: ItemDetails): ItemDetails | null {
     const doc = normaliseDetails(next)!
@@ -191,6 +197,22 @@ export const useDetailsStore = defineStore('details', () => {
   }
 
   /**
+   * Hide an item's notes from the week, or show them again, in `week`, the week on screen (K335).
+   * The switch is part of the details, so it follows their rule (`editWeek`, D5): the weeks after
+   * with no row of their own follow it, and earlier weeks keep theirs. The notes and fields stay as
+   * they are. False, and nothing changes, for an id the details path can't name (`isDetailsId`) or
+   * a document over the size cap.
+   */
+  function setNotesHidden(section: string, id: string, week: string, hidden: boolean): boolean {
+    if (!isDetailsId(id)) return false
+    const { notesHidden: _shown, ...rest } = get(section, id, week)
+    const doc = make(hidden ? { ...rest, notesHidden: true } : rest)
+    if (!doc) return false
+    edit(section, id, week, doc)
+    return true
+  }
+
+  /**
    * A new item's notes and fields, in one write at `week`, the week on screen: no plan before it
    * holds the item, so nothing is pinned. False, and nothing changes, on any check `setNotes` or
    * `setField` makes.
@@ -206,7 +228,7 @@ export const useDetailsStore = defineStore('details', () => {
     if (fields.some(([key, text]) => trimmedLength(text) > 0 && doc.fields?.[key] === undefined)) {
       return false
     }
-    if (doc.notes !== undefined || doc.fields !== undefined) put(section, id, { [week]: doc })
+    if (!isEmptyDetails(doc)) put(section, id, { [week]: doc })
     return true
   }
 
@@ -244,9 +266,11 @@ export const useDetailsStore = defineStore('details', () => {
     get,
     notesOf,
     fieldOf,
+    notesHiddenOf,
     canSetNotes,
     setNotes,
     setField,
+    setNotesHidden,
     add,
     takeEdits,
     adopt,

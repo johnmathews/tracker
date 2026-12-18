@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ItemPage from '@/components/ItemPage.vue'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
+import { Tooltip } from '@/components/ui/tooltip'
 import { FOLDED } from '@/components/ui/programme-grid'
 import { usePlannerStore } from '@/stores/planner'
 import { trackerView } from '@/lib/__tests__/trackerView'
@@ -161,14 +162,21 @@ describe('the head', () => {
       expect(s.element.parentElement!.getAttribute('data-slot')).toBe('item-column')
       expect(s.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col']))
       expect(s.classes()).not.toContain('border-t')
-      expect(s.element.firstElementChild!.tagName).toBe('H2')
+      // The heading first: Notes' on its line with Show in the week (K335).
+      const head = s.element.firstElementChild!
+      expect(head === s.get('h2').element || head === s.get('h2').element.parentElement).toBe(true)
       expect(s.element.children).toHaveLength(2)
     }
-    // Remove: a button under the plan, no heading of its own (K331).
-    const remove = section('remove')
-    expect(remove.element.tagName).toBe('DIV')
+    const notesHead = section('notes').element.firstElementChild!
+    expect(notesHead.getAttribute('data-slot')).toBe('item-section-head')
+    expect(notesHead.firstElementChild!.tagName).toBe('H2')
+    // The foot (K332): Delete after the columns, no heading of its own; in the app, the modal's foot.
+    const remove = section('foot')
     expect(remove.find('h2').exists()).toBe(false)
-    expect(remove.element.previousElementSibling).toBe(section('plan').element)
+    expect(remove.element.previousElementSibling).toBe(
+      page().get('[data-slot="item-columns"]').element,
+    )
+    expect(remove.findAll('button').map((b) => b.text())).toEqual(['Delete'])
     // On paper: the head, Notes and Details; the plan and Recent weeks stay off it.
     expect(section('plan').attributes('data-noprint')).toBeDefined()
     expect(section('weeks').attributes('data-noprint')).toBeDefined()
@@ -177,7 +185,7 @@ describe('the head', () => {
     expect(remove.attributes('data-noprint')).toBeDefined()
   })
 
-  it('stacks the sections in two columns on a laptop: the plan with its Work and Remove at the left, the rest at the right (K327)', () => {
+  it('stacks the sections in two columns on a laptop: the plan with its Work at the left, the rest at the right (K327)', () => {
     mountPage()
     const columns = page().findAll('[data-slot="item-column"]')
     expect(
@@ -186,7 +194,7 @@ describe('the head', () => {
         c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid')),
       ]),
     ).toEqual([
-      ['left', ['item-plan', 'item-remove']],
+      ['left', ['item-plan']],
       ['right', ['item-notes', 'item-details', 'item-weeks']],
     ])
     expect(page().get('[data-slot="item-columns"]').classes()).toContain('grid-cols-2')
@@ -195,7 +203,7 @@ describe('the head', () => {
     expect(split.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col']))
   })
 
-  it('stacks the sections in one column folded, in the order, Remove last (K327)', () => {
+  it('stacks the sections in one column folded, in the order (K327)', () => {
     foldedScreen(true)
     mountPage()
     const columns = page().findAll('[data-slot="item-column"]')
@@ -203,7 +211,7 @@ describe('the head', () => {
     expect(columns[0]!.attributes('data-column')).toBe('one')
     expect(
       columns[0]!.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid')),
-    ).toEqual(['item-plan', 'item-notes', 'item-details', 'item-weeks', 'item-remove'])
+    ).toEqual(['item-plan', 'item-notes', 'item-details', 'item-weeks'])
     expect(page().get('[data-slot="item-columns"]').classes()).not.toContain('grid-cols-2')
   })
 
@@ -217,7 +225,7 @@ describe('the head', () => {
     }
   })
 
-  it('leaves a column with nothing shown out, and keeps Remove under a plan at the right', () => {
+  it('leaves a column with nothing shown out', () => {
     usePlannerStore().setArrangement('strength', {
       order: ['plan', 'notes', 'details', 'history'],
       hidden: ['notes', 'details', 'history'],
@@ -228,11 +236,11 @@ describe('the head', () => {
     expect(columns.map((c) => c.attributes('data-column'))).toEqual(['right'])
     expect(
       columns[0]!.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid')),
-    ).toEqual(['item-plan', 'item-remove'])
+    ).toEqual(['item-plan'])
     expect(page().get('[data-slot="item-columns"]').classes()).not.toContain('grid-cols-2')
   })
 
-  it('puts Remove at the end of the left column when the plan is hidden', () => {
+  it('keeps Delete in the foot when the plan is hidden (K332)', () => {
     usePlannerStore().setArrangement('strength', {
       order: ['plan', 'notes', 'details', 'history'],
       hidden: ['plan'],
@@ -243,10 +251,8 @@ describe('the head', () => {
       page()
         .findAll('[data-slot="item-column"]')
         .map((c) => c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid'))),
-    ).toEqual([
-      ['item-notes', 'item-remove'],
-      ['item-details', 'item-weeks'],
-    ])
+    ).toEqual([['item-notes'], ['item-details', 'item-weeks']])
+    expect(section('foot').find('[data-testid="item-remove-button"]').exists()).toBe(true)
   })
 })
 
@@ -295,7 +301,12 @@ describe('notes', () => {
     // No hint under them (K264); "Add notes" shows only while they are empty (K262).
     expect(section('notes').text()).not.toContain('Select words')
     expect(notes.attributes('data-placeholder')).toBe('Add notes')
-    expect(section('notes').find('button').exists()).toBe(false)
+    // Its one button is Show in the week (K335).
+    expect(
+      section('notes')
+        .findAll('button')
+        .map((b) => b.attributes('role')),
+    ).toEqual(['switch'])
     expect(section('notes').text()).not.toContain('Edit notes')
   })
 
@@ -434,6 +445,65 @@ describe('notes', () => {
     await nextTick()
     expect(notesField().text()).toBe('')
     expect(notesField().attributes('aria-invalid')).toBeUndefined()
+  })
+})
+
+describe('Show in the week (K335)', () => {
+  const shown = () => wrapper!.get('[data-testid="item-notes-shown"]')
+
+  it('sits on the Notes heading’s line, on by default, after the heading it reads with', () => {
+    mountPage()
+    const head = section('notes').get('[data-slot="item-section-head"]')
+    expect(head.element.children[0]!.tagName).toBe('H2')
+    expect(head.element.children[1]).toBe(shown().element)
+    expect(shown().attributes('role')).toBe('switch')
+    expect(shown().text()).toBe('Show in the week')
+    expect(shown().attributes('aria-checked')).toBe('true')
+    // As tall as the heading's line, so Notes stands level with the other column's heading.
+    expect(shown().classes()).toContain('my-[calc((var(--set-h2)*1.25-var(--edit-ib))/2)]')
+    expect(shown().classes()).toContain('print:hidden')
+  })
+
+  it('hides the notes from this week and the weeks after, saved at once, the notes kept', async () => {
+    mountPage()
+    await shown().trigger('click')
+    const details = useDetailsStore()
+    expect(shown().attributes('aria-checked')).toBe('false')
+    expect(details.notesHiddenOf('exercise', 'ks', WEEK)).toBe(true)
+    expect(details.notesHiddenOf('exercise', 'ks', '2026-10-26')).toBe(true)
+    expect(details.notesHiddenOf('exercise', 'ks', '2026-10-12')).toBe(false)
+    expect(details.notesOf('exercise', 'ks', WEEK)).toContain('Hinge, don’t squat.')
+    expect(notesField().html()).toContain('<strong>Hinge, don’t squat.</strong>')
+    await shown().trigger('click')
+    expect(shown().attributes('aria-checked')).toBe('true')
+    expect(details.notesHiddenOf('exercise', 'ks', WEEK)).toBe(false)
+  })
+
+  it('follows the week it was opened from: an earlier week keeps its own', async () => {
+    useDetailsStore().adopt({
+      exercise: {
+        ks: { [SEED]: { notes: 'October' }, [WEEK]: { notes: 'Now', notesHidden: true } },
+      },
+    })
+    usePlannerStore().prevWeek()
+    mountPage()
+    expect(shown().attributes('aria-checked')).toBe('true')
+    await shown().trigger('click')
+    const details = useDetailsStore()
+    expect(details.notesHiddenOf('exercise', 'ks', '2026-10-12')).toBe(true)
+    expect(details.get('exercise', 'ks', WEEK)).toEqual({ notes: 'Now', notesHidden: true })
+    expect(details.notesHiddenOf('exercise', 'ks', SEED)).toBe(false)
+  })
+
+  it('is not there for a new item, nor for an item not in the week', () => {
+    wrapper = mount(ItemPage, { props: { section: 'exercise' }, attachTo: document.body })
+    expect(wrapper.find('[data-testid="item-notes-shown"]').exists()).toBe(false)
+    expect(wrapper.find('[data-slot="item-section-head"]').exists()).toBe(false)
+    wrapper.unmount()
+    trackerView('exercise').plans['2026-10-19'] = [{ ...PU }]
+    mountPage()
+    expect(wrapper!.find('[data-testid="item-notes-shown"]').exists()).toBe(false)
+    expect(section('notes').get('h2').text()).toBe('Notes')
   })
 })
 
@@ -957,7 +1027,7 @@ describe('a cardio item (K90)', () => {
     mountPage('cardio', 'ru')
     await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
     expect(wrapper!.get('[data-testid="item-arrange-line"]').text()).toBe(
-      'Choose which sections every cardio page shows, and their order.',
+      'Drag a section by its grip to move it. Every cardio page follows this layout.',
     )
   })
 })
@@ -1160,24 +1230,61 @@ describe('recent weeks', () => {
     )
   })
 
+  it('hides while none of its weeks has a mark, the arrangement unchanged (K332)', async () => {
+    // Push-ups has no marks in its eight weeks.
+    mountPage('exercise', 'pu')
+    expect(wrapper!.find('[data-testid="item-weeks"]').exists()).toBe(false)
+    expect(
+      page()
+        .findAll('[data-slot="item-column"]')
+        .map((c) => c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid'))),
+    ).toEqual([['item-plan'], ['item-notes', 'item-details']])
+    expect(usePlannerStore().arrangementFor('strength').hidden).toEqual([])
+    // Arrange sections still lists it, shown.
+    await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
+    expect(wrapper!.find('[data-testid="item-weeks"]').exists()).toBe(true)
+    await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
+    // A mark shows it.
+    trackerView('exercise').log = {
+      ...trackerView('exercise').log,
+      [WEEK]: { pu: [null, 'great', null, null, null, null, null] },
+    }
+    await nextTick()
+    expect(section('weeks').findAll('[data-testid="recent-week"]').length).toBeGreaterThan(0)
+  })
+
   it('reads the default plan for an item while nothing is planned', () => {
     trackerView('exercise').plans = {}
+    trackerView('exercise').log = {
+      '2026-10-12': { pu: ['great', null, null, null, null, null, null] },
+    }
     mountPage('exercise', 'pu')
     expect(section('weeks').findAll('[data-testid="recent-week"]')).toHaveLength(8)
     expect(section('plan').get('h2').text()).toBe('This week’s plan')
   })
 })
 
-describe('arranging the sections (K66)', () => {
+describe('arranging the sections by their tiles (K66, K334)', () => {
   const arrange = () => wrapper!.get<HTMLButtonElement>('[data-testid="item-arrange"]')
+  /** Each column's headings, in the page's order. */
+  const listed = () =>
+    page()
+      .findAll('[data-slot="item-column"]')
+      .map((c) => c.findAll('section h2').map((h) => h.text()))
+  const grip = (name: string) =>
+    wrapper!.get<HTMLButtonElement>(`button[aria-label="Move ${name}"]`)
+  const said = () => wrapper!.get('[data-testid="item-arrange-said"]').text()
+  /** A key pressed on a grip, as a person does: what it says arrives after a tick. */
+  async function press(name: string, key: string): Promise<void> {
+    await grip(name).trigger('keydown', { key })
+    await flushPromises()
+  }
   /** The arranged sections' headings, in the page's order: Remove has none, and no type
    * arranges it (K120, K331). */
   const headings = () =>
     page()
       .findAll('section h2')
       .map((h) => h.text())
-  const control = (label: string) =>
-    wrapper!.get<HTMLButtonElement>(`button[aria-label="${label}"]`)
   const toggle = (heading: string) =>
     page()
       .findAll<HTMLButtonElement>('[role="switch"]')
@@ -1200,6 +1307,9 @@ describe('arranging the sections (K66)', () => {
       order: ['history', 'notes', 'details', 'plan'],
       hidden: ['details'],
     })
+    // Push-ups and Fish marked once, so their Recent weeks show too (K332).
+    trackerView('exercise').log[WEEK]!.pu = ['great', null, null, null, null, null, null]
+    trackerView('diet').log = { [WEEK]: { fish: ['great', null, null, null, null, null, null] } }
     mountPage()
     // On a laptop: the plan at the left, the rest at the right in the order (K327).
     expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Notes'])
@@ -1218,7 +1328,7 @@ describe('arranging the sections (K66)', () => {
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
   })
 
-  it('lists the two columns side by side on a laptop, each with Show, Move up, Move down and a move across; focus stays on the button (K327)', async () => {
+  it('keeps the page’s own tiles in their two columns, each heading line a grip, the heading and Show, the content inert (K334)', async () => {
     usePlannerStore().setArrangement('strength', {
       order: ['notes', 'details', 'plan', 'history'],
       hidden: ['details'],
@@ -1229,50 +1339,53 @@ describe('arranging the sections (K66)', () => {
     expect(arrange().text()).toBe('Done')
     expect(document.activeElement).toBe(arrange().element)
     expect(wrapper!.get('[data-testid="item-arrange-line"]').text()).toBe(
-      'Choose which sections every exercise page shows, and their order.',
+      'Drag a section by its grip to move it. Every exercise page follows this layout.',
     )
-    const lists = page().findAll('[data-slot="item-arrange-list"]')
-    expect(page().get('[data-slot="item-arrange-lists"]').classes()).toContain('grid-cols-2')
-    expect(
-      lists.map((l) => [
-        l.attributes('role'),
-        document.getElementById(l.attributes('aria-labelledby')!)!.textContent!.trim(),
-        l.findAll('h2').map((h) => h.text()),
-      ]),
-    ).toEqual([
-      ['group', 'Left column, top to bottom', ['This week’s plan']],
-      ['group', 'Right column, top to bottom', ['Notes', 'Details', 'Recent weeks']],
-    ])
+    expect(page().get('[data-slot="item-columns"]').classes()).toContain('grid-cols-2')
+    expect(listed()).toEqual([['This week’s plan'], ['Notes', 'Details', 'Recent weeks']])
     for (const row of page().findAll('section')) {
       const name = row.get('h2').text()
-      const side = row.element.closest('[data-column]')!.getAttribute('data-column')
       expect(row.attributes('aria-labelledby')).toBe(row.get('h2').attributes('id'))
-      const sw = row.get('[role="switch"]')
-      expect(sw.text()).toBe(`Show ${name}`)
-      expect(sw.attributes('aria-checked')).toBe(String(name !== 'Details'))
-      expect(row.find(`button[aria-label="Move ${name} up"]`).exists()).toBe(true)
-      expect(row.find(`button[aria-label="Move ${name} down"]`).exists()).toBe(true)
-      const across = `Move ${name} to the ${side === 'left' ? 'right' : 'left'} column`
-      expect(row.find(`button[aria-label="${across}"]`).exists()).toBe(true)
-      // No word beside it: the Switch says whether it shows (W8).
-      expect(row.find('[data-testid="item-arrange-state"]').exists()).toBe(false)
-      // Arranging shows no section's content.
-      expect(row.find('input, textarea, ol').exists()).toBe(false)
+      // The heading line: the grip, the heading, then Show.
+      const line = row.get('[data-slot="item-section-head"]')
+      expect(line.element.parentElement).toBe(row.element)
+      const [g, h2, sw] = [...line.element.children] as HTMLElement[]
+      expect(g!.getAttribute('aria-label')).toBe(`Move ${name}`)
+      expect(g!.dataset.slot).toBe('row-grip')
+      expect(g!.dataset.tile).toBeDefined()
+      expect(g!.getAttribute('aria-pressed')).toBe('false')
+      expect(
+        document.getElementById(g!.getAttribute('aria-describedby')!)!.textContent!.trim(),
+      ).toBe(
+        'Space picks the section up. The arrow keys move it. Space puts it down; Escape puts it back.',
+      )
+      expect(h2!.tagName).toBe('H2')
+      expect(sw!.getAttribute('role')).toBe('switch')
+      expect(sw!.textContent).toBe(`Show ${name}`)
+      expect(sw!.getAttribute('aria-checked')).toBe(String(name !== 'Details'))
+      // Hidden ones show, faded.
+      expect(row.attributes('data-hidden') !== undefined).toBe(name === 'Details')
+      // The content stays, and can't be used.
+      const content = [...row.element.children].filter((c) => c !== line.element)
+      expect(content.length).toBe(1)
+      expect(content[0]!.hasAttribute('inert')).toBe(true)
     }
-    // At the ends of its column, the move is aria-disabled rather than disabled, so focus stays.
-    expect(control('Move This week’s plan up').attributes('aria-disabled')).toBe('true')
-    expect(control('Move This week’s plan down').attributes('aria-disabled')).toBe('true')
-    expect(control('Move Notes up').attributes('aria-disabled')).toBe('true')
-    expect(control('Move Notes up').attributes('disabled')).toBeUndefined()
-    expect(control('Move Recent weeks down').attributes('aria-disabled')).toBe('true')
-    expect(control('Move Notes down').attributes('aria-disabled')).toBeUndefined()
+    // The tiles keep their content: the plan's fields and the details' fields are there.
+    expect(section('plan').find('input').element.closest('[inert]')).not.toBeNull()
+    expect(section('details').find('input[data-field]').exists()).toBe(true)
+    // No ↑↓ lists, and Notes' Show in the week gives way to Show.
+    expect(page().find('[data-move]').exists()).toBe(false)
+    expect(page().find('[data-slot="item-arrange-list"]').exists()).toBe(false)
+    expect(page().find('[data-testid="item-notes-shown"]').exists()).toBe(false)
     await arrange().trigger('click')
     expect(arrange().text()).toBe('Arrange sections')
     expect(document.activeElement).toBe(arrange().element)
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Recent weeks'])
+    expect(page().find('[data-slot="row-grip"]').exists()).toBe(false)
+    expect(page().find('[inert]').exists()).toBe(false)
   })
 
-  it('lists one list folded, in the order, with no move across (K327)', async () => {
+  it('arranges one column folded, in the order (K327, K334)', async () => {
     foldedScreen(true)
     usePlannerStore().setArrangement('strength', {
       order: ['notes', 'details', 'plan', 'history'],
@@ -1280,15 +1393,22 @@ describe('arranging the sections (K66)', () => {
     })
     mountPage()
     await arrange().trigger('click')
-    const lists = page().findAll('[data-slot="item-arrange-list"]')
-    expect(lists).toHaveLength(1)
-    expect(lists[0]!.attributes('role')).toBeUndefined()
-    expect(lists[0]!.text()).not.toContain('column')
-    expect(headings()).toEqual(['Notes', 'Details', 'This week’s plan', 'Recent weeks'])
-    expect(page().find('button[data-move="across"]').exists()).toBe(false)
-    expect(control('Move Notes up').attributes('aria-disabled')).toBe('true')
-    // Its moves go through the one order, across what a laptop shows as two columns.
-    await control('Move This week’s plan up').trigger('click')
+    expect(listed()).toEqual([['Notes', 'Details', 'This week’s plan', 'Recent weeks']])
+    expect(page().find('[data-column="one"]').exists()).toBe(true)
+    const help = grip('Notes').attributes('aria-describedby')!
+    expect(document.getElementById(help)!.textContent!.trim()).toBe(
+      'Space picks the section up. Up and Down move it. Space puts it down; Escape puts it back.',
+    )
+    // Its keys go through the one order, across what a laptop shows as two columns.
+    grip('This week’s plan').element.focus()
+    await press('This week’s plan', ' ')
+    expect(said()).toBe('This week’s plan picked up, 3 of 4. Up and Down move it.')
+    await press('This week’s plan', 'ArrowUp')
+    expect(said()).toBe('This week’s plan, 2 of 4.')
+    // Left and Right have no column to go to.
+    await press('This week’s plan', 'ArrowLeft')
+    expect(said()).toBe('This week’s plan, 2 of 4.')
+    await press('This week’s plan', ' ')
     expect(usePlannerStore().arrangementFor('strength').order).toEqual([
       'notes',
       'plan',
@@ -1301,7 +1421,7 @@ describe('arranging the sections (K66)', () => {
     mountPage('diet', 'fish')
     await arrange().trigger('click')
     expect(wrapper!.get('[data-testid="item-arrange-line"]').text()).toBe(
-      'Choose which sections every food page shows, and their order.',
+      'Drag a section by its grip to move it. Every food page follows this layout.',
     )
   })
 
@@ -1312,77 +1432,113 @@ describe('arranging the sections (K66)', () => {
     expect(usePlannerStore().arrangementFor('strength').hidden).toEqual(['details'])
     expect(usePlannerStore().arrangementFor('food').hidden).toEqual([])
     expect(toggle('Details').attributes('aria-checked')).toBe('false')
+    expect(section('details').attributes('data-hidden')).toBeDefined()
     await toggle('Details').trigger('click')
     expect(usePlannerStore().itemSections).toEqual({})
+    expect(section('details').attributes('data-hidden')).toBeUndefined()
   })
 
-  it('moves a section up and down its column, keeping focus on its same button, or the other at an end (K327)', async () => {
+  it('carries a tile by the keyboard: Space, the arrows in and across the columns, Space saves, each step said (K334)', async () => {
     mountPage()
     await arrange().trigger('click')
-    control('Move Recent weeks up').element.focus()
-    await control('Move Recent weeks up').trigger('click')
-    await nextTick()
-    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Recent weeks', 'Details'])
-    expect(document.activeElement).toBe(control('Move Recent weeks up').element)
-    await control('Move Recent weeks up').trigger('click')
-    await nextTick()
-    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Notes', 'Details'])
-    // At the top of its column its Move up is at an end, so focus goes to its Move down.
-    expect(control('Move Recent weeks up').attributes('aria-disabled')).toBe('true')
-    expect(document.activeElement).toBe(control('Move Recent weeks down').element)
-    // A press at an end does nothing: the plan is alone in its column.
-    await control('Move Recent weeks up').trigger('click')
-    await control('Move Details down').trigger('click')
-    await control('Move This week’s plan down').trigger('click')
-    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Notes', 'Details'])
-    expect(usePlannerStore().arrangementFor('strength').order).toEqual([
-      'plan',
-      'history',
-      'notes',
-      'details',
-    ])
-  })
-
-  it('moves a section to the end of the other column, focus going with it (K327)', async () => {
-    mountPage()
-    await arrange().trigger('click')
-    const listed = () =>
-      page()
-        .findAll('[data-slot="item-arrange-list"]')
-        .map((l) => l.findAll('h2').map((h) => h.text()))
-    await control('Move Notes to the left column').trigger('click')
-    await nextTick()
+    grip('Recent weeks').element.focus()
+    await press('Recent weeks', ' ')
+    expect(grip('Recent weeks').attributes('aria-pressed')).toBe('true')
+    expect(section('weeks').attributes('data-carried')).toBeDefined()
+    expect(said()).toBe(
+      'Recent weeks picked up, 3 of 3 in the right column. The arrow keys move it.',
+    )
+    await press('Recent weeks', 'ArrowUp')
+    expect(listed()[1]).toEqual(['Notes', 'Recent weeks', 'Details'])
+    expect(said()).toBe('Recent weeks, 2 of 3 in the right column.')
+    expect(document.activeElement).toBe(grip('Recent weeks').element)
+    // Nothing is saved until it is put down.
+    expect(usePlannerStore().itemSections).toEqual({})
+    await press('Recent weeks', 'ArrowLeft')
     expect(listed()).toEqual([
-      ['This week’s plan', 'Notes'],
-      ['Details', 'Recent weeks'],
+      ['This week’s plan', 'Recent weeks'],
+      ['Notes', 'Details'],
     ])
-    expect(document.activeElement).toBe(control('Move Notes to the right column').element)
-    expect(usePlannerStore().arrangementFor('strength').left).toEqual(['plan', 'notes'])
-    // Its up and down now move it in the left column.
-    expect(control('Move Notes down').attributes('aria-disabled')).toBe('true')
-    await control('Move Notes up').trigger('click')
-    await nextTick()
-    expect(listed()[0]).toEqual(['Notes', 'This week’s plan'])
-    // The plan across to the right: at its end. The page then reads the columns as arranged.
-    await control('Move This week’s plan to the right column').trigger('click')
-    await nextTick()
-    expect(listed()).toEqual([['Notes'], ['Details', 'Recent weeks', 'This week’s plan']])
-    expect(document.activeElement).toBe(control('Move This week’s plan to the left column').element)
+    expect(said()).toBe('Recent weeks, 2 of 2 in the left column.')
+    expect(document.activeElement).toBe(grip('Recent weeks').element)
+    expect(grip('Recent weeks').attributes('aria-pressed')).toBe('true')
+    // At an end, it says where it is.
+    await press('Recent weeks', 'ArrowDown')
+    await press('Recent weeks', 'ArrowLeft')
+    expect(said()).toBe('Recent weeks, 2 of 2 in the left column.')
+    await press('Recent weeks', ' ')
+    expect(said()).toBe('Recent weeks put down.')
+    expect(grip('Recent weeks').attributes('aria-pressed')).toBe('false')
+    expect(usePlannerStore().arrangementFor('strength')).toEqual({
+      order: ['plan', 'history', 'notes', 'details'],
+      hidden: [],
+      left: ['plan', 'history'],
+    })
+    // Arranging stays on; Done shows the columns as arranged.
     await arrange().trigger('click')
     expect(
       page()
         .findAll('[data-slot="item-column"]')
-        .map((c) => c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid'))),
-    ).toEqual([['item-notes'], ['item-details', 'item-weeks', 'item-plan', 'item-remove']])
+        .map((c) => c.findAll(':scope > [data-testid]').map((t) => t.attributes('data-testid'))),
+    ).toEqual([
+      ['item-plan', 'item-weeks'],
+      ['item-notes', 'item-details'],
+    ])
+  })
+
+  it('puts a carried tile back on Escape, saving nothing, and keeps arranging on', async () => {
+    mountPage()
+    await arrange().trigger('click')
+    grip('Notes').element.focus()
+    await press('Notes', 'Enter')
+    await press('Notes', 'ArrowDown')
+    expect(listed()[1]).toEqual(['Details', 'Notes', 'Recent weeks'])
+    await press('Notes', 'Escape')
+    expect(said()).toBe('Notes put back.')
+    expect(listed()[1]).toEqual(['Notes', 'Details', 'Recent weeks'])
+    expect(arrange().text()).toBe('Done')
+    expect(document.activeElement).toBe(grip('Notes').element)
+    expect(usePlannerStore().itemSections).toEqual({})
+  })
+
+  it('puts a carried tile down where it is when focus leaves its grip', async () => {
+    mountPage()
+    await arrange().trigger('click')
+    grip('Notes').element.focus()
+    await press('Notes', ' ')
+    await press('Notes', 'ArrowLeft')
+    toggle('Details').element.focus()
+    await grip('Notes').trigger('focusout')
+    await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    expect(said()).toBe('Notes put down.')
+    expect(usePlannerStore().arrangementFor('strength').left).toEqual(['plan', 'notes'])
   })
 
   it('says when a column has nothing in it while arranging', async () => {
     mountPage()
     await arrange().trigger('click')
-    await control('Move This week’s plan to the right column').trigger('click')
-    const left = page().get('[data-slot="item-arrange-list"][data-column="left"]')
+    grip('This week’s plan').element.focus()
+    await press('This week’s plan', ' ')
+    await press('This week’s plan', 'ArrowRight')
+    await press('This week’s plan', ' ')
+    const left = page().get('[data-slot="item-column"][data-column="left"]')
     expect(left.findAll('section')).toHaveLength(0)
     expect(left.text()).toContain('No sections in this column.')
+    expect(listed()[1]).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
+  })
+
+  it('puts back a tile still carried when arranging ends', async () => {
+    mountPage()
+    await arrange().trigger('click')
+    grip('Notes').element.focus()
+    await press('Notes', ' ')
+    await press('Notes', 'ArrowDown')
+    // Escape is the tile's while it is carried; Done ends arranging with nothing saved.
+    await arrange().trigger('click')
+    await flushPromises()
+    expect(said()).toBe('Notes put back.')
+    expect(usePlannerStore().itemSections).toEqual({})
   })
 
   it('leaves arranging on Escape, with focus on the button', async () => {
@@ -1395,7 +1551,12 @@ describe('arranging the sections (K66)', () => {
     await sw.trigger('keydown', { key: 'Escape' })
     expect(arrange().text()).toBe('Arrange sections')
     expect(document.activeElement).toBe(arrange().element)
-    expect(page().find('[role="switch"]').exists()).toBe(false)
+    // The sections' Show switches go; Notes' Show in the week (K335) is back on its heading line.
+    expect(
+      page()
+        .findAll('[role="switch"]')
+        .map((w) => w.text()),
+    ).toEqual(['Show in the week'])
   })
 
   it('says when every section is hidden', async () => {
@@ -1407,20 +1568,17 @@ describe('arranging the sections (K66)', () => {
     }
     expect(wrapper!.find('[data-testid="item-all-hidden"]').exists()).toBe(false)
     await arrange().trigger('click')
-    // Only Remove is left: it isn't one of the sections a type arranges.
+    // Only the foot's Delete is left: it isn't one of the sections a type arranges (K332).
     expect(page().findAll('section')).toHaveLength(0)
-    expect(
-      page()
-        .findAll('[data-slot="item-column"] > [data-testid]')
-        .map((s) => s.attributes('data-testid')),
-    ).toEqual(['item-remove'])
+    expect(page().find('[data-slot="item-column"]').exists()).toBe(false)
+    expect(section('foot').find('[data-testid="item-remove-button"]').exists()).toBe(true)
     expect(wrapper!.get('[data-testid="item-all-hidden"]').text()).toBe(
       'Every section is hidden. Arrange sections to show one.',
     )
   })
 })
 
-describe('the name as its field, and Remove, the same in both modes (K120, K257)', () => {
+describe('the name as its field, and Delete, the same in both modes (K120, K257, K332)', () => {
   let host: VueWrapper | undefined
   beforeEach(() => {
     host = mount(ConfirmHost, { attachTo: document.body })
@@ -1457,7 +1615,7 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
   }
 
   for (const configMode of [false, true]) {
-    it(`shows the name as its own field in the title, nothing beside it and Remove under the plan, Edit plan ${configMode ? 'on' : 'off'} (K257, K261, K331)`, () => {
+    it(`shows the name as its own field in the title, nothing beside it and Delete in the foot, Edit plan ${configMode ? 'on' : 'off'} (K257, K261, K332)`, () => {
       usePlannerStore().setConfigMode(configMode)
       mountPage()
       const h1 = wrapper!.get('h1')
@@ -1471,21 +1629,42 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
       expect(wrapper!.find('[data-testid="item-rename-done"]').exists()).toBe(false)
       expect(h1.element.nextElementSibling).toBeNull()
       expect(nameField().attributes('data-placeholder')).toBe('Name')
-      expect(section('remove').element.previousElementSibling).toBe(section('plan').element)
-      expect(section('remove').find('p, h2').exists()).toBe(false)
-      expect(section('remove').get('button').text()).toBe('Remove from this week on')
+      expect(section('foot').find('p, h2').exists()).toBe(false)
+      // Only Delete: Add another is for an item just added here (K332).
+      expect(
+        section('foot')
+          .findAll('button')
+          .map((b) => b.text()),
+      ).toEqual(['Delete'])
     })
   }
 
-  it('has no field and no Remove for an item not in the week, nor Remove while arranging', async () => {
+  it('ends the page with Delete, the red danger Button with its trash can and tooltip (K332, K333)', () => {
+    mountPage()
+    const button = section('remove-button')
+    expect(button.text()).toBe('Delete')
+    expect(button.attributes('data-variant')).toBe('danger')
+    expect(button.classes()).toEqual(expect.arrayContaining(['bg-danger-fill', 'text-error-ink']))
+    expect(button.find('svg.lucide-trash-2, svg.lucide-trash2-icon').exists()).toBe(true)
+    const tip = wrapper!.findComponent(Tooltip)
+    expect(tip.props('text')).toBe(
+      'Takes it off this week and the weeks after.\nEarlier weeks keep it, with its marks and notes.',
+    )
+    expect(tip.props('side')).toBe('top')
+    // Not one of the arranged sections, and on paper it stays off.
+    expect(section('foot').attributes('data-noprint')).toBeDefined()
+    expect(section('foot').element.closest('[data-slot="item-column"]')).toBeNull()
+  })
+
+  it('has no field and no foot for an item not in the week, nor a foot while arranging', async () => {
     mountPage('diet', 'nuts') // in an older week's plan only
     expect(wrapper!.get('h1').text()).toBe('Nuts')
     expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(false)
-    expect(wrapper!.find('[data-testid="item-remove"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="item-foot"]').exists()).toBe(false)
     wrapper!.unmount()
     mountPage()
     await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
-    expect(wrapper!.find('[data-testid="item-remove"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="item-foot"]').exists()).toBe(false)
   })
 
   it('saves on Enter, not as you type, and leaves the field', async () => {
@@ -1631,17 +1810,23 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
     expect(wrapper!.get('h1').text()).toBe('Kettlebell swings')
   })
 
-  it('asks before Remove outside Edit plan; Cancel keeps the item, Remove takes it off', async () => {
+  it('asks before Delete outside Edit plan; Cancel keeps the item, Delete takes it off (K332)', async () => {
     history.replaceState(null, '', '/#/item/exercise/ks')
     mountPage()
-    await section('remove').get('button').trigger('click')
+    await section('remove-button').trigger('click')
     await flushPromises()
     const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]')!
-    expect(dialog.querySelector('h2')!.textContent).toBe('Remove Kettlebell swings?')
+    expect(dialog.querySelector('h2')!.textContent).toBe('Delete Kettlebell swings?')
+    expect(dialog.querySelector('p')!.textContent).toBe(
+      'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
+    )
+    // The question's own Delete stays the ink button (K332); only the modal's is red (K333).
+    const yes = [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Delete')!
+    expect(yes.getAttribute('data-variant')).toBe('primary')
     await answer('Cancel')
     expect(trackerView('exercise').items.map((e) => e.id)).toEqual(['ks', 'pu'])
-    await section('remove').get('button').trigger('click')
-    await answer('Remove')
+    await section('remove-button').trigger('click')
+    await answer('Delete')
     expect(trackerView('exercise').items.map((e) => e.id)).toEqual(['pu'])
     expect(location.hash).toBe('#/')
   })
@@ -1649,23 +1834,23 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257)
   it('removes a cardio item and a food from this week only, in Edit plan too', async () => {
     usePlannerStore().setConfigMode(true)
     mountPage('cardio', 'ru')
-    await section('remove').get('button').trigger('click')
-    await answer('Remove')
+    await section('remove-button').trigger('click')
+    await answer('Delete')
     expect(trackerView('cardio').items).toEqual([])
     expect(trackerView('cardio').plans['2026-10-12']).toHaveLength(2)
     wrapper!.unmount()
     mountPage('diet', 'fish')
-    await section('remove').get('button').trigger('click')
-    await answer('Remove')
+    await section('remove-button').trigger('click')
+    await answer('Delete')
     expect(trackerView('diet').items).toEqual([])
   })
 
   it('removes nothing when the week changes while it asks', async () => {
     mountPage()
-    await section('remove').get('button').trigger('click')
+    await section('remove-button').trigger('click')
     await flushPromises()
     usePlannerStore().weekOffset = -1
-    await answer('Remove')
+    await answer('Delete')
     expect(trackerView('exercise').plans['2026-10-19']!.map((e) => e.id)).toEqual(['ks', 'pu'])
   })
 })
@@ -1936,6 +2121,20 @@ describe('Work on a plain activity (K289)', () => {
     await flushPromises()
     expect(paths).toEqual([])
     expect(wrapper!.find('[data-testid="activity-work"]').exists()).toBe(false)
+  })
+
+  it('has none while no week has work done, as for a new activity (K332)', async () => {
+    serve({
+      ...WORK,
+      activities: [
+        { ...WORK.activities[0]!, weeks: [week(WEEK, 127, 0), week('2026-10-26', 127, null)] },
+      ],
+    })
+    mountPage('exercise', 'pu')
+    await flushPromises()
+    expect(paths).toEqual(['/api/trackers/exercise/work?weeks=8'])
+    expect(section('plan').find('[data-testid="activity-work"]').exists()).toBe(false)
+    expect(section('plan').find('[data-testid="activity-work-error"]').exists()).toBe(false)
   })
 
   it('says it can’t load the chart when offline with nothing read yet', async () => {

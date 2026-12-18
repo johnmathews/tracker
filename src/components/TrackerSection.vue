@@ -207,8 +207,18 @@ function toggleRest(column: number): void {
   trackers.toggleRest(id.value, d.index, d.week)
 }
 
-/** An item's notes, from its details for the week on screen (D2). */
+/**
+ * An item's notes on show in the week, from its details for the week on screen (D2): '' for notes
+ * hidden from the week (K335), so they take no line.
+ */
 function noteFor(item: { id: string }): string {
+  if (details.notesHiddenOf(id.value, item.id, planner.weekKey)) return ''
+  return details.notesOf(id.value, item.id, planner.weekKey)
+}
+
+/** An item's notes when they are hidden from the week on screen (K335), '' while they show. */
+function hiddenNoteFor(item: { id: string }): string {
+  if (!details.notesHiddenOf(id.value, item.id, planner.weekKey)) return ''
   return details.notesOf(id.value, item.id, planner.weekKey)
 }
 
@@ -679,6 +689,7 @@ function removeFromMenu(): void {
         :details-for="detailsFor"
         :amounts-for="amountsFor"
         :note-for="noteFor"
+        :hidden-note-for="hiddenNoteFor"
         :met-days="metDays"
         :locked-days="lockedDays"
         :paused-for="summary ? pausedFor : undefined"

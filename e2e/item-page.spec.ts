@@ -33,8 +33,8 @@ test.describe('desktop', () => {
     await expect(head.getByRole('heading', { level: 1, name: 'Push-ups' })).toBeVisible()
     await expect(head.getByRole('combobox', { name: 'Group' })).toBeVisible()
     // Layout A's order (K65): This week's plan, Notes, Details, Recent weeks, each heading over
-    // its content, in two columns (K327): the plan with Work and Remove at the left, the rest at the
-    // right. Remove has no heading (K331).
+    // its content, in two columns (K327): the plan with Work at the left, the rest at the right.
+    // Delete is in the foot, at the modal's bottom right (K332).
     const heads = page.getByRole('heading', { level: 2 })
     await expect(heads).toHaveText(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
     const boxes = await Promise.all((await heads.all()).map(async (h) => (await h.boundingBox())!))
@@ -48,9 +48,10 @@ test.describe('desktop', () => {
     expect(Math.abs(notes.y - plan.y)).toBeLessThan(2)
     expect(details.y).toBeGreaterThan(notes.y)
     expect(recent.y).toBeGreaterThan(details.y)
-    const remove = (await page.getByTestId('item-remove').boundingBox())!
-    expect(Math.abs(remove.x - plan.x)).toBeLessThan(20)
-    expect(remove.y).toBeGreaterThan(plan.y)
+    const remove = (await page.getByTestId('item-remove-button').boundingBox())!
+    const modal = (await page.getByRole('dialog').boundingBox())!
+    expect(modal.x + modal.width - (remove.x + remove.width)).toBeLessThan(20)
+    expect(remove.y).toBeGreaterThan(recent.y)
     await expect(page.getByTestId('item-plan-line')).toHaveCount(0)
     // The numbers' table under the plan's heading (K328).
     const sets = (await page
@@ -239,27 +240,21 @@ test.describe('arranging the sections (K66)', () => {
     await expect(details).toHaveAttribute('aria-checked', 'false')
     await expect(details).toBeFocused()
 
-    // Two lists, one per column (K327): Recent weeks moves up in the right column by Enter, twice;
-    // focus stays on the button, then moves to Move down at the column's top.
-    await expect(page.getByRole('group', { name: 'Right column, top to bottom' })).toBeVisible()
-    const up = page.getByRole('button', { name: 'Move Recent weeks up' })
-    await up.focus()
-    await page.keyboard.press('Enter')
+    // The tiles keep their columns (K327, K334): Recent weeks' grip carries it up the right
+    // column twice, then across to the left at the same place, its top, and Space saves it.
+    const weeksGrip = page.getByRole('button', { name: 'Move Recent weeks' })
+    await weeksGrip.focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowUp')
     await expect(heads(page)).toHaveText(['This week’s plan', 'Notes', 'Recent weeks', 'Details'])
-    await expect(up).toBeFocused()
-    await page.keyboard.press('Enter')
+    await expect(weeksGrip).toBeFocused()
+    await page.keyboard.press('ArrowUp')
     await expect(heads(page)).toHaveText(['This week’s plan', 'Recent weeks', 'Notes', 'Details'])
-    await expect(up).toHaveAttribute('aria-disabled', 'true')
-    await expect(page.getByRole('button', { name: 'Move Recent weeks down' })).toBeFocused()
-    // Across to the left column, under the plan, then up to the top.
-    await page.getByRole('button', { name: 'Move Recent weeks to the left column' }).focus()
-    await page.keyboard.press('Enter')
-    await expect(
-      page.getByRole('button', { name: 'Move Recent weeks to the right column' }),
-    ).toBeFocused()
-    await up.focus()
-    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowLeft')
+    await expect(weeksGrip).toBeFocused()
     await expect(heads(page)).toHaveText(['Recent weeks', 'This week’s plan', 'Notes', 'Details'])
+    await page.keyboard.press('Space')
+    await expect(weeksGrip).toHaveAttribute('aria-pressed', 'false')
 
     // Escape leaves arranging, with focus back on the button.
     await page.keyboard.press('Escape')
@@ -315,11 +310,14 @@ test.describe('phone, 390px', () => {
     await settle(page)
     const heads = await page.getByRole('heading', { level: 2 }).allTextContents()
     expect(heads).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
-    // Remove last, with no heading (K331).
+    // Delete in the foot, at the screen's bottom right while the sections scroll (K332).
     const order = await page
       .locator('[data-slot="item-column"] > [data-testid]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
-    expect(order.at(-1)).toBe('item-remove')
+    expect(order.at(-1)).toBe('item-weeks')
+    const del = (await page.getByTestId('item-remove-button').boundingBox())!
+    expect(844 - (del.y + del.height)).toBeLessThan(20)
+    expect(390 - (del.x + del.width)).toBeLessThan(20)
     // Each heading over its content: the plan's table starts under its heading, not beside it.
     const plan = (await page
       .getByRole('heading', { level: 2, name: 'This week’s plan' })
@@ -335,7 +333,9 @@ test.describe('phone, 390px', () => {
     await expectNoSidewaysScroll(page)
   })
 
-  test('arranging puts each section’s controls on its heading’s line', async ({ page }) => {
+  test('arranging puts each tile’s grip and Show on its heading’s line (K334)', async ({
+    page,
+  }) => {
     await openApp(page)
     await nameOf(page, 'Kettlebell halos').click()
     await page.getByRole('button', { name: 'Arrange sections' }).click()
@@ -343,14 +343,16 @@ test.describe('phone, 390px', () => {
     const head = (await page
       .getByRole('heading', { level: 2, name: 'Recent weeks' })
       .boundingBox())!
+    const grip = (await page.getByRole('button', { name: 'Move Recent weeks' }).boundingBox())!
     const sw = (await page.getByRole('switch', { name: 'Show Recent weeks' }).boundingBox())!
-    const down = (await page.getByRole('button', { name: 'Move Recent weeks down' }).boundingBox())!
-    // On the heading's line, to its right, and the last control ends inside the screen.
+    // On the heading's line: the grip before it, 40 by 44, and Show after it, inside the screen.
     expect(Math.abs(sw.y + sw.height / 2 - (head.y + head.height / 2))).toBeLessThan(8)
+    expect(Math.abs(grip.y + grip.height / 2 - (head.y + head.height / 2))).toBeLessThan(8)
+    expect(grip.x + grip.width).toBeLessThanOrEqual(head.x + 1)
+    expect(Math.round(grip.width)).toBe(40)
+    expect(Math.round(grip.height)).toBe(44)
     expect(sw.x).toBeGreaterThan(head.x)
-    expect(down.x + down.width).toBeLessThanOrEqual(390)
-    // The one-word state goes: the switch says it.
-    await expect(page.getByTestId('item-arrange-state').first()).toBeHidden()
+    expect(sw.x + sw.width).toBeLessThanOrEqual(390)
     await expectNoSidewaysScroll(page)
   })
 })

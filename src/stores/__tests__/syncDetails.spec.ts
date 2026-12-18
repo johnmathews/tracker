@@ -231,6 +231,54 @@ describe('sync of item details', () => {
     expect(cached().sections.exercise.detailRevs).toEqual({ sq: { [EARLY]: 1, [WEEK]: 2 } })
   })
 
+  it('sends the notes switch with its week’s row, and a reload and a second device keep it (K335)', async () => {
+    seedEarlier()
+    const { details } = await start()
+    expect(details.setNotesHidden('exercise', 'sq', WEEK, true)).toBe(true)
+    await settle()
+    const hidden = { notes: 'Earlier', notesHidden: true }
+    expect(detailsPuts()).toEqual([
+      {
+        path: `/details/exercise/sq/${WEEK}`,
+        body: { details: hidden, rev: 0, pin: true, current: WEEK },
+      },
+    ])
+    expect(rowsOn('exercise', 'sq')).toEqual({
+      [EARLY]: { doc: { notes: 'Earlier' }, rev: 1 },
+      [WEEK]: { doc: hidden, rev: 1 },
+    })
+    expect(cached().sections.exercise.details).toEqual({
+      sq: { [EARLY]: { notes: 'Earlier' }, [WEEK]: hidden },
+    })
+    // A reload on this device: from its cache, then the server's state.
+    const again = await reload()
+    expect(again.details.notesHiddenOf('exercise', 'sq', WEEK)).toBe(true)
+    expect(again.details.notesHiddenOf('exercise', 'sq', NEXT)).toBe(true)
+    expect(again.details.notesHiddenOf('exercise', 'sq', LAST)).toBe(false)
+    // A second device, with nothing cached: from the server's state alone.
+    useSyncStore().stop()
+    localStorage.clear()
+    setActivePinia(createPinia())
+    const other = await start()
+    expect(other.details.notesHiddenOf('exercise', 'sq', WEEK)).toBe(true)
+    expect(other.details.notesHiddenOf('exercise', 'sq', EARLY)).toBe(false)
+    expect(other.details.notesOf('exercise', 'sq', WEEK)).toBe('Earlier')
+    // Its copy is the server's, key for key, so it has nothing to send back.
+    await settle()
+    expect(detailsPuts()).toHaveLength(1)
+    expect(outbox()).toEqual([])
+    // Shown again there, the row goes back without the switch.
+    other.details.setNotesHidden('exercise', 'sq', WEEK, false)
+    await settle()
+    expect(detailsPuts().at(-1)!.body).toEqual({
+      details: { notes: 'Earlier' },
+      rev: 1,
+      pin: true,
+      current: WEEK,
+    })
+    expect(rowsOn('exercise', 'sq')![WEEK]).toEqual({ doc: { notes: 'Earlier' }, rev: 2 })
+  })
+
   it('waits for typing to pause, then sends the latest text once', async () => {
     seedEarlier()
     const { details } = await start(emptyState())

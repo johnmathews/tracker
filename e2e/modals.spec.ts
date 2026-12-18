@@ -135,7 +135,7 @@ for (const [width, height] of [
       }
     })
 
-    test('two columns: the plan, its Work and Remove at the left; Notes, Details and Recent weeks at the right', async ({
+    test('two columns: the plan and its Work at the left; Notes, Details and Recent weeks at the right; Delete in the foot', async ({
       page,
     }) => {
       await openApp(page)
@@ -148,9 +148,11 @@ for (const [width, height] of [
       expect(Math.abs(work.x - table.x)).toBeLessThan(2)
       expect(work.y).toBeGreaterThan(table.y + table.height)
       const p = await box(plan)
-      const remove = await box(modal(page).getByTestId('item-remove'))
-      expect(Math.abs(remove.x - p.x)).toBeLessThan(2)
-      expect(remove.y).toBeGreaterThan(p.y + p.height - 1)
+      // Delete at the foot's right end, under the body (K332).
+      const remove = await box(modal(page).getByTestId('item-remove-button'))
+      const body = await box(modal(page).locator('[data-slot="page-dialog-body"]'))
+      expect(m.x + m.width - (remove.x + remove.width)).toBeLessThan(20)
+      expect(remove.y).toBeGreaterThanOrEqual(body.y + body.height - 1)
       const notes = await box(modal(page).getByTestId('item-notes'))
       const details = await box(modal(page).getByTestId('item-details'))
       const weeks = await box(modal(page).getByTestId('item-weeks'))

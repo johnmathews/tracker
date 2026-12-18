@@ -1,7 +1,9 @@
 // The compact activity modal (K326 to K331, mockup 261217-compact-activity-modal): a new exercise
 // and Squats with its Work and eight recent weeks fit a 1280 × 800 window with no scrolling; the
-// three section looks; contrast measured where axe can't (text on a tile, a met count in ink); the
-// two lists of Arrange sections by keyboard; and the phone's sheet at 390 × 844.
+// three section looks; contrast measured where axe can't (text on a tile, a met count in ink, and
+// Delete's error-ink on its pale red fill, K333); Arrange sections' tiles by keyboard (K334);
+// the foot's Add another and Delete (K332, mockup 261218-activity-modal), two activities added
+// from the keyboard alone; and the phone's sheet at 390 × 844.
 import { expect, test, type Page } from '@playwright/test'
 import {
   THEMES,
@@ -118,15 +120,19 @@ async function openNew(page: Page): Promise<void> {
  * What the modal's content needs, as the mockup's Fit table measured it: the panel as drawn, with
  * its body at its whole height rather than the part that shows; and the most the window gives it.
  */
-function measure(page: Page): Promise<{ need: number; avail: number; scrolls: boolean }> {
+function measure(
+  page: Page,
+): Promise<{ need: number; avail: number; scrolls: boolean; foot: number }> {
   return page.evaluate(() => {
     const dlg = document.querySelector<HTMLElement>('[data-slot="page-dialog"]')!
     const body = dlg.querySelector<HTMLElement>('[data-slot="page-dialog-body"]')!
+    const foot = dlg.querySelector<HTMLElement>('[data-slot="page-dialog-foot"]')
     const u = Math.min(Math.max(Math.min(innerWidth / 1280, innerHeight / 800), 0.75), 1.6)
     return {
       need: Math.round(dlg.offsetHeight - body.clientHeight + body.scrollHeight),
       avail: Math.round(innerHeight - 2 * 48 * u),
       scrolls: body.scrollHeight > body.clientHeight,
+      foot: Math.round(foot?.offsetHeight ?? 0),
     }
   })
 }
@@ -165,7 +171,7 @@ function style(page: Page, selector: string, prop: string, pseudo?: string): Pro
 test.describe('on a laptop, 1280 × 800', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('a new exercise and Squats with its Work and eight weeks fit with no scrolling, in tiles (K330)', async ({
+  test('a new exercise fits with no scrolling, and Squats with its Work and eight weeks but for the foot, in tiles (K330, K332)', async ({
     page,
   }, info) => {
     await open(page, 'tiles')
@@ -181,10 +187,16 @@ test.describe('on a laptop, 1280 × 800', () => {
       type: 'fit',
       description: `tiles: new ${fresh.need}px, Squats ${item.need}px, of ${item.avail}px`,
     })
-    console.log(`fit tiles: new ${fresh.need} Squats ${item.need} of ${item.avail}`)
+    console.log(
+      `fit tiles: new ${fresh.need} Squats ${item.need} (foot ${item.foot}) of ${item.avail}`,
+    )
     expect(item.avail).toBe(704)
-    expect(item.need).toBeLessThanOrEqual(item.avail)
-    expect(item.scrolls).toBe(false)
+    // The foot (K332) costs its height, as the mockup 261218-activity-modal measured: Squats' head
+    // and sections still fit, and its body scrolls by no more than the foot.
+    expect(item.foot).toBeGreaterThan(0)
+    expect(item.need - item.foot).toBeLessThanOrEqual(item.avail)
+    // A new exercise has no foot until its name adds it, and no Recent weeks: it fits.
+    expect(fresh.foot).toBe(0)
     expect(fresh.need).toBeLessThanOrEqual(fresh.avail)
     expect(fresh.scrolls).toBe(false)
   })
@@ -204,13 +216,15 @@ test.describe('on a laptop, 1280 × 800', () => {
         description: `${look}: new ${fresh.need}px, Squats ${item.need}px, of ${item.avail}px`,
       })
       console.log(`fit ${look}: new ${fresh.need} Squats ${item.need} of ${item.avail}`)
-      // Dividers and bands take less height than tiles (the mockup's Fit table).
-      expect(item.need).toBeLessThanOrEqual(item.avail)
+      // Dividers and bands take less height than tiles (the mockup's Fit table). With the foot
+      // (K332) Squats comes within a few pixels of the window on a Mac, and Linux's fonts differ,
+      // so the foot's height is left out here as in tiles.
+      expect(item.need - item.foot).toBeLessThanOrEqual(item.avail)
       expect(fresh.need).toBeLessThanOrEqual(fresh.avail)
     })
   }
 
-  test('the head holds the kind, the name and Group; the plan is a table; Remove sits under the plan', async ({
+  test('the head holds the kind, the name and Group; the plan is a table; Delete ends the foot at the bottom right', async ({
     page,
   }) => {
     await open(page, 'tiles')
@@ -231,9 +245,16 @@ test.describe('on a laptop, 1280 × 800', () => {
       const box = (await page.getByTestId(id).boundingBox())!
       expect(box.x).toBeGreaterThan(plan.x + plan.width)
     }
-    const remove = (await page.getByTestId('item-remove').boundingBox())!
-    expect(Math.abs(remove.x - plan.x)).toBeLessThan(2)
-    expect(remove.y).toBeGreaterThan(plan.y + plan.height)
+    // Delete at the foot's right end, under the body, the modal's bottom right (K332).
+    const modal = (await dialog(page).boundingBox())!
+    const body = (await dialog(page).locator('[data-slot="page-dialog-body"]').boundingBox())!
+    const del = (await page.getByTestId('item-remove-button').boundingBox())!
+    await expect(page.getByTestId('item-remove-button')).toHaveText('Delete')
+    expect(del.y).toBeGreaterThanOrEqual(body.y + body.height)
+    expect(modal.x + modal.width - (del.x + del.width)).toBeLessThan(20)
+    expect(modal.y + modal.height - (del.y + del.height)).toBeLessThan(20)
+    expect(Math.round(del.height)).toBe(36)
+    await expect(page.getByTestId('item-another')).toHaveCount(0)
     // The numbers' table: headings over one row of boxes.
     const table = page.locator('[data-slot="plan-table"]')
     await expect(table.getByRole('columnheader')).toHaveText(['Sets', 'Reps', 'Times a week'])
@@ -279,13 +300,18 @@ test.describe('on a laptop, 1280 × 800', () => {
         getComputedStyle(document.documentElement).getPropertyValue('--tile').trim(),
       )
       const fill = await style(page, '[data-testid="item-notes"]', 'background-color')
-      const head = await style(page, '[data-testid="item-notes"] > h2', 'background-color')
-      const after = await style(
-        page,
-        '[data-testid="item-notes"] > h2',
-        'border-top-style',
-        '::after',
-      )
+      // Notes' heading line holds Show in the week (K335): the band runs behind the line, and the
+      // divider runs from the heading to the switch.
+      const line = '[data-testid="item-notes"] > [data-slot="item-section-head"]'
+      const head = await style(page, line, 'background-color')
+      const after = await style(page, `${line} > h2`, 'border-top-style', '::after')
+      // The line is as tall as a plain heading, so Notes stands level with the plan's heading.
+      const [plan, notes] = await Promise.all([
+        dialog(page).locator('[data-testid="item-plan"] > h2').boundingBox(),
+        dialog(page).locator(line).boundingBox(),
+      ])
+      expect(Math.abs(plan!.y - notes!.y)).toBeLessThan(1)
+      expect(Math.abs(plan!.height - notes!.height)).toBeLessThan(1)
       const between = await style(
         page,
         '[data-slot="item-column"] + [data-slot="item-column"]',
@@ -388,63 +414,154 @@ test.describe('on a laptop, 1280 × 800', () => {
     }
   })
 
-  test('arranges the two columns as two lists by keyboard (K327)', async ({ page }) => {
+  test('arranges the two columns’ tiles by keyboard (K327, K334)', async ({ page }) => {
     await open(page, 'tiles')
     await openSquats(page)
     const arrange = page.getByTestId('item-arrange')
     await arrange.focus()
     await page.keyboard.press('Enter')
     await expect(arrange).toHaveText('Done')
-    const lists = page.locator('[data-slot="item-arrange-list"]')
-    await expect(page.getByRole('group', { name: 'Left column, top to bottom' })).toBeVisible()
-    await expect(page.getByRole('group', { name: 'Right column, top to bottom' })).toBeVisible()
+    const cols = page.locator('[data-slot="item-column"]')
     const listed = () =>
-      lists.evaluateAll((els) =>
-        els.map((l) => [...l.querySelectorAll('h2')].map((h) => h.textContent!.trim())),
+      cols.evaluateAll((els) =>
+        els.map((l) => [...l.querySelectorAll('section h2')].map((h) => h.textContent!.trim())),
       )
     expect(await listed()).toEqual([['This week’s plan'], ['Notes', 'Details', 'Recent weeks']])
     // Side by side.
-    const [left, right] = [(await lists.nth(0).boundingBox())!, (await lists.nth(1).boundingBox())!]
+    const [left, right] = [(await cols.nth(0).boundingBox())!, (await cols.nth(1).boundingBox())!]
     expect(Math.abs(left.y - right.y)).toBeLessThan(2)
     expect(right.x).toBeGreaterThan(left.x + left.width)
-    // Notes across to the left, by Enter; focus goes with it.
-    await page.getByRole('button', { name: 'Move Notes to the left column' }).focus()
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('button', { name: 'Move Notes to the right column' })).toBeFocused()
-    expect(await listed()).toEqual([
-      ['This week’s plan', 'Notes'],
+    // Notes across to the left by its grip, keeping its place at the top; then down under the
+    // plan, and back up. Focus stays on the grip.
+    const grip = page.getByRole('button', { name: 'Move Notes' })
+    await grip.focus()
+    await page.keyboard.press(' ')
+    await page.keyboard.press('ArrowLeft')
+    await expect(grip).toBeFocused()
+    await expect.poll(listed).toEqual([
+      ['Notes', 'This week’s plan'],
       ['Details', 'Recent weeks'],
     ])
-    // Up in its column, by Space; then at the top, its Move up is at an end.
-    await page.getByRole('button', { name: 'Move Notes up' }).focus()
-    await page.keyboard.press(' ')
-    expect((await listed())[0]).toEqual(['Notes', 'This week’s plan'])
-    await expect(page.getByRole('button', { name: 'Move Notes down' })).toBeFocused()
-    await expect(page.getByRole('button', { name: 'Move Notes up' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(async () => (await listed())[0]).toEqual(['This week’s plan', 'Notes'])
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(async () => (await listed())[0]).toEqual(['Notes', 'This week’s plan'])
+    // At the top of its column, Up says where it is and moves nothing.
+    await page.keyboard.press('ArrowUp')
+    await expect(page.getByTestId('item-arrange-said')).toHaveText(
+      'Notes, 1 of 2 in the left column.',
     )
-    // Recent weeks down at the bottom of its column does nothing.
-    await page.getByRole('button', { name: 'Move Recent weeks down' }).focus()
-    await page.keyboard.press('Enter')
-    expect((await listed())[1]).toEqual(['Details', 'Recent weeks'])
+    await page.keyboard.press(' ')
     await shot(page, 'laptop-dark-tiles-arrange')
     // Escape leaves arranging; the page shows the columns as arranged.
     await page.keyboard.press('Escape')
     await expect(arrange).toHaveText('Arrange sections')
     await expect(arrange).toBeFocused()
+    // The last key's slide ends first.
+    await settle(page)
     const notes = (await page.getByTestId('item-notes').boundingBox())!
     const plan = (await page.getByTestId('item-plan').boundingBox())!
     const details = (await page.getByTestId('item-details').boundingBox())!
     expect(Math.abs(notes.x - plan.x)).toBeLessThan(2)
     expect(plan.y).toBeGreaterThan(notes.y)
     expect(details.x).toBeGreaterThan(plan.x + plan.width)
-    // Put it back, so the next look starts from the default.
-    await arrange.click()
-    await page.getByRole('button', { name: 'Move Notes to the right column' }).click()
-    await page.getByRole('button', { name: 'Move Notes up' }).click()
-    await page.getByRole('button', { name: 'Move Notes up' }).click()
   })
+})
+
+/** Delete's fill under its words: the danger Button's own background, opaque (K333). */
+async function deleteColours(page: Page): Promise<{ ink: string; fill: string }> {
+  return page.getByTestId('item-remove-button').evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { ink: cs.color, fill: cs.backgroundColor }
+  })
+}
+
+test.describe('the foot: Add another and Delete (K332, K333)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('adds two activities with Enter, Enter, a name and Enter, no mouse; neither shows Recent weeks or Work', async ({
+    page,
+  }) => {
+    await open(page, 'tiles', 'light')
+    await openNew(page)
+    const name = () => dialog(page).getByRole('textbox', { name: 'Name', exact: true })
+    await expect(name()).toBeFocused()
+    // No foot until the name adds it.
+    await expect(page.getByTestId('item-foot')).toHaveCount(0)
+    await page.keyboard.type('Goblet squats')
+    await page.keyboard.press('Enter')
+    const another = page.getByTestId('item-another')
+    await expect(another).toBeFocused()
+    await expect(page).toHaveURL(/#\/item\/exercise\//)
+    // Add another, then Delete, at the foot's right end.
+    const foot = dialog(page).locator('[data-slot="page-dialog-foot"]')
+    await expect(foot.getByRole('button')).toHaveText(['Add another', 'Delete'])
+    // A new activity has no marks and no work: no Recent weeks, no Work (K332).
+    await expect(page.getByTestId('item-weeks')).toHaveCount(0)
+    await expect(page.getByTestId('activity-work')).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/#\/new\/exercise$/)
+    await expect(page.getByTestId('new-item-page')).toBeVisible()
+    await expect(name()).toBeFocused()
+    await expect(name()).toHaveText('')
+    await expect(page.getByTestId('item-foot')).toHaveCount(0)
+    await page.keyboard.type('Walking lunges')
+    await page.keyboard.press('Enter')
+    await expect(another).toBeFocused()
+    await expect(page.getByTestId('item-weeks')).toHaveCount(0)
+    await expect(page.getByTestId('activity-work')).toHaveCount(0)
+    // Both are in the week behind the modal.
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    const grid = page.getByTestId('exercise-grid')
+    await expect(grid.getByRole('link', { name: 'Goblet squats', exact: true })).toBeVisible()
+    await expect(grid.getByRole('link', { name: 'Walking lunges', exact: true })).toBeVisible()
+  })
+
+  for (const theme of THEMES) {
+    test(`Delete is pale red with error-ink words, measured in ${theme} (axe misses ink on a coloured fill)`, async ({
+      page,
+    }) => {
+      await open(page, 'tiles', theme)
+      await openSquats(page)
+      const rest = await deleteColours(page)
+      const restRatio = contrast(rest.ink, rest.fill)
+      // K333: 6.45:1 in light and 6.04:1 in dark, at rest.
+      expect(restRatio).toBeGreaterThanOrEqual(theme === 'light' ? 6.45 : 6.04)
+      expect(rest.fill).toBe(theme === 'light' ? 'rgb(249, 228, 225)' : 'rgb(58, 34, 32)')
+      expect(rest.ink).toBe(theme === 'light' ? 'rgb(159, 29, 29)' : 'rgb(240, 138, 126)')
+      // Under the pointer the fill deepens, and the tooltip says how far it reaches, over it.
+      await page.getByTestId('item-remove-button').hover()
+      const tip = page.locator('[data-slot="tooltip-content"]')
+      await expect(tip).toContainText('Takes it off this week and the weeks after.')
+      await expect(tip).toContainText('Earlier weeks keep it, with its marks and notes.')
+      // One sentence a line: two lines of 14px at a 1.35 line height, inside 340px.
+      const tipBox = (await tip.boundingBox())!
+      expect(tipBox.height).toBeGreaterThan(2 * 14 * 1.3)
+      expect(tipBox.width).toBeLessThanOrEqual(340)
+      await expect
+        .poll(async () => (await deleteColours(page)).fill)
+        .toBe(theme === 'light' ? 'rgb(243, 211, 206)' : 'rgb(74, 42, 39)')
+      const hover = await deleteColours(page)
+      const hoverRatio = contrast(hover.ink, hover.fill)
+      expect(hoverRatio).toBeGreaterThanOrEqual(theme === 'light' ? 5.63 : 5.23)
+      const t = (await tip.boundingBox())!
+      const b = (await page.getByTestId('item-remove-button').boundingBox())!
+      expect(t.y + t.height).toBeLessThanOrEqual(b.y)
+      console.log(
+        `delete ${theme}: rest ${restRatio.toFixed(2)}:1, hover ${hoverRatio.toFixed(2)}:1`,
+      )
+      // The question says Delete; its own Delete is the ink button (K332).
+      await page.getByTestId('item-remove-button').click()
+      const ask = page.getByRole('alertdialog')
+      await expect(ask.getByRole('heading')).toHaveText('Delete Squats?')
+      const yes = ask.getByRole('button', { name: 'Delete' })
+      await expect(yes).toHaveAttribute('data-variant', 'primary')
+      await expectNoAxeViolations(page)
+      await ask.getByRole('button', { name: 'Cancel' }).click()
+      await expect(ask).toHaveCount(0)
+    })
+  }
 })
 
 test.describe('on a phone, 390 × 844', () => {
@@ -466,11 +583,15 @@ test.describe('on a phone, 390 × 844', () => {
     await expect(body.getByRole('heading', { level: 1, name: 'Squats' })).toBeVisible()
     await expect(body.getByTestId('item-type')).toHaveText('Exercise')
     await expect(body.getByRole('combobox', { name: 'Group' })).toBeVisible()
-    // One column, in the order, Remove last.
+    // One column, in the order; Delete in the foot at the screen's bottom right, 44px (K332).
     const order = await page
       .locator('[data-slot="item-column"] > [data-testid]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
-    expect(order).toEqual(['item-plan', 'item-notes', 'item-details', 'item-weeks', 'item-remove'])
+    expect(order).toEqual(['item-plan', 'item-notes', 'item-details', 'item-weeks'])
+    const del = (await page.getByTestId('item-remove-button').boundingBox())!
+    expect(Math.round(del.height)).toBe(44)
+    expect(390 - (del.x + del.width)).toBeLessThan(20)
+    expect(844 - (del.y + del.height)).toBeLessThan(20)
     // Measure's label over its segments; Weight's box on In kg's line, 44px tall.
     const measureLabel = (await page.getByText('Measure', { exact: true }).boundingBox())!
     const reps = (await page.getByRole('button', { name: 'Reps', exact: true }).boundingBox())!
@@ -481,10 +602,10 @@ test.describe('on a phone, 390 × 844', () => {
     expect(Math.round(kg.height)).toBe(44)
     await expectNoSidewaysScroll(page)
     await shot(page, 'phone-dark-tiles-item')
-    // Arrange sections stays one list, with no move across.
+    // Arranging keeps one column of tiles (K334).
     await page.getByTestId('item-arrange').click()
-    await expect(page.locator('[data-slot="item-arrange-list"]')).toHaveCount(1)
-    await expect(page.locator('[data-move="across"]')).toHaveCount(0)
+    await expect(page.locator('[data-slot="item-column"]')).toHaveCount(1)
+    await expect(page.locator('[data-slot="row-grip"]')).toHaveCount(4)
     await expectNoSidewaysScroll(page)
     await shot(page, 'phone-dark-tiles-arrange')
     await expectNoAxeViolations(page)

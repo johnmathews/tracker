@@ -133,16 +133,6 @@ export function showSection(a: Arrangement, key: SectionKey, shown: boolean): Ar
   return normaliseArrangement({ ...a, hidden })
 }
 
-/** The arrangement with `key` one place earlier (-1) or later (1); unchanged at either end. */
-export function moveSection(a: Arrangement, key: SectionKey, delta: -1 | 1): Arrangement {
-  const order = [...a.order]
-  const i = order.indexOf(key)
-  const j = i + delta
-  if (i < 0 || j < 0 || j >= order.length) return copy(a)
-  ;[order[i], order[j]] = [order[j]!, order[i]!]
-  return { ...copy(a), order }
-}
-
 /** The two columns of a laptop (K327): each one's sections, in the order's order. */
 export function columnsOf(a: Arrangement): { left: SectionKey[]; right: SectionKey[] } {
   const left = a.left ?? DEFAULT_LEFT
@@ -152,35 +142,81 @@ export function columnsOf(a: Arrangement): { left: SectionKey[]; right: SectionK
   }
 }
 
-/**
- * The arrangement with `key` one place earlier (-1) or later (1) in its own column (K327): it
- * changes places with the next section of that column in the order. Unchanged at either end.
- */
-export function moveInColumn(a: Arrangement, key: SectionKey, delta: -1 | 1): Arrangement {
-  const { left, right } = columnsOf(a)
-  const column = left.includes(key) ? left : right
-  const other = column[column.indexOf(key) + delta]
-  if (other === undefined) return copy(a)
-  const order = [...a.order]
-  const i = order.indexOf(key)
-  const j = order.indexOf(other)
-  ;[order[i], order[j]] = [order[j]!, order[i]!]
-  return { ...copy(a), order }
-}
+/** A column of the page (K327): `left` or `right` on a laptop, `one` folded (the whole order). */
+export type SectionColumn = 'left' | 'right' | 'one'
 
 /**
- * The arrangement with `key` in the other column, at its end (K327): in the order, it goes after
- * that column's last section. Back where the columns were the default, they are stored as none.
+ * The arrangement with `key` at `index` of `column`, counted among that column's other sections
+ * (K334): a dropped or carried tile's place. In the order, it goes before the section it lands
+ * on, or after the column's last; in an empty column it keeps its place in the order. `one` is the
+ * folded page's single column, the order itself, and leaves the columns as they were. Back where
+ * the columns were the default, they are stored as none.
  */
-export function moveAcross(a: Arrangement, key: SectionKey): Arrangement {
-  const { left, right } = columnsOf(a)
-  const toLeft = !left.includes(key)
-  const target = toLeft ? left : right
+export function placeSection(
+  a: Arrangement,
+  key: SectionKey,
+  column: SectionColumn,
+  index: number,
+): Arrangement {
   const order = a.order.filter((k) => k !== key)
-  const last = target.at(-1)
-  order.splice(last === undefined ? a.order.indexOf(key) : order.indexOf(last) + 1, 0, key)
-  const nextLeft = toLeft ? [...left, key] : left.filter((k) => k !== key)
+  if (column === 'one') {
+    order.splice(Math.max(0, Math.min(index, order.length)), 0, key)
+    return normaliseArrangement({ ...a, order })
+  }
+  const { left, right } = columnsOf(a)
+  const others = (column === 'left' ? left : right).filter((k) => k !== key)
+  const at = Math.max(0, Math.min(index, others.length))
+  const before = others[at]
+  const last = others.at(-1)
+  if (before !== undefined) order.splice(order.indexOf(before), 0, key)
+  else if (last !== undefined) order.splice(order.indexOf(last) + 1, 0, key)
+  else order.splice(Math.min(a.order.indexOf(key), order.length), 0, key)
+  const nextLeft = left.filter((k) => k !== key)
+  if (column === 'left') nextLeft.push(key)
   return normaliseArrangement({ order, hidden: a.hidden, left: nextLeft })
+}
+
+/** Which way a key moves a carried tile (K334). */
+export type SectionStep = 'up' | 'down' | 'left' | 'right'
+
+/**
+ * The arrangement with `key` a step on (K334), or null where it can't go. Up and down move it a
+ * place in its column, or folded (`twoColumns` false) in the whole order. Left and right move it
+ * to that column at the same place, or its end; folded they do nothing.
+ */
+export function stepSection(
+  a: Arrangement,
+  key: SectionKey,
+  step: SectionStep,
+  twoColumns: boolean,
+): Arrangement | null {
+  if (!twoColumns) {
+    if (step === 'left' || step === 'right') return null
+    const i = a.order.indexOf(key) + (step === 'up' ? -1 : 1)
+    return i < 0 || i >= a.order.length ? null : placeSection(a, key, 'one', i)
+  }
+  const { left, right } = columnsOf(a)
+  const side = left.includes(key) ? 'left' : 'right'
+  const column = side === 'left' ? left : right
+  const i = column.indexOf(key)
+  if (step === 'up' || step === 'down') {
+    const j = i + (step === 'up' ? -1 : 1)
+    return j < 0 || j >= column.length ? null : placeSection(a, key, side, j)
+  }
+  if (step === side) return null
+  const other = step === 'left' ? left : right
+  return placeSection(a, key, step, Math.min(i, other.length))
+}
+
+/** Whether two arrangements draw the same page: the same order, hidden and columns. */
+export function sameArrangement(a: Arrangement, b: Arrangement): boolean {
+  const x = normaliseArrangement(a)
+  const y = normaliseArrangement(b)
+  return (
+    sameKeys(x.order, y.order) &&
+    sameKeys(x.hidden, y.hidden) &&
+    sameKeys(x.left ?? DEFAULT_LEFT, y.left ?? DEFAULT_LEFT)
+  )
 }
 
 /** The sections a page shows, in order. */

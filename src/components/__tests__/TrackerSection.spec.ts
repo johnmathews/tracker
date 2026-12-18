@@ -197,6 +197,42 @@ describe('TrackerSection: the week (K123)', () => {
     expect(note()).toBe('The week before')
   })
 
+  it('shows a hidden note as a NoteMark, not a line, from the week it was hidden on (K335)', async () => {
+    mountApp(withCardio())
+    const details = useDetailsStore()
+    details.adoptItem('cardio', 'ru', '2026-10-12', { notes: 'Easy pace' })
+    details.adoptItem('cardio', 'ru', WEEK, { notes: 'Easy pace', notesHidden: true })
+    await settle()
+    const cardio = () => grid('cardio')
+    expect(cardio().find('[data-testid="item-note"]').exists()).toBe(false)
+    const mark = cardio().get('[data-testid="item-hidden-note"]')
+    expect(mark.attributes('aria-label')).toBe('Running: a hidden note')
+    // No note on show in the tracker: its rows keep one line.
+    expect(cardio().attributes('data-two-lines')).toBeUndefined()
+    // The week before still shows the note as its line.
+    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+    expect(cardio().get('[data-testid="item-note"]').text()).toBe('Easy pace')
+    expect(cardio().find('[data-testid="item-hidden-note"]').exists()).toBe(false)
+    expect(cardio().attributes('data-two-lines')).toBe('')
+  })
+
+  it('gives rows two lines only while a note shows, whatever the notes kept (K335, K340)', async () => {
+    mountApp(withCardio())
+    const details = useDetailsStore()
+    details.adoptItem('cardio', 'ru', WEEK, { notes: 'Easy pace' })
+    details.adoptItem('cardio', 'cy', WEEK, { notes: 'Hills', notesHidden: true })
+    await settle()
+    expect(grid('cardio').attributes('data-two-lines')).toBe('')
+    details.setNotesHidden('cardio', 'ru', WEEK, true)
+    await settle()
+    expect(grid('cardio').attributes('data-two-lines')).toBeUndefined()
+    expect(grid('cardio').findAll('[data-testid="item-hidden-note"]')).toHaveLength(2)
+    details.setNotesHidden('cardio', 'cy', WEEK, false)
+    await settle()
+    expect(grid('cardio').attributes('data-two-lines')).toBe('')
+    expect(grid('cardio').get('[data-testid="item-note"]').text()).toBe('Hills')
+  })
+
   it('shows each tracker by its name, in position order, with its heading id', () => {
     mountApp()
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])

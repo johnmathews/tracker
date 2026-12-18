@@ -4,7 +4,8 @@ import type { Day } from '@/stores/planner'
 import { DAY_NAMES, addDays, dateKey, fullDate } from '@/lib/dates'
 import type { Tracked } from '@/lib/tracker'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import { RowGrip, GRIP_HELP } from '@/components/ui/row-grip'
+import { RowGrip, GRIP_HELP, TILE_GRIP_HELP } from '@/components/ui/row-grip'
+import { H2 } from '@/lib/itemPage'
 import TrackerGrid from '@/components/TrackerGrid.vue'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -36,10 +37,12 @@ const said = ref('')
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
 </script>
 
-<!-- The card's states (components/RowGrip/preview.html), then a live Edit plan grid. -->
+<!-- The card's states (components/RowGrip/preview.html), a tile's grip (K334), then a live Edit
+     plan grid. -->
 <template>
   <div class="flex flex-col gap-8">
     <p id="sg-row-grip-help" hidden>{{ GRIP_HELP }}</p>
+    <p id="sg-tile-grip-help" hidden>{{ TILE_GRIP_HELP }}</p>
     <ExampleGroup title="The grip">
       <StateExample state="Default">
         <RowGrip
@@ -60,6 +63,33 @@ const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
           help="sg-row-grip-help"
           carried
         />
+      </StateExample>
+    </ExampleGroup>
+    <ExampleGroup title="A tile's grip, arranging an activity's page (K334)">
+      <StateExample state="On a section's heading line">
+        <div class="flex w-64 items-center gap-2 rounded-lg bg-tile p-3">
+          <RowGrip
+            id="sg-tile-grip-default"
+            row="notes"
+            label="Move Notes"
+            help="sg-tile-grip-help"
+            tile
+          />
+          <h2 :class="H2" class="min-w-0 flex-1">Notes</h2>
+        </div>
+      </StateExample>
+      <StateExample state="Carried (Space)">
+        <div class="flex w-64 items-center gap-2 rounded-lg bg-tile p-3">
+          <RowGrip
+            id="sg-tile-grip-carried"
+            row="details"
+            label="Move Details"
+            help="sg-tile-grip-help"
+            tile
+            carried
+          />
+          <h2 :class="H2" class="min-w-0 flex-1">Details</h2>
+        </div>
       </StateExample>
     </ExampleGroup>
     <ExampleGroup title="In Edit plan">

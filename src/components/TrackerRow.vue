@@ -80,6 +80,11 @@ const props = defineProps<{
   details?: ChipText[]
   /** The item's notes in markdown (K43), from its details: the same on every week. */
   note?: string
+  /**
+   * The item's notes in markdown when they are hidden from the week (K335): no note line, but a
+   * NoteMark after the chips that opens them (NoteMark card). None while the notes show.
+   */
+  hiddenNote?: string
   days: Day[]
   /** Each day's mark, Monday first; `null` is an empty box. */
   marks: (Mark | null)[]
@@ -134,6 +139,7 @@ const emit = defineEmits<{
  */
 const noteLine = computed(() => renderNoteLine(props.note ?? ''))
 const noteHtml = computed(() => renderNote(props.note ?? ''))
+const hiddenNoteHtml = computed(() => renderNote(props.hiddenNote ?? ''))
 
 /** Folded, the row's name line and box line (TrackerGrid's header is line 1). */
 const lines = computed(() => ({
@@ -212,9 +218,13 @@ const off = (i: number): boolean => props.planned?.[i] === false
         'folded:col-[1/-1] folded:row-(--line-row) folded:min-w-0 folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
       ]"
     >
-      <!-- Folded, held at the left edge while a 14-day window's days scroll under it (K247). -->
+      <!-- Folded, held at the left edge while a 14-day window's days scroll under it (K247).
+           Sticky makes it a stacking context that paints under the day cells after it (each a
+           size container, so a stacking context too). While a note's panel is open in it, it
+           stands above them and the sticky day names (z-4), so the panel covers what it
+           overlaps. Unfolded it isn't sticky, and the panel's own z-50 does that. -->
       <div
-        class="flex min-h-11 min-w-0 items-center gap-2 screen:grow folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
+        class="flex min-h-11 min-w-0 items-center gap-2 screen:grow folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))] folded:has-[[data-slot=popover-content]]:z-5"
         :class="grip && 'folded:w-full'"
       >
         <!-- The row's lines (K340): as tall as the grid's lines (`--row-lines`), so a row without a
@@ -236,7 +246,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
                    has, underlines under the pointer, and prints as plain text. -->
               <a
                 :href="href"
-                class="block min-w-0 rounded-[2px] text-(length:--fs-name) leading-tight font-semibold break-words text-ink no-underline decoration-2 underline-offset-3 hover:underline print:no-underline screen:truncate screen:leading-[1.2]"
+                class="relative z-1 block min-w-0 rounded-[2px] text-(length:--fs-name) leading-tight font-semibold break-words text-ink no-underline decoration-2 underline-offset-3 hover:underline print:no-underline screen:truncate screen:leading-[1.2]"
                 data-slot="item-link"
                 data-testid="item-name"
                 >{{ item.name }}</a
@@ -252,6 +262,38 @@ const off = (i: number): boolean => props.planned?.[i] === false
               data-testid="item-detail"
               >{{ d }}</Chip
             >
+            <!-- A note hidden from the week (K335, NoteMark card): no note line, but the folded
+                 corner after the chips, 0.3 of the name's line down, which opens the note. It
+                 counts in the name line's width (K343) as the corner alone: its 44px target is a
+                 ::before, which takes no room. The name's link (z-1) and the day cells, which
+                 paint after it, keep their own presses where the target reaches them, so it never
+                 takes a box's press. While the panel is open the cell stands above the day cells,
+                 so the target goes and the corner alone closes it. -->
+            <Popover v-if="hiddenNote" :title="item.name" align="start">
+              <template #trigger>
+                <button
+                  type="button"
+                  class="group relative mt-[calc(var(--row-name-lh)*0.3)] size-[max(10px,calc(var(--u)*10))] flex-none cursor-pointer self-start rounded-none before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-1/2 before:content-[''] aria-expanded:before:hidden print:hidden short:hidden"
+                  :aria-label="`${item.name}: a hidden note`"
+                  data-slot="note-mark"
+                  data-testid="item-hidden-note"
+                >
+                  <span
+                    class="absolute inset-0 bg-ink-secondary [clip-path:polygon(0_0,100%_0,100%_100%)] group-hover:bg-ink group-aria-expanded:bg-ink"
+                    aria-hidden="true"
+                  ></span>
+                </button>
+              </template>
+              <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+              <div
+                class="note-body font-serif text-ink italic"
+                data-testid="item-hidden-note-body"
+                v-html="hiddenNoteHtml"
+              ></div>
+              <p class="caption mt-2 text-ink-secondary">
+                Hidden in the week. Show it again on its page.
+              </p>
+            </Popover>
           </span>
           <!-- The note on the next line, cut to one; a press opens the whole of it (K43). It takes
                no width in the name column's measure (K343), however long. -->

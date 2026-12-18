@@ -91,7 +91,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-button',
     title: 'Button',
     summary:
-      'The text button in three weights: primary for the one action a step exists for, secondary for the other choices beside it, and quiet for the least of them.',
+      'The text button in three weights: primary for the one action a step exists for, secondary for the other choices beside it, and quiet for the least of them. A fourth, danger, is the one red button: the activity modal’s Delete (K333).',
     component: ButtonSection,
   },
   {

@@ -26,7 +26,11 @@ const props = withDefaults(
     kicker?: boolean
     /** `full` the window's height less the margins; `fit` as tall as its content, up to that. */
     height?: PageDialogVariants['height']
-    /** A foot under the body for the content's actions (New tracker's Cancel and Add tracker). */
+    /**
+     * A foot under the body for the content's actions (New tracker's Cancel and Add tracker; the
+     * activity modal's Add another and Delete, K332). It shows only while something is in it.
+     * Compact, its padding mirrors the head's (K332).
+     */
     foot?: boolean
     /**
      * The activity's compact modal (K330, mockup 261217-compact-activity-modal): a head with a
@@ -203,11 +207,18 @@ function onCloseAutoFocus(event: Event): void {
         >
           <slot />
         </div>
+        <!-- With nothing in it (the activity modal's, until a new item is added, or while
+             arranging), the foot doesn't show. -->
         <div
           v-if="foot"
           :id="footId"
           data-slot="page-dialog-foot"
-          class="flex shrink-0 flex-wrap justify-end gap-3 border-t border-line px-[max(24px,calc(var(--u)*32))] py-[max(16px,calc(var(--u)*20))] print:hidden folded:px-4"
+          class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line empty:hidden print:hidden"
+          :class="
+            compact
+              ? 'py-[max(10px,calc(var(--u)*10))] pr-[max(14px,calc(var(--u)*14))] pl-[max(24px,calc(var(--u)*24))] folded:pt-2.5 folded:pr-4 folded:pb-3.5 folded:pl-4'
+              : 'px-[max(24px,calc(var(--u)*32))] py-[max(16px,calc(var(--u)*20))] folded:px-4'
+          "
         >
           <slot name="foot" />
         </div>

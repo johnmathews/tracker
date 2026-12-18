@@ -103,13 +103,13 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(field('target').element.value).toBe('3')
     // Weight starts at Bodyweight, with no number to type (K268).
     expect(wrapper!.find('input[data-field="weight"]').exists()).toBe(false)
-    // Every row, as the item's page has them; Remove comes once it exists (K260).
-    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
+    // Every row, as the item's page has them, but Recent weeks, hidden while it has no marks
+    // (K332); the foot comes once it exists (K260).
+    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details'])
+    expect(wrapper!.find('[data-testid="item-weeks"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="item-foot"]').exists()).toBe(false)
     // No line under the name until it is added (K324).
     expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
-    expect(wrapper!.get('[data-testid="item-weeks-none"]').text()).toBe(
-      'Nothing marked yet. Each week’s marks show here.',
-    )
   })
 
   it('shows Notes as plain words with "Add notes", focus staying in Name (K254, K262)', async () => {
@@ -150,12 +150,40 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
       'Added to this week’s plan. An edit carries on into the weeks after it.',
     )
-    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
-    // Remove, under the plan with no heading (K331).
-    expect(wrapper!.get('[data-testid="item-remove"]').element.previousElementSibling).toBe(
-      wrapper!.get('[data-testid="item-plan"]').element,
-    )
-    expect(wrapper!.find('[data-testid="item-weeks-none"]').exists()).toBe(false)
+    // Recent weeks and the Work chart stay hidden while they have no marks (K332).
+    expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details'])
+    expect(wrapper!.find('[data-testid="activity-work"]').exists()).toBe(false)
+    // The foot: Add another, then Delete (K332), and Enter moved focus to Add another.
+    const foot = wrapper!.get('[data-testid="item-foot"]')
+    expect(foot.findAll('button').map((b) => b.text())).toEqual(['Add another', 'Delete'])
+    expect(document.activeElement).toBe(wrapper!.get('[data-testid="item-another"]').element)
+  })
+
+  it('asks for another with Add another, which a click away leaves unfocused (K332)', async () => {
+    mountPage()
+    await typeName('Goblet squats')
+    nameField().element.blur()
+    await nameField().trigger('blur')
+    await flushPromises()
+    const another = wrapper!.get('[data-testid="item-another"]')
+    expect(document.activeElement).not.toBe(another.element)
+    expect(another.attributes('data-variant')).toBe('secondary')
+    await another.trigger('click')
+    expect(wrapper!.emitted('another')).toHaveLength(1)
+  })
+
+  it('has no Add another on an item opened, only on one just added here (K332)', () => {
+    history.replaceState(null, '', '/#/item/exercise/pu')
+    wrapper = mount(ItemPage, {
+      props: { section: 'exercise', itemId: 'pu' },
+      attachTo: document.body,
+    })
+    expect(
+      wrapper
+        .get('[data-testid="item-foot"]')
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Delete'])
   })
 
   it('adds the item on a click away from a name, trimmed', async () => {
@@ -201,8 +229,9 @@ describe('the activity page for a new item (K104, K259)', () => {
       hidden: ['notes', 'plan'],
     })
     mountPage()
-    // The plan in its column at the left, the rest at the right in the order (K327).
-    expect(headings()).toEqual(['This week’s plan', 'Recent weeks', 'Details'])
+    // The plan in its column at the left, the rest at the right in the order (K327); Recent weeks
+    // hidden while it has no marks (K332).
+    expect(headings()).toEqual(['This week’s plan', 'Details'])
   })
 
   it('names another week in its plan heading, with no line under the name (K324)', () => {

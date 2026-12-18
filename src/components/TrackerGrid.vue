@@ -64,8 +64,16 @@ const props = defineProps<{
    * "12 reps", which a counted day's name says. None in a week without such a change.
    */
   amountsFor?: (item: Tracked) => readonly (string | undefined)[] | undefined
-  /** Each item's notes, from its details (the same on every week); none when not given. */
+  /**
+   * Each item's notes on show in the week, from its details; none when not given. A note hidden
+   * from the week (K335) is '' here, so it takes no line (`twoLines`).
+   */
   noteFor?: (item: Tracked) => string
+  /**
+   * Each item's notes when they are hidden from the week (K335), '' while they show: the row's
+   * NoteMark opens them. None when not given.
+   */
+  hiddenNoteFor?: (item: Tracked) => string
   /**
    * Which days reach the section's daily pick (K30, K57). A met day's name turns pen and is
    * underlined (K60).
@@ -779,6 +787,7 @@ watch(
             :href="itemHref(section, row.item.id)"
             :details="detailsFor?.(row.item)"
             :note="noteFor?.(row.item)"
+            :hidden-note="hiddenNoteFor?.(row.item)"
             :days="days"
             :marks="marksFor(row.item.id)"
             :counts="countsFor?.(row.item.id)"

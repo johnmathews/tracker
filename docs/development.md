@@ -239,11 +239,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   drawn (a tile's fill and edge, a divider's line after each heading and between the columns, a
   heading's band). Contrast computed in light and dark on tiles (headings and hints on a tile, a
   box's edge, numbers and "kg" in their boxes, a chosen segment, a met count in `ink` with its
-  `pen` underline) and on dark dividers and bands. Arrange sections' two lists by keyboard: a move
-  across with focus following, up to the top with focus on Move down, an end doing nothing, and
-  the page laid out as arranged after Escape. At 390×844 the sheet covers the screen, the name in
-  the body, one column with Remove last, Measure over its segments, the kg box 44px on In kg's
-  line, one Arrange list with no move across, nothing sideways and axe. `SHOTS=<folder>` saves
+  `pen` underline) and on dark dividers and bands. Arrange sections' tiles by keyboard (K334): a
+  move across with focus kept on the grip, down and up, an end that says the place and moves
+  nothing, and the page laid out as arranged after Escape. At 390×844 the sheet covers the
+  screen, the name in the body, one column with Remove last, Measure over its segments, the kg
+  box 44px on In kg's line, one column of tiles when arranging, nothing sideways and axe. `SHOTS=<folder>` saves
   screenshots.
 - `back-arrow.spec.ts`: the way back as an arrow (K311, K312) at 1280×800 and 390×844: on Work and
   Settings a link named "Back to the week" at the page's top left, returning to the week with
@@ -301,6 +301,13 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
 - `arrange.spec.ts`: moving rows in Edit plan by a grip (K276): Tab to a row's grip, then Space, ↑
   or ↓, then Space moves it; a drag by the grip moves it; the week outside Edit plan has no grips;
   and on a phone the grip ends the name's line, 44px.
+- `arrange-sections.spec.ts`: arranging an activity's page by its tiles (K334) at 1280×800: the
+  tiles at full size with a grip and Show on each heading line, the content out of the Tab order,
+  a hidden tile dashed; a mouse drag of Notes to the left column (the tile following the pointer,
+  the slot under the plan) and the keyboard's Space, arrows and Space, each step's words in the
+  live region, both holding through a reload; no transition and no animation under reduced
+  motion, a 160ms transition and slides without it. At 390×844 by touch: a finger on a grip drags
+  a tile in the one column with the body still, and a finger on a tile's content scrolls the body.
 - `groups.spec.ts`: groups of activities (K277 to K283): two activities grouped in Edit plan
   folding under one row that a press opens; axe on a folded group, with its numbers at 4.5:1 on
   each pen, in both themes; renaming a group by a click on its name and by the keys, Escape
@@ -509,8 +516,9 @@ listed in [api.md](api.md) §10):
 - `fixtures/item-sections/normalise.json`: the item pages' arrangement (K66, P29), inputs and their
   normal form. `src/lib/__tests__/itemSections.spec.ts` and the API's `test_item_sections.py` both
   run every case, and the web spec also covers showing, hiding and moving a section, and the two
-  columns (K327: `columnsOf`, `moveInColumn` and its ends, `moveAcross` both ways, `left` kept
-  through Show and a move, and stored only when it is not the plan alone).
+  columns (K327: `columnsOf`, `left` kept through Show and a move, and stored only when it is not
+  the plan alone), and placing a dragged or carried tile (K334: `placeSection` in either column,
+  at its end and in an empty one, folded; `stepSection` and its ends).
 - `fixtures/counted-sets.json`: which items count sets (K198, K207): a strength or mobility item
   with 1 set or more, and none with 0 sets, a non-number, cardio, a food or no item; steps as
   reps, and a run as 1 (K238, K240). Its `recovery` block holds a run's press cycle (0 to 4, then
@@ -571,6 +579,12 @@ listed in [api.md](api.md) §10):
   question answered false when the component that asked goes away or `dismissConfirm()` runs.
 - `src/composables/__tests__/useMediaQuery.spec.ts`: the media query's match, its updates, the
   listener removed with the scope, and a browser without `matchMedia`.
+- `src/composables/__tests__/tileArrange.spec.ts`: an activity page's tiles dragged by their grips
+  (K334), on measured boxes: no lift under 4px, a tile carried across with the others closing its
+  gap and the slot under the plan, a gap opened in its own column, no save where it started,
+  Escape (heard by nothing else) and a cancelled pointer putting it back, the dialog's body
+  scrolled near its foot, a slide on the drop and none under reduced motion, a press only on a
+  grip; the keyboard's keys left alone until Space; and each place as it is said (`placeIn`).
 - `src/lib/__tests__/editBarMotion.spec.ts`: the Edit plan bar's motion (K210): the bar from above
   and the page from where it was, 300ms in and 200ms out, a fade and nothing moving under reduced
   motion, and nothing where the Web Animations API is missing.
@@ -952,10 +966,10 @@ listed in [api.md](api.md) §10):
   Remove outside Edit plan too, asking first, going back to the week, and doing nothing when the
   week changes while it asks),
   recent weeks, the Work legend beside its heading and a 158px chart under the fields, and
-  arranging (K66: on a laptop two lists named by their captions with the move across, focus
-  following it, a column's ends and "No sections in this column.", K327; folded one list with no
-  move across; Show, Move up and Move down, focus kept on the moved section's button, Escape,
-  every section hidden).
+  arranging (K66, K334: on a laptop the tiles in two columns, each with a grip, its heading and
+  Show, the content inert; folded one column; Show and a hidden tile; the keyboard's carry with
+  each step's words and its save, Escape putting it back, a focus that leaves putting it down,
+  "No sections in this column.", every section hidden).
 - `src/components/__tests__/ItemPageNew.spec.ts`: the item page for a new item (K104, K259,
   K260): the item page's head with no Back, Add or Cancel, an empty name where the title goes, with
   "Name" in it (K258), no line under the name (K324), every row with Recent weeks empty and no

@@ -612,6 +612,32 @@ def test_a_note_keeps_the_items_fields_and_clears_alone(
     assert detail_weeks(conn, uid, "sq") == cleared
 
 
+def test_a_note_keeps_the_notes_hidden_from_the_week(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """K335: an agent's note writes into the week's document, so a switch that hides the notes
+    from the app's week stays as the app left it, through a new note and a cleared one. The agent
+    still reads the note: it is hidden from the week, not deleted."""
+    plan(conn, uid, WEEK, [SQUATS])
+    data.put_details(
+        conn,
+        uid,
+        "exercise",
+        "sq",
+        {"notes": "old", "notesHidden": True},
+        0,
+        quota=10**9,
+        week=WEEK,
+    )
+    out = edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "new"})
+    assert out["item"]["note"] == "new"
+    assert detail_weeks(conn, uid, "sq")[WEEK] == ({"notes": "new", "notesHidden": True}, 2)
+    edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": ""})
+    assert detail_weeks(conn, uid, "sq")[WEEK] == ({"notesHidden": True}, 3)
+    # The week before was pinned with what it showed, switch and all (K194).
+    assert detail_weeks(conn, uid, "sq")[SOURCE] == ({"notes": "old", "notesHidden": True}, 1)
+
+
 def test_a_device_holding_the_old_notes_conflicts(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:

@@ -218,8 +218,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   K257) and Group teleported to the dialog's head on a laptop, Arrange
 │   │                   sections beside ×; then the sections in two columns (K327): the week's
 │   │                   plan (or the latest, read-only), Notes, Details and Recent weeks, as the
-│   │                   type's arrangement shows them (K66, K104), in the account's look (K326);
-│   │                   Remove under the plan (K331). It provides LABEL_COLUMN, so its fields
+│   │                   type's arrangement shows them (K66, K104), in the account's look (K326),
+│   │                   Recent weeks hidden while it has no marks; Add another and Delete
+│   │                   teleported to the dialog's foot (K332). It provides LABEL_COLUMN, so its fields
 │   │                   sit beside their labels (K321)
 │   ├── PlanFields.vue  the plan's controls: the numbers as a table (K328), then an exercise's
 │   │                   Measure, Sides and Weight with its kg box (K329); a mobility item's
@@ -285,8 +286,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
         │                   in Edit plan its name is a field that renames the group (K282)
         └── TrackerRow.vue  name (a link to the item's page) and chips on one line, the
                             item's notes under them, from the details store (a button
-                            opening a Popover, K43); 7 × DayMark, the same in
-                            Edit plan (K120)
+                            opening a Popover, K43), or for notes hidden from the
+                            week a NoteMark after the chips that opens them (K335);
+                            7 × DayMark, the same in Edit plan (K120)
 ```
 
 ## 2. Weekly plans
@@ -534,9 +536,11 @@ It has no `notes`: they are the item's details.
 
 `useDetailsStore` (`src/stores/details.ts`) holds `docs`: each tracker's details by item id, then
 by week Monday (`DetailsMap` in `src/lib/storage.ts`), keyed by tracker id. A tracker with none may
-have no entry, and an item with none has no rows. One week's details are `{ notes?, fields? }`
-(`ItemDetails`): the item's notes in markdown, and its text fields by key. A blank key is left
-out. A row of `{}` is a week whose details were cleared. It is kept, so that week shows nothing,
+have no entry, and an item with none has no rows. One week's details are
+`{ notes?, fields?, notesHidden? }` (`ItemDetails`): the item's notes in markdown, its text fields
+by key, and `notesHidden: true` when the notes are hidden from the week (K335). A blank key is
+left out, and so is `notesHidden` while the notes show. A row of `{}` is a week whose details were
+cleared. It is kept, so that week shows nothing,
 not an earlier week's details. The sync store fills it through `adopt` and saves its changes like
 the plans (§7). It caches and sends each row on its own, by item and week.
 
@@ -571,20 +575,25 @@ that current week (`takeEdits`) for the sync store.
 The store offers:
 
 - `get(section, id, week)` (a frozen `{}` when that week shows none), `notesOf(section, id, week)`,
-  `fieldOf(section, id, week, key)` and `rowsOf(section, id)` (the item's rows by week);
+  `fieldOf(section, id, week, key)`, `notesHiddenOf(section, id, week)` and `rowsOf(section, id)`
+  (the item's rows by week);
 - `canSetNotes(section, id, week, text)`, which the page asks of a new item's notes before it adds it
   (`id` null for an item not added yet);
 - `setNotes(section, id, week, text)` and `setField(section, id, week, key, text)`, which store the
   document as the API would and write `editWeek`'s rows, with `planner.currentWeekKey` as the
   current week. They return `false`, changing nothing, over a limit (§4), over 32 KB, for a bad
   field key, a 33rd field or an id the API can't name;
+- `setNotesHidden(section, id, week, hidden)`, the item page's Show in the week (K335): the week's
+  document with or without `notesHidden`, written through `editWeek` like a notes edit, so it
+  holds from that week on and earlier weeks keep theirs. The notes and fields stay as they are;
 - `add(section, id, week, doc)`, a new item's notes and fields in one write at the week on screen,
   with the same checks. No plan before the week holds a new item, so nothing is pinned;
 - `adopt` (every tracker), `adoptItem(section, id, week, doc)` (one week's row, from a conflict;
   `null` removes the row, `{}` keeps it cleared) and `clear`.
 
 Every reader passes the week on screen (`planner.weekKey`): the item page's Notes, Details and
-print, the week row's note (`TrackerSection`'s `noteFor`) and a new item's add. The import
+print, the week row's note (`TrackerSection`'s `noteFor`, '' for a hidden note, and
+`hiddenNoteFor`, which gives a hidden note to the row's NoteMark) and a new item's add. The import
 summary reads every row (`docs`), since an import keeps an item with any.
 
 A page that saves as you type keeps its own draft of the text and calls a setter on each change,
@@ -1029,8 +1038,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   "Exercise"; folded they lead the body. The
   sections come in this order (K104 put the plan first):
   - the plan: its numbers as a table (`PlanFields.vue`, K328), its other controls one to a line
-    beside their labels, and Work (`ItemWork.vue`, a 158px chart) under them; Remove follows the
-    plan in its column (K331);
+    beside their labels, and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
+    week has work done (K332);
   - Notes, at the page's text size (`--set-text`), formatted and editable where they stand: a
     NotesEditor (K254), saving markdown as you type (below);
   - Details, the type's fields, saving as you type, where a web address in Link adds "Open
@@ -1043,18 +1052,17 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   That is the default order. **Arrange sections** (K66), a quiet Button in the dialog's head beside
   × (the page teleports it there, `Teleport defer`, to the selector the dialog provides under
   `PAGE_DIALOG`), puts the page in arranging: a line saying the choice is every exercise page's (or
-  every food page's), then on a laptop two lists, one per column (K327, `role="group"`, "Left
-  column, top to bottom"), each section as its heading with a Switch, "Show" (named "Show
-  Notes"), and IconButtons "Move Notes up", "Move Notes down" and "Move Notes to the left column"
-  (`moveInColumn`, `moveAcross`); folded one list in the order (`moveSection`), with no move
-  across. The arrangement's `left` is sent with the settings, but the API keeps only `order` and
-  `hidden` (`item_sections.py`), so a column move holds until a reload (open, K327). Each change calls the planner store's `setArrangement` at once, so every page of the type
+  every food page's), then the page's own tiles in their columns (K334, §6.9), hidden ones faded.
+  Each tile's heading line holds a grip ("Move Notes", RowGrip with `tile`), the heading and a
+  Switch, "Show" (named "Show Notes"); the tiles' content is `inert`. A drag by a grip moves a
+  tile within its column or across (K327's `left`); the keyboard carries it with Space, the
+  arrows and Space. Folded, one column in the order. The arrangement's `left` is sent with the
+  settings and stored with `order` and `hidden` (`item_sections.py`). A Show change, a drop and a
+  keyboard tile put down call the planner store's `setArrangement`, so every page of the type
   follows and it syncs as a settings operation. The button reads "Done" while arranging; Done or
-  Escape leaves (the next Escape closes the dialog, K313). Focus stays on the button, and after a move on the moved section's same button,
-  or on its other one when the move reaches an end (the end's button is `aria-disabled` and its
-  press does nothing). Outside arranging the page renders only the shown sections, in order, so
-  print follows too; with none shown it says "Every section is hidden. Arrange sections to show
-  one."
+  Escape leaves (the next Escape closes the dialog, K313); Escape with a tile carried puts it back
+  first. Outside arranging the page renders only the shown sections, in order, so print follows
+  too; with none shown it says "Every section is hidden. Arrange sections to show one."
 
   The plan section edits the week the planner shows through the trackers store's own actions
   (`updateItem`, `changeTarget`), so a change shows in that week's row and in the weeks after it with no plan of
@@ -1083,7 +1091,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   have focus, placed by the visual viewport (K256). Its buttons keep focus in the notes. Link
   takes a web address only (`safeLink`). ⌘-click opens a link in the notes; a plain click edits.
 
-  **The name and Remove** (K120, K257) are the same in Edit plan and outside it, for an item in
+  **The name and Delete** (K120, K257, K332) are the same in Edit plan and outside it, for an item in
   the week the page shows: the page is the one place an item changes. The `<h1>` (`title-1` at
   `--fs-title`) holds a TitleField (`src/components/ui/title-field/`, `data-testid=
   "item-name-field"`): a `contenteditable="plaintext-only"` span named "Name", so a click puts the
@@ -1092,23 +1100,27 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   stops there, so arranging stays on). Enter on an empty name shows "Enter a name." under the
   title and keeps the field; a click away from an empty name puts the old name back. A rename
   from elsewhere replaces the name only while it is untouched. An item not in the week, or a
-  programme's, has the plain title. A Remove row ends the page,
-  outside the arrangement and hidden while arranging: a line saying what it does and "Remove from
-  this week", which asks through `useConfirm`, notes the week, and removes the item and leaves for
-  the week (`leaveForWeek`) only when that week still shows.
+  programme's, has the plain title. The dialog's foot ends the page (K332), outside the
+  arrangement and hidden while arranging: Add another on an item just added there, then Delete,
+  the danger Button (K333) with its tooltip. Delete asks through `useConfirm` ("Delete <name>?"),
+  notes the week, and removes the item and leaves for the week (`leaveForWeek`) only when that
+  week still shows. PageDialog's foot hides while empty, so a new item, an item not in the week and
+  a programme's activity show none.
 
   **A new item** (K104, K259, K260), at `#/new/<section>`, is the same `ItemPage.vue` with no
   `itemId`: what the week's + and Edit plan's Add open. The head is the dialog's (Arrange sections
   and ×; no Back, Add or Cancel); the type line says "New exercise" and the name is an empty
-  TitleField with "Name" in it, which takes focus (K258). Every row shows, the plan even when the type hides it, Recent weeks
-  saying "Nothing marked yet. Each week’s marks show here."; Remove waits. The plan, notes and
+  TitleField with "Name" in it, which takes focus (K258). Every row shows, the plan even when the type hides it, but Recent weeks,
+  hidden while it has no marks (K332); the foot waits. The plan, notes and
   details are held on the page. Enter in the name, or a click away from a name, calls `add()`:
   the trackers store's `addItem` with the plan (the kind's start for a plan with an error), then
   the details store's `add` with the notes and fields that fit, then `history.replaceState` to the
   item's address, so the same component stays mounted, focus stays put and Back still goes to the
   week. From then on it is the item's page (`createdId`), saying "Added to this week’s plan."
-  until left. The row shows in the week behind once the name is entered, on Enter or a click away,
-  not per letter. App keeps the dialog's kind as `new`, so closing it puts focus on the Add that
+  until left. Enter moves focus to the foot's Add another (K332). Add another emits `another`: App
+  replaces the address with `#/new/<section>` and bumps the new page's key, so a fresh page mounts
+  in the same dialog with its empty name focused. The row shows in the week behind once the name is
+  entered, on Enter or a click away, not per letter. App keeps the dialog's kind as `new`, so closing it puts focus on the Add that
   opened it: the band's +, the line's + on a short screen, or in Edit plan the edit toggle in the
   bar (K318).
 
@@ -1127,7 +1139,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   history and the browser's Back agrees. Opened from an address, closing replaces the entry with
   the page under it. Either way focus returns to that item's name in its row. The new item page's
   `#/new/<section>` (`newItemHref`, `parseNewHash`) works the same way: the dialog's ×, Escape, a
-  press on the scrim and an item page's Remove all leave through `closeSheet` and `leaveForWeek`
+  press on the scrim and an item page's Delete all leave through `closeSheet` and `leaveForWeek`
   (`src/lib/routes.ts`), and back on the week focus goes to the week band's + for that tracker, the
   page resting on its screen (App's `bandIcon`, K302), or in Edit plan and on a short screen to the
   section's Add. Signing out on the page drops the hash, as on Settings.
@@ -1717,6 +1729,15 @@ The grip takes the press itself (`touch-action: none`), so a finger drags from i
 gestures that read a touch on the page leave it alone: the week's swipe (`NOT_A_SWIPE`) and the
 screens' sprint (`useScreenSprint`). Under reduced motion
 nothing slides or settles.
+
+An activity's page arranges its sections the same way (K334). `src/composables/carry.ts` holds
+the parts a row and a tile share: the press that follows the pointer (`followPress`), the keys
+(`carryKey`), the edge scroll step, the slide (`slideFrom`) and the live region (`useAnnouncer`).
+`src/composables/tileArrange.ts` (`useTileArrange`) measures the page's columns and tiles at a
+press, moves the other tiles by `translate` to open a dashed slot, and on the drop saves
+`placeSection(arrangement, key, column, index)` (`src/lib/itemSections.ts`). Its keys carry a
+preview moved by `stepSection`. Near the dialog body's top or foot the body scrolls. ItemPage
+draws the tiles from the preview and says each step in its own live region.
 
 ### 6.10 Groups
 

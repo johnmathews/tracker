@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=360 subtitle="A folded corner: this day has a note" -->
+<!-- @dsCard group="Planner" height=700 subtitle="A folded corner: this day has a note, or after a week row's chips, a note hidden from the week that a press opens" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -30,6 +30,26 @@
 
   /* The NoteMark: a 10px right triangle, flush in the cell's top-right corner. */
   .note-mark { position: absolute; top: 0; right: 0; width: 10px; height: 10px; background: var(--ink-secondary); clip-path: polygon(0 0, 100% 0, 100% 100%); pointer-events: none; }
+
+  /* After a week row's chips (K335, K340): a hidden note. The corner is a button, max(10px, 10u)
+     square, 0.3 of the name's line down, its target 44px round it; under the pointer or open it
+     turns ink. A press opens the note in a Popover titled with the activity's name. */
+  .wrow { display: flex; align-items: baseline; gap: 0 12px; height: 24px; margin: 0; white-space: nowrap; }
+  .wrow .name { font-size: 20px; line-height: 24px; font-weight: 600; color: var(--ink); }
+  .wrow .chip { flex: none; font-size: 18px; line-height: 1.25; color: var(--ink-secondary); }
+  .nmk { position: relative; flex: none; align-self: flex-start; width: 10px; height: 10px; margin-top: 7.2px; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+  .nmk::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  .nmk::after { content: ""; position: absolute; inset: 0; background: var(--ink-secondary); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  .nmk:hover::after, .nmk.is-hover::after, .nmk[aria-expanded="true"]::after { background: var(--ink); }
+  .nmk:focus-visible, .nmk.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .hidden-row { position: relative; padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+  .pop { width: min(360px, 100%); margin-top: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-overlay); }
+  .pop[hidden] { display: none; }
+  .pop h3 { margin: 0 0 var(--space-3); color: var(--ink); }
+  .pop .pn { margin: 0; font-family: var(--font-serif); font-style: italic; color: var(--ink); }
+  .pop .pc { margin: var(--space-2) 0 0; color: var(--ink-secondary); }
+  .states { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); margin: 0; padding: 0; list-style: none; }
+  .states li { display: flex; flex-direction: column; gap: var(--space-2); }
 
   /* Construction: the same corner at four times size. */
   .big { position: relative; width: 120px; height: 120px; border-top: 1px solid var(--line); border-right: 1px dashed var(--line); }
@@ -65,6 +85,18 @@
     </li>
   </ul>
 </section>
+<section aria-labelledby="h-hidden">
+  <h2 id="h-hidden" class="label">After a week row's chips: a hidden note (K335, K340)</h2>
+  <div class="hidden-row">
+    <p class="wrow"><span class="name">Crab diagonals</span><span class="chip">2 × 10 each side</span><button type="button" class="nmk" id="nmk-live" aria-haspopup="dialog" aria-expanded="true" aria-controls="pop-live" aria-label="Crab diagonals: a hidden note"></button></p>
+    <div class="pop" id="pop-live" role="dialog" aria-labelledby="pop-live-t"><h3 class="title-2" id="pop-live-t">Crab diagonals</h3><p class="pn body">Opposite hand and foot touches.</p><p class="pc caption">Hidden in the week. Show it again on its page.</p></div>
+  </div>
+  <ul class="states" inert style="margin-top: var(--space-6)">
+    <li><p class="wrow"><span class="name">Squats</span><span class="chip">3 × 15</span><button type="button" class="nmk" aria-label="Squats: a hidden note"></button></p><span class="caption">At rest</span></li>
+    <li><p class="wrow"><span class="name">Squats</span><span class="chip">3 × 15</span><button type="button" class="nmk is-hover" aria-label="Squats: a hidden note"></button></p><span class="caption">Under the pointer</span></li>
+    <li><p class="wrow"><span class="name">Squats</span><span class="chip">3 × 15</span><button type="button" class="nmk is-focus" aria-label="Squats: a hidden note"></button></p><span class="caption">Keyboard focus</span></li>
+  </ul>
+</section>
 <section aria-labelledby="h-big">
   <h2 id="h-big" class="label">Construction, four times size</h2>
   <div class="dims">
@@ -98,6 +130,20 @@
   document.addEventListener('click', (e) => {
     const mark = e.target.closest('.mark');
     if (mark) step(mark);
+    // A hidden note's corner opens and closes its panel; a press anywhere else closes it.
+    const corner = document.getElementById('nmk-live');
+    const pop = document.getElementById('pop-live');
+    const open = e.target === corner ? pop.hidden : e.target.closest('#pop-live') !== null && !pop.hidden;
+    pop.hidden = !open;
+    corner.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('keydown', (e) => {
+    const pop = document.getElementById('pop-live');
+    if (e.key !== 'Escape' || pop.hidden) return;
+    pop.hidden = true;
+    const corner = document.getElementById('nmk-live');
+    corner.setAttribute('aria-expanded', 'false');
+    corner.focus();
   });
 })();
 </script>

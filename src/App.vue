@@ -63,6 +63,7 @@ import {
   markFromProgrammes,
   markFromWeek,
   markPanelOver,
+  newItemHref,
   panelOver,
   parseItemHash,
   parseNewHash,
@@ -374,6 +375,19 @@ async function barFor(id: string): Promise<HTMLElement | null> {
 }
 /** The tracker the new item page last added to, so Back can put focus on its Add button. */
 let leftNew: string | null = null
+/** Counts Add another's presses (K332): each one mounts a fresh new item page. */
+const newPage = ref(0)
+/**
+ * Add another, on an item the new item page just added (K332): the address turns back into the
+ * new item's, with no new history entry, as adding turned it into the item's, so closing still goes
+ * back to the week; and a fresh new item page mounts in the same modal, its name empty and focused.
+ */
+function addAnother(): void {
+  const section = newSection.value
+  if (!section) return
+  history.replaceState(history.state, '', newItemHref(section))
+  newPage.value++
+}
 watch(newSection, (now, before) => {
   if (before) leftNew = before
 })
@@ -910,15 +924,15 @@ onBeforeUnmount(() => {
     <!-- An item's page, the new item page and, on a laptop, New tracker (K319, K322; mockup
          261217-modals-and-fields): a PageDialog over the page they opened from, the week or Edit
          plan, dimmed behind it, as tall as its content. An activity's is the compact one, in the
-         account's section look (K326, K330). Escape, × and a press on the scrim close it, back through history
-         to that page. The activity page for an item not yet added is added once it has a name
+         account's section look (K326, K330), with its foot for Add another and Delete (K332). Escape,
+         × and a press on the scrim close it, back through history to that page. The activity page for an item not yet added is added once it has a name
          (K259). Folded the dialog covers the screen, as a page. -->
     <PageDialog
       :open="sheetOpen"
       :title="sheetLabel"
       :kicker="sheet !== 'tracker'"
       height="fit"
-      :foot="sheet === 'tracker'"
+      foot
       :compact="sheet !== 'tracker'"
       :section-look="sheet === 'tracker' ? undefined : sectionLook"
       @update:open="(open) => open || closeSheet()"
@@ -933,9 +947,10 @@ onBeforeUnmount(() => {
       />
       <ItemPage
         v-else-if="newSection"
-        :key="`new/${newSection}`"
+        :key="`new/${newSection}/${newPage}`"
         :section="newSection"
         @close="closeSheet"
+        @another="addAnother"
       />
       <NewTrackerPage v-else-if="newTracker" @added="onTrackerAdded" @close="closeSheet" />
     </PageDialog>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detailsAtWeek, editWeek, firstWeek } from '@/lib/weekDetails'
+import { detailsAtWeek, editWeek, firstWeek, sameDetails } from '@/lib/weekDetails'
 import type { DetailRows } from '@/lib/storage'
 
 // The current week starts on Monday 19 October 2026.
@@ -124,6 +124,39 @@ describe('editWeek (D4, D5)', () => {
       '2027-01-04': B,
       '2027-01-11': A,
     })
+  })
+})
+
+describe('the notes switch in a week’s row (K335)', () => {
+  const HIDDEN = { notes: 'A', notesHidden: true as const }
+
+  it('hides the notes from the week and the weeks after, pinning the week before as it showed', () => {
+    // The row on show was this week's own earliest: the week before keeps the notes on show.
+    expect(editWeek({ [NOW]: A }, NOW, HIDDEN, NOW)).toEqual({ '2026-10-12': A, [NOW]: HIDDEN })
+    // With an earlier row, only this week's row is written: later weeks follow it.
+    expect(editWeek({ '2026-10-05': A }, NOW, HIDDEN, NOW)).toEqual({ [NOW]: HIDDEN })
+  })
+
+  it('changes only that week for a switch on an earlier week', () => {
+    expect(editWeek({ '2026-10-05': A }, '2026-10-12', HIDDEN, NOW)).toEqual({
+      '2026-10-12': HIDDEN,
+      [NOW]: A,
+    })
+  })
+
+  it('counts the switch as a change, and copies it into a pin', () => {
+    const rows: DetailRows = { '2026-09-28': HIDDEN }
+    expect(editWeek(rows, '2026-10-05', { notesHidden: true, notes: 'A' }, NOW)).toEqual({})
+    const out = editWeek(rows, '2026-10-05', A, NOW)
+    expect(out).toEqual({ '2026-10-05': A, '2026-10-12': HIDDEN })
+    // A pin's keys come in the normaliser's order, so the sync store's diff reads it as the same.
+    expect(JSON.stringify(out['2026-10-12'])).toBe('{"notes":"A","notesHidden":true}')
+  })
+
+  it('compares the switch as part of the document', () => {
+    expect(sameDetails(HIDDEN, { notesHidden: true, notes: 'A' })).toBe(true)
+    expect(sameDetails(HIDDEN, A)).toBe(false)
+    expect(sameDetails({}, { notesHidden: true })).toBe(false)
   })
 })
 

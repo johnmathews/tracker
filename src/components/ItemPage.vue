@@ -12,7 +12,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, List, Trash2 } from '@lucide/vue'
+import { Check, List, Plus, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -44,30 +44,25 @@ import {
   goalSentence,
   type DayPlan,
 } from '@/lib/words'
-import { ARRANGE_SECTION, BODY, H2, LEDE, MOVE, PAIRS, SECTION } from '@/lib/itemPage'
+import { BODY, H2, LEDE, PAIRS, SECTION } from '@/lib/itemPage'
 import { LABEL_COLUMN } from '@/lib/labelColumn'
-import {
-  columnsOf,
-  moveAcross,
-  moveInColumn,
-  moveSection,
-  showSection,
-  shownSections,
-  type SectionKey,
-} from '@/lib/itemSections'
+import { columnsOf, showSection, shownSections, type SectionKey } from '@/lib/itemSections'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useTileArrange } from '@/composables/tileArrange'
+import { useAnnouncer } from '@/composables/carry'
 import { FOLDED } from '@/components/ui/programme-grid'
 import ItemProgramme from '@/components/ItemProgramme.vue'
 import ItemWork from '@/components/ItemWork.vue'
 import PlanFields, { type PlanErrors } from '@/components/PlanFields.vue'
 import RecentWeeks from '@/components/RecentWeeks.vue'
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
+import { RowGrip, TILE_GRIP_HELP, TILE_GRIP_HELP_FOLDED } from '@/components/ui/row-grip'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Switch } from '@/components/ui/switch'
 import { NotesEditor } from '@/components/ui/notes-editor'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
+import { Tooltip } from '@/components/ui/tooltip'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { TitleField } from '@/components/ui/title-field'
 import { GroupField } from '@/components/ui/group-field'
@@ -92,6 +87,11 @@ const emit = defineEmits<{
    * modal, as Escape anywhere else in it does; the name's own Escape never reaches the modal.
    */
   close: []
+  /**
+   * Add another, on an item just added here (K332): App opens a fresh new item page for the same
+   * tracker in the same modal.
+   */
+  another: []
 }>()
 
 /**
@@ -100,6 +100,8 @@ const emit = defineEmits<{
  */
 const dialog = inject(PAGE_DIALOG, null)
 const headActions = dialog?.actions ?? null
+/** The dialog's foot, for Add another and Delete (K332); elsewhere they end the page. */
+const footTarget = dialog?.foot ?? null
 /** Folded (a phone, an iPad held upright): one column, and the name leads the body (K327, K330). */
 const folded = useMediaQuery(FOLDED)
 /** On a laptop, the compact modal's head holds the name, under the kind (K330); else the page. */
@@ -478,11 +480,19 @@ function saveName(): boolean {
   return true
 }
 
-/** Enter saves and leaves the field (a new item's adds it); an empty name says so, and stays. */
-function onNameEnter(): void {
+/**
+ * Enter saves and leaves the field; an empty name says so, and stays. A new item's Enter adds it and
+ * moves focus to Add another, so a second Enter starts the next one (K332).
+ */
+async function onNameEnter(): Promise<void> {
   if (isNew.value) {
     if (!nameDraft.value.trim()) nameError.value = 'Enter a name.'
-    else if (add()) titleField.value?.blur()
+    else if (add()) {
+      await nextTick()
+      const another = anotherButton.value?.$el as HTMLElement | undefined
+      if (another) another.focus()
+      else titleField.value?.blur()
+    }
     return
   }
   if (!saveName()) {
@@ -520,24 +530,32 @@ function onNameBlur(): void {
 const { confirm } = useConfirm()
 
 /**
- * Remove asks first, then takes the item off the week the page shows and every week after it
- * (K127), and goes back to the week. It is the one way an item comes off the week (K120). The week is pinned when asking: past midnight on
- * Sunday the question no longer applies, and nothing is removed.
+ * Delete, the foot's (K332), asks first, then takes the item off the week the page shows and every
+ * week after it (K127), and goes back to the week. It is the one way an item comes off the week
+ * (K120). The week is pinned when asking: past midnight on Sunday the question no longer applies,
+ * and nothing is removed.
  */
 async function remove(ev: MouseEvent): Promise<void> {
   const button = ev.currentTarget as HTMLElement
   const week = planner.weekKey
   const yes = await confirm({
-    title: `Remove ${shown.value!.name}?`,
+    title: `Delete ${shown.value!.name}?`,
     message:
       'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
-    confirmLabel: 'Remove',
+    confirmLabel: 'Delete',
     returnFocus: () => (button.isConnected ? button : null),
   })
   if (!yes || planner.weekKey !== week || !inWeek.value) return
   leaveForWeek()
   trackers.removeItem(props.section, itemId.value!)
 }
+
+/* ---- The foot: Add another and Delete (K332, K333). ---- */
+
+/** Delete's tooltip (K332): how far it reaches, one sentence a line. */
+const DELETE_TIP =
+  'Takes it off this week and the weeks after.\nEarlier weeks keep it, with its marks and notes.'
+const anotherButton = useTemplateRef<InstanceType<typeof Button>>('anotherButton')
 
 /* ---- Recent weeks ---- */
 
@@ -553,6 +571,8 @@ const weeks = computed(() =>
     fallback: src.value.fallback,
   }),
 )
+/** Whether any of the eight weeks has a mark: Recent weeks hides while none has (K332). */
+const weeksMarked = computed(() => weeks.value.some((w) => w.marks.some((m) => m !== null)))
 
 /* ---- Notes: the week's, saved when they lose focus (details store, D2; K259). ---- */
 
@@ -617,6 +637,23 @@ function saveNotes(): void {
     (n > MAX_DETAILS_NOTES
       ? `These notes are ${n.toLocaleString('en-US')} characters. Shorten them to ${MAX_DETAILS_NOTES.toLocaleString('en-US')} or fewer to save them.`
       : NOTES_TOO_BIG)
+}
+
+/*
+ * Show in the week (K335): whether the notes show as the row's second line, from the week the page
+ * shows on, as the notes do (editWeek). Saved as it is pressed. An item not in the week, or a new
+ * one, has no switch.
+ */
+const notesSwitch = computed(() => !isNew.value && !absent.value)
+const notesShown = computed(
+  () =>
+    itemId.value === null || !details.notesHiddenOf(props.section, itemId.value, detailsWeek.value),
+)
+
+function onNotesShown(shown: boolean): void {
+  if (!notesSwitch.value) return
+  if (details.setNotesHidden(props.section, itemId.value!, detailsWeek.value, !shown)) return
+  notesError.value = detailsIdProblem(itemId.value!, 'notes') ?? NOTES_TOO_BIG
 }
 
 /* ---- Details: the type's fields for the week, saved when each loses focus (K259). ---- */
@@ -747,6 +784,13 @@ const visible = computed(() =>
     ? arrangement.value.order.filter((k) => k === 'plan' || !arrangement.value.hidden.includes(k))
     : shownSections(arrangement.value),
 )
+/**
+ * The sections the page draws: the visible ones, less Recent weeks while none of its weeks has a
+ * mark (K332), so a new item has none. The arrangement stays as it is.
+ */
+const drawn = computed(() =>
+  weeksMarked.value ? visible.value : visible.value.filter((k) => k !== 'history'),
+)
 /** Each section's heading, which also names its controls ("Show Notes", "Move Notes up"). */
 const titles = computed<Record<SectionKey, string>>(() => ({
   notes: 'Notes',
@@ -768,35 +812,68 @@ const TEST_IDS: Record<SectionKey, string> = {
   history: 'item-weeks',
 }
 /** A column of the page (K327): `left` and `right` on a laptop, `one` folded. */
-type Column = { name: 'left' | 'right' | 'one'; keys: (SectionKey | 'remove')[] }
+type Column = { name: 'left' | 'right' | 'one'; keys: SectionKey[] }
 /** Two columns on a laptop, each its own stack (K327); one folded. */
 const twoColumns = computed(() => !folded.value)
+
+/* ---- Arranging by the tiles (K334): a grip on each, dragged or carried by the keyboard. ---- */
+
+const columnsBox = useTemplateRef<HTMLElement>('columnsBox')
+/** What the live region says as a tile moves. */
+const { said, announce } = useAnnouncer()
+const tiles = useTileArrange({
+  root: columnsBox,
+  active: () => arranging.value,
+  arrangement: () => arrangement.value,
+  twoColumns: () => twoColumns.value,
+  title: (key) => titles.value[key],
+  reduced: () => planner.reducedMotion,
+  commit: (next) => planner.setArrangement(type.value.id, next),
+  announce,
+})
+/** The arrangement the tiles draw while arranging: the keyboard's, unsaved, while it carries one. */
+const arranged = computed(() => tiles.preview.value ?? arrangement.value)
+// Arranging ends, or the arrangement changes from elsewhere (another tab, a sync): whatever is
+// carried goes back, saving nothing.
+watch([arranging, arrangement], () => tiles.cancel())
+
 /**
- * The shown sections in the page's columns (K327): on a laptop each column's sections in order,
- * Remove under the plan in its column (at the end of the first column when the plan is hidden),
- * and a column with nothing shown left out. Folded, one column in the order, Remove last.
+ * The page's columns (K327): on a laptop each column's sections in order; folded, one column in
+ * the order. Outside arranging, the drawn sections, and a column with none left out. Arranging
+ * (K334), every section, hidden ones too, and both columns, empty or not. Delete is in the foot
+ * (K332).
  */
 const columns = computed<Column[]>(() => {
-  const remove = inWeek.value ? (['remove'] as const) : []
-  if (!twoColumns.value) return [{ name: 'one', keys: [...visible.value, ...remove] }]
+  if (arranging.value) {
+    const a = arranged.value
+    if (!twoColumns.value) return [{ name: 'one', keys: a.order }]
+    const { left, right } = columnsOf(a)
+    return [
+      { name: 'left', keys: left },
+      { name: 'right', keys: right },
+    ]
+  }
+  if (!twoColumns.value) return [{ name: 'one', keys: drawn.value }]
   const { left, right } = columnsOf(arrangement.value)
-  const shownKeys = (keys: SectionKey[]) => keys.filter((k) => visible.value.includes(k))
+  const shownKeys = (keys: SectionKey[]) => keys.filter((k) => drawn.value.includes(k))
   const cols: Column[] = [
     { name: 'left', keys: shownKeys(left) },
     { name: 'right', keys: shownKeys(right) },
   ]
-  if (inWeek.value) {
-    const col =
-      cols.find((c) => c.keys.includes('plan')) ?? cols.find((c) => c.keys.length) ?? cols[0]!
-    const at = col.keys.indexOf('plan')
-    col.keys.splice(at < 0 ? col.keys.length : at + 1, 0, 'remove')
-  }
   return cols.filter((c) => c.keys.length)
 })
 
+/** A tile's move while a pointer carries it or another tile (K334), as its `translate`. */
+function tileMove(key: SectionKey): Record<string, string> | undefined {
+  const shift = tiles.shift.value
+  if (tiles.lifted.value === key && shift) return { translate: `${shift.dx}px ${shift.dy}px` }
+  const dy = tiles.offsets.value[key]
+  return dy === undefined ? undefined : { translate: `0 ${dy}px` }
+}
+
 const arrangeLine = computed(
   () =>
-    `Choose which sections every ${type.value.itemLabel.toLowerCase()} page shows, and their order.`,
+    `Drag a section by its grip to move it. Every ${type.value.itemLabel.toLowerCase()} page follows this layout.`,
 )
 
 function focusArrange(): void {
@@ -809,7 +886,7 @@ function toggleArranging(): void {
 }
 
 /** Escape anywhere on the page leaves arranging, with focus on the button. Listening only while
- * arranging. */
+ * arranging. A carried tile's Escape is its own: it puts the tile back. */
 function onEscape(ev: KeyboardEvent): void {
   if (ev.key !== 'Escape') return
   ev.preventDefault()
@@ -824,53 +901,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEscape))
 
 function onShow(key: SectionKey, shown: boolean): void {
   planner.setArrangement(type.value.id, showSection(arrangement.value, key, shown))
-}
-
-/**
- * Arrange sections' lists (K327): on a laptop the two columns side by side, each a list top to
- * bottom; folded, one list in the order.
- */
-const arrangeLists = computed<{ name: Column['name']; caption: string; keys: SectionKey[] }[]>(
-  () => {
-    if (!twoColumns.value) return [{ name: 'one', caption: '', keys: arrangement.value.order }]
-    const { left, right } = columnsOf(arrangement.value)
-    return [
-      { name: 'left', caption: 'Left column, top to bottom', keys: left },
-      { name: 'right', caption: 'Right column, top to bottom', keys: right },
-    ]
-  },
-)
-
-/** Whether `key` is at the top (-1) or the bottom (1) of its list. */
-function atEnd(key: SectionKey, delta: -1 | 1): boolean {
-  const list = arrangeLists.value.find((l) => l.keys.includes(key))!.keys
-  const i = list.indexOf(key)
-  return delta < 0 ? i === 0 : i === list.length - 1
-}
-
-/**
- * Moves a section one place in its list (its column on a laptop, K327); at an end the press does
- * nothing (its button is aria-disabled, so focus stays on it). Focus stays on the moved section's
- * same button, or goes to its other one when the move took it to an end.
- */
-async function onMove(key: SectionKey, delta: -1 | 1): Promise<void> {
-  if (atEnd(key, delta)) return
-  const move = twoColumns.value ? moveInColumn : moveSection
-  planner.setArrangement(type.value.id, move(arrangement.value, key, delta))
-  await nextTick()
-  const button = (d: number) =>
-    root.value!.querySelector<HTMLElement>(`[data-move-key="${key}"][data-move="${d}"]`)!
-  ;(atEnd(key, delta) ? button(-delta) : button(delta)).focus()
-}
-
-/**
- * Moves a section to the end of the other column (K327). Focus follows it, to its move across in
- * that column's list.
- */
-async function onAcross(key: SectionKey): Promise<void> {
-  planner.setArrangement(type.value.id, moveAcross(arrangement.value, key))
-  await nextTick()
-  root.value!.querySelector<HTMLElement>(`[data-move-key="${key}"][data-move="across"]`)!.focus()
 }
 
 /** The Link field's site, when its value is a web address: "Open youtube.com in a new tab". */
@@ -889,7 +919,8 @@ const filled = computed(() =>
   sections: on a laptop two columns, each its own stack in the arranged order, the plan at the left
   and Notes, Details and Recent weeks at the right by default (K327); folded one column. Each
   section is its heading over its content, set apart by the account's look (K326): tiles, dividers
-  or header bands. Remove sits under the plan with no heading. Each field's label sits in a label
+  or header bands. Recent weeks hides while it has no marks (K332). The foot holds Add another, on an
+  item just added, and Delete (K332, K333). Each field's label sits in a label
   column with its value beside it (K321); the plan's numbers are a table (K328). Every typed field
   saves when it loses focus (K259). A new item shows every row, empty where it has nothing yet
   (K260), and is added when its name goes in. On paper: the head, the notes and the details.
@@ -994,104 +1025,39 @@ const filled = computed(() =>
     >
       {{ weekLine }}
     </p>
-    <!-- Arranging (K66, K327): every section, hidden ones too, as its heading beside Show and the
-         moves. On a laptop the two columns side by side, each a list, with a move across; folded,
-         one list. -->
+    <!-- Arranging (K334): the line saying what it does, and the keys a grip takes. -->
     <template v-if="arranging">
       <p :class="LEDE" class="mb-[max(12px,calc(var(--u)*12))]" data-testid="item-arrange-line">
         {{ arrangeLine }}
       </p>
-      <div
-        :class="
-          twoColumns ? 'grid grid-cols-2 items-start gap-x-(--item-col-gap)' : 'flex flex-col'
-        "
-        data-slot="item-arrange-lists"
-      >
-        <div
-          v-for="list in arrangeLists"
-          :key="list.name"
-          :role="list.caption ? 'group' : undefined"
-          :aria-labelledby="list.caption ? `${ids.form}-arrange-${list.name}` : undefined"
-          class="flex min-w-0 flex-col gap-(--item-sec-gap)"
-          :data-column="list.name"
-          data-slot="item-arrange-list"
-        >
-          <p
-            v-if="list.caption"
-            :id="`${ids.form}-arrange-${list.name}`"
-            class="label text-(length:--set-label) leading-[1.3] font-semibold text-ink-secondary"
-          >
-            {{ list.caption }}
-          </p>
-          <p v-if="!list.keys.length" :class="LEDE">No sections in this column.</p>
-          <section
-            v-for="key in list.keys"
-            :key="key"
-            :aria-labelledby="headingIds[key]"
-            :class="ARRANGE_SECTION"
-            data-slot="item-section"
-            data-arranging
-            :data-hidden="arrangement.hidden.includes(key) ? '' : undefined"
-            :data-testid="TEST_IDS[key]"
-          >
-            <!-- The heading and its controls on one line; the Switch says whether it shows. -->
-            <div class="flex flex-row items-center gap-[max(10px,calc(var(--u)*10))]">
-              <h2 :id="headingIds[key]" :class="H2" class="min-w-0 flex-1">
-                {{ titles[key] }}
-              </h2>
-              <Switch
-                :model-value="!arrangement.hidden.includes(key)"
-                label="Show"
-                :context="titles[key]"
-                @update:model-value="onShow(key, $event)"
-              />
-              <div class="flex items-center gap-0.5">
-                <IconButton
-                  :label="`Move ${titles[key]} up`"
-                  :aria-disabled="atEnd(key, -1) ? 'true' : undefined"
-                  :class="MOVE"
-                  :data-move-key="key"
-                  data-move="-1"
-                  @click="onMove(key, -1)"
-                  ><ArrowUp
-                /></IconButton>
-                <IconButton
-                  :label="`Move ${titles[key]} down`"
-                  :aria-disabled="atEnd(key, 1) ? 'true' : undefined"
-                  :class="MOVE"
-                  :data-move-key="key"
-                  data-move="1"
-                  @click="onMove(key, 1)"
-                  ><ArrowDown
-                /></IconButton>
-                <IconButton
-                  v-if="list.name !== 'one'"
-                  :label="`Move ${titles[key]} to the ${list.name === 'left' ? 'right' : 'left'} column`"
-                  :class="MOVE"
-                  :data-move-key="key"
-                  data-move="across"
-                  @click="onAcross(key)"
-                  ><ArrowRight v-if="list.name === 'left'" /><ArrowLeft v-else
-                /></IconButton>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
+      <p :id="`${ids.form}-grip-help`" hidden>
+        {{ twoColumns ? TILE_GRIP_HELP : TILE_GRIP_HELP_FOLDED }}
+      </p>
     </template>
+    <!-- A tile's moves, said to a screen reader as they happen (K334). -->
+    <p class="sr-only" aria-live="polite" data-noprint data-testid="item-arrange-said">
+      {{ said }}
+    </p>
     <p v-if="!arranging && !visible.length" :class="LEDE" data-testid="item-all-hidden">
       Every section is hidden. Arrange sections to show one.
     </p>
-    <!-- The shown sections in the page's columns (K327): two on a laptop, each its own stack;
-         one folded. Remove under the plan, with no heading. -->
+    <!-- The sections in the page's columns (K327): two on a laptop, each its own stack; one
+         folded. Arranging (K334), the same tiles, hidden ones too and faded, each heading line a
+         grip, the heading and Show, the content inert; a grip drags its tile, or carries it by the
+         keyboard, and a dashed slot shows where a dragged one lands (useTileArrange listens on the
+         box for its grips' presses and keys). -->
     <div
-      v-if="!arranging && columns.length"
-      :class="
+      v-if="columns.length"
+      ref="columnsBox"
+      :class="[
         columns.length > 1
           ? 'grid grid-cols-2 items-start gap-x-(--item-col-gap) print:block'
-          : 'flex flex-col'
-      "
+          : 'flex flex-col',
+        arranging && 'relative',
+      ]"
       data-slot="item-columns"
+      :data-arranging="arranging || undefined"
+      :data-dragging="tiles.dragging.value || undefined"
     >
       <div
         v-for="col in columns"
@@ -1100,17 +1066,65 @@ const filled = computed(() =>
         data-slot="item-column"
         :data-column="col.name"
       >
-        <template v-for="key in col.keys" :key="key">
-          <!-- Notes: the person's own words, formatted, edited where they stand (K254). -->
-          <section
-            v-if="key === 'notes'"
-            :aria-labelledby="ids.notes"
-            :class="SECTION"
-            data-slot="item-section"
-            data-testid="item-notes"
+        <p v-if="arranging && !col.keys.length" :class="LEDE">No sections in this column.</p>
+        <section
+          v-for="key in col.keys"
+          :key="key"
+          :aria-labelledby="headingIds[key]"
+          :class="SECTION"
+          data-slot="item-section"
+          :data-section-key="key"
+          :data-arranging="arranging || undefined"
+          :data-hidden="arranging && arranged.hidden.includes(key) ? '' : undefined"
+          :data-lifted="tiles.lifted.value === key ? '' : undefined"
+          :data-carried="tiles.carried.value === key ? '' : undefined"
+          :data-noprint="key === 'plan' || key === 'history' ? '' : undefined"
+          :data-testid="key === 'plan' && programme ? 'programme-section' : TEST_IDS[key]"
+          :style="tileMove(key)"
+        >
+          <!-- Arranging (K334): the grip, the heading and Show on one line. -->
+          <div
+            v-if="arranging"
+            class="flex min-w-0 items-center gap-1"
+            data-slot="item-section-head"
           >
-            <h2 :id="ids.notes" :class="H2">Notes</h2>
-            <div :class="BODY">
+            <RowGrip
+              tile
+              :row="key"
+              :label="`Move ${titles[key]}`"
+              :help="`${ids.form}-grip-help`"
+              :carried="tiles.carried.value === key"
+            />
+            <h2 :id="headingIds[key]" :class="H2" class="min-w-0 flex-1">{{ titles[key] }}</h2>
+            <Switch
+              :model-value="!arranged.hidden.includes(key)"
+              label="Show"
+              :context="titles[key]"
+              class="my-[calc((var(--set-h2)*1.25-var(--edit-ib))/2)] -mr-2 folded:-mr-1.5"
+              @update:model-value="onShow(key, $event)"
+            />
+          </div>
+          <!-- Notes' Show in the week (K335) at the heading line's end, as tall as the heading, so
+               it stands level with the other column's. -->
+          <div
+            v-else-if="key === 'notes' && notesSwitch"
+            class="flex min-w-0 items-center gap-[max(10px,calc(var(--u)*10))]"
+            data-slot="item-section-head"
+          >
+            <h2 :id="ids.notes" :class="H2" class="min-w-0 flex-1">Notes</h2>
+            <Switch
+              :model-value="notesShown"
+              label="Show in the week"
+              class="my-[calc((var(--set-h2)*1.25-var(--edit-ib))/2)] -mr-2 print:hidden folded:-mr-1.5"
+              data-testid="item-notes-shown"
+              @update:model-value="onNotesShown"
+            />
+          </div>
+          <h2 v-else :id="headingIds[key]" :class="H2">{{ titles[key] }}</h2>
+
+          <!-- Notes: the person's own words, formatted, edited where they stand (K254). -->
+          <template v-if="key === 'notes'">
+            <div :class="BODY" :inert="arranging || undefined">
               <!-- Not in the week: the notes read-only, as written. -->
               <template v-if="absent">
                 <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
@@ -1124,7 +1138,7 @@ const filled = computed(() =>
                 <p v-else :class="LEDE">No notes.</p>
               </template>
               <!-- In the week, or a new item's: formatted, a click is in them (K254), plain words
-                 like the other fields with "Add notes" when empty (K262), saved on leaving (K259). -->
+                   like the other fields with "Add notes" when empty (K262), saved on leaving (K259). -->
               <NotesEditor
                 v-else
                 :id="`${ids.notes}-field`"
@@ -1138,17 +1152,10 @@ const filled = computed(() =>
                 @blur="saveNotes"
               />
             </div>
-          </section>
+          </template>
 
-          <section
-            v-else-if="key === 'details'"
-            :aria-labelledby="ids.details"
-            :class="SECTION"
-            data-slot="item-section"
-            data-testid="item-details"
-          >
-            <h2 :id="ids.details" :class="H2">Details</h2>
-            <div v-if="absent" :class="BODY">
+          <template v-else-if="key === 'details'">
+            <div v-if="absent" :class="BODY" :inert="arranging || undefined">
               <!-- Read-only, from the closest plan's week: each label over its value. -->
               <dl v-if="filled.length" :class="PAIRS" data-testid="item-latest-details">
                 <template v-for="f in filled" :key="f.key">
@@ -1164,7 +1171,7 @@ const filled = computed(() =>
               </dl>
               <p v-else :class="LEDE">No details.</p>
             </div>
-            <div v-else :class="BODY">
+            <div v-else :class="BODY" :inert="arranging || undefined">
               <!-- One field to a line, each label beside its value (K321). -->
               <div class="flex flex-col gap-(--item-line-gap) print:hidden">
                 <div v-for="f in type.fields" :key="f.key" class="flex min-w-0 flex-col gap-1">
@@ -1199,38 +1206,23 @@ const filled = computed(() =>
                 </div>
               </dl>
             </div>
-          </section>
+          </template>
 
           <!-- A programme's activity: the Programme row in the plan's place (ProgrammeChart card,
-             K145). -->
-          <section
-            v-else-if="key === 'plan' && programme"
-            :aria-labelledby="ids.plan"
-            :class="SECTION"
-            data-slot="item-section"
-            data-noprint
-            data-testid="programme-section"
-          >
-            <h2 :id="ids.plan" :class="H2">Programme</h2>
-            <div :class="BODY">
+               K145). -->
+          <template v-else-if="key === 'plan' && programme">
+            <div :class="BODY" :inert="arranging || undefined">
               <ItemProgramme :tracker="section" :activity="itemId!" />
             </div>
-          </section>
+          </template>
 
           <!-- This week's plan, or the latest one read-only. -->
-          <section
-            v-else-if="key === 'plan'"
-            :aria-labelledby="ids.plan"
-            :class="SECTION"
-            data-slot="item-section"
-            data-noprint
-            data-testid="item-plan"
-          >
-            <h2 :id="ids.plan" :class="H2">{{ planHeading }}</h2>
+          <template v-else-if="key === 'plan'">
             <!-- With its Work, the plan's fields over the chart, in the plan's column (K327). -->
             <div
               class="flex min-w-0 flex-col gap-[max(14px,calc(var(--u)*14))]"
               data-slot="plan-split"
+              :inert="arranging || undefined"
             >
               <div :class="BODY">
                 <PlanFields
@@ -1256,7 +1248,7 @@ const filled = computed(() =>
                   </template>
                 </dl>
                 <!-- The day a change counts from (K286), or the change in force in its place (K288),
-                 ending in Change day; for a goal change, the week's goal under it. -->
+                   ending in Change day; for a goal change, the week's goal under it. -->
                 <FromDay
                   v-if="inWeek"
                   id="item-from-day"
@@ -1275,40 +1267,63 @@ const filled = computed(() =>
               <!-- The activity's work, week by week (K289, WorkChart card). -->
               <ItemWork v-if="workable" :section="section" :item="itemId!" />
             </div>
-          </section>
+          </template>
 
-          <section
-            v-else-if="key === 'history'"
-            :aria-labelledby="ids.weeks"
-            :class="SECTION"
-            data-slot="item-section"
-            data-noprint
-            data-testid="item-weeks"
-          >
-            <h2 :id="ids.weeks" :class="H2">Recent weeks</h2>
-            <div :class="BODY">
-              <!-- A new item has no weeks yet (K260). -->
-              <p v-if="isNew" :class="LEDE" data-testid="item-weeks-none">
-                Nothing marked yet. Each week’s marks show here.
-              </p>
-              <RecentWeeks
-                v-else
-                :weeks="weeks"
-                :mark-set="planner.markSet"
-                :labelledby="ids.weeks"
-              />
+          <template v-else-if="key === 'history'">
+            <div :class="BODY" :inert="arranging || undefined">
+              <RecentWeeks :weeks="weeks" :mark-set="planner.markSet" :labelledby="ids.weeks" />
             </div>
-          </section>
-
-          <!-- Remove, under the plan with no heading (K331): in Edit plan and outside it (K104,
-               K120). Not one of the sections a type arranges. -->
-          <div v-else class="flex" data-noprint data-testid="item-remove">
-            <Button data-testid="item-remove-button" @click="remove"
-              ><Trash2 :stroke-width="1.5" />Remove from this week on</Button
-            >
-          </div>
-        </template>
+          </template>
+        </section>
       </div>
+      <!-- Where a dragged tile will land (K334). -->
+      <div
+        v-if="tiles.slot.value"
+        aria-hidden="true"
+        class="pointer-events-none absolute"
+        data-slot="item-drop-slot"
+        :data-slot-column="tiles.slot.value.column"
+        :data-slot-index="tiles.slot.value.index"
+        :style="{
+          left: `${tiles.slot.value.left}px`,
+          top: `${tiles.slot.value.top}px`,
+          width: `${tiles.slot.value.width}px`,
+          height: `${tiles.slot.value.height}px`,
+        }"
+      ></div>
     </div>
+    <!-- The foot (K332): Add another on an item just added here, then Delete, at the dialog foot's
+         right end (Dialog card, Page size); elsewhere (the style guide) ending the page. For an item
+         in the week, in Edit plan and outside it (K104, K120); not one of the sections a type
+         arranges, and gone while arranging. -->
+    <Teleport defer :to="footTarget ?? 'body'" :disabled="!footTarget">
+      <div
+        v-if="inWeek && !arranging"
+        class="flex flex-wrap items-center justify-end gap-3"
+        :class="!footTarget && 'mt-[max(18px,calc(var(--u)*18))]'"
+        data-noprint
+        data-slot="item-foot"
+        data-testid="item-foot"
+      >
+        <Button
+          v-if="justAdded"
+          ref="anotherButton"
+          data-testid="item-another"
+          @click="emit('another')"
+          ><Plus :stroke-width="1.5" />Add another</Button
+        >
+        <!-- The one red button (K333). Its tooltip says how far it reaches, over it, on two lines;
+             a phone has no hover, and the question it asks says the same. -->
+        <Tooltip
+          :text="DELETE_TIP"
+          side="top"
+          class="max-w-[340px] text-left leading-[1.35] whitespace-pre-line"
+        >
+          <Button variant="danger" data-testid="item-remove-button" @click="remove"
+            ><Trash2 :stroke-width="1.5" />Delete</Button
+          >
+        </Tooltip>
+      </div>
+    </Teleport>
   </div>
 </template>

@@ -26,10 +26,6 @@ export const ARRANGE_ROW =
  * after its heading, or a band behind its heading. On paper, none of them.
  */
 export const SECTION = 'flex min-w-0 flex-col gap-[max(6px,calc(var(--u)*6))]'
-/** A section while arranging (K327): its heading with its controls on one line. */
-export const ARRANGE_SECTION = 'flex min-w-0 flex-col'
-/** Move up, Move down and the move across at Edit plan's row-button size (K54, K330). */
-export const MOVE = 'size-(--edit-ib) [&_svg]:size-(--edit-ib-icon)'
 /** A row's content, to the right of its heading; a section's, under it. */
 export const BODY = 'flex min-w-0 flex-col gap-[max(10px,calc(var(--u)*10))]'
 /** A section's heading. */

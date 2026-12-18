@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=1800 subtitle="A modal panel on the scrim, at the page's size: Edit exercise as it was before K104, and the Page size (K319), an activity's page 960u wide and the window's height, and compact (K330), the name and Group in its head" -->
+<!-- @dsCard group="Overlays" height=1800 subtitle="A modal panel on the scrim, at the page's size: Edit exercise as it was before K104, and the Page size (K319), an activity's page 960u wide and the window's height, and compact (K330), the name and Group in its head, Delete in its foot (K332)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -107,8 +107,14 @@
   .pairs dt { font: 600 16px/22px var(--font-sans); }
   .pairs dd { margin: 0; font: 400 16px/22px var(--font-sans); }
   .pairs dd.empty { color: var(--ink-secondary); }
-  .page-body .btn.secondary { align-self: flex-start; }
-  @media (max-width: 999px) { .window { height: auto; display: block; } .window .behind { display: none; } .page { width: auto; max-height: none; margin: 16px; } .cols { grid-template-columns: 1fr; } .page-head .id { flex-direction: column; align-items: flex-start; gap: 4px; } }
+  /* The foot (K332): a line over it, its buttons at the right end at the compact control size; Delete
+     is the danger Button (K333). */
+  .page-foot { display: flex; justify-content: flex-end; gap: 12px; padding: 10px 14px 10px 24px; border-top: 1px solid var(--line); }
+  .page-foot .btn { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; gap: 8px; font-size: 16px; }
+  .page-foot .btn svg { width: 20px; height: 20px; }
+  .page-foot .danger { border-color: transparent; background: var(--danger-fill); color: var(--error-ink); }
+  .page-foot .danger:hover { background: var(--danger-fill-hover); }
+  @media (max-width: 999px) { .page-foot { padding: 10px 16px 14px; } .page-foot .btn { height: 44px; } .window { height: auto; display: block; } .window .behind { display: none; } .page { width: auto; max-height: none; margin: 16px; } .cols { grid-template-columns: 1fr; } .page-head .id { flex-direction: column; align-items: flex-start; gap: 4px; } }
 </style>
 </head>
 <body>
@@ -207,7 +213,6 @@
           <section class="sec"><h2>This week’s plan</h2>
             <dl class="pairs"><dt>Sets</dt><dd>3</dd><dt>Reps</dt><dd>15</dd><dt>Times a week</dt><dd>3</dd><dt>Weight</dt><dd>16 kg</dd></dl>
           </section>
-          <button type="button" class="btn secondary">Remove from this week on</button>
         </div>
         <div class="col">
           <section class="sec"><h2>Notes</h2><p style="margin:0;font-size:16px">Heels down, chest up.</p></section>
@@ -217,6 +222,7 @@
         </div>
       </div>
     </div>
+    <div class="page-foot"><button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
   </div>
 </div>
 <script>

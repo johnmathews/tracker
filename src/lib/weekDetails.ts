@@ -22,17 +22,24 @@ function shownIn(rows: Readonly<DetailRows>, week: string): ItemDetails {
   return source === null ? {} : rows[source]!
 }
 
-/** A copy that shares no object with `doc`, so a pinned row can change on its own. */
+/**
+ * A copy that shares no object with `doc`, so a pinned row can change on its own. Its keys come in
+ * `normaliseDetails`' order, so the sync store's diff reads it as the same text.
+ */
 function copyOf(doc: ItemDetails): ItemDetails {
   return {
     ...(doc.notes !== undefined ? { notes: doc.notes } : {}),
     ...(doc.fields !== undefined ? { fields: { ...doc.fields } } : {}),
+    ...(doc.notesHidden ? { notesHidden: true as const } : {}),
   }
 }
 
-/** Whether two documents hold the same notes and fields, whatever the order of their keys. */
+/**
+ * Whether two documents hold the same notes, fields and notes switch (K335), whatever the order of
+ * their keys.
+ */
 export function sameDetails(a: ItemDetails, b: ItemDetails): boolean {
-  if (a.notes !== b.notes) return false
+  if (a.notes !== b.notes || Boolean(a.notesHidden) !== Boolean(b.notesHidden)) return false
   const fa = Object.entries(a.fields ?? {})
   const fb = b.fields ?? {}
   return fa.length === Object.keys(fb).length && fa.every(([k, v]) => fb[k] === v)

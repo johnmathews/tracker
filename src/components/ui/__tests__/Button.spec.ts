@@ -41,6 +41,20 @@ describe('Button', () => {
     expect(classes(button)).not.toContain('bg-ink')
   })
 
+  it('fills the danger button pale red, with error-ink words and a deeper red on hover (K333)', () => {
+    const button = mount(Button, { props: { variant: 'danger' } }).get('button')
+    expect(button.attributes('data-variant')).toBe('danger')
+    expect(button.classes()).toEqual(
+      expect.arrayContaining([
+        'bg-danger-fill',
+        'text-error-ink',
+        'hover:not-disabled:bg-danger-fill-hover',
+      ]),
+    )
+    expect(classes(button)).not.toContain('border-control-border')
+    expect(classes(button)).not.toMatch(/(^| )bg-ink( |$)/)
+  })
+
   it('is 36px from 640px up when small, and 44px below so phone targets stay 44px', () => {
     const button = mount(Button, { props: { size: 'sm' } }).get('button')
     expect(button.attributes('data-size')).toBe('sm')
@@ -102,7 +116,7 @@ describe('Button', () => {
   })
 
   it('uses the solid global focus outline, not a translucent ring', () => {
-    for (const variant of ['primary', 'secondary', 'quiet'] as const) {
+    for (const variant of ['primary', 'secondary', 'quiet', 'danger'] as const) {
       for (const size of ['sm', 'md'] as const) {
         const value = buttonVariants({ variant, size })
         expect(value).not.toMatch(/ring|outline-none/)

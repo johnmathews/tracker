@@ -380,6 +380,16 @@
       "paused-ink",
       "tile",
       4.5
+    ],
+    [
+      "error-ink",
+      "danger-fill",
+      4.5
+    ],
+    [
+      "error-ink",
+      "danger-fill-hover",
+      4.5
     ]
   ],
   "forbidden_words": [

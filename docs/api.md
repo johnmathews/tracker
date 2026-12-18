@@ -194,7 +194,7 @@ Every reader keeps these rules:
 | `ask_log`           | `id`                                | `user_id`, `asked_at`: one row per question claimed (a failed answer still counts), for Ask's caps. It holds nothing of the question or the answer                                                                                                                                                                                                             |
 | `ask_conversations` | `(user_id, id)`                     | `title` (the first question, trimmed and cut to 80 characters), `created_at`, `updated_at`: Ask's history (§3.2). The id is the account's own                                                                                                                                                                                                                  |
 | `ask_turns`         | `(user_id, conversation_id, seq)`   | `question`, `answer`, `stop` (`end_turn`, `max_tokens`, `refused`, `error` or `cancelled`), `asked_at`: one question and its answer, text only. Only `end_turn` and `max_tokens` keep an answer; any other is `''`                                                                                                                                             |
-| `item_details`      | `(user_id, section, item_id, week)` | `details_json` (one item's document for one week, a Monday: `{notes?, fields?}`), `rev`. A week with no row of its own reads another week's (§3, Item details)                                                                                                                                                                                                 |
+| `item_details`      | `(user_id, section, item_id, week)` | `details_json` (one item's document for one week, a Monday: `{notes?, fields?, notesHidden?}`), `rev`. A week with no row of its own reads another week's (§3, Item details)                                                                                                                                                                                                 |
 | `trackers`          | `(user_id, id)`                     | `kind`, `name`, `position`, `daily_target` (NULL for a kind without one), `start_week` and `end_week` (a Monday, `YYYY-MM-DD`, or NULL), `rev`: the account's trackers (K123, §3)                                                                                                                                                                              |
 | `programmes`        | `(user_id, id)`                     | `name` (the document's), `doc_json` (the document as sent, compact), `rev`, `created_at`, `updated_at`: the programme library (§3.4)                                                                                                                                                                                                                           |
 | `programme_runs`    | `(user_id, tracker_id)`             | `programme_id` (the library programme it started from, which may be gone), `doc_json` (the run's own copy), `params_json`, `start_date`, `status` (`upcoming`, `running`, `paused` or `ended`, as at the last write or seal), `rev`: one per programme tracker                                                                                                 |
@@ -495,7 +495,7 @@ settings, today, runs}`, plus the keys of the version 5 state, below:
   them, in the shape `PUT /plans` takes (Plans, below), read against the week's items. A week
   with none is absent, and a tracker with none has no `days` key.
 - `detailsByWeek` maps each tracker id to its items' details: each item id, then each Monday with
-  a row, to its `{notes?, fields?}`. A cleared week holds `{}`.
+  a row, to its `{notes?, fields?, notesHidden?}`. A cleared week holds `{}`.
 - `detailRevsByWeek` has the same keys, and holds each row's revision.
 - `details` maps each tracker id to its items' details as the current week shows them (the Monday
   of `today`), leaving out items that show none. Tabs on older code read it.
@@ -782,7 +782,11 @@ rather than failing the write:
 - `fields` keeps keys matching `[a-z][a-z0-9_]{0,31}`, listed by the type or not, so changing a
   type's field list never loses text. Values are trimmed and cut to 500 code points, blanks drop
   out, and the first 32 that remain are kept.
-- Other keys are dropped. The stored form is compact JSON with text as written
+- `notesHidden` hides the notes from the app's week (K335). It is kept only as `true`; any other
+  value is left out, as notes on show. A document that holds only `notesHidden` stays a row. An
+  MCP note write merges into the stored document, so it keeps the switch.
+- Other keys are dropped. The keys are stored in the app's order: `notes`, `fields`, then
+  `notesHidden`. The stored form is compact JSON with text as written
   (`encode_details`), and the 32 KB cap counts its UTF-8 bytes.
 
 The API stores the text as written and never renders it.
@@ -805,7 +809,7 @@ indexes. The client drops a refused write with a notice that the account is full
 **Export** writes version 7 of the file: `{format, version, exportedAt, trackers, sections,
 details, settings, conversations}`. `trackers` is the account's trackers, ended ones included,
 without revisions. `sections` maps each tracker id to its `{plans, log}`. `details` maps each
-tracker id to its items' rows, `details[tracker][item][monday] = {notes?, fields?}`, without
+tracker id to its items' rows, `details[tracker][item][monday] = {notes?, fields?, notesHidden?}`, without
 revisions. The export writes every row. A week whose details were cleared is `{}`, and an item
 with no rows is left out. A section with counted sets (K198) also carries `counts`, in the shape
 `GET /state` sends. It took no new version: a reader from before it drops the key, and a section

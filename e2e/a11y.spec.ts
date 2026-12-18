@@ -217,14 +217,14 @@ test.describe('the app passes axe', () => {
       await expectNoAxeViolations(page)
     })
 
-    test(`a cardio item’s page, its name field and Remove, then renaming in Edit plan (K90, K120, K257), ${theme}`, async ({
+    test(`a cardio item’s page, its name field and Delete, then renaming in Edit plan (K90, K120, K257, K332), ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await page.getByTestId('cardio-grid').getByRole('link', { name: 'Running' }).click()
       await page.getByRole('heading', { level: 1, name: 'Running' }).waitFor()
-      await page.getByTestId('item-remove').waitFor()
+      await page.getByTestId('item-remove-button').waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
       await page.goBack()

@@ -17,22 +17,24 @@ import {
   type Row,
 } from '@/lib/rowOrder'
 import { headOver } from '@/composables/screenSprint'
+import {
+  EASE,
+  GRIP,
+  SETTLE_MS,
+  SLIDE_MS,
+  START_PX,
+  carryKey,
+  claim,
+  edgeStep,
+  followPress,
+  leaveCarry,
+  slideFrom,
+} from '@/composables/carry'
 
 /** A row's grip (RowGrip card): the one place a row is picked up by. */
-export const GRIP = '[data-slot="row-grip"]'
+export { GRIP }
 /** A group's name as its field in Edit plan (K282): a press there edits it, never carries a row. */
 export const GROUP_NAME = '[data-group-name]'
-
-/** How far the pointer goes before a press on a grip becomes a drag. */
-const START_PX = 4
-/** How near the window's top or foot the page scrolls under a carried row (K276). */
-const EDGE_PX = 56
-/** How far it scrolls each frame there. */
-const EDGE_STEP = 8
-/** A row sliding to its new place after a key (K276), and a dropped row settling into its own. */
-export const SLIDE_MS = 240
-export const SETTLE_MS = 160
-const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)'
 
 /** The lifted row's box while a pointer carries it, in pixels from the table's top left. */
 export type Lift = {
@@ -118,12 +120,7 @@ function slide(
     if (was === undefined || (only && !only.has(key))) continue
     const dy = was - boxOf(tr).top
     if (Math.abs(dy) < 0.5) continue
-    for (const cell of tr.cells) {
-      cell.animate?.([{ translate: `0 ${dy}px` }, { translate: '0 0' }], {
-        duration: ms,
-        easing: EASE,
-      })
-    }
+    for (const cell of tr.cells) slideFrom(cell, 0, dy, ms)
   }
 }
 
@@ -176,10 +173,8 @@ export function useRowArrange(o: RowArrangeOptions) {
     let lastY = y0
     let started = false
     let drop: Drop = NO_DROP
-    let frame = 0
     const root = document.documentElement
     let snap = ''
-    grip.setPointerCapture?.(ev.pointerId)
 
     const update = (): void => {
       const dy = lastY - y0 + (window.scrollY - scroll0)
@@ -236,12 +231,10 @@ export function useRowArrange(o: RowArrangeOptions) {
     const barHeight = parseFloat(getComputedStyle(root).getPropertyValue('--bar-height')) || 0
     const over = barHeight + headOver(grip)
     const edge = (): void => {
-      if (started) {
-        if (lastY < over + EDGE_PX) window.scrollBy(0, -EDGE_STEP)
-        else if (lastY > window.innerHeight - EDGE_PX) window.scrollBy(0, EDGE_STEP)
-        update()
-      }
-      frame = requestAnimationFrame(edge)
+      if (!started) return
+      const step = edgeStep(lastY, over, window.innerHeight)
+      if (step) window.scrollBy(0, step)
+      update()
     }
 
     const onMove = (e: PointerEvent): void => {
@@ -249,11 +242,6 @@ export function useRowArrange(o: RowArrangeOptions) {
       update()
     }
     const end = (cancel: boolean): void => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onCancel)
-      window.removeEventListener('keydown', onKey, true)
       stop = null
       if (!started) return
       root.style.scrollSnapType = snap
@@ -281,20 +269,7 @@ export function useRowArrange(o: RowArrangeOptions) {
         void nextTick(() => slide(table, landed, SETTLE_MS, keys))
       }
     }
-    const onUp = (): void => end(false)
-    const onCancel = (): void => end(true)
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopPropagation()
-      end(true)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onCancel)
-    window.addEventListener('keydown', onKey, true)
-    frame = requestAnimationFrame(edge)
-    stop = () => end(true)
+    stop = followPress(ev, grip, { move: onMove, frame: edge, end })
   }
 
   /* ---- The keyboard. ---- */
@@ -371,9 +346,9 @@ export function useRowArrange(o: RowArrangeOptions) {
     if (!grip) return
     const key = grip.dataset.row!
     const mine = carried.value === key
-    if (ev.key === ' ' || ev.key === 'Enter') {
-      ev.preventDefault()
-      ev.stopPropagation()
+    const step = carryKey(ev)
+    if (step === 'take') {
+      claim(ev)
       if (mine) return putDown()
       if (carried.value) putDown()
       const order = [...o.items()]
@@ -384,12 +359,11 @@ export function useRowArrange(o: RowArrangeOptions) {
       return
     }
     if (!mine || !preview.value) return
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-      ev.preventDefault()
-      ev.stopPropagation()
+    if (step === 'up' || step === 'down') {
+      claim(ev)
       const order = preview.value
       const name = rowName(order, key)
-      const drop = stepDrop(order, key, ev.key === 'ArrowUp' ? -1 : 1)
+      const drop = stepDrop(order, key, step === 'up' ? -1 : 1)
       if (drop.kind === 'none') {
         o.announce(`${name}, ${placeOf(order, key)}.`)
         return
@@ -405,9 +379,8 @@ export function useRowArrange(o: RowArrangeOptions) {
       void redraw(next, key)
       return
     }
-    if (ev.key === 'Escape') {
-      ev.preventDefault()
-      ev.stopPropagation()
+    if (step === 'back') {
+      claim(ev)
       const name = rowName(preview.value, key)
       carried.value = null
       void redraw(null, key)
@@ -433,12 +406,7 @@ export function useRowArrange(o: RowArrangeOptions) {
 
   /** Focus that leaves a carried row's grip puts the row down where it is. */
   function onFocusout(ev: FocusEvent): void {
-    if (!carried.value || !(ev.target as Element | null)?.closest?.(GRIP)) return
-    setTimeout(() => {
-      const key = carried.value
-      const active = document.activeElement as HTMLElement | null
-      if (key && active?.closest(GRIP)?.getAttribute('data-row') !== key) putDown()
-    }, 0)
+    leaveCarry(ev, () => carried.value, putDown)
   }
 
   onBeforeUnmount(() => stop?.())

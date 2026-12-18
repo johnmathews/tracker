@@ -98,7 +98,8 @@ const PAGES = [
   {
     id: 'sg-item-page-exercise-default',
     label: 'Exercise',
-    state: 'An exercise with notes, opened from this week',
+    state:
+      'An exercise with notes, opened from this week: Show in the week on the Notes heading’s line hides them from the week (K335)',
     section: 'exercise',
     item: 'ks',
   },
