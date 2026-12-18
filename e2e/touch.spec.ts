@@ -152,12 +152,15 @@ test('a tap on the band’s edit toggle opens Edit plan, and its pressed twin at
   expect(t.x + t.width).toBeLessThan(title.x)
   expect(Math.abs(t.y + t.height / 2 - (title.y + title.height / 2))).toBeLessThan(4)
   // A finger's tap where it is (Playwright's own tap scrolls first, onto the last tracker).
-  /** The tracker on show: the screen whose top is in the window's upper half. */
+  /**
+   * The tracker on show: the screen across the window's upper quarter. A screen a little taller
+   * than the window (two-line rows, K340) snaps with its top a pixel or two above the window's.
+   */
   const screen = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('section[data-planner-screen]')].findIndex((s) => {
-        const top = s.getBoundingClientRect().top
-        return top >= 0 && top < innerHeight / 2
+        const r = s.getBoundingClientRect()
+        return r.top <= innerHeight / 4 && r.bottom > innerHeight / 4
       }),
     )
   const before = await screen()

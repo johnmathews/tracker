@@ -8,6 +8,8 @@ import {
   MARK_PENS,
   MARK_SYMBOLS,
   DayMarkDrawing,
+  FILL_BUTTON,
+  FILL_DRAWING,
   countWords,
   dayMarkLabel,
   recoveryWords,
@@ -127,6 +129,28 @@ describe('DayMark', () => {
     expect(label()).toBe('Squats, Thursday 22 October, partly done')
     await wrapper.setProps({ mark: 'great-solid' })
     expect(label()).toBe('Squats, Thursday 22 October')
+  })
+
+  it('fills its cell on screen: the row less 8px, from 44px to 86% of the day or 144px (K341)', () => {
+    const wrapper = mount(DayMark, { props: { ...PROPS, fill: true } })
+    expect(wrapper.classes()).toContain('screen:size-full')
+    expect(wrapper.get('button').classes()).toEqual(expect.arrayContaining(FILL_BUTTON.split(' ')))
+    // The cell's height is the row less its 1px rule, so the button is that less 7px.
+    expect(FILL_BUTTON).toBe(
+      'screen:size-[clamp(44px,calc(100cqh_-_7px),min(86cqw,var(--mark-max,144px),144px))] screen:grid-rows-[100%]',
+    )
+    // The drawn square, 28.75 of the drawing's 36 units, is the button less 12px, never under
+    // the 94% drawing it was.
+    expect(wrapper.get('[data-slot="day-mark-box"]').classes()).toContain(FILL_DRAWING)
+    expect(FILL_DRAWING).toBe('screen:size-[max(94%,calc((100%_-_12px)*36/28.75))]')
+    // Paper and a box outside a grid keep the fixed size.
+    expect(wrapper.get('button').classes()).toContain('size-16')
+  })
+
+  it('keeps the fixed size when it doesn’t fill a cell', () => {
+    const wrapper = mount(DayMark, { props: PROPS })
+    for (const c of FILL_BUTTON.split(' ')) expect(wrapper.get('button').classes()).not.toContain(c)
+    expect(wrapper.get('[data-slot="day-mark-box"]').classes()).not.toContain(FILL_DRAWING)
   })
 
   it('centres a 64px button in a 76px cell, and changes colour in 120ms at most', () => {
@@ -337,25 +361,46 @@ describe('DayMark', () => {
       }
     })
 
-    it('draws the count in the serif at 700, half the drawing high, in paper on either pen (K202)', () => {
-      const text = mount(DayMark, { props: counted }).get('[data-slot="day-mark-count"]')
-      // 18 units of the drawing's 36: half its height, so it scales with the drawing.
-      expect(text.attributes('font-size')).toBe('18')
-      expect(text.attributes('text-anchor')).toBe('middle')
+    it('sets the count over the drawing at the pill’s size, in the serif at 700, in paper on either pen (K202, K342)', () => {
+      const wrapper = mount(DayMark, { props: counted })
+      const text = wrapper.get('[data-slot="day-mark-count"]')
+      // HTML text, not the drawing's: a drawing's text can only scale with the drawing.
+      expect(text.element.tagName).toBe('SPAN')
+      expect(wrapper.find('svg text').exists()).toBe(false)
       expect(text.classes()).toEqual(
-        expect.arrayContaining(['font-serif', 'font-bold', 'text-canvas']),
+        expect.arrayContaining([
+          'text-(length:--fs-chip)',
+          'font-serif',
+          'font-bold',
+          'text-canvas',
+          'absolute',
+          'inset-0',
+          'place-items-center',
+          'pointer-events-none',
+        ]),
       )
       expect(text.classes().join(' ')).not.toMatch(/text-ink|on-ink/)
-      // The count is drawn after the box, so its line never crosses the number.
-      const order = mount(DayMark, { props: counted })
-        .findAll('svg > *')
-        .map((n) => n.attributes('data-slot'))
+      expect(text.attributes('aria-hidden')).toBe('true')
+      // Over the box, in the button beside the drawing, so the box's line never crosses it.
+      const button = wrapper.get('button')
+      expect(button.classes()).toContain('relative')
+      const order = [...button.element.children].map((n) => n.getAttribute('data-slot'))
+      expect(order).toEqual(['day-mark-box', 'day-mark-count'])
+    })
+
+    it('keeps the count in the drawing where it is drawn alone, half its height (the Marks setting)', () => {
+      const alone = mount(DayMarkDrawing, { props: { mark: 'great-solid', count: 2 } })
+      const text = alone.get('[data-slot="day-mark-count"]')
+      expect(text.element.tagName).toBe('text')
+      expect(text.attributes('font-size')).toBe('18')
+      expect(text.attributes('text-anchor')).toBe('middle')
+      const order = alone.findAll('svg > *').map((n) => n.attributes('data-slot'))
       expect(order.slice(-2)).toEqual(['day-mark-outline', 'day-mark-count'])
     })
 
     it('scales with its cell when it fills one, as the drawing does', () => {
       const wrapper = mount(DayMark, { props: { ...counted, fill: true } })
-      expect(wrapper.get('[data-slot="day-mark-box"]').classes()).toContain('screen:size-[94%]')
+      expect(wrapper.get('[data-slot="day-mark-box"]').classes()).toContain(FILL_DRAWING)
       expect(wrapper.get('[data-slot="day-mark-box"]').attributes('viewBox')).toBe('0 0 36 36')
     })
 

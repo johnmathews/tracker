@@ -64,6 +64,9 @@
      it is used, so the container units measure the frame. */
         --candidate-u: clamp(0.75px, min(calc(100cqw / 1280), calc(100cqh / 800)), 1.6px);
         --u: var(--candidate-u);
+        /* The rows' and boxes' scale (K340): the same measure held up to 2.4, so they keep growing
+     on a 4K screen after the type stops. */
+        --g: clamp(0.75px, min(calc(100cqw / 1280), calc(100cqh / 800)), 2.4px);
         /* Proposed sizes at u = 1. The type grows with the screen, never below the system's 16px. */
         --candidate-pad: calc(var(--u) * 48);
         --candidate-title: calc(var(--u) * 40);
@@ -210,12 +213,10 @@
         min-height: 0;
         display: grid;
         grid-template-columns: var(--candidate-name-col) repeat(7, minmax(0, 1fr));
+        /* Every row one height (K340): the share of the height, at least 56px, at most 82g. */
         grid-template-rows: auto repeat(var(--rows), minmax(56px, 1fr));
-        /* Rows stop at 1.25 × a day's width rather than stretching; the app also stops them at 82u (K110). */
-        max-height: calc(
-          var(--rows) * (100cqw - 2 * var(--candidate-pad) - var(--candidate-name-col)) / 7 * 1.25 +
-            var(--u) * 240
-        );
+        align-content: start;
+        max-height: calc(var(--rows) * var(--g) * 82 + var(--u) * 240);
       }
       .fs .grid > * {
         min-width: 0;
@@ -305,7 +306,8 @@
         margin-left: 0.25em;
       }
 
-      /* A day: its own size container, so the box (--candidate) takes 86% of the cell's shorter side, up to 128px. */
+      /* A day: its own size container, so the box is the row less 8px, from 44px to 86% of the
+         day's width or 144px (K341). */
       .fs .d {
         container-type: size;
         display: grid;
@@ -314,7 +316,7 @@
       .fs .mark {
         display: grid;
         place-items: center;
-        width: min(86cqw, 86cqh, 128px);
+        width: clamp(44px, calc(100cqh - 8px), min(86cqw, 144px));
         aspect-ratio: 1;
         padding: 0;
         border: 0;
@@ -323,9 +325,10 @@
         cursor: pointer;
         touch-action: manipulation;
       }
+      /* The drawn square is the box less 12px, never under three quarters of it (K341). */
       .fs .mark svg {
-        width: 94%;
-        height: 94%;
+        width: max(94%, calc((100% - 12px) * 36 / 28.75));
+        height: max(94%, calc((100% - 12px) * 36 / 28.75));
         overflow: visible;
       }
       .fs .mark .bx {

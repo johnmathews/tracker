@@ -1,0 +1,363 @@
+<title>The activity modal: Add another, Delete, a notes switch and arranging by dragging</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker's activity modal: a foot bar with Add another and a Delete button (a pale red fill or a red outline, with a tooltip), arranging the modal's sections by dragging tiles with grips in two columns (full size or shrunk), and a per-activity switch to hide the notes line in the week. Live prototype at laptop and phone size, light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md): three questions from John's points 4, 5
+  and 6 (2026-12-18), each option drawn in its real place by proto.js (the windows) and proto.css
+  (the ItemPage card's style block and the cards it uses, every proposed value a --candidate-*
+  property). Each stage is drawn twice, in a light pane and a dark pane side by side. Every window
+  is live. Measures: the Fit and Contrast sections.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 2200px; margin: 0 auto; display: grid; gap: var(--space-8, 32px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 78ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .words { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; }
+  .words q { quotes: "“" "”"; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 78ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p { margin: 0; max-width: 78ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  /* Light and dark side by side at every width, so a phone sees both at once (and the page stays
+     short enough to capture whole). Open try.html for a window at its real size. */
+  .panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4, 16px); }
+  @media (max-width: 699px) { .panes { gap: 8px; } .pane { padding: 8px !important; } .stage { gap: 8px !important; } .ph figcaption { font-size: 13px; line-height: 17px; } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; max-width: 1280px; }
+  .ph.up { flex: 0 1 240px; max-width: 240px; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .ph figcaption .fit { color: var(--ink); }
+  .amend { border: 1.5px solid var(--ink); border-radius: var(--radius-lg, 10px); padding: var(--space-3, 12px) var(--space-4, 16px); max-width: 78ch; display: grid; gap: 6px; }
+  .amend p { margin: 0; }
+  table.fit-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .fit-table th, .fit-table td { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .fit-table td[data-over] { font-weight: 700; }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 100ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  .offstage { position: absolute; left: -20000px; top: 0; width: 1280px; visibility: hidden; }
+  /* "Play the motion anyway": the Switch card at its own size. */
+  .motion { position: sticky; top: 0; z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+            margin: 0 -16px; padding: 8px 16px; background: var(--canvas); border-bottom: 1px solid var(--line); }
+  .pg-sw { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--space-2, 8px); border: 0; border-radius: var(--radius-md);
+           background: transparent; color: var(--ink); font: 600 16px / 1.2 var(--font-sans); cursor: pointer; }
+  .pg-sw:hover { background: var(--tile); }
+  .pg-sw .track { position: relative; flex: none; width: 40px; height: 24px; border: 1px solid var(--control-border); border-radius: var(--radius-full); }
+  .pg-sw .thumb { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--ink-secondary); }
+  .pg-sw[aria-checked="true"] .track { background: var(--ink); border-color: var(--ink); }
+  .pg-sw[aria-checked="true"] .thumb { left: 19px; background: var(--on-ink); }
+  .motion .caption { color: var(--ink-secondary); margin: 0; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-18 · Tracker · Your notes of 18 December, points 4, 5 and 6</p>
+    <h1 class="title-1">The activity modal: Add another, Delete, a notes switch and arranging by dragging</h1>
+    <p class="body">Three questions about the activity’s modal. Question 1 is its new foot, with Add another and Delete. Question 2 is arranging its sections by dragging. Question 3 is the switch that hides an activity’s notes line in the week.</p>
+    <p class="body">The modal keeps its compact sizes, its tiles, its two columns, and the way every field saves as you leave it.</p>
+    <p class="body"><strong>Your notes</strong>, word for word:</p>
+    <ol class="words body">
+      <li value="4"><q>id like to be able to hide and unhide the "notes" row that is currently below an activitys name [Image #5].</q> (question 3)</li>
+      <li><q>adding an activity - when i am using the "add an activity" modal and press enter, lets add an "add another" to the bottom of the modal next to the delete button. lets put the delete button at the bottom right and give it a pale red background to show its dangerous. lets change the delete buttons wording to "Delete". the hover text can say "Remove from the tracker, does not delete saved activities". Also, if adding an activity, then "Recent weeks" will always be empty, so lets hide it when its empty. same for the "work" section.</q> (question 1, and settled below)</li>
+      <li><q>When rerranging elements in the modal, can we make the "arrange sections" button make "grip icons" appear, so that a user can drag elements around the modal (up or down, left or right) and see the modals tiles rearrange themselves? this is nicer than the abstraction we have currently.</q> (question 2)</li>
+    </ol>
+    <p class="caption mockup-meta">The demo’s Strength tracker in Week 51, 14 to 20 December, today Friday. Kettlebell halos was just added with Enter: no marks yet. Back extensions is 3 × 2 min, three times a week, with the notes “15x head on the chair”, eight weeks of marks and its Work chart. Each window is drawn at its real size (a 1280 × 800 laptop, a 390 × 844 phone), scaled to fit the page.</p>
+    <p class="body"><a href="try.html">Try it</a>: one window, full size, that works. Name a new exercise and press Enter, then Enter again on Add another. Press Arrange sections and drag a grip, with the mouse, a finger or the keyboard. There is a switch for each question, the window and the theme.</p>
+  </header>
+
+  <div class="motion">
+    <button type="button" class="pg-sw" role="switch" aria-checked="false" id="motion">Play the motion anyway <span class="track" aria-hidden="true"><span class="thumb"></span></span></button>
+    <p class="caption" id="motion-note">Your browser asks for reduced motion, so tiles jump to their places. Switch this on to see them slide.</p>
+  </div>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#settled">Settled</a><a href="#q1">1. The foot</a><a href="#q2">2. Arranging by dragging</a><a href="#q3">3. The notes line in the week</a><a href="#fit">Fit at 1280 × 800</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ===================================================== Settled -->
+  <section class="question" id="settled" aria-labelledby="settled-h">
+    <h2 class="title-1" id="settled-h">Settled, and drawn in every option</h2>
+    <ul class="same body">
+      <li>A new activity hides Recent weeks and its Work chart while both are empty. They show once a week has marks.</li>
+      <li>Delete leaves its place under the plan for the modal’s foot. Its words change from “Remove from this week on” to “Delete”. What it does stays the same.</li>
+      <li>The foot shows once the activity exists. A new activity has no foot until its name adds it.</li>
+      <li>Arranging hides the foot, as it hides Remove today.</li>
+    </ul>
+    <div class="pair" data-frames='[
+      {"cap":"Laptop, Kettlebell halos just added: no Recent weeks, no Work","cfg":{"act":"added"}},
+      {"cap":"Laptop, Back extensions: Recent weeks and Work","cfg":{"act":"back"}},
+      {"cap":"Phone, Kettlebell halos","cfg":{"act":"added","shape":"phone"}}]'></div>
+  </section>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. The foot: Add another and Delete (open)</h2>
+    <p class="body">A foot bar ends the modal, with a hairline over it, like New tracker’s. Its right end holds Add another, then Delete, so Delete sits bottom right.</p>
+    <p class="body">The foot costs height. It takes 57px, and Delete gives back 46px under the plan. With question 3’s switch, Back extensions needs 726px of the 704px a 1280 × 800 window gives, so it scrolls 22px (Fit, below).</p>
+    <p class="body">Add another shows only on an activity you just added. After Enter in the name, focus moves to it, so a second Enter starts the next one. It clears the modal for a new activity in the same tracker.</p>
+    <div class="amend body">
+      <p><strong>Both options amend the system.</strong> Ink is the one colour for acting (K8), and the ConfirmDialog card says “No red button”. Either look gives Delete its own colour.</p>
+      <p><strong>The tooltip.</strong> “Does not delete saved activities” would promise a library the app doesn’t have. Delete takes the activity off this week and the weeks after, and earlier weeks keep it with its marks and notes. The tooltip says that, in the question’s own words: “Takes it off this week and the weeks after. Earlier weeks keep it, with its marks and notes.”</p>
+      <p><strong>The tooltip amends its card too.</strong> The Tooltip card is for icon-only buttons and one line. This one sits on a worded button, on two lines, over it. A phone has no hover, so the question still says it.</p>
+    </div>
+    <section class="option" id="q1-a" data-recommended aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. A pale red fill</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Delete sits on a pale red fill, its word and its trash can in error-ink. Under the pointer the fill deepens a step. Two new tokens carry the fills: danger-fill (#f9e4e1, dark #3a2220) and danger-fill-hover (#f3d3ce, dark #4a2a27).</p>
+      <p class="body">Recommended: it is your ask, and the colour warns before the word is read. It costs two tokens, and the eye goes to the one button you rarely want.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Kettlebell halos just added: focus on Add another","cfg":{"act":"added","q1":"a","focus":"add"}},
+        {"cap":"Laptop, Back extensions: the pointer on Delete, its tooltip","cfg":{"act":"back","q1":"a","hover":"del"}},
+        {"cap":"Phone, Kettlebell halos","cfg":{"act":"added","q1":"a","shape":"phone"}}]'></div>
+    </section>
+    <section class="option" id="q1-b" aria-labelledby="q1-b-h">
+      <div class="option-head"><h3 class="title-2" id="q1-b-h">B. A red outline</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Delete has no fill: a 1px error-ink edge, and its word and trash can in error-ink. Under the pointer it takes the tile fill, as every outlined button does.</p>
+      <p class="body">It adds no new colour. It is quieter than A, and a red outline also reads like a field with an error.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Kettlebell halos just added: focus on Add another","cfg":{"act":"added","q1":"b","focus":"add"}},
+        {"cap":"Laptop, Back extensions: the pointer on Delete, its tooltip","cfg":{"act":"back","q1":"b","hover":"del"}},
+        {"cap":"Phone, Kettlebell halos","cfg":{"act":"added","q1":"b","shape":"phone"}}]'></div>
+    </section>
+    <section class="option" aria-labelledby="q1-c-h">
+      <div class="option-head"><h3 class="title-2" id="q1-c-h">The same in A and B: the question</h3></div>
+      <p class="body">Delete asks first, as Remove does today. The title and the button take the new word: “Delete Back extensions?”, then Cancel and Delete. Its Delete keeps the ink of every confirm.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Back extensions: Delete pressed","cfg":{"act":"back","q1":"a","confirm":true}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. Arranging by dragging (open)</h2>
+    <p class="body">Arrange sections keeps the modal’s own tiles in their two columns. Each tile gets a grip at the start of its heading line, and its Show switch at the end. A hidden section shows as a faded tile, its edge dashed.</p>
+    <p class="body">Drag a grip and the tile lifts and follows it. The other tiles slide to make room, up, down, left or right. Let go and it settles in the dashed slot. Escape puts it back.</p>
+    <p class="body">The keyboard does the same. Tab to a grip and press Space to pick the tile up. The arrows move it, Left and Right to the other column. Space puts it down, and Escape puts it back. A screen reader hears each step: “Notes picked up, 1 of 3 in the right column.”</p>
+    <p class="body">Each window below is live: drag a grip with the mouse. Details is hidden, to show a faded tile. The second window holds Notes mid-drag, on its way to the left column.</p>
+    <section class="option" id="q2-a" data-recommended aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. Tiles keep their size</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Each tile stays as it is, its fields and chart included. You move the page you see.</p>
+      <p class="body">Recommended: what you arrange is the page, at its own size, so a drop lands where you expect. It costs room: the plan with its Work is tall, and while it moves it covers much of the modal. On a phone that tile is taller than half the screen, and on a laptop Back extensions scrolls 19px while you arrange.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Back extensions, arranging","cfg":{"act":"back","q2":"a","arrange":true,"hidden":["details"]}},
+        {"cap":"Laptop, Back extensions, Notes mid-drag to the top of the left column","cfg":{"act":"back","q2":"a","arrange":true,"hidden":["details"],"drag":{"key":"notes","col":"left","at":0,"dx":28,"dy":22}}},
+        {"cap":"Phone, Back extensions, arranging","cfg":{"act":"back","q2":"a","arrange":true,"hidden":["details"],"shape":"phone"}}]'></div>
+    </section>
+    <section class="option" id="q2-b" aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. Tiles shrink to their headings</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">While you arrange, each tile shrinks to its heading line: grip, heading and Show. All four fit in a short block, and the gaps between them are easy to aim at.</p>
+      <p class="body">It is quicker to drag. The modal jumps in height as you start and as you finish, and a tile no longer shows how much room it takes.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Back extensions, arranging","cfg":{"act":"back","q2":"b","arrange":true,"hidden":["details"]}},
+        {"cap":"Laptop, Back extensions, Notes mid-drag to the left column","cfg":{"act":"back","q2":"b","arrange":true,"hidden":["details"],"drag":{"key":"notes","col":"left","at":1,"dx":24,"dy":-12}}},
+        {"cap":"Phone, Back extensions, arranging","cfg":{"act":"back","q2":"b","arrange":true,"hidden":["details"],"shape":"phone"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q3 -->
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. The notes line in the week (open)</h2>
+    <p class="body">Your note 4: hide or show the notes line under an activity’s name, for each activity. The notes stay in the modal either way. Only the line in the week goes.</p>
+    <p class="body">In each window the week behind the modal follows the switch. Back extensions’ line, “15x head on the chair”, goes and comes back; Plank keeps its own. Press the switch to see it.</p>
+    <section class="option" id="q3-a" data-recommended aria-labelledby="q3-a-h">
+      <div class="option-head"><h3 class="title-2" id="q3-a-h">A. A switch on the Notes heading</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">A Switch on the Notes heading line, “Show in the week”, on to start with. It saves at once, for this activity.</p>
+      <p class="body">Recommended: its state shows at a glance, like every other switch on the page. It costs room on the heading line. While you arrange, that line holds the section’s own Show switch instead.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Back extensions: shown in the week","cfg":{"act":"back","q3":"a"}},
+        {"cap":"Laptop, Back extensions: switched off, its line gone from the week","cfg":{"act":"back","q3":"a","notes":{"back":false}}},
+        {"cap":"Phone, Back extensions","cfg":{"act":"back","q3":"a","shape":"phone"}}]'></div>
+    </section>
+    <section class="option" id="q3-b" aria-labelledby="q3-b-h">
+      <div class="option-head"><h3 class="title-2" id="q3-b-h">B. A quiet button under the notes</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">A quiet text button under the notes, “Hide from the week”. Pressed, it hides the line and reads “Show in the week”.</p>
+      <p class="body">It takes no room on the heading. The state shows only in the button’s words, and long notes push it further down.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Back extensions: shown in the week","cfg":{"act":"back","q3":"b"}},
+        {"cap":"Laptop, Back extensions: hidden, its line gone from the week","cfg":{"act":"back","q3":"b","notes":{"back":false}}},
+        {"cap":"Phone, Back extensions","cfg":{"act":"back","q3":"b","shape":"phone"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Fit -->
+  <section class="question" id="fit" aria-labelledby="fit-h">
+    <h2 class="title-1" id="fit-h">Fit at 1280 × 800</h2>
+    <p class="body">The height each modal’s content needs, measured on this page as it is drawn, against the most the window gives it: 800px less 48px above and below, 704px. The foot adds a bar, and Delete leaves the plan’s column.</p>
+    <table class="fit-table body">
+      <thead><tr><th scope="col">Drawn with</th><th scope="col">Kettlebell halos, just added</th><th scope="col">Back extensions</th></tr></thead>
+      <tbody id="fit-rows"></tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Each new pairing, measured in each theme. Words need 4.5:1, and the edges of controls 3:1.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--error-ink)" data-bg="var(--candidate-danger-fill)" data-min="4.5">Q1 A: Delete’s word and icon on its pale red fill</li>
+      <li data-fg="var(--error-ink)" data-bg="var(--candidate-danger-fill-hover)" data-min="4.5">Q1 A: Delete’s word and icon under the pointer</li>
+      <li data-fg="var(--candidate-danger-fill)" data-bg="var(--panel)">Q1 A: the pale red fill against the modal’s panel (no minimum: the word names the button)</li>
+      <li data-fg="var(--candidate-danger-fill-hover)" data-bg="var(--panel)">Q1 A: the deeper fill against the panel (no minimum)</li>
+      <li data-fg="var(--focus)" data-bg="var(--candidate-danger-fill)" data-min="3">Q1 A: the focus ring beside the fill</li>
+      <li data-fg="var(--error-ink)" data-bg="var(--panel)" data-min="4.5">Q1 B: Delete’s word and icon on the panel</li>
+      <li data-fg="var(--error-ink)" data-bg="var(--panel)" data-min="3">Q1 B: Delete’s 1px error-ink edge on the panel</li>
+      <li data-fg="var(--error-ink)" data-bg="var(--tile)" data-min="4.5">Q1 B: Delete’s word and icon under the pointer, on the tile fill</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--ink)" data-min="4.5">The tooltip’s words on its ink bubble</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--tile)" data-min="4.5">Q2: the grip at rest on a tile</li>
+      <li data-fg="var(--ink)" data-bg="var(--candidate-grip-hover)" data-min="4.5">Q2: the grip under the pointer or carried</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">Q2: a hidden section’s heading on the panel, its tile faded</li>
+      <li data-fg="var(--candidate-lift-edge)" data-bg="var(--panel)" data-min="3">Q2: a lifted tile’s edge, over the panel</li>
+      <li data-fg="var(--candidate-lift-edge)" data-bg="var(--tile)" data-min="3">Q2: a lifted tile’s edge, over another tile</li>
+      <li data-fg="var(--candidate-slot-edge)" data-bg="var(--panel)" data-min="3">Q2: the dashed slot where a tile lands</li>
+      <li data-fg="var(--control-border)" data-bg="var(--tile)" data-min="3">Q2 and Q3 A: a Switch’s track off, on a tile</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">Q3: “Show in the week” and “Hide from the week” on the Notes tile</li>
+    </ul>
+  </section>
+</main>
+<div class="offstage" data-theme="light" aria-hidden="true" id="offstage"></div>
+
+<script>
+  // Each .pair becomes a light pane and a dark pane side by side, each with the same windows.
+  (() => {
+    for (const pair of document.querySelectorAll('.pair[data-frames]')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          const phone = f.cfg.shape === 'phone'
+          fig.className = `ph ${phone ? 'up' : 'lap'}`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.append(f.cap)
+          if (!phone && !f.cfg.confirm) {
+            const fit = document.createElement('span')
+            fit.className = 'fit'
+            cap.append('. ', fit)
+            dev.addEventListener('measured', (ev) => {
+              const { need, avail } = ev.detail
+              fit.textContent = need <= avail ? `Content ${need}px of ${avail}px: no scrolling.` : `Content ${need}px of ${avail}px: scrolls ${need - avail}px.`
+            })
+          }
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="proto.js"></script>
+<script>
+  // Play the motion anyway: the slides play even when the device asks for reduced motion.
+  (() => {
+    const sw = document.getElementById('motion')
+    const note = document.getElementById('motion-note')
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const words = () => {
+      note.textContent = reduce.matches
+        ? 'Your browser asks for reduced motion, so tiles jump to their places. Switch this on to see them slide.'
+        : 'Your browser plays motion, so tiles slide already. This switch matters where reduced motion is on.'
+    }
+    words()
+    reduce.addEventListener('change', words)
+    sw.addEventListener('click', () => {
+      const on = sw.getAttribute('aria-checked') !== 'true'
+      sw.setAttribute('aria-checked', String(on))
+      AM.motion(on)
+    })
+  })()
+  // Fit: each row drawn off the page at its real size, measured, and written into the table.
+  ;(() => {
+    const rows = [
+      ['The foot (Q1), with Q3 A’s switch (recommended)', { q3: 'a' }],
+      ['The foot, with Q3 B’s quiet button', { q3: 'b' }],
+      ['Arranging, Q2 A: tiles keep their size', { arrange: true, q2: 'a' }],
+      ['Arranging, Q2 B: tiles shrink to their headings', { arrange: true, q2: 'b' }],
+    ]
+    const stage = document.getElementById('offstage')
+    const body = document.getElementById('fit-rows')
+    for (const [name, cfg] of rows) {
+      const tr = document.createElement('tr')
+      const th = document.createElement('th')
+      th.scope = 'row'
+      th.textContent = name
+      tr.append(th)
+      for (const act of ['added', 'back']) {
+        const td = document.createElement('td')
+        td.textContent = 'Measuring…'
+        tr.append(td)
+        const dev = document.createElement('div')
+        dev.className = 'device'
+        stage.append(dev)
+        dev.addEventListener('measured', (ev) => {
+          const { need, avail } = ev.detail
+          td.textContent = need <= avail ? `${need}px: fits, ${avail - need}px to spare` : `${need}px: scrolls ${need - avail}px`
+          td.toggleAttribute('data-over', need > avail)
+        })
+        addEventListener('DOMContentLoaded', () => AM.mount(dev, { ...cfg, act }))
+      }
+      body.append(tr)
+    }
+  })()
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label.
+  ;(() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(2)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}${min ? ` (needs ${min}:1)` : ' (no minimum)'}`)
+    }
+  })()
+</script>

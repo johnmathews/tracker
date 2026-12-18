@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>The bar: icons only, Ask before Print, the Edit plan icon, and Add on an empty tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker: which icon opens Edit plan (a gear, sliders, a pencil and ruler, or today's square pen); the top bar as icons only with tooltips, Ask moved before Print, and a Labs switch that puts names under every icon; and an Add button on a new, empty tracker. Laptop and phone, light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md): three questions from John's points 7, 8
+  and 9 of 2026-12-18, each option drawn in its real place by proto.js (the screens) and proto.css
+  (the cards' styles, every proposed value a --candidate-* property). Each stage is drawn twice, in
+  a light pane and a dark pane side by side. Measures: the Contrast section.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1440px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 78ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .notes { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; }
+  .notes q { quotes: "“" "”"; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 78ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3, .part h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p, .part > p { margin: 0; max-width: 78ch; }
+  .option, .part { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  .cost { color: var(--ink-secondary); }
+  /* The same stage in light and in dark, side by side; stacked on a narrow screen. */
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  @media (min-width: 1000px) { .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; }
+  .ph.up { flex: 1 1 180px; max-width: 390px; }
+  .ph.crop { flex: 0 1 auto; max-width: 100%; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 110ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-18 · Tracker · The bar and an empty tracker</p>
+    <h1 class="title-1">The bar: icons only, Ask before Print, the Edit plan icon, and Add on an empty tracker</h1>
+    <p class="body">Your points 7, 8 and 9 from today. Three questions answer them: the icon that opens Edit plan, how the bar’s names come back with the Labs switch, and how a new, empty tracker offers its first Add. Each question has a recommended option.</p>
+    <p class="body"><strong>Your points</strong>, word for word:</p>
+    <ol class="notes body" start="7">
+      <li><q>in the navbar - [Image #6] - lets put the `ask` item to the left of the `print` item. and lets ensure that in the navbar, all elements are either with text labels or without. the toggle to select can be a labs feature.</q> (question 2)</li>
+      <li><q>when i add a tracker using the "add tracker" modal, i can add a tracker just fine, and when the modal closes i get an empty tracker. if the tracker is empty, i want a button on it saying "Add activity|item" (it depends on the type of tracker weather its an activity or item) so that i can add something to it straigh away. at the moment i need to exit edit mode, then click add activity, which is too many clicks.</q> (question 3)</li>
+      <li><q>the "navbar area" in normal mode is nice but still a bit unclear - [Image #7] - lets try making the "go into edit mode" icon a gear cog or something.</q> (question 1)</li>
+    </ol>
+    <p class="body"><strong>Decided already</strong>, drawn in every window:</p>
+    <ul class="same body">
+      <li>Ask moves to just before Print… (point 7). The bar’s order is Add tracker, Delete tracker, Settings, Programmes, Ask, Print…, Full screen, Profile.</li>
+      <li>The bar is icons only, on the week and in Edit plan. You chose this when asked: <q>Icons only, both modes</q>. Each icon shows its name in a Tooltip under the pointer and on keyboard focus.</li>
+    </ul>
+    <p class="body"><strong>Stays as it is:</strong> the rows, the boxes, the bar’s height, where each icon sits, the keys (E, A, S, P, F) and the accessible names.</p>
+    <p class="caption mockup-meta">Week 51, 14 to 20 December, today Friday. Strength &amp; Mobility has five rows; Morning stretches (a mobility tracker) was just added and is empty. A laptop is drawn at 1440 × 900, where the planner’s scale is 1.125, so the week’s icons are 34px in 54px targets. A phone is drawn at 390 × 844, folded. Each whole window is scaled to fit the page. A dashed frame is part of a window at its real size. Questions 2 and 3 draw question 1’s option A.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#q1">1. The Edit plan icon</a><a href="#q2">2. Names on the bar’s icons</a><a href="#q3">3. Add on an empty tracker</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. The Edit plan icon (open)</h2>
+    <p class="body">Your point 9. The Edit plan toggle is one control in three places: the week’s band, the start of Edit plan’s bar, and a short screen’s tracker line. Each option changes its icon in all three. A gear already means Settings in the bar, so option A moves Settings to another icon. Each option shows the band’s left end, then Edit plan’s bar at both ends, at real size.</p>
+
+    <section class="option" id="q1-a" data-recommended aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. A gear for Edit plan, sliders for Settings</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Edit plan takes Lucide’s <code>settings</code>, the gear you asked for. Settings moves to <code>sliders-horizontal</code>. Its name, its place in the bar and its S key stay.</p>
+      <p class="body">Recommended: it is the icon you named. Each icon then means one thing in the app.</p>
+      <p class="body cost">Costs: two icons change at once. The gear stops meaning Settings here, as it does in most apps, so Settings takes a moment to find the first time.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week: the band’s left end","kind":"crop","cfg":{"shape":"laptop","icon":"a","crop":[20,20,300,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s start","kind":"crop","cfg":{"shape":"laptop","icon":"a","edit":true,"crop":[20,20,500,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s end","kind":"crop","cfg":{"shape":"laptop","icon":"a","edit":true,"crop":[880,20,560,74],"zoom":1}},
+        {"cap":"Phone, the week","kind":"crop","cfg":{"shape":"phone","icon":"a","crop":[0,0,390,90],"zoom":1}},
+        {"cap":"Phone, Edit plan","kind":"crop","cfg":{"shape":"phone","icon":"a","edit":true,"crop":[0,0,390,130],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q1-b" aria-labelledby="q1-b-h">
+      <div class="option-head"><h3 class="title-2" id="q1-b-h">B. Sliders for Edit plan, the gear stays on Settings</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Edit plan takes Lucide’s <code>settings-2</code>, two sliders. Settings keeps its gear.</p>
+      <p class="body cost">Costs: many apps use sliders for settings too. In Edit plan the bar would then show two settings-like icons, the toggle at its start and the gear at its end.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week: the band’s left end","kind":"crop","cfg":{"shape":"laptop","icon":"b","crop":[20,20,300,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s start","kind":"crop","cfg":{"shape":"laptop","icon":"b","edit":true,"crop":[20,20,500,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s end","kind":"crop","cfg":{"shape":"laptop","icon":"b","edit":true,"crop":[880,20,560,74],"zoom":1}},
+        {"cap":"Phone, the week","kind":"crop","cfg":{"shape":"phone","icon":"b","crop":[0,0,390,90],"zoom":1}},
+        {"cap":"Phone, Edit plan","kind":"crop","cfg":{"shape":"phone","icon":"b","edit":true,"crop":[0,0,390,130],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q1-c" aria-labelledby="q1-c-h">
+      <div class="option-head"><h3 class="title-2" id="q1-c-h">C. A pencil and ruler for Edit plan, the gear stays on Settings</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">Edit plan takes Lucide’s <code>pencil-ruler</code>, a tool for drawing up a plan. Settings keeps its gear. Nothing else in the app uses this icon.</p>
+      <p class="body cost">Costs: it has six strokes, so it is the busiest of the four at a phone’s 26px. It is not the gear you asked for.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week: the band’s left end","kind":"crop","cfg":{"shape":"laptop","icon":"c","crop":[20,20,300,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s start","kind":"crop","cfg":{"shape":"laptop","icon":"c","edit":true,"crop":[20,20,500,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s end","kind":"crop","cfg":{"shape":"laptop","icon":"c","edit":true,"crop":[880,20,560,74],"zoom":1}},
+        {"cap":"Phone, the week","kind":"crop","cfg":{"shape":"phone","icon":"c","crop":[0,0,390,90],"zoom":1}},
+        {"cap":"Phone, Edit plan","kind":"crop","cfg":{"shape":"phone","icon":"c","edit":true,"crop":[0,0,390,130],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q1-d" aria-labelledby="q1-d-h">
+      <div class="option-head"><h3 class="title-2" id="q1-d-h">D. Today’s square pen, for comparison</h3><span class="label option-tag">Option D, today</span></div>
+      <p class="body">Edit plan keeps Lucide’s <code>square-pen</code>. Settings keeps its gear.</p>
+      <p class="body cost">Costs: you found it unclear. Ask uses the same icon for New conversation, so it means two things in the app.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week: the band’s left end","kind":"crop","cfg":{"shape":"laptop","icon":"d","crop":[20,20,300,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s start","kind":"crop","cfg":{"shape":"laptop","icon":"d","edit":true,"crop":[20,20,500,74],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar’s end","kind":"crop","cfg":{"shape":"laptop","icon":"d","edit":true,"crop":[880,20,560,74],"zoom":1}},
+        {"cap":"Phone, the week","kind":"crop","cfg":{"shape":"phone","icon":"d","crop":[0,0,390,90],"zoom":1}},
+        {"cap":"Phone, Edit plan","kind":"crop","cfg":{"shape":"phone","icon":"d","edit":true,"crop":[0,0,390,130],"zoom":1}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. Names on the bar’s icons (open: where the switch is saved)</h2>
+    <p class="body">Your point 7 and your answer. The bar is icons only, on the week and in Edit plan. A new switch in Settings › Labs puts every name back. It covers the bar and the band, the Edit plan toggle, + and Work included, so the names are all on or all off. The week’s arrows stay bare either way: the week between them names what they move.</p>
+
+    <div class="part" id="q2-icons">
+      <h3 class="title-2">Icons only (decided)</h3>
+      <p class="body">Each action is an icon at the week’s size, in ink. Its name shows in a Tooltip under the pointer, after 400ms, and at once on keyboard focus. Drawn with the pointer on Ask. On a phone the six actions fit one line, so Edit plan’s bar is one line of actions shorter than today’s two.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Edit plan, the pointer on Ask","report":"bar","cfg":{"shape":"laptop","edit":true,"tip":"Ask"}},
+        {"cap":"Laptop, Edit plan: the bar’s end at real size, the pointer on Ask","kind":"crop","cfg":{"shape":"laptop","edit":true,"tip":"Ask","crop":[880,10,560,130],"zoom":1}},
+        {"cap":"Phone, the week","cfg":{"shape":"phone"}},
+        {"cap":"Phone, Edit plan","report":"bar","cfg":{"shape":"phone","edit":true}}]'></div>
+    </div>
+
+    <div class="part" id="q2-labels">
+      <h3 class="title-2">With the Labs switch on</h3>
+      <p class="body">Every icon in the bar and the band has its name under it, at 14px on a laptop and 16px on a phone. The bar’s names are ink. The band’s names take their icon’s ink-secondary. On the band the three names are Edit plan, Add exercise and Work. A tile is as wide as its name with 6u either side, so the toggle is the same width on the band and in the bar.</p>
+      <p class="body cost">Costs: on a phone the toggle’s name takes room at the start of Edit plan’s first line, so the week moves right of centre, and the six named actions take two lines, as they do today.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week","cfg":{"shape":"laptop","labels":true}},
+        {"cap":"Laptop, Edit plan","report":"bar","cfg":{"shape":"laptop","labels":true,"edit":true}},
+        {"cap":"Laptop, the week: the band’s left end at real size","kind":"crop","cfg":{"shape":"laptop","labels":true,"crop":[20,14,340,86],"zoom":1}},
+        {"cap":"Laptop, Edit plan: the bar from Settings on, at real size","kind":"crop","cfg":{"shape":"laptop","labels":true,"edit":true,"crop":[880,14,560,86],"cropFrom":"Settings","zoom":1}},
+        {"cap":"Phone, the week","cfg":{"shape":"phone","labels":true}},
+        {"cap":"Phone, Edit plan","report":"bar","cfg":{"shape":"phone","labels":true,"edit":true}}]'></div>
+    </div>
+
+    <div class="part" id="q2-settings">
+      <h3 class="title-2">The switch in Settings › Labs</h3>
+      <p class="body">A Switch under Activity sections, off at first: “Names under the icons”, with its hint under it. Drawn on, and on today’s Settings page. If Settings becomes a modal (your point 10), the tab’s rows stay the same.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Settings › Labs","cfg":{"shape":"laptop","screen":"settings","labsOn":true,"crop":[150,0,1140,620]}},
+        {"cap":"Phone, Settings › Labs","cfg":{"shape":"phone","screen":"settings","labsOn":true,"crop":[0,0,390,600]}}]'></div>
+    </div>
+
+    <p class="body"><strong>The open question: where the switch’s value is saved.</strong> Nothing on screen differs between A and B.</p>
+    <section class="option" id="q2-a" data-recommended aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. Saved with the account, like Activity sections</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">One choice for every device you sign in on. It syncs like Week view.</p>
+      <p class="body">Recommended: the names are about knowing the app, which doesn’t change from one device to the next. Labs’ one other setting works the same way.</p>
+      <p class="body cost">Costs: an API change, a new column and its sync, about 15 files, as Activity sections took.</p>
+    </section>
+    <section class="option" id="q2-b" aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. Kept on each device, like Theme</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Each browser keeps its own choice. A phone can show names while the laptop shows icons only.</p>
+      <p class="body cost">Costs: no API change. A new device or browser starts with icons only, so the switch has to be found again there.</p>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q3 -->
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. Add on an empty tracker (open)</h2>
+    <p class="body">Your point 8. A tracker with no rows shows an Add under its day names, on the week and in Edit plan, so the first exercise is one press away from the new tracker. It goes once the first row is there. The words are the app’s own for each kind: “Add exercise” for strength and mobility, “Add cardio” and “Add food”, rather than “Add activity” or “Add item”. A programme tracker never shows it, since its plan comes from its programme. Each option shows Morning stretches, then a food tracker’s “Add food”.</p>
+    <p class="body">Today, for comparison: the empty tracker shows its day names and nothing under them. In Edit plan on a laptop there is no Add on screen at all; only the A key opens the add page.</p>
+    <div class="pair" data-frames='[
+      {"cap":"Laptop, Edit plan, today","cfg":{"shape":"laptop","edit":true,"tracker":"ms","empty":"none","crop":[0,0,1440,420]}}]'></div>
+
+    <section class="option" id="q3-a" data-recommended aria-labelledby="q3-a-h">
+      <div class="option-head"><h3 class="title-2" id="q3-a-h">A. A Button in the first row’s space</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">A secondary Button with the plus icon and the kind’s words, “Add exercise”, centred in the space one row would take. It is 54px tall on this laptop and 44px on a phone, the size of View current week. It opens the add page, as the band’s + does.</p>
+      <p class="body">Recommended: a framed button reads as the next thing to do, and it is the same in both modes.</p>
+      <p class="body cost">Costs: the WeekGrid card gains an empty state with a Button in it, a new pattern in the grid. Centred, it sits apart from the name column, where the first row’s name will go.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week","cfg":{"shape":"laptop","tracker":"ms","empty":"a"}},
+        {"cap":"Laptop, Edit plan","cfg":{"shape":"laptop","tracker":"ms","empty":"a","edit":true}},
+        {"cap":"Laptop, the week: the grid’s top at real size","kind":"crop","cfg":{"shape":"laptop","tracker":"ms","empty":"a","crop":[440,150,560,240],"zoom":1}},
+        {"cap":"Phone, the week","cfg":{"shape":"phone","tracker":"ms","empty":"a"}},
+        {"cap":"Phone, Edit plan","cfg":{"shape":"phone","tracker":"ms","empty":"a","edit":true}},
+        {"cap":"Phone, a food tracker","kind":"crop","cfg":{"shape":"phone","tracker":"food","empty":"a","crop":[0,0,390,300],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q3-b" aria-labelledby="q3-b-h">
+      <div class="option-head"><h3 class="title-2" id="q3-b-h">B. A quiet row in the first row’s place</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">“+ Add exercise” in ink-secondary, in the row name’s type, left-aligned under the name column, with a hairline under it as a row has. It is a 44px target, ink on a tile under the pointer.</p>
+      <p class="body cost">Costs: words with no frame are easier to miss, and the line could read as a row named “Add exercise”.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, the week","cfg":{"shape":"laptop","tracker":"ms","empty":"b"}},
+        {"cap":"Laptop, Edit plan","cfg":{"shape":"laptop","tracker":"ms","empty":"b","edit":true}},
+        {"cap":"Laptop, the week: the grid’s top at real size","kind":"crop","cfg":{"shape":"laptop","tracker":"ms","empty":"b","crop":[20,150,560,240],"zoom":1}},
+        {"cap":"Phone, the week","cfg":{"shape":"phone","tracker":"ms","empty":"b"}},
+        {"cap":"Phone, Edit plan","cfg":{"shape":"phone","tracker":"ms","empty":"b","edit":true}},
+        {"cap":"Phone, a food tracker","kind":"crop","cfg":{"shape":"phone","tracker":"food","empty":"b","crop":[0,0,390,300],"zoom":1}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Every pairing the options add, measured on this page in each theme. Text needs 4.5:1 and an icon or a frame 3:1.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--candidate-bar-icon-ink)" data-bg="var(--canvas)" data-min="3">Q2, a bar icon on its own (ink on canvas)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="3">Q1 and Q2, the Edit plan toggle, + and Work (ink-secondary on canvas)</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">Q2 and Q3, an icon or a name under the pointer (ink on tile)</li>
+      <li data-fg="var(--candidate-tip-ink)" data-bg="var(--candidate-tip-bg)" data-min="4.5">Q2, a Tooltip’s words (on-ink on ink)</li>
+      <li data-fg="var(--candidate-tip-bg)" data-bg="var(--canvas)" data-min="3">Q2, a Tooltip’s edge against the page (ink on canvas)</li>
+      <li data-fg="var(--ink)" data-bg="var(--canvas)" data-min="4.5">Q2 with Labs on, a bar icon’s name (ink on canvas); Q3 A, the Button’s words</li>
+      <li data-fg="var(--candidate-band-name-ink)" data-bg="var(--canvas)" data-min="4.5">Q2 with Labs on, a band icon’s name (ink-secondary on canvas)</li>
+      <li data-fg="var(--control-border)" data-bg="var(--canvas)" data-min="3">Q3 A, the Button’s frame (control-border on canvas)</li>
+      <li data-fg="var(--candidate-empty-row-ink)" data-bg="var(--canvas)" data-min="4.5">Q3 B, the quiet row’s words and plus (ink-secondary on canvas)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">Q2, the switch’s hint in Settings › Labs (ink-secondary on canvas)</li>
+      <li data-fg="var(--focus)" data-bg="var(--canvas)" data-min="3">The focus ring on every new control (focus on canvas)</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Each .pair becomes two panes, light and dark, each drawing the same windows.
+  ;(() => {
+    for (const pair of document.querySelectorAll('.pair')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          fig.className = `ph ${f.kind || (f.cfg.shape === 'laptop' ? 'lap' : 'up')}`
+          if (f.kind === 'crop') fig.style.width = `${f.cfg.crop[2] + 2}px`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.textContent = f.cap
+          if (f.report) cap.dataset.report = f.report
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="proto.js"></script>
+<script>
+  // Reports measured on the drawn windows, once the fonts are in: Edit plan's bar height.
+  ;(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(() => {
+    for (const cap of document.querySelectorAll('figcaption[data-report="bar"]')) {
+      const fs = cap.previousElementSibling.querySelector('.fs')
+      const bar = fs && fs.querySelector('.bar')
+      if (!bar) continue
+      const s = fs.getBoundingClientRect().width / fs.offsetWidth
+      cap.textContent += `: the bar is ${Math.round(bar.getBoundingClientRect().height / s)}px tall`
+    }
+  }, 60))
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}${min ? ` (needs ${min}:1)` : ' (no minimum)'}`)
+    }
+  })()
+</script>
+</body>
+</html>

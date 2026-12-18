@@ -1123,3 +1123,115 @@ where he picked each option quoted below. Built as W15.
 | K329 | Weight's number in kg is a box right after In kg, 8u from it, at the control's height: a 1px `control-border` edge on `panel`, the number, then "kg" in `ink-secondary` inside it, the focus ring on the box. Bodyweight hides it. Amends K268 | John's note 5: "the position of the number ("30" in this case) is not at all well spaced out". Settled on the mockup: a real visible field right after In kg, "kg" inside it |
 | K330 | The activity modal is compact. Its sizes: text, labels and "Add to a group" 16u; headings 18u; the name 28u; controls 36u tall with 20u icons (44px folded); a 112u label column 12u from its values; lines at least 28u; sections 10u apart; each `max(Npx, N × u)`. On a laptop the modal's head holds the kind, the name under it, and Group beside them, 40u on ("Group" at its own width, the words 12u after it), then Arrange sections and a 40u ×, with a 1px `line` under it; the body is padded 24u at the sides. The modal is as tall as its content, up to the window's height less 48u at each end. A plain activity's Work chart is 158px (an 88px plot), its legend beside "Work". Folded, the head keeps its buttons, the kind, name and Group lead the body, and sizes are fixed (the name 26px, controls 44px), with Measure, Sides and Weight under their labels. At 1280 × 800 a new exercise and Squats with its Work and eight weeks fit with no scrolling in all three looks (tiles: 427px and 700px of 704). Amends K51 and K55 (the page's sizes), K289 (the chart's size and place), K319 (its height and head) and K321 (the column's width) | John's note 3: "lets make the ui elements in the modal somewhat smaller so taht the user doesnt have to scroll." Note 2: "why is the "Add to group" text so small? lets keep font size standardized and consistent." The extras: "Keep both (Recommended)" |
 | K331 | Remove sits under the plan in its column on a laptop, with no heading: the button, "Remove from this week on", says what it does. With the plan hidden it ends the first column; folded, it is last. It is not a section, so Arrange sections leaves it out, as before. Amends K104 and K120 | The extras on the mockup (Remove under the plan, no heading): "Keep both (Recommended)" |
+
+### 4.54 UI feedback, 2026-12-18: the activity modal, the bar, an empty tracker, Settings and Profile
+
+John's ten points of 2026-12-18 (Edge on a Windows 4K screen and after). He picked each option
+quoted below from the mockups `261218-activity-modal`, `261218-bar-and-empty-tracker` and
+`261218-settings-profile-modals`. The week's rows, boxes and day names (points 1 to 3) follow
+from `261218-week-rows`, decided in two rounds (K340 to K344).
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| K332 | The activity modal gets a foot bar. Delete sits at its right end, bottom right, with `trash-2`. On a just-added activity, Add another sits left of it. Add another clears the modal for the next new activity in the same tracker, with the cursor in the name. Enter in a new activity's name adds it and moves focus to Add another, so a second Enter starts the next one. Delete says "Delete" and does what Remove did (K127): it takes the activity off this week and the weeks after, after a confirm whose button also says "Delete" (ink, as K122). Its tooltip: "Takes it off this week and the weeks after. Earlier weeks keep it, with its marks and notes." For a new activity, Recent weeks and the Work chart are hidden while empty. Amends K331 (Remove under the plan) and K104 | John's point 5: "lets put the delete button at the bottom right and give it a pale red background to show its dangerous. lets change the delete buttons wording to "Delete"." Tooltip: "as you recommend" (his own wording promised saved activities the app doesn't have) |
+| K333 | Delete is the one red button: a `danger` Button variant, a pale red fill (`danger-fill`, hover `danger-fill-hover`) with `error-ink` text and icon. Light: fill #f9e4e1, hover #f3d3ce. Dark: fill #3a2220, hover #4a2a27. `error-ink` on them is 6.45:1 and 5.63:1 in light, 6.04:1 and 5.23:1 in dark. Every other destructive action keeps the ink buttons. Amends K8 and the ConfirmDialog rule "No red button". The tooltip on a text button amends the Tooltip rule (icon-only controls) for this one case | Q1 of `261218-activity-modal`: "Delete A" |
+| K334 | Arrange sections keeps the modal's real tiles in their columns at full size. Each tile's heading line gets a grip (`grip-vertical`, RowGrip) and its Show switch. Dragging a grip lifts the tile, and the other tiles slide to make room in either column. Hidden sections show faded. The keyboard: Space lifts, the arrows move (left and right change column), Space drops, Esc puts it back, each step announced. Under reduced motion nothing slides. Folded, one column. The stored layout `{order, hidden, left}` stays. Amends K66 and K327 | John's point 6: "can we make the "arrange sections" button make "grip icons" appear, so that a user can drag elements around the modal". Q2: "arranging A" |
+| K335 | An activity's notes can be hidden from the week: a Switch "Show in the week" on the Notes section's heading line, on by default, saved at once. It is per activity, kept in the item's details beside the notes (`notesHidden`), so it follows the notes' rule: it holds from the week it was set on, and earlier weeks keep theirs. No migration: the details are JSON | John's point 4: "id like to be able to hide and unhide the "notes" row". Which scope: "Each activity". Q3: "Notes switch A" |
+| K336 | The bar is icons only in both modes. Every icon-only control in the band and the bar has a Tooltip with its name and keeps it as its accessible name. Ask moves to just before Print… (the order: Add tracker, Delete tracker, Settings, Programmes, Ask, Print…, Full screen, Profile). Settings › Labs gets a switch, "Names under the icons", saved with the account like Activity sections (K326). With it on, every icon in the band and the bar shows its name, the Edit plan toggle, + and Work included; the week's arrows stay unnamed. Amends K317 and K318 | John's point 7: "lets put the `ask` item to the left of the `print` item. and lets ensure that in the navbar, all elements are either with text labels or without. the toggle to select can be a labs feature." His answer: "Icons only, both modes". Labs switch: "A" |
+| K337 | The Edit plan toggle's icon is a gear (lucide `settings`) in all three places: the band, the bar and a tracker's head. Settings moves to `sliders-horizontal`. `square-pen` then means only New conversation in Ask. Amends K293 and K294 | John's point 9: "lets try making the "go into edit mode" icon a gear cog or something." Q1: "Edit plan icon A" |
+| K338 | A tracker with no rows shows a quiet row under its day names: "+ Add exercise" in `ink-secondary`, left-aligned under the names, a 44px target, with the kind's words ("Add cardio", "Add food"). It shows on the week and in Edit plan, and opens the new item page (K104). A programme tracker never shows it. It is visible, unlike the blank-space Add K297 removed | John's point 8: "if the tracker is empty, i want a button on it saying "Add activity|item"". Q3: "Empty tracker B" |
+| K339 | Settings opens as a dialog over the page on a laptop: wider than the activity modal, its tabs in a list down the left, the tab's content on the right, at one height so switching tabs doesn't move its edges. Profile opens as a narrow dialog sized to its content. × replaces the back arrow; Esc and the browser's Back close them. On a phone (folded) both stay full pages, as New tracker does. Amends K311 and K324 | John's point 10: "i want the settings views and profile views to become modals". Picks: "settings on a laptop: B, on a phone B, profile A" |
+| K340 | Every row of a tracker in the week is one height, two lines: the name line, then one notes line cut with an ellipsis; a row without a note keeps the line blank, and a tracker with no note showing has one-line rows. The row is R = clamp(R_min, the share of the height, 82g), where g = clamp(0.75, min(W/1280, H/800), 2.4) and type stays on u. Rows start at the top and spare space goes at the foot (K114). A long list no longer switches rows to their content's height: the tight list only lowers R_min. A note hidden with K335 shows as a NoteMark corner after the pills, which opens it. Amends K24, K43, K46, K110 and K303 | John's point 1: "we need every row of the tracker to be the same size, regardless of if it has notes or not". Mockup `261218-week-rows`: "Rows with Notes A", "A hidden note B" |
+| K341 | The DayMark button is the row less 8px, from 44px to min(0.86 × the day's width, 144px). Its drawn square is the button less 12px, never smaller than before (85px at 2560 × 1290, 62px at 1920 × 970; it was about 36px), which keeps a scribble out of the next row's square | John: "the boxes to tick when an activity is done were very tiny" and "lets make the boxes take advantage of the wider rows". Picks: "Box size A", round 2 "Q4: a" |
+| K342 | In a week row the pill sits on the name's baseline, with no fill and a 1.25 line height, and stays on one line. The count in a marked box is the pill's size (`--fs-chip`), drawn as text over the drawing. Recent weeks keeps its small count (K199). Amends K202 | John's point 3: "the `reps x sets` text is not verically at the same height as the activity name ... also i dont think it needs a different background color." Point 1: "the font size of the numbers in the boxes should be the same as the font size of the numbers next to the activity names" |
+| K343 | The name column is clamp(320u, the tracker's widest name line, 40% of the grid's width); past the cap a name is cut with an ellipsis. Folded, the name line spans the seven days as before. Each tracker measures its own names | "Club swings yes widen the colum". Round 2: "Q5: a" |
+| K344 | The day names stick to the top of the screen while a tracker's rows scroll under them, under the week band on the week and under the bar in Edit plan, each tracker's within its own section. On a phone the day strip gets a sticky copy of the day names that moves sideways with it | John's point 2: "the day names should behave like a sticky header and remain visible. all screen types." |
+
+How K340 and K341 are built (2026-12-18):
+
+- R_min is the row's lines plus 12px, and at least 56px. The grid (`data-week-grid`) sets the
+  lines: the name line at 1.2 of the name's size, and the notes line at 1.35 of the note's size
+  when `data-two-lines` is on. A folded group's names count as a second line.
+- A tight list lowers the floor from 56px to 48px and the space round the lines from 6px to 2px.
+  A two-line row already needs more than 48px, so tightening shortens only one-line rows. A short
+  screen's floor is 52px, and 46px tight; its rows stay one line.
+- The row's 1px rule takes a pixel of the space below the lines, so a one-line row meets the
+  floor exactly.
+- K110's cap stays: a row is never taller than 1.25 times a view's day, which only Last 14 days
+  reaches.
+- The day cell is a size container of the row less its 1px rule, so the button is `100cqh` less
+  7px. The drawing is the larger of 94% of the button and the button less 12px over 28.75/36, the
+  drawn square's share of the drawing.
+- Folded, a tight list's line of boxes is min(the day's box, 44n) + 8px: 52px on a phone and 68px
+  on an iPad, whose boxes stay at 60px. A folded row's grip reaches 12px past its line, so the
+  name's 1.2 line, 21.6px at its least, holds it.
+- Folded and tight, the name keeps K303's 4n above it, so folded rows are 6 to 9px shorter than
+  the mockup's, which has no tight list.
+
+How K342 and K343 are built (2026-12-18):
+
+- A week row's chip is the Chip with `inWeek`: on screen it drops its `tile` fill, its padding
+  and its radius, and its words are 400 on a 1.25 line, as the mockup draws them. Paper keeps the
+  outlined chip. The name line aligns on the baseline, with 12u between the name and each chip (8px
+  folded).
+- The count is a span over the drawing (`DayMarkDrawing`'s `chipCount`), centred on the button,
+  at `--fs-chip`. DayMark and a folded group's box use it. The Marks setting's picture keeps the
+  drawing's own count, and Recent weeks its small one (K199). Paper sets the count at the printed
+  chips' 18px.
+- A filling button's grid has one row of its own height (`FILL_BUTTON`). Without it, the drawing's
+  height resolved against a row the drawing itself sized, so from about a 60px box the drawing was
+  taller than wide and sat below the button's centre (4.7px at 2560 × 1290).
+- The name column is a `fit-content(40%)` track (`--grid-name-track`). Each name cell is at least
+  320u wide and pads 12u after its line, so the grid measures each tracker's own widest name line.
+  The note's line and a folded group's activities' names are `contain: inline-size`, so they take
+  no width in the measure and fill the column the name lines set.
+- Measured with John's ten rows, the column is 527px at 2560 × 1290, 399px at 1920 × 970 and 371px
+  at 1440 × 900, against the mockup's 529, 402 and 371. Club swings' name fits its line exactly;
+  the column follows the measured words, so another platform's fonts move the column, not the cut.
+- `--view-day-w` still counts the column at 320u. A tracker with a wider column has days a few
+  pixels narrower than it says, which only K110's cap and Edit plan's `--mark-max` read; the box's
+  own 86% of its cell holds either way.
+
+How K344 is built (2026-12-18):
+
+- On screen each grid's heading row is one row of its own, a subgrid across the grid's columns.
+  It is `position: sticky` at `--grid-stick`, on `canvas`, at z-index 4. `--grid-stick` is the week
+  band's height on the week, `--bar-height` in Edit plan, and 0 elsewhere (a short screen, the
+  style guide).
+- The row's own `canvas` makes it opaque. Each day's heading cell paints over it as before, so a
+  rest day's band keeps its rounded top and stays the cell's own background colour, which axe
+  measures (K224). An even week's `tile` is the cell's colour too. No layer is repainted.
+- z-index 4 is over a carried row in Edit plan (its lift at 1, its cells at 2, its tag at 3) and
+  under the band (5), the bar (20) and every popover and dialog (50).
+- A grid's row sticks only inside the grid, its containing block. As the grid's last row scrolls
+  up, the names go up with it, and the next tracker's names take the top after them.
+- A grid that scrolls sideways (a phone's strip, K252, and a 14-day window folded, K247) is the
+  scroll container its row would stick in, and it never scrolls up or down. Held upright, the
+  grid's root box becomes a one-cell grid holding the table and a copy of the names
+  (`data-slot="day-names-copy"`), which sticks at `--grid-stick`. The grid's own row is `static`
+  there. Elsewhere the root box is `display: contents`, so the table stays its screen's flex item.
+- The copy shows once its top is below the table's top: the grid's own names have gone above it.
+  The page's scroll, the grid's scroll and a resize check it. Each scroll of the grid sets the
+  copy's `translateX` to the grid's `scrollLeft`.
+- The copy is `aria-hidden` and holds no buttons. A press on a name in it is the name's own
+  button's press, so the rest-day buttons are in the accessibility tree once.
+- A browser scrolls a focused element only when it is outside the window. A box under the band or
+  the stuck names stayed hidden, and a box scrolled in from outside came to the window's middle,
+  which could leave the page across two screens for the sprint to move on from (K45). After a
+  keyboard focus in a grid, `keepInView` (`src/composables/screenSprint.ts`) rests the page on the
+  focused element's screen by `restOn`, which now allows for the names' height (`headOver`). On a
+  touch screen it rests at the snap position nearest that which shows the element. An element in
+  sight on a page resting inside its screen stays put, and a press scrolls nothing.
+  `focusOnScreen` allows for the names too.
+- The rows' links and buttons have a scroll margin of `--grid-head-h` plus 4px, so the browser's
+  own scroll keeps them clear of the names. The page's scroll padding stays the band's height,
+  because on a touch screen it is the snap line (K98). Folded, `--grid-head-h` is now the folded
+  heading row's own height, 12px plus the name's button plus 1px; only the scroll margin reads it
+  there.
+- A tall screen's snap stops (K101) step 0.8 of the window under the band, so 0.2 of it overlaps
+  from one stop to the next. The names take less than that (64px of 154px on a 390 × 844 phone), so
+  a row cut at the foot still shows whole under them at the next stop. The sprint needed no change.
+- Every rule is screen-only, so paper keeps its table, the names printed once at its top.
+- Measured by `e2e/sticky-days.spec.ts`: the names stand at the band's foot within 1px at
+  1440 × 900, 820 × 1180 and 390 × 844, and at the bar's foot in Edit plan. The strip's copy lines
+  up with its columns within 1px after a sideways scroll.

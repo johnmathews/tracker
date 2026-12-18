@@ -1,0 +1,235 @@
+/* The week screen as a live prototype (PlannerScreen, WeekGrid, DayMark, Chip, NoteMark cards).
+   One frame (.fs) is one window at its real size in pixels. The frame is a size container, and
+   every size inside it comes from the frame's own box (cqw, cqh), so the same code draws a 4K
+   screen, a laptop, an iPad and a phone. proto.js scales a frame down to fit the page.
+   Colours and fonts are the system's tokens. The proposed values are the --candidate-* lines.
+
+   No element inside a frame is a container of its own, so every cqw and cqh below measures the
+   frame, wherever a custom property that holds one is used. */
+
+.device { position: relative; width: 100%; }
+.device > .fs { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.fs {
+  container-type: size;
+  position: relative; overflow: hidden; box-sizing: border-box;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+  border-radius: 10px;
+}
+.fs[data-full] { border-radius: 0; }
+.fs::after { content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none;
+             border: 2px solid var(--line); border-radius: inherit; }
+.fs[data-full]::after { content: none; }
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.fs :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fs svg.i { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---- The scales and the one row height ------------------------------------------------- */
+.win {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  /* u: the app's scale (1 on a 1280 × 800 window), held between 0.75 and 1.6. Type follows u. */
+  --k: min(calc(100cqw / 1280), calc(100cqh / 800));
+  --u: clamp(0.75px, var(--k), 1.6px);
+  /* g: the grid's scale, the same measure held up to 2.4, so rows and boxes keep growing on a
+     true 4K screen after the type has stopped. */
+  --candidate-g-max: 2.4px;
+  --g: clamp(0.75px, var(--k), var(--candidate-g-max));
+
+  --fs-title: max(30px, calc(var(--u) * 40));
+  --fs-section: max(26px, calc(var(--u) * 32));
+  --fs-name: max(20px, calc(var(--u) * 27));
+  --fs-chip: max(18px, calc(var(--u) * 19));
+  --fs-day: max(20px, calc(var(--u) * 27));
+  --fs-small: max(16px, calc(var(--u) * 16));
+  --ib: max(44px, calc(var(--u) * 48));
+  --ib-icon: max(26px, calc(var(--u) * 30));
+  --pad: calc(var(--u) * 48);
+  /* The name column. Question 5: A fits the widest name line (proto.js measures it into
+     --name-fit), between 320u and 40% of the grid; B is a fixed 400u. 320u is round 1's. */
+  --grid-w: calc(100cqw - 2 * var(--pad));
+  --candidate-name-a: clamp(calc(var(--u) * 320), var(--name-fit, 0px), calc(var(--grid-w) * 0.4));
+  --candidate-name-b: calc(var(--u) * 400);
+  --name-wide: calc(var(--u) * 320);
+  --name-col: var(--name-wide);
+  --gap: calc(var(--u) * 12);
+
+  /* What sits above and below the rows: the week band, the tracker's title line, the days'
+     names, and the arrow to the next tracker at the screen's foot. */
+  --band: calc(var(--u) * 28 + var(--fs-title) * 1.1 + var(--u) * 12 + 1px);
+  --sec-top: calc(var(--u) * 12);
+  --sec-h: calc(max(44px, var(--fs-section) * 1.2) + var(--u) * 8);
+  --head-pad: calc(var(--u) * 12);
+  --head-h: calc(var(--head-pad) * 2 + max(44px, var(--fs-day) * 1.25 + 30px) + 1px);
+  --foot: calc(var(--u) * 20 + 44px);
+  --day-w: calc((100cqw - 2 * var(--pad) - var(--name-col)) / 7);
+  --avail: calc(100cqh - var(--band) - var(--sec-top) - var(--sec-h) - var(--head-h) - var(--foot));
+
+  /* A row's lines: the name and its pills, then (question 2, A) the note. */
+  --name-lh: calc(var(--fs-name) * 1.2);
+  --note-lh: calc(var(--fs-chip) * 1.35);
+  --nb: var(--name-lh);
+  --r-pad: 12px;
+
+  /* R = clamp(R_min, the height left / rows, 82g): one height for every row. */
+  --r-min: max(56px, calc(var(--nb) + var(--r-pad)));
+  --r-max: calc(var(--g) * 82);
+  --R: clamp(var(--r-min), calc(var(--avail) / var(--rows, 10)), var(--r-max));
+
+  /* The box (DayMark's button): the row less 8px, from 44px to min(0.86 × the day's width,
+     144px). Question 1, decided A. */
+  --box-cap: min(calc(var(--day-w) * 0.86), 144px);
+  --box: clamp(44px, calc(var(--R) - 8px), var(--box-cap));
+
+  /* The drawn square inside the box: the outline's outer edge, 28.75 of the drawing's 45.6
+     units. Round 1 drew it at the card's ratio, 28.75 / 38.4 of the button (about 75%).
+     Question 4: A is the button less 12px, B the button less 22px, never under round 1's
+     ratio. A scribble reaches at most about 0.2 × its square past it (K203's worst turn, tilt,
+     shift and scale), so A's 20px between squares keeps every scribble off the next row's square
+     wherever the row is up to 117px. */
+  --draw-r1: calc(var(--box) * 28.75 / 38.4);
+  --candidate-draw-a: max(var(--draw-r1), calc(var(--box) - 12px));
+  --candidate-draw-b: max(var(--draw-r1), calc(var(--box) - 22px));
+  --draw: var(--candidate-draw-a);
+}
+.win[data-q4="b"] { --draw: var(--candidate-draw-b); }
+.win[data-q4="r1"] { --draw: var(--draw-r1); }
+.win[data-q5="a"] { --name-wide: var(--candidate-name-a); }
+.win[data-q5="b"] { --name-wide: var(--candidate-name-b); }
+/* Question 2, A: two lines a row (the name, then the note), while any row shows a note. */
+.win[data-q2="a"][data-notes] { --nb: calc(var(--name-lh) + var(--note-lh)); }
+
+/* Folded (held upright under 1000px wide, or any window under 760px wide; K26): the name line
+   over the seven boxes. Sizes follow n (1 on a phone, up to 1.4 on an iPad held upright). A row
+   is its name block, then a line of boxes. */
+@container ((orientation: portrait) and (width < 1000px)) or (width < 760px) {
+  .win {
+    --n: clamp(1px, calc(100cqw / 600), 1.4px);
+    --fs-title: calc(var(--n) * 30);
+    --fs-section: calc(var(--n) * 24);
+    --fs-name: calc(var(--n) * 20);
+    --fs-chip: calc(var(--n) * 18);
+    --fs-day: calc(var(--n) * 20);
+    --fs-small: calc(var(--n) * 16);
+    --ib: 44px; --ib-icon: 26px;
+    --pad: calc(var(--n) * 16);
+    --name-col: 0px;
+    --gap: 8px;
+    --band: calc(var(--n) * 34 + var(--fs-title) * 1.1 + 8px + 1px);
+    --sec-top: 10px;
+    --sec-h: calc(max(44px, var(--fs-section) * 1.2) + 6px);
+    --head-pad: 6px;
+    --head-h: calc(var(--head-pad) * 2 + max(44px, var(--fs-day) * 1.25 + 26px) + 1px);
+    --foot: 60px;
+    --day-w: calc((100cqw - 2 * var(--pad)) / 7);
+    --name-top: calc(var(--n) * 10);
+    --nb: calc(var(--name-top) + var(--name-lh) + 2px);
+    /* The line of boxes: at least min(the day's box, 44n), at most the day's box, plus 8px. */
+    --line-min: calc(min(var(--box-cap), calc(var(--n) * 44)) + 8px);
+    --line-max: calc(var(--box-cap) + 8px);
+    --line: clamp(var(--line-min), calc(var(--avail) / var(--rows, 10) - var(--nb)), var(--line-max));
+    --R: calc(var(--nb) + var(--line));
+    --box: clamp(44px, calc(var(--line) - 8px), var(--box-cap));
+  }
+  .win[data-q2="a"][data-notes] { --nb: calc(var(--name-top) + var(--name-lh) + var(--note-lh) + 2px); }
+}
+
+/* ---- The week band, fixed at the top (PlannerScreen) ---------------------------------- */
+.band { flex: none; height: var(--band); position: relative; z-index: 4; background: var(--canvas);
+        display: grid; grid-template-columns: 1fr auto 1fr; align-items: end;
+        padding: 0 calc(var(--pad) - 10px) calc(var(--u) * 12); border-bottom: 1px solid transparent; }
+.win[data-under] .band { border-bottom-color: var(--line); }
+.band h1 { grid-column: 2; margin: 0; font: 600 var(--fs-title) / 1.1 var(--font-serif); white-space: nowrap; }
+.band .ends { display: flex; align-items: center; }
+.band .ends.r { grid-column: 3; justify-self: end; }
+.ib { width: var(--ib); height: var(--ib); display: grid; place-items: center; border-radius: var(--radius-md); color: var(--ink-secondary); }
+.ib:hover { color: var(--ink); }
+.ib svg.i { width: var(--ib-icon); height: var(--ib-icon); }
+.band .ib { margin-bottom: calc((var(--fs-title) * 1.1 - var(--ib)) / 2); }
+
+/* ---- The screen under it: the title line, the days' names, the rows, the foot ---------- */
+.scr { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.screen { min-height: 100%; display: flex; flex-direction: column; padding: 0 var(--pad); }
+.shead { flex: none; margin-top: var(--sec-top); height: var(--sec-h); display: flex; align-items: flex-start; }
+.shead h2 { margin: 0; font: 600 var(--fs-section) / 1.2 var(--font-serif); white-space: nowrap; }
+
+/* The days' names: they stick to the top of the scroll area, under the band, when the rows run
+   past the window. The rule under them is the WeekGrid's ink rule. */
+.hrow { position: sticky; top: 0; z-index: 3; flex: none; height: var(--head-h); background: var(--canvas);
+        display: grid; grid-template-columns: var(--name-col) repeat(7, minmax(0, 1fr));
+        border-bottom: 1px solid var(--ink); }
+.hd { display: flex; justify-content: center; align-items: flex-start; padding-top: calc(var(--head-pad) + 4px);
+      font: 600 var(--fs-day) / 1.25 var(--font-sans); white-space: nowrap; }
+.corner { display: block; }
+
+.grid { flex: none; }
+.row { display: grid; grid-template-columns: var(--name-col) repeat(7, minmax(0, 1fr));
+       height: var(--R); border-bottom: 1px solid var(--line); }
+.nmc { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding-right: var(--gap); position: relative; }
+
+/* The name line: the name, then its pills on the name's baseline, never wrapping. A name that
+   doesn't fit beside its pills is cut with an ellipsis; the pills stay whole. */
+.nl { display: flex; align-items: baseline; gap: 0 var(--gap); min-width: 0; white-space: nowrap; height: var(--name-lh); }
+.nm { font: 600 var(--fs-name) / 1.2 var(--font-sans); min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; color: var(--ink); text-decoration: none; }
+.nm:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+/* The pill: no fill, the Chip's ink-secondary, at the chip size, one line. */
+.pills { flex: none; display: inline-flex; align-items: baseline; gap: 0 var(--gap); }
+.pill { font: 400 var(--fs-chip) / 1.2 var(--font-sans); color: var(--ink-secondary); white-space: nowrap; }
+
+/* The note. Question 2, A: its own line under the name, one line, cut with an ellipsis; a row
+   without a note keeps the line blank. B: on the name's line after the pills, small. */
+.note { display: block; height: var(--note-lh); font: italic 400 var(--fs-chip) / 1.35 var(--font-serif); color: var(--ink-secondary);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; max-width: 100%; }
+/* The note gives up its room first: the name is cut only once the note is down to nothing. */
+.nl:has(.note) { overflow: hidden; }
+.nl:has(.note) .nm { flex-shrink: 0; }
+.nl .note { height: auto; flex: 0 1 auto; min-width: 0; font-size: var(--fs-small); line-height: 1.2; }
+
+/* Question 3, B: a NoteMark (folded corner) after the pills for a note that's hidden; a press
+   opens the note. Its target reaches 44px past the drawn corner. */
+.nmk { position: relative; flex: none; align-self: flex-start; width: max(10px, calc(var(--u) * 10)); height: max(10px, calc(var(--u) * 10));
+       margin-top: calc(var(--name-lh) * 0.3); }
+.nmk::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.nmk::after { content: ""; position: absolute; inset: 0; background: var(--ink-secondary); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.nmk:hover::after, .nmk[aria-expanded="true"]::after { background: var(--ink); }
+.pop { position: absolute; z-index: 20; max-width: min(420px, calc(100cqw - 32px)); background: var(--panel); color: var(--ink);
+       border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); padding: 12px 16px; }
+.pop[hidden] { display: none; }
+.pop p { margin: 0; }
+.pop .pn { font: italic 400 var(--fs-chip) / 1.35 var(--font-serif); }
+.pop .pc { margin-top: 4px; font: 400 var(--fs-small) / 1.35 var(--font-sans); color: var(--ink-secondary); }
+
+/* ---- A day's box (DayMark card): the hand-drawn box over the solid fill, the count on it ----
+   The drawing's 45.6 units span the pseudo-elements, centred on the button, so the outline's
+   28.75 units are var(--draw) across. The card's inset of -6px on a 64px button is round 1's
+   ratio (--draw-r1). */
+.c { display: grid; place-items: center; min-width: 0; }
+.mk { position: relative; isolation: isolate; width: var(--box); height: var(--box); display: grid; place-items: center;
+      border-radius: var(--radius-md); }
+.mk::before, .mk::after { content: ""; position: absolute; inset: calc((var(--box) - var(--draw) * 45.6 / 28.75) / 2);
+  -webkit-mask: var(--m) center / 100% 100% no-repeat; mask: var(--m) center / 100% 100% no-repeat; pointer-events: none; }
+/* The box and the solid fill: the DayMark card's masks, the same paths as the app's. */
+.mk::before { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4.8 -4.8 45.6 45.6'%3E%3Cpath d='M6.5 4.8C12.5 4.3 23.5 4.6 30.2 4.9C31.4 5 31.6 6.1 31.5 7.2C31.2 13.5 31.4 22.5 31.2 29.4C31.2 30.6 30.3 31.3 29.1 31.3C22.5 31.6 13 31.2 6.6 31.4C5.4 31.4 4.7 30.6 4.7 29.4C4.6 22.8 4.9 13 4.6 6.8C4.6 5.6 5.4 4.9 6.5 4.8Z' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background: var(--control-border); z-index: 1; }
+.mk[data-pen]::after { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4.8 -4.8 45.6 45.6'%3E%3Cpath d='M5.8 33.2C5.2 33 4.9 32.7 4.9 32.4C4.9 31.9 4.6 31.8 3.3 31.7C2 31.6 1.9 31.6 1.6 31.1C1.4 30.8 1.3 30.2 1.3 29.7C1.2 29.4 1.6 29.1 2.2 29C2.5 29 2.7 29 2.8 28.9C2.9 28.8 3.1 28.7 3.2 28.7C3.6 28.7 3.7 28.5 3.5 27.6C3.4 26.8 3.5 23.7 3.6 23.3C3.6 23.3 3.7 23 3.7 22.7C3.8 22.2 3.8 22 3.9 21.3C4 20.8 4.1 20.7 4.3 20.6C4.4 20.5 4.5 20.4 4.5 20.1C4.5 19.8 4.5 19.7 4.8 19.6C5.2 19.4 5.2 17.9 4.8 17.3C4.7 17.1 4.6 16.2 4.6 16C4.7 15.9 4.7 15.8 4.6 15.7C4.6 15.5 4.6 15.2 4.6 14C4.6 12.5 4.5 12.3 4.3 12.3C4 12.3 3.4 9.5 3.5 8.4C3.5 8.2 3.5 7.9 3.4 7.2C3.3 6.3 3.3 6 3.5 5.6C3.7 5 4.1 4.8 4.5 5C4.8 5.3 6 5.3 6.2 5C6.4 4.9 6.4 4.9 6.7 4.8C6.9 4.8 7 4.8 7.2 4.7C7.4 4.6 7.4 4.6 7.9 4.6C8.2 4.6 9 4.7 9.7 4.7C10.3 4.7 11 4.7 11.2 4.7C11.4 4.7 11.9 4.8 12.3 4.8C12.7 4.8 13.3 4.8 13.6 4.8C14 4.9 14.4 4.9 14.9 4.9C15.6 4.8 16.1 4.9 16.3 5.1C16.4 5.1 16.6 5.2 16.7 5.2C16.9 5.2 17 5.3 17.1 5.3C17.4 5.5 18.1 5.5 18.3 5.3C18.6 5.1 18.8 5.1 19.1 5.3C19.4 5.5 21.7 5.5 23.8 5.2C25.2 5.1 25.5 5.1 26.9 5.1C27.8 5.1 28.9 5.1 29.5 5.1C30.5 5.1 30.5 5.1 30.8 5.2C30.9 5.3 31.1 5.4 31.2 5.4C31.2 5.3 31.4 5.4 31.5 5.5C31.6 5.6 31.7 5.8 31.8 5.8C32.1 6 32.2 6.9 32.1 7.6C31.9 8.1 31.9 8.3 32 8.6C32.1 8.6 32.2 8.9 32.3 9.1C32.7 9.9 33.2 12.2 33.1 13.3C33.1 13.8 33 14.8 33 15.4C32.9 16.1 32.9 16.7 32.9 16.9C32.8 17 32.8 17.6 32.7 18.1C32.6 18.7 32.6 19.2 32.5 19.3C32.5 19.4 32.4 20.2 32.3 21C32.2 21.9 32.1 22.6 32.1 22.7C32.1 22.8 32 23.3 32 23.8C32 24.2 31.9 24.7 31.9 24.8C31.8 25 31.7 25.5 31.7 26.1C31.6 26.5 31.6 26.8 31.5 27C31.2 27.7 31.2 27.7 31 27.8C30.6 27.9 30.5 28.6 30.7 29.1C31.1 29.8 31 31.1 30.5 31.1C30.4 31.1 30.3 31.3 30.2 31.5C30.2 31.6 30 32.1 29.9 32.2C29.4 32.5 27.6 32.4 26.2 32.1C25.9 32 25.6 32 25.4 31.9C24.5 31.8 24.3 31.8 23.8 31.8C23.4 31.7 23 31.7 22.9 31.7C22.7 31.6 22.3 31.6 22 31.6C21.6 31.6 21.2 31.5 21.1 31.5C20.9 31.4 20.8 31.4 20.3 31.5C19.9 31.5 19.7 31.5 19.4 31.5C18.9 31.3 18.7 31.3 18.1 31.4C17.3 31.5 17.2 31.5 16.8 31.3C16.5 31.2 16.5 31.2 15.6 31.2C14.4 31.3 14.4 31.3 14.2 31.1C14 31 12.6 30.9 11.6 31.1C11.3 31.1 10.7 31.1 10.3 31.2C9.3 31.2 8.9 31.2 8.6 31.4C8.5 31.4 8.3 31.5 8.2 31.5C8 31.5 8 31.5 7.7 31.8C7.7 31.9 7.6 31.9 7.6 32C7.6 32 7.5 32.1 7.5 32.2C7.4 32.6 7.1 33 6.7 33.2C6.3 33.4 6.3 33.4 5.8 33.2Z' fill='black' fill-rule='evenodd'/%3E%3C/svg%3E"); }
+.mk[data-pen="great"]::after { background: var(--pen); }
+.mk[data-pen="partial"]::after { background: var(--pen-partial); }
+.mk[data-pen]::after { transform: var(--vary, none); }
+.mk:not([data-pen]):hover::before { background: var(--ink); }
+/* The count: the serif at 700 in paper, at the pill's size (the chip size), not half the box. */
+.mk b { position: relative; z-index: 2; font: 700 var(--fs-chip) / 1 var(--font-serif); font-variant-numeric: lining-nums; color: var(--canvas); }
+@media (prefers-reduced-motion: no-preference) { .mk::before { transition: background-color 120ms; } }
+
+/* ---- The foot: the arrow to the next tracker, at the screen's foot ---------------------- */
+.spacer { flex: 1 0 0; }
+.foot { flex: none; height: var(--foot); display: flex; justify-content: center; align-items: flex-start; padding-top: 0; }
+.foot .ib svg.i { width: 24px; height: 24px; }
+
+/* ---- Folded: the name line over the seven boxes ------------------------------------- */
+@container ((orientation: portrait) and (width < 1000px)) or (width < 760px) {
+  .hrow, .row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .corner { display: none; }
+  .row { grid-template-rows: var(--nb) var(--line); }
+  .nmc { grid-column: 1 / -1; justify-content: flex-start; padding: var(--name-top) 0 2px; }
+  .band { align-items: end; padding-bottom: 8px; border-bottom-color: var(--line); }
+  .band .ib { margin-bottom: calc((var(--fs-title) * 1.1 - 44px) / 2); }
+}

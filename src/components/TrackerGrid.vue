@@ -25,6 +25,11 @@ import { useOpenGroups } from '@/composables/openGroups'
 import GroupRow from '@/components/GroupRow.vue'
 import { GRIP, GROUP_NAME, useRowArrange } from '@/composables/rowArrange'
 import { GRIP_HELP } from '@/components/ui/row-grip'
+import { keepInView } from '@/composables/screenSprint'
+
+// The grid's own attributes (its class, style and test id) go on the table: the root is a box
+// that lets a copy of the day names share the table's place (K344, below).
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
   /** The tracker id the rows belong to: each name links to its item's page in it. */
@@ -150,6 +155,34 @@ function pressName(i: number): void {
   if (!props.lockedDays?.[i]) emit('toggle-rest', i)
 }
 
+/** A press on a name in the copy of the day names (K344): the name's own button's press. */
+function pressCopy(e: MouseEvent): void {
+  const day = (e.target as Element).closest<HTMLElement>('[data-slot="day-head-copy"]')
+  if (day) pressName(Number(day.dataset.day))
+}
+
+/** A day's name's button (K223), and the copy of it that stands in on a sideways grid (K344). */
+function headButtonClass(i: number): string {
+  return props.lockedDays?.[i]
+    ? 'cursor-default'
+    : props.restDays?.[i]
+      ? 'cursor-pointer hover:bg-(--rest-hover)'
+      : props.days[i]?.shade
+        ? 'cursor-pointer hover:bg-tile-hover'
+        : 'cursor-pointer hover:bg-tile'
+}
+/**
+ * A day's name: in the rest ink on a rest day, never pen or underlined (K218); in pen, underlined,
+ * on a met day (K60).
+ */
+function dayNameClass(i: number): string {
+  return props.restDays?.[i]
+    ? 'text-rest'
+    : props.metDays?.[i]
+      ? 'text-pen underline decoration-[max(2px,calc(var(--u)*3))] underline-offset-[0.22em]'
+      : 'text-ink'
+}
+
 // One tab stop for the whole grid, on today's DayMark in the first row (see gridNav for the keys).
 // The day names join it as the heading row (K223).
 const table = ref<HTMLTableElement | null>(null)
@@ -188,15 +221,30 @@ const arranger = useRowArrange({
 const onArrangePress = (e: PointerEvent) => props.arrange && arranger.onPointerDown(e)
 const onArrangeKey = (e: KeyboardEvent) => props.arrange && arranger.onKeydown(e)
 const onArrangeFocusout = (e: FocusEvent) => props.arrange && arranger.onFocusout(e)
+/**
+ * A box, a name or a day's name the keyboard moved to rests in sight, below the band and the
+ * stuck day names (K344, WCAG 2.4.11): once the browser has scrolled it in as far as it will
+ * (after `focus()` returns), the page rests on its screen where it must (`keepInView`). A press
+ * leaves the page where it is: the pressed element is already in sight.
+ */
+function onFocusin(e: FocusEvent): void {
+  const el = e.target
+  if (!(el instanceof HTMLElement)) return
+  queueMicrotask(() => {
+    if (document.activeElement === el && el.matches(':focus-visible')) keepInView(el)
+  })
+}
 onMounted(() => {
   table.value?.addEventListener('pointerdown', onArrangePress, { capture: true })
   table.value?.addEventListener('keydown', onArrangeKey)
   table.value?.addEventListener('focusout', onArrangeFocusout)
+  table.value?.addEventListener('focusin', onFocusin)
 })
 onBeforeUnmount(() => {
   table.value?.removeEventListener('pointerdown', onArrangePress, { capture: true })
   table.value?.removeEventListener('keydown', onArrangeKey)
   table.value?.removeEventListener('focusout', onArrangeFocusout)
+  table.value?.removeEventListener('focusin', onFocusin)
 })
 // A row carried, by key or pointer, is put back unsaved when the plan it was taken from goes:
 // Edit plan closed, another week on show, or the week's items changed from outside (a sync). Its
@@ -268,17 +316,25 @@ function summaries(group: GroupBlock<Tracked>): (GroupDay | null | undefined)[] 
 
 /**
  * On screen, each row's track: an open group's heading is a shorter line (K279). The rest share the
- * grid (`--grid-row-fill`, 1fr), each as tall as the tallest; in a tight list on a laptop each is
- * its own content's height instead (main.css, mockup 261217-edit-plan-icons Q7 B).
+ * grid (1fr each, at least `--grid-row-min`), so every row is one height (K340, main.css): no row's
+ * content is taller than the least, since each row's lines are counted in it.
  */
 const rowTracks = computed(() =>
   rows.value
     .map((r) =>
       r.kind === 'group' && r.open
         ? 'minmax(var(--grid-open-head),auto)'
-        : 'minmax(var(--grid-row-min),var(--grid-row-fill))',
+        : 'minmax(var(--grid-row-min),1fr)',
     )
     .join(' '),
+)
+/**
+ * Whether any row on show has a second line (K340, WeekGrid card, Two lines a row): an item's note
+ * or a folded group's activities' names. Then every row keeps the line, blank where it has none,
+ * so every row is one height; else the rows are one line.
+ */
+const twoLines = computed(() =>
+  rows.value.some((r) => (r.kind === 'group' ? !r.open : Boolean(props.noteFor?.(r.item)))),
 )
 /** The carried row's box, where it is now. */
 const liftStyle = computed(() => {
@@ -388,6 +444,7 @@ function place(): void {
 /** The grid's width when last measured: only a new width moves the strip (not iOS's toolbar). */
 let width = -1
 function onResize(): void {
+  if (sideways.value) follow()
   if (table.value!.clientWidth === width) return
   width = table.value!.clientWidth
   place()
@@ -416,6 +473,7 @@ function atRest(): void {
     emit('strip-more', props.days[0]!.key)
 }
 function onScroll(): void {
+  if (sideways.value) follow()
   if (!props.strip) return
   emit('strip-live', lastKey())
   clearTimeout(rest)
@@ -425,6 +483,54 @@ function onScroll(): void {
 function onPointerDown(): void {
   aim = null
 }
+/*
+ * The day names stay (K344, WeekGrid card, Day names stay). The heading row sticks under the band
+ * by CSS (main.css). A grid that scrolls sideways (a phone's strip, a 14-day window folded) is the
+ * scroll container its row would stick in, and it never scrolls up or down, so the row can't
+ * stick there. A copy of the names shares the grid's place instead (the root box is a one-cell
+ * grid there), sticks under the band, and shows once the grid's own names have gone above the
+ * band's foot. It moves sideways with the days, set straight from each scroll. It is aria-hidden
+ * and holds no buttons: a press on a name in it marks the rest day, and the grid's buttons stay
+ * the only ones a screen reader and the keyboard reach.
+ */
+const sideways = computed(() => Boolean(props.strip) || props.days.length > 7)
+const copy = ref<HTMLElement | null>(null)
+const copyTrack = ref<HTMLElement | null>(null)
+/** The copy is on show: the grid's own names have gone up past the copy's place. */
+const stuck = ref(false)
+function follow(): void {
+  const el = table.value
+  const names = copy.value
+  if (!el || !names) return
+  if (copyTrack.value) copyTrack.value.style.transform = `translateX(${-el.scrollLeft}px)`
+  // Hidden where the grid doesn't fold, where its own names stick.
+  stuck.value =
+    names.getClientRects().length > 0 &&
+    names.getBoundingClientRect().top > el.getBoundingClientRect().top + 0.5
+}
+watch(
+  sideways,
+  (on, was) => {
+    if (on === was) return
+    if (on) {
+      window.addEventListener('scroll', follow, { passive: true })
+      window.addEventListener('resize', follow, { passive: true })
+      void nextTick(follow)
+    } else {
+      window.removeEventListener('scroll', follow)
+      window.removeEventListener('resize', follow)
+      stuck.value = false
+    }
+  },
+  { immediate: true },
+)
+// New days, earlier weeks loaded or a strip placed again: the copy follows the grid's scroll.
+watch([() => props.days.length, () => props.days[0]?.key, col], () => void nextTick(follow))
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', follow)
+  window.removeEventListener('resize', follow)
+})
+
 let observer: ResizeObserver | undefined
 onMounted(() => {
   place()
@@ -470,14 +576,14 @@ watch(
   hairline rules between rows, an ink rule under the header, no boxes and no
   card around it. Today has no band (K36): only its name for a screen reader says it.
 
-  On screen the table is a CSS grid (its row groups and rows `display: contents`, so the explicit
-  roles carry the table's meaning). It fills the height its screen leaves (PlannerScreen): rows
-  share it, at least --grid-row-min each, and the grid stops at --grid-row-max a row (main.css),
-  so a tracker with few rows keeps its rows' height and space is left under it (K110, K114). A
-  tight list on a laptop sizes each row to its own content instead, from the grid's top
-  (--grid-row-fill, --grid-align). Each
-  day cell is a size
-  container that its DayMark fills. Folded (held upright) the names leave their column: each row's
+  On screen the table is a CSS grid (its row groups and body rows `display: contents`, so the
+  explicit roles carry the table's meaning). Its heading row is a subgrid row across it, sticky
+  under the band on `canvas` (K344); a sideways grid held upright has a copy of it instead. It fills the height its screen leaves (PlannerScreen): rows
+  share it, each one height (K340), at least --grid-row-min, the least its lines need, and the grid
+  stops at --grid-row-max a row (82g, main.css), so a tracker with few rows keeps its rows' height,
+  from the grid's top, and space is left under it (K114). Every row has the same lines
+  (`data-two-lines`): the name's, then the note's where any row shows a second line. Each day cell
+  is a size container that its DayMark fills. Folded (held upright) the names leave their column: each row's
   name line spans the seven days above its boxes, placed by the row's --line-row and --box-row,
   Nothing scrolls sideways, but a 14-day window: folded, its days keep a week's width and scroll
   sideways, opening at today, with each name held at the left edge (K247). The grid is then the
@@ -501,195 +607,251 @@ watch(
   (K230).
 -->
 <template>
-  <table
-    ref="table"
-    role="grid"
-    :aria-label="tableLabel"
-    class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:[align-content:var(--grid-align)] full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] edit:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start"
-    :class="
-      strip
-        ? 'folded:relative folded:snap-x folded:snap-mandatory folded:grid-cols-[repeat(var(--days),var(--strip-col))] folded:overflow-x-auto folded:overscroll-x-contain'
-        : days.length > 7 &&
-          'folded:relative folded:grid-cols-[repeat(var(--days),var(--fold-day-w))] folded:overflow-x-auto folded:overscroll-x-contain'
-    "
-    :style="{
-      '--rows': rows.length,
-      '--row-tracks': rowTracks || 'none',
-      '--days': days.length,
-      ...stripStyle,
-    }"
-    :data-days="days.length"
-    :data-strip="strip ? '' : undefined"
-    :data-arranging="arrange ? '' : undefined"
-    :data-dragging="arranger.dragging.value ? '' : undefined"
-    @scroll.passive="onScroll"
-    @scrollend="atRest"
-    @pointerdown="onPointerDown"
+  <div
+    class="contents"
+    :class="sideways && 'folded:grid folded:flex-none folded:grid-cols-[minmax(0,1fr)]'"
+    data-slot="week-grid-place"
   >
-    <!-- Paper's column widths; on screen the grid's template sets them, and a colgroup would be
-         a grid item. -->
-    <colgroup class="screen:hidden">
-      <col class="w-50" />
-      <col v-for="d in days" :key="d.key" />
-    </colgroup>
-    <thead class="screen:contents">
-      <tr role="row" class="border-b border-ink screen:contents">
-        <th
-          scope="col"
-          role="columnheader"
-          class="p-0 screen:flex screen:flex-col screen:justify-end screen:border-b screen:border-ink folded:hidden"
-        >
-          <span class="sr-only" data-slot="grid-label">{{ label }}</span>
-          <!-- What every grip's description says: its keys (K276). Hidden, it is still read. -->
-          <span v-if="arrange" :id="helpId" hidden>{{ GRIP_HELP }}</span>
-        </th>
-        <th
+    <!-- The grid's place (K344) has no box of its own, so the table is its screen's flex item.
+         On a sideways grid held upright it is a one-cell grid, which the copy of the day names
+         shares with the table. The copy is aria-hidden and holds no buttons. It shows once the
+         grid's own names have gone above its place, each name a day wide, moved sideways with
+         the days. -->
+    <div
+      v-if="sideways"
+      ref="copy"
+      aria-hidden="true"
+      data-slot="day-names-copy"
+      data-noprint
+      class="hidden folded:sticky folded:top-(--grid-stick) folded:z-4 folded:block folded:self-start folded:overflow-hidden folded:bg-canvas folded:[grid-area:1/1]"
+      :class="!stuck && 'invisible'"
+      @click="pressCopy"
+    >
+      <div
+        ref="copyTrack"
+        class="grid"
+        :class="
+          strip
+            ? 'grid-cols-[repeat(var(--days),var(--strip-col))]'
+            : 'grid-cols-[repeat(var(--days),var(--fold-day-w))]'
+        "
+        :style="{ '--days': days.length, ...stripStyle }"
+      >
+        <div
           v-for="(d, i) in days"
           :key="d.key"
-          scope="col"
-          role="columnheader"
-          class="p-0 text-center align-bottom font-normal screen:flex screen:flex-col screen:items-center screen:justify-end screen:border-b screen:border-ink"
-          :class="strip && 'folded:snap-start'"
-          :aria-current="d.isToday ? 'date' : undefined"
-          :data-today="d.isToday"
-          :data-met="shownMet(i) ? 'true' : undefined"
-          :data-locked="lockedDays?.[i] ? '' : undefined"
+          class="flex flex-col items-center justify-end border-b border-ink text-center"
           :data-rest="restDays?.[i] ? '' : undefined"
           :data-shade="d.shade ? '' : undefined"
-          data-testid="day-head"
+          :data-day="i"
+          data-slot="day-head-copy"
         >
-          <!-- The day's name alone on screen (the owner's call, K29), a button that marks the day
+          <div
+            class="my-1.5 inline-flex min-h-(--grid-head-btn) w-full touch-manipulation flex-col items-center justify-start rounded-md py-1 select-none [-webkit-touch-callout:none] motion-safe:transition-[background-color] motion-safe:duration-120 short:my-1"
+            :class="headButtonClass(i)"
+            :data-locked="lockedDays?.[i] ? '' : undefined"
+            data-slot="rest-day-copy"
+          >
+            <span
+              class="label text-(length:--fs-day) leading-tight whitespace-nowrap"
+              :class="dayNameClass(i)"
+              >{{ d.name }}</span
+            >
+            <span
+              v-if="restDays?.[i]"
+              class="font-serif text-[15px] leading-[18px] text-rest italic"
+              >rest</span
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+    <table
+      ref="table"
+      v-bind="$attrs"
+      role="grid"
+      :aria-label="tableLabel"
+      class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-track)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:content-start full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] edit:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start folded:[grid-area:1/1]"
+      :class="
+        strip
+          ? 'folded:relative folded:snap-x folded:snap-mandatory folded:grid-cols-[repeat(var(--days),var(--strip-col))] folded:overflow-x-auto folded:overscroll-x-contain'
+          : days.length > 7 &&
+            'folded:relative folded:grid-cols-[repeat(var(--days),var(--fold-day-w))] folded:overflow-x-auto folded:overscroll-x-contain'
+      "
+      :style="{
+        '--rows': rows.length,
+        '--row-tracks': rowTracks || 'none',
+        '--days': days.length,
+        ...stripStyle,
+      }"
+      :data-days="days.length"
+      data-week-grid
+      :data-two-lines="twoLines ? '' : undefined"
+      :data-strip="strip ? '' : undefined"
+      :data-arranging="arrange ? '' : undefined"
+      :data-dragging="arranger.dragging.value ? '' : undefined"
+      @scroll.passive="onScroll"
+      @scrollend="atRest"
+      @pointerdown="onPointerDown"
+    >
+      <!-- Paper's column widths; on screen the grid's template sets them, and a colgroup would be
+         a grid item. -->
+      <colgroup class="screen:hidden">
+        <col class="w-50" />
+        <col v-for="d in days" :key="d.key" />
+      </colgroup>
+      <!-- The heading row (K344): on screen a row of its own across the grid (a subgrid), sticky
+         under the band on the page's background, over a carried row and under the band; on paper
+         a table row. A sideways grid's copy stands in for it held upright. -->
+      <thead class="screen:contents">
+        <tr
+          role="row"
+          class="border-b border-ink screen:sticky screen:top-(--grid-stick) screen:z-4 screen:col-span-full screen:row-start-1 screen:grid screen:grid-cols-subgrid screen:border-b-0 screen:bg-canvas"
+          :class="sideways && 'folded:static'"
+        >
+          <th
+            scope="col"
+            role="columnheader"
+            class="p-0 screen:flex screen:flex-col screen:justify-end screen:border-b screen:border-ink folded:hidden"
+          >
+            <span class="sr-only" data-slot="grid-label">{{ label }}</span>
+            <!-- What every grip's description says: its keys (K276). Hidden, it is still read. -->
+            <span v-if="arrange" :id="helpId" hidden>{{ GRIP_HELP }}</span>
+          </th>
+          <th
+            v-for="(d, i) in days"
+            :key="d.key"
+            scope="col"
+            role="columnheader"
+            class="p-0 text-center align-bottom font-normal screen:flex screen:flex-col screen:items-center screen:justify-end screen:border-b screen:border-ink"
+            :class="strip && 'folded:snap-start'"
+            :aria-current="d.isToday ? 'date' : undefined"
+            :data-today="d.isToday"
+            :data-met="shownMet(i) ? 'true' : undefined"
+            :data-locked="lockedDays?.[i] ? '' : undefined"
+            :data-rest="restDays?.[i] ? '' : undefined"
+            :data-shade="d.shade ? '' : undefined"
+            data-testid="day-head"
+          >
+            <!-- The day's name alone on screen (the owner's call, K29), a button that marks the day
                as a rest day (K223). It is two lines tall, so "rest" fits under the name without
                moving the rows (--grid-head-btn). The date stays for a screen reader, after the
                name, with ", rest day". -->
-          <button
-            type="button"
-            class="mx-auto my-2 inline-flex min-h-(--grid-head-btn) min-w-14 touch-manipulation flex-col items-center justify-start rounded-md px-2 py-1 select-none [-webkit-touch-callout:none] motion-safe:transition-[background-color] motion-safe:duration-120 screen:my-[calc(var(--u)*12)] folded:my-1.5 folded:w-full folded:min-w-0 folded:px-0 folded:py-1 short:my-1"
-            :class="
-              lockedDays?.[i]
-                ? 'cursor-default'
-                : restDays?.[i]
-                  ? 'cursor-pointer hover:bg-(--rest-hover)'
-                  : d.shade
-                    ? 'cursor-pointer hover:bg-tile-hover'
-                    : 'cursor-pointer hover:bg-tile'
-            "
-            :aria-pressed="Boolean(restDays?.[i])"
-            :aria-disabled="lockedDays?.[i] ? 'true' : undefined"
-            data-slot="rest-day-button"
-            @click="pressName(i)"
-          >
-            <!-- A rest day: the name in the rest ink, never pen or underlined (K218). A met day: in
+            <button
+              type="button"
+              class="mx-auto my-2 inline-flex min-h-(--grid-head-btn) min-w-14 touch-manipulation flex-col items-center justify-start rounded-md px-2 py-1 select-none [-webkit-touch-callout:none] motion-safe:transition-[background-color] motion-safe:duration-120 screen:my-[calc(var(--u)*12)] folded:my-1.5 folded:w-full folded:min-w-0 folded:px-0 folded:py-1 short:my-1"
+              :class="headButtonClass(i)"
+              :aria-pressed="Boolean(restDays?.[i])"
+              :aria-disabled="lockedDays?.[i] ? 'true' : undefined"
+              data-slot="rest-day-button"
+              @click="pressName(i)"
+            >
+              <!-- A rest day: the name in the rest ink, never pen or underlined (K218). A met day: in
                  pen, underlined (K60). A locked day has no mark of its own (K232): its button is
                  aria-disabled, and its name says "locked" to a screen reader. -->
-            <span
-              class="label text-(length:--fs-day) leading-tight whitespace-nowrap"
-              :class="
-                restDays?.[i]
-                  ? 'text-rest'
-                  : metDays?.[i]
-                    ? 'text-pen underline decoration-[max(2px,calc(var(--u)*3))] underline-offset-[0.22em]'
-                    : 'text-ink'
-              "
-              data-slot="day-name"
-              >{{ d.name }}</span
-            >
-            <!-- "rest" under the name, in serif italic and the rest ink (K225); the pressed state
+              <span
+                class="label text-(length:--fs-day) leading-tight whitespace-nowrap"
+                :class="dayNameClass(i)"
+                data-slot="day-name"
+                >{{ d.name }}</span
+              >
+              <!-- "rest" under the name, in serif italic and the rest ink (K225); the pressed state
                  says it for a screen reader. -->
-            <span
-              v-if="restDays?.[i]"
-              aria-hidden="true"
-              class="font-serif text-[18px] leading-[22px] text-rest italic folded:text-[15px] folded:leading-[18px]"
-              data-slot="rest-word"
-              >rest</span
-            >
-            <span class="sr-only">{{ restWords(d, i) }}</span>
-          </button>
-        </th>
-      </tr>
-    </thead>
+              <span
+                v-if="restDays?.[i]"
+                aria-hidden="true"
+                class="font-serif text-[18px] leading-[22px] text-rest italic folded:text-[15px] folded:leading-[18px]"
+                data-slot="rest-word"
+                >rest</span
+              >
+              <span class="sr-only">{{ restWords(d, i) }}</span>
+            </button>
+          </th>
+        </tr>
+      </thead>
 
-    <tbody class="screen:contents">
-      <template v-for="(row, i) in rows" :key="row.key">
-        <TrackerRow
-          v-if="row.kind !== 'group'"
-          :index="i"
-          :item="row.item"
-          :href="itemHref(section, row.item.id)"
-          :details="detailsFor?.(row.item)"
-          :note="noteFor?.(row.item)"
-          :days="days"
-          :marks="marksFor(row.item.id)"
-          :counts="countsFor?.(row.item.id)"
-          :sets="setsFor?.(row.item)"
-          :amounts="amountsFor?.(row.item)"
-          :recovery="recoveryFor?.(row.item)"
-          :mark-set="markSet"
-          :animation="animation"
-          :locked="lockedDays"
-          :paused="pausedFor?.(row.item) ?? null"
-          :planned="plannedFor?.(row.item)"
-          :rest="restDays"
-          :grip="
-            arrange
-              ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
-              : undefined
-          "
-          :member="row.kind === 'member'"
-          :data-row-key="row.key"
-          :data-row-kind="row.kind"
-          :data-row-group="row.kind === 'member' ? row.group.key : undefined"
-          v-bind="dragAttrs(row.key)"
-          @toggle="(day: number, press: Press) => $emit('toggle', row.item.id, day, press)"
-        />
-        <GroupRow
-          v-else
-          :index="i"
-          :group="row.group"
-          :open="row.open"
-          :days="days"
-          :summaries="row.open ? [] : summaries(row.group)"
-          :mark-set="markSet"
-          :rest="restDays"
-          :grip="
-            arrange
-              ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
-              : undefined
-          "
-          :naming="arrange"
-          :fresh="fresh === row.key"
-          :data-row-key="row.key"
-          data-row-kind="group"
-          :data-row-group="row.key"
-          v-bind="dragAttrs(row.key)"
-          @fold="openGroups.toggle(row.key)"
-          @rename="(name: string, follow: string | null) => renameGroup(row.key, name, follow)"
-          @named="focusHeading(row.key)"
-          @shown="fresh = null"
-        />
-      </template>
-      <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the
+      <tbody class="screen:contents">
+        <template v-for="(row, i) in rows" :key="row.key">
+          <TrackerRow
+            v-if="row.kind !== 'group'"
+            :index="i"
+            :item="row.item"
+            :href="itemHref(section, row.item.id)"
+            :details="detailsFor?.(row.item)"
+            :note="noteFor?.(row.item)"
+            :days="days"
+            :marks="marksFor(row.item.id)"
+            :counts="countsFor?.(row.item.id)"
+            :sets="setsFor?.(row.item)"
+            :amounts="amountsFor?.(row.item)"
+            :recovery="recoveryFor?.(row.item)"
+            :mark-set="markSet"
+            :animation="animation"
+            :locked="lockedDays"
+            :paused="pausedFor?.(row.item) ?? null"
+            :planned="plannedFor?.(row.item)"
+            :rest="restDays"
+            :grip="
+              arrange
+                ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
+                : undefined
+            "
+            :member="row.kind === 'member'"
+            :data-row-key="row.key"
+            :data-row-kind="row.kind"
+            :data-row-group="row.kind === 'member' ? row.group.key : undefined"
+            v-bind="dragAttrs(row.key)"
+            @toggle="(day: number, press: Press) => $emit('toggle', row.item.id, day, press)"
+          />
+          <GroupRow
+            v-else
+            :index="i"
+            :group="row.group"
+            :open="row.open"
+            :days="days"
+            :summaries="row.open ? [] : summaries(row.group)"
+            :mark-set="markSet"
+            :rest="restDays"
+            :grip="
+              arrange
+                ? { row: row.key, help: helpId, carried: arranger.carried.value === row.key }
+                : undefined
+            "
+            :naming="arrange"
+            :fresh="fresh === row.key"
+            :data-row-key="row.key"
+            data-row-kind="group"
+            :data-row-group="row.key"
+            v-bind="dragAttrs(row.key)"
+            @fold="openGroups.toggle(row.key)"
+            @rename="(name: string, follow: string | null) => renameGroup(row.key, name, follow)"
+            @named="focusHeading(row.key)"
+            @shown="fresh = null"
+          />
+        </template>
+        <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the
            panel, and the tag that says where it will go. -->
-      <template v-if="arranger.lift.value">
-        <div
-          aria-hidden="true"
-          data-slot="row-lift"
-          class="pointer-events-none absolute z-1 rounded-sm shadow-overlay outline outline-line"
-          :style="liftStyle"
-        />
-        <div
-          v-if="arranger.lift.value.tag"
-          aria-hidden="true"
-          data-slot="row-onto-tag"
-          class="pointer-events-none absolute z-3 flex items-center justify-end pr-2"
-          :style="liftStyle"
-        >
-          <span
-            class="rounded-sm bg-ink px-3 py-1.5 text-[16px] leading-tight font-semibold whitespace-nowrap text-on-ink"
-            >{{ arranger.lift.value.tag }}</span
+        <template v-if="arranger.lift.value">
+          <div
+            aria-hidden="true"
+            data-slot="row-lift"
+            class="pointer-events-none absolute z-1 rounded-sm shadow-overlay outline outline-line"
+            :style="liftStyle"
+          />
+          <div
+            v-if="arranger.lift.value.tag"
+            aria-hidden="true"
+            data-slot="row-onto-tag"
+            class="pointer-events-none absolute z-3 flex items-center justify-end pr-2"
+            :style="liftStyle"
           >
-        </div>
-      </template>
-    </tbody>
-  </table>
+            <span
+              class="rounded-sm bg-ink px-3 py-1.5 text-[16px] leading-tight font-semibold whitespace-nowrap text-on-ink"
+              >{{ arranger.lift.value.tag }}</span
+            >
+          </div>
+        </template>
+      </tbody>
+    </table>
+  </div>
 </template>

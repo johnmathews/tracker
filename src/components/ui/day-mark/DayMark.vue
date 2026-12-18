@@ -11,7 +11,7 @@ import {
   type PressAnimation,
 } from '@/lib/pressAnimation'
 import { shownCount, type Press } from '@/lib/tracker'
-import { dayMarkLabel } from '.'
+import { FILL_BUTTON, FILL_DRAWING, dayMarkLabel } from '.'
 import DayMarkDrawing from './DayMarkDrawing.vue'
 
 const props = withDefaults(
@@ -56,11 +56,11 @@ const props = withDefaults(
      */
     seed?: string
     /**
-     * Fills its cell on screen (K24): the cell must be a size container (WeekGrid's day cells
-     * are). The button takes 86% of the cell's shorter side, up to 128px, or up to `--mark-max`
-     * where an ancestor sets it (Edit plan keeps the view's box size, K281); paper keeps 64px.
-     * Where an ancestor sets `--mark-h`, that stands for the cell's height share: a tight list on
-     * a laptop gives every box one size, whatever its row's height (main.css).
+     * Fills its cell on screen (K24, K341): the cell must be a size container (WeekGrid's day
+     * cells are). The button is the cell's height less 8px, from 44px up to 86% of its width or
+     * 144px, or `--mark-max` where an ancestor sets it (Edit plan keeps the view's box size,
+     * K281), and the drawn square is the button less 12px (`FILL_BUTTON`, `FILL_DRAWING`); paper
+     * keeps 64px.
      */
     fill?: boolean
     /**
@@ -128,12 +128,12 @@ const on = pressHandlers((press) => {
   solid with the symbol in paper. The ink runs a little past the box, and the box is drawn over it,
   as a pen line shows through marker, and each box turns and tilts its drawing by its `seed` (K203).
   A counted day (K198) is the solid fill in its pen in any set, with the count on it in paper at 700
-  (K202); a run's day draws its days of recovery there, its count less one (K240). A press steps
+  (K202), at the pill's size (`--fs-chip`, K342) as text over the drawing; a run's day draws its days of recovery there, its count less one (K240). A press steps
   the day on, a long press steps it back and a triple press empties it; on
   the keyboard Enter or Space, Backspace and Delete (K201). A press that adds plays the device's
   press animation over the box, in its pen (K204). The rest of the cell is quiet space, so the 2px focus
   ring at 2px offset never touches a neighbour. With `fill`, on screen the whole thing scales to its cell
-  (DayMark card, Filling a cell), the drawing at 94% of the button.
+  (DayMark card, Filling a cell): the button the row less 8px, its drawn square the button less 12px.
 -->
 <template>
   <div
@@ -153,10 +153,7 @@ const on = pressHandlers((press) => {
       type="button"
       data-slot="day-mark-button"
       class="relative grid size-16 touch-manipulation place-items-center rounded-md select-none [-webkit-touch-callout:none]"
-      :class="[
-        fill && 'screen:size-[min(86cqw,var(--mark-h,86cqh),var(--mark-max,128px))]',
-        locked ? 'cursor-default' : 'group',
-      ]"
+      :class="[fill && FILL_BUTTON, locked ? 'cursor-default' : 'group']"
       :aria-pressed="mark !== null"
       :aria-label="label"
       :aria-current="today ? 'date' : undefined"
@@ -177,7 +174,8 @@ const on = pressHandlers((press) => {
         :count="count"
         :recovery="recovery"
         :seed="seed"
-        :class="fill && 'screen:size-[94%]'"
+        chip-count
+        :class="fill && FILL_DRAWING"
       />
     </button>
     <!-- NoteMark: a 10px folded corner in ink-secondary, flush in the cell's top-right corner. -->

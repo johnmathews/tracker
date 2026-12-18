@@ -6,7 +6,7 @@ import type { MarkSet } from '@/lib/storage'
 import type { Tracked } from '@/lib/tracker'
 import type { GroupBlock } from '@/lib/rowOrder'
 import type { GroupDay } from '@/lib/groupDay'
-import { DayMarkDrawing } from '@/components/ui/day-mark'
+import { DayMarkDrawing, FILL_BUTTON, FILL_DRAWING } from '@/components/ui/day-mark'
 import { RowGrip } from '@/components/ui/row-grip'
 import { TitleField } from '@/components/ui/title-field'
 import { groupNameFrom } from '@/lib/rowOrder'
@@ -142,8 +142,8 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
 
 <!--
   A group's heading row (GroupRow card, K277 to K280). Folded: the group's name in the row's name
-  type with a chevron, its items' names under it in caption type and ink-secondary, and a DayMark
-  box per day, the day's sets added up over its items in the pen of the day's best mark. The boxes
+  type with a chevron, its items' names under it in caption type and ink-secondary on the row's
+  second line, each line cut to one (K340), and a DayMark box per day, the day's sets added up over its items in the pen of the day's best mark. The boxes
   are a summary, not controls: a press anywhere on the row opens the group, and never marks. Open:
   the name and the chevron alone, on a shorter line (max(48px, 56u)), and the items under it,
   indented with a rule (TrackerRow's `member`).
@@ -165,28 +165,34 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
     <th
       scope="row"
       role="rowheader"
-      class="py-(--grid-name-y) pr-1.5 pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:items-center screen:pl-0 short:py-0"
+      class="pt-(--grid-name-y) pr-1.5 pb-[calc(var(--grid-name-y)-1px)] pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:min-w-(--grid-name-w) screen:items-center screen:pr-[calc(var(--u)*12)] screen:pl-0 short:py-0"
       :class="[
         CELL.rule,
         grip && 'relative',
         open && 'screen:py-1',
-        'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
+        'folded:col-[1/-1] folded:row-(--line-row) folded:min-w-0 folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
         open && 'folded:border-b folded:pb-2.5',
       ]"
     >
+      <!-- The heading takes the name column's width, which the group's name line sets with the
+           rows' (K343); the activities' names under it take none of it. -->
       <div
-        class="flex min-h-11 min-w-0 items-center gap-2 folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
+        class="flex min-h-11 min-w-0 items-center gap-2 screen:grow folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
         :class="grip && 'folded:w-full'"
       >
         <!-- In Edit plan (K282): the name is its field, the chevron the button, which keeps its
              name, and the activities' names under them are the button's words, hidden here. -->
-        <div v-if="naming" class="flex min-w-0 flex-col items-start gap-0.5">
+        <div
+          v-if="naming"
+          class="flex min-w-0 flex-col items-start gap-0.5 screen:grow screen:gap-0"
+          :class="!open && 'screen:min-h-(--row-lines)'"
+        >
           <span class="flex min-w-0 items-center gap-1.5">
             <TitleField
               ref="field"
               v-model="draft"
               :label="`Group name, ${group.name}`"
-              class="min-w-0 text-(length:--fs-name) leading-tight font-semibold"
+              class="min-w-0 text-(length:--fs-name) leading-tight font-semibold screen:leading-[1.2]"
               data-group-name
               data-testid="group-name-field"
               @enter="onEnter"
@@ -213,7 +219,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           <span
             v-if="!open"
             aria-hidden="true"
-            class="text-[16px] leading-[22px] [overflow-wrap:anywhere] text-ink-secondary short:hidden"
+            class="max-w-full text-[16px] leading-[22px] [overflow-wrap:anywhere] text-ink-secondary screen:h-(--row-note-lh) screen:self-stretch screen:truncate screen:leading-(--row-note-lh) screen:[contain:inline-size] short:hidden"
             data-testid="group-names"
             >{{ ' '
             }}<template v-for="(name, i) in names" :key="i"
@@ -227,13 +233,14 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           type="button"
           data-slot="group-toggle"
           data-testid="group-toggle"
-          class="group/g flex min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-sm text-left"
+          class="group/g flex min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-sm text-left screen:grow screen:gap-0"
+          :class="!open && 'screen:min-h-(--row-lines)'"
           :aria-expanded="open"
           :aria-label="label"
         >
-          <span class="flex min-w-0 items-center gap-1.5">
+          <span class="flex max-w-full min-w-0 items-center gap-1.5 screen:h-(--row-name-lh)">
             <span
-              class="min-w-0 text-(length:--fs-name) leading-tight font-semibold break-words text-ink decoration-2 underline-offset-3 group-hover/g:underline"
+              class="min-w-0 text-(length:--fs-name) leading-tight font-semibold break-words text-ink decoration-2 underline-offset-3 group-hover/g:underline screen:truncate screen:leading-[1.2]"
               data-testid="group-name"
               >{{ group.name }}</span
             >
@@ -247,7 +254,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           </span>
           <span
             v-if="!open"
-            class="text-[16px] leading-[22px] [overflow-wrap:anywhere] text-ink-secondary short:hidden"
+            class="max-w-full text-[16px] leading-[22px] [overflow-wrap:anywhere] text-ink-secondary screen:h-(--row-note-lh) screen:self-stretch screen:truncate screen:leading-(--row-note-lh) screen:[contain:inline-size] short:hidden"
             data-testid="group-names"
             >{{ ' '
             }}<template v-for="(name, i) in names" :key="i"
@@ -262,7 +269,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           :label="`Move ${group.name}`"
           :help="grip.help"
           :carried="grip.carried"
-          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-11px] folded:mr-[-10px] folded:ml-auto folded:self-start"
+          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-12px] folded:mr-[-10px] folded:ml-auto folded:self-start"
         />
       </div>
     </th>
@@ -283,15 +290,15 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           v-if="summaries[i] !== undefined"
           class="relative mx-auto grid size-19 place-items-center screen:size-full"
         >
-          <span
-            class="grid size-16 place-items-center screen:size-[min(86cqw,var(--mark-h,86cqh),var(--mark-max,128px))]"
-          >
+          <span class="relative grid size-16 place-items-center" :class="FILL_BUTTON">
+            <!-- The number at the pill's size, as a counted day's (K342). -->
             <DayMarkDrawing
               :mark="summaries[i]?.mark ?? null"
               :count="summaries[i]?.count ?? 0"
               :set="markSet"
               :seed="`${group.key}|${day.key}`"
-              class="screen:size-[94%]"
+              chip-count
+              :class="FILL_DRAWING"
             />
           </span>
         </div>

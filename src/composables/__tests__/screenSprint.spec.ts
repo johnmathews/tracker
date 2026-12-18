@@ -6,6 +6,8 @@ import {
   MomentumWatch,
   bandHeight,
   focusOnScreen,
+  headOver,
+  keepInView,
   pageEnd,
   restOn,
   pageEasing,
@@ -130,6 +132,19 @@ describe('restOn (K111)', () => {
       expect(at).toBeGreaterThanOrEqual(800)
       expect(at).toBeLessThanOrEqual(1200)
     }
+  })
+
+  it('keeps an element clear of its grid’s stuck day names, `head` tall under the band (K344)', () => {
+    // A tall element past the screen's first window, its top just under the band at the foot:
+    // under the names there, so the page rests with it lower in the window instead.
+    expect(restOn(screen, { top: 1320, bottom: 1710 }, 100, 900)).toBe(1200)
+    expect(restOn(screen, { top: 1320, bottom: 1710 }, 100, 900, 80)).toBe(
+      1320 - 100 - 80 - (900 - 100 - 80 - 390) / 2,
+    )
+    // In the middle, it is centred in the window under the band and the names.
+    const at = restOn({ top: 900, bottom: 4000 }, { top: 2500, bottom: 2600 }, 100, 900, 80)
+    expect(at).toBe(2500 - 100 - 80 - (800 - 80 - 100) / 2)
+    expect(2500 - at).toBeGreaterThanOrEqual(100 + 80)
   })
 })
 
@@ -273,6 +288,81 @@ describe('focusOnScreen (K111)', () => {
     focusOnScreen(button)
     expect(scrollTo).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(button)
+  })
+})
+
+describe('the day names over a grid’s rows (K344)', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  function rect(top: number, bottom: number): DOMRect {
+    return {
+      top,
+      bottom,
+      left: 0,
+      right: 0,
+      width: 0,
+      height: bottom - top,
+      x: 0,
+      y: top,
+    } as DOMRect
+  }
+
+  /** A screen with a grid: its heading row 70px tall, and a box in its rows. */
+  function grid(): { screen: HTMLElement; box: HTMLElement; name: HTMLElement } {
+    document.body.innerHTML =
+      '<section data-planner-screen><table data-week-grid><thead><tr><th><button>Mon</button></th></tr></thead>' +
+      '<tbody><tr><td><button>Box</button></td></tr></tbody></table></section>'
+    vi.spyOn(document.querySelector('thead > tr')!, 'getBoundingClientRect').mockReturnValue(
+      rect(0, 70),
+    )
+    return {
+      screen: document.querySelector('section')!,
+      box: document.querySelector('tbody button')!,
+      name: document.querySelector('thead button')!,
+    }
+  }
+
+  it('headOver is the heading row’s height for what sits in the rows, and 0 for the names', () => {
+    const { box, name } = grid()
+    expect(headOver(box)).toBe(70)
+    expect(headOver(name)).toBe(0)
+    expect(headOver(document.body)).toBe(0)
+  })
+
+  it('keepInView rests the page so a box under the stuck names shows below them', () => {
+    const { screen, box } = grid()
+    // The screen runs from 2000px above the window to 1000px below its foot; no band (jsdom).
+    vi.spyOn(screen, 'getBoundingClientRect').mockReturnValue(rect(-2000, innerHeight + 1000))
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(rect(20, 80))
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    keepInView(box)
+    expect(scrollTo).toHaveBeenCalledOnce()
+    const top = scrollTo.mock.calls[0]![0] as unknown as { top: number }
+    // The box, ring and all, lands under the 70px of names.
+    expect(20 - 4 - top.top).toBeGreaterThanOrEqual(70)
+  })
+
+  it('keepInView leaves a box in sight on a page resting inside its screen alone', () => {
+    const { screen, box } = grid()
+    vi.spyOn(screen, 'getBoundingClientRect').mockReturnValue(rect(-2000, innerHeight + 1000))
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(rect(300, 360))
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    keepInView(box)
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('keepInView brings a page resting across two screens back onto the box’s', () => {
+    const { screen, box } = grid()
+    // The screen's foot is 200px above the window's: the next screen shows under it.
+    vi.spyOn(screen, 'getBoundingClientRect').mockReturnValue(rect(-2000, innerHeight - 200))
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(rect(300, 360))
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    keepInView(box)
+    // Its foot at the window's foot.
+    expect(scrollTo).toHaveBeenCalledWith({ top: scrollY - 200, behavior: 'auto' })
   })
 })
 

@@ -216,16 +216,81 @@ type Span = { top: number; bottom: number }
  * `band` tall in a window `height` tall. A screen that fits rests at its top, under the band. A
  * taller one rests at its top when the element shows there, with its foot at the window's foot
  * when the element shows there, and otherwise with the element in the middle. Always inside the
- * screen, so the page never rests across two and the sprint has nothing to finish.
+ * screen, so the page never rests across two and the sprint has nothing to finish. `head` is what
+ * else stays over the element once the screen's top has gone under the band: its grid's day
+ * names (K344), so the element rests below them too.
  */
-export function restOn(screen: Span, el: Span, band: number, height: number): number {
+export function restOn(screen: Span, el: Span, band: number, height: number, head = 0): number {
   const first = screen.top - band
   const last = screen.bottom - height
   if (last <= first || el.bottom <= first + height) return first
-  if (el.top >= last + band) return last
-  const room = height - band
-  const middle = el.top - band - (room - (el.bottom - el.top)) / 2
+  if (el.top >= last + band + head) return last
+  const room = height - band - head
+  const middle = el.top - band - head - (room - (el.bottom - el.top)) / 2
   return Math.min(last, Math.max(first, middle))
+}
+
+/** How far a focus ring reaches out from its element: a 2px ring 2px out. */
+const RING = 4
+
+/**
+ * What stays over `el` once its screen's top has gone under the band (K344): its grid's day names,
+ * which stick there, for a box, a name or a group's heading in the grid's rows. 0 for the day names
+ * themselves and outside a grid.
+ */
+export function headOver(el: Element): number {
+  const grid = el.closest('[data-week-grid]')
+  if (!grid || el.closest('thead')) return 0
+  return grid.querySelector('thead > tr')?.getBoundingClientRect().height ?? 0
+}
+
+/**
+ * The positions a touch screen's snap lets the page rest at on `screen` (K98, K101): its top under
+ * the band, then each of its stops (`stopOffsets`), in page coordinates.
+ */
+function snapsOn(screen: Span, band: number, height: number): number[] {
+  const first = screen.top - band
+  return [first, ...stopOffsets(screen.bottom - screen.top, height - band).map((at) => first + at)]
+}
+
+/**
+ * Keep `el`, just focused by the keyboard, in sight on its screen (WCAG 2.4.11; K111, K344). The
+ * browser scrolls a focused element only when it is outside the window, so one under the band or
+ * under its grid's stuck day names stays hidden, and one it scrolls in from outside comes to the
+ * window's middle, which can leave the page across two screens for the sprint to move on from.
+ * Where the element is covered, or the page rests across two screens, the page rests as `restOn`
+ * has it instead, on a touch screen at the snap position nearest that which shows the element. An
+ * element already in sight on a page resting inside its screen stays where it is.
+ */
+export function keepInView(el: HTMLElement): void {
+  const screen = el.closest<HTMLElement>('[data-planner-screen]')
+  if (!screen) return
+  const band = bandHeight()
+  const head = headOver(el)
+  const height = window.innerHeight
+  const box = screen.getBoundingClientRect()
+  // Not laid out (jsdom): nothing to keep in sight.
+  if (box.height === 0) return
+  const own = el.getBoundingClientRect()
+  const clear = own.top - RING >= band + head - 0.5 && own.bottom + RING <= height + 0.5
+  // Inside the screen: its top at the band's foot or above, and its foot at the window's or below,
+  // or, for a screen that fits, its top at the band's foot.
+  const inside = box.top <= band + 0.5 && (box.bottom >= height - 0.5 || box.top >= band - 0.5)
+  if (clear && inside) return
+  const y = window.scrollY
+  const span = { top: box.top + y, bottom: box.bottom + y }
+  const at = { top: own.top + y - RING, bottom: own.bottom + y + RING }
+  let top = restOn(span, at, band, height, head)
+  if (touchSnaps()) {
+    const shows = (p: number) => at.top - p >= band + head - 0.5 && at.bottom - p <= height + 0.5
+    const snaps = snapsOn(span, band, height)
+    const near = (list: number[]) =>
+      list.reduce((a, b) => (Math.abs(b - top) < Math.abs(a - top) ? b : a), list[0]!)
+    const showing = snaps.filter(shows)
+    top = near(showing.length ? showing : snaps)
+  }
+  restingOn = screen
+  window.scrollTo({ top, behavior: 'auto' })
 }
 
 /**
@@ -295,6 +360,7 @@ export function focusOnScreen(el: HTMLElement): void {
       { top: own.top + y, bottom: own.bottom + y },
       bandHeight(),
       window.innerHeight,
+      headOver(el),
     )
     restingOn = screen
     window.scrollTo({ top, behavior: 'auto' })

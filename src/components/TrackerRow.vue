@@ -178,10 +178,11 @@ const off = (i: number): boolean => props.planned?.[i] === false
 
 <!--
   One row of the WeekGrid card: the name in body-large 600, a link to the item's page, then the
-  chips, and a DayMark per day. No week total (K33): the goal shows on the item's page. The row is
-  the same in Edit plan: the name, a link to the item's page in both modes, is the way to edit or
-  remove the item (K104, K120). The header is at least 44px tall (an IconButton's target), so the
-  row keeps its height (F25).
+  chips on its baseline (K342), on one line, which sets the name column's width (K343); under it
+  the note's line (K340), and a DayMark per day. No week total (K33): the goal shows on the item's
+  page. The row is the same in Edit plan: the name, a link to the item's page in both modes, is
+  the way to edit or remove the item (K104, K120). The header is at least 44px tall (an
+  IconButton's target), so the row keeps its height (F25).
   The name's link is its cell's widget (Enter opens the page, F9); the note's button stays out of
   the Tab order until F2 on its cell lets it in, and Escape leaves it (gridNav), so each grid stays
   one tab stop.
@@ -204,27 +205,38 @@ const off = (i: number): boolean => props.planned?.[i] === false
     <th
       scope="row"
       role="rowheader"
-      class="py-(--grid-name-y) pr-1.5 pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:items-center screen:pl-0 short:py-0"
+      class="pt-(--grid-name-y) pr-1.5 pb-[calc(var(--grid-name-y)-1px)] pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:min-w-(--grid-name-w) screen:items-center screen:pr-[calc(var(--u)*12)] screen:pl-0 short:py-0"
       :class="[
         CELL.rule,
         grip && 'relative',
-        'folded:col-[1/-1] folded:row-(--line-row) folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
+        'folded:col-[1/-1] folded:row-(--line-row) folded:min-w-0 folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
       ]"
     >
       <!-- Folded, held at the left edge while a 14-day window's days scroll under it (K247). -->
       <div
-        class="flex min-h-11 min-w-0 items-center gap-2 folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
+        class="flex min-h-11 min-w-0 items-center gap-2 screen:grow folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
         :class="grip && 'folded:w-full'"
       >
-        <div class="flex min-w-0 flex-col gap-1 folded:gap-0.5">
-          <!-- The name and its chips share a line, wrapping when they must (K43). -->
-          <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <!-- The row's lines (K340): as tall as the grid's lines (`--row-lines`), so a row without a
+             note keeps the note's line blank and every row is one height. They take the column's
+             width, which the name line alone sets (K343). -->
+        <div
+          class="flex min-w-0 flex-col gap-1 screen:min-h-(--row-lines) screen:grow screen:gap-0"
+          data-slot="row-lines"
+        >
+          <!-- The name and its chips share one line on screen (K43, K340), the chips on the name's
+               baseline with no fill (K342): a name too long for it is cut with an ellipsis, and
+               the chips stay whole. On paper they wrap as before. -->
+          <span
+            class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 screen:h-(--row-name-lh) screen:flex-nowrap screen:gap-x-[calc(var(--u)*12)] folded:gap-x-2"
+            data-slot="name-line"
+          >
             <span class="flex min-w-0 items-center gap-1">
               <!-- The name is a link to the item's page (WeekGrid card, K64): it looks as it always
                    has, underlines under the pointer, and prints as plain text. -->
               <a
                 :href="href"
-                class="block min-w-0 rounded-[2px] text-(length:--fs-name) leading-tight font-semibold break-words text-ink no-underline decoration-2 underline-offset-3 hover:underline print:no-underline"
+                class="block min-w-0 rounded-[2px] text-(length:--fs-name) leading-tight font-semibold break-words text-ink no-underline decoration-2 underline-offset-3 hover:underline print:no-underline screen:truncate screen:leading-[1.2]"
                 data-slot="item-link"
                 data-testid="item-name"
                 >{{ item.name }}</a
@@ -235,18 +247,20 @@ const off = (i: number): boolean => props.planned?.[i] === false
               :key="chipText(d)"
               :parts="typeof d === 'string' ? undefined : d.parts"
               :said="typeof d === 'string' ? undefined : d.said"
-              class="text-(length:--fs-chip) short:hidden"
+              in-week
+              class="flex-none text-(length:--fs-chip) short:hidden"
               data-testid="item-detail"
               >{{ d }}</Chip
             >
           </span>
-          <!-- The note on the next line, cut to one; a press opens the whole of it (K43). -->
+          <!-- The note on the next line, cut to one; a press opens the whole of it (K43). It takes
+               no width in the name column's measure (K343), however long. -->
           <Popover v-if="note" :title="item.name" align="start">
             <template #trigger>
               <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
               <button
                 type="button"
-                class="note-line block max-w-full min-w-0 cursor-pointer truncate text-left font-serif text-(length:--fs-chip) leading-snug text-ink-secondary italic hover:text-ink short:hidden"
+                class="note-line block max-w-full min-w-0 cursor-pointer truncate text-left font-serif text-(length:--fs-chip) leading-snug text-ink-secondary italic hover:text-ink screen:h-(--row-note-lh) screen:leading-[1.35] screen:[contain:inline-size] short:hidden"
                 data-testid="item-note"
                 v-html="noteLine"
               ></button>
@@ -267,7 +281,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
           :label="`Move ${item.name}`"
           :help="grip.help"
           :carried="grip.carried"
-          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-11px] folded:mr-[-10px] folded:ml-auto folded:self-start"
+          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-12px] folded:mr-[-10px] folded:ml-auto folded:self-start"
         />
       </div>
     </th>

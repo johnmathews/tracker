@@ -60,6 +60,30 @@
       .goal {
         color: var(--ink-secondary);
       }
+      /* In a week row (K342): the chips on the name's baseline, no fill and no side padding, the
+         label's ink-secondary at 400 on canvas, one line. A name too long is cut, never the chips. */
+      .week li {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        white-space: nowrap;
+      }
+      .week .name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      .week .chip {
+        flex: none;
+        background: none;
+        padding: 0;
+        border-radius: 0;
+        font-size: 18px;
+        line-height: 1.25;
+        font-weight: 400;
+      }
       /* A changed week (K287): the old number in the chip's ink-secondary at 400, the arrow, the
          new number in ink at 600, then "from Wed". */
       .chip .old {
@@ -120,6 +144,20 @@
         ><span class="meta"><span class="chip label">3 sets</span></span>
       </li>
       <li><span class="name">Back extensions</span><span class="meta"></span></li>
+    </ul>
+    <h2 class="label" style="margin-top: var(--space-6)">In a week row: on the name's baseline, no fill, one line (K342)</h2>
+    <ul class="rows week">
+      <li>
+        <span class="name">Club swings</span><span class="chip label">3 × 12 each side</span
+        ><span class="chip label">5 kg</span>
+      </li>
+      <li>
+        <span class="name">Back extensions</span><span class="chip label">3 × 2 min</span>
+      </li>
+      <li>
+        <span class="name">Kettlebell halos and a name too long</span><span class="chip label">3 × 10</span
+        ><span class="chip label">12 kg</span>
+      </li>
     </ul>
     <h2 class="label" style="margin-top: var(--space-6)">A changed week: from Wednesday</h2>
     <ul class="rows">

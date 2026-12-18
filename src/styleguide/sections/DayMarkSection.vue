@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
+import { Chip } from '@/components/ui/chip'
 import { DayMark } from '@/components/ui/day-mark'
 import { MARKS, MARK_KINDS, markDrawing, markKind, type Mark, type MarkSet } from '@/lib/storage'
 import {
@@ -258,6 +259,29 @@ const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
           :sets="3"
           @toggle="count"
         />
+      </StateExample>
+    </ExampleGroup>
+
+    <ExampleGroup title="The count at the pill’s size (K342)">
+      <StateExample
+        state="Club swings, 3 sets: the chips beside the name and the count in the box, one size"
+      >
+        <div class="flex items-center gap-[calc(var(--u)*12)]">
+          <span class="flex items-baseline gap-[calc(var(--u)*12)] whitespace-nowrap">
+            <span class="text-(length:--fs-name) leading-[1.2] font-semibold">Club swings</span>
+            <Chip in-week class="text-(length:--fs-chip)">3 × 12 each side</Chip>
+            <Chip in-week class="text-(length:--fs-chip)">5 kg</Chip>
+          </span>
+          <DayMark
+            id="sg-day-mark-count-size"
+            name="Club swings"
+            date="Thursday 22 October"
+            mark="partial-solid"
+            :count="2"
+            :sets="3"
+            @toggle="() => {}"
+          />
+        </div>
       </StateExample>
     </ExampleGroup>
 

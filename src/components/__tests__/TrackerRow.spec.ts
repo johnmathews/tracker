@@ -49,6 +49,33 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+describe('TrackerRow’s name line (K342, K343)', () => {
+  it('sets the chips on the name’s baseline, unfilled, 12u apart, on one line', () => {
+    mountRow(undefined, { details: ['3 × 12 each side', '5 kg'] })
+    const line = document.querySelector<HTMLElement>('[data-slot="name-line"]')!
+    expect(line.className).toContain('items-baseline')
+    expect(line.className).toContain('screen:flex-nowrap')
+    expect(line.className).toContain('screen:gap-x-[calc(var(--u)*12)]')
+    const chips = [...line.querySelectorAll<HTMLElement>('[data-testid="item-detail"]')]
+    expect(chips.map((c) => c.textContent)).toEqual(['3 × 12 each side', '5 kg'])
+    for (const chip of chips) {
+      expect(chip.classList).toContain('screen:bg-transparent')
+      expect(chip.classList).toContain('flex-none')
+    }
+  })
+
+  it('measures its name line for the column, never its note’s, and holds the column’s floor', () => {
+    mountRow('A note far longer than any name line ever is, which never widens the column')
+    const th = document.querySelector<HTMLElement>('th[role="rowheader"]')!
+    // The floor, 320u, on the cell: the grid's fit-content track is at least that.
+    expect(th.className).toContain('screen:min-w-(--grid-name-w)')
+    expect(th.className).toContain('folded:min-w-0')
+    // The note's line takes no width in the measure.
+    const note = document.querySelector<HTMLElement>('[data-testid="item-note"]')!
+    expect(note.className).toContain('[contain:inline-size]')
+  })
+})
+
 describe('TrackerRow notes (K43)', () => {
   it('opens the whole note, rendered, with its link opening a new tab', async () => {
     mountRow('Slow **down**. [Form video](https://example.com/push-ups)')

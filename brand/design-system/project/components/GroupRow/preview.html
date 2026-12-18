@@ -49,7 +49,8 @@
   .bx .fill { position: absolute; inset: -4%; z-index: -1; border-radius: 14%; background: var(--pen); transform: rotate(var(--t, 0deg)); }
   .bx[data-m="partial"] .fill { background: var(--pen-partial); }
   .bx[data-m="missed"] .fill { background: var(--pen-missed); }
-  .bx b { position: relative; font: 700 26px / 1 var(--font-serif); color: var(--canvas); }
+  /* The number at the pill's size (K342): 18px on a phone, as the row's chips. */
+  .bx b { position: relative; font: 700 18px / 1 var(--font-serif); color: var(--canvas); }
   .bx .zz { position: absolute; inset: 2px; z-index: -1; border-radius: 8px; background: repeating-linear-gradient(-55deg, var(--pen) 0 4px, transparent 4px 8px); }
   .bx[data-m="partial"] .zz { background: repeating-linear-gradient(-55deg, var(--pen-partial) 0 4px, transparent 4px 8px); }
   .bx[data-m="missed"] .zz { background: repeating-linear-gradient(-55deg, var(--pen-missed) 0 4px, transparent 4px 8px); }

@@ -1,0 +1,624 @@
+/* The activity modal over the week (Header, IconButton, WeekGrid, DayMark, Chip, Dialog, ItemPage,
+   GroupField, TextField, SegmentedControl, Switch, FromDay, WorkChart, RecentWeeks, Button,
+   Tooltip, ConfirmDialog and RowGrip cards) in two windows: a laptop (1280 × 800, u = 1) and a
+   phone upright (390 × 844, folded). One frame (.fs) is one window at its real size; proto.js
+   scales it to fit the page. Colours and fonts are the system's tokens; the proposed values are
+   the --candidate-* properties.
+
+   The order: the candidates; the window and the week behind the modal (from the mockup
+   261217-compact-activity-modal); the ItemPage card's whole style block, unchanged but nested
+   under .fs, its phone rules (@media max-width 639px) made container queries on the window;
+   then the parts this mockup adds. */
+
+/* ---- The proposed values. Declared on every themed subtree, so a value that names a token
+   resolves in that subtree's theme, and the page's contrast measures see them too. ---- */
+:root, [data-theme] {
+  /* Q1 A: Delete's pale red fill and its hover, under error-ink words (light). */
+  --candidate-danger-fill: #f9e4e1;
+  --candidate-danger-fill-hover: #f3d3ce;
+  /* The foot (both Q1 options): the compact head's padding, mirrored (Dialog card's foot is
+     20u 32u today, at the old page's size). */
+  --candidate-foot-pad: 10px 14px 10px 24px;
+  /* Delete's tooltip: two lines, one sentence each (the card's bubble is one line). */
+  --candidate-tip-max: 340px;
+  /* Q2: the grip on a tile under the pointer or carried: the panel's fill, since a tile's own
+     fill is the tile (RowGrip's hover is the tile). */
+  --candidate-grip-hover: var(--panel);
+  /* Q2: a lifted tile: the panel, a control-border edge (dark has no shadow), the overlay shadow. */
+  --candidate-lift-fill: var(--panel);
+  --candidate-lift-edge: var(--control-border);
+  /* Q2: where a lifted tile will land: a dashed control-border outline. */
+  --candidate-slot-edge: var(--control-border);
+  /* Q2: the slide, as RowGrip's (160ms a drag, 240ms a key). */
+  --candidate-slide-drag: 160ms;
+  --candidate-slide-key: 240ms;
+}
+[data-theme="dark"] {
+  --candidate-danger-fill: #3a2220;
+  --candidate-danger-fill-hover: #4a2a27;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --candidate-danger-fill: #3a2220;
+    --candidate-danger-fill-hover: #4a2a27;
+  }
+}
+
+/* ---- One window. ---- */
+.device { position: relative; width: 100%; }
+.device > .fs { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.fs {
+  container: fs / inline-size;
+  position: relative; overflow: hidden; box-sizing: border-box;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+}
+.fs[data-shape="phone"] { border-radius: 28px; }
+.fs[data-shape="laptop"] { border-radius: 10px; }
+.fs::after { content: ""; position: absolute; inset: 0; z-index: 60; pointer-events: none; border: 2px solid var(--line); border-radius: inherit; }
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.fs .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- The week behind the modal on a laptop (Header, WeekGrid, DayMark, Chip cards), from the
+   mockup 261217-compact-activity-modal; its classes take a pw- prefix here. ---- */
+.fs .pw-band { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; height: 85px; padding: 28px 38px 12px; }
+.fs .pw-band h1 { grid-column: 2; margin: 0; font: 600 40px / 1.1 var(--font-serif); white-space: nowrap; }
+.fs .pw-ends { display: flex; align-items: center; gap: 2px; margin-block: -8px; }
+.fs .pw-ends.l { grid-column: 1; justify-self: start; }
+.fs .pw-ends.r { grid-column: 3; justify-self: end; }
+.fs .pw-ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--ink-secondary); cursor: pointer; }
+.fs .pw-ib:hover { background: var(--tile); color: var(--ink); }
+.fs .pw-ib svg.i { width: 30px; height: 30px; }
+.fs .pw-sec { position: relative; padding: 20px 48px 24px; }
+.fs .pw-shead { display: flex; align-items: center; min-height: 48px; margin: 4px 0 12px; }
+.fs .pw-stitle { margin: 0; font: 600 32px / 1.15 var(--font-serif); white-space: nowrap; }
+.fs .pw-lhead { display: flex; border-bottom: 1px solid var(--ink); }
+.fs .pw-corner { flex: none; width: 320px; }
+.fs .pw-hd { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; height: 64px; padding-bottom: 14px; font: 600 27px / 1.2 var(--font-sans); }
+.fs .pw-row { position: relative; display: flex; min-height: 79px; border-bottom: 1px solid var(--line); }
+.fs .pw-row[data-fresh] { background: var(--tile); }
+.fs .pw-nmc { position: relative; flex: none; width: 320px; display: flex; flex-direction: column; justify-content: center; padding: 8px 12px 8px 0; min-width: 0; }
+.fs .pw-nl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.fs .pw-nm { font: 600 27px / 1.2 var(--font-sans); cursor: pointer; }
+.fs .pw-nm:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.fs .pw-chip { font: 400 19px / 1.3 var(--font-sans); color: var(--ink-secondary); background: var(--tile); border-radius: var(--radius-sm); padding: 0 8px; white-space: nowrap; }
+/* A row's notes line (WeekGrid card): serif italic, ink-secondary, cut to one line. */
+.fs .pw-note { display: block; margin-top: 2px; font: italic 400 19px / 26px var(--font-serif); color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs .pw-c { flex: 1 1 0; display: grid; place-items: center; }
+.fs .pw-bx { --box: 38px; position: relative; width: var(--box); height: var(--box); display: grid; place-items: center; isolation: isolate; flex: none; }
+.fs .pw-bxsvg { position: absolute; inset: -38%; width: 176%; height: 176%; fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.fs .pw-bx .pw-fill { position: absolute; inset: -4%; z-index: -1; border-radius: 14%; background: var(--pen); transform: rotate(var(--t)); }
+.fs .pw-bx[data-m="p"] .pw-fill { background: var(--pen-partial); }
+.fs .pw-bx b { position: relative; font: 700 calc(var(--box) * 0.55) / 1 var(--font-serif); color: var(--canvas); }
+/* A phone with the modal closed (try.html): two buttons to open it. */
+.fs .pw-stand { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 300px; }
+.fs .pw-stand button { height: 44px; padding: 0 16px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: none; color: var(--ink); font: 600 16px / 1 var(--font-sans); cursor: pointer; }
+.fs .pw-stand p { margin: 0; max-width: 300px; text-align: center; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+
+/* ---- The Work chart (WorkChart card), at the compact page's 88px plot (K330), from the mockup
+   261217-compact-activity-modal; its classes take a wc- prefix here. ---- */
+.fs .wc { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fs .wc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fs .wc-top h3 { margin: 0; font: 600 16px / 1.3 var(--font-sans); }
+.fs .wc-legend { display: flex; gap: 20px; font: 400 14px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .wc-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.fs .wc-legend i { width: 18px; height: 12px; border-radius: 2px; }
+.fs .wc-legend .lp { border: 1.5px solid var(--ink-secondary); }
+.fs .wc-legend .ld { background: var(--pen); }
+.fs .wc-chart { position: relative; padding-left: 36px; margin-top: 4px; }
+.fs .wc-unit { position: absolute; left: 0; top: -6px; font: 400 13px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .wc-plot { position: relative; height: 88px; margin: 22px 0 24px; }
+.fs .wc-gl { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 100%); border-top: 1px solid var(--line); }
+.fs .wc-gl span { position: absolute; right: calc(100% + 8px); top: -8px; font: 400 13px / 1 var(--font-sans); color: var(--ink-secondary); }
+.fs .wc-cols { position: absolute; inset: 0; display: flex; }
+.fs .wc-col { position: relative; flex: 1 1 0; display: flex; justify-content: center; }
+.fs .wc-col[data-now]::before { content: ""; position: absolute; inset: -10px 8% 0; background: var(--panel); border-radius: var(--radius-sm); }
+.fs .wc-bars { position: relative; width: 44%; height: 100%; }
+.fs .wc-bars span { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--h) * 100%); }
+.fs .wc-bars .done { background: var(--pen); }
+.fs .wc-bars .plan { border: 1.5px solid var(--ink-secondary); }
+.fs .wc-wl { position: absolute; top: calc(100% + 6px); font: 400 12px / 1 var(--font-sans); color: var(--ink-secondary); white-space: nowrap; }
+.fs .wc-col[data-now] .wc-wl { color: var(--ink); font-weight: 600; }
+.fs .wc-col:nth-child(even):not([data-now]) .wc-wl { visibility: hidden; }
+
+/* =================== The ItemPage card's style block (components/ItemPage/preview.html),
+   whole and unchanged, nested under the window; its phone rules are container queries. =================== */
+.fs {
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .variant { margin: 0 0 var(--space-3); color: var(--ink-secondary); }
+  .gap { height: var(--space-8); }
+
+  /* The modal, at u = 1 (a 1280x800 screen): drawn first as K313's side sheet, then moved to the
+     Dialog card's Page size by the block at the end of this style (K319). Its head (the type,
+     Arrange sections, ×) keeps its place as the body scrolls; here the body is drawn whole. The
+     page keeps the Settings page's sizes (K51) with no bar (K52). In the app every size follows
+     the screen. */
+  .stage { display: flex; align-items: stretch; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); }
+  .stage.solo { display: block; max-width: 480px; }
+  .week { flex: 1; min-width: 0; padding: 20px 24px; color: var(--ink); }
+  .band { display: flex; align-items: center; gap: 8px; height: 48px; color: var(--ink-secondary); }
+  .band h1 { margin: 0 0 0 auto; font: 600 30px / 1 var(--font-serif); color: var(--ink); }
+  .band .gi { display: grid; place-items: center; width: 48px; height: 48px; }
+  .band svg { width: 30px; height: 30px; }
+  .rows { margin-top: 18px; border-top: 1px solid var(--line); }
+  .wrow2 { display: flex; align-items: center; gap: 10px; height: 76px; border-bottom: 1px solid var(--line); }
+  .wrow2 .name { width: 200px; font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wrow2.fresh { background: var(--tile); }
+  .box { flex: none; width: 36px; height: 36px; border: 2px solid var(--control-border); border-radius: var(--radius-sm); }
+  .box.done { background: var(--pen); border-color: transparent; }
+  .sheet { flex: none; width: 480px; max-width: 100%; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow-overlay); }
+  .stage.solo .sheet { width: 100%; border-left: 0; box-shadow: none; }
+  .shead { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 20px 18px 0 28px; }
+  .sbody { padding: 0 28px 28px; }
+  .page { display: flex; flex-direction: column; padding-top: 4px; }
+  .sbody.cut { padding-top: 28px; }
+  .sbody.cut .page { padding-top: 0; }
+  .sbody.cut .sec:first-child { border-top: 0; padding-top: 0; }
+  /* IconButton, the modal's ×, at Edit plan's row-button size. */
+  .ib.close { width: 52px; height: 52px; }
+  .ib.close svg { width: 28px; height: 28px; }
+  .type.label { margin: 4px 0 0; color: var(--ink-secondary); font-size: 19px; line-height: 25px; }
+  /* The name alone on its line: no chips beside it (K261). */
+  .titleline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 28px; }
+  h1.title-1 { margin: 0; min-width: 0; font-size: 40px; line-height: 46px; }
+
+  /* Layout A (K65): each section the heading over its content, a line
+     rule above it, 32px above and below, 16px between the heading and its content, 20px between
+     its parts. */
+  .sec { display: flex; flex-direction: column; gap: 16px; padding: 32px 0; border-top: 1px solid var(--line); }
+  .sec > .content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  h2.title-2 { margin: 0; font-size: 27px; line-height: 34px; }
+  .lede { margin: 0; max-width: 60ch; color: var(--ink-secondary); font-size: 19px; line-height: 28px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  /* The week line (option B, 261129-week-notes): under the name, whose notes and details these are. */
+  .page > .lede.weekline { margin: -12px 0 28px; }
+
+  /* Details: fields in columns at least 300px wide, two to a row on a laptop; Link on its own row. */
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px 28px; align-items: start; }
+  .fields > .wide { grid-column: 1 / -1; }
+  /* A field: its label, 4px, then its value (TextField and SegmentedControl cards). */
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field > .label { font-size: 19px; line-height: 25px; }
+
+  /* TextField, Plain (K262): the value as words under the label, no box, fill or border at rest,
+     under the pointer or while typing. Empty, its hint in ink-secondary. A click shows the cursor
+     alone; the keyboard keeps the focus ring. Invalid, the words underline in error-ink. */
+  input { width: 100%; min-width: 0; padding: 2px 0; border: 0; border-radius: 0; background: transparent; color: var(--ink); font: inherit; font-size: 19px; line-height: 1.5; font-variant-numeric: tabular-nums; text-overflow: ellipsis; cursor: text; }
+  input::placeholder { color: var(--ink-secondary); opacity: 1; }
+  input[aria-invalid="true"] { text-decoration: underline 2px var(--error-ink); text-underline-offset: 4px; }
+  .link { align-self: flex-start; color: var(--ink); font-size: 19px; line-height: 26px; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  /* This week's plan in three rows (K265): Sets, Reps and Times a week; Measure and Sides; Weight.
+     A row wraps where it must. */
+  .prows { display: flex; flex-direction: column; gap: 24px; }
+  .prow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 48px; }
+  .prow .field.narrow { flex: 0 0 96px; }
+  .prow .field.times { flex: 0 0 auto; min-width: 96px; white-space: nowrap; }
+  .prow .field.times input { width: 0; min-width: 100%; }
+  /* The day a change counts from (K286, FromDay card), and the change in force (K288): body
+     ink-secondary, the day in ink at 600, ending in Change day. */
+  .fromline { margin: 0; color: var(--ink-secondary); font-size: 19px; line-height: 28px; max-width: 60ch; }
+  .fromline strong { color: var(--ink); font-weight: 600; }
+  .fromline .change { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; white-space: nowrap; text-decoration: underline 1px; text-underline-offset: 3px; }
+  .fromline .change:hover { text-decoration-thickness: 2px; }
+  /* Weight (K268): the switch, and In kg's number with "kg" beside it, plain like the fields. */
+  .wgt { display: flex; flex-direction: column; gap: 4px; }
+  .wrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+  .kg { display: inline-flex; align-items: center; gap: 4px; height: 60px; font-size: 19px; color: var(--ink); }
+  .kg[hidden] { display: none; }
+  .kg input { width: 4.5ch; }
+
+  /* InlineMessage (error) under a field: what is wrong and what to do. */
+  .err { display: flex; align-items: flex-start; gap: var(--space-2); margin: 4px 0 0; color: var(--error-ink); font-size: 16px; line-height: 22px; }
+  .err svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+  .titleline + .err { margin: -20px 0 28px; }
+
+  /* SegmentedControl, drawn as its own card at the page's size. */
+  .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+  .seg button { height: 58px; padding: 0 22px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; text-wrap: nowrap; }
+  .seg button:hover { background: var(--tile); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .seg button:focus-visible { z-index: 1; }
+
+  /* Button (secondary) at the page's size. */
+  .btn { align-self: flex-start; height: 60px; padding: 0 22px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; }
+  .btn:hover { background: var(--tile); }
+  .btn svg { width: 26px; height: 26px; }
+
+  /* Notes (K254, K267): the person's words in the sans, upright (emphasis italic inside), at the
+     page's text size, held to 66ch. NotesEditor: plain words like the fields (K262), no fill, box
+     or border at rest, under the pointer or while typing; no notes, "Add notes" in ink-secondary.
+     No hint under them (K264). */
+  .notes { position: relative; display: flex; flex-direction: column; gap: 4px; }
+  .note-body { max-width: 66ch; font-family: var(--font-sans); font-style: normal; font-size: 19px; line-height: 1.55; color: var(--ink); }
+  .note-body em { font-style: italic; }
+  .note-body p, .note-body ul { margin: 0 0 12px; }
+  .note-body > :last-child { margin-bottom: 0; }
+  .note-body ul { padding-left: 1.2em; }
+  .note-body strong { font-weight: 600; }
+  .note-body a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .note-body.editable { min-height: 1.55em; cursor: text; outline: none; }
+  .note-body.editable[data-empty]::before { content: attr(data-placeholder); color: var(--ink-secondary); pointer-events: none; }
+  .sel { background: color-mix(in srgb, var(--focus) 28%, transparent); border-radius: 2px; }
+  .caret { display: inline-block; width: 2px; height: 22px; vertical-align: -5px; background: var(--ink); }
+  /* FormatBar (K255) over the selection. */
+  .fmt { position: absolute; z-index: 1; display: flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .fmt span { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-md); }
+  .fmt span.on { background: var(--ink); color: var(--on-ink); }
+  .fmt svg { width: 22px; height: 22px; }
+
+  /* The read-only plan: each label over its value, in the controls' columns. */
+  dl.plan { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px 28px; }
+  dl.plan div { display: flex; flex-direction: column; gap: 4px; }
+  dl.plan dt { font-size: 19px; line-height: 25px; }
+  dl.plan dd { margin: 0; font-size: 19px; line-height: 28px; }
+
+  /* RecentWeeks, as its card. */
+  .weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 14px; }
+  .wk { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 19px; line-height: 28px; }
+  .wk:last-child { border-bottom: 1px solid var(--line); }
+  .wk-when { white-space: nowrap; }
+  .wk[aria-current] .wk-when { font-weight: 600; }
+  .wk-marks { display: flex; gap: 6px; }
+  .wk-count { color: var(--ink-secondary); }
+  .wk-count[data-met] { color: var(--pen); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+  .mk { width: 24px; height: 24px; display: grid; place-items: center; flex: none; }
+  .mk svg { width: 100%; height: 100%; overflow: visible; }
+  .mk .bx { stroke: var(--control-border); }
+  .mk .ink { fill: currentColor; }
+  .mk .sym { stroke: var(--canvas); }
+  .mk[data-mark="great"] { color: var(--pen); }
+  .mk[data-mark="partial"] { color: var(--pen-partial); }
+  .mk[data-mark="missed"] { color: var(--pen-missed); }
+
+  /* The Group field (K280, GroupField card): plain words under their label; at 40% while a new
+     item has no name to group. */
+  .group { display: flex; flex-direction: column; gap: 4px; margin: 0 0 28px; }
+  .group[data-disabled] { opacity: 0.4; }
+  .group > .label { font-weight: 600; font-size: 19px; line-height: 25px; }
+  .group .hint { margin: 0; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+  .btn.quiet { border-color: transparent; }
+  .btn.quiet[data-arranging="true"] { border-color: var(--control-border); }
+
+  /* TitleField (K257, K262): the name is the field, in the title's own type, with no fill under
+     the pointer or while editing: the cursor alone shows it. The new page's empty one says "Name". */
+  .namefield { display: inline-block; min-width: 2ch; max-width: calc(100% + 24px); margin: 0 -12px; padding: 0 12px; border-radius: var(--radius-sm); cursor: text; outline: none; overflow-wrap: anywhere; caret-color: var(--ink); }
+  .namefield:empty::before, .namefield[data-empty]::before { content: attr(data-placeholder); color: var(--ink-secondary); }
+
+  /* Arranging (K66): every section as its heading with Show, Move up and Move down under it, and
+     one word beside it. Switch and IconButton as their cards, at Edit plan's 52px. */
+  .ar-lede { margin: 0 0 16px; }
+  .sec.ar { padding: 14px 0; gap: 0; }
+  .ar-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+  .ar-head h2 { flex: 1; min-width: 0; }
+  .ar-ctl { display: flex; align-items: center; gap: 4px; }
+  .sw { display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; white-space: nowrap; }
+  .sw:hover { background: var(--tile); }
+  .track { position: relative; box-sizing: border-box; flex: none; width: 40px; height: 24px; border: 1px solid var(--control-border); border-radius: var(--radius-full); }
+  .thumb { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--ink-secondary); }
+  .sw[aria-checked="true"] .track { background: var(--ink); border-color: var(--ink); }
+  .sw[aria-checked="true"] .thumb { left: 19px; background: var(--on-ink); }
+  .ib { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }
+  .ib svg { width: 26px; height: 26px; }
+  .ib:not([aria-disabled="true"]):hover { background: var(--tile); }
+  .ib[aria-disabled="true"] { cursor: default; }
+  .ib[aria-disabled="true"] svg { opacity: 0.4; }
+  /* Focus: the solid ring for the keyboard. A pointer's focus in a typed field shows the cursor
+     alone (data-pointer, as TextField, TitleField and NotesEditor set it). */
+  a:focus-visible, button:focus-visible, input:focus-visible, [contenteditable]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  [data-pointer]:focus-visible { outline: none; }
+  h1:focus { outline: none; }
+  @media (prefers-reduced-motion: no-preference) { button { transition: background-color 120ms, border-color 120ms, color 120ms; } }
+
+  /* Folded (a phone): the modal covers the screen, no edge line, no week behind it; sizes on n
+     (1 on a phone), as Settings' do. */
+  @container fs (max-width: 639px) {
+    body { padding: var(--space-4); }
+    .stage { display: block; }
+    .week { display: none; }
+    .sheet { width: 100%; border-left: 0; box-shadow: none; }
+    .shead { padding: 8px 8px 0 16px; }
+    .sbody { padding: 0 16px 24px; }
+    .page { padding-top: 0; }
+    .sbody.cut { padding-top: 20px; }
+    .ib.close { width: 44px; height: 44px; }
+    .ib.close svg { width: 22px; height: 22px; }
+    .namefield { max-width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; }
+    .fmt { left: 0 !important; }
+    .fmt span { width: 40px; height: 40px; }
+    .lede, .link, dl.plan dd, .wk { font-size: 18px; line-height: 26px; }
+    .btn svg { width: 22px; height: 22px; }
+    .type.label, .field > .label, dl.plan dt, .group > .label { font-size: 16px; line-height: 22px; }
+    h1.title-1 { font-size: 30px; line-height: 36px; }
+    .titleline { margin-bottom: 20px; }
+    .titleline + .err { margin-top: -12px; }
+    h2.title-2 { font-size: 22px; line-height: 28px; }
+    .sec { padding: 24px 0; }
+    .sec > .content { gap: 16px; }
+    .note-body { font-size: 18px; line-height: 28px; }
+    .fields, dl.plan { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .prow { gap: 20px 28px; }
+    .prow .field.narrow { flex-basis: 72px; }
+    .prow .field.times { min-width: 72px; }
+    input, .kg { font-size: 18px; }
+    .kg, .btn { height: 48px; }
+    .seg button { height: 46px; padding: 0 16px; font-size: 16px; }
+    .btn { font-size: 16px; padding: 0 14px; }
+    .weeks { column-gap: 10px; }
+    .wk-marks { gap: 3px; }
+    .mk { width: min(24px, 5.4vw); height: min(24px, 5.4vw); }
+    .ar-head { gap: 4px; }
+    .ar-ctl { gap: 0; }
+    .sw { height: 44px; padding: 0 6px; font-size: 16px; }
+    .ib { width: 44px; height: 44px; }
+    .ib svg { width: 22px; height: 22px; }
+  }
+  /* The Dialog card's Page size (K319): a centred modal 960 wide over the week under the scrim,
+     48 from the top and the bottom in the app (here the body is drawn whole). The type is the
+     modal's title, in its head at the left, before Arrange sections and ×. */
+  .stage { position: relative; display: grid; }
+  .stage > .week, .stage > .sheet { grid-area: 1 / 1; }
+  .stage > .week { position: relative; }
+  .stage > .week::after { content: ''; position: absolute; inset: 0; background: var(--scrim); opacity: 0.4; }
+  .sheet { position: relative; z-index: 1; justify-self: center; width: min(960px, calc(100% - 32px)); margin: 48px 0; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .stage.solo { max-width: 960px; }
+  .stage.solo .sheet { width: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .shead { padding: 20px 20px 0 32px; }
+  .shead > .type.label { margin: 0 auto 0 0; }
+  .sbody { padding: 0 32px 32px; }
+  .type.label.folded-only { display: none; }
+  /* Rows of two columns (K320): two halves 1:1, a wide section and a half 8:5, 48 apart. */
+  .srow { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 48px; }
+  .srow[data-cols="halves"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .srow[data-cols="wide-first"] { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+  .srow[data-cols="wide-last"] { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
+  .sbody.cut .srow:first-child .sec { border-top: 0; padding-top: 0; }
+  /* The label column (K321): each label 176 wide at the left, its value 24 to its right, one
+     field to a line, each line at least a control's height; a control too wide wraps under. */
+  .group { display: grid; grid-template-columns: 176px minmax(0, 1fr); column-gap: 24px; align-items: center; min-height: 60px; margin-bottom: 20px; }
+  .group .hint { grid-column: 2; }
+  .prows, .fields { display: flex; flex-direction: column; gap: 8px; }
+  .prow, .wrow { display: contents; }
+  .field { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 24px; row-gap: 8px; min-height: 60px; }
+  .field > .label { flex: 0 0 176px; }
+  .field > input { flex: 1 1 0; }
+  .field > .link, .field > .err { margin-left: 200px; }
+  .prow .field.narrow, .prow .field.times { flex: none; }
+  .prow .field.times input { width: auto; min-width: 0; }
+  .wgt { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  dl.plan { grid-template-columns: 176px minmax(0, 1fr); gap: 16px 24px; align-items: baseline; }
+  dl.plan div { display: contents; }
+  /* The segments at the app's page size: 16px a side, so Measure (272 at 1280) sits beside its label. */
+  .field .seg button { padding: 0 14px; }
+  @container fs (max-width: 639px) {
+    .stage > .week::after { display: none; }
+    .sheet { width: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+    .shead { padding: 8px 8px 0 16px; }
+    .shead > .type.label { display: none; }
+    .type.label.folded-only { display: block; }
+    .sbody { padding: 0 16px 24px; }
+    .srow[data-cols] { grid-template-columns: minmax(0, 1fr); }
+    .group, dl.plan { grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; }
+    .group { min-height: 48px; }
+    .field { column-gap: 12px; min-height: 48px; }
+    .field > .label { flex-basis: 124px; }
+    .field > .link, .field > .err { margin-left: 136px; }
+  }
+  /* The compact modal (K326 to K331, mockup 261217-compact-activity-modal), at u = 1: drawn by the
+     first examples on their own classes (cm-). Text 16, headings 18, the name 28, controls 36 (44
+     folded), a 112 label column. The examples after them keep the parts' behaviour; their sizes
+     follow the block after this one. */
+  .cm { --c-text: 16px; --c-h2: 18px; --c-control: 36px; --c-label-col: 112px; --c-gap: 12px; }
+  .cm .sheet { width: min(960px, calc(100% - 32px)); margin: 48px 0; }
+  .cm-head { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px 8px 24px; border-bottom: 1px solid var(--line); }
+  .cm-id { display: flex; align-items: flex-end; gap: 0 40px; margin-right: auto; min-width: 0; }
+  .cm-kind { margin: 0; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+  .cm-head h1.title-1 { margin: 0; font-size: 28px; line-height: 1.15; }
+  .cm-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; width: 280px; margin-bottom: 4px; font-size: 16px; }
+  .cm-group label { font-weight: 600; }
+  .cm-group input { font-size: 16px; }
+  .cm-acts { display: flex; align-items: center; gap: 4px; }
+  .cm .btn { height: 36px; padding: 0 12px; gap: 8px; font-size: 16px; }
+  .cm .btn svg { width: 20px; height: 20px; }
+  .cm .ib, .cm .ib.close { width: 40px; height: 40px; }
+  .cm .ib svg, .cm .ib.close svg { width: 24px; height: 24px; }
+  .cm-body { padding: 12px 24px 18px; }
+  .cm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+  .cm-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .cm-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .cm-sec > h2 { margin: 0; font: 600 18px / 1.3 var(--font-sans); }
+  .cm-sec > .cm-in { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .cm .kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 28px; font-size: 16px; }
+  .cm .kv > .label { font-size: 16px; }
+  .cm .kv input { font-size: 16px; padding: 0; }
+  .cm .seg { justify-self: start; }
+  .cm .seg button { height: 34px; padding: 0 12px; font-size: 16px; line-height: 22px; }
+  .cm .note-body { font-size: 16px; line-height: 1.45; }
+  .cm .lede, .cm .fromline { font-size: 16px; line-height: 22px; }
+  /* The plan's numbers as a table (K328): headings over one row of numbers. */
+  .cm-table { width: max-content; border: 1px solid var(--control-border); border-radius: var(--radius-md); border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--panel); font-size: 16px; }
+  .cm-table th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 600; }
+  .cm-table td { padding: 0; }
+  .cm-table th + th, .cm-table td + td { border-left: 1px solid var(--line); }
+  .cm-table input { width: 84px; padding: 6px 10px; font-size: 16px; }
+  .cm-table .wide input { width: 124px; }
+  .cm-table input:focus-visible { outline-offset: -2px; }
+  /* Weight's kg box (K329): right after In kg, at the control's height, "kg" inside it. */
+  .cm-kg { display: inline-flex; align-items: center; width: 92px; height: 36px; margin-left: 8px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); font-size: 16px; }
+  .cm-kg input { flex: 1; width: 0; padding: 0; font-size: 16px; }
+  .cm-kg span { padding-left: 4px; color: var(--ink-secondary); }
+  .cm-kg:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .cm-kg input:focus-visible { outline: none; }
+  .cm .weeks { column-gap: 14px; }
+  .cm .wk { padding: 3px 0; font-size: 16px; line-height: 1.3; }
+  .cm .wk-marks { gap: 4px; }
+  .cm .mk { width: 18px; height: 18px; }
+  .cm-work { display: flex; flex-direction: column; gap: 10px; }
+  .cm-work-head { display: flex; justify-content: space-between; align-items: center; }
+  .cm-work-head h3 { margin: 0; font: 600 16px / 1.3 var(--font-sans); }
+  .cm-legend { display: flex; gap: 16px; color: var(--ink-secondary); font-size: 16px; }
+  .cm-legend i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; border: 1px solid var(--ink-secondary); border-radius: 2px; }
+  .cm-legend i.d { background: var(--pen); border-color: var(--pen); }
+  .cm-bars { display: flex; align-items: flex-end; gap: 14px; height: 88px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+  .cm-bars span { flex: 1; position: relative; border: 1px solid var(--ink-secondary); border-bottom: 0; border-radius: 2px 2px 0 0; }
+  .cm-bars b { position: absolute; inset: auto 0 0; background: var(--pen); }
+  /* The looks (K326). Tiles: each section on a tile. Dividers: a line after each heading and between
+     the columns. Header bands: each heading on a band. */
+  .cm[data-section-look="tiles"] .cm-sec { padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--tile); }
+  .cm[data-section-look="tiles"] .wk-count[data-met] { color: var(--ink); text-decoration-color: var(--pen); }
+  .cm[data-section-look="dividers"] .cm-sec > h2 { display: flex; align-items: center; gap: 12px; }
+  .cm[data-section-look="dividers"] .cm-sec > h2::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+  .cm[data-section-look="dividers"] .cm-col { gap: 18px; }
+  .cm[data-section-look="dividers"] .cm-cols { column-gap: 0; }
+  .cm[data-section-look="dividers"] .cm-col + .cm-col { margin-left: 20px; padding-left: 20px; border-left: 1px solid var(--line); }
+  .cm[data-section-look="bands"] .cm-sec > h2 { padding: 5px 10px; border-radius: var(--radius-sm); background: var(--tile); }
+  .cm[data-section-look="bands"] .cm-sec > .cm-in { padding-inline: 2px; }
+  .cm[data-section-look="bands"] .cm-col { gap: 16px; }
+  /* Arranging (K327): two lists side by side, a caption over each; each row its heading, Show, up,
+     down and the move across. */
+  .cm-cap { margin: 0 0 6px; color: var(--ink-secondary); font-size: 16px; font-weight: 600; }
+  .cm-sec.cm-ar { flex-direction: row; align-items: center; gap: 4px; }
+  .cm[data-section-look="dividers"] .cm-sec.cm-ar { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .cm[data-section-look="dividers"] .cm-sec.cm-ar > h2::after { display: none; }
+  .cm-ar h2 { flex: 1; min-width: 0; }
+  .cm .sw { height: 36px; font-size: 16px; }
+  .cm[data-section-look="tiles"] .cm-sec.cm-ar { padding-block: 6px; }
+  .look-pick { margin: 0 0 var(--space-3); }
+  @container fs (max-width: 639px) {
+    .cm .sheet { width: 100%; margin: 0; }
+    .cm-head { border-bottom: 0; padding: 8px 8px 0 16px; justify-content: flex-end; }
+    .cm-id { display: none; }
+    .cm-body { padding: 4px 16px 24px; }
+    .cm-phone-id { display: block !important; margin-bottom: 12px; }
+    .cm-cols { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+    .cm[data-section-look="dividers"] .cm-col + .cm-col { margin-left: 0; padding-left: 0; border-left: 0; }
+    .cm .btn, .cm .seg button { height: 44px; }
+    .cm .ib, .cm .ib.close { width: 44px; height: 44px; }
+    .cm .kv:has(.seg) { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+    .cm-kg { height: 44px; }
+    .cm-arrange .cm-cols { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* The parts' examples after the compact ones, at the compact sizes (K330). */
+  h2.title-2 { font-size: 18px; line-height: 24px; }
+  h1.title-1 { font-size: 28px; line-height: 32px; }
+  .type.label, .field > .label, dl.plan dt, .group > .label, .lede, .fromline, .note-body, input, .kg, .link, dl.plan dd, .wk { font-size: 16px; line-height: 22px; }
+  .seg button { height: 34px; padding: 0 12px; font-size: 16px; }
+  .btn, .kg { height: 36px; font-size: 16px; }
+  .field { min-height: 28px; }
+  .group { grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; min-height: 28px; }
+  .field > .label { flex-basis: 112px; }
+  .field { column-gap: 12px; }
+  .field > .link, .field > .err { margin-left: 124px; }
+  dl.plan { grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; }
+  .sec { gap: 6px; padding: 12px 0; }
+  .sec > .content { gap: 10px; }
+}
+
+/* =================== What this mockup adds, after the card's block. =================== */
+
+/* ---- The modal in its window: centred, as tall as its content, up to the window less 48px at
+   each end (Dialog card, Page size, compact; K319, K330); the head and the foot stay put while
+   the body scrolls. Folded, it covers the screen. ---- */
+.fs .scrim { position: absolute; inset: 0; z-index: 20; background: var(--scrim); opacity: 0.4; }
+.fs .dlg { position: absolute; z-index: 21; inset: 0; margin: auto; width: 960px; height: fit-content; max-height: calc(100% - 96px);
+           display: flex; flex-direction: column; background: var(--panel); color: var(--ink);
+           border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+.fs .dlg > .cm-head { flex: none; }
+.fs .dlg > .cm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.fs[data-shape="phone"] .dlg { inset: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
+.fs[data-shape="phone"] .cm-phone-id { display: block; margin-bottom: 12px; }
+.fs[data-shape="phone"] .cm-phone-id h1.title-1 { font-size: 26px; line-height: 1.15; }
+.fs[data-shape="phone"] .cm-phone-id .cm-group { width: auto; margin-top: 8px; }
+.fs .cm-phone-id { display: none; }
+.fs .cm-head h1.title-1, .fs .cm-phone-id h1.title-1 { margin: 0; }
+.fs .cm-body > .lede { margin: 0 0 10px; }
+.fs .cm-cols { position: relative; }
+.fs .cm-cols[data-one] { grid-template-columns: minmax(0, 1fr); }
+/* The name field (TitleField): "Name" in ink-secondary while empty. */
+.fs .namefield[data-empty]::before { content: "Name"; color: var(--ink-secondary); }
+.fs .cm-group[data-disabled] { opacity: 0.4; }
+
+/* ---- A section's heading line: the heading, and what this mockup puts beside it (Q2's grip and
+   Show; Q3 A's notes switch). The card's heading (`.cm-sec > h2`) at the same size. ---- */
+.fs .am-hl { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 23px; }
+.fs .am-hl > h2 { flex: 1; min-width: 0; margin: 0; font: 600 18px / 1.3 var(--font-sans); }
+.fs .am-hl .sw { margin-block: -7px; margin-right: -8px; }
+.fs[data-shape="phone"] .am-hl .sw { margin-block: -10px; }
+
+/* ---- Q1: the foot. A 1px line over it; Add another, then Delete, at its right end. ---- */
+.fs .am-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px;
+               padding: var(--candidate-foot-pad); border-top: 1px solid var(--line); }
+.fs[data-shape="phone"] .am-foot { padding: 10px 16px 14px; }
+.fs .am-foot .btn { align-self: center; }
+.fs .btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Q1 A: a pale red fill, error-ink words and icon. */
+.fs .dlg[data-q1="a"] .am-del { background: var(--candidate-danger-fill); border-color: var(--candidate-danger-fill); color: var(--error-ink); }
+.fs .dlg[data-q1="a"] .am-del:hover, .fs .dlg[data-q1="a"] .am-del.is-hover { background: var(--candidate-danger-fill-hover); border-color: var(--candidate-danger-fill-hover); }
+/* Q1 B: no fill, an error-ink edge and words; the tile under the pointer, as an outlined button. */
+.fs .dlg[data-q1="b"] .am-del { background: transparent; border-color: var(--error-ink); color: var(--error-ink); }
+.fs .dlg[data-q1="b"] .am-del:hover, .fs .dlg[data-q1="b"] .am-del.is-hover { background: var(--tile); }
+/* Delete's tooltip (Tooltip card): ink, on-ink 14px semibold, radius-sm, 6px by 10px; here over
+   the button (the card's `side`), since the button ends the modal, and on two lines. */
+.fs .am-tipwrap { position: relative; display: inline-flex; }
+.fs .am-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 30;
+              width: max-content; max-width: var(--candidate-tip-max); white-space: pre-line; text-align: left;
+              background: var(--ink); color: var(--on-ink); font: 600 14px / 1.35 var(--font-sans);
+              padding: 6px 10px; border-radius: var(--radius-sm); pointer-events: none; }
+.fs .am-tip[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .fs .am-tip { animation: am-fade 120ms ease-out; } }
+@keyframes am-fade { from { opacity: 0; } }
+
+/* The question Delete asks (ConfirmDialog card, at the page's size). */
+.fs .am-cscrim { position: absolute; inset: 0; z-index: 40; background: var(--scrim); opacity: 0.4; }
+.fs .am-confirm { position: absolute; z-index: 41; inset: 0; margin: auto; width: min(600px, calc(100% - 32px)); height: fit-content;
+                  display: flex; flex-direction: column; gap: 16px; padding: 32px;
+                  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+.fs .am-confirm h2 { margin: 0; font: 600 27px / 1.25 var(--font-sans); }
+.fs .am-confirm p { margin: 0; font: 400 19px / 1.45 var(--font-sans); }
+.fs .am-cacts { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.fs .am-confirm .btn { height: 60px; padding: 0 22px; font-size: 19px; }
+.fs .am-confirm .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.fs .am-confirm .btn.primary:hover { background: color-mix(in srgb, var(--ink) 88%, var(--canvas)); }
+.fs[data-shape="phone"] .am-confirm { padding: 16px; }
+.fs[data-shape="phone"] .am-confirm h2 { font-size: 22px; }
+.fs[data-shape="phone"] .am-confirm p { font-size: 18px; }
+.fs[data-shape="phone"] .am-confirm .btn { height: 48px; font-size: 16px; padding: 0 16px; }
+
+/* ---- Q2: arranging by dragging. Each tile keeps its column; a grip leads its heading line and
+   Show ends it. ---- */
+.fs .am-grip { flex: none; display: grid; place-items: center; width: 32px; height: 36px; margin: -7px 0 -7px -8px; padding: 0;
+               border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-secondary);
+               cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.fs .am-grip svg.i { width: 20px; height: 20px; }
+.fs .am-grip:hover, .fs .am-grip[aria-pressed="true"] { color: var(--ink); background: var(--candidate-grip-hover); }
+.fs[data-shape="phone"] .am-grip { width: 40px; height: 44px; margin: -11px 0 -11px -10px; }
+.fs[data-shape="phone"] .am-grip svg.i { width: 22px; height: 22px; }
+.fs .dlg[data-arranging] .cm-col { min-height: 64px; }
+.fs .dlg[data-arranging] .cm-sec { -webkit-user-select: none; user-select: none; }
+/* A hidden section, while arranging: a faded tile, its edge dashed, its words quiet. */
+.fs .dlg[data-arranging] .cm-sec[data-hidden] { background: transparent; border-style: dashed; border-color: var(--control-border); }
+.fs .dlg[data-arranging] .cm-sec[data-hidden] h2 { color: var(--ink-secondary); }
+.fs .dlg[data-arranging] .cm-sec[data-hidden] > .cm-in { opacity: 0.4; }
+/* Q2 B: each tile shrinks to its heading line while arranging. */
+.fs .dlg[data-q2="b"][data-arranging] .cm-sec > .cm-in { display: none; }
+.fs .dlg[data-q2="b"][data-arranging] .cm-sec { padding-block: 8px; }
+/* A tile on the move: it lifts off the page and follows the grip. */
+.fs .dlg .cm-sec.am-lifted { position: absolute; z-index: 10; margin: 0; background: var(--candidate-lift-fill);
+                             border-color: var(--candidate-lift-edge); box-shadow: var(--shadow-overlay); cursor: grabbing; }
+.fs .dlg .cm-sec.am-lifted .am-grip { cursor: grabbing; }
+/* A tile the keyboard carries: lifted in place. */
+.fs .dlg .cm-sec.am-carried { position: relative; z-index: 10; background: var(--candidate-lift-fill); border-color: var(--candidate-lift-edge); box-shadow: var(--shadow-overlay); }
+/* Where it will land. */
+.fs .am-slot { flex: none; border: 1.5px dashed var(--candidate-slot-edge); border-radius: var(--radius-lg); }
+.fs .am-empty { display: none; margin: 0; padding: 12px 0; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+.fs .dlg[data-arranging] .cm-col:not(:has(> .cm-sec:not(.am-lifted), > .am-slot)) > .am-empty { display: block; }
+
+/* ---- Q3 B: the notes' quiet button, under them. ---- */
+.fs .am-notes-btn { margin-left: -12px; }
+.fs .am-notes-btn.btn { align-self: flex-start; }
+.fs[data-shape="phone"] .dlg .sw { height: 44px; }
+.fs[data-shape="phone"] .wc-col:nth-child(7) .wc-wl { visibility: hidden; }

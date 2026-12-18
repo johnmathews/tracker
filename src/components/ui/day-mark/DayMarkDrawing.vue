@@ -7,6 +7,9 @@ import { BOX_PATH, FACE_EYES, MARK_DRAWINGS, MARK_PENS, markLook, markVariation 
 
 const STAMP_PATH = MARK_DRAWINGS.solid
 
+// Its class and attributes go to the drawing, not to the count beside it (`chipCount`).
+defineOptions({ inheritAttrs: false })
+
 const props = withDefaults(
   defineProps<{
     /** The mark, or `null` for an empty box. */
@@ -24,8 +27,21 @@ const props = withDefaults(
     seed?: string
     /** A run's day (K240): the count drawn is its days of recovery, one less than it stores. */
     recovery?: boolean
+    /**
+     * The count at the pill's size (K342): HTML text over the drawing at `--fs-chip`, in place of
+     * the drawing's own, which could only scale with the drawing. The parent is `relative`, with the
+     * drawing centred in it (DayMark's button, a folded group's box).
+     */
+    chipCount?: boolean
   }>(),
-  { set: 'squiggles', count: 0, small: false, seed: undefined, recovery: false },
+  {
+    set: 'squiggles',
+    count: 0,
+    small: false,
+    seed: undefined,
+    recovery: false,
+    chipCount: false,
+  },
 )
 
 /** The marker drawing's turn and tilt (K203); a tick or face symbol stays upright. */
@@ -50,14 +66,16 @@ const look = computed(() =>
   shows through marker. A counted day (K198) is the solid fill in its pen in any set, with the
   count on it in the serif at 700, half the drawing's height, in paper (canvas) on either pen, as
   a stamped set draws its symbol (K202). Drawn small (Recent weeks), the count is three quarters
-  of the drawing's height (K199). A run's day draws its days of recovery the same way, 0 to 3
-  (K240). With a `seed`, the marker drawing turns and tilts as that box's
-  own (K203); the box, the count and a tick or face stay upright. Being part of the drawing, it
-  scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
+  of the drawing's height (K199). With `chipCount` (DayMark, a folded group's box) the count is a
+  span over the drawing at the pill's size, `--fs-chip` (K342), not part of the drawing. A run's
+  day draws its days of recovery the same way, 0 to 3 (K240). With a `seed`, the marker drawing
+  turns and tilts as that box's own (K203); the box, the count and a tick or face stay upright.
+  The rest, being the drawing, scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
   each set with it. An empty box darkens on hover of the enclosing `group`.
 -->
 <template>
   <svg
+    v-bind="$attrs"
     data-slot="day-mark-box"
     aria-hidden="true"
     viewBox="0 0 36 36"
@@ -124,7 +142,7 @@ const look = computed(() =>
       "
     />
     <text
-      v-if="counted"
+      v-if="counted && !chipCount"
       data-slot="day-mark-count"
       x="18"
       y="18"
@@ -138,4 +156,11 @@ const look = computed(() =>
       {{ shown }}
     </text>
   </svg>
+  <span
+    v-if="counted && chipCount"
+    data-slot="day-mark-count"
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 grid place-items-center font-serif text-(length:--fs-chip) leading-none font-bold text-canvas [font-variant-numeric:lining-nums]"
+    >{{ shown }}</span
+  >
 </template>

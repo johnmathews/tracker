@@ -16,6 +16,7 @@ import {
   type Placed,
   type Row,
 } from '@/lib/rowOrder'
+import { headOver } from '@/composables/screenSprint'
 
 /** A row's grip (RowGrip card): the one place a row is picked up by. */
 export const GRIP = '[data-slot="row-grip"]'
@@ -230,11 +231,13 @@ export function useRowArrange(o: RowArrangeOptions) {
       lift.value = { ...lift.value!, dy, tag }
     }
 
-    // Near the window's top (under the bar) or its foot, the page scrolls under the row.
+    // Near the window's top (under the bar and the stuck day names, K344) or its foot, the page
+    // scrolls under the row.
     const barHeight = parseFloat(getComputedStyle(root).getPropertyValue('--bar-height')) || 0
+    const over = barHeight + headOver(grip)
     const edge = (): void => {
       if (started) {
-        if (lastY < barHeight + EDGE_PX) window.scrollBy(0, -EDGE_STEP)
+        if (lastY < over + EDGE_PX) window.scrollBy(0, -EDGE_STEP)
         else if (lastY > window.innerHeight - EDGE_PX) window.scrollBy(0, EDGE_STEP)
         update()
       }

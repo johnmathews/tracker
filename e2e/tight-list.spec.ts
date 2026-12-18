@@ -1,9 +1,10 @@
-// A list taller than the window tightens (3A): a tracker's screen whose rows, at today's sizes,
-// run past the window under the week band marks itself tight (`data-tight`). Folded, each name
-// line has 4px above it and each line of boxes is 52px, its boxes as big as before; unfolded, the
-// rows' floor drops, 56px to 48px, and 52px to 46px on a phone on its side. A list that fits keeps
-// today's sizes. The mark is decided on the untightened list, so tightening never undoes it, and
-// Edit plan keeps the view's rows (K281).
+// A list taller than the window tightens (3A, K340): a tracker's screen whose rows, at today's
+// sizes, run past the window under the week band marks itself tight (`data-tight`). Folded, each
+// name line has 4px above it and each line of boxes is 52px on a phone, its boxes as big as before;
+// unfolded, the rows' floor drops, 56px to 48px, and 52px to 46px on a phone on its side, while
+// every row stays one height and every box the row less 8px. A list that fits keeps today's sizes.
+// The mark is decided on the untightened list, so tightening never undoes it, and Edit plan keeps
+// the view's rows (K281).
 import { expect, test, type Page } from '@playwright/test'
 import { openApp, rowPitch, rowsOnScreen, settle } from './support'
 
@@ -57,8 +58,9 @@ test.describe('a phone upright, 390×844', () => {
     expect(s.line).toBeCloseTo(52, 1)
     // A box is the day's width that holds it, not its line: 44px, as at today's sizes.
     expect(s.box).toBeCloseTo(43.97, 0)
-    // Five whole rows at today's sizes (chips, and two notes); seven tightened.
-    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(7)
+    // Every row two lines, as two of them have notes (K340): four whole rows at today's sizes; six
+    // tightened.
+    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(6)
   })
 
   test('five rows fit, keep today’s sizes and carry no mark', async ({ page }) => {
@@ -92,7 +94,7 @@ test.describe('a phone upright, 390×844', () => {
     await page.waitForTimeout(500)
     expect(await flips()).toBe(0)
     // Taller, until the untightened list fits: the mark goes, once.
-    await page.setViewportSize({ width: 390, height: 1400 })
+    await page.setViewportSize({ width: 390, height: 1700 })
     await settle(page)
     await expect(screen(page)).not.toHaveAttribute('data-tight')
     // Back, and between: tight again, once, and it stays.
@@ -221,7 +223,7 @@ test.describe('a laptop, 1280×800', () => {
     )
   }
 
-  test('nine rows, two with notes: each row its own height, 2px round each name, all nine whole', async ({
+  test('nine rows, two with notes: every row one height, two lines, 2px round each name', async ({
     page,
   }) => {
     await openApp(page, { moreExercises: 4 })
@@ -231,18 +233,37 @@ test.describe('a laptop, 1280×800', () => {
     expect(rows.filter((r) => r.second)).toHaveLength(2)
     for (const r of rows) {
       expect(r.padTop, `${r.name}: space above the name`).toBeCloseTo(2, 1)
-      expect(r.padBottom, `${r.name}: space below the name`).toBeCloseTo(2, 1)
-      if (r.second) expect(r.h, `${r.name}: a noted row stays tall`).toBeGreaterThan(52)
-      else {
-        expect(r.h, `${r.name}: a one-line row drops`).toBeLessThanOrEqual(52)
-        expect(r.h, `${r.name}: no row under the floor`).toBeGreaterThanOrEqual(48)
-      }
-      // One box size in every row, centred in its row however tall the row is.
-      expect(r.box, `${r.name}: its box`).toBeCloseTo(rows[0]!.box!, 1)
+      // The row's 1px rule takes the other pixel below.
+      expect(r.padBottom, `${r.name}: space below the name`).toBeCloseTo(1, 1)
+      // A two-line row already needs more than the 48px floor: its two lines and 12px (K340).
+      expect(r.h, `${r.name}: one height for every row`).toBeCloseTo(70.05, 0)
+      // The box is the row less 8px in every row, centred in it.
+      expect(r.box, `${r.name}: its box`).toBeCloseTo(r.h - 8, 0)
       expect(Math.abs(r.off!), `${r.name}: its box off centre`).toBeLessThanOrEqual(1)
     }
-    // Six whole rows at today's sizes (every row 81px, the noted rows' height); nine tightened.
-    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(9)
+    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(7)
+  })
+
+  test('thirteen rows without a note tighten to the 48px floor, one line each', async ({
+    page,
+  }) => {
+    await openApp(page, {
+      moreExercises: 8,
+      seed: (s) => {
+        s.exercise.details = {} as typeof s.exercise.details
+        s.exercise.detailRevs = {} as typeof s.exercise.detailRevs
+      },
+    })
+    await expect(screen(page)).toHaveAttribute('data-tight', '')
+    const rows = await laptopRows(page)
+    expect(rows.filter((r) => r.second)).toHaveLength(0)
+    for (const r of rows) {
+      expect(r.h, r.name).toBeCloseTo(48, 0)
+      // The row less 8px is under the box's 44px least.
+      expect(r.box, r.name).toBeCloseTo(44, 0)
+    }
+    // Eleven whole rows of thirteen at 48px.
+    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(11)
   })
 
   test('pin: six rows, whose last ends inside the window, carry no mark and keep today’s sizes', async ({
@@ -251,11 +272,11 @@ test.describe('a laptop, 1280×800', () => {
     await openApp(page, { moreExercises: 1 })
     await expect(screen(page)).not.toHaveAttribute('data-tight')
     expect((await rowsOnScreen(page, 'exercise')).whole).toBe(6)
-    // Every row the noted rows' height, 8px round each name, the boxes 86% of the row.
+    // Every row one height, sharing the screen, 6px round its lines, the boxes the row less 8px.
     for (const r of await laptopRows(page)) {
-      expect(r.h, r.name).toBeCloseTo(80.9, 0)
-      expect(r.padTop, r.name).toBeCloseTo(8, 1)
-      expect(r.box, r.name).toBeCloseTo(68.7, 0)
+      expect(r.h, r.name).toBeCloseTo(80, 0)
+      expect(r.padTop, r.name).toBeCloseTo(6, 1)
+      expect(r.box, r.name).toBeCloseTo(r.h - 8, 0)
     }
   })
 
@@ -281,11 +302,13 @@ test.describe('a laptop, 1280×800', () => {
     const flips = await countFlips(page)
     await page.waitForTimeout(500)
     expect(await flips()).toBe(0)
-    // 1000 tall, the untightened list fits: the mark goes, once, and today's sizes come back.
+    // 1000 tall, the untightened list fits: the mark goes, once, and the rows share the screen,
+    // still one height.
     await page.setViewportSize({ width: 1280, height: 1000 })
     await settle(page)
     await expect(screen(page)).not.toHaveAttribute('data-tight')
-    for (const r of await laptopRows(page)) expect(r.h, r.name).toBeCloseTo(80.9, 0)
+    const at1000 = (await laptopRows(page)).map((r) => r.h)
+    for (const h of at1000) expect(h).toBeCloseTo(at1000[0]!, 1)
     // 800 again: tight, once, and it stays, at the rows' sizes before.
     await page.setViewportSize({ width: 1280, height: 800 })
     await settle(page)
@@ -295,7 +318,7 @@ test.describe('a laptop, 1280×800', () => {
     expect((await laptopRows(page)).map((r) => r.h)).toEqual(at800)
   })
 
-  test('a folded group keeps its names’ line and its members, opened, drop as rows do', async ({
+  test('a folded group’s names are its second line, and every row stays one height, folded or open', async ({
     page,
   }) => {
     await openApp(page, { moreExercises: 4, groups: { pu: 'Upper body', pl: 'Upper body' } })
@@ -303,17 +326,18 @@ test.describe('a laptop, 1280×800', () => {
     const folded = await laptopRows(page)
     const group = folded.find((r) => r.name.startsWith('Upper body'))!
     expect(group.second, 'the group’s names').toBe(true)
-    expect(group.h, 'the folded group stays tall').toBeGreaterThan(52)
     expect(group.padTop).toBeCloseTo(2, 1)
-    expect(group.box, 'the group’s box, as big as a row’s').toBeCloseTo(folded.at(-1)!.box!, 1)
-    expect(Math.abs(group.off!)).toBeLessThanOrEqual(1)
-    for (const r of folded.filter((r) => !r.second)) expect(r.h, r.name).toBeLessThanOrEqual(52)
-    // Opened, Pull-ups, one line, drops; Push-ups, with its note, stays tall.
+    for (const r of folded) {
+      expect(r.h, r.name).toBeCloseTo(group.h, 1)
+      expect(r.box, `${r.name}: its box, as big as a row’s`).toBeCloseTo(group.box!, 1)
+      expect(Math.abs(r.off!)).toBeLessThanOrEqual(1)
+    }
+    // Opened, Pull-ups, one line, and Push-ups, with its note, are one height.
     await screen(page).getByTestId('group-toggle').click()
     await settle(page)
     await expect(screen(page)).toHaveAttribute('data-tight', '')
     const open = await laptopRows(page)
-    expect(open.find((r) => r.name.startsWith('Pull-ups'))!.h).toBeLessThanOrEqual(52)
-    expect(open.find((r) => r.name.startsWith('Push-ups'))!.h).toBeGreaterThan(52)
+    const pull = open.find((r) => r.name.startsWith('Pull-ups'))!
+    expect(open.find((r) => r.name.startsWith('Push-ups'))!.h).toBeCloseTo(pull.h, 1)
   })
 })

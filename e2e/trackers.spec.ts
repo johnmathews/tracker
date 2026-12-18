@@ -202,12 +202,13 @@ test('a press on an exercise with 2 sets counts one, past the goal too; a long p
   await expect(box).toHaveAccessibleName('Dips, Wednesday 21 October, today, 2 of 2 sets')
   await expect(fill).toHaveClass(/(^|\s)text-pen(\s|$)/)
   await expect(count).toHaveText('2')
-  // The count is about half the drawing's height, on the fill.
+  // The count is the chips' size (K342), centred on the fill.
+  const size = (l: typeof count) => l.evaluate((el) => getComputedStyle(el).fontSize)
+  expect(await size(count)).toBe(await size(grid.getByTestId('item-detail').first()))
   const svg = (await box.locator('[data-slot="day-mark-box"]').boundingBox())!
   const text = (await count.boundingBox())!
-  expect(text.height / svg.height).toBeGreaterThan(0.35)
-  expect(text.height / svg.height).toBeLessThan(0.75)
-  expect(Math.abs(text.x + text.width / 2 - (svg.x + svg.width / 2))).toBeLessThan(3)
+  expect(Math.abs(text.x + text.width / 2 - (svg.x + svg.width / 2))).toBeLessThan(1)
+  expect(Math.abs(text.y + text.height / 2 - (svg.y + svg.height / 2))).toBeLessThan(1)
 
   // Read back from the server after a reload, the count is still there.
   await page.reload()

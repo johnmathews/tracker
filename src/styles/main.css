@@ -65,13 +65,15 @@
 
 /*
  * The planner's sizes, which follow the screen (WeekGrid card, Filling the screen). `--u` is 1 on
- * a 1280×800 screen, held between 0.75 and 1.6; folded, `--n` is 1 on a phone and up to 1.4 on an
- * iPad held upright. Components read the named sizes; a type class beside one keeps its font and
+ * a 1280×800 screen, held between 0.75 and 1.6; `--g`, the rows' and boxes' scale, is the same
+ * measure held up to 2.4, so they keep growing on a 4K screen after the type stops (K340); folded,
+ * `--n` is 1 on a phone and up to 1.4 on an iPad held upright. Components read the named sizes; a type class beside one keeps its font and
  * weight, and the size follows the screen. Edit plan's rows and boxes take the size of the view
  * it was opened from (K281, below); paper keeps the fixed 76px cell.
  */
 :root {
   --u: clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 1.6px);
+  --g: clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 2.4px);
   --n: clamp(1px, calc(100vw / 600), 1.4px);
   --screen-pad-x: calc(var(--u) * 48);
   --screen-pad-top: calc(var(--u) * 28);
@@ -88,6 +90,12 @@
   --edit-screen-top: var(--screen-gap-top);
   --edit-arrow-top: var(--screen-gap-top);
   --grid-name-w: calc(var(--u) * 320);
+  /* The WeekGrid's name column (K343): clamp(320u, the tracker's widest name line, 40% of the
+     grid's width). The track fits its cells' content up to 40%, and each name cell is at least
+     --grid-name-w wide (TrackerRow, GroupRow), so the grid measures its own names: a name line is
+     the name, its chips, the gaps between them and the 12u after them (the cell's right padding);
+     the note's line takes no width in it. Past 40% a name is cut. */
+  --grid-name-track: fit-content(40%);
   --grid-row-min: 76px;
   --grid-row-max: 76px;
   /* An open group's heading line (K279, GroupRow card): shorter than a row, with no boxes. */
@@ -183,11 +191,26 @@
   --grid-box-h: var(--grid-box-loose);
   /* Folded, the space above each row's name line. */
   --grid-name-top: calc(var(--n) * 10);
-  /* Unfolded, the space above and below a row's name, and how the rows fill the grid: each as
-     tall as the tallest (1fr), centred in it. A tight list on a laptop changes all three (below). */
-  --grid-name-y: 8px;
-  --grid-row-fill: 1fr;
-  --grid-align: center;
+  /* A week row's lines (K340, WeekGrid card, Two lines a row): the name's line, then the note's,
+     cut to one. A grid where any row shows a second line (`data-two-lines`, TrackerGrid) gives
+     every row both, so every row is one height; else each row is its name's line alone. */
+  --row-name-lh: calc(var(--fs-name) * 1.2);
+  --row-note-lh: calc(var(--fs-chip) * 1.35);
+  /* Unfolded, the space above and below a row's lines: 12px in all, as R_min counts it, the 1px
+     rule under the row taking a pixel of the space below. A tight list on a laptop takes 2px
+     (below), so a one-line row can drop to the 48px floor. */
+  --grid-name-y: 6px;
+  /* The least row before a row's lines count (K340): 56px, and 48px in a tight list (below). */
+  --grid-row-floor: 56px;
+}
+
+/* A week's lines, on its grid (TrackerGrid's `data-week-grid`): one line, or two where any row
+   shows a second (a note, a folded group's names). */
+[data-week-grid] {
+  --row-lines: var(--row-name-lh);
+}
+[data-week-grid][data-two-lines] {
+  --row-lines: calc(var(--row-name-lh) + var(--row-note-lh));
 }
 
 @media screen {
@@ -197,9 +220,11 @@
     --grid-row-max: max(76px, calc(var(--u) * 100));
   }
 
-  /* Rows share the screen's height, at least 56px each. The grid stops at 82u a row, about three
-     times a row's name (K110), or 1.25 × a day's width where that is less (TrackerGrid's
-     max-height), so a tracker with few rows keeps John's row height, from the screen's top.
+  /* Every row of a tracker is one height (K340): R = clamp(R_min, the screen's height left ÷ the
+     rows, 82g), and at most 1.25 × a day's width (K110). R_min is the row's lines and the 12px round them, at least the floor (56px). The
+     rows share the grid (1fr each, TrackerGrid), and the grid stops at 82g a row (its max-height),
+     so a tracker with few rows keeps that height, from the screen's top, and the space left goes
+     at its foot (K114). Both are worked out on the grid itself, where its lines are known.
      `--view-days` is the view's day count, on the root (App): 7, or a rolling window's 7 or 14
      (K243). Edit plan shows the Mon–Sun week, yet sizes its rows by the view it was opened from,
      so entering and leaving it moves no row (K281): its screens fill the same way (TrackerGrid,
@@ -209,40 +234,37 @@
     --view-day-w: calc(
       (100vw - 2 * var(--screen-pad-x) - var(--grid-name-w)) / var(--view-days, 7)
     );
-    --grid-row-min: 56px;
-    /* Never under the least: where fourteen days make the day narrow (a phone on its side that
-       doesn't fold), the grid's max-height counted rows shorter than they are, and the grid,
-       centred in it, pushed the days' names off the top (K284). */
+  }
+  :root:is(.planner-screens, .edit-screens) [data-week-grid] {
+    --grid-row-min: max(var(--grid-row-floor), calc(var(--row-lines) + 12px));
+    /* At most 82g, or 1.25 × a view's day where that is less (K110), which only fourteen days
+       reach, so Last 14 days' rows stay near its smaller boxes. Never under the least, so the
+       grid's max-height never counts rows shorter than they are (K284). */
     --grid-row-max: max(
       var(--grid-row-min),
-      min(calc(var(--u) * 82), calc(var(--view-day-w) * 1.25))
+      min(calc(var(--g) * 82), calc(var(--view-day-w) * 1.25))
     );
   }
   :root.edit-screens {
-    --mark-max: min(128px, calc(var(--view-day-w) * 0.86));
+    --mark-max: min(144px, calc(var(--view-day-w) * 0.86));
   }
 
-  /* A tight list (3A): a screen whose list, at the sizes above, runs past the window under the
-     week band carries `data-tight` (useTightList, decided on the list untightened, so tightening
-     never undoes it). Folded, each name line has 4px above it and each line of boxes is 52px, or
-     less where the window's share already makes it so: its boxes keep their size, which the
-     day's width sets. Unfolded, the rows' floor drops from 56px to 48px, and on a laptop or an
-     iPad each row takes its own content's height (below, K303). A list that fits keeps today's
-     sizes. Edit plan keeps the mark the view had, as it keeps the view's rows (K281). */
+  /* A tight list (3A, K340): a screen whose list, at the sizes above, runs past the window under
+     the week band carries `data-tight` (useTightList, decided on the list untightened, so
+     tightening never undoes it). It only lowers the least row: unfolded, the floor drops from 56px
+     to 48px (and the space round a name to 2px, below), so a one-line row can be 48px while a
+     two-line row, whose lines already need more, keeps its height. Every row stays one height and
+     every box the row less 8px. Folded, each name line has 4px above it and each line of boxes is
+     the day's box or 44n, whichever is less, plus 8px (`--grid-box-tight`), or less where the
+     window's share already makes it so: 52px on a phone, 68px on an iPad held upright, whose
+     boxes stay 60px. Edit plan keeps the mark the view had, as it keeps the view's rows (K281). */
   :root:is(.planner-screens, .edit-screens) [data-tight] {
-    --grid-row-min: 48px;
+    --grid-row-floor: 48px;
     --grid-name-top: calc(var(--n) * 4);
-    --grid-box-h: min(var(--grid-box-loose), 52px);
+    --grid-box-h: min(var(--grid-box-loose), var(--grid-box-tight, 52px));
   }
 }
 
-/* A tight list on a laptop or an iPad (unfolded, and not a phone on its side; mockup
-   261217-edit-plan-icons, Q7 B): rows stop taking the tallest row's height. Each is its own
-   content's height, at least the 48px floor, and a name has 2px above and below it, so a row with
-   a second line (a note, a group's names, chips that wrap) stays as tall as it needs and the rest
-   drop to the floor. The rows start at the grid's top, the space left under them. Every box is one
-   size, the floor's, centred in its row (`--mark-h`, which DayMark and a group's box read in place
-   of their cell's height). Edit plan keeps the view's mark, so the view's rows (K281). */
 /* Unfolded, Edit plan's bar holds Add tracker and the tracker on show's Delete tracker as well
    (K124, K316, K318): each action is as wide as its name and 6u either side, at least 48u, so with
    Ask the eight keep one row beside the week on this week down to about 1070px wide (980px
@@ -255,13 +277,37 @@
   }
 }
 
+/* A tight list on a laptop or an iPad (unfolded, and not a phone on its side; K340): 2px above
+   and below a row's lines, so a one-line row fits the 48px floor (a name's 44px target and 4px). */
 @media screen and (orientation: landscape) and (width >= 760px) and (height > 540px),
   screen and (orientation: portrait) and (width >= 1000px) {
   :root:is(.planner-screens, .edit-screens) [data-tight] {
-    --grid-row-fill: auto;
-    --grid-align: start;
     --grid-name-y: 2px;
-    --mark-h: var(--grid-row-min);
+  }
+}
+
+/*
+ * The day names stay (K344, WeekGrid card, Day names stay): each grid's heading row sticks at
+ * `--grid-stick`, the week band's foot on the week, the bar's in Edit plan (0 where it is out of
+ * sight, a short screen), and the window's top elsewhere (the style guide). A box, a name or a
+ * group's heading that takes keyboard focus rests below the row, ring and all (WCAG 2.4.11):
+ * TrackerGrid rests the page where the browser leaves it covered (`keepInView`), and the scroll
+ * margin keeps the browser's own scroll clear of the row. The page's scroll padding stays the
+ * band's: it is a touch screen's snap line (K98), and the row's height there would rest every
+ * screen a row lower.
+ */
+:root {
+  --grid-stick: 0px;
+}
+:root.planner-screens {
+  --grid-stick: var(--week-band);
+}
+:root.edit-screens {
+  --grid-stick: var(--bar-height, 0px);
+}
+@media screen {
+  [data-week-grid] > tbody :is(a, button) {
+    scroll-margin-top: calc(var(--grid-head-h) + 4px);
   }
 }
 
@@ -315,7 +361,7 @@
    doesn't fold (W2), and no room for the fixed week (K88). */
 @media screen and (orientation: landscape) and (height <= 540px) {
   :root:is(.planner-screens, .edit-screens) {
-    --grid-row-min: 52px;
+    --grid-row-floor: 52px;
     /* The name's button sits 4px from the header's top and its rule here (TrackerGrid's
        short:my-1). */
     --grid-head-h: calc(8px + var(--grid-head-btn) + 1px);
@@ -323,10 +369,15 @@
     /* The name's button has 4px above it and 4px of padding, so the band's foot reaches 6px. */
     --rest-foot: 6px;
   }
+  /* The chips and the notes drop out on a short screen (K284), so a row is its name's line
+     alone, whatever its grid's other rows show. */
+  [data-week-grid][data-two-lines] {
+    --row-lines: var(--row-name-lh);
+  }
   /* A tight list on a phone on its side (3A): rows of 46px, the line of boxes too where it folds
      (whose 44px is already less). */
   :root:is(.planner-screens, .edit-screens) [data-tight] {
-    --grid-row-min: 46px;
+    --grid-row-floor: 46px;
     --grid-box-h: min(var(--grid-box-loose), 46px);
   }
 }
@@ -393,16 +444,22 @@
     /* Folded, "rest" is 18px tall under the name, with 4px above and below (WeekGrid card), so a
        rest day's box has room round its words (K230). */
     --grid-head-btn: max(44px, calc(var(--fs-day) * 1.25 + 26px));
+    /* Folded, the header row is the name's button with 6px above and below it (TrackerGrid's
+       folded:my-1.5), and the ink rule: how far a focused box keeps below it (K344). */
+    --grid-head-h: calc(12px + var(--grid-head-btn) + 1px);
     /* Folded, a rest day is a box in each cell rather than a band (K230): 3px in from the column's
        edges, 4px from a box cell's top and its rule, with 8px corners. */
     --rest-inset: 3px;
     --rest-box-y: 4px;
     --rest-foot-r: 8px;
+    /* A tight list's line of boxes (K340): the day's box or 44n, whichever is less, plus 8px, so
+       a phone's stays 52px and an iPad's boxes 60px. */
+    --grid-box-tight: calc(min(calc(var(--fold-day-w) * 0.86), calc(var(--n) * 44), 144px) + 8px);
   }
   /* Folded, Edit plan's days are as wide as the view's already, a week's each, or a 14-day
      window's on a phone on its side, where the row's 44px holds the box anyway: no cap (K281). */
   :root.edit-screens {
-    --mark-max: 128px;
+    --mark-max: 144px;
   }
 }
 
@@ -416,6 +473,7 @@
   :root {
     --n: 0.9px;
     --grid-box-loose: 44px;
+    --grid-box-tight: 44px;
     --fold-day-w: minmax(0, 1fr);
     --bar-arrow-box: 48px;
     --set-mark: 44px;
@@ -539,6 +597,23 @@
   }
   @media (hover: hover) {
     [role='grid'] th[data-rest] > [data-slot='rest-day-button']:not([aria-disabled]):hover {
+      background-color: var(--rest-hover);
+    }
+  }
+  /* The copy of the day names over a sideways grid (K344, TrackerGrid) paints as the names it
+     copies: a rest day's box, an even week's shade. */
+  [data-slot='day-head-copy'][data-rest] {
+    padding-inline: var(--rest-inset);
+  }
+  [data-slot='day-head-copy'][data-shade] {
+    background-color: var(--tile);
+  }
+  [data-slot='day-head-copy'][data-rest] > [data-slot='rest-day-copy'] {
+    background-color: var(--rest-paint);
+    border-radius: var(--rest-foot-r);
+  }
+  @media (hover: hover) {
+    [data-slot='day-head-copy'][data-rest] > [data-slot='rest-day-copy']:not([data-locked]):hover {
       background-color: var(--rest-hover);
     }
   }

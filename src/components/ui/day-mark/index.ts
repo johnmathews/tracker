@@ -12,6 +12,24 @@ export { default as DayMark } from './DayMark.vue'
 export { default as DayMarkDrawing } from './DayMarkDrawing.vue'
 
 /**
+ * A box that fills its week cell on screen (DayMark card, Filling a cell; K24, K341): the button is
+ * the cell's height less 8px, from 44px up to 86% of the cell's width or 144px, and under
+ * `--mark-max` where an ancestor sets it (Edit plan keeps the view's box, K281). The cell must be a
+ * size container (the WeekGrid's day cells are): its height, `100cqh`, is the row less the 1px
+ * rule under it, so the button is that less 7px. A folded group's box takes the same size. Its
+ * one grid row is the button's height, so the drawing's height, a share of it, is square with its
+ * width and centred on the button, as the count over it is (K342).
+ */
+export const FILL_BUTTON =
+  'screen:size-[clamp(44px,calc(100cqh_-_7px),min(86cqw,var(--mark-max,144px),144px))] screen:grid-rows-[100%]'
+/**
+ * The drawing in a filling box (K341): its square, the outline's 28.75 of the drawing's 36 units,
+ * is the button less 12px, so 6px of paper shows inside the button on each side, and never smaller
+ * than before, when the drawing was 94% of the button (the square three quarters of it).
+ */
+export const FILL_DRAWING = 'screen:size-[max(94%,calc((100%_-_12px)*36/28.75))]'
+
+/**
  * The mark's drawings on a 36-unit square (DayMark card): a box drawn by hand, a little uneven like
  * one on a whiteboard, and the three ways a marker fills it. Each drawing is the outline of the
  * owner's own marker ink, lifted from a photo, straightened onto the box and traced (K17), so it is

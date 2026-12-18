@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=1900 subtitle="One week Mon–Sun, or the last 7 or 14 days: days that meet the daily pick, each name a link to its item's page, rest days (Band or Name only, four colours) toggled from the day's name, folded when narrow, and print" -->
+<!-- @dsCard group="Planner" height=2300 subtitle="One week Mon–Sun, or the last 7 or 14 days: days that meet the daily pick, each name a link to its item's page, rest days (Band or Name only, four colours) toggled from the day's name, folded when narrow, and print" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -28,9 +28,10 @@
   th[scope="row"] { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; vertical-align: middle; }
   .name { display: block; font-size: 20px; line-height: 28px; font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
-  /* K43: the name and its chips share a line; the note takes the next, cut to one line. */
-  .nl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
-  .nl .name { display: inline; }
+  /* K43, K342: the name and its chips share a line, the chips on the name's baseline, never
+     wrapping (a name too long is cut); the note takes the next, cut to one line. */
+  .nl { display: flex; align-items: baseline; gap: 0 12px; white-space: nowrap; min-width: 0; }
+  .nl .name { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* The name is a link to the item's page (K64): it looks as before, underlines under the
      pointer (TextLink's hover underline) and takes the focus ring around its words. */
   a.name { color: var(--ink); text-decoration: none; border-radius: var(--radius-sm); }
@@ -48,9 +49,10 @@
   .note-line strong { font-weight: 600; } .note-line em { font-style: normal; }
   .note-line .note-link { text-decoration: underline; text-underline-offset: 2px; }
   .goal { color: var(--ink-secondary); }
-  /* A row's chips sit one size above the Chip card's label, at 18/26 (K46). */
+  /* A row's chips sit one size above the Chip card's label, at 18 (K46); on screen with no fill or
+     side padding, at 400 and a 1.25 line (K342). Paper keeps the outlined chip. */
   .chip { background: var(--tile); color: var(--ink-secondary); border-radius: var(--radius-sm); padding: 0 var(--space-2); white-space: nowrap; }
-  .nl .chip { font-size: 18px; line-height: 26px; }
+  .nl .chip { flex: none; font-size: 18px; line-height: 1.25; font-weight: 400; background: none; padding: 0; border-radius: 0; }
 
   /* A day that meets the daily pick (K30, K60): the name in pen, underlined. Nothing else. */
   th.d.day-met .label { color: var(--pen); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
@@ -139,10 +141,53 @@
     background: #ffffff; color: var(--ink); padding: var(--space-4); border-radius: var(--radius-sm);
   }
   .print .chip { border: 1px solid var(--line); }
+  .print .nl { flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); white-space: normal; }
+  .print .nl .chip { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 var(--space-2); font-weight: 600; line-height: 26px; }
   /* On paper nothing fills the page: the band goes, and the name and "rest" print in the light rest ink (K224). */
   .print .d.rest { background: none; }
   .sheet-note { margin: var(--space-2) 0 0; color: var(--ink-secondary); }
   .gap { height: var(--space-8); }
+
+  /* Day names stay (K344): a long list scrolled in a box that stands for the window. The band
+     sticks at the top; the day names' row sticks under it, one layer on canvas, so no row shows
+     through, with each day's own paint over it (a rest day's band, an even week's shade). As in
+     the app, the grid is a CSS grid and the heading row a subgrid row across it. */
+  .stay-specimens { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-8); align-items: flex-start; }
+  .stay-specimens .specimen { gap: var(--space-2); }
+  .stay { height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--canvas); }
+  .stay:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .stay-laptop { width: 440px; }
+  .stay-phone { width: 280px; }
+  .stay .band { position: sticky; top: 0; z-index: 5; height: 48px; display: flex; align-items: center; justify-content: center; background: var(--canvas); border-bottom: 1px solid var(--line); font-family: var(--font-serif); font-size: 20px; }
+  .stay .grid { display: grid; min-width: 0; width: 100%; }
+  .stay .grid > thead, .stay .grid > tbody, .stay .grid > tbody > tr { display: contents; }
+  .stay .grid > colgroup { display: none; }
+  .stay .grid > thead > tr { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; position: sticky; top: 48px; z-index: 4; background: var(--canvas); }
+  .stay-laptop .grid { grid-template-columns: 150px repeat(3, minmax(0, 1fr)); }
+  .stay-laptop th[scope="row"] { display: flex; align-items: center; padding-left: var(--space-2); }
+  .stay .day-btn { margin: 8px 0; }
+  .stay thead th.d { display: flex; justify-content: center; align-items: flex-end; }
+  /* A phone's strip scrolls sideways, so its own names can't stick: a copy, aria-hidden and
+     holding no buttons, shares the grid's place, sticks under the band once the grid's names have
+     gone under it, and moves sideways with the days. */
+  .stay-phone .strip-wrap { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .stay-phone .strip-wrap > * { grid-area: 1 / 1; }
+  .stay-phone .grid { grid-template-columns: repeat(10, 64px); overflow-x: auto; }
+  .stay-phone .grid > thead > tr { z-index: 3; }
+  .stay-phone th[scope="row"] { grid-column: 1 / -1; padding: 6px 0 2px var(--space-2); text-align: left; border-bottom: 0; }
+  .stay-phone th[scope="row"] .name { position: sticky; left: var(--space-2); display: inline-block; }
+  .stay-phone .day { width: 56px; height: 56px; }
+  .stay-phone .mark { width: 48px; height: 48px; }
+  .stay-phone .mark::before, .stay-phone .mark::after { inset: -4px; }
+  .stay-phone .day-btn { min-width: 0; width: 100%; padding: 4px 0; margin: 6px 0; }
+  /* Folded, a rest day is the name's button's own rounded box (K230), in the copy as in the grid. */
+  [data-rest-look="band"] .stay-phone .d.rest { background: none; border-radius: 0; padding-inline: 3px; }
+  [data-rest-look="band"] .stay-phone th.d.rest .day-btn, [data-rest-look="band"] .stay-phone .names-copy .d.rest .day-btn { background: var(--rest-band); border-radius: 8px; }
+  [data-rest-look="band"] .stay-phone tbody tr:last-child td.d.rest::after { content: none; }
+  .names-copy { align-self: start; position: sticky; top: 48px; z-index: 4; overflow: hidden; background: var(--canvas); visibility: hidden; }
+  .names-copy.stuck { visibility: visible; }
+  .names-copy > div { display: grid; grid-template-columns: repeat(10, 64px); }
+  .names-copy .d { display: flex; justify-content: center; align-items: flex-end; border-bottom: 1px solid var(--ink); }
 
   /* Folded (K26): held upright or narrow, each row's name line spans the seven days above its
      boxes. The table is a grid and its rows display: contents; the script gives each row its two
@@ -250,6 +295,10 @@
 <div class="gap"></div>
 <p class="variant label">A rolling window, Last 7 or Last 14 days (K243): each day its own week's, no box where that week doesn't plan the item (K244), and, with Shade even weeks on, an even week shaded (K248, K301)</p>
 <div class="specimens" id="rolling" inert></div>
+
+<div class="gap"></div>
+<p class="variant label">Day names stay (K344): a long list scrolled under the band. Each box stands for the window; scroll it.</p>
+<div class="stay-specimens" id="stay" data-rest-look="band" data-rest-colour="green"></div>
 
 <div class="gap"></div>
 <p class="variant label">Printed, from either theme</p>
@@ -419,6 +468,49 @@
     mini({ caption: 'Shade even weeks on (K301): an even week shaded (K248), its rest day banded over the shade', heads: [{ d: 'Sat', shade: true }, { d: 'Sun', rest: true, shade: true }, { d: 'Mon' }], marks: ['zigzag', null, 'hatch'] }),
     mini({ caption: 'A shaded day’s name under the pointer: tile-hover', heads: [{ d: 'Sat', shade: true, state: 'hover' }, { d: 'Mon' }], marks: [null, null] }),
   ].join('');
+  // Day names stay (K344): a laptop's list and a phone's strip, each scrolled part way, so the
+  // names already stand under the band. The phone's copy follows the strip sideways, and shows
+  // once the grid's own names have gone under the band.
+  const ROWS = ['Push-ups', 'Squats', 'Kettlebell halos', 'Hangs', 'Deep squats', 'Bear crawls', 'Club swings', 'Back extensions'];
+  const DRAW = ['zigzag', 'hatch', 'solid', null];
+  const dayHead = (d, i, tag) => {
+    const rest = i === 1;
+    const cls = `d${rest ? ' rest' : ''}${i === 2 ? ' day-met' : ''}`;
+    const inner = `<span class="label">${d}</span><span class="rest-word" aria-hidden="true">rest</span>`;
+    return tag === 'th'
+      ? `<th scope="col" class="${cls}"><button type="button" class="day-btn" tabindex="-1" aria-pressed="${rest}" aria-label="${d}, rest day">${inner}</button></th>`
+      : `<div class="${cls}"><div class="day-btn">${inner}</div></div>`;
+  };
+  const box = (r, i) => `<div class="day"><span class="mark"${DRAW[(r + i) % 4] ? ` data-mark="great" data-drawing="${DRAW[(r + i) % 4]}"` : ''} aria-hidden="true"></span></div>`;
+  const laptopDays = ['Mon', 'Tue', 'Wed'];
+  const laptop = `<div class="specimen"><div class="stay stay-laptop" tabindex="0" role="region" aria-label="A laptop's long list">
+    <div class="band">Week 51</div>
+    <table class="grid" aria-label="Strength, a long list"><thead inert><tr><th scope="col" class="corner"><span class="vh">Exercise</span></th>${laptopDays.map((d, i) => dayHead(d, i, 'th')).join('')}</tr></thead>
+    <tbody inert>${ROWS.map((n, r) => `<tr><th scope="row"><span class="name">${n}</span></th>${laptopDays.map((_, i) => `<td class="d${i === 1 ? ' rest' : ''}">${box(r, i)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  </div><span class="caption variant">A laptop: the names under the week band, Tuesday's band over them</span></div>`;
+  const stripDays = ['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const phone = `<div class="specimen"><div class="stay stay-phone" tabindex="0" role="region" aria-label="A phone's strip">
+    <div class="band">Last 7 days</div>
+    <div class="strip-wrap">
+      <div class="names-copy" aria-hidden="true"><div>${stripDays.map((d, i) => dayHead(d, i, 'div')).join('')}</div></div>
+      <table class="grid" tabindex="0" aria-label="Strength, the strip of days"><thead inert><tr>${stripDays.map((d, i) => dayHead(d, i, 'th')).join('')}</tr></thead>
+      <tbody inert>${ROWS.map((n, r) => `<tr><th scope="row"><span class="name">${n}</span></th>${stripDays.map((_, i) => `<td class="d${i === 1 ? ' rest' : ''}">${box(r, i)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    </div>
+  </div><span class="caption variant">A phone's strip: a copy of the names, moving sideways with the days</span></div>`;
+  const stay = document.getElementById('stay');
+  stay.innerHTML = laptop + phone;
+  for (const el of stay.querySelectorAll('.stay')) el.scrollTop = 180;
+  const strip = stay.querySelector('.stay-phone .grid');
+  const copy = stay.querySelector('.names-copy');
+  const track = copy.firstElementChild;
+  const follow = () => {
+    track.style.transform = `translateX(${-strip.scrollLeft}px)`;
+    copy.classList.toggle('stuck', copy.getBoundingClientRect().top > strip.getBoundingClientRect().top + 0.5);
+  };
+  strip.addEventListener('scroll', follow, { passive: true });
+  stay.querySelector('.stay-phone').addEventListener('scroll', follow, { passive: true });
+  strip.scrollLeft = 3 * 64;
+  follow();
 })();
 </script>
 </body>

@@ -1,8 +1,10 @@
 /**
- * A list taller than the window tightens (3A, mockup 261217-week-header-icons): a tracker's screen
- * whose list, at today's sizes, ends below the window under the week band carries `data-tight`,
- * and main.css draws its rows a little shorter (the planner's sizes, "A tight list"). A list that
- * fits keeps today's sizes.
+ * A list taller than the window tightens (3A, mockup 261217-week-header-icons; K340): a tracker's
+ * screen whose list, at today's sizes, ends below the window under the week band carries
+ * `data-tight`, and main.css lowers its least row (the planner's sizes, "A tight list"): the floor
+ * drops from 56px to 48px on a laptop, and a phone's lines are shorter. It never changes a box's
+ * rule or makes the rows unequal: every row stays one height and every box the row less 8px. A
+ * list that fits keeps today's sizes.
  *
  * The list is always measured untightened: the mark comes off for the measurement and goes back
  * before the browser paints. So tightening, which may make the list fit, never takes the mark away

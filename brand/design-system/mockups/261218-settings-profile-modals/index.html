@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Settings and Profile as modals over the week</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker: the Settings and Profile pages turned into dialogs over the week, like the activity modal and New tracker. Three questions: Settings' shape on a laptop (tabs in a row at a fixed height, or tabs down the left in a wider dialog), what a phone shows (a full-screen sheet, or the page as today) and Profile's size. Laptop and phone, light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md): John's note 10, drawn in its real place
+  by proto.js (the windows) and proto.css (the cards' styles, every proposed value a --candidate-*
+  property). Settings' tabs are the SettingsPage card's own markup (settings-card.js). Each stage
+  is drawn twice, in a light pane and a dark pane side by side. Each dialog is measured as it is
+  drawn, and its caption says how its content fits. Measures: the Heights and Contrast sections.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 2200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 78ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .reading { border: 1.5px solid var(--ink); border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px) var(--space-6, 24px); display: grid; gap: var(--space-2, 8px); }
+  .reading h2 { margin: 0; }
+  .notes { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; }
+  .notes q { quotes: "“" "”"; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 78ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p { margin: 0; max-width: 78ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  @media (min-width: 1000px) { .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; max-width: 1440px; }
+  .ph.up { flex: 1 1 200px; max-width: 390px; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .ph figcaption .fit { color: var(--ink); }
+  .mockup-page > * { min-width: 0; }
+  .table-wrap { overflow-x: auto; }
+  table.fit-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .fit-table th, .fit-table td { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 100ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  .offstage { position: absolute; left: -20000px; top: 0; width: 1440px; visibility: hidden; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-18 · Tracker · UI feedback, note 10</p>
+    <h1 class="title-1">Settings and Profile as modals over the week</h1>
+    <p class="body">Settings and Profile open as dialogs over the week, the way an activity and New tracker do. Three questions decide their shape. Each has a recommended option.</p>
+    <section class="reading" aria-labelledby="reading-h">
+      <h2 class="title-2" id="reading-h">How I read your note. Correct me if this is wrong.</h2>
+      <p class="body">Settings and Profile keep everything they hold, word for word. Only the frame round them changes.</p>
+      <p class="body">The week stays behind, dimmed. Closing the dialog puts you back where you were.</p>
+      <p class="body">Settings is the hard one: five tabs, and Appearance alone is taller than a laptop’s window. Question 1 is its shape. Question 2 is the phone. Question 3 is Profile, which holds much less.</p>
+    </section>
+    <p class="body"><strong>Your note 10</strong>, word for word:</p>
+    <ol class="notes body" start="10">
+      <li><q>i want the settings views and profile views to become modals like the "add activity" and "add tracker" features.</q></li>
+    </ol>
+    <p class="body"><strong>The same in every option:</strong></p>
+    <ul class="same body">
+      <li>× in the dialog’s head replaces the page’s arrow back.</li>
+      <li>Esc, ×, the browser’s Back and a press on the dimmed week close the dialog. The week comes back as it was, with focus on the bar’s Settings or Profile.</li>
+      <li>Each tab keeps its address. A link to Labs opens Settings on Labs over the week, and choosing a tab replaces the address.</li>
+      <li>The Profile menu keeps Profile and Sign out. Profile opens the Profile dialog.</li>
+      <li>Signing out with unsent changes asks first. The question opens on top of the dialog, over a second dimming.</li>
+      <li>Settings opens even before the account has loaded, as the page does today.</li>
+      <li>The bar shows Settings and Profile in Edit plan, so the dialogs open over Edit plan. The S key opens Settings over the week too.</li>
+    </ul>
+    <p class="caption mockup-meta">The demo’s Strength tracker in Week 51, 14 to 20 December, today Friday. The account is alex@example.com. Each window is drawn at its real size (a 1440 × 900 laptop, a 390 × 844 phone), scaled to fit the page. The tabs, segments, choices and switches work in every window.</p>
+    <p class="body"><a href="try.html">Try it</a>: one window that works, in dark. The bar’s Settings opens Settings, and Profile opens its menu. Esc, × and the dimmed week close the dialog. There is a switch for each question, the window and the theme.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#today">Today</a><a href="#q1">1. Settings on a laptop</a><a href="#q2">2. On a phone</a><a href="#q3">3. Profile’s size</a><a href="#fixed">The same in every option</a><a href="#heights">Heights</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ===================================================== Today -->
+  <section class="question" id="today" aria-labelledby="today-h">
+    <h2 class="title-1" id="today-h">Today, for comparison</h2>
+    <p class="body">Settings as built: a page of its own, with no bar. The arrow goes back to the week. The page’s column is 960u wide (1080px on this laptop), the same width as the activity modal.</p>
+    <div class="pair" data-frames='[
+      {"cap":"Laptop, the Settings page on Appearance","cfg":{"dialog":"settings-page","tab":"look"}}]'></div>
+  </section>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. Settings on a laptop (open)</h2>
+    <p class="body">Each option draws Appearance (the tallest tab), Connections (the most words) and Labs (the shortest).</p>
+    <section class="option" id="q1-a" data-recommended aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. The activity modal’s shape, at one height</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Settings opens at the activity modal’s width, 960u (1080px here). Its head holds “Settings” and ×. The five tabs sit in a row under the head, and they stay put while a tab scrolls.</p>
+      <p class="body">The dialog keeps one height on every tab: the window’s height less 48u above and below (792px here). Appearance needs more than that, so it scrolls inside. Switching tabs never moves the dialog’s edges.</p>
+      <p class="body">Recommended: it matches the activity modal and New tracker, and every tab keeps the page’s rows, the heading on the left. It costs empty space on the short tabs: Daily goal, Your data and Labs leave more than half of the dialog empty.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Appearance","measure":"settings","cfg":{"dialog":"settings","tab":"look","q1":"a"}},
+        {"cap":"Laptop, Connections","measure":"settings","cfg":{"dialog":"settings","tab":"conn","q1":"a"}},
+        {"cap":"Laptop, Labs","measure":"settings","cfg":{"dialog":"settings","tab":"labs","q1":"a"}}]'></div>
+    </section>
+    <section class="option" id="q1-b" aria-labelledby="q1-b-h">
+      <div class="option-head"><h3 class="title-2" id="q1-b-h">B. Wider, with the tabs down the left</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Settings opens wider, 1120u (1260px here), at A’s height. The tabs are a list down the left side. The open tab is in ink, with a 3px ink rule at its right edge. Each tab’s settings fill the right side, under their heading.</p>
+      <p class="body">The settings get the room the heading column took: Marks fits three to a row, where A fits two, and Appearance scrolls about 300px less. Most lines already stop at a reading width, so Connections is only a little shorter.</p>
+      <p class="body">It costs the week: the dialog covers almost all of it. The Tabs card would need a second, upright form. On a phone the list goes back to a row of tabs. The short tabs leave as much empty space as in A.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Appearance","measure":"settings","cfg":{"dialog":"settings","tab":"look","q1":"b"}},
+        {"cap":"Laptop, Connections","measure":"settings","cfg":{"dialog":"settings","tab":"conn","q1":"b"}},
+        {"cap":"Laptop, Labs","measure":"settings","cfg":{"dialog":"settings","tab":"labs","q1":"b"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. On a phone (open)</h2>
+    <p class="body">A phone has no room for a dialog with the week round it. Either option fills the screen; they differ in the way out.</p>
+    <section class="option" id="q2-a" data-recommended aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. A sheet over the whole screen</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Settings and Profile cover the screen, as the activity modal does on a phone. The head holds the title and × at the top right. Settings’ tabs wrap onto two lines under it and stay put while a tab scrolls.</p>
+      <p class="body">Recommended: × is the way out on every screen, and Back and Esc close it as on a laptop. The title is smaller than the page’s heading: 22px sans, where the page has 30px serif.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Phone, Settings on Appearance","cfg":{"shape":"phone","dialog":"settings","tab":"look","q2":"a"}},
+        {"cap":"Phone, Settings on Labs","cfg":{"shape":"phone","dialog":"settings","tab":"labs","q2":"a"}},
+        {"cap":"Phone, Profile","cfg":{"shape":"phone","dialog":"profile","q2":"a"}}]'></div>
+    </section>
+    <section class="option" id="q2-b" aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. A page, as today</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">On a phone Settings and Profile stay pages, as New tracker does: the arrow back, then the heading. The tabs scroll away with the page.</p>
+      <p class="body">The phone keeps what you know. A phone and a laptop then show one screen two ways: an arrow on the phone, × on the laptop.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Phone, Settings on Appearance","cfg":{"shape":"phone","dialog":"settings","tab":"look","q2":"b"}},
+        {"cap":"Phone, Settings on Labs","cfg":{"shape":"phone","dialog":"settings","tab":"labs","q2":"b"}},
+        {"cap":"Phone, Profile","cfg":{"shape":"phone","dialog":"profile","q2":"b"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q3 -->
+  <section class="question" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-1" id="q3-h">3. Profile’s size on a laptop (open)</h2>
+    <p class="body">Profile holds one button and two boxes: Account, Your goals and Your limits.</p>
+    <section class="option" id="q3-a" data-recommended aria-labelledby="q3-a-h">
+      <div class="option-head"><h3 class="title-2" id="q3-a-h">A. Narrower, as tall as its content</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Profile opens 720u wide (810px here), 240u narrower than Settings, and as tall as its three sections. The headings keep their place at the left, in a 160u column. The sections sit 24u apart, where the page has 32u.</p>
+      <p class="body">Recommended: the dialog leaves no empty space, and more of the week shows round it. Profile and Settings then differ in size. The two boxes are tall, so on this laptop Profile is still nearly the window’s height.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Profile","measure":"profile","cfg":{"dialog":"profile","q3":"a"}}]'></div>
+    </section>
+    <section class="option" id="q3-b" aria-labelledby="q3-b-h">
+      <div class="option-head"><h3 class="title-2" id="q3-b-h">B. Settings’ size</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">Profile opens at question 1 A’s size, 1080 × 792px here, with the page’s rows: each heading on the left, its field to the right.</p>
+      <p class="body">Settings and Profile look like one family. At the page’s spacing the three sections are a little taller than the dialog, so its last few lines scroll.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Laptop, Profile","measure":"profile","cfg":{"dialog":"profile","q3":"b"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Fixed -->
+  <section class="question" id="fixed" aria-labelledby="fixed-h">
+    <h2 class="title-1" id="fixed-h">The same in every option</h2>
+    <p class="body">Drawn with each question’s recommended option.</p>
+    <div class="pair" data-frames='[
+      {"cap":"The bar’s Profile opens its menu: Profile and Sign out, as today. Profile opens the dialog.","cfg":{"dialog":null,"menu":true}},
+      {"cap":"Sign out with two unsent changes: the question opens on top of the Profile dialog.","cfg":{"dialog":"profile","confirm":true}},
+      {"cap":"After Esc, ×, Back or a press on the dimmed week: Edit plan as it was, focus on the bar’s Settings.","cfg":{"dialog":null,"focus":"settings"}}]'></div>
+  </section>
+
+  <!-- ===================================================== Heights -->
+  <section class="question" id="heights" aria-labelledby="heights-h">
+    <h2 class="title-1" id="heights-h">Heights at 1440 × 900</h2>
+    <p class="body">Each tab’s content, measured on this page as it is drawn, against the room the dialog’s body gives it. The last column is the dialog’s height if it took each tab’s height instead of a fixed one, so you can see how far it would jump.</p>
+    <div class="table-wrap"><table class="fit-table body">
+      <thead><tr><th scope="col">Tab</th><th scope="col">1 A (body 657px)</th><th scope="col">1 B (body 695px)</th><th scope="col">1 A sized to the tab</th></tr></thead>
+      <tbody id="fit-rows"></tbody>
+    </table></div>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Settings and Profile move from the page’s ground to the dialog’s panel. Each pairing that changes is measured here in each theme. Words need 4.5:1, and marks and the edges of controls 3:1. No new colour is proposed.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="4.5">Words on the panel: the title, headings, labels, the open tab, values</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">Hints, lines and the closed tabs on the panel</li>
+      <li data-fg="var(--control-border)" data-bg="var(--panel)" data-min="3">A segment’s, a choice’s, a button’s and a box’s edge on the panel</li>
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="3">The open tab’s 3px rule on the panel (B: at its right edge)</li>
+      <li data-fg="var(--on-ink)" data-bg="var(--ink)" data-min="4.5">A chosen segment</li>
+      <li data-fg="var(--focus)" data-bg="var(--panel)" data-min="3">The focus ring on the panel</li>
+      <li data-fg="var(--pen)" data-bg="var(--panel)" data-min="3">Marks’ green drawings on the panel</li>
+      <li data-fg="var(--pen-missed)" data-bg="var(--panel)" data-min="3">Marks’ red drawings on the panel</li>
+      <li data-fg="var(--pen-partial)" data-bg="var(--panel)" data-min="1.5">Marks’ yellow drawings on the panel (held to 1.5:1, as on the page)</li>
+      <li data-fg="var(--rest-green)" data-bg="var(--panel)" data-min="4.5">Rest days’ “rest” on the panel, Green</li>
+      <li data-fg="var(--rest-blue)" data-bg="var(--panel)" data-min="4.5">Rest days’ “rest” on the panel, Blue</li>
+      <li data-fg="var(--rest-violet)" data-bg="var(--panel)" data-min="4.5">Rest days’ “rest” on the panel, Violet</li>
+      <li data-fg="var(--rest-sand)" data-bg="var(--panel)" data-min="4.5">Rest days’ “rest” on the panel, Sand</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">Connections’ address on its tile</li>
+      <li data-fg="var(--line)" data-bg="var(--panel)">The tab bar’s rule, and B’s line beside the list (no minimum)</li>
+      <li data-fg="var(--panel)" data-bg="color-mix(in srgb, var(--scrim) 40%, var(--canvas))">The dialog against the dimmed week (no minimum): its line edge marks it too</li>
+      <li data-fg="var(--panel)" data-bg="color-mix(in srgb, var(--scrim) 40%, var(--panel))">Sign out’s question against the dimmed Profile dialog (no minimum)</li>
+    </ul>
+  </section>
+</main>
+<div class="offstage" aria-hidden="true" id="offstage"></div>
+
+<script>
+  // Each .pair becomes a light pane and a dark pane side by side, each with the same windows.
+  (() => {
+    const NAMES = { look: 'Appearance', daily: 'Daily goal', data: 'Your data', conn: 'Connections', labs: 'Labs' }
+    for (const pair of document.querySelectorAll('.pair[data-frames]')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          const phone = f.cfg.shape === 'phone'
+          fig.className = `ph ${phone ? 'up' : 'lap'}`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.append(f.cap)
+          if (f.measure) {
+            // Filled in once the window is drawn and measured; a tab switched in the frame too.
+            const fit = document.createElement('span')
+            fit.className = 'fit'
+            cap.append('. ', fit)
+            dev.addEventListener('measured', (ev) => {
+              const { need, avail, dlg, tab } = ev.detail
+              if (f.measure === 'profile') {
+                fit.textContent = need <= avail
+                  ? `The dialog is ${dlg}px tall. Its sections take ${need}px of its body’s ${avail}px, so ${avail - need}px stay empty.`
+                  : `The dialog is ${dlg}px tall. Its sections need ${need}px of a ${avail}px body, so the last ${need - avail}px scroll.`
+                if (f.cfg.q3 === 'a' && need <= avail) fit.textContent = `The dialog is ${dlg}px tall, its content’s height, of the most it can be, 792px.`
+                return
+              }
+              fit.textContent = need > avail
+                ? `The dialog is ${dlg}px tall. ${NAMES[tab]} needs ${need}px, so it scrolls in the ${avail}px under the tabs.`
+                : `The dialog is ${dlg}px tall. ${NAMES[tab]} takes ${need}px of the ${avail}px under the tabs, so ${avail - need}px stay empty.`
+            })
+          }
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="settings-card.js"></script>
+<script src="proto.js"></script>
+<script>
+  // Heights: each tab drawn off the page at its real size in 1 A and 1 B, measured, and written
+  // into the table.
+  (() => {
+    const tabs = [['look', 'Appearance'], ['daily', 'Daily goal'], ['data', 'Your data'], ['conn', 'Connections'], ['labs', 'Labs']]
+    const stage = document.getElementById('offstage')
+    const body = document.getElementById('fit-rows')
+    for (const [tab, name] of tabs) {
+      const tr = document.createElement('tr')
+      const th = document.createElement('th')
+      th.scope = 'row'
+      th.textContent = name
+      tr.append(th)
+      const cells = ['a', 'b', 'fit'].map(() => {
+        const td = document.createElement('td')
+        td.textContent = 'Measuring…'
+        tr.append(td)
+        return td
+      })
+      for (const [i, q1] of [[0, 'a'], [1, 'b']]) {
+        const dev = document.createElement('div')
+        dev.className = 'device'
+        stage.append(dev)
+        dev.addEventListener('measured', (ev) => {
+          const { need, avail, dlg } = ev.detail
+          cells[i].textContent = need <= avail ? `${need}px, ${avail - need}px empty` : `${need}px, scrolls ${need - avail}px`
+          if (q1 === 'a') cells[2].textContent = `${Math.min(dlg, dlg - avail + need)}px`
+        })
+        addEventListener('DOMContentLoaded', () => SP.mount(dev, { dialog: 'settings', tab, q1 }))
+      }
+      body.append(tr)
+    }
+  })()
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label. A colour-mix comes back as
+  // color(srgb r g b) with 0 to 1 channels.
+  ;(() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const c = getComputedStyle(probe).color
+      probe.remove()
+      const parts = c.match(/[\d.]+/g).map(Number)
+      return c.startsWith('color(') ? parts.slice(0, 3).map((x) => x * 255) : parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}${min ? ` (needs ${min}:1)` : ' (no minimum)'}`)
+    }
+  })()
+</script>
+</body>
+</html>

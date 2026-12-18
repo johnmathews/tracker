@@ -66,6 +66,42 @@ function mountGrid(props: Record<string, unknown> = {}): VueWrapper {
 const toggle = () => wrapper!.get('[data-testid="group-toggle"]')
 const names = () => wrapper!.findAll('[data-testid="item-name"]').map((n) => n.text())
 
+describe('a group’s lines (K340)', () => {
+  it('counts a folded group’s names as a second line, cut to one, and an open one not', async () => {
+    mountGrid()
+    expect(wrapper!.get('table').attributes('data-two-lines')).toBe('')
+    expect(wrapper!.get('[data-testid="group-names"]').classes()).toEqual(
+      expect.arrayContaining(['screen:truncate', 'screen:h-(--row-note-lh)']),
+    )
+    await toggle().trigger('click')
+    expect(wrapper!.get('table').attributes('data-two-lines')).toBeUndefined()
+  })
+
+  it('leaves its names line out of the name column’s measure, and sets its number at the pill’s size (K342, K343)', () => {
+    mountGrid()
+    expect(wrapper!.get('[data-testid="group-names"]').classes()).toContain(
+      'screen:[contain:inline-size]',
+    )
+    const heading = wrapper!.get('[data-testid="group-toggle"]').element.closest('th')!
+    expect(heading.className).toContain('screen:min-w-(--grid-name-w)')
+    const count = wrapper!
+      .findAll('[data-testid="group-day"]')[0]!
+      .get('[data-slot="day-mark-count"]')
+    expect(count.element.tagName).toBe('SPAN')
+    expect(count.text()).toBe('5')
+    expect(count.classes()).toContain('text-(length:--fs-chip)')
+  })
+})
+
+describe('the name column (K343)', () => {
+  it('is the widest name line, from 320u to 40% of the grid', () => {
+    mountGrid()
+    expect(wrapper!.get('table').classes()).toContain(
+      'screen:grid-cols-[var(--grid-name-track)_repeat(var(--days),minmax(0,1fr))]',
+    )
+  })
+})
+
 describe('a group in the week (K277 to K279)', () => {
   it('is folded at first: its name, its items’ names, and one box a day', () => {
     mountGrid()

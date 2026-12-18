@@ -222,7 +222,7 @@ describe('the planner grids (W10)', () => {
       }
       // The template is the week's: the names and the seven days.
       expect(ex().classes()).toContain(
-        'screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))]',
+        'screen:grid-cols-[var(--grid-name-track)_repeat(var(--days),minmax(0,1fr))]',
       )
     })
 

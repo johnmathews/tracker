@@ -26,6 +26,25 @@ describe('Chip', () => {
     expect(chip.classes()).toEqual(expect.arrayContaining(['print:border', 'print:border-line']))
   })
 
+  it('in a week row drops its fill and padding on screen, at 400 on a 1.25 line, and keeps its outline on paper (K342)', () => {
+    const chip = mount(Chip, { props: { inWeek: true }, slots: { default: '3 × 12 each side' } })
+    expect(chip.classes()).toEqual(
+      expect.arrayContaining([
+        'screen:bg-transparent',
+        'screen:px-0',
+        'screen:rounded-none',
+        'screen:font-normal',
+        'screen:leading-[1.25]',
+        'whitespace-nowrap',
+        'text-ink-secondary',
+        'print:border',
+      ]),
+    )
+    // Everywhere else a chip keeps its fill.
+    const plain = mount(Chip, { slots: { default: '3 × 12' } })
+    expect(plain.classes().some((c) => c.startsWith('screen:'))).toBe(false)
+  })
+
   it('says a changed week’s change: the old part grey at 400, the new in ink at 600 (K287)', () => {
     const chip = mount(Chip, {
       props: {

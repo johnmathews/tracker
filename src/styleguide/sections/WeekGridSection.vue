@@ -50,6 +50,19 @@ const log = reactive<Log>({
 })
 const week = computed(() => log[WEEK]!)
 
+/**
+ * Two lines a row (K340): Push-ups and Kettlebell halos show their notes on a second line, cut to
+ * one, and the other rows keep that line blank, so every row is one height. Kettlebell halos' long
+ * name is cut beside its chips.
+ */
+const NOTES: Record<string, string> = {
+  pu: 'Slow on the way down, and a pause at the bottom of each one.',
+  kh: '**Ribs down.** Change direction each set.',
+}
+const longRows = computed(() =>
+  rows.map((r) => (r.id === 'kh' ? { ...r, name: 'Kettlebell halos, standing, both hands' } : r)),
+)
+
 /*
  * Rest days (WeekGrid card, K218): Thursday, today, rests with its marks meeting the pick, so it
  * shows as rest and not as met; Saturday is planned as one. A press on a day's name marks it or
@@ -188,6 +201,24 @@ function stripAsk(by: number | null): void {
           :days="days"
           :marks-for="marksFor"
           :details-for="(item) => (item as Row).chips"
+          @toggle="(id, day) => cycleDay(log, WEEK, id, day, EXERCISE_CYCLE)"
+        />
+      </div>
+    </StateExample>
+    <StateExample
+      state="Two lines a row (K340): Push-ups and Kettlebell halos show a note, cut to one line; the other rows keep the line blank, so every row is one height. A name too long for its line is cut beside its chips. The boxes are the row less 8px (K341)."
+      class="w-full"
+    >
+      <div id="sg-week-grid-two-lines" class="w-full">
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises with notes, week of 19 October"
+          :items="longRows"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :note-for="(item) => NOTES[item.id] ?? ''"
           @toggle="(id, day) => cycleDay(log, WEEK, id, day, EXERCISE_CYCLE)"
         />
       </div>

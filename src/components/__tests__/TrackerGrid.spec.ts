@@ -44,12 +44,47 @@ function mountGrid(props: Record<string, unknown> = {}): VueWrapper {
   return wrapper
 }
 
+describe('one height for every row (K340)', () => {
+  it('marks itself a week grid, with one-line rows while no row has a note', () => {
+    mountGrid({ noteFor: () => '' })
+    const table = wrapper!.get('table')
+    expect(table.attributes('data-week-grid')).toBe('')
+    expect(table.attributes('data-two-lines')).toBeUndefined()
+    // Every row shares the grid at the same least, and the rows start at its top.
+    expect(table.attributes('style')).toContain(
+      '--row-tracks: minmax(var(--grid-row-min),1fr) minmax(var(--grid-row-min),1fr)',
+    )
+    expect(table.classes()).toContain('screen:content-start')
+  })
+
+  it('gives every row two lines once any row shows a note, a blank line in the rest', async () => {
+    mountGrid({ noteFor: (item: { id: string }) => (item.id === 'pu' ? 'Slow down' : '') })
+    const table = wrapper!.get('table')
+    expect(table.attributes('data-two-lines')).toBe('')
+    expect(wrapper!.findAll('[data-testid="item-note"]')).toHaveLength(1)
+    // Each row's lines are the grid's lines' height, so the row without a note keeps the line.
+    for (const lines of wrapper!.findAll('[data-slot="row-lines"]'))
+      expect(lines.classes()).toContain('screen:min-h-(--row-lines)')
+    await wrapper!.setProps({ noteFor: () => '' })
+    expect(table.attributes('data-two-lines')).toBeUndefined()
+  })
+
+  it('cuts a long name to one line on screen, its chips whole beside it', () => {
+    mountGrid({ detailsFor: () => ['3 × 12 each side', '5 kg'] })
+    const name = wrapper!.get('[data-testid="item-name"]')
+    expect(name.classes()).toEqual(expect.arrayContaining(['screen:truncate', 'min-w-0']))
+    expect(name.element.parentElement!.parentElement!.className).toContain('screen:flex-nowrap')
+    for (const chip of wrapper!.findAll('[data-testid="item-detail"]'))
+      expect(chip.classes()).toContain('flex-none')
+  })
+})
+
 describe('TrackerGrid (K120)', () => {
   it('has the names and the seven days, and no Remove column', () => {
     mountGrid()
     const table = wrapper!.get('table')
     expect(table.classes()).toContain(
-      'screen:grid-cols-[var(--grid-name-w)_repeat(var(--days),minmax(0,1fr))]',
+      'screen:grid-cols-[var(--grid-name-track)_repeat(var(--days),minmax(0,1fr))]',
     )
     expect(table.attributes('style')).toContain('--days: 7')
     // A week never scrolls sideways folded; only a 14-day window does (K247).
@@ -91,6 +126,65 @@ describe('TrackerGrid (K120)', () => {
       ['sq', 1, 'empty'],
     ])
     expect(Object.keys(wrapper!.emitted())).not.toContain('remove')
+  })
+})
+
+describe('the day names stay (K344)', () => {
+  it('keeps the grid’s attributes on the table, its heading row sticky on the page’s background', () => {
+    mountGrid({ class: 'full:flex-1', 'data-testid': 'exercise-grid' })
+    const table = wrapper!.get('table')
+    expect(table.attributes('data-testid')).toBe('exercise-grid')
+    expect(table.classes()).toContain('full:flex-1')
+    // The root is a box of no size of its own, so the table stays its screen's flex item.
+    expect(wrapper!.element.className).toBe('contents')
+    const row = table.get('thead > tr')
+    expect(row.classes()).toEqual(
+      expect.arrayContaining([
+        'screen:sticky',
+        'screen:top-(--grid-stick)',
+        'screen:grid-cols-subgrid',
+        'screen:bg-canvas',
+      ]),
+    )
+    // A week that never scrolls sideways has no copy of its names.
+    expect(wrapper!.find('[data-slot="day-names-copy"]').exists()).toBe(false)
+  })
+
+  it('a 14-day window gets an aria-hidden copy of its names, with no buttons, a press marking the rest day', async () => {
+    const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b` }))]
+    const rest = days.map((_, i) => i === 3)
+    mountGrid({ days, marksFor: () => Array(14).fill(null), restDays: rest })
+    const copy = wrapper!.get('[data-slot="day-names-copy"]')
+    expect(copy.attributes('aria-hidden')).toBe('true')
+    expect(copy.findAll('button, a, [tabindex]')).toHaveLength(0)
+    const names = copy.findAll('[data-slot="day-head-copy"]')
+    expect(names.map((n) => n.text())).toEqual(
+      days.map((d, i) => (rest[i] ? `${d.name}rest` : d.name)),
+    )
+    expect(names[3]!.attributes('data-rest')).toBe('')
+    // Shown only once the grid's own names have gone up past it.
+    expect(copy.classes()).toContain('invisible')
+    // Held upright the grid's place is a one-cell grid the copy shares, and the grid's own row no
+    // longer sticks inside the grid, which scrolls sideways.
+    expect(wrapper!.element.classList).toContain('folded:grid')
+    expect(wrapper!.get('thead > tr').classes()).toContain('folded:static')
+    await names[5]!.trigger('click')
+    expect(wrapper!.emitted('toggle-rest')).toEqual([[5]])
+    // The rest-day buttons stay the grid's: one a day.
+    expect(wrapper!.findAll('[data-slot="rest-day-button"]')).toHaveLength(14)
+  })
+
+  it('a copied locked day doesn’t toggle', async () => {
+    const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b` }))]
+    mountGrid({
+      days,
+      marksFor: () => Array(14).fill(null),
+      lockedDays: days.map((_, i) => i < 2),
+    })
+    const names = wrapper!.findAll('[data-slot="day-head-copy"]')
+    await names[0]!.trigger('click')
+    await names[2]!.trigger('click')
+    expect(wrapper!.emitted('toggle-rest')).toEqual([[2]])
   })
 })
 
