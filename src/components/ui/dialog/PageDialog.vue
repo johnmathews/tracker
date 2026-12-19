@@ -24,8 +24,16 @@ const props = withDefaults(
      * Otherwise the title is the dialog's heading, an h2.
      */
     kicker?: boolean
+    /** `page` 960u wide, `wide` 1120u (Settings, K339), `narrow` 720u (Profile, K339). */
+    width?: PageDialogVariants['width']
     /** `full` the window's height less the margins; `fit` as tall as its content, up to that. */
     height?: PageDialogVariants['height']
+    /**
+     * A body in two parts side by side (Settings' upright tabs and the open tab's part, K339): a
+     * line under the head, and the body neither scrolls nor pads, so the content lays out its own
+     * list and the part that scrolls (`data-slot="page-dialog-part"`).
+     */
+    split?: boolean
     /**
      * A foot under the body for the content's actions (New tracker's Cancel and Add tracker; the
      * activity modal's Add another and Delete, K332). It shows only while something is in it.
@@ -46,7 +54,7 @@ const props = withDefaults(
     /** Classes for the panel. */
     class?: HTMLAttributes['class']
   }>(),
-  { height: 'full' },
+  { width: 'page', height: 'full' },
 )
 
 defineSlots<{
@@ -124,7 +132,8 @@ function onCloseAutoFocus(event: Event): void {
   A page in a modal (brand/design-system/project/components/Dialog, Page): Reka UI's modal Dialog,
   centred over the system's scrim, its head (the title, the content's actions, ×) and foot staying
   put while the body scrolls. Compact (K330), the head has a line under it and room for the page's
-  name under the title and its Group beside them. The page behind doesn't move while it is open: Reka locks the page's
+  name under the title and its Group beside them. Split (K339), the body is the content's own two
+  parts under a line, and its part scrolls instead. The page behind doesn't move while it is open: Reka locks the page's
   scroll, and wheel and touch events, inside the dialog or on the scrim, stop here, so the page's
   own listeners (the screens' sprint and swipe, K38, K98) never hear them.
 -->
@@ -146,7 +155,7 @@ function onCloseAutoFocus(event: Event): void {
         :data-section-look="sectionLook"
         aria-modal="true"
         :aria-describedby="undefined"
-        :class="cn(pageDialogVariants({ height }), props.class)"
+        :class="cn(pageDialogVariants({ width, height }), props.class)"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
         @wheel.stop
@@ -198,11 +207,14 @@ function onCloseAutoFocus(event: Event): void {
         <div
           ref="body"
           data-slot="page-dialog-body"
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible print:p-0"
+          :data-split="split ? '' : undefined"
+          class="min-h-0 flex-1 print:overflow-visible print:p-0"
           :class="
-            compact
-              ? 'px-[max(24px,calc(var(--u)*24))] pt-[max(12px,calc(var(--u)*12))] pb-[max(18px,calc(var(--u)*18))] folded:px-4 folded:pt-1 folded:pb-6'
-              : 'px-[max(24px,calc(var(--u)*32))] pb-[max(24px,calc(var(--u)*32))] folded:px-4 folded:pb-6'
+            split
+              ? 'mt-[calc(var(--u)*16)] flex flex-col border-t border-line folded:mt-2'
+              : compact
+                ? 'overflow-y-auto overscroll-contain px-[max(24px,calc(var(--u)*24))] pt-[max(12px,calc(var(--u)*12))] pb-[max(18px,calc(var(--u)*18))] folded:px-4 folded:pt-1 folded:pb-6'
+                : 'overflow-y-auto overscroll-contain px-[max(24px,calc(var(--u)*32))] pb-[max(24px,calc(var(--u)*32))] folded:px-4 folded:pb-6'
           "
         >
           <slot />

@@ -151,6 +151,13 @@ export const usePlannerStore = defineStore('planner', () => {
   const sectionLook = ref<SectionLook>(DEFAULT_SECTION_LOOK)
   /** Whether `sectionLook` is known, as `weekViewKnown`: tiles until then, and not sent. */
   const sectionLookKnown = ref(false)
+  /**
+   * Names under the icons (Settings › Labs, K336): the bar's and the week band's icons show their
+   * names under them. Off, each is an icon alone with its name in a Tooltip.
+   */
+  const iconNames = ref(false)
+  /** Whether `iconNames` is known, as `weekViewKnown`: off until then, and not sent. */
+  const iconNamesKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -497,6 +504,10 @@ export const usePlannerStore = defineStore('planner', () => {
       sectionLook.value = settings.sectionLook
       sectionLookKnown.value = true
     }
+    if (settings?.iconNames !== undefined) {
+      iconNames.value = settings.iconNames
+      iconNamesKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -528,6 +539,8 @@ export const usePlannerStore = defineStore('planner', () => {
     shadeWeeksKnown.value = false
     sectionLook.value = DEFAULT_SECTION_LOOK
     sectionLookKnown.value = false
+    iconNames.value = false
+    iconNamesKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -605,6 +618,13 @@ export const usePlannerStore = defineStore('planner', () => {
     shadeWeeksKnown.value = true
     settingsSaved.value = true
   }
+  /** Names under the icons, from Settings › Labs; it syncs. */
+  function setIconNames(next: boolean): void {
+    if (iconNamesKnown.value && next === iconNames.value) return
+    iconNames.value = next
+    iconNamesKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -637,6 +657,7 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(weekViewKnown.value ? { weekView: weekView.value } : {}),
       ...(shadeWeeksKnown.value ? { shadeWeeks: shadeWeeks.value } : {}),
       ...(sectionLookKnown.value ? { sectionLook: sectionLook.value } : {}),
+      ...(iconNamesKnown.value ? { iconNames: iconNames.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -710,6 +731,9 @@ export const usePlannerStore = defineStore('planner', () => {
     sectionLook,
     sectionLookKnown,
     setSectionLook,
+    iconNames,
+    iconNamesKnown,
+    setIconNames,
     otherWeek,
     windowLength,
     rolling,

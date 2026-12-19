@@ -1,4 +1,4 @@
-<!-- @dsCard group="Basics" height=400 subtitle="44px square, 20px Lucide icon, always a label; quiet and outlined; the week's size, 30px in 48px on a laptop (K305); a toggle, pressed (K294), drawn the same (K315); a link in the same look (K296)" -->
+<!-- @dsCard group="Basics" height=520 subtitle="44px square, 20px Lucide icon, always a label; quiet and outlined; the week's size, 30px in 48px on a laptop (K305); a toggle, pressed (K294), drawn the same (K315); a link in the same look (K296); named, its words under the icon (K336)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -25,6 +25,12 @@
   .icon-btn.week svg { width: 30px; height: 30px; }
   .icon-btn.week:hover, .icon-btn.week.is-hover { color: var(--ink); }
   /* A toggle, pressed (aria-pressed): drawn as unpressed, the state for a screen reader (K315). */
+  /* Named (K336, Settings › Labs' Names under the icons): at the week's size, the icon over its
+     14px name, drawn as a BarAction's tile, 4px by 6px of padding, at least 48px wide, in the
+     button's own colour. */
+  .icon-btn.week.named { flex-direction: column; gap: 2px; width: auto; height: auto; min-width: 48px; min-height: 44px; padding: 4px 6px; }
+  .icon-btn .name { font: 600 14px / 1.3 var(--font-sans); white-space: nowrap; }
+  .band { display: flex; align-items: center; gap: 0; }
   @media (prefers-reduced-motion: no-preference) {
     .icon-btn { transition: background-color 120ms ease-out; }
   }
@@ -75,6 +81,15 @@
       <a class="icon-btn week" href="#" aria-label="Work for Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg></a></div>
     <div class="cell"><p class="caption state">Hover</p>
       <a class="icon-btn week is-hover" href="#" aria-label="Work for Cardio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg></a></div>
+  </div>
+</section>
+<section aria-labelledby="h-named">
+  <h2 class="label" id="h-named">Named (K336): the week band's ends with Settings › Labs' Names under the icons on</h2>
+  <div class="row">
+    <div class="cell"><p class="caption state">The band's left end: Edit plan, then Add</p>
+      <div class="band"><button class="icon-btn week named" type="button" aria-label="Edit plan" aria-pressed="false" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg><span class="name">Edit plan</span></button><button class="icon-btn week named" type="button" aria-label="Add exercise to Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span class="name">Add exercise</span></button></div></div>
+    <div class="cell"><p class="caption state">The band's right end: Work, a link; hover</p>
+      <a class="icon-btn week named is-hover" href="#" aria-label="Work for Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span class="name">Work</span></a></div>
   </div>
 </section>
 <section aria-labelledby="h-outlined">

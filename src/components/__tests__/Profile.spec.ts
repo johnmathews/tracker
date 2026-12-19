@@ -9,6 +9,14 @@ import type { PortableSettings } from '@/lib/storage'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
 
+/**
+ * The whole document: Settings and Profile open in the PageDialog on a laptop (K339), which Reka
+ * teleports to <body>, out of the wrapper.
+ */
+function doc(): DOMWrapper<Element> {
+  return new DOMWrapper(document.body)
+}
+
 const NOW = new Date(2026, 10, 1, 9, 0)
 const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
 /** A settings write: the arrangement always goes, `{}` for the default (K66). */
@@ -44,13 +52,13 @@ async function openProfile({
 }
 
 function page() {
-  return wrapper.get('[data-testid="profile-page"]')
+  return doc().get('[data-testid="profile-page"]')
 }
 function goalsBox() {
-  return wrapper.get<HTMLTextAreaElement>('[data-testid="goals"]')
+  return doc().get<HTMLTextAreaElement>('[data-testid="goals"]')
 }
 function limitsBox() {
-  return wrapper.get<HTMLTextAreaElement>('[data-testid="limits"]')
+  return doc().get<HTMLTextAreaElement>('[data-testid="limits"]')
 }
 function puts(): unknown[] {
   return api.calls.filter((c) => c.method === 'PUT' && c.path === '/settings').map((c) => c.body)
@@ -70,19 +78,43 @@ afterEach(() => {
 })
 
 describe('the Profile page (K106)', () => {
-  it('opens at #/profile with no bar: Back to the week, the title, then its three sections', async () => {
+  it('opens at #/profile as a dialog over the week: the title and ×, then its three sections (K339)', async () => {
     await openProfile()
-    expect(wrapper.find('[data-testid="settings-button"]').exists()).toBe(false)
-    expect(page().get('a').attributes('aria-label')).toBe('Back to the week')
-    expect(page().get('a').attributes('href')).toBe('#/')
-    expect(page().get('h1').text()).toBe('Profile')
-    expect(document.activeElement).toBe(page().get('h1').element)
+    const dialog = doc().get('[data-slot="page-dialog"]')
+    expect(dialog.attributes('role')).toBe('dialog')
+    expect(dialog.get('h2[data-slot="page-dialog-title"]').text()).toBe('Profile')
+    expect(dialog.find('button[aria-label="Close"]').exists()).toBe(true)
+    // The week is under it, dimmed; the page's arrow back and heading are the dialog's head now.
+    expect(doc().find('[data-testid="exercise-grid"]').exists()).toBe(true)
+    expect(page().find('a[aria-label="Back to the week"]').exists()).toBe(false)
+    expect(page().find('h1').exists()).toBe(false)
+    // Focus in Your goals' box, the first field: never on Sign out.
+    expect(document.activeElement).toBe(goalsBox().element)
     expect(
       page()
         .findAll('h2')
         .map((h) => h.text()),
     ).toEqual(['Account', 'Your goals', 'Your limits'])
     expect(page().get('[data-testid="signed-in-as"]').text()).toBe(`Signed in as ${USER}`)
+  })
+
+  it('stays a page when folded: the arrow back, the heading and its focus (K339)', async () => {
+    const folded =
+      'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)'
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === folded,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    await openProfile()
+    expect(doc().find('[data-slot="page-dialog"]').exists()).toBe(false)
+    expect(page().get('a').attributes('aria-label')).toBe('Back to the week')
+    expect(page().get('a').attributes('href')).toBe('#/')
+    expect(page().get('h1').text()).toBe('Profile')
+    expect(document.activeElement).toBe(page().get('h1').element)
+    // jsdom has no matchMedia of its own.
+    vi.stubGlobal('matchMedia', undefined)
   })
 
   it('labels both boxes, says who reads them, and fills them from the account (F1)', async () => {
@@ -105,8 +137,8 @@ describe('the Profile page (K106)', () => {
     usePlannerStore().setConfigMode(true)
     location.hash = '#/'
     await settle()
-    expect(wrapper.find('[data-testid="profile-page"]').exists()).toBe(false)
-    expect(document.activeElement).toBe(wrapper.get('[data-testid="profile-button"]').element)
+    expect(doc().find('[data-testid="profile-page"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(doc().get('[data-testid="profile-button"]').element)
   })
 })
 
@@ -161,7 +193,7 @@ describe('Your goals on the Profile page', () => {
     await useSessionStore().onStorage(SESSION_KEY)
     await vi.advanceTimersByTimeAsync(600)
     await settle()
-    expect(wrapper.find('[data-testid="profile-page"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="profile-page"]').exists()).toBe(false)
     expect(puts()).toEqual([])
     const planner = usePlannerStore()
     expect([planner.goals, planner.goalsKnown, planner.limits, planner.limitsKnown]).toEqual([
@@ -310,7 +342,7 @@ describe('the Profile action and its menu (K106)', () => {
     await settle()
   }
   function profileButton() {
-    return wrapper.get('[data-testid="profile-button"]')
+    return doc().get('[data-testid="profile-button"]')
   }
   /** The open menu; Reka renders it in a portal on document.body. */
   function menu(): DOMWrapper<HTMLElement> | null {
@@ -332,7 +364,7 @@ describe('the Profile action and its menu (K106)', () => {
 
   it('ends the bar, named Profile, and opens a menu: who is signed in, Profile and Sign out', async () => {
     await openWeek()
-    const actions = wrapper.findAll('[data-slot="bar-action"]')
+    const actions = doc().findAll('[data-slot="bar-action"]')
     expect(actions.at(-1)!.text()).toBe('Profile')
     expect(profileButton().attributes('aria-haspopup')).toBe('menu')
     expect(profileButton().attributes('aria-expanded')).toBe('false')
@@ -354,7 +386,8 @@ describe('the Profile action and its menu (K106)', () => {
     item('Profile').click()
     await settle()
     expect(location.hash).toBe('#/profile')
-    expect(wrapper.get('[data-testid="profile-page"]').get('h1').text()).toBe('Profile')
+    expect(doc().find('[data-testid="profile-page"]').exists()).toBe(true)
+    expect(doc().get('[data-slot="page-dialog-title"]').text()).toBe('Profile')
   })
 
   it('signs out from the menu, forgetting the data', async () => {

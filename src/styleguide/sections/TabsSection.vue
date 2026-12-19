@@ -31,10 +31,12 @@ const TABS = [
 const open = ref('appearance')
 const openFocus = ref('data')
 const openPhone = ref('connections')
+const openUpright = ref('daily-goal')
 </script>
 
 <!-- The card's states (components/Tabs/preview.html). Hover cannot be forced, so it is left to the
-     pointer. The phone state is held to the card's narrow width, where the tabs wrap. -->
+     pointer. The phone state is held to the card's narrow width, where the tabs wrap. Upright, the
+     list stands down the left of its parts, as in the Settings dialog (K339). -->
 <template>
   <ExampleGroup>
     <StateExample state="Appearance open (press or arrow to another tab)">
@@ -66,6 +68,26 @@ const openPhone = ref('connections')
             {{ t.label }}
           </TabsTrigger>
         </TabsList>
+      </Tabs>
+    </StateExample>
+    <StateExample
+      state="Upright, in the Settings dialog: Daily goal open (press, or the up and down arrows)"
+    >
+      <Tabs
+        id="sg-tabs-settings-upright"
+        v-model="openUpright"
+        orientation="vertical"
+        class="grid grid-cols-[calc(var(--u)*208)_minmax(0,1fr)] border-t border-line"
+      >
+        <TabsList aria-label="Settings, upright" class="py-4">
+          <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value">
+            {{ t.label }}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent v-for="t in TABS" :key="t.value" :value="t.value" class="py-4 pl-8">
+          <h3 class="title-2 text-ink">{{ t.label }}</h3>
+          <p class="body mt-2 max-w-[60ch] text-ink-secondary">{{ t.text }}</p>
+        </TabsContent>
       </Tabs>
     </StateExample>
   </ExampleGroup>

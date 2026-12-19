@@ -1,6 +1,18 @@
 import { cva } from 'class-variance-authority'
 
 export { default as Tooltip } from './Tooltip.vue'
+export { default as TooltipGroup } from './TooltipGroup.vue'
+
+/**
+ * When a bubble shows (the Tooltip card): after 400ms of hover, and at once when the pointer
+ * moves from one Tooltip to the next of a group within 300ms. Keyboard focus shows it at once.
+ * The bubble never keeps itself open under the pointer.
+ */
+export const TOOLTIP_TIMING = {
+  delayDuration: 400,
+  skipDelayDuration: 300,
+  disableHoverableContent: true,
+} as const
 
 /**
  * The tooltip bubble (brand/design-system/project/components/Tooltip): an `ink` fill, the words in

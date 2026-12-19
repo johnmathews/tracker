@@ -132,17 +132,21 @@
   --week-ib-icon: max(26px, calc(var(--u) * 30));
   /* The Header and its BarActions (K47): as big as the week below them, on the page's margins.
      Unfolded, the bar is the week band's height (--week-band), so the grid stays put as Edit plan
-     opens (W7, Q2 A); its icons are the week's, its names 14px under them. */
+     opens (W7, Q2 A). Its actions are icons only, the week's icons in the week's targets (--bar-ib,
+     K336). With Names under the icons on, each is a tile: its name 14px under the icon, 2u below
+     it, 4u above and below, 6u at the sides, at least the icon's target wide, so the edit toggle
+     is one width in the band and the bar (IconButton's named form). */
   /* The week, the page's title in the bar (K81): the section titles' size. */
   --bar-week: var(--fs-title);
   --bar-arrow: max(28px, calc(var(--u) * 30));
   --bar-arrow-box: max(48px, calc(var(--u) * 48));
   --bar-gap: calc(var(--u) * 8);
   --bar-icon: var(--week-ib-icon);
+  --bar-ib: var(--week-ib);
   --bar-name: max(14px, calc(var(--u) * 14));
-  --bar-tile-min: max(76px, calc(var(--u) * 84));
+  --bar-tile-min: var(--week-ib);
   --bar-tile-gap: calc(var(--u) * 2);
-  --bar-tile-pad-x: calc(var(--u) * 8);
+  --bar-tile-pad-x: calc(var(--u) * 6);
   --bar-tile-pad-y: calc(var(--u) * 4);
   /* "This week" (K130): a secondary Button after the week, in the bar and the band. */
   --this-week-h: max(44px, calc(var(--u) * 48));
@@ -262,18 +266,6 @@
     --grid-row-floor: 48px;
     --grid-name-top: calc(var(--n) * 4);
     --grid-box-h: min(var(--grid-box-loose), var(--grid-box-tight, 52px));
-  }
-}
-
-/* Unfolded, Edit plan's bar holds Add tracker and the tracker on show's Delete tracker as well
-   (K124, K316, K318): each action is as wide as its name and 6u either side, at least 48u, so with
-   Ask the eight keep one row beside the week on this week down to about 1070px wide (980px
-   without Ask); where they still don't fit, they wrap (K317). */
-@media screen and (orientation: landscape) and (width >= 760px) and (height > 540px),
-  screen and (orientation: portrait) and (width >= 1000px) {
-  :root.edit-screens {
-    --bar-tile-min: max(44px, calc(var(--u) * 48));
-    --bar-tile-pad-x: calc(var(--u) * 6);
   }
 }
 
@@ -419,13 +411,14 @@
     --bar-arrow-box: calc(var(--n) * 48);
     --bar-gap: 6px;
     --bar-icon: calc(var(--n) * 26);
+    /* Folded, the actions share their line (K336): each icon's box at least 44px, and as tall as
+       the icon and 9px either side. */
+    --bar-ib: max(44px, calc(var(--bar-icon) + 18px));
     --bar-name: calc(var(--n) * 16);
-    /* No narrower than its name: where the actions don't fit one line (Edit plan's Add and Delete
-       tracker, K317, at phone width) they wrap onto a second, never cut a name short. */
+    /* With names, no narrower than its name: where the named actions don't fit one line (Edit
+       plan's at phone width, K317) they wrap onto a second, never cut a name short. */
     --bar-tile-min: min-content;
-    --bar-tile-gap: 4px;
     --bar-tile-pad-x: 4px;
-    --bar-tile-pad-y: 8px;
     --this-week-h: 44px;
     --this-week-pad-x: 12px;
     --this-week-text: calc(var(--n) * 16);

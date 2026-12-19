@@ -49,6 +49,28 @@ describe('IconButton', () => {
     expect(iconButtonVariants({ size: 'week' })).toContain('size-(--week-ib)')
   })
 
+  it('named (K336), shows its words under the icon as a tile, the label still its name', () => {
+    const link = mount(IconButton, {
+      props: { label: 'Add exercise to Strength', size: 'week', name: 'Add exercise' },
+      slots: { default: () => h(ChevronLeft) },
+    }).get('button')
+    expect(link.attributes('aria-label')).toBe('Add exercise to Strength')
+    expect(link.attributes('data-named')).toBe('true')
+    expect(link.text()).toBe('Add exercise')
+    expect(link.element.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+    expect(link.classes()).toEqual(
+      expect.arrayContaining([
+        'flex-col',
+        'min-w-(--bar-tile-min)',
+        'px-(--bar-tile-pad-x)',
+        '[&_svg]:size-(--week-ib-icon)',
+      ]),
+    )
+    // No square: the tile is as wide as its words.
+    expect(link.classes()).not.toContain('size-(--week-ib)')
+    expect(link.get('span').classes()).toContain('text-(length:--bar-name)')
+  })
+
   it('requires a label at the type level', () => {
     // vue-tsc fails `npm run type-check` here if `label` ever becomes optional.
     // @ts-expect-error label is required

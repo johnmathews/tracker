@@ -2,7 +2,7 @@
 // right-most column. Each day is its own week's: a press on last Saturday saves to last week. On a
 // phone the days are one strip that scrolls sideways a day at a time and ends at today (K252).
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, openApp, settle } from './support'
+import { expectNoSidewaysScroll, leaveSettings, openApp, settle } from './support'
 
 const bandTitle = (page: Page) => page.locator('[data-slot="week-band"] h1')
 const strength = (page: Page) =>
@@ -33,7 +33,7 @@ async function onShow(grid: ReturnType<typeof strength>): Promise<number> {
 async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14 days') {
   await page.goto('/#/settings/appearance')
   await page.getByTestId('week-view-control').getByRole('button', { name }).click()
-  await page.getByRole('link', { name: 'Back to the week' }).click()
+  await leaveSettings(page)
   await settle(page)
 }
 
@@ -44,7 +44,7 @@ async function shadeOn(page: Page) {
   await expect(shade).toHaveAttribute('aria-checked', 'false')
   await shade.click()
   await expect(shade).toHaveAttribute('aria-checked', 'true')
-  await page.getByRole('link', { name: 'Back to the week' }).click()
+  await leaveSettings(page)
   await settle(page)
 }
 

@@ -2,7 +2,7 @@
 // plan and after the band's title in the week view, only while another week is on screen; and
 // Settings' Week title, which titles the week by its number and saves with the account (K132).
 import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, expectNoSidewaysScroll, openApp, settle } from './support'
+import { callUpBar, expectNoSidewaysScroll, leaveSettings, openApp, settle } from './support'
 
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
 const bandTitle = (page: Page) => band(page).locator('h1')
@@ -95,7 +95,7 @@ test.describe('desktop, 1280 wide', () => {
     )
     await control.getByRole('button', { name: 'Week number' }).click()
     expect((await put).postDataJSON()).toMatchObject({ weekTitle: 'number' })
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await leaveSettings(page)
     await settle(page)
     // The number for the eye, and the dates for a screen reader.
     await expect(bandTitle(page)).toHaveText('Week 43, 19–25 October')

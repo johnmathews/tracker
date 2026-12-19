@@ -197,6 +197,36 @@ describe('PageDialog (the Dialog card’s page size, K319)', () => {
     expect(fit).toContain('max-h-[calc(100dvh-2*var(--page-dialog-y))]')
   })
 
+  it('is wide for Settings, 1120u, and narrow for Profile, 720u, under the same margins (K339)', () => {
+    const wide = pageDialogVariants({ width: 'wide' })
+    expect(wide).toContain(
+      'w-[min(calc(100%-2*var(--page-dialog-x)),max(26rem,calc(var(--u)*1120)))]',
+    )
+    expect(wide).not.toContain('calc(var(--u)*960)')
+    const narrow = pageDialogVariants({ width: 'narrow', height: 'fit' })
+    expect(narrow).toContain(
+      'w-[min(calc(100%-2*var(--page-dialog-x)),max(26rem,calc(var(--u)*720)))]',
+    )
+    expect(narrow).toContain('h-fit')
+    expect(pageDialogVariants()).toContain('calc(var(--u)*960)')
+  })
+
+  it('split, leaves the body to the content: a line under the head, no scroll and no padding (K339)', async () => {
+    const wrapper = mount(PageDialog, {
+      props: { title: 'Settings', open: true, split: true, width: 'wide' },
+      slots: { default: () => h('div', { 'data-slot': 'page-dialog-part' }, 'Appearance') },
+      attachTo: document.body,
+    })
+    await settle()
+    const body = document.querySelector<HTMLElement>('[data-slot="page-dialog-body"]')!
+    expect(body.hasAttribute('data-split')).toBe(true)
+    expect(body.className).toContain('border-t')
+    expect(body.className).not.toContain('overflow-y-auto')
+    expect(body.className).not.toMatch(/(^| )px-/)
+    expect(document.querySelector('[data-slot="page-dialog-title"]')!.tagName).toBe('H2')
+    wrapper.unmount()
+  })
+
   it('covers the screen folded (a phone, an iPad held upright), with no edge', () => {
     const classes = pageDialogVariants()
     expect(classes).toContain('folded:h-full')

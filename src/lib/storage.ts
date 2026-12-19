@@ -905,6 +905,12 @@ export type PortableSettings = Pick<
    * without it keeps the account's.
    */
   sectionLook?: SectionLook
+  /**
+   * Names under the icons (Labs, K336), saved with the account: whether the bar's and the week
+   * band's icons show their names under them. Left out where it isn't known (a cache, file or tab
+   * from before it): it then reads as off, icons only, and a body without it keeps the account's.
+   */
+  iconNames?: boolean
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -925,7 +931,7 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
  * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
  * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
- * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
+ * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, Names under the icons only when it is a boolean, My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
  * them, and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
@@ -957,6 +963,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(isWeekView(v.weekView) ? { weekView: v.weekView } : {}),
     ...(typeof v.shadeWeeks === 'boolean' ? { shadeWeeks: v.shadeWeeks } : {}),
     ...(isSectionLook(v.sectionLook) ? { sectionLook: v.sectionLook } : {}),
+    ...(typeof v.iconNames === 'boolean' ? { iconNames: v.iconNames } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

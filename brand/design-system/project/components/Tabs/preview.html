@@ -1,4 +1,4 @@
-<!-- @dsCard group="Basics" height=760 subtitle="The Settings tabs: names in ink-secondary, the open one in ink with a 3px rule" -->
+<!-- @dsCard group="Basics" height=1160 subtitle="The Settings tabs: names in ink-secondary, the open one in ink with a 3px rule; a row, or upright down the left of the Settings dialog" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -22,6 +22,14 @@
   @media (prefers-reduced-motion: no-preference) {
     .tabs button { transition: color 120ms ease-out; }
   }
+
+  /* Upright (K339): the names down the left, each on its own line, 4px apart; a 1px line rule
+     down the list's right edge, and the open tab's 3px ink rule drawn inside it on that line. */
+  .tabs.upright { flex-direction: column; flex-wrap: nowrap; row-gap: 4px; column-gap: 0; border-bottom: 0; border-right: 1px solid var(--line); padding: var(--space-4) 0; }
+  .tabs.upright button { min-height: 52px; padding: 0 var(--space-4) 0 0; margin-right: -1px; justify-content: flex-start; }
+  .tabs.upright button[aria-selected="true"] { box-shadow: inset -3px 0 0 var(--ink); }
+  .split { display: grid; grid-template-columns: 208px minmax(0, 1fr); border-top: 1px solid var(--line); }
+  .split .panel { padding: var(--space-4) 0 var(--space-4) var(--space-8); }
 
   /* The open part, as on the Settings page: its heading, then its content. */
   .panel { padding: var(--space-6) 0 0; }
@@ -73,6 +81,51 @@
       <button type="button" role="tab" aria-selected="false" tabindex="-1">Connections</button>
     </div></div>
 
+  <div class="cell"><p class="caption state">Upright, in the Settings dialog: Daily goal open (press, or the up and down arrows)</p>
+    <div class="split">
+      <div class="tabs upright" role="tablist" aria-label="Settings, upright" aria-orientation="vertical" data-tabs data-upright>
+        <button type="button" role="tab" id="t2-look" aria-controls="p2-look" aria-selected="false" tabindex="-1">Appearance</button>
+        <button type="button" role="tab" id="t2-daily" aria-controls="p2-daily" aria-selected="true" tabindex="0">Daily goal</button>
+        <button type="button" role="tab" id="t2-data" aria-controls="p2-data" aria-selected="false" tabindex="-1">Your data</button>
+        <button type="button" role="tab" id="t2-conn" aria-controls="p2-conn" aria-selected="false" tabindex="-1">Connections</button>
+        <button type="button" role="tab" id="t2-labs" aria-controls="p2-labs" aria-selected="false" tabindex="-1">Labs</button>
+      </div>
+      <div>
+        <div class="panel" role="tabpanel" id="p2-look" aria-labelledby="t2-look" tabindex="0" hidden>
+          <h2 class="title-2">Appearance</h2>
+          <p class="body">Week title, then Marks and Theme. Marks and Theme are this device’s.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="p2-daily" aria-labelledby="t2-daily" tabindex="0">
+          <h2 class="title-2">Daily goal</h2>
+          <p class="caption">How many exercises and foods to mark each day. A day that reaches it turns green.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="p2-data" aria-labelledby="t2-data" tabindex="0" hidden>
+          <h2 class="title-2">Your data</h2>
+          <p class="body">Export saves everything to a file. Import adds a file’s plans and marks to yours.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="p2-conn" aria-labelledby="t2-conn" tabindex="0" hidden>
+          <h2 class="title-2">Connections</h2>
+          <p class="body">Let Claude or ChatGPT read your weeks and, if you allow it, mark days and edit your plans.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="p2-labs" aria-labelledby="t2-labs" tabindex="0" hidden>
+          <h2 class="title-2">Labs</h2>
+          <p class="body">Designs still being tried.</p>
+        </div>
+      </div>
+    </div></div>
+
+  <div class="cell"><p class="caption state">Upright, hover on Your data, focus on Labs</p>
+    <div class="split">
+      <div class="tabs upright" role="tablist" aria-label="Settings, upright, hover and focus" aria-orientation="vertical">
+        <button type="button" role="tab" aria-selected="true" tabindex="0">Appearance</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Daily goal</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1" class="is-hover">Your data</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Connections</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1" class="is-focus">Labs</button>
+      </div>
+      <div></div>
+    </div></div>
+
   <div class="cell narrow"><p class="caption state">On a phone: Connections open, wrapped onto two lines</p>
     <div class="tabs" role="tablist" aria-label="Settings, on a phone">
       <button type="button" role="tab" aria-selected="false" tabindex="-1">Appearance</button>
@@ -84,7 +137,8 @@
 <script>
 (() => {
   // Tabs with automatic activation (Reka's): pressing a tab, or reaching it with the arrow keys,
-  // Home or End, opens it and shows its part.
+  // Home or End, opens it and shows its part. A row moves with left and right, an upright list
+  // with up and down.
   document.querySelectorAll('[data-tabs]').forEach((list) => {
     const tabs = [...list.querySelectorAll('[role="tab"]')];
     const open = (tab) => {
@@ -103,7 +157,10 @@
       const i = tabs.indexOf(e.target);
       if (i < 0) return;
       const n = tabs.length;
-      const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+      const up = list.hasAttribute('data-upright');
+      const next = up ? 'ArrowDown' : 'ArrowRight';
+      const prev = up ? 'ArrowUp' : 'ArrowLeft';
+      const to = { [next]: (i + 1) % n, [prev]: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       tabs[to].focus();

@@ -47,7 +47,8 @@ function heading(): string {
 }
 
 function button(name: string) {
-  return wrapper.findAll('button').find((b) => b.text() === name)!
+  // The document's: Profile opens in the PageDialog on a laptop (K339), teleported to <body>.
+  return new DOMWrapper(document.body).findAll('button').find((b) => b.text() === name)!
 }
 
 /** Lets Reka's queued work (focus moves, presence, nextTick chains) settle. */
@@ -683,7 +684,9 @@ describe('signing out', () => {
     mountApp()
     await flushPromises()
     await openProfile()
-    expect(wrapper.get('[data-testid="signed-in-as"]').text()).toBe(`Signed in as ${USER}`)
+    expect(new DOMWrapper(document.body).get('[data-testid="signed-in-as"]').text()).toBe(
+      `Signed in as ${USER}`,
+    )
     await button('Sign out').trigger('click')
     await flushPromises()
     expect(heading()).toBe('Sign in')
@@ -757,7 +760,10 @@ describe('signing out', () => {
       'Can’t reach the server. Check the connection and try again.',
     )
     expect(confirmButton('Sign out').attributes('aria-busy')).toBeUndefined()
-    expect(heading()).toBe('Profile')
+    // Profile's dialog stays under the question (K339).
+    expect(new DOMWrapper(document.body).get('[data-slot="page-dialog-title"]').text()).toBe(
+      'Profile',
+    )
   })
 
   it('keeps a member’s question as it was: “Sign out now?”, Cancel and Sign out (pin, 5A)', async () => {
@@ -791,12 +797,16 @@ describe('signing out', () => {
     await openProfile()
     await button('Sign out').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="sign-out-problem"]').text()).toBe(
+    expect(new DOMWrapper(document.body).get('[data-testid="sign-out-problem"]').text()).toBe(
       'Can’t reach the server. Check the connection and try again.',
     )
-    expect(wrapper.get('[data-testid="sign-out-problem"]').attributes('role')).toBe('alert')
-    // Still signed in, still on the Profile page.
-    expect(heading()).toBe('Profile')
+    expect(
+      new DOMWrapper(document.body).get('[data-testid="sign-out-problem"]').attributes('role'),
+    ).toBe('alert')
+    // Still signed in, Profile's dialog still open (K339).
+    expect(new DOMWrapper(document.body).get('[data-slot="page-dialog-title"]').text()).toBe(
+      'Profile',
+    )
   })
 })
 
@@ -821,7 +831,9 @@ describe('other tabs', () => {
     await flushPromises()
     expect(heading()).toBe('19–25 October')
     await openProfile()
-    expect(wrapper.get('[data-testid="signed-in-as"]').text()).toBe('Signed in as bob')
+    expect(new DOMWrapper(document.body).get('[data-testid="signed-in-as"]').text()).toBe(
+      'Signed in as bob',
+    )
   })
 })
 

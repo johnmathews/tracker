@@ -922,6 +922,46 @@ describe('sync', () => {
     })
   })
 
+  describe('Names under the icons (K336)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+    const PUT = (c: { method: string; path: string }) =>
+      c.method === 'PUT' && c.path === '/settings'
+
+    it('sends the switch in one settings write and caches it; another device then reads it', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setIconNames(true)
+      await settle()
+      expect(api.paths('PUT')).toEqual(['PUT /settings'])
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, iconNames: true, itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, iconNames: true })
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ iconNames: true })
+
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect([other.planner.iconNames, other.planner.iconNamesKnown]).toEqual([true, true])
+      expect(api.calls.filter(PUT)).toHaveLength(1)
+    })
+
+    it('never sends a switch it has not read, when it starts from an older tab’s cache', async () => {
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: '', limits: '', iconNames: true }
+      api.offline = true
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      expect(planner.iconNames).toBe(false)
+      planner.setDailyGoal(false)
+      await settle()
+      expect(cached().settings).toEqual({ ...PICKS, dailyGoal: false, goals: '', limits: '' })
+      api.offline = false
+      await sync.refresh()
+      expect('iconNames' in (api.calls.find(PUT)!.body as object)).toBe(false)
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ iconNames: true })
+      expect(planner.iconNames).toBe(true)
+    })
+  })
+
   describe('Week view', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
     const PUT = (c: { method: string; path: string }) =>
@@ -2123,6 +2163,16 @@ describe('diff', () => {
     expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
     const base = empty()
     base.settings.shadeWeeks = false
+    expect(diff(base, on)).toEqual([{ kind: 'settings' }])
+    expect(diff(on, structuredClone(on))).toEqual([])
+  })
+
+  it('finds a changed Names under the icons, and a first pick', () => {
+    const on = empty()
+    on.settings.iconNames = true
+    expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.iconNames = false
     expect(diff(base, on)).toEqual([{ kind: 'settings' }])
     expect(diff(on, structuredClone(on))).toEqual([])
   })

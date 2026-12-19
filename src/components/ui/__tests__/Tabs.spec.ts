@@ -145,6 +145,53 @@ describe('Tabs', () => {
     expect(all).not.toMatch(/pen|outline-none|#[0-9a-f]{3,6}\b/)
   })
 
+  it('stands upright as a list down the left: up and down move, the open tab’s rule on the list’s line (K339)', async () => {
+    const open = ref('appearance')
+    const Host = defineComponent({
+      components: { Tabs, TabsContent, TabsList, TabsTrigger },
+      setup: () => ({ open, TABS }),
+      template: `
+        <Tabs v-model="open" orientation="vertical">
+          <TabsList aria-label="Settings">
+            <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value">{{ t.label }}</TabsTrigger>
+          </TabsList>
+          <TabsContent v-for="t in TABS" :key="t.value" :value="t.value"><h2>{{ t.label }}</h2></TabsContent>
+        </Tabs>`,
+    })
+    const wrapper = mount(Host, { attachTo: document.body })
+    await settle()
+    const list = wrapper.get('[role="tablist"]')
+    expect(list.attributes('aria-orientation')).toBe('vertical')
+    expect(wrapper.get('[data-slot="tabs"]').attributes('data-orientation')).toBe('vertical')
+    expect(list.classes()).toEqual(
+      expect.arrayContaining(['flex-col', 'border-r', 'border-line', 'gap-y-[calc(var(--u)*4)]']),
+    )
+    expect(list.classes()).not.toContain('border-b')
+    for (const tab of tabs(wrapper)) {
+      expect(tab.classes()).toEqual(
+        expect.arrayContaining([
+          '-mr-px',
+          'justify-start',
+          'min-h-[max(44px,calc(var(--u)*52))]',
+          'data-[state=active]:shadow-[inset_-3px_0_0_var(--color-ink)]',
+        ]),
+      )
+      expect(tab.classes()).not.toContain(
+        'data-[state=active]:shadow-[inset_0_-3px_0_var(--color-ink)]',
+      )
+    }
+    const all = tabs(wrapper)
+    ;(all[0]!.element as HTMLElement).focus()
+    await all[0]!.trigger('keydown', { key: 'ArrowDown' })
+    await settle()
+    expect(document.activeElement).toBe(all[1]!.element)
+    expect(open.value).toBe('daily-goal')
+    await all[1]!.trigger('keydown', { key: 'ArrowUp' })
+    await settle()
+    expect(open.value).toBe('appearance')
+    wrapper.unmount()
+  })
+
   it('takes a page’s sizes from consumer classes, over its own', () => {
     const { wrapper } = mountTabs()
     const list = wrapper.get('[role="tablist"]')

@@ -743,6 +743,8 @@ export class FakeApi {
         shadeWeeks: typeof body.shadeWeeks === 'boolean' ? body.shadeWeeks : a.settings?.shadeWeeks,
         // The section look the same way, with no default: unknown stays unknown.
         sectionLook: isSectionLook(body.sectionLook) ? body.sectionLook : a.settings?.sectionLook,
+        // Names under the icons the same way, with no default: unknown stays unknown.
+        iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

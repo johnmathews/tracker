@@ -1084,8 +1084,8 @@ page and the Add action off Edit plan's bar. He named both, so there was no mock
 | K314 | Edit plan draws no line along the window's top, on any screen: the blue line of `edit` (8px; 4px on a phone) goes, and Edit plan is said by the bar in view, the toggle at its start, and the screens' Edit plan controls. The `edit` colour role has no use left: main.css no longer maps it, and tokens.json keeps it, its usage marked retired, until it is removed with a regenerated tokens.css. Supersedes K112's frame, K117's and K162's 4px line and K273 | John (2026-12-17), at the preview: "lets remove the blue bar when in edit mode" |
 | K315 | In Edit plan the edit toggle draws exactly as on the week: Lucide's `square-pen` in `ink-secondary`, `ink` and the `tile` under the pointer, no ink square. It keeps `aria-pressed="true"` and its name, "Edit plan", so a screen reader still hears that Edit plan is on, and the bar's place: where the band's stood, and on a short screen at the start of each tracker's line. IconButton loses its pressed look (`ink` fill, `on-ink` icon, no tile on hover), which nothing else used: a toggle's `aria-pressed` draws nothing of its own. BarAction's pressed state (K48) stays. Amends K294's look | John (2026-12-17): "when in edit mode lets not have the "Edit icon" filled in it can be the same as when in normal mode" |
 | K316 | Edit plan's Add and Delete tracker leave the tracker's title line for the bar, after Add tracker: "Add exercise" (the kind's Add, "Add cardio", "Add food"; named "Add exercise to Strength", key A; removed by K318), then "Delete tracker" (named "Delete tracker, Strength"), BarActions with Lucide's `plus` and `trash-2` over a 14px name on a laptop. They act on the tracker on show (the screen showing most of itself under the bar, as the band's icons follow it, W2) and follow it as the screens move. Delete tracker asks first in the ConfirmDialog as before (K122); once the tracker has gone, the page rests on the tracker that takes its screen, the next or else the one before, the bar names it, and focus stays on Delete tracker; with none left, focus goes to Add tracker. A programme tracker has Delete tracker and no Add, as its line had (spec §9.5). Closing the new item sheet opened from the bar, or by A, puts focus back on the bar's Add, the page on that tracker, and back from the new tracker page focus lands on the bar's Add for the new tracker. On a short screen the bar is out of sight until a tracker's week brings it down (K295), so it holds neither there and each line keeps its + and More with the daily target and Delete tracker (K284). The accessible name "Delete tracker, Strength" holds the visible name, as WCAG's label in name asks (axe's `label-content-name-mismatch`). Supersedes K307 (and with it the places of K113 and K122); amends K109's A, K302's and K313's focus back on the line's +, and K124's focus back on the new tracker's Add (its Add removed by K318: the bar keeps Add tracker and Delete tracker) | John (2026-12-17): "in edit mode, the "add activity" icon is on the right next to the trash - the trash (delete tracker) and the "add activity" can go up into the navbar. add activity can go next to add tracker". The name "Delete Strength" the brief asked for failed axe once the bar showed the words "Delete tracker" (build, W11) |
-| K317 | Folded (a phone upright, or a short screen under 760px wide), a BarAction is never narrower than its name (`--bar-tile-min: min-content`, 0px before), and where the actions don't fit one line they wrap onto a second, each line's actions sharing its width. At 390 × 844 Edit plan's bar holds Add tracker, Add exercise and Delete tracker on one line and Settings, Programmes and Profile on the next (Ask, where it is on, starts the first), and the bar is 213px tall, 140px before; at 320px wide the actions take three lines. On the week the folded bar's actions keep one line, and at 375px with Ask on, Programmes no longer runs past its own box as it did. Unfolded, in Edit plan, an action is as wide as its name with 6u either side, at least 48u (the week's bar keeps 84u and 8u), so with Ask on a 1280 × 800 laptop the nine keep one row beside the week, about 40px to spare, and the bar stays the band's height (K306). Where they still don't fit (a window under about 1240px wide with Ask, or 1150px without, so a 1024 × 768 iPad on its side, or another week, whose View current week takes the room), they wrap onto a second row at the bar's end rather than run past the window, as Profile did at 1280 × 800 with Ask, 68px out. Amends K160 and, for those cases, K306 (K318 takes Add exercise out of the bar: at 390 × 844 the first line holds Add tracker and Delete tracker, and the unfolded numbers are eight actions and about 1070px with Ask, 980px without) | The build (W11): at 390px Edit plan's seven actions need 531px of names, and they shrank to 47px each with their names running into one another; on a laptop the nine pushed Profile past the window. A name never breaks over two lines in the bar, and icons alone would take every action's name away. To be raised with John at the preview |
-| K318 | Two lines of help text go, and Edit plan's bar loses its Add. The activity page no longer says "Notes and details for this week. An edit carries on into the weeks after it." (the week line is left out on this week and on a later one, where an edit carries on as a person expects; it stays on an earlier week, "Notes and details for the week of 12 October. An edit changes only that week.", for the new page, "Name it to add it to this week’s plan. The rest saves as you go." (removed by K324), after an add, "Added to this week’s plan. An edit carries on into the weeks after it.", and for an item not in the week) and no longer says under the Group field "Activities with the same group fold together under its name in the week." (the field has no `aria-describedby` now). Edit plan's bar loses the tracker on show's Add ("Add exercise", "Add cardio", "Add food"), so it holds Add tracker, then Delete tracker for the tracker on show, then Settings, Programmes, Print… and Full screen, and Profile: seven actions, eight with Ask. The A key in Edit plan opens the new item page for the tracker on show, the same page the week's + opens, with nothing opening on a programme tracker (spec §9.5); on a short screen it still presses the Add of the screen showing most. Closing the new item page from Edit plan returns focus to the edit toggle in the bar, since the Add it came back to is gone; back from the new tracker page, focus lands on Add tracker, and the bar names the new tracker's Delete tracker. A short screen's lines keep their + and More as K284 has them. K317's fit is unchanged and has more room: on this week the actions keep one row down to about 1070px wide with Ask (980px without), against about 1240px (1150px) before; another week, whose View current week takes the room, wraps under about 1360px with Ask (1310px without). Amends K316 (the bar's Add), K109's A and K302's, K313's and K124's focus back on the Add | John (2026-12-17): "on the edit an activity modal the following text is superfluous and should be removed - "Notes and details for this week. An edit carries on into the weeks after it." and "Activities with the same group fold together under its name in the week."" And: "in edit mode ... i realise that the "add exercise" (or add activity) button doesnt need to be in the navbar and a user doesnt go into edit mode to add an activity, because the "+" in the top left of the tracker is enough to add an activity. so remove it from the navbar when in edit mode." |
+| K317 | Folded (a phone upright, or a short screen under 760px wide), a BarAction is never narrower than its name (`--bar-tile-min: min-content`, 0px before), and where the actions don't fit one line they wrap onto a second, each line's actions sharing its width. At 390 × 844 Edit plan's bar holds Add tracker, Add exercise and Delete tracker on one line and Settings, Programmes and Profile on the next (Ask, where it is on, starts the first), and the bar is 213px tall, 140px before; at 320px wide the actions take three lines. On the week the folded bar's actions keep one line, and at 375px with Ask on, Programmes no longer runs past its own box as it did. Unfolded, in Edit plan, an action is as wide as its name with 6u either side, at least 48u (the week's bar keeps 84u and 8u), so with Ask on a 1280 × 800 laptop the nine keep one row beside the week, about 40px to spare, and the bar stays the band's height (K306). Where they still don't fit (a window under about 1240px wide with Ask, or 1150px without, so a 1024 × 768 iPad on its side, or another week, whose View current week takes the room), they wrap onto a second row at the bar's end rather than run past the window, as Profile did at 1280 × 800 with Ask, 68px out. Amends K160 and, for those cases, K306 (K318 takes Add exercise out of the bar: at 390 × 844 the first line holds Add tracker and Delete tracker, and the unfolded numbers are eight actions and about 1070px with Ask, 980px without) (amended by K336: the bar is icons only, so at 390 × 844 Edit plan's six actions with Ask keep one line and the bar is 117px tall; with Names under the icons they take two lines, three to a line, and the bar is 196px. Unfolded on a laptop 800px tall, the eight keep one row beside the week on this week from about 840px wide with Ask, and at every unfolded width without it; on another week from about 1030px (950px without). With names, about 1100px (1010px without), and on another week 1380px (1320px)) | The build (W11): at 390px Edit plan's seven actions need 531px of names, and they shrank to 47px each with their names running into one another; on a laptop the nine pushed Profile past the window. A name never breaks over two lines in the bar, and icons alone would take every action's name away. To be raised with John at the preview |
+| K318 | Two lines of help text go, and Edit plan's bar loses its Add. The activity page no longer says "Notes and details for this week. An edit carries on into the weeks after it." (the week line is left out on this week and on a later one, where an edit carries on as a person expects; it stays on an earlier week, "Notes and details for the week of 12 October. An edit changes only that week.", for the new page, "Name it to add it to this week’s plan. The rest saves as you go." (removed by K324), after an add, "Added to this week’s plan. An edit carries on into the weeks after it.", and for an item not in the week) and no longer says under the Group field "Activities with the same group fold together under its name in the week." (the field has no `aria-describedby` now). Edit plan's bar loses the tracker on show's Add ("Add exercise", "Add cardio", "Add food"), so it holds Add tracker, then Delete tracker for the tracker on show, then Settings, Programmes, Print… and Full screen, and Profile: seven actions, eight with Ask. The A key in Edit plan opens the new item page for the tracker on show, the same page the week's + opens, with nothing opening on a programme tracker (spec §9.5); on a short screen it still presses the Add of the screen showing most. Closing the new item page from Edit plan returns focus to the edit toggle in the bar, since the Add it came back to is gone; back from the new tracker page, focus lands on Add tracker, and the bar names the new tracker's Delete tracker. A short screen's lines keep their + and More as K284 has them. K317's fit is unchanged and has more room: on this week the actions keep one row down to about 1070px wide with Ask (980px without), against about 1240px (1150px) before; another week, whose View current week takes the room, wraps under about 1360px with Ask (1310px without) (amended by K336: icons only, one row from about 840px with Ask and at every unfolded width without it, another week from about 1030px (950px); with Names under the icons, about 1100px (1010px), another week 1380px (1320px); the named edit toggle takes the extra 30px). Amends K316 (the bar's Add), K109's A and K302's, K313's and K124's focus back on the Add | John (2026-12-17): "on the edit an activity modal the following text is superfluous and should be removed - "Notes and details for this week. An edit carries on into the weeks after it." and "Activities with the same group fold together under its name in the week."" And: "in edit mode ... i realise that the "add exercise" (or add activity) button doesnt need to be in the navbar and a user doesnt go into edit mode to add an activity, because the "+" in the top left of the tracker is enough to add an activity. so remove it from the navbar when in edit mode." |
 
 ### 4.52 Modals and fields, round four (2026-12-17)
 
@@ -1198,6 +1198,45 @@ How K335 is built (2026-12-18):
 - The shared fixtures `notes-hidden.json` and `notes-hidden-v6.json` (fixtures/transfer/parse/)
   hold the import rule for both sides.
 
+How K336 is built (2026-12-18):
+
+- Names under the icons is the account's `iconNames`, copied from Shade even weeks end to end. The
+  API's migration 30 adds `settings.icon_names`, nullable, CHECK 0 or 1; `SCHEMA_VERSION` is 30.
+  It only adds a column, so it has no down-step, as 28 and 29 have none. NULL is not set and reads
+  as icons only. `validate.py` keeps the key only as a boolean, and `put_settings` keeps the saved
+  one when a body lacks it. The app's `iconNamesKnown` sends it only once it is known.
+- BarAction takes `named`. Off, its icon sits in a `--bar-ib` square (the week's icon target, 44px
+  at least folded), its name `sr-only`, and its root is a Tooltip with the name. On, it is the
+  tile: the name 2u under the icon at `--bar-name`, 4u above and below, 6u at the sides (4px
+  folded), at least `--bar-tile-min` wide (`--week-ib`, or its name's width folded). Unfolded, the
+  week's bar and Edit plan's now share one tile size; the `edit-screens` override went.
+- IconButton takes `name`, the words under its icon, drawn with BarAction's `BAR_TILE` and
+  `BAR_NAME` classes. The band's toggle, + and Work and the bar's toggle use it, so the toggle is
+  one width in the band and the bar. The short names come from `useTrackerLinks`: `addName` is the
+  kind's words ("Add exercise"), and `work.name` is "Work", or "Programme" on a programme's
+  tracker, whose label ends "Open the programme".
+- BarAction's attributes go to its button (`inheritAttrs: false`), and the Tooltip renders no
+  element, so the button is still the Header's flex item and the Menu's trigger. Reka finds a
+  trigger with no single root through the element after its anchor. The sign-out dialog's focus
+  goes back to Profile by its test id in the bar, since the BarAction's `$el` is no longer the
+  button.
+- Tooltip takes `disabled` and closes when it turns on. A `TooltipGroup` (one Reka
+  TooltipProvider) wraps the bar and the band, so the second icon's bubble shows at once. A
+  Tooltip inside a group uses the group's provider.
+- Focus opens a Tooltip only where the control matches `:focus-visible` or `:hover`. Reka opens
+  on any focus, so a mouse press on Back to the week put focus back on the bar's Settings and
+  left its bubble open on the week. The e2e press Shift before a programmatic focus, which
+  Chrome counts as the keyboard, and the unit tests dispatch a Tab first (`keyboardFocus`).
+- Folded, with names on, the bar's toggle is no longer absolute: it starts the line, the week
+  centres in the rest, and the week's label loses 4px of padding each side, so "19–25 October"
+  fits beside the toggle at 390px. The band's named ends are measured (`placeEnds` in
+  WeekHeader), and their widths set `--band-ends-start` and `--band-ends-end` on the title's row,
+  so `fitTitle` keeps the title clear of them.
+- Reka closes a Tooltip on any scroll of the page under it. Folded, keyboard focus in the band
+  or the bar scrolls the page (the band is the scroll's top padding, K100), so a bubble that focus
+  opens there closes at once. The e2e focuses without scrolling to check the folded tooltips. On
+  a touch screen nothing hovers, and the Labs switch shows the names.
+
 How K342 and K343 are built (2026-12-18):
 
 - A week row's chip is the Chip with `inWeek`: on screen it drops its `tile` fill, its padding
@@ -1221,6 +1260,21 @@ How K342 and K343 are built (2026-12-18):
 - `--view-day-w` still counts the column at 320u. A tracker with a wider column has days a few
   pixels narrower than it says, which only K110's cap and Edit plan's `--mark-max` read; the box's
   own 86% of its cell holds either way.
+
+How K337 is built (2026-12-18):
+
+- Only the icon changes: `Settings` replaces `SquarePen` on the Edit plan toggle in `WeekHeader.vue`
+  (the band), `AppNavbar.vue` (the bar) and `TrackerSection.vue` (a tracker's head). Names, keys,
+  sizes and the pressed look stay as K293, K294 and K336 have them.
+- The Settings action in the bar takes `SlidersHorizontal`, so no icon means two things. The gear
+  never appears on a bar action.
+- `SquarePen` is left only in Ask: the New conversation button and the side panel's list
+  (`AskPage.vue`, `HistoryList.vue`, which `HistoryList.spec.ts` asserts as `square-pen`).
+- Cards: Header, PlannerScreen, SectionHeader, IconButton and BarAction (README text and, for the
+  four with a drawn icon, the preview's SVG paths). The styleguide's IconButton, SectionHeader and
+  BarAction sections follow; SidePanel keeps `square-pen` for New conversation.
+- The unit tests assert `svg.lucide-settings` on the band's toggle, the bar's toggle and a tracker's
+  head, and `svg.lucide-sliders-horizontal` on Settings. No e2e spec selected by icon.
 
 How K344 is built (2026-12-18):
 
@@ -1334,3 +1388,63 @@ How K334 is built (2026-12-18):
 - Reduced motion (`planner.reducedMotion`) plays no slide, and the transition is set only under
   `prefers-reduced-motion: no-preference`. `e2e/arrange-sections.spec.ts` counts the tiles'
   animations under both.
+
+How K338 is built (2026-12-19):
+
+- `TrackerGrid` takes `add` (the kind's words and the button's name) and shows one row in `tbody`
+  while it has no rows: `<tr data-slot="empty-row">` with a cell for the button and an `aria-hidden`
+  cell that carries the row's rule across the days. `TrackerSection` passes it from
+  `useTrackerLinks(id)`: `addName` ("Add exercise", "Add cardio", "Add food") and `addLabel`
+  ("Add exercise to Strength"), both null on a programme tracker, so none shows there.
+- The row stands in grid row 2, under the sticky day names (row 1), and takes one row's track
+  (`--rows` is 1, so the grid's max-height keeps it). On a laptop its cell is column 1 at the name
+  column's least width, and the button sits in a `contain: inline-size` box, so the row can't widen
+  the column however long its words. An empty tracker's days stand where a short list's do (name
+  track 360px at 1440px, as in a populated tracker). Folded it spans the grid on row 2, 64px high,
+  and the button is sticky at the left edge for a 14-day window.
+- The button is the quiet Button, `ink-secondary` with `ink` under the pointer, in the name's type.
+  `data-slot="empty-add"` is a grid widget (`gridNav`), so it is the grid's one tab stop and is
+  never parked. It carries `data-add`, so `addIn` finds it as an Add.
+- Pressing it focuses it first (Safari doesn't focus a pressed button), then opens the new item
+  page. `App.vue`'s `sheetClosed` puts focus back on it when it opened the page and is still
+  there, before the band's Add and the edit toggle.
+- Cards: WeekGrid (An empty tracker, with a preview specimen) and PlannerScreen (Nothing under the
+  last row). `e2e/empty-tracker.spec.ts` runs the flow at 1440×900, 844×390, 390×844 and 820×1180.
+
+How K339 is built (2026-12-19):
+
+- App decides between dialog and page with `pageSheetFor(hash)`: 'settings' or 'profile' on a
+  laptop, null folded. The sheet is `pageSheet` when no item page or New tracker is open, so
+  Settings and Profile share the PageDialog, the history marks (`markPanelOver`, `panelOver`,
+  `markFromWeek`) and `closeSheet` with an item's page. A reload of `#/settings` shows the week
+  under the dialog, as an item's page does.
+- Settings opens before the account has loaded (F17): `sheetOpen` waits for `sync.loaded` only for
+  an item's page and New tracker. Offline with nothing cached, Settings still opens, over a week
+  that hasn't loaded.
+- The page components learn they are in a dialog from the `PAGE_DIALOG` injection, which is null
+  outside one. In the dialog they drop the arrow back and the h1: the dialog's title, an h2,
+  names it. Their section headings stay h2, so ConnectionsSection's h3 headings stay under them.
+- PageDialog takes `width`: 'page' (960u), 'wide' (1120u) or 'narrow' (720u). Settings is wide at
+  the full height, Profile narrow and as tall as its content. `split` gives the body no scroll and
+  no padding of its own: Settings' Tabs fill it as a grid, a 208u list and its part
+  (`data-slot="page-dialog-part"`), which scrolls and goes back to its top on a tab switch. The
+  dialog's size never depends on the tab, so its edges stay put (measured within 0.5px in
+  `e2e/settings-dialog.spec.ts`).
+- Tabs takes `orientation`; TabsList and TabsTrigger read it from Reka's root context. Upright,
+  the list has a 1px rule on its right and the open tab a 3px ink bar on the same edge, and the up
+  and down arrows move along it. The list is named "Settings" by `aria-label`, since the h1 that
+  names it on the page is gone.
+- Focus on open: Settings focuses the open tab (focus on any other tab would open that one),
+  Profile the Your goals box, or the dialog while the goals aren't known. On close `sheetClosed`
+  puts focus back on what opened the dialog when it is still there, else on the bar's Settings or
+  Profile (`OPENERS`). S from a focused box gives focus back to the box.
+- The profile menu's Profile item changes the address and closes the menu, and Reka then puts
+  focus back on the menu's trigger, after the dialog has put it in Your goals. The Menu now leaves
+  focus alone when the address changed while it was open.
+- Sign out's ConfirmDialog opens on its own scrim over Profile's. Reka keeps a stack of layers, so
+  Esc closes the question first and the next Esc closes Profile.
+- Ask's "Add your goals" opens Profile over Ask: `panelOver` keeps `#/ask`, so × goes back to Ask
+  with focus on the link.
+- A frozen e2e clock and a focus-activated tab don't mix inside a dialog: Reka's dismissable layer
+  listens for focus on the way down, and Vue's handler then skips an event stamped no later than
+  it was attached. The e2e that moves along the tabs with the arrows moves the clock a second on.

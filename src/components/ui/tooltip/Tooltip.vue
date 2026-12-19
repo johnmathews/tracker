@@ -1,24 +1,69 @@
 <!-- eslint-disable vue/multi-word-component-names -- shadcn-vue's name; it lives in components/ui/ -->
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-import { TooltipContent, TooltipProvider, TooltipRoot, TooltipTrigger } from 'reka-ui'
+import { ref, useTemplateRef, watch, type FunctionalComponent, type HTMLAttributes } from 'vue'
+import {
+  injectTooltipProviderContext,
+  TooltipContent,
+  TooltipProvider,
+  TooltipRoot,
+  TooltipTrigger,
+} from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { tooltipVariants } from '.'
+import { tooltipVariants, TOOLTIP_TIMING } from '.'
 
 const props = withDefaults(
   defineProps<{
     /** The words shown: the control's name, "Back to the week". It doesn't replace the name. */
     text: string
     side?: 'top' | 'bottom' | 'left' | 'right'
+    /**
+     * No bubble: the control shows its own name (a BarAction or an IconButton with Names under
+     * the icons on, K336). It closes if it was open.
+     */
+    disabled?: boolean
     class?: HTMLAttributes['class']
   }>(),
-  { side: 'bottom', class: undefined },
+  { side: 'bottom', disabled: false, class: undefined },
 )
 
 defineSlots<{
   /** The control the tooltip names, one element (an IconButton); it keeps its own aria-label. */
   default: () => unknown
 }>()
+
+/**
+ * Inside a TooltipGroup (the bar's, the band's), the group's timer: moving from one icon to the
+ * next shows the next bubble at once. Alone, a timer of its own.
+ */
+const grouped = injectTooltipProviderContext(null) !== null
+/** In a group, the root goes straight in: no provider of its own, no element. */
+const Passthrough: FunctionalComponent = (_, { slots }) => slots.default?.()
+
+const open = ref(false)
+const trigger = useTemplateRef<{ $el?: unknown }>('trigger')
+/**
+ * Focus opens the bubble only where the focus ring shows (`:focus-visible`), and a pointer over
+ * the control opens it as before. Focus put back on a control after a mouse press (Back to the
+ * week, a closed menu, a dialog's Cancel) shows no bubble, as it shows no ring (K336).
+ */
+function onOpenChange(next: boolean): void {
+  if (next && !showsName(trigger.value?.$el)) return
+  open.value = next
+}
+function showsName(el: unknown): boolean {
+  if (!(el instanceof Element) || !el.contains(document.activeElement)) return true
+  try {
+    return el.matches(':hover') || el.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
+watch(
+  () => props.disabled,
+  (off) => {
+    if (off) open.value = false
+  },
+)
 </script>
 
 <!--
@@ -26,9 +71,9 @@ defineSlots<{
   there it sits outside every landmark, which axe reports (region).
 -->
 <template>
-  <TooltipProvider :delay-duration="400" :skip-delay-duration="300" disable-hoverable-content>
-    <TooltipRoot>
-      <TooltipTrigger as-child>
+  <component :is="grouped ? Passthrough : TooltipProvider" v-bind="grouped ? {} : TOOLTIP_TIMING">
+    <TooltipRoot :open="open" :disabled="disabled" @update:open="onOpenChange">
+      <TooltipTrigger ref="trigger" as-child>
         <slot />
       </TooltipTrigger>
       <TooltipContent
@@ -41,5 +86,5 @@ defineSlots<{
         {{ text }}
       </TooltipContent>
     </TooltipRoot>
-  </TooltipProvider>
+  </component>
 </template>

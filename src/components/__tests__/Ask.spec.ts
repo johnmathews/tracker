@@ -127,13 +127,13 @@ afterEach(() => {
 })
 
 describe('Ask in the bar', () => {
-  it('shows only once the API says Ask is on, first of the actions, before Settings (K82)', async () => {
+  it('shows only once the API says Ask is on, after Programmes and just before Print… (K336)', async () => {
     await mountApp()
     const actions = wrapper
       .get('[data-slot="bar"]')
       .findAll('[data-slot="bar-action"]')
       .map((b) => b.text())
-    expect(actions.slice(0, 2)).toEqual(['Ask', 'Settings'])
+    expect(actions.slice(0, 4)).toEqual(['Settings', 'Programmes', 'Ask', 'Print…'])
     expect(askButton().find('svg').exists()).toBe(true)
   })
 
@@ -293,6 +293,24 @@ describe('the Ask page', () => {
     )
     expect(empty.get('a').text()).toBe('Add your goals')
     expect(empty.get('a').attributes('href')).toBe('#/profile')
+  })
+
+  it('opens Profile over Ask from Add your goals, and × goes back to Ask with focus on the link (K339)', async () => {
+    await mountApp({ goals: '', hash: '#/ask' })
+    const link = wrapper.get('[data-testid="ask-empty"] a')
+    ;(link.element as HTMLElement).focus()
+    location.hash = '#/profile'
+    await settle()
+    const dialog = document.querySelector<HTMLElement>('[data-slot="page-dialog"]')!
+    expect(dialog.querySelector('[data-slot="page-dialog-title"]')!.textContent).toBe('Profile')
+    expect(dialog.querySelector('[data-testid="profile-page"]')).not.toBeNull()
+    // Ask stays under the dialog.
+    expect(wrapper.find('[data-testid="ask-empty"]').exists()).toBe(true)
+    dialog.querySelector<HTMLElement>('button[aria-label="Close"]')!.click()
+    await settle()
+    expect(document.querySelector('[data-slot="page-dialog"]')).toBeNull()
+    expect(location.hash).toBe('#/ask')
+    expect(document.activeElement).toBe(link.element)
   })
 
   it('says so on a new account too, which has no settings saved at all', async () => {

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import { TabsTrigger } from 'reka-ui'
+import { TabsTrigger, injectTabsRootContext } from 'reka-ui'
 import { cn } from '@/lib/utils'
 import { tabsTriggerVariants } from '.'
+
+// Upright or a row, as the Tabs around it says (K339).
+const root = injectTabsRootContext()
 
 const props = defineProps<{
   /** The tab's value, the same as its TabsContent's. */
@@ -21,7 +24,7 @@ defineSlots<{
   <TabsTrigger
     :value="value"
     data-slot="tabs-trigger"
-    :class="cn(tabsTriggerVariants(), props.class)"
+    :class="cn(tabsTriggerVariants({ orientation: root.orientation.value }), props.class)"
   >
     <slot />
   </TabsTrigger>

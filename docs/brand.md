@@ -211,7 +211,7 @@ that adds a set may play the press animation picked for the account on its box, 
 Plain, calm and brief, in the second person. Small numbers in running sentences are words ("Two of
 three. One to go."), and figures stay figures in data ("10 of 12 this week"). No exclamation marks,
 no hype, no guilt: facts, then the next step. A confirmation names the thing and uses the verb
-("Remove Push-ups?", Remove), never OK or Yes. `voice.md` in the system has the rules and examples,
+("Delete Push-ups?", Delete), never OK or Yes. `voice.md` in the system has the rules and examples,
 and its corrected copy is the source for screen strings. Its "Signing in and creating an account" section
 sets the account screens' words: every account is an email, the sign-in field is "Email", a failed
 sign-in names both and blames neither, creating an account asks for an email and a password (twice) under
@@ -239,6 +239,16 @@ Strength, Cardio, Food and Mobility; main.css's `screen:`, `full:`, `folded:` an
 bar, a tracker's title line and the pages' arrow back) share one size, IconButton's `week`: 30px in
 48px targets on a laptop, a phone's 26px in 44px (K305). An icon-only control whose name is worth
 showing gets a Tooltip (K312).
+
+The bar and the activity's page changed on 2026-12-18 (decisions §4.54). The bar's controls are
+icons only in both modes, each with a Tooltip that names it (K336); Settings › Labs has Names under
+the icons for the other way. Ask sits just before Print…, Edit plan's toggle is a gear and Settings
+is sliders (K337). An activity's page ends in a foot: Add another on a just-added activity, and
+Delete at the right, the one red button, a `danger` Button with `error-ink` on a pale fill (K332,
+K333). Arrange sections puts a grip on each tile's heading line and the tiles move when dragged
+(K334); the Notes heading carries a Show in the week switch (K335). A tracker with no rows shows an
+Add row under its day names (K338). Settings and Profile open as dialogs on a laptop and stay
+pages folded (K339). Rows, boxes and sticky day names are K340 to K344, in the WeekGrid card.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

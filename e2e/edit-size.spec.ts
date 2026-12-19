@@ -1,13 +1,13 @@
 // Edit plan at the view's size (K281): Edit plan shows the Mon–Sun week, yet its rows and boxes
 // keep the size the view gave them, so opening and closing it moves no row.
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, rowPitch, settle } from './support'
+import { leaveSettings, openApp, rowPitch, settle } from './support'
 
 /** Settings › Appearance › Week view, then back to the week. */
 async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14 days') {
   await page.goto('/#/settings/appearance')
   await page.getByTestId('week-view-control').getByRole('button', { name }).click()
-  await page.getByRole('link', { name: 'Back to the week' }).click()
+  await leaveSettings(page)
   await settle(page)
 }
 

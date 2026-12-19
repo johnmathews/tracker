@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
@@ -9,6 +9,14 @@ import type { SettingsTab } from '@/lib/routes'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { CACHE_PREFIX } from '@/stores/sync'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
+
+/**
+ * The whole document: Settings and Profile open in the PageDialog on a laptop (K339), which Reka
+ * teleports to <body>, out of the wrapper.
+ */
+function doc(): DOMWrapper<Element> {
+  return new DOMWrapper(document.body)
+}
 
 const NOW = new Date(2026, 10, 1, 9, 0)
 const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
@@ -50,7 +58,9 @@ function puts(): unknown[] {
 }
 
 function button(name: string) {
-  return wrapper.findAll('button').find((b) => b.text() === name)!
+  return doc()
+    .findAll('button')
+    .find((b) => b.text() === name)!
 }
 
 beforeEach(() => {
@@ -70,7 +80,7 @@ afterEach(() => {
 describe('Settings without goals and account (K107)', () => {
   it('has Appearance, Daily goal, Your data, Connections and Labs; goals and Sign out are on Profile', async () => {
     await openSettings()
-    const page = wrapper.get('[data-testid="settings-page"]')
+    const page = doc().get('[data-testid="settings-page"]')
     expect(page.findAll('[role="tab"]').map((t) => t.text())).toEqual([
       'Appearance',
       'Daily goal',
@@ -113,7 +123,7 @@ describe('export and import with Ask’s history', () => {
     const data = await file()
     expect(data.conversations).toEqual([{ ...conversation, turns: [{ ...turn, askedAt: 1 }] }])
     expect(data.settings).toEqual({ ...PICKS, goals: 'Ten pull-ups by March.', limits: '' })
-    expect(wrapper.find('[data-testid="import-notice"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="import-notice"]').exists()).toBe(false)
   })
 
   it('leaves the list out when there are no conversations', async () => {
@@ -131,13 +141,13 @@ describe('export and import with Ask’s history', () => {
     await button('Export').trigger('click')
     await settle()
     expect('conversations' in (await file())).toBe(false)
-    expect(wrapper.get('[data-testid="import-notice"]').text()).toBe(
+    expect(doc().get('[data-testid="import-notice"]').text()).toBe(
       'Exported without your Ask conversations, because the server couldn’t be reached.',
     )
   })
 
   async function choose(data: unknown): Promise<void> {
-    const input = wrapper.get('[data-testid="import-file"]')
+    const input = doc().get('[data-testid="import-file"]')
     const file = new File([JSON.stringify(data)], 'export.json', { type: 'application/json' })
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
     await input.trigger('change')
@@ -154,7 +164,7 @@ describe('export and import with Ask’s history', () => {
   it('counts goals that fill empty ones as a change, names them, and imports them', async () => {
     await openSettings({ saved: { ...PICKS, goals: '', limits: '' } })
     await choose({ ...EMPTY, settings: { ...PICKS, dailyPick: 5, goals: 'Run 5 km.' } })
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds zero weekly plans and zero marked days, plus your goals. Existing plans and marks stay as they are.',
     )
     await button('Import').trigger('click')
@@ -166,7 +176,7 @@ describe('export and import with Ask’s history', () => {
   it('counts limits that fill empty ones as a change, names them, and imports them (K107)', async () => {
     await openSettings({ saved: { ...PICKS, goals: '', limits: '' } })
     await choose({ ...EMPTY, settings: { ...PICKS, goals: 'Run 5 km.', limits: 'Vegetarian.' } })
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds zero weekly plans and zero marked days, plus your goals and your limits. Existing plans and marks stay as they are.',
     )
     await button('Import').trigger('click')
@@ -180,7 +190,7 @@ describe('export and import with Ask’s history', () => {
     const second = { ...conversation, id: 'c2', title: 'How steady was October?', turns: [] }
     const third = { ...conversation, id: 'c3', title: 'Fish?', turns: [] }
     await choose({ ...EMPTY, conversations: [{ ...conversation, turns: [] }, second, third] })
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds zero weekly plans and zero marked days, plus two conversations from Ask. Existing plans and marks stay as they are.',
     )
     await button('Import').trigger('click')
@@ -192,7 +202,7 @@ describe('export and import with Ask’s history', () => {
     await openSettings({ saved: null })
     const one = { ...conversation, turns: [] }
     await choose({ ...EMPTY, settings: { ...PICKS, goals: 'Run.' }, conversations: [one] })
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds zero weekly plans and zero marked days, plus the exercises and foods a day, your goals and one conversation from Ask. Existing plans and marks stay as they are.',
     )
   })
@@ -201,29 +211,29 @@ describe('export and import with Ask’s history', () => {
     await openSettings()
     api.addConversation(USER, { ...conversation, turns: [] })
     await choose({ ...EMPTY, conversations: [{ ...conversation, turns: [] }] })
-    expect(wrapper.get('[data-testid="import-notice"]').text()).toBe(
+    expect(doc().get('[data-testid="import-notice"]').text()).toBe(
       'Nothing new: everything in that file is already here.',
     )
   })
 })
 
 describe('Daily goal in Settings (K85)', () => {
-  const dailyGoal = () => wrapper.get('[data-testid="daily-goal"]')
+  const dailyGoal = () => doc().get('[data-testid="daily-goal"]')
   async function toWeek(): Promise<void> {
     location.hash = '#/'
     await settle()
   }
   /** Marks Monday for the first `n` exercises, enough to reach a daily pick of `n`. */
   async function markMonday(n: number): Promise<void> {
-    const cells = wrapper.findAll('[data-testid="exercise-grid"] [data-slot="day-mark-button"]')
+    const cells = doc().findAll('[data-testid="exercise-grid"] [data-slot="day-mark-button"]')
     for (let i = 0; i < n; i++) await cells[i * 7]!.trigger('click')
   }
   const monday = () =>
-    wrapper.get('[data-testid="exercise-grid"]').findAll('[data-testid="day-head"]')[0]!
+    doc().get('[data-testid="exercise-grid"]').findAll('[data-testid="day-head"]')[0]!
 
   it('is a section of its own, on by default, with what it does (K107)', async () => {
     await openSettings({ tab: 'daily-goal' })
-    const section = wrapper
+    const section = doc()
       .findAll('[data-testid="settings-page"] section')
       .find((s) => s.get('h2').text() === 'Daily goal')!
     expect(section.get('[data-slot="switch"]').element).toBe(dailyGoal().element)
@@ -248,10 +258,10 @@ describe('Daily goal in Settings (K85)', () => {
     await markMonday(3)
     expect(monday().attributes('data-met')).toBeUndefined()
     // Food too: two foods on Monday reach foods a day (2), and still no day is met.
-    const foods = wrapper.findAll('[data-testid="diet-grid"] [data-slot="day-mark-button"]')
+    const foods = doc().findAll('[data-testid="diet-grid"] [data-slot="day-mark-button"]')
     await foods[0]!.trigger('click')
     await foods[7]!.trigger('click')
-    const foodMonday = wrapper
+    const foodMonday = doc()
       .get('[data-testid="diet-grid"]')
       .findAll('[data-testid="day-head"]')[0]!
     expect(foodMonday.attributes('data-met')).toBeUndefined()
@@ -262,8 +272,8 @@ describe('Daily goal in Settings (K85)', () => {
     await settle()
     usePlannerStore().setConfigMode(true)
     await settle()
-    expect(wrapper.find('[data-testid="exercise-a-day"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="diet-a-day"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="exercise-a-day"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="diet-a-day"]').exists()).toBe(false)
     // Back on: the same numbers, and Monday is met.
     usePlannerStore().setConfigMode(false)
     usePlannerStore().setDailyGoal(true)
@@ -271,7 +281,7 @@ describe('Daily goal in Settings (K85)', () => {
     expect(monday().attributes('data-met')).toBe('true')
     usePlannerStore().setConfigMode(true)
     await settle()
-    expect(wrapper.find('[data-testid="exercise-a-day"]').exists()).toBe(true)
+    expect(doc().find('[data-testid="exercise-a-day"]').exists()).toBe(true)
     expect(useTrackersStore().dailyTarget('exercise')).toBe(3)
   })
 
@@ -296,7 +306,7 @@ describe('Daily goal in Settings (K85)', () => {
 })
 
 describe('Shade even weeks in Settings', () => {
-  const shade = () => wrapper.get('[data-testid="shade-weeks"]')
+  const shade = () => doc().get('[data-testid="shade-weeks"]')
 
   it('is a switch under Appearance, off by default, with what it does', async () => {
     await openSettings({ tab: 'appearance' })
@@ -341,7 +351,7 @@ describe('Shade even weeks in Settings', () => {
 })
 
 describe('Labs in Settings', () => {
-  const control = () => wrapper.get('[data-testid="section-look-control"]')
+  const control = () => doc().get('[data-testid="section-look-control"]')
   const segment = (name: string) =>
     control()
       .findAll('button')
@@ -349,7 +359,7 @@ describe('Labs in Settings', () => {
 
   it('is the last tab, at #/settings/labs, with its heading and the Activity sections row', async () => {
     await openSettings({ tab: 'labs' })
-    const page = wrapper.get('[data-testid="settings-page"]')
+    const page = doc().get('[data-testid="settings-page"]')
     expect(page.get('[aria-selected="true"]').text()).toBe('Labs')
     expect(page.findAll('[role="tab"]').at(-1)!.text()).toBe('Labs')
     expect(page.findAll('h2').map((h) => h.text())).toEqual(['Labs'])
@@ -370,10 +380,10 @@ describe('Labs in Settings', () => {
 
   it('opens by its tab and moves the address with it', async () => {
     await openSettings({ tab: 'appearance' })
-    await wrapper.get('[data-testid="settings-tab-labs"]').trigger('mousedown')
+    await doc().get('[data-testid="settings-tab-labs"]').trigger('mousedown')
     await settle()
     expect(location.hash).toBe('#/settings/labs')
-    expect(wrapper.find('[data-testid="section-look-control"]').exists()).toBe(true)
+    expect(doc().find('[data-testid="section-look-control"]').exists()).toBe(true)
   })
 
   it('picked, saves with the account; a reload from the server keeps it', async () => {
@@ -406,13 +416,76 @@ describe('Labs in Settings', () => {
   })
 })
 
+describe('Names under the icons in Settings › Labs (K336)', () => {
+  const names = () => doc().get('[data-testid="icon-names"]')
+  const barActions = () => doc().findAll('[data-slot="bar"] [data-slot="bar-action"]')
+
+  it('is a switch under Activity sections, off by default, with what it does', async () => {
+    await openSettings({ tab: 'labs' })
+    expect(names().attributes('data-slot')).toBe('switch')
+    expect(names().text()).toBe('Names under the icons')
+    expect(names().attributes('aria-checked')).toBe('false')
+    const hint = document.getElementById(names().attributes('aria-describedby')!)!
+    expect(hint.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'Shows each icon’s name under it, in the bar and beside the week. Off, an icon shows its name when you point at it.',
+    )
+    // After Activity sections, in the page's order.
+    const control = doc().get('[data-testid="section-look-control"]').element
+    expect(
+      control.compareDocumentPosition(names().element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(usePlannerStore().iconNamesKnown).toBe(false)
+    expect(puts()).toEqual([])
+  })
+
+  it('turned on, saves with the account, and the week’s bar and band show their names', async () => {
+    await openSettings({ tab: 'labs' })
+    await names().trigger('click')
+    await settle()
+    expect(names().attributes('aria-checked')).toBe('true')
+    expect(puts()).toEqual([{ ...SENT, iconNames: true, goals: 'Ten pull-ups by March.' }])
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ iconNames: true })
+
+    // A reload from the server, on the week.
+    wrapper.unmount()
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    history.replaceState(null, '', '/#/')
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    await settle()
+    expect(usePlannerStore().iconNames).toBe(true)
+    expect(barActions().length).toBeGreaterThan(0)
+    for (const action of barActions()) {
+      expect(action.attributes('data-named')).toBe('true')
+      expect(action.get('span').classes()).not.toContain('sr-only')
+    }
+    const toggle = doc().get('[data-testid="band-edit-toggle"]')
+    expect(toggle.text()).toBe('Edit plan')
+    expect(toggle.attributes('aria-label')).toBe('Edit plan')
+  })
+
+  it('off, the bar’s actions are icons alone, each name for a screen reader', async () => {
+    await openSettings({ tab: 'labs' })
+    history.replaceState(null, '', '/#/')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await settle()
+    expect(barActions().length).toBeGreaterThan(0)
+    for (const action of barActions()) {
+      expect(action.attributes('data-named')).toBeUndefined()
+      expect(action.get('span').classes()).toContain('sr-only')
+    }
+    expect(doc().get('[data-testid="band-edit-toggle"]').text()).toBe('')
+  })
+})
+
 describe('Press animation in Settings (K205, K206)', () => {
-  const control = () => wrapper.get('[data-testid="press-animation-control"]')
+  const control = () => doc().get('[data-testid="press-animation-control"]')
   const row = (name: string) =>
     control()
       .findAll('[role="radio"]')
       .find((r) => r.text() === name)!
-  const sample = () => wrapper.get('[data-slot="press-animation-sample"]')
+  const sample = () => doc().get('[data-slot="press-animation-sample"]')
 
   afterEach(() => {
     delete (Element.prototype as { animate?: unknown }).animate
@@ -507,8 +580,8 @@ describe('Press animation in Settings (K205, K206)', () => {
 })
 
 describe('Rest days and Rest day colour in Settings (K218)', () => {
-  const look = () => wrapper.get('[data-testid="rest-look-control"]')
-  const colour = () => wrapper.get('[data-testid="rest-colour-control"]')
+  const look = () => doc().get('[data-testid="rest-look-control"]')
+  const colour = () => doc().get('[data-testid="rest-colour-control"]')
   const rowOf = (control: () => ReturnType<typeof look>, name: string) =>
     control()
       .findAll('[role="radio"]')
@@ -531,7 +604,7 @@ describe('Rest days and Rest day colour in Settings (K218)', () => {
 
   it('sit between Marks and Press animation, Band and Green until picked', async () => {
     await openSettings({ tab: 'appearance' })
-    const labels = wrapper
+    const labels = doc()
       .get('[data-testid="settings-page"]')
       .findAll('[data-slot="radio-card-label"], [data-slot="segmented-control-label"]')
       .map((l) => l.text())
@@ -561,7 +634,7 @@ describe('Rest days and Rest day colour in Settings (K218)', () => {
     // The band shows only in Band's picture; both say "rest" in the chosen colour's ink.
     expect(rowOf(look, 'Band').get('[data-rest]').classes()).toContain('bg-rest-band')
     expect(rowOf(look, 'Name only').get('[data-rest]').classes()).not.toContain('bg-rest-band')
-    expect(wrapper.get('[data-testid="rest-look-hint"]').text()).toBe(
+    expect(doc().get('[data-testid="rest-look-hint"]').text()).toBe(
       'Press a day’s name in the week to mark it as a rest day.',
     )
     // Rest day colour: short rows in columns, each with its swatch, hidden from screen readers.
@@ -634,13 +707,13 @@ describe('Rest days and Rest day colour in Settings (K218)', () => {
 })
 
 describe('Week title in Settings (K131, K132)', () => {
-  const control = () => wrapper.get('[data-testid="week-title-control"]')
+  const control = () => doc().get('[data-testid="week-title-control"]')
   const segment = (name: string) =>
     control()
       .findAll('button')
       .find((b) => b.text() === name)!
-  const band = () => wrapper.get('[data-slot="week-band"]')
-  const bandButton = () => wrapper.find('[data-testid="band-this-week-button"]')
+  const band = () => doc().get('[data-slot="week-band"]')
+  const bandButton = () => doc().find('[data-testid="band-this-week-button"]')
   async function toWeek(): Promise<void> {
     location.hash = '#/'
     await settle()
@@ -678,8 +751,8 @@ describe('Week title in Settings (K131, K132)', () => {
     const h1 = band().get('h1')
     expect(h1.text()).toBe('Week 44, 26 Oct – 1 Nov')
     expect(h1.get('.sr-only').text()).toBe(', 26 Oct – 1 Nov')
-    expect(wrapper.get('[data-testid="week-label"]').text()).toBe('Week 44, 26 Oct – 1 Nov')
-    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+    expect(doc().get('[data-testid="week-label"]').text()).toBe('Week 44, 26 Oct – 1 Nov')
+    await doc().get('button[aria-label="Previous week"]').trigger('click')
     expect(h1.text()).toBe('Week 43, 19–25 October')
   })
 
@@ -700,7 +773,7 @@ describe('Week title in Settings (K131, K132)', () => {
     await openSettings({ tab: 'appearance' })
     await toWeek()
     expect(bandButton().exists()).toBe(false)
-    await wrapper.get('button[aria-label="Next week"]').trigger('click')
+    await doc().get('button[aria-label="Next week"]').trigger('click')
     expect(bandButton().text()).toBe('View current week')
     expect(band().element.lastElementChild).toBe(bandButton().element)
     // Edit plan has the bar's own; the band there is for a screen reader only.
@@ -716,7 +789,7 @@ describe('Week title in Settings (K131, K132)', () => {
 })
 
 describe('Week view in Settings', () => {
-  const control = () => wrapper.get('[data-testid="week-view-control"]')
+  const control = () => doc().get('[data-testid="week-view-control"]')
   const segment = (name: string) =>
     control()
       .findAll('button')
@@ -724,7 +797,7 @@ describe('Week view in Settings', () => {
 
   it('sits under Week title, Mon–Sun, Last 7 days or Last 14 days, Mon–Sun chosen and nothing sent', async () => {
     await openSettings({ tab: 'appearance' })
-    const labels = wrapper
+    const labels = doc()
       .get('[data-testid="settings-page"]')
       .findAll('[data-slot="segmented-control-label"]')
       .map((l) => l.text())

@@ -23,6 +23,15 @@ afterEach(() => {
 // Registered second so it runs first (after-hooks unwind as a stack): unmount, then clear.
 enableAutoUnmount(afterEach)
 
+/**
+ * Focus by the keyboard: a Tab, then focus, so jsdom matches `:focus-visible` on the control, as a
+ * browser does. A Tooltip opens on focus only then (K336).
+ */
+export function keyboardFocus(el: Element): void {
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+  ;(el as HTMLElement).focus()
+}
+
 /** Lets Reka's queued work (nextTick chains, focus-outside checks, presence) settle. */
 export async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0))

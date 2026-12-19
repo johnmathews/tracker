@@ -2,6 +2,7 @@
 import type { HTMLAttributes } from 'vue'
 import { setLucideProps } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { BAR_NAME, BAR_TILE } from '@/components/ui/bar-action'
 import { iconButtonVariants, type IconButtonVariants } from '.'
 
 const props = withDefaults(
@@ -21,9 +22,23 @@ const props = withDefaults(
      * follows and a screen reader calls a link. `type` doesn't apply.
      */
     href?: string
+    /**
+     * Words under the icon (K336, Names under the icons): only at the week's size, while the Labs
+     * switch is on. Drawn as a BarAction's tile, the words at the Header's name size. They are the
+     * start of `label`, or all of it, so the accessible name holds them: "Add exercise" for "Add
+     * exercise to Strength".
+     */
+    name?: string
     class?: HTMLAttributes['class']
   }>(),
-  { variant: 'quiet', size: 'base', type: 'button', href: undefined, class: undefined },
+  {
+    variant: 'quiet',
+    size: 'base',
+    type: 'button',
+    href: undefined,
+    name: undefined,
+    class: undefined,
+  },
 )
 
 // The slotted Lucide icon draws at 20px with a 1.5 stroke (foundations: Icons); Lucide icons
@@ -38,11 +53,19 @@ setLucideProps({ size: 20, strokeWidth: 1.5 })
     data-slot="icon-button"
     :data-variant="variant"
     :data-size="size"
+    :data-named="name ? true : undefined"
     :type="href === undefined ? type : undefined"
     :href="href"
     :aria-label="label"
-    :class="cn(iconButtonVariants({ variant, size }), props.class)"
+    :class="
+      cn(
+        iconButtonVariants({ variant, size: name ? null : size }),
+        name && ['[&_svg]:size-(--week-ib-icon)', BAR_TILE],
+        props.class,
+      )
+    "
   >
     <slot />
+    <span v-if="name" :class="BAR_NAME">{{ name }}</span>
   </component>
 </template>

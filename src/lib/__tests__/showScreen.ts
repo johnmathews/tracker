@@ -20,5 +20,7 @@ export function showScreen(id: string): void {
         y: top,
       }) as DOMRect
   })
-  window.dispatchEvent(new Event('scroll'))
+  // As a browser does: the page's scroll fires at the document and bubbles to the window, so a
+  // listener reading its target (an open Tooltip's, K336) finds an element tree.
+  document.dispatchEvent(new Event('scroll', { bubbles: true }))
 }

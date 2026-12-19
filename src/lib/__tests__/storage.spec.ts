@@ -401,6 +401,23 @@ describe('normalisePortableSettings, Shade even weeks', () => {
   })
 })
 
+describe('normalisePortableSettings, Names under the icons (K336)', () => {
+  it('keeps iconNames only as a boolean, else leaves it out (read as icons only)', () => {
+    const base = { accent: '#bf5af2', dailyPick: 4, foodPick: 5, goals: '', limits: '' }
+    expect(normalisePortableSettings({ ...base, iconNames: true })).toEqual({
+      ...base,
+      iconNames: true,
+    })
+    expect(normalisePortableSettings({ ...base, iconNames: false })).toEqual({
+      ...base,
+      iconNames: false,
+    })
+    for (const other of [undefined, null, 'true', 'on', 1, 0, '', [], {}]) {
+      expect(normalisePortableSettings({ ...base, iconNames: other })).toEqual(base)
+    }
+  })
+})
+
 describe('parsePressAnimation (K205)', () => {
   it('reads a pick, and null for none, a bad value or an unreadable key', () => {
     expect(parsePressAnimation(JSON.stringify({ pressAnimation: 'splat' }))).toBe('splat')

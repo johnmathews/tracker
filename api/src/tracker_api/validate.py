@@ -369,6 +369,10 @@ class Portable(TypedDict):
     #: Left out where it isn't known (a file or a tab from before it, or an account that never
     #: set it), which reads as tiles.
     sectionLook: NotRequired[SectionLook]
+    #: Names under the icons (the Labs tab): whether the bar's and the week band's icons show
+    #: their names under them. Left out where it isn't known (a file or a tab from before it, or
+    #: an account that never set it), which reads as off: icons only.
+    iconNames: NotRequired[bool]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -1604,6 +1608,10 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     section_look = v.get("sectionLook")
     if is_section_look(section_look):
         out["sectionLook"] = section_look
+    # Kept only when it is a boolean, as `shadeWeeks` is: anything else is not known.
+    icon_names = v.get("iconNames")
+    if isinstance(icon_names, bool):
+        out["iconNames"] = icon_names
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections

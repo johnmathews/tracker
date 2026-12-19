@@ -7,6 +7,14 @@ import { CACHE_PREFIX } from '@/stores/sync'
 import { type FakeApi } from '@/lib/__tests__/fakeApi'
 import { signedIn, signedInGuest } from '@/lib/__tests__/signedIn'
 
+/**
+ * The whole document: Settings and Profile open in the PageDialog on a laptop (K339), which Reka
+ * teleports to <body>, out of the wrapper.
+ */
+function doc(): DOMWrapper<Element> {
+  return new DOMWrapper(document.body)
+}
+
 // The visitor demo's screens (mockups/261205-visitor-demo, picked 2B, 3A, 5A): the notice under
 // the header, the keep dialog, and the guest's sign-out question.
 
@@ -37,11 +45,11 @@ async function settle(): Promise<void> {
 }
 
 function notice() {
-  return wrapper.find('[data-testid="demo-notice"]')
+  return doc().find('[data-testid="demo-notice"]')
 }
 
 function keepLink() {
-  return wrapper.get('#demo-notice-keep')
+  return doc().get('#demo-notice-keep')
 }
 
 /** An open modal, by role; Reka renders it in a portal on document.body. */
@@ -108,14 +116,14 @@ describe('the demo notice', () => {
     location.hash = hash
     await settle()
     expect(notice().exists()).toBe(true)
-    expect(wrapper.findAll('[data-testid="demo-notice"]')).toHaveLength(1)
+    expect(doc().findAll('[data-testid="demo-notice"]')).toHaveLength(1)
   })
 
   it('never shows for a member', async () => {
     api = signedIn()
     mountApp()
     await flushPromises()
-    expect(wrapper.get('h1').text()).toBe('19–25 October')
+    expect(doc().get('h1').text()).toBe('19–25 October')
     expect(notice().exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Demo account')
   })
@@ -154,7 +162,7 @@ describe('keeping the demo account', () => {
     expect(JSON.parse(localStorage.getItem(SESSION_KEY)!)).toEqual({ user: EMAIL })
     expect(localStorage.getItem(CACHE_PREFIX + guest)).toBeNull()
     expect(localStorage.getItem(CACHE_PREFIX + EMAIL)).not.toBeNull()
-    expect(wrapper.get('h1').text()).toBe('19–25 October')
+    expect(doc().get('h1').text()).toBe('19–25 October')
   })
 
   it('puts focus on the page’s title once kept, since the link has gone', async () => {
@@ -162,7 +170,7 @@ describe('keeping the demo account', () => {
     await openKeep()
     await fillKeep(EMAIL, NEW_PASSWORD)
     await settle()
-    expect(document.activeElement).toBe(wrapper.get('h1').element)
+    expect(document.activeElement).toBe(doc().get('h1').element)
   })
 
   it('says it is keeping, once, however often Keep account is pressed', async () => {
@@ -263,7 +271,7 @@ describe('keeping the demo account', () => {
   it('sends nothing while changes on this device haven’t reached the server, and says why', async () => {
     await openGuest()
     api.offline = true
-    await wrapper.findAll('button[aria-label^="Squats,"]')[0]!.trigger('click')
+    await doc().findAll('button[aria-label^="Squats,"]')[0]!.trigger('click')
     await flushPromises()
     api.offline = false
     await openKeep()
@@ -329,7 +337,9 @@ describe('signing out of the demo', () => {
   async function askSignOut(): Promise<void> {
     location.hash = '#/profile'
     await settle()
-    const signOut = wrapper.findAll('button').find((b) => b.text() === 'Sign out')!
+    const signOut = doc()
+      .findAll('button')
+      .find((b) => b.text() === 'Sign out')!
     signOut.element.focus()
     await signOut.trigger('click')
     await settle()
@@ -339,7 +349,7 @@ describe('signing out of the demo', () => {
     await openGuest()
     location.hash = '#/profile'
     await settle()
-    const line = wrapper.get('[data-testid="signed-in-as"]')
+    const line = doc().get('[data-testid="signed-in-as"]')
     expect(line.text()).toBe('Signed in to a demo account')
     expect(wrapper.text()).not.toContain(guest)
   })
@@ -368,16 +378,16 @@ describe('signing out of the demo', () => {
     await flushPromises()
     expect(api.paths('/auth/logout')).toHaveLength(1)
     expect(api.guests.size).toBe(0)
-    expect(wrapper.get('h1').text()).toBe('Sign in')
+    expect(doc().get('h1').text()).toBe('Sign in')
     expect(localStorage.getItem(CACHE_PREFIX + guest)).toBeNull()
     // Signed out on purpose, so the sign-in card doesn't say the demo ended by itself.
-    expect(wrapper.get('[data-testid="login-intro"]').text()).not.toContain('Your demo has ended')
+    expect(doc().get('[data-testid="login-intro"]').text()).not.toContain('Your demo has ended')
   })
 
   it('asks in the demo’s words even with changes waiting', async () => {
     await openGuest()
     api.offline = true
-    await wrapper.findAll('button[aria-label^="Squats,"]')[0]!.trigger('click')
+    await doc().findAll('button[aria-label^="Squats,"]')[0]!.trigger('click')
     await flushPromises()
     api.offline = false
     await askSignOut()
@@ -393,6 +403,6 @@ describe('signing out of the demo', () => {
     expect(modal('alertdialog')!.get('[role="alert"]').text()).toBe(
       'Can’t reach the server. Check the connection and try again.',
     )
-    expect(wrapper.get('h1').text()).toBe('Profile')
+    expect(doc().get('[data-slot="page-dialog-title"]').text()).toBe('Profile')
   })
 })

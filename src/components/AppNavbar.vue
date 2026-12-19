@@ -1,14 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  toRef,
-  useTemplateRef,
-  watch,
-} from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import {
   CalendarRange,
   ChevronLeft,
@@ -21,7 +12,7 @@ import {
   Plus,
   Printer,
   Settings,
-  SquarePen,
+  SlidersHorizontal,
   Trash2,
   UserRound,
 } from '@lucide/vue'
@@ -36,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip, TooltipGroup } from '@/components/ui/tooltip'
 import { BAR_ID, barDown, focusEditToggle, useBarEscape } from '@/composables/barReveal'
 import { useFullscreen } from '@/composables/fullscreen'
 import { restOnTracker, screenInView } from '@/composables/screenSprint'
@@ -58,6 +50,11 @@ const props = defineProps<{
 
 const store = usePlannerStore()
 const header = ref<HTMLElement | null>(null)
+/**
+ * Names under the icons (Settings › Labs, K336): each action and the edit toggle show their names
+ * under their icons. Off, they are icons alone, each name in a Tooltip. The arrows never show one.
+ */
+const named = computed(() => store.iconNames)
 /** In Edit plan on a short screen the bar stays out of sight (K284), until a week brings it down. */
 const editOverlay = computed(() => props.overlay && store.configMode)
 watch(editOverlay, () => {
@@ -198,10 +195,12 @@ const firstHeading = computed(() => {
 function openProfile(): void {
   location.hash = '#/profile'
 }
-const profileButton = useTemplateRef<InstanceType<typeof BarAction>>('profileButton')
-/** The Profile button, where focus returns once the sign-out question closes. */
+/**
+ * The Profile button, where focus returns once the sign-out question closes. BarAction's root is
+ * its Tooltip, which renders no element, so the button is found in the bar.
+ */
 function profileTarget(): HTMLElement | null {
-  return (profileButton.value?.$el as HTMLElement | undefined) ?? null
+  return header.value?.querySelector<HTMLElement>('[data-testid="profile-button"]') ?? null
 }
 /**
  * Sign out from the menu: at once, or after a question when changes haven't reached the server.
@@ -377,170 +376,200 @@ function skipToToday(): void {
          the band's does (the band's top padding less its foot's above it), so the grid stays put
          as Edit plan opens and the toggle doesn't move (W7, Q2 A). Folded, and on any short
          screen (W2), the week takes the whole first line, centred, the toggle at its left end,
-         and the actions share the second. -->
-    <div
-      class="flex min-h-[calc(var(--week-band)-1px)] items-center justify-between gap-x-4 px-(--screen-pad-x) pt-[calc(var(--screen-pad-top)-var(--week-pad-bottom))] folded:h-auto folded:min-h-0 folded:flex-wrap folded:gap-x-(--bar-gap) folded:gap-y-1.5 folded:px-3 folded:pt-2 folded:pb-2.5 short:h-auto short:min-h-0 short:flex-wrap short:gap-x-(--bar-gap) short:gap-y-1.5 short:px-3 short:pt-2 short:pb-2.5"
-    >
+         and the actions share the second. With names on (K336), the toggle's tile takes its own
+         room at the line's start and the week centres in the rest. The bar's tooltips share one
+         timer. -->
+    <TooltipGroup>
       <div
-        class="flex items-center gap-x-(--bar-gap) folded:relative folded:basis-full folded:justify-center short:relative short:basis-full short:justify-center"
+        class="flex min-h-[calc(var(--week-band)-1px)] items-center justify-between gap-x-4 px-(--screen-pad-x) pt-[calc(var(--screen-pad-top)-var(--week-pad-bottom))] folded:h-auto folded:min-h-0 folded:flex-wrap folded:gap-x-(--bar-gap) folded:gap-y-1.5 folded:px-3 folded:pt-2 folded:pb-2.5 short:h-auto short:min-h-0 short:flex-wrap short:gap-x-(--bar-gap) short:gap-y-1.5 short:px-3 short:pt-2 short:pb-2.5"
       >
-        <!-- The edit toggle, pressed (2A), drawn as the band's (K315): ink-secondary, ink and the
+        <div
+          class="flex items-center gap-x-(--bar-gap) folded:relative folded:basis-full short:relative short:basis-full"
+          :class="
+            named
+              ? 'folded:justify-start short:justify-start'
+              : 'folded:justify-center short:justify-center'
+          "
+        >
+          <!-- The edit toggle, pressed (2A), drawn as the band's (K315): ink-secondary, ink and the
              tile on hover, no ink square. At the week's size (W7, Q2 A), where the band's is on
              the week, on the margin less 10px, its middle level with the band's; folded, at the
              first line's left end, the week still centred. A press doesn't focus it, as the
-             band's doesn't (WeekHeader). -->
-        <IconButton
-          v-if="store.configMode"
-          label="Edit plan"
-          size="week"
-          aria-pressed="true"
-          aria-keyshortcuts="E"
-          class="-ml-2.5 text-ink-secondary hover:text-ink folded:absolute folded:top-1/2 folded:left-0 folded:ml-0 folded:-translate-y-1/2 short:absolute short:top-1/2 short:left-0 short:ml-0 short:-translate-y-1/2"
-          data-slot="edit-toggle"
-          data-place="bar"
-          data-testid="bar-edit-toggle"
-          @mousedown.prevent
-          @click="leaveEditPlan"
-          ><SquarePen
-        /></IconButton>
-        <nav
-          class="flex items-center folded:flex-wrap folded:justify-center folded:gap-y-1"
-          aria-label="Week"
-        >
-          <IconButton
-            label="Previous week"
-            aria-keyshortcuts="ArrowLeft"
-            class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
-            @click="store.prevWeek"
-            ><ChevronLeft
-          /></IconButton>
-          <!-- The week by its dates or its number (K131); with the number, a screen reader hears
+             band's doesn't (WeekHeader). Its name in a Tooltip, or under it (K336). -->
+          <Tooltip v-if="store.configMode" text="Edit plan" :disabled="named">
+            <IconButton
+              label="Edit plan"
+              size="week"
+              :name="named ? 'Edit plan' : undefined"
+              aria-pressed="true"
+              aria-keyshortcuts="E"
+              class="-ml-2.5 text-ink-secondary hover:text-ink folded:ml-0 short:ml-0"
+              :class="
+                !named &&
+                'folded:absolute folded:top-1/2 folded:left-0 folded:-translate-y-1/2 short:absolute short:top-1/2 short:left-0 short:-translate-y-1/2'
+              "
+              data-slot="edit-toggle"
+              data-place="bar"
+              data-testid="bar-edit-toggle"
+              @mousedown.prevent
+              @click="leaveEditPlan"
+              ><Settings
+            /></IconButton>
+          </Tooltip>
+          <nav
+            class="flex items-center folded:flex-wrap folded:justify-center folded:gap-y-1"
+            :class="named && 'folded:mx-auto short:mx-auto'"
+            aria-label="Week"
+          >
+            <!-- The arrows keep their Tooltips, names or not: the week between them says what they
+               move (K336). -->
+            <Tooltip text="Previous week">
+              <IconButton
+                label="Previous week"
+                aria-keyshortcuts="ArrowLeft"
+                class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
+                @click="store.prevWeek"
+                ><ChevronLeft
+              /></IconButton>
+            </Tooltip>
+            <!-- The week by its dates or its number (K131); with the number, a screen reader hears
              the dates too. -->
-          <span
-            class="title-1 min-w-[6.5em] px-2 text-center text-(length:--bar-week) leading-tight whitespace-nowrap tabular-nums"
-            aria-live="polite"
-            data-testid="week-label"
-            >{{ store.barLabel
-            }}<span v-if="store.numberedWeek" class="sr-only"
-              >, {{ weekRange(store.numberedWeek) }}</span
-            ></span
-          >
-          <IconButton
-            label="Next week"
-            aria-keyshortcuts="ArrowRight"
-            class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
-            @click="store.nextWeek"
-            ><ChevronRight
-          /></IconButton>
-          <!-- "View current week" after the arrow while another week is on screen (K130). Folded, a long
+            <span
+              class="title-1 min-w-[6.5em] px-2 text-center text-(length:--bar-week) leading-tight whitespace-nowrap tabular-nums"
+              :class="named && 'folded:min-w-0 folded:px-1 short:min-w-0 short:px-1'"
+              aria-live="polite"
+              data-testid="week-label"
+              >{{ store.barLabel
+              }}<span v-if="store.numberedWeek" class="sr-only"
+                >, {{ weekRange(store.numberedWeek) }}</span
+              ></span
+            >
+            <Tooltip text="Next week">
+              <IconButton
+                label="Next week"
+                aria-keyshortcuts="ArrowRight"
+                class="size-(--bar-arrow-box) [&_svg]:size-(--bar-arrow)"
+                @click="store.nextWeek"
+                ><ChevronRight
+              /></IconButton>
+            </Tooltip>
+            <!-- "View current week" after the arrow while another week is on screen (K130). Folded, a long
              week leaves no room after the arrow, so it wraps under the week. -->
-          <Button
-            v-if="store.otherWeek"
-            class="ml-(--this-week-gap) h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text)"
-            data-testid="this-week-button"
-            @click="store.thisWeek"
-            >{{ store.nowLabel }}</Button
-          >
-        </nav>
-      </div>
-      <!-- The actions: Ask (only
-           once the API has said it answers questions, so it never flashes in or out), Add tracker
-           in Edit plan only (K124) and the tracker on show's Delete tracker after it
-           (K316, K318), Settings, Programmes, Print and Full screen, each naming its
-           key (K91), and last Profile, which opens the profile menu (K106). Folded, they share the
+            <Button
+              v-if="store.otherWeek"
+              class="ml-(--this-week-gap) h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text)"
+              data-testid="this-week-button"
+              @click="store.thisWeek"
+              >{{ store.nowLabel }}</Button
+            >
+          </nav>
+        </div>
+        <!-- The actions, icons only, each name in a Tooltip, or under it with Names under the icons
+           on (K336): Add tracker in Edit plan only (K124) and the tracker on show's Delete tracker
+           after it (K316, K318), Settings, Programmes, Ask (only once the API has said it answers
+           questions, so it never flashes in or out), Print and Full screen, each naming its key
+           (K91), and last Profile, which opens the profile menu (K106). Folded, they share the
            second row equally; at phone width without Print and Full screen (K160). Unfolded, where
-           Edit plan's eight don't fit beside the week (under about 1070px wide with Ask, 980px
-           without, or another week's View current week), they wrap onto a second row at the end rather than
-           run past the window (K317). -->
-      <div
-        class="flex min-w-0 flex-wrap items-stretch justify-end gap-x-(--bar-gap) gap-y-1 folded:contents short:contents"
-      >
-        <BarAction
-          v-if="session.ask === true"
-          label="Ask"
-          aria-keyshortcuts="A"
-          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
-          data-testid="ask-button"
-          @click="openAsk"
-          ><MessageCircle
-        /></BarAction>
-        <BarAction
-          v-if="store.configMode"
-          label="Add tracker"
-          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
-          data-testid="add-tracker-button"
-          @click="openNewTracker"
-          ><Plus
-        /></BarAction>
-        <!-- The tracker on show's Delete tracker ("Delete tracker, Strength", asked first), in
+           Edit plan's eight don't fit beside the week, they wrap onto a second row at the end
+           rather than run past the window (K317; the widths are in docs/decisions.md). -->
+        <div
+          class="flex min-w-0 flex-wrap items-stretch justify-end gap-x-(--bar-gap) gap-y-1 folded:contents short:contents"
+        >
+          <BarAction
+            v-if="store.configMode"
+            :named="named"
+            label="Add tracker"
+            class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+            data-testid="add-tracker-button"
+            @click="openNewTracker"
+            ><Plus
+          /></BarAction>
+          <!-- The tracker on show's Delete tracker ("Delete tracker, Strength", asked first), in
              Edit plan only (K316): it follows the tracker as the screens move. Not on a short
              screen, whose bar is out of sight until a week brings it down: each tracker's line
              keeps its + and More (K284). The bar has no Add (K318). -->
-        <BarAction
-          v-if="store.configMode && here"
-          label="Delete tracker"
-          :aria-label="`Delete tracker, ${here.name}`"
-          class="folded:flex-1 folded:basis-0 short:hidden"
-          :data-testid="`bar-delete-${here.id}`"
-          @click="deleteHere"
-          ><Trash2
-        /></BarAction>
-        <BarAction
-          label="Settings"
-          aria-keyshortcuts="S"
-          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
-          data-testid="settings-button"
-          @click="openSettings"
-          ><Settings
-        /></BarAction>
-        <BarAction
-          label="Programmes"
-          aria-keyshortcuts="P"
-          class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
-          data-testid="programmes-button"
-          @click="openProgrammes"
-          ><CalendarRange
-        /></BarAction>
-        <!-- Printing from a phone is rare, and the bar has no room for it there. Below `sm`
+          <BarAction
+            v-if="store.configMode && here"
+            :named="named"
+            label="Delete tracker"
+            :aria-label="`Delete tracker, ${here.name}`"
+            class="folded:flex-1 folded:basis-0 short:hidden"
+            :data-testid="`bar-delete-${here.id}`"
+            @click="deleteHere"
+            ><Trash2
+          /></BarAction>
+          <BarAction
+            :named="named"
+            label="Settings"
+            aria-keyshortcuts="S"
+            class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+            data-testid="settings-button"
+            @click="openSettings"
+            ><SlidersHorizontal
+          /></BarAction>
+          <BarAction
+            :named="named"
+            label="Programmes"
+            aria-keyshortcuts="P"
+            class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+            data-testid="programmes-button"
+            @click="openProgrammes"
+            ><CalendarRange
+          /></BarAction>
+          <!-- Ask, just before Print… (K336): its tab stop comes after Programmes. -->
+          <BarAction
+            v-if="session.ask === true"
+            :named="named"
+            label="Ask"
+            aria-keyshortcuts="A"
+            class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+            data-testid="ask-button"
+            @click="openAsk"
+            ><MessageCircle
+          /></BarAction>
+          <!-- Printing from a phone is rare, and the bar has no room for it there. Below `sm`
              (the folded bar at phone width) Print and Full screen hide, so Ask, Settings,
              Programmes and Profile share the row (K160). -->
-        <BarAction
-          label="Print…"
-          class="max-sm:hidden folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
-          @click="print"
-          ><Printer
-        /></BarAction>
-        <!-- Full screen (K34): left out where the browser has none, as on an iPhone, and hidden
+          <BarAction
+            :named="named"
+            label="Print…"
+            class="max-sm:hidden folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+            @click="print"
+            ><Printer
+          /></BarAction>
+          <!-- Full screen (K34): left out where the browser has none, as on an iPhone, and hidden
              at phone width as Print is (K160). F still works there. -->
-        <BarAction
-          v-if="fullscreen.supported"
-          :label="fullscreen.active.value ? 'Exit full screen' : 'Full screen'"
-          aria-keyshortcuts="F"
-          class="max-sm:hidden folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
-          data-testid="fullscreen-button"
-          @click="fullscreen.toggle"
-          ><Minimize v-if="fullscreen.active.value" /><Maximize v-else
-        /></BarAction>
-        <!-- The bar shows only while someone is signed in (App.vue), so there is a user. -->
-        <Menu header-caption="Signed in as" :header="session.user!">
-          <template #trigger>
-            <BarAction
-              ref="profileButton"
-              label="Profile"
-              class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
-              data-testid="profile-button"
-              ><CircleUserRound
-            /></BarAction>
-          </template>
-          <MenuItem @select="openProfile"
-            ><template #icon><UserRound /></template>Profile</MenuItem
-          >
-          <MenuItem @select="startSignOut"
-            ><template #icon><LogOut /></template>Sign out</MenuItem
-          >
-        </Menu>
+          <BarAction
+            v-if="fullscreen.supported"
+            :named="named"
+            :label="fullscreen.active.value ? 'Exit full screen' : 'Full screen'"
+            aria-keyshortcuts="F"
+            class="max-sm:hidden folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+            data-testid="fullscreen-button"
+            @click="fullscreen.toggle"
+            ><Minimize v-if="fullscreen.active.value" /><Maximize v-else
+          /></BarAction>
+          <!-- The bar shows only while someone is signed in (App.vue), so there is a user. -->
+          <Menu header-caption="Signed in as" :header="session.user!">
+            <template #trigger>
+              <BarAction
+                :named="named"
+                label="Profile"
+                class="folded:flex-1 folded:basis-0 short:flex-1 short:basis-0"
+                data-testid="profile-button"
+                ><CircleUserRound
+              /></BarAction>
+            </template>
+            <MenuItem @select="openProfile"
+              ><template #icon><UserRound /></template>Profile</MenuItem
+            >
+            <MenuItem @select="startSignOut"
+              ><template #icon><LogOut /></template>Sign out</MenuItem
+            >
+          </Menu>
+        </div>
       </div>
-    </div>
+    </TooltipGroup>
   </header>
   <ConfirmDialog
     v-model:open="signOut.asking.value"

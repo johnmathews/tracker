@@ -197,6 +197,28 @@ describe('Menu', () => {
     expect(document.activeElement).toBe(trigger())
   })
 
+  it('leaves focus alone when an item went to another address, as Profile opens its dialog (K339)', async () => {
+    const { onProfile } = mountMenu()
+    // The address changes at once. What it shows takes focus in a later task, once the panel
+    // has gone, and before Reka's own return of focus to the trigger.
+    onProfile.mockImplementation(() => {
+      history.replaceState(null, '', '#/profile')
+      setTimeout(() => byId('after').focus(), 0)
+    })
+    try {
+      trigger().focus()
+      await press(trigger())
+      byId('profile').click()
+      await settle()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(onProfile).toHaveBeenCalledTimes(1)
+      expect(panel()).toBeNull()
+      expect(document.activeElement).toBe(byId('after'))
+    } finally {
+      history.replaceState(null, '', '#/')
+    }
+  })
+
   it('fires the highlighted item’s select handler on Enter', async () => {
     const { onProfile, onSignOut } = await openByKeyboard()
     key(byId('profile'), 'Enter')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ChevronDown, Ellipsis, Minus, Plus, SquarePen, Trash2, TrendingUp } from '@lucide/vue'
+import { ChevronDown, Ellipsis, Minus, Plus, Settings, Trash2, TrendingUp } from '@lucide/vue'
 import { SectionHeader } from '@/components/ui/section-header'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
@@ -91,7 +91,7 @@ const emptied = ref('')
         <template #start>
           <div class="-my-2.5 flex flex-none items-center">
             <IconButton label="Edit plan" aria-pressed="false" :class="SHORT"
-              ><SquarePen
+              ><Settings
             /></IconButton>
             <IconButton label="Add exercise to Strength" :class="SHORT"><Plus /></IconButton>
           </div>
@@ -120,7 +120,7 @@ const emptied = ref('')
       >
         <template #start>
           <IconButton label="Edit plan" aria-pressed="true" :class="['-my-2.5', SHORT]"
-            ><SquarePen
+            ><Settings
           /></IconButton>
         </template>
         <template #page>

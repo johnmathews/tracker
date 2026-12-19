@@ -5,7 +5,7 @@ import {
   Minus,
   Plus,
   Settings,
-  SquarePen,
+  SlidersHorizontal,
   TrendingUp,
   X,
 } from '@lucide/vue'
@@ -25,12 +25,12 @@ import StateExample from '../parts/StateExample.vue'
       </StateExample>
       <StateExample state="Focus (Tab to it)">
         <IconButton id="sg-icon-button-quiet-focus" label="Settings" aria-expanded="false">
-          <Settings />
+          <SlidersHorizontal />
         </IconButton>
       </StateExample>
       <StateExample state="Open">
         <IconButton id="sg-icon-button-quiet-open" label="Settings" aria-expanded="true">
-          <Settings />
+          <SlidersHorizontal />
         </IconButton>
       </StateExample>
       <StateExample state="Disabled">
@@ -53,7 +53,7 @@ import StateExample from '../parts/StateExample.vue'
           aria-pressed="false"
           class="text-ink-secondary hover:text-ink"
         >
-          <SquarePen />
+          <Settings />
         </IconButton>
       </StateExample>
       <StateExample state="Beside it, Add, a button">
@@ -92,6 +92,39 @@ import StateExample from '../parts/StateExample.vue'
           <TrendingUp />
         </IconButton>
       </StateExample>
+    </ExampleGroup>
+    <!-- Named (K336): with Settings › Labs' Names under the icons on, the band's toggle, + and
+         Work show their words under the icon, as a BarAction's tile, in ink-secondary. -->
+    <ExampleGroup title="Named, the week's size (Names under the icons)">
+      <div class="flex flex-wrap items-center">
+        <IconButton
+          id="sg-icon-button-named-toggle"
+          label="Edit plan"
+          size="week"
+          name="Edit plan"
+          aria-pressed="false"
+          class="text-ink-secondary hover:text-ink"
+        >
+          <Settings />
+        </IconButton>
+        <IconButton
+          label="Add exercise to Strength"
+          size="week"
+          name="Add exercise"
+          class="text-ink-secondary hover:text-ink"
+        >
+          <Plus />
+        </IconButton>
+      </div>
+      <IconButton
+        href="#sg-icon-button"
+        label="Work for Strength"
+        size="week"
+        name="Work"
+        class="text-ink-secondary hover:text-ink"
+      >
+        <TrendingUp />
+      </IconButton>
     </ExampleGroup>
     <ExampleGroup title="Outlined">
       <StateExample state="Default">

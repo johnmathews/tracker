@@ -12,6 +12,7 @@ import {
   canvasToken,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
+  keyboardFocus,
   openApp,
   openAsk,
   openSignIn,
@@ -22,6 +23,7 @@ import {
   PLAIN_PUSH_UPS,
   servePlainWork,
   settle,
+  namesOn,
 } from './support'
 import { openEditWithDeadlift, openEditWithLegsRest, openNewWithActivity } from './builder-support'
 
@@ -60,8 +62,9 @@ test.describe('the style guide passes axe', () => {
         header.getByRole('textbox', { name: 'Tracker name, Strength' }).first(),
       ).toBeVisible()
       await expect(
-        page.locator('#sg-bar-action').getByRole('button', { name: 'Delete tracker, Strength' }),
-      ).toBeVisible()
+        page.locator('#sg-bar-action-delete'),
+        'the bar’s Delete tracker, named for the tracker',
+      ).toHaveAccessibleName('Delete tracker, Strength')
       const newTracker = page.locator('#sg-new-tracker-page')
       await expect(newTracker.getByRole('button', { name: 'Mobility' }).first()).toBeVisible()
       await expectNoAxeViolations(page)
@@ -139,21 +142,44 @@ test.describe('the app passes axe', () => {
       await expectNoAxeViolations(page)
     })
 
-    test(`the Settings page, every tab, desktop, ${theme}`, async ({ page }) => {
+    test(`the Settings dialog, every tab, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
       await page.getByRole('button', { name: /Settings/ }).click()
-      await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
+      await page.getByRole('dialog', { name: 'Settings' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
       // A tab per section (K119); each tab's section passes too.
-      for (const name of ['Daily goal', 'Your data', 'Connections']) {
+      for (const name of ['Daily goal', 'Your data', 'Connections', 'Labs']) {
         await page.getByRole('tab', { name }).click()
         await page.getByRole('heading', { level: 2, name }).waitFor()
         await settle(page)
         await expectNoAxeViolations(page)
       }
+    })
+
+    test(`Edit plan with a Tooltip open, then with Names under the icons, desktop, ${theme}`, async ({
+      page,
+      context,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await openApp(page, { theme })
+      await callUpBar(page)
+      // Icons only (K336): a Tooltip open, in place in the bar.
+      await keyboardFocus(page, page.getByTestId('programmes-button'))
+      await expect(page.getByRole('tooltip')).toHaveText('Programmes')
+      await settle(page)
+      await expectNoAxeViolations(page)
+      // Names under the icons on, the band's too (the band's names in ink-secondary).
+      const named = await context.newPage()
+      await named.setViewportSize({ width: 1280, height: 900 })
+      await openApp(named, { theme, seed: namesOn })
+      await expect(named.getByTestId('band-edit-toggle')).toHaveText('Edit plan')
+      await expectNoAxeViolations(named)
+      await callUpBar(named)
+      await expect(named.getByTestId('settings-button')).toHaveText('Settings')
+      await expectNoAxeViolations(named)
     })
 
     test(`the profile menu, open, desktop, ${theme}`, async ({ page }) => {
@@ -166,13 +192,13 @@ test.describe('the app passes axe', () => {
       await expectNoAxeViolations(page)
     })
 
-    test(`the Profile page, desktop, ${theme}`, async ({ page }) => {
+    test(`the Profile dialog, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
       await page.getByRole('button', { name: 'Profile' }).click()
       await page.getByRole('menuitem', { name: 'Profile' }).click()
-      await page.getByRole('heading', { level: 1, name: 'Profile' }).waitFor()
+      await page.getByRole('dialog', { name: 'Profile' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
     })

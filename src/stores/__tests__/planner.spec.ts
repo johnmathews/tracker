@@ -267,6 +267,28 @@ describe('planner store', () => {
     expect([s.shadeWeeks, s.shadeWeeksKnown]).toEqual([false, false])
   })
 
+  it('shows icons only until the account’s Names under the icons is known, and never sends the stand-in', () => {
+    const s = usePlannerStore()
+    expect([s.iconNames, s.iconNamesKnown]).toEqual([false, false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect('iconNames' in s.portableSettings()).toBe(false)
+    // The same as the stand-in is still a pick once unknown: it becomes known and goes out.
+    s.setIconNames(false)
+    expect(s.portableSettings()).toMatchObject({ iconNames: false })
+    s.setIconNames(true)
+    expect(s.savedSettings()).toMatchObject({ iconNames: true })
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect([s.iconNames, s.portableSettings()]).toEqual([
+      true,
+      expect.objectContaining({ iconNames: true }),
+    ])
+    s.adopt({ accent: '#30d158', goals: '', limits: '', iconNames: false })
+    expect(s.iconNames).toBe(false)
+    s.clear()
+    expect([s.iconNames, s.iconNamesKnown]).toEqual([false, false])
+  })
+
   it('shows tiles until the account’s section look is known, and never sends the stand-in', () => {
     const s = usePlannerStore()
     expect([s.sectionLook, s.sectionLookKnown]).toEqual(['tiles', false])

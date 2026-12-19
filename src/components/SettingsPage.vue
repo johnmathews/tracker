@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
+import { computed, inject, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { ArrowLeft, Download, Upload } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useAskStore } from '@/stores/ask'
@@ -35,6 +35,7 @@ import {
 import { APP_NAME } from '@/lib/app'
 import { settingsHref, settingsTabsFor, type SettingsTab } from '@/lib/routes'
 import { downloadExport, parseExport, type ExportData, type ParseError } from '@/lib/transfer'
+import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
@@ -45,6 +46,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import ConnectionsSection from '@/components/ConnectionsSection.vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 
 /** The tabs' names (K119): the same words as their sections' headings. */
 const TAB_NAMES: Record<SettingsTab, string> = {
@@ -117,8 +119,36 @@ const ids = {
   labs: useId(),
 }
 
-// Arriving here moves focus to the page's heading, so a screen reader starts at the top.
-onMounted(() => heading.value!.focus())
+/**
+ * In the PageDialog on a laptop (K339): the dialog's head holds the title and ×, so there is no
+ * arrow back and no `<h1>`; the tabs are upright down the left and the open tab's section scrolls
+ * beside them. Folded, it is a page. A window that narrows to folded with the dialog open keeps
+ * the dialog, its tabs back in a row.
+ */
+const inDialog = inject(PAGE_DIALOG, null) !== null
+const folded = useMediaQuery(
+  'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
+)
+const upright = computed(() => inDialog && !folded.value)
+/**
+ * A section: on the page a row, its heading in the week's name column and its settings beside it;
+ * in the dialog its heading over its settings, 24u apart (mockup 261218-settings-profile-modals).
+ */
+const sectionClass = computed(() =>
+  upright.value
+    ? 'flex flex-col gap-[calc(var(--u)*24)] pt-[calc(var(--u)*12)] pb-(--set-sec-y)'
+    : 'grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4',
+)
+const root = useTemplateRef<HTMLElement>('root')
+/** The dialog's part that scrolls: back at its top on each tab. */
+const part = useTemplateRef<HTMLElement>('part')
+
+// Arriving on the page moves focus to its heading, so a screen reader starts at the top. In the
+// dialog it goes to the open tab, so the arrow keys move between the tabs at once.
+onMounted(() => {
+  if (heading.value) heading.value.focus()
+  else root.value?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus()
+})
 
 /**
  * The open tab (K119), which the address names. Choosing one writes its address in place of the
@@ -135,6 +165,9 @@ const openTab = computed({
     tab.value = next
     history.replaceState(history.state, '', settingsHref(next))
   },
+})
+watch(openTab, () => {
+  if (part.value) part.value.scrollTop = 0
 })
 
 /** Daily goal (K85): the switch reads and sets the store's, which syncs with the account. */
@@ -203,6 +236,15 @@ const sectionLook = computed({
     if (isSectionLook(value)) store.setSectionLook(value)
   },
 })
+/**
+ * Labs › Names under the icons (K336): the bar's and the week band's icons show their names under
+ * them. The switch reads and sets the store's, which syncs with the account like Shade even weeks.
+ */
+const iconNames = computed({
+  get: () => store.iconNames,
+  set: (on: boolean) => store.setIconNames(on),
+})
+const iconNamesHint = useId()
 /**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
  * RadioCard gives only its options' values, as Theme's SegmentedControl does.
@@ -305,10 +347,12 @@ async function confirmImport(data: ExportData): Promise<void> {
 </script>
 
 <!--
-  The Settings page (brand/design-system/project/components/SettingsPage), at #/settings, with no
-  Header (K52): a link back to the week, the heading, then a tab per section (K119, the Tabs card):
+  Settings (brand/design-system/project/components/SettingsPage), at #/settings: on a laptop in the
+  wide PageDialog (K339), its tabs upright down the left and the open tab's section beside them;
+  folded a page with no Header (K52): a link back to the week, the heading, then a tab per section
+  (K119, the Tabs card):
   Appearance (Week title, Week view, Marks, Rest days and Rest day colour (K218), Press animation
-  (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection) and Labs (Activity sections),
+  (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection) and Labs (Activity sections, Names under the icons),
   each at #/settings/<tab>. My goals, Your limits and the account are on the Profile page (K106,
   K107). The daily targets are set in Edit plan (K56). Full width in rows like the week (K51): the
   open section's heading in the week's name column, its settings beside it, controls beside their
@@ -317,12 +361,14 @@ async function confirmImport(data: ExportData): Promise<void> {
 -->
 <template>
   <div
-    class="flex flex-col pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]"
+    ref="root"
+    class="flex flex-col"
+    :class="inDialog ? 'min-h-0 flex-1' : 'pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]'"
     data-slot="settings-page"
     data-testid="settings-page"
     data-noprint
   >
-    <Tooltip text="Back to the week">
+    <Tooltip v-if="!inDialog" text="Back to the week">
       <IconButton
         label="Back to the week"
         href="#/"
@@ -335,6 +381,7 @@ async function confirmImport(data: ExportData): Promise<void> {
       </IconButton>
     </Tooltip>
     <h1
+      v-if="!inDialog"
       :id="headingId"
       ref="heading"
       tabindex="-1"
@@ -343,8 +390,26 @@ async function confirmImport(data: ExportData): Promise<void> {
       Settings
     </h1>
 
-    <Tabs v-model="openTab">
-      <TabsList :aria-labelledby="headingId" class="gap-x-[calc(var(--u)*32)]">
+    <Tabs
+      v-model="openTab"
+      :orientation="upright ? 'vertical' : 'horizontal'"
+      :class="
+        upright
+          ? 'grid min-h-0 flex-1 grid-cols-[calc(var(--u)*208)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]'
+          : inDialog && 'min-h-0 flex-1'
+      "
+    >
+      <TabsList
+        :aria-labelledby="inDialog ? undefined : headingId"
+        :aria-label="inDialog ? 'Settings' : undefined"
+        :class="
+          upright
+            ? 'py-[calc(var(--u)*16)] pl-[max(24px,calc(var(--u)*32))]'
+            : inDialog
+              ? 'shrink-0 gap-x-[calc(var(--u)*32)] px-4'
+              : 'gap-x-[calc(var(--u)*32)]'
+        "
+      >
         <TabsTrigger
           v-for="t in tabs"
           :key="t"
@@ -356,267 +421,284 @@ async function confirmImport(data: ExportData): Promise<void> {
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="appearance">
-        <section
-          :aria-labelledby="ids.look"
-          class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-        >
-          <h2 :id="ids.look" class="title-2 text-(length:--set-h2) leading-tight text-ink">
-            Appearance
-          </h2>
-          <div class="flex min-w-0 flex-col gap-(--set-gap)">
-            <SegmentedControl
-              v-model="weekTitle"
-              label="Week title"
-              :options="WEEK_TITLE_OPTIONS"
-              data-testid="week-title-control"
-            />
-            <SegmentedControl
-              v-model="weekView"
-              label="Week view"
-              :options="WEEK_VIEW_OPTIONS"
-              data-testid="week-view-control"
-            />
-            <div class="flex flex-col items-start gap-[calc(var(--u)*6)]">
-              <Switch
-                v-model="shadeWeeks"
-                label="Shade even weeks"
-                class="-ml-2"
-                :aria-describedby="shadeWeeksHint"
-                data-testid="shade-weeks"
+      <!-- The dialog's part that scrolls, the open tab's section in it; on the page, no box. -->
+      <div
+        ref="part"
+        :data-slot="inDialog ? 'page-dialog-part' : undefined"
+        :class="
+          inDialog
+            ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-[max(24px,calc(var(--u)*32))] pt-[calc(var(--u)*4)] pb-[max(24px,calc(var(--u)*32))] folded:px-4'
+            : 'contents'
+        "
+      >
+        <TabsContent value="appearance">
+          <section :aria-labelledby="ids.look" :class="sectionClass">
+            <h2 :id="ids.look" class="title-2 text-(length:--set-h2) leading-tight text-ink">
+              Appearance
+            </h2>
+            <div class="flex min-w-0 flex-col gap-(--set-gap)">
+              <SegmentedControl
+                v-model="weekTitle"
+                label="Week title"
+                :options="WEEK_TITLE_OPTIONS"
+                data-testid="week-title-control"
               />
-              <p
-                :id="shadeWeeksHint"
-                class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-              >
-                In Last 7 days and Last 14 days, even weeks get a darker background, so you can see
-                where a week starts.
-              </p>
-            </div>
-            <RadioCard v-model="markSet" label="Marks" :options="MARK_SET_OPTIONS">
-              <template #picture="{ option }">
-                <span
-                  v-for="kind in MARK_KINDS"
-                  :key="kind"
-                  class="grid size-(--set-mark) shrink-0 place-items-center [&_svg]:size-[94%]"
-                  data-testid="mark-set-sample"
+              <SegmentedControl
+                v-model="weekView"
+                label="Week view"
+                :options="WEEK_VIEW_OPTIONS"
+                data-testid="week-view-control"
+              />
+              <div class="flex flex-col items-start gap-[calc(var(--u)*6)]">
+                <Switch
+                  v-model="shadeWeeks"
+                  label="Shade even weeks"
+                  class="-ml-2"
+                  :aria-describedby="shadeWeeksHint"
+                  data-testid="shade-weeks"
+                />
+                <p
+                  :id="shadeWeeksHint"
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                 >
-                  <DayMarkDrawing :mark="kind" :set="option.value as MarkSet" />
-                </span>
-              </template>
-            </RadioCard>
-            <div class="flex flex-col gap-3">
-              <RadioCard
-                v-model="restLook"
-                label="Rest days"
-                :options="REST_LOOK_OPTIONS"
-                data-testid="rest-look-control"
-              >
+                  In Last 7 days and Last 14 days, even weeks get a darker background, so you can
+                  see where a week starts.
+                </p>
+              </div>
+              <RadioCard v-model="markSet" label="Marks" :options="MARK_SET_OPTIONS">
                 <template #picture="{ option }">
-                  <!-- A small Tue to Thu week, Wednesday rested in the chosen colour (K218). -->
-                  <span class="flex gap-0.5" data-testid="rest-look-sample">
-                    <span
-                      v-for="day in REST_SAMPLE_DAYS"
-                      :key="day"
-                      :data-day="day"
-                      :data-rest="day === 'Wed' ? '' : undefined"
-                      :class="[
-                        'flex w-14 flex-col items-center rounded-lg pt-1',
-                        day === 'Wed' && option.value === 'band' && 'bg-rest-band',
-                      ]"
-                    >
-                      <span
-                        :class="[
-                          'text-[16px] leading-5 font-semibold',
-                          day === 'Wed' ? 'text-rest' : 'text-ink',
-                        ]"
-                        >{{ day }}</span
-                      >
-                      <span
-                        class="h-[18px] font-serif text-[15px] leading-[18px] text-rest italic"
-                        >{{ day === 'Wed' ? 'rest' : '' }}</span
-                      >
-                      <span class="mt-1 mb-1.5 h-px w-full bg-ink" />
-                      <span
-                        v-for="box in 2"
-                        :key="box"
-                        class="mb-1.5 size-[26px] rounded-[3px] border-[1.5px] border-control-border"
-                      />
-                    </span>
+                  <span
+                    v-for="kind in MARK_KINDS"
+                    :key="kind"
+                    class="grid size-(--set-mark) shrink-0 place-items-center [&_svg]:size-[94%]"
+                    data-testid="mark-set-sample"
+                  >
+                    <DayMarkDrawing :mark="kind" :set="option.value as MarkSet" />
                   </span>
                 </template>
               </RadioCard>
-              <p
-                class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-                data-testid="rest-look-hint"
-              >
-                Press a day’s name in the week to mark it as a rest day.
-              </p>
-            </div>
-            <RadioCard
-              v-model="restColour"
-              label="Rest day colour"
-              :options="REST_COLOUR_OPTIONS"
-              columns
-              data-testid="rest-colour-control"
-            >
-              <template #picture="{ option }">
-                <RadioCardSwatch :colour="option.value as RestColour" />
-              </template>
-            </RadioCard>
-            <div class="flex flex-col gap-3">
+              <div class="flex flex-col gap-3">
+                <RadioCard
+                  v-model="restLook"
+                  label="Rest days"
+                  :options="REST_LOOK_OPTIONS"
+                  data-testid="rest-look-control"
+                >
+                  <template #picture="{ option }">
+                    <!-- A small Tue to Thu week, Wednesday rested in the chosen colour (K218). -->
+                    <span class="flex gap-0.5" data-testid="rest-look-sample">
+                      <span
+                        v-for="day in REST_SAMPLE_DAYS"
+                        :key="day"
+                        :data-day="day"
+                        :data-rest="day === 'Wed' ? '' : undefined"
+                        :class="[
+                          'flex w-14 flex-col items-center rounded-lg pt-1',
+                          day === 'Wed' && option.value === 'band' && 'bg-rest-band',
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            'text-[16px] leading-5 font-semibold',
+                            day === 'Wed' ? 'text-rest' : 'text-ink',
+                          ]"
+                          >{{ day }}</span
+                        >
+                        <span
+                          class="h-[18px] font-serif text-[15px] leading-[18px] text-rest italic"
+                          >{{ day === 'Wed' ? 'rest' : '' }}</span
+                        >
+                        <span class="mt-1 mb-1.5 h-px w-full bg-ink" />
+                        <span
+                          v-for="box in 2"
+                          :key="box"
+                          class="mb-1.5 size-[26px] rounded-[3px] border-[1.5px] border-control-border"
+                        />
+                      </span>
+                    </span>
+                  </template>
+                </RadioCard>
+                <p
+                  class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="rest-look-hint"
+                >
+                  Press a day’s name in the week to mark it as a rest day.
+                </p>
+              </div>
               <RadioCard
-                v-model="pressAnimation"
-                label="Press animation"
-                :options="PRESS_ANIMATION_OPTIONS"
+                v-model="restColour"
+                label="Rest day colour"
+                :options="REST_COLOUR_OPTIONS"
                 columns
-                data-testid="press-animation-control"
-              />
-              <button
-                type="button"
-                data-slot="press-animation-sample"
-                class="flex items-center gap-3 self-start rounded-md pr-2 text-ink-secondary"
-                @click="playSample()"
+                data-testid="rest-colour-control"
               >
-                <span
-                  ref="animationSample"
-                  aria-hidden="true"
-                  class="relative grid size-(--set-mark) shrink-0 place-items-center [&_svg]:size-[94%]"
-                >
-                  <DayMarkDrawing mark="great-solid" :count="2" />
-                </span>
-                <span class="caption">Press to try it</span>
-              </button>
-            </div>
-            <SegmentedControl v-model="theme" label="Theme" :options="THEME_OPTIONS" />
-          </div>
-        </section>
-      </TabsContent>
-
-      <TabsContent value="daily-goal">
-        <section
-          :aria-labelledby="ids.dailyGoal"
-          class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-        >
-          <h2 :id="ids.dailyGoal" class="title-2 text-(length:--set-h2) leading-tight text-ink">
-            Daily goal
-          </h2>
-          <!-- Daily goal (K85): the Switch with its hint under it. -->
-          <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
-            <Switch
-              v-model="dailyGoal"
-              label="Daily goal"
-              class="-ml-2"
-              :aria-describedby="dailyGoalHint"
-              data-testid="daily-goal"
-            />
-            <p
-              :id="dailyGoalHint"
-              class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-            >
-              How many exercises and foods to mark each day. A day that reaches it turns green.
-            </p>
-          </div>
-        </section>
-      </TabsContent>
-
-      <TabsContent value="data">
-        <section
-          :aria-labelledby="ids.data"
-          class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-        >
-          <h2 :id="ids.data" class="title-2 text-(length:--set-h2) leading-tight text-ink">
-            Your data
-          </h2>
-          <div class="flex min-w-0 flex-col gap-(--set-gap)">
-            <!-- The text, then its buttons beside it (K53). -->
-            <div class="flex flex-wrap items-center gap-x-(--set-gap) gap-y-3">
-              <p
-                class="body max-w-[34ch] text-(length:--set-text) leading-normal text-ink-secondary"
-              >
-                Export saves everything to a file.<template v-if="!session.isGuest">
-                  Import adds a file’s plans and marks to yours.</template
-                >
-              </p>
-              <div role="group" :aria-labelledby="ids.data" class="flex flex-wrap gap-3">
-                <Button @click="exportData"><Download :stroke-width="1.5" />Export</Button>
-                <!-- A guest can't import (the visitor demo): the API refuses it. -->
-                <Button v-if="!session.isGuest" @click="fileInput?.click()"
-                  ><Upload :stroke-width="1.5" />Import…</Button
-                >
-                <input
-                  v-if="!session.isGuest"
-                  ref="fileInput"
-                  type="file"
-                  accept=".json,application/json"
-                  class="hidden"
-                  aria-label="Export file to import"
-                  data-testid="import-file"
-                  @change="onFile"
+                <template #picture="{ option }">
+                  <RadioCardSwatch :colour="option.value as RestColour" />
+                </template>
+              </RadioCard>
+              <div class="flex flex-col gap-3">
+                <RadioCard
+                  v-model="pressAnimation"
+                  label="Press animation"
+                  :options="PRESS_ANIMATION_OPTIONS"
+                  columns
+                  data-testid="press-animation-control"
                 />
+                <button
+                  type="button"
+                  data-slot="press-animation-sample"
+                  class="flex items-center gap-3 self-start rounded-md pr-2 text-ink-secondary"
+                  @click="playSample()"
+                >
+                  <span
+                    ref="animationSample"
+                    aria-hidden="true"
+                    class="relative grid size-(--set-mark) shrink-0 place-items-center [&_svg]:size-[94%]"
+                  >
+                    <DayMarkDrawing mark="great-solid" :count="2" />
+                  </span>
+                  <span class="caption">Press to try it</span>
+                </button>
               </div>
+              <SegmentedControl v-model="theme" label="Theme" :options="THEME_OPTIONS" />
             </div>
-            <div
-              v-if="pending"
-              class="flex flex-col gap-2"
-              role="group"
-              aria-label="Confirm import"
-            >
+          </section>
+        </TabsContent>
+
+        <TabsContent value="daily-goal">
+          <section :aria-labelledby="ids.dailyGoal" :class="sectionClass">
+            <h2 :id="ids.dailyGoal" class="title-2 text-(length:--set-h2) leading-tight text-ink">
+              Daily goal
+            </h2>
+            <!-- Daily goal (K85): the Switch with its hint under it. -->
+            <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+              <Switch
+                v-model="dailyGoal"
+                label="Daily goal"
+                class="-ml-2"
+                :aria-describedby="dailyGoalHint"
+                data-testid="daily-goal"
+              />
               <p
-                class="body text-(length:--set-text) leading-normal text-ink"
-                data-testid="import-summary"
+                :id="dailyGoalHint"
+                class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
               >
-                {{ summary.describe(pending) }}
+                How many exercises and foods to mark each day. A day that reaches it turns green.
               </p>
-              <div class="flex gap-3">
-                <Button @click="pending = null">Cancel</Button>
-                <Button variant="primary" :busy="importing" @click="confirmImport(pending)">
-                  Import
-                </Button>
+            </div>
+          </section>
+        </TabsContent>
+
+        <TabsContent value="data">
+          <section :aria-labelledby="ids.data" :class="sectionClass">
+            <h2 :id="ids.data" class="title-2 text-(length:--set-h2) leading-tight text-ink">
+              Your data
+            </h2>
+            <div class="flex min-w-0 flex-col gap-(--set-gap)">
+              <!-- The text, then its buttons beside it (K53). -->
+              <div class="flex flex-wrap items-center gap-x-(--set-gap) gap-y-3">
+                <p
+                  class="body max-w-[34ch] text-(length:--set-text) leading-normal text-ink-secondary"
+                >
+                  Export saves everything to a file.<template v-if="!session.isGuest">
+                    Import adds a file’s plans and marks to yours.</template
+                  >
+                </p>
+                <div role="group" :aria-labelledby="ids.data" class="flex flex-wrap gap-3">
+                  <Button @click="exportData"><Download :stroke-width="1.5" />Export</Button>
+                  <!-- A guest can't import (the visitor demo): the API refuses it. -->
+                  <Button v-if="!session.isGuest" @click="fileInput?.click()"
+                    ><Upload :stroke-width="1.5" />Import…</Button
+                  >
+                  <input
+                    v-if="!session.isGuest"
+                    ref="fileInput"
+                    type="file"
+                    accept=".json,application/json"
+                    class="hidden"
+                    aria-label="Export file to import"
+                    data-testid="import-file"
+                    @change="onFile"
+                  />
+                </div>
+              </div>
+              <div
+                v-if="pending"
+                class="flex flex-col gap-2"
+                role="group"
+                aria-label="Confirm import"
+              >
+                <p
+                  class="body text-(length:--set-text) leading-normal text-ink"
+                  data-testid="import-summary"
+                >
+                  {{ summary.describe(pending) }}
+                </p>
+                <div class="flex gap-3">
+                  <Button @click="pending = null">Cancel</Button>
+                  <Button variant="primary" :busy="importing" @click="confirmImport(pending)">
+                    Import
+                  </Button>
+                </div>
+              </div>
+              <InlineMessage v-if="notice" :tone="notice.tone" data-testid="import-notice">
+                {{ notice.text }}
+              </InlineMessage>
+            </div>
+          </section>
+        </TabsContent>
+
+        <TabsContent v-if="!session.isGuest" value="connections">
+          <section :aria-labelledby="ids.connections" :class="sectionClass">
+            <h2 :id="ids.connections" class="title-2 text-(length:--set-h2) leading-tight text-ink">
+              Connections
+            </h2>
+            <ConnectionsSection />
+          </section>
+        </TabsContent>
+
+        <TabsContent value="labs">
+          <section :aria-labelledby="ids.labs" :class="sectionClass">
+            <h2 :id="ids.labs" class="title-2 text-(length:--set-h2) leading-tight text-ink">
+              Labs
+            </h2>
+            <!-- Designs still being tried: the activity page's sections, in one of three looks, then
+               names under the bar's and the band's icons (K336). -->
+            <div class="flex min-w-0 flex-col gap-(--set-gap)">
+              <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+                <SegmentedControl
+                  v-model="sectionLook"
+                  label="Activity sections"
+                  :options="SECTION_LOOK_OPTIONS"
+                  data-testid="section-look-control"
+                />
+                <p
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="section-look-hint"
+                >
+                  How the activity page sets its sections apart. Try each one on an activity.
+                </p>
+              </div>
+              <div class="flex flex-col items-start gap-[calc(var(--u)*6)]">
+                <Switch
+                  v-model="iconNames"
+                  label="Names under the icons"
+                  class="-ml-2"
+                  :aria-describedby="iconNamesHint"
+                  data-testid="icon-names"
+                />
+                <p
+                  :id="iconNamesHint"
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                >
+                  Shows each icon’s name under it, in the bar and beside the week. Off, an icon
+                  shows its name when you point at it.
+                </p>
               </div>
             </div>
-            <InlineMessage v-if="notice" :tone="notice.tone" data-testid="import-notice">
-              {{ notice.text }}
-            </InlineMessage>
-          </div>
-        </section>
-      </TabsContent>
-
-      <TabsContent v-if="!session.isGuest" value="connections">
-        <section
-          :aria-labelledby="ids.connections"
-          class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-        >
-          <h2 :id="ids.connections" class="title-2 text-(length:--set-h2) leading-tight text-ink">
-            Connections
-          </h2>
-          <ConnectionsSection />
-        </section>
-      </TabsContent>
-
-      <TabsContent value="labs">
-        <section
-          :aria-labelledby="ids.labs"
-          class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-        >
-          <h2 :id="ids.labs" class="title-2 text-(length:--set-h2) leading-tight text-ink">Labs</h2>
-          <!-- Designs still being tried: the activity page's sections, in one of three looks. -->
-          <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
-            <SegmentedControl
-              v-model="sectionLook"
-              label="Activity sections"
-              :options="SECTION_LOOK_OPTIONS"
-              data-testid="section-look-control"
-            />
-            <p
-              class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-              data-testid="section-look-hint"
-            >
-              How the activity page sets its sections apart. Try each one on an activity.
-            </p>
-          </div>
-        </section>
-      </TabsContent>
+          </section>
+        </TabsContent>
+      </div>
     </Tabs>
   </div>
 </template>

@@ -6,7 +6,7 @@ import {
   Ellipsis,
   Minus,
   Plus,
-  SquarePen,
+  Settings,
   Trash2,
   TrendingUp,
 } from '@lucide/vue'
@@ -26,7 +26,7 @@ import { TRACKER_TYPES, changedDetails, type ChipText, type Item } from '@/lib/t
 import { planChanges } from '@/lib/plans'
 import { durationText } from '@/lib/words'
 import type { Exercise } from '@/lib/storage'
-import { SCREEN, SCREEN_GRID, addIn } from '@/lib/screens'
+import { EMPTY_ADD, SCREEN, SCREEN_GRID, addIn } from '@/lib/screens'
 import { viewRowStyle } from '@/lib/viewRows'
 import { newItemHref } from '@/lib/routes'
 import { useTrackerLinks } from '@/composables/trackerLinks'
@@ -314,6 +314,16 @@ function add(): void {
   location.hash = newItemHref(id.value)
 }
 /**
+ * An empty tracker's Add (K338): the new item page, with focus on the button first, so a browser
+ * that doesn't focus a pressed button (Safari) still hands focus back to it when the page closes.
+ */
+function addFromEmpty(): void {
+  document
+    .querySelector<HTMLElement>(`[aria-labelledby="${headingId(props.tracker)}"] ${EMPTY_ADD}`)
+    ?.focus({ preventScroll: true })
+  add()
+}
+/**
  * The More menu's daily target (K284): one more or one fewer a day, the menu kept open so its
  * header shows the new count.
  */
@@ -508,7 +518,7 @@ function removeFromMenu(): void {
               data-place="line"
               :data-testid="`edit-toggle-${tracker.id}`"
               @click="toggleEditPlan"
-              ><SquarePen
+              ><Settings
             /></IconButton>
             <IconButton
               v-if="!planner.configMode && links.addLabel.value"
@@ -707,8 +717,14 @@ function removeFromMenu(): void {
         @strip-more="planner.loadEarlier"
         :arrange="arrangeable"
         :groups="groupable"
+        :add="
+          links.addName.value
+            ? { text: links.addName.value, label: links.addLabel.value! }
+            : undefined
+        "
         :data-testid="`${tracker.id}-grid`"
         @toggle="toggle"
+        @add="addFromEmpty"
         @toggle-rest="toggleRest"
         @arrange="arrange"
         @rename-group="renameGroup"

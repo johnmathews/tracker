@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref, useId, useTemplateRef } from 'vue'
+import { computed, inject, onMounted, ref, useId, useTemplateRef } from 'vue'
 import { ArrowLeft, LogOut } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { MAX_GOALS, MAX_LIMITS, normaliseGoals, normaliseLimits } from '@/lib/storage'
 import { useNoteDraft } from '@/composables/noteDraft'
 import { useSignOut } from '@/composables/signOut'
+import { cn } from '@/lib/utils'
+import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
@@ -19,8 +21,22 @@ const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const signOutButton = useTemplateRef<InstanceType<typeof Button>>('signOutButton')
 const ids = { account: useId(), goals: useId(), limits: useId() }
 
-// Arriving here moves focus to the page's heading, so a screen reader starts at the top.
-onMounted(() => heading.value!.focus())
+/**
+ * In the narrow PageDialog on a laptop (K339): the dialog's head holds the title and ×, so there is
+ * no arrow back and no `<h1>`; each section's heading sits in a 160u column, the sections
+ * 24u apart. Folded, it is a page.
+ */
+const inDialog = inject(PAGE_DIALOG, null) !== null
+const root = useTemplateRef<HTMLElement>('root')
+/** A section's row; in the dialog the first has no line over it (mockup 261218-settings-profile-modals). */
+function sectionClass(first: boolean): string {
+  return inDialog
+    ? cn(
+        'grid grid-cols-[calc(var(--u)*160)_minmax(0,1fr)] items-start py-[calc(var(--u)*24)] folded:flex folded:flex-col folded:items-stretch folded:gap-4',
+        first ? 'pt-[calc(var(--u)*12)]' : 'border-t border-line',
+      )
+    : 'grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start border-t border-line py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4'
+}
 
 /** My goals and Your limits (K107): each box saves when typing pauses (F18). */
 const goals = useNoteDraft({
@@ -36,6 +52,18 @@ const limits = useNoteDraft({
   normalise: normaliseLimits,
 })
 
+// Arriving on the page moves focus to its heading, so a screen reader starts at the top. In the
+// dialog it goes to Your goals' box, the first field (Dialog card), or, while that note isn't known,
+// to the dialog itself: never to Sign out.
+const goalsEditable = computed(() => goals.editable.value)
+onMounted(() => {
+  if (heading.value) return heading.value.focus()
+  const box = goalsEditable.value
+    ? root.value?.querySelector<HTMLElement>('[data-testid="goals"]')
+    : root.value?.closest<HTMLElement>('[data-slot="page-dialog"]')
+  box?.focus()
+})
+
 const signOut = useSignOut()
 const signOutProblem = ref<string | null>(null)
 async function startSignOut(): Promise<void> {
@@ -48,19 +76,22 @@ function signOutTarget(): HTMLElement | null {
 </script>
 
 <!--
-  The Profile page (brand/design-system/project/components/ProfilePage, K106), at #/profile, on
-  the SettingsPage's frame and with no Header: a link back to the week, the heading, then
-  Account (who is signed in, Sign out), Your goals and Your limits (K107). Each note saves when
-  typing pauses; there is no Save.
+  Profile (brand/design-system/project/components/ProfilePage, K106), at #/profile: on a laptop in
+  the narrow PageDialog (K339), folded a page on the SettingsPage's frame with no Header: a link
+  back to the week, the heading, then Account (who is signed in, Sign out), Your goals and Your
+  limits (K107). Each note saves when typing pauses; there is no Save. Sign out's question opens
+  over the dialog, and Esc closes the question first.
 -->
 <template>
   <div
-    class="flex flex-col pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]"
+    ref="root"
+    class="flex flex-col"
+    :class="!inDialog && 'pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]'"
     data-slot="profile-page"
     data-testid="profile-page"
     data-noprint
   >
-    <Tooltip text="Back to the week">
+    <Tooltip v-if="!inDialog" text="Back to the week">
       <IconButton
         label="Back to the week"
         href="#/"
@@ -73,6 +104,7 @@ function signOutTarget(): HTMLElement | null {
       </IconButton>
     </Tooltip>
     <h1
+      v-if="!inDialog"
       ref="heading"
       tabindex="-1"
       class="title-1 mt-[calc(var(--u)*12)] mb-[calc(var(--u)*28)] text-(length:--fs-title) leading-tight text-ink focus:outline-none"
@@ -80,10 +112,7 @@ function signOutTarget(): HTMLElement | null {
       Profile
     </h1>
 
-    <section
-      :aria-labelledby="ids.account"
-      class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start border-t border-line py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-    >
+    <section :aria-labelledby="ids.account" :class="sectionClass(true)">
       <h2 :id="ids.account" class="title-2 text-(length:--set-h2) leading-tight text-ink">
         Account
       </h2>
@@ -111,10 +140,7 @@ function signOutTarget(): HTMLElement | null {
       </div>
     </section>
 
-    <section
-      :aria-labelledby="ids.goals"
-      class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start border-t border-line py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-    >
+    <section :aria-labelledby="ids.goals" :class="sectionClass(false)">
       <h2 :id="ids.goals" class="title-2 text-(length:--set-h2) leading-tight text-ink">
         Your goals
       </h2>
@@ -132,10 +158,7 @@ function signOutTarget(): HTMLElement | null {
       />
     </section>
 
-    <section
-      :aria-labelledby="ids.limits"
-      class="grid grid-cols-[var(--grid-name-w)_minmax(0,1fr)] items-start border-t border-line py-(--set-sec-y) folded:flex folded:flex-col folded:items-stretch folded:gap-4"
-    >
+    <section :aria-labelledby="ids.limits" :class="sectionClass(false)">
       <h2 :id="ids.limits" class="title-2 text-(length:--set-h2) leading-tight text-ink">
         Your limits
       </h2>

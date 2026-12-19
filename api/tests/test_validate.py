@@ -212,6 +212,21 @@ def test_daily_goal_is_kept_only_as_a_boolean() -> None:
         assert "dailyGoal" not in normalise_portable({"dailyGoal": other}), other
 
 
+def test_icon_names_is_kept_only_as_a_boolean() -> None:
+    """Names under the icons (K336), as storage.ts's normalisePortableSettings reads it: a
+    boolean is kept, and anything else, or nothing, leaves the key out (not known), which reads
+    as icons only. A file carries it through the parse."""
+    assert normalise_portable({"iconNames": True})["iconNames"] is True
+    assert normalise_portable({"iconNames": False})["iconNames"] is False
+    assert "iconNames" not in normalise_portable({})
+    others: list[Any] = [None, 0, 1, "true", "", [], {}]
+    for other in others:
+        assert "iconNames" not in normalise_portable({"iconNames": other}), other
+    file = {"format": "tracker-export", "version": 7, "settings": {"iconNames": True}}
+    named = parse_export(json.dumps(file))["settings"]
+    assert named is not None and named["iconNames"] is True
+
+
 def test_an_export_carries_daily_goal_and_saved_settings_keep_theirs() -> None:
     """A file with Daily goal off reads as off; one from before it has none. An import keeps
     the account's saved value, as it keeps the targets."""

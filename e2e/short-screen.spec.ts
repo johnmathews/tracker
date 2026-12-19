@@ -5,13 +5,13 @@
 // the window's width; the first tracker's line repeats the page's title, which follows the strip
 // as it scrolls. 760px or wider the line is above the grid too, with five rows under it.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openApp, rowPitch, rowsOnScreen, settle } from './support'
+import { leaveSettings, openApp, rowPitch, rowsOnScreen, settle } from './support'
 
 /** Settings › Appearance › Week view, then back to the week. */
 async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14 days') {
   await page.goto('/#/settings/appearance')
   await page.getByTestId('week-view-control').getByRole('button', { name }).click()
-  await page.getByRole('link', { name: 'Back to the week' }).click()
+  await leaveSettings(page)
   await settle(page)
   // Back to the week leaves focus in the bar, which floats it over the screen.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -130,14 +130,18 @@ for (const { name, viewport } of [
           bar.getByRole('button', { name: /^Add (exercise|cardio|food) to / }),
         ).toBeHidden()
         await expect(bar.getByRole('button', { name: /^Delete / })).toBeHidden()
+        // Icons only (K336): each icon whole inside its action, the name for a screen reader
+        // and the Tooltip.
         const fit = await bar.locator('[data-slot="bar-action"]:visible').evaluateAll((els) =>
           els.every((el) => {
             const r = el.getBoundingClientRect()
-            const name = el.querySelector('span')!
+            const icon = el.querySelector('svg')!.getBoundingClientRect()
             return (
               r.left >= 0 &&
               r.right <= innerWidth &&
-              name.scrollWidth <= Math.ceil(name.getBoundingClientRect().width) + 0.5
+              icon.left >= r.left - 0.5 &&
+              icon.right <= r.right + 0.5 &&
+              el.querySelector('span')!.classList.contains('sr-only')
             )
           }),
         )

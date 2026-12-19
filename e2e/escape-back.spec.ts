@@ -1,6 +1,7 @@
-// Esc is a back button (K323): on every page opened from the week (Settings, Profile, Ask, a Work
-// page), Esc does what the page's Back arrow does, back to the week with focus on what opened the
-// page. An Esc that a confirm uses stays its own: the page stays, and the next Esc goes back.
+// Esc is a back button (K323): on every page opened from the week (Ask, a Work page, and Settings
+// and Profile folded), Esc does what the page's Back arrow does, back to the week with focus on what
+// opened the page. On a laptop Settings and Profile are dialogs (K339), which Esc closes the same
+// way. An Esc that a confirm uses stays its own: the page stays, and the next Esc goes back.
 // Programmes, a programme's overview and an open menu are in programmes.spec.ts, with their story;
 // the builder is in builder.spec.ts.
 import { expect, test, type Page } from '@playwright/test'
@@ -15,25 +16,27 @@ async function expectWeek(page: Page): Promise<void> {
   await expect(page.getByTestId('exercise-grid')).toBeVisible()
 }
 
-test('Esc on Settings goes back to the week, focus on Settings', async ({ page }) => {
+test('Esc closes the Settings dialog on the week, focus on Settings (K339)', async ({ page }) => {
   await openApp(page)
   await callUpBar(page)
   await page.getByTestId('settings-button').click()
   await expect(page).toHaveURL(/#\/settings$/)
-  await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor()
   await page.keyboard.press('Escape')
   await expectWeek(page)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByTestId('settings-button')).toBeFocused()
 })
 
-test('Esc on Profile goes back to the week, focus on Profile', async ({ page }) => {
+test('Esc closes the Profile dialog on the week, focus on Profile (K339)', async ({ page }) => {
   await openApp(page)
   await callUpBar(page)
   await page.getByRole('button', { name: 'Profile' }).click()
   await page.getByRole('menuitem', { name: 'Profile' }).click()
-  await page.getByRole('heading', { level: 1, name: 'Profile' }).waitFor()
+  await page.getByRole('dialog', { name: 'Profile' }).waitFor()
   await page.keyboard.press('Escape')
   await expectWeek(page)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByTestId('profile-button')).toBeFocused()
 })
 

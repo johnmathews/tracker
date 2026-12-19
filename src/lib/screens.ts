@@ -16,6 +16,9 @@ export const SCREEN =
  */
 export const SCREEN_GRID = 'full:min-h-0 full:flex-1 edit:min-h-0 edit:flex-1 folded:flex-none'
 
+/** An empty tracker's Add in its grid (K338); also a `data-add`, so Add's focus returns to it. */
+export const EMPTY_ADD = '[data-slot="empty-add"]'
+
 /**
  * A tracker's Add button inside `root` (`data-add`, K104, K109): the one on show, since a short
  * screen's Edit plan swaps the worded Add for an icon (K284); where none is drawn yet, the worded

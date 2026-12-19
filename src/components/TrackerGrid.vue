@@ -26,6 +26,9 @@ import GroupRow from '@/components/GroupRow.vue'
 import { GRIP, GROUP_NAME, useRowArrange } from '@/composables/rowArrange'
 import { GRIP_HELP } from '@/components/ui/row-grip'
 import { keepInView } from '@/composables/screenSprint'
+import { Plus } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { EMPTY_ADD } from '@/lib/screens'
 
 // The grid's own attributes (its class, style and test id) go on the table: the root is a box
 // that lets a copy of the day names share the table's place (K344, below).
@@ -120,6 +123,12 @@ const props = defineProps<{
    * plan a row let go over another row's middle groups with it (K280).
    */
   groups?: boolean
+  /**
+   * An empty tracker's Add (K338): the kind's words ("Add exercise") and the button's name ("Add
+   * exercise to Strength"). With no rows, one quiet row under the day names holds it. None on a
+   * programme tracker, whose plan comes from its programme.
+   */
+  add?: { text: string; label: string }
 }>()
 
 const emit = defineEmits<{
@@ -138,6 +147,8 @@ const emit = defineEmits<{
   announce: [text: string]
   /** A group renamed in Edit plan (K282): its row key and its new name, to save. */
   'rename-group': [key: string, name: string]
+  /** A press on an empty tracker's Add (K338). */
+  add: []
 }>()
 
 /** A day shows as met only when it isn't a rest day: rest beats met on screen (K218, K219). */
@@ -195,8 +206,7 @@ function dayNameClass(i: number): string {
 // The day names join it as the heading row (K223).
 const table = ref<HTMLTableElement | null>(null)
 useGridNav(table, {
-  widget:
-    '[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"], [data-slot="group-toggle"]',
+  widget: `[data-slot="day-mark-button"], [data-slot="item-link"], [data-slot="rest-day-button"], [data-slot="group-toggle"], ${EMPTY_ADD}`,
   start: '[data-slot="day-mark-button"][aria-current="date"]',
   // Edit plan's grips and groups' names stay in the Tab order, one per row, and keep their own
   // keys (K276, K282).
@@ -322,19 +332,23 @@ function summaries(group: GroupBlock<Tracked>): (GroupDay | null | undefined)[] 
   })
 }
 
+/** An empty tracker's Add (K338) takes the place of one row: `add` shows while there are none. */
+const emptyAdd = computed(() => (rows.value.length === 0 ? (props.add ?? null) : null))
+/** A row's track: the share of the grid, at least the least a row takes. */
+const ROW_TRACK = 'minmax(var(--grid-row-min),1fr)'
 /**
  * On screen, each row's track: an open group's heading is a shorter line (K279). The rest share the
  * grid (1fr each, at least `--grid-row-min`), so every row is one height (K340, main.css): no row's
  * content is taller than the least, since each row's lines are counted in it.
  */
 const rowTracks = computed(() =>
-  rows.value
-    .map((r) =>
-      r.kind === 'group' && r.open
-        ? 'minmax(var(--grid-open-head),auto)'
-        : 'minmax(var(--grid-row-min),1fr)',
-    )
-    .join(' '),
+  emptyAdd.value
+    ? ROW_TRACK
+    : rows.value
+        .map((r) =>
+          r.kind === 'group' && r.open ? 'minmax(var(--grid-open-head),auto)' : ROW_TRACK,
+        )
+        .join(' '),
 )
 /**
  * Whether any row on show has a second line (K340, WeekGrid card, Two lines a row): an item's note
@@ -687,7 +701,7 @@ watch(
             'folded:relative folded:grid-cols-[repeat(var(--days),var(--fold-day-w))] folded:overflow-x-auto folded:overscroll-x-contain'
       "
       :style="{
-        '--rows': rows.length,
+        '--rows': emptyAdd ? 1 : rows.length,
         '--row-tracks': rowTracks || 'none',
         '--days': days.length,
         ...stripStyle,
@@ -838,6 +852,47 @@ watch(
             @shown="fresh = null"
           />
         </template>
+        <!-- An empty tracker's Add (K338, WeekGrid card): a row of its own under the day names, one
+           row high, with the name column's least width (the grid's one widget, so Tab reaches it)
+           so its days stand where a short list's do. The button is `contain: inline-size`, so
+           however long its words it never widens the column. Folded it is grid row 2 under the
+           names, across the grid, and a 14-day window's days scroll under its button, held at the
+           left edge as a name is. The second cell only carries the row's rule across the days. -->
+        <tr
+          v-if="emptyAdd"
+          role="row"
+          class="border-b border-line screen:contents"
+          data-slot="empty-row"
+        >
+          <td
+            role="gridcell"
+            class="screen:col-start-1 screen:row-start-2 screen:flex screen:min-w-(--grid-name-w) screen:items-center screen:border-b screen:border-line screen:pr-[calc(var(--u)*12)] folded:col-[1/-1] folded:row-2 folded:min-h-16 folded:min-w-0 folded:pr-0"
+          >
+            <div
+              class="min-w-0 screen:grow screen:[contain:inline-size] folded:sticky folded:left-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
+            >
+              <Button
+                variant="quiet"
+                class="-ml-2.5 pr-3.5 pl-2.5 text-(length:--fs-name) leading-[1.2] text-ink-secondary hover:not-disabled:text-ink"
+                data-slot="empty-add"
+                data-add
+                data-testid="empty-add"
+                :aria-label="emptyAdd.label"
+                @click="$emit('add')"
+              >
+                <Plus aria-hidden="true" class="size-[max(20px,calc(var(--u)*24))]!" />{{
+                  emptyAdd.text
+                }}
+              </Button>
+            </div>
+          </td>
+          <td
+            role="gridcell"
+            aria-hidden="true"
+            :colspan="days.length"
+            class="screen:col-[2/-1] screen:row-start-2 screen:border-b screen:border-line folded:hidden"
+          ></td>
+        </tr>
         <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the
            panel, and the tag that says where it will go. -->
         <template v-if="arranger.lift.value">

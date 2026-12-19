@@ -3,13 +3,15 @@
 // through to its callback. The API is mocked here, on top of support.ts's.
 import { expect, test, type Page, type Route } from '@playwright/test'
 import {
-  THEMES,
   callUpBar,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
+  leaveSettings,
   openApp,
   settle,
   type Theme,
+  THEMES,
+  TODAY,
 } from './support'
 
 const NOON = Math.floor(new Date('2026-10-21T12:00:00').getTime() / 1000)
@@ -60,7 +62,8 @@ async function openConnections(page: Page, theme: Theme = 'light'): Promise<Toke
   })
   await callUpBar(page)
   await page.getByRole('button', { name: /Settings/ }).click()
-  await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
+  // A dialog over Edit plan on a laptop, a page on a phone (K339).
+  await page.getByTestId('settings-page').waitFor()
   await page.getByRole('tab', { name: 'Connections' }).click()
   await expect(page).toHaveURL(/#\/settings\/connections$/)
   await page.getByTestId('apps-list').waitFor()
@@ -174,14 +177,20 @@ test.describe('Settings › Connections', () => {
   test('its address opens the tab, and a reload keeps it (K119)', async ({ page }) => {
     await openApp(page)
     await page.evaluate(() => (location.hash = '#/settings/connections'))
-    await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
+    await page.getByRole('dialog', { name: 'Settings' }).waitFor()
     const tab = page.getByRole('tab', { name: 'Connections' })
     await expect(tab).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Connections'])
+    await expect(page.getByTestId('settings-page').getByRole('heading', { level: 2 })).toHaveText([
+      'Connections',
+    ])
     await page.getByTestId('connections-section').waitFor()
-    // The arrow keys move along the tabs, each writing its address in place.
+    // The arrow keys move along the tabs, up and down the upright list (K339), each writing its
+    // address in place. A tab opens as focus reaches it. Vue skips a focus handler on an event
+    // stamped no later than the handler was attached, which the frozen clock makes every event
+    // inside the dialog (its layer listens for focus on the way down): a second on, it isn't.
+    await page.clock.setFixedTime(TODAY.getTime() + 1000)
     await tab.focus()
-    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowUp')
     await expect(page.getByRole('tab', { name: 'Your data' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -192,8 +201,8 @@ test.describe('Settings › Connections', () => {
       'aria-selected',
       'true',
     )
-    // Back from a tab leaves Settings for the week.
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    // × from a tab closes Settings on the week.
+    await leaveSettings(page)
     await page.getByTestId('exercise-grid').waitFor()
   })
 })

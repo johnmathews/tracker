@@ -23,7 +23,7 @@ A short list of actions that opens under the control that pressed it, with an op
 
 - Built on Reka UI's DropdownMenu (K1): the trigger has `aria-haspopup="menu"`, `aria-expanded` and `aria-controls`; the panel is `role="menu"`, named by its trigger ("Profile") and described by its header; each item is a `menuitem`.
 - Enter, Space or Down Arrow on the trigger opens it with the first item focused; a press opens it with the panel focused. Up and Down Arrow move between the items and wrap; Home and End go to the first and last; typing a letter jumps to the item that starts with it.
-- Enter, Space or a press on an item does what it says and closes the menu. Escape or a press outside closes it. Focus returns to the trigger. Tab stays inside the open menu.
+- Enter, Space or a press on an item does what it says and closes the menu. Escape or a press outside closes it. Focus returns to the trigger, unless the item went to another address: Profile's dialog keeps the focus it took (K339). Tab stays inside the open menu.
 - It is not modal: Tab or a press elsewhere closes it, and the page behind stays readable. It is drawn where its trigger is, not at the end of the page, so it stays in the trigger's landmark, and focus inside it keeps the Header in view (K106).
 - The header is text, not an item: the arrow keys pass over it.
 

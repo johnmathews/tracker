@@ -298,9 +298,9 @@ describe('the planner grids (W10)', () => {
         'Edit plan',
         'Add cardio to Cardio',
         'Work for Cardio',
-        // Cardio's grid, empty until something is planned (K90), has its day names: its one stop
-        // is Monday's, where a rest day can still be marked (K223).
-        'Mon 19 October, rest day',
+        // Cardio's grid, empty until something is planned (K90), has its Add row (K338): its one
+        // stop, with the day names a press of Up away, where a rest day can still be marked (K223).
+        'Add cardio to Cardio',
         'Go to Food',
         'Back to Cardio',
         'Edit plan',
@@ -365,10 +365,12 @@ describe('the planner grids (W10)', () => {
       mountApp(state)
       const skip = wrapper.get('a[data-testid="skip-to-today"]')
       await skip.trigger('click')
-      // A week with no rows has no day to land on: the first grid's one stop is Monday's name,
-      // where a rest day can still be marked (K223).
-      expect(name(focused())).toBe('Mon 19 October, rest day')
+      // A week with no rows has no day to land on: the first grid's one stop is its Add row
+      // (K338), and Up from it reaches Monday's name, where a rest day can still be marked (K223).
+      expect(name(focused())).toBe('Add exercise to Strength')
       expect(ex().element.contains(focused())).toBe(true)
+      await press('ArrowUp')
+      expect(name(focused())).toBe('Mon 19 October, rest day')
       await wrapper.get('button[aria-label="Previous week"]').trigger('click')
       await flushPromises()
       await skip.trigger('click')

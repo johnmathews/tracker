@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=1000 subtitle="The Profile page, on the Settings page's frame: account and sign out, your goals and your limits for Ask" -->
+<!-- @dsCard group="Screens" height=1900 subtitle="Profile as a page on the Settings page's frame (folded) and as a narrow dialog on a laptop (K339): account and sign out, your goals and your limits for Ask" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -52,6 +52,23 @@
     .back { width: 44px; height: 44px; }
     .back svg { width: 26px; height: 26px; }
   }
+  /* On a laptop (K339): the Dialog card's narrow Page size, 720 wide at u = 1 and as tall as its
+     content, over the dimmed page; the title and ×, then the rows with a 160 heading column, 24
+     apart, the first with no line over it. */
+  .window { position: relative; overflow: hidden; display: grid; place-items: center; height: 800px; margin-top: var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); }
+  .window .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: .4; }
+  .window .dlg { position: relative; width: min(720px, calc(100% - 96px)); max-height: calc(100% - 96px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .dlg-head { display: flex; align-items: center; gap: 8px; padding: 20px 20px 0 32px; }
+  .dlg-head h2 { margin-right: auto; }
+  .dlg-head .x { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); }
+  .dlg-head .x:hover { background: var(--tile); }
+  .dlg-head .x svg { width: 30px; height: 30px; }
+  .dlg-body { overflow-y: auto; padding: 0 32px 32px; }
+  .dlg section { grid-template-columns: 160px minmax(0, 1fr); padding: 24px 0; }
+  .dlg section:first-child { border-top: 0; padding-top: 12px; }
+  .dlg section h2 { margin: 0; font-size: 27px; line-height: 34px; }
+  .dlg .area { min-height: 112px; }
+  @media (max-width: 639px) { .window { display: none; } .window-label { display: none; } }
 </style>
 </head>
 <body>
@@ -86,6 +103,41 @@
       </div>
     </section>
   </main>
+</div>
+<p class="label window-label" style="margin: var(--space-8) 0 0">On a laptop (K339): Profile as a dialog over Edit plan</p>
+<div class="window">
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="d-title">
+    <div class="dlg-head">
+      <h2 class="title-2" id="d-title">Profile</h2>
+      <button type="button" class="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <section aria-labelledby="d-account">
+        <h2 class="title-2" id="d-account">Account</h2>
+        <div class="row">
+          <p class="who body">Signed in as <span>alex@example.com</span></p>
+          <button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>Sign out</button>
+        </div>
+      </section>
+      <section aria-labelledby="d-goals">
+        <h2 class="title-2" id="d-goals">Your goals</h2>
+        <div class="field">
+          <label class="label" for="d-goals-box">What you’re working towards</label>
+          <textarea class="area" id="d-goals-box" rows="4" maxlength="1000" aria-describedby="d-goals-hint">Run 5 km in under 25 minutes by March. Keep two strength days a week. Eat more protein at breakfast.</textarea>
+          <p class="caption hint" id="d-goals-hint">Ask and your connected apps read this. Nothing else does.</p>
+        </div>
+      </section>
+      <section aria-labelledby="d-limits">
+        <h2 class="title-2" id="d-limits">Your limits</h2>
+        <div class="field">
+          <label class="label" for="d-limits-box">What you have to work around</label>
+          <textarea class="area" id="d-limits-box" rows="4" maxlength="1000" aria-describedby="d-limits-hint">Left knee: no jumping and no deep squats. Dumbbells up to 20 kg at home; the gym only on Saturdays. 40 minutes on weekdays. Vegetarian.</textarea>
+          <p class="caption hint" id="d-limits-hint">Injuries, equipment, time and food. Ask and your connected apps read this too.</p>
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
 </body>
 </html>

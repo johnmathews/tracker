@@ -153,7 +153,7 @@ a busy runner drops frames, and the test reads a stop. On that ground three test
 and Add tracker's place on a phone's bar (K124). JOH-34 records what each one checked.
 
 - `a11y.spec.ts`: axe (WCAG 2.0–2.2 A and AA plus best practice) on the style guide in both themes,
-  and on the app's (its mocked week holds every kind of mark) week view, the bar called up, Edit plan, another week with "View current week" in the bar and the band (K130), Settings on each of its tabs (K119), an item's page (desktop with words selected in its notes and the FormatBar over them, folded at 390px, and while arranging at both sizes, with nothing scrolling sideways), a cardio item's page with its name field and Remove, and renaming one in Edit plan (K120, K257), the new item page (K104), the new tracker page with Mobility chosen and its name asked for (desktop and folded at 390px, K124), the Delete tracker dialog (K122), a tracker being renamed in Edit plan, the Ask page (an answer with the history beside it, its Delete all question open, and at 375px with the history drawer open), the folded week at 375px,
+  and on the app's (its mocked week holds every kind of mark) week view, the bar called up, Edit plan, another week with "View current week" in the bar and the band (K130), Settings on each of its tabs, Labs included (K119), an item's page (desktop with words selected in its notes and the FormatBar over them, folded at 390px, and while arranging at both sizes, with nothing scrolling sideways), a cardio item's page with its name field and Remove, and renaming one in Edit plan (K120, K257), the new item page (K104), the new tracker page with Mobility chosen and its name asked for (desktop and folded at 390px, K124), the Delete tracker dialog (K122), a tracker being renamed in Edit plan, Edit plan with a Tooltip open and then with Names under the icons in the band and the bar (K336), the Ask page (an answer with the history beside it, its Delete all question open, and at 375px with the history drawer open), the folded week at 375px,
   sign-in, and create an account (empty and with errors showing), in light and dark. The style
   guide's run first finds its tracker sections on the page: SectionHeader in Edit plan, BarAction's
   Edit plan actions ("Delete tracker, Strength", K316, K318), and the new tracker page's four kinds; and the focus ring's shape, a solid 2px outline at 2px offset. Two
@@ -166,32 +166,46 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   walks it. `callUpBar` in `support.ts` brings the navbar into view before a test presses its
   controls, since on the planner's screens it is out of sight: it presses the edit toggle where it
   shows, by its coordinates, which opens Edit plan. With Ask on, the folded bar (K160) shows
-  no Full screen, no action overlaps another and every name is whole; in Edit plan, with Add
-  tracker and Delete tracker too (K316, K318), the actions wrap onto a second line
-  rather than cut a name (K317).
+  no Full screen and no action overlaps another, each an icon whole in its box with its name for
+  a screen reader (K336), Ask after Programmes; in Edit plan, with Add tracker and Delete tracker
+  too (K316, K318), the six keep one line (K317, K336).
 - `week-icons.spec.ts`: Work and Add by the week (K296, K297, K300, K302, K304–K306) in a real
   layout. At 1280×800 and 390×844 the band starts with the edit toggle and + together and ends
   with Work alone, level with the title and in the toggle's colour, Work's right edge as far in as
   the toggle's left: 30px icons in 48px targets at 1280×800, 26px in 44px at 390px. Edit plan's
   bar starts with the pressed toggle where the band's stood, drawn as the band's (K315), its
-  actions at the same size, Delete tracker among them and no Add of the tracker's (K318), each whole in the window
-  with its name uncut. They
+  actions icons only at the same size, Delete tracker among them and no Add of the tracker's
+  (K318), each whole in the window with its name for a screen reader. Every icon in the band and
+  the bar, on the week and in Edit plan, has a Tooltip with its short name on keyboard focus,
+  inside the window, and keeps its accessible name (K336); folded, the focus keeps the page still,
+  since a scroll under a Tooltip closes it. With Names under the icons, the band's and the bar's
+  icons show their names (the band's in its icons' ink-secondary, the bar's in ink), uncut and
+  with no Tooltip, the title clear of the named ends, the toggle one width in both, and the
+  arrows bare with their Tooltips. At 390×844 with Ask on, Edit plan's six actions keep one line
+  icons only and take two with names, none cut (K317, K336). They
   name and act on Cardio after its arrow, and Food has Add and no Work. At 390px a week too long
   for the room between the toggle and the icons ("22–28 September 2025") is set smaller and keeps
   clear of both, while one that fits stays 30px. At 1280×800 by keyboard, back from the Work page
   and from the new item page focus is on the band's icon for that tracker, a Tab through the
   band's controls leaves the page where it was, Edit plan's bar is the band's height so the days'
   row stays put as Edit plan opens and closes, and a click under the last row shows nothing.
+- `labs.spec.ts`: Settings › Labs. The Activity sections look saves and is still picked after a
+  reload (K325). Names under the icons (K336), turned on, saves with the account, and a second
+  device on the same account shows every name in the band and the bar after a reload, the
+  arrows bare and no Tooltip on a named action.
 - `edit-plan-line.spec.ts`: Edit plan's title line and bar (K308, K316, K318) at 1280×800 and
   390×844: for each tracker on show the bar has "Delete tracker" ("Delete tracker, Strength")
   right after Add tracker and before Settings, icons and names at the bar's size, no Add of the
   tracker's, and the line has no + or bin;
   Delete tracker asks first and Cancel keeps the tracker with focus back on it; Delete ends Cardio,
   the page rests on Food under the bar and focus stays on Delete tracker, which names Food; the A
-  key opens Cardio's new item page and closing it puts focus on the edit toggle. With Ask on, at
-  1280×800 and 1024×768 on this week and at 1280×800 and 1440×900 on another, each of the bar's eight
-  actions is whole inside the window with no sideways scroll, and at 1280×800 on this week they
-  keep one row (K317). The bar's actions are
+  key opens Cardio's new item page and closing it puts focus on the edit toggle; with Delete
+  tracker's Tooltip open, Enter opens the dialog and Escape closes only the dialog (K336). With
+  Ask on, at 1280×800 and 1024×768 on this week and at 1280×800 and 1440×900 on another, icons
+  only and with Names under the icons, each of the bar's eight actions is whole inside the window
+  with no sideways scroll, every shown name uncut, and at 1280×800 on this week they keep one row
+  (K317). At 1280×800 with Ask on, the bar's order puts Ask after Programmes and its tab stop just
+  before Print…, on the week and in Edit plan (K336). The bar's actions are
   pressed where they are, since Playwright's own click scrolls first and so changes the tracker
   on show. At 1280×800
   the title renames the tracker: plain text outside Edit plan; a press puts the cursor in it with
@@ -220,8 +234,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   it and a line under the head, Arrange sections level with ×, focus on the name; the plan's
   numbers a table, each box under its heading (K328); Measure, Sides and Weight beside their
   labels (label x aligned, value x 124u on), Group in the head with its words right after it, and
-  the details beside their labels; two columns (K327: the plan with Work under its table and
-  Remove under it at the left, Notes, Details and Recent weeks at the right); the head staying
+  the details beside their labels; two columns (K327: the plan with Work under its table at
+  the left, Notes, Details and Recent weeks at the right) and Delete in the foot (K332); the head staying
   put as the body scrolls; Escape, × and Back closing it with focus on the name,
   a press on the scrim marking nothing. The new activity modal: the plan beside Notes,
   Measure beside its label, Escape back to the band's +. New tracker over Edit plan: the list
@@ -235,23 +249,24 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   recent weeks fit with no scrolling, measured as the mockup does (the panel with its body whole
   against 704px), in tiles, and the numbers for dividers and bands are logged; the head holds the
   kind, the name and Group beside it; the plan's table, the kg box right after In kg at 36px,
-  Remove under the plan, one 16px body size, Details' words never cut, and axe. The three looks
+  Delete at the foot's right end, one 16px body size, Details' words never cut, and axe. The three looks
   drawn (a tile's fill and edge, a divider's line after each heading and between the columns, a
   heading's band). Contrast computed in light and dark on tiles (headings and hints on a tile, a
   box's edge, numbers and "kg" in their boxes, a chosen segment, a met count in `ink` with its
   `pen` underline) and on dark dividers and bands. Arrange sections' tiles by keyboard (K334): a
   move across with focus kept on the grip, down and up, an end that says the place and moves
   nothing, and the page laid out as arranged after Escape. At 390×844 the sheet covers the
-  screen, the name in the body, one column with Remove last, Measure over its segments, the kg
+  screen, the name in the body, one column with Delete in the foot, Measure over its segments, the kg
   box 44px on In kg's line, one column of tiles when arranging, nothing sideways and axe. `SHOTS=<folder>` saves
   screenshots.
-- `back-arrow.spec.ts`: the way back as an arrow (K311, K312) at 1280×800 and 390×844: on Work and
-  Settings a link named "Back to the week" at the page's top left, returning to the week with
-  focus on Work's icon or the bar's Settings; on a phone a row of its own above the heading; the
-  tooltip showing once on hover, and Escape hiding it as it goes back to the week (K323); and axe
-  on Work and Settings with the tooltip showing, in both themes.
-- `escape-back.spec.ts`: Esc as Back (K323) at 1280×800: from Settings, Profile, Ask and a Work
-  page back to the week, focus on the bar's Settings, Profile or Ask, or the band's Work; Esc in
+- `back-arrow.spec.ts`: the way back as an arrow (K311, K312) at 1280×800 and 390×844: on Work a
+  link named "Back to the week" at the page's top left, returning to the week with focus on Work's
+  icon; on a laptop Settings is a dialog with × at its top right and no arrow (K339), and on a
+  phone a page whose arrow sits in a row of its own above the heading, both returning focus to the
+  bar's Settings; on a phone the tooltip showing once on hover, and Escape hiding it as it goes
+  back to the week (K323); and axe on Work and Settings with the tooltip showing, in both themes.
+- `escape-back.spec.ts`: Esc as Back (K323) at 1280×800: from the Settings and Profile dialogs
+  (K339), Ask and a Work page back to the week, focus on the bar's Settings, Profile or Ask, or the band's Work; Esc in
   Ask's question box going back, with the draft still there on return; a confirm (Delete all
   conversations) taking the first Esc, the page staying, and the next Esc going back; and Esc on
   the week changing nothing.
@@ -334,18 +349,18 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   and on a laptop the page's title kept to the bar.
 - `item-page.spec.ts`: a press on a name opens its page in the modal (K319), named "Exercise", the
   name and Group in its head (K330), its sections in order (This week's plan, Notes, Details,
-  Recent weeks, K65, K104) in two columns (the plan and Remove at the left, the rest at the
-  right, K327, K331), the plan's table under its heading, and × or the browser's Back returns with focus on the name. Enter on a name's cell opens it in one press. A note typed on the page shows
+  Recent weeks, K65, K104) in two columns (the plan at the left, the rest at the
+  right, K327, K331) and Delete in the foot (K332), the plan's table under its heading, and × or the browser's Back returns with focus on the name. Enter on a name's cell opens it in one press. A note typed on the page shows
   in the row on every week (markdown typed turning into its format), words selected get the
   FormatBar and Bold reaches the row (K255), the name renames with a click, Enter and Escape
   (K257), and on a touch phone the FormatBar sits full width along the bottom while the notes are
   edited (K256). A plan change shows in this week's row. Recent weeks match the log, print
   keeps the head, the notes and the details only, and at 390px the page folds to one column in the
-  same order with Remove last, each heading over its content, with nothing scrolling sideways, and on paper the
+  same order with Delete in the foot, each heading over its content, with nothing scrolling sideways, and on paper the
   modal prints alone (no ×, the week left out). Arranging (K66),
-  by keyboard: Space on Show Details hides it, Enter on Move Recent weeks up twice takes it to the
-  top of the right column's list with focus kept and then on its Move down, the move across takes
-  it to the left column and up to the top (K327), Escape leaves with focus on Arrange sections;
+  by keyboard: Space on Show Details hides it, Space on Move Recent weeks then ArrowUp twice takes it
+  to the top of the right column with focus kept, ArrowLeft carries it across to the left column
+  at the same place, and Space puts it down (K327, K334); Escape leaves with focus on Arrange sections;
   the arrangement, its `left` with it, reaches the mocked server's settings, every exercise's page follows, a food's
   page doesn't, and a reload reads it back. Folded, each section's controls sit on its heading's
   line. The mock keeps `PUT /api/settings` and returns it from `GET /api/state`, as the API does.
@@ -577,6 +592,9 @@ listed in [api.md](api.md) §10):
 - `src/composables/__tests__/useConfirm.spec.ts`: the question, its verb and Cancel, true and false
   answers, Escape, focus returned, a newer question answering an older one false, and an open
   question answered false when the component that asked goes away or `dismissConfirm()` runs.
+- `src/composables/__tests__/trackerLinks.spec.ts`: the band's short names (K336): Add's kind
+  words ("Add exercise", "Add cardio") and "Work", "Programme" on a programme's tracker held in its
+  label, and none with no tracker on show.
 - `src/composables/__tests__/useMediaQuery.spec.ts`: the media query's match, its updates, the
   listener removed with the scope, and a browser without `matchMedia`.
 - `src/composables/__tests__/tileArrange.spec.ts`: an activity page's tiles dragged by their grips
@@ -876,7 +894,7 @@ listed in [api.md](api.md) §10):
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,
-  labels and hints, and the arrow back, named "Back to the week", onto the Profile button. Your goals and Your limits (K107):
+  labels and hints, and the way back onto the Profile button: × on a laptop, where Profile is a dialog (K339), and the arrow named "Back to the week" on a phone. Your goals and Your limits (K107):
   one save per pause in typing, at once on leaving the box or closing the page, nothing kept of a
   draft another tab signed out under, a note saved elsewhere never over a draft, closed until the
   saved note is known, a new account, and on a new account the other box still open once one note
@@ -945,9 +963,9 @@ listed in [api.md](api.md) §10):
 - `src/components/__tests__/ItemPage.spec.ts`: the item page on its own: the type and focus on the
   name, with no link back (the modal's × is the way back, K313) and Escape in a name with nothing
   to put back asking the modal to close, but not while it puts a name back (K262); layout A's
-  sections in order, each labelled by its heading (K65), Remove under the plan with no heading
-  (K331), in two columns on a laptop and one folded (K327, `matchMedia` stubbed: an empty column
-  left out, Remove ending the first column with the plan hidden), the look as
+  sections in order, each labelled by its heading (K65), Delete in the foot with no heading
+  (K331, K332), in two columns on a laptop and one folded (K327, `matchMedia` stubbed: an empty column
+  left out, Delete staying in the foot with the plan hidden), the look as
   `data-section-look` from the store (K326), Measure, Sides and Weight beside their labels and the
   read-only lists as label and value (K321), notes (formatted and
   editable where they stand, K254, saving markdown when they lose focus or the page goes, K259,
@@ -958,12 +976,12 @@ listed in [api.md](api.md) §10):
   tab", printing filled fields), this week's plan (the numbers' table, its headings naming each number, K328; the kg box with
   "kg" in it, K329; Seconds and Steps headings; each change applied as it is left or pressed, a number that
   isn't valid, whole numbers and Times a week typed 0 to 7, K269, the Weight switch, K268, another week, a food's goal, a cardio item's Minutes and Distance in km with their limits,
-  K90, a mobility item's fields without Weight, K126), an item not in the week (its closest plan, read-only), the name as its field and Remove
+  K90, a mobility item's fields without Weight, K126), an item not in the week (its closest plan, read-only), the name as its field and Delete
   (K120, K257: the TitleField in the <h1> with nothing beside it, K261, with Edit plan on and off, saving on Enter
   and on a click away for every type, a pasted line break run into a space, Escape putting the
   old name back, "Enter a name." for an empty name on Enter and the old name back on a click
   away, a rename from elsewhere, and
-  Remove outside Edit plan too, asking first, going back to the week, and doing nothing when the
+  Delete outside Edit plan too, asking first, going back to the week, and doing nothing when the
   week changes while it asks),
   recent weeks, the Work legend beside its heading and a 158px chart under the fields, and
   arranging (K66, K334: on a laptop the tiles in two columns, each with a grip, its heading and
@@ -973,7 +991,7 @@ listed in [api.md](api.md) §10):
 - `src/components/__tests__/ItemPageNew.spec.ts`: the item page for a new item (K104, K259,
   K260): the item page's head with no Back, Add or Cancel, an empty name where the title goes, with
   "Name" in it (K258), no line under the name (K324), every row with Recent weeks empty and no
-  Remove, Notes with "Add notes" (K262), one set of one rep three times a week and Bodyweight, the
+  Delete, Notes with "Add notes" (K262), one set of one rep three times a week and Bodyweight, the
   type's arrangement with the plan always shown, another week's heading; Enter or a click
   away from a name adding the item with the plan, notes and details typed before it, the page
   becoming the item's at its address, each field then saving as it is left; nothing added without

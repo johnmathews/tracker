@@ -250,6 +250,22 @@ function stripAsk(by: number | null): void {
       </div>
     </StateExample>
     <StateExample
+      state="An empty tracker (K338): no rows, so one quiet row under the day names holds “+ Add exercise” in ink-secondary, a 44px target that goes to ink on a tile under the pointer. A food tracker says “Add food”."
+      class="w-full"
+    >
+      <div id="sg-week-grid-empty" class="w-full">
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="An empty tracker, week of 19 October"
+          :items="[]"
+          :days="days"
+          :marks-for="() => []"
+          :add="{ text: 'Add exercise', label: 'Add exercise to Upper body' }"
+        />
+      </div>
+    </StateExample>
+    <StateExample
       state="A programme tracker. Back squat is paused: “Paused until Mon 28 Dec.” leads in paused-ink at 600, and “Knee.” and the icon stay ink-secondary (K169). Monday and Tuesday are locked: their names don’t mark a rest day. Wednesday is a rest day, its band carried across the paused row (K224)."
       class="w-full"
     >

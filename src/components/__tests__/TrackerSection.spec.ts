@@ -127,6 +127,12 @@ function headings(): string[] {
   return wrapper.findAll('section[data-planner-screen] h2').map((h) => h.text())
 }
 
+/** Focus by the keyboard (a Tab, then focus), so a Tooltip opens on it as in a browser (K336). */
+function keyboardFocus(el: Element): void {
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+  ;(el as HTMLElement).focus()
+}
+
 /** Lets the hash change and the page it opens settle. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0))
@@ -500,6 +506,8 @@ describe('TrackerSection: Work and Add by the week (1A)', () => {
     // right (W7, Q1 A).
     const toggle = band().get('[data-slot="edit-toggle"]')
     expect(toggle.element.nextElementSibling).toBe(add().element)
+    // A gear (K337).
+    expect(toggle.find('svg.lucide-settings').exists()).toBe(true)
     expect(add().element.compareDocumentPosition(work().element)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
@@ -513,6 +521,38 @@ describe('TrackerSection: Work and Add by the week (1A)', () => {
     await add().trigger('click')
     await settle()
     expect(location.hash).toBe('#/new/cardio')
+  })
+
+  it('names each in a Tooltip, and under its icon with Names under the icons on (K336)', async () => {
+    mountApp(withCardio())
+    await flushPromises()
+    const tip = () => document.querySelector('[data-slot="tooltip-content"]')
+    const toggle = () => band().get('[data-slot="edit-toggle"]')
+    const add = () => band().get('[data-slot="band-add"]')
+    const work = () => band().get('[data-slot="band-work"]')
+    keyboardFocus(add().element)
+    await settle()
+    expect(tip()?.textContent).toContain('Add exercise')
+    keyboardFocus(work().element)
+    await settle()
+    expect(tip()?.textContent).toContain('Work')
+    expect(tip()?.textContent).not.toContain('Strength')
+    expect([toggle(), add(), work()].map((b) => b.text())).toEqual(['', '', ''])
+
+    usePlannerStore().setIconNames(true)
+    await settle()
+    expect(tip()).toBeNull()
+    expect([toggle(), add(), work()].map((b) => b.text())).toEqual([
+      'Edit plan',
+      'Add exercise',
+      'Work',
+    ])
+    // The accessible names stay, each holding its shown words.
+    expect(add().attributes('aria-label')).toBe('Add exercise to Strength')
+    expect(work().attributes('aria-label')).toBe('Work for Strength')
+    showScreen('cardio')
+    await flushPromises()
+    expect(add().text()).toBe('Add cardio')
   })
 
   it('has Add and no Work on a food tracker', async () => {
@@ -593,6 +633,85 @@ describe('TrackerSection: Work and Add by the week (1A)', () => {
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     expect(line('exercise').find('[data-testid="line-work-exercise"]').exists()).toBe(false)
     expect(line('exercise').find('[data-testid="line-add-exercise"]').exists()).toBe(false)
+  })
+})
+
+describe('TrackerSection: an empty tracker’s Add (K338)', () => {
+  /** A cache with Upper body (strength), Mobility and Snacks (food) added, none of them planned. */
+  function withEmpty(): CachedState {
+    const state = emptyState()
+    state.trackers.push(
+      { ...UPPER },
+      { ...UPPER, id: 'xmo', name: 'Stretches', kind: 'mobility', position: 4 },
+      { ...UPPER, id: 'xfo', name: 'Snacks', kind: 'food', position: 5 },
+    )
+    for (const id of ['xup', 'xmo', 'xfo']) state.sections[id] = emptySection()
+    return state
+  }
+  const row = (id: string) => grid(id).find('[data-slot="empty-row"]')
+  const addIn = (id: string) => grid(id).find('[data-testid="empty-add"]')
+
+  it('shows one Add row under the day names of a tracker with no rows, in the kind’s words', async () => {
+    mountApp(withEmpty())
+    await flushPromises()
+    for (const [id, text, name] of [
+      ['xup', 'Add exercise', 'Upper body'],
+      ['xmo', 'Add exercise', 'Stretches'],
+      ['xfo', 'Add food', 'Snacks'],
+    ] as const) {
+      const add = addIn(id)
+      expect(add.text()).toBe(text)
+      expect(add.attributes('aria-label')).toBe(`${text} to ${name}`)
+      expect(add.attributes('data-add')).toBeDefined()
+      expect(add.classes()).toContain('text-ink-secondary')
+      // Under the day names: in the body, after the heading row, and the grid's one widget.
+      expect(row(id).element.parentElement!.tagName).toBe('TBODY')
+      expect(grid(id).findAll('[data-testid="item-name"]')).toHaveLength(0)
+    }
+  })
+
+  it('says "Add cardio" on an empty cardio tracker', async () => {
+    mountApp(emptyState())
+    await flushPromises()
+    expect(addIn('cardio').text()).toBe('Add cardio')
+    expect(addIn('cardio').attributes('aria-label')).toBe('Add cardio to Cardio')
+  })
+
+  it('shows the row in Edit plan too, and opens the new item page on one press', async () => {
+    mountApp(withEmpty())
+    await flushPromises()
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    await flushPromises()
+    expect(addIn('xup').exists()).toBe(true)
+    await addIn('xup').trigger('click')
+    expect(location.hash).toBe('#/new/xup')
+    history.replaceState(null, '', '/')
+  })
+
+  it('shows no row on a tracker that has rows', async () => {
+    mountApp(withFour())
+    await flushPromises()
+    expect(row('xup').exists()).toBe(false)
+    expect(row('cardio').exists()).toBe(false)
+  })
+
+  it('takes the row away once an item is added', async () => {
+    mountApp(withEmpty())
+    await flushPromises()
+    expect(row('xup').exists()).toBe(true)
+    useTrackersStore().addItem('xup', { name: 'Rows', reps: 8, target: 3 })
+    await flushPromises()
+    expect(row('xup').exists()).toBe(false)
+  })
+
+  it('shows nothing on a programme tracker, whose plan is its programme’s', async () => {
+    mountApp(withEmpty())
+    await flushPromises()
+    expect(row('xup').exists()).toBe(true)
+    useTrackersStore().setProgrammes(['xup'])
+    await flushPromises()
+    expect(row('xup').exists()).toBe(false)
+    expect(addIn('xup').exists()).toBe(false)
   })
 })
 

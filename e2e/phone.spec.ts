@@ -170,23 +170,26 @@ test.describe('no sideways scroll at 375px', () => {
   }) => {
     await openApp(page, { ask: true })
     const actions = page.locator('[data-slot="bar"] [data-slot="bar-action"]:visible')
-    /** The actions' boxes: each inside the screen, and none over the next on its line. */
-    async function expectApart(): Promise<void> {
+    /**
+     * The actions' boxes: each inside the screen, its icon whole inside it, and none over the next
+     * on its line. Icons only (K336): each name is for a screen reader and the Tooltip.
+     */
+    async function expectApart(): Promise<number> {
       const boxes = await actions.evaluateAll((els) =>
         els.map((el) => {
           const r = el.getBoundingClientRect()
-          const name = el.querySelector('span')!
-          const n = name.getBoundingClientRect()
+          const icon = el.querySelector('svg')!.getBoundingClientRect()
           return {
             left: r.left,
             right: r.right,
             top: r.top,
             bottom: r.bottom,
-            // The name whole, inside its action.
-            uncut:
-              name.scrollWidth <= Math.ceil(n.width) + 0.5 &&
-              n.left >= r.left - 0.5 &&
-              n.right <= r.right + 0.5,
+            iconInside:
+              icon.left >= r.left - 0.5 &&
+              icon.right <= r.right + 0.5 &&
+              icon.top >= r.top - 0.5 &&
+              icon.bottom <= r.bottom + 0.5,
+            nameHidden: el.querySelector('span')!.classList.contains('sr-only'),
           }
         }),
       )
@@ -194,30 +197,32 @@ test.describe('no sideways scroll at 375px', () => {
       for (const [i, box] of boxes.entries()) {
         expect(box.left).toBeGreaterThanOrEqual(0)
         expect(box.right).toBeLessThanOrEqual(width)
-        expect(box.uncut, `action ${i + 1}'s name`).toBe(true)
+        expect(box.iconInside, `action ${i + 1}'s icon`).toBe(true)
+        expect(box.nameHidden, `action ${i + 1}'s name`).toBe(true)
         const next = boxes[i + 1]
         if (next && next.top < box.bottom) expect(next.left).toBeGreaterThanOrEqual(box.right)
       }
+      return new Set(boxes.map((b) => Math.round(b.top))).size
     }
     // On the week, focus floats the bar over the screen (K80).
     await page.getByTestId('settings-button').focus()
     await settle(page)
-    await expect(actions).toHaveText(['Ask', 'Settings', 'Programmes', 'Profile'])
+    await expect(actions).toHaveText(['Settings', 'Programmes', 'Ask', 'Profile'])
     await expect(page.getByTestId('fullscreen-button')).toBeHidden()
-    await expectApart()
+    expect(await expectApart(), 'one line').toBe(1)
     // Edit plan adds Add tracker (K124), and the tracker on show's Delete tracker (K316),
-    // and still fits.
+    // and the six still keep one line, icons only (K336).
     await page.keyboard.press('Escape')
     await callUpBar(page)
     await expect(actions).toHaveText([
-      'Ask',
       'Add tracker',
       'Delete tracker',
       'Settings',
       'Programmes',
+      'Ask',
       'Profile',
     ])
-    await expectApart()
+    expect(await expectApart(), 'one line').toBe(1)
     await expectNoSidewaysScroll(page)
   })
 

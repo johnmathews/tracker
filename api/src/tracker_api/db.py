@@ -626,6 +626,12 @@ MIGRATIONS = [
     ALTER TABLE settings ADD COLUMN section_look TEXT
         CHECK (section_look IN ('tiles', 'dividers', 'bands'));
     """,
+    # Names under the icons, saved with the account (the Labs tab): 1 shows each icon's name
+    # under it in the bar and the week band, 0 does not. NULL is not set, as every account already
+    # here reads: icons only. It only adds a column, so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN icon_names INTEGER CHECK (icon_names IN (0, 1));
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

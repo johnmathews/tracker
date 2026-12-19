@@ -7,8 +7,11 @@ import { dayText, weekName, weekOf } from '@/lib/programmes'
 import { newItemHref, programmeHref, workHref } from '@/lib/routes'
 import { TRACKER_TYPES } from '@/lib/trackerTypes'
 
-/** Work by the week (W2): where its up-trend icon goes, and its name. */
-export type WorkLink = { href: string; label: string }
+/**
+ * Work by the week (W2): where its up-trend icon goes, its accessible name, and the short name
+ * its Tooltip and Names under the icons show (K336), held in the label.
+ */
+export type WorkLink = { href: string; label: string; name: string }
 
 /**
  * A tracker's Work and Add by the week (W2, mockup 261217-week-header-icons, 1A): the band's
@@ -20,12 +23,16 @@ export type WorkLink = { href: string; label: string }
  *   tracker, which has no amounts.
  * - `addLabel`: "Add exercise to Strength", Add opening the new item page (K104); none for a
  *   programme tracker, whose items change through its own controls (spec §9.5).
+ * - `addName`: Add's short name, the kind's words, "Add exercise", which its Tooltip and Names
+ *   under the icons show (K336); there whenever `addLabel` is, which starts with it.
+ * - `work.name`: "Work", or "Programme" on a programme's tracker ("…Open the programme").
  *
  * `id` is the tracker's, or null for none (no tracker on show): then both are null.
  */
 export function useTrackerLinks(id: () => string | null): {
   work: ComputedRef<WorkLink | null>
   addLabel: ComputedRef<string | null>
+  addName: ComputedRef<string | null>
   add: () => void
 } {
   const planner = usePlannerStore()
@@ -55,16 +62,23 @@ export function useTrackerLinks(id: () => string | null): {
     const t = tracker.value
     if (!t) return null
     if (weekText.value)
-      return { href: programmeHref(t.id), label: `${weekText.value}. Open the programme` }
+      return {
+        href: programmeHref(t.id),
+        label: `${weekText.value}. Open the programme`,
+        name: 'Programme',
+      }
     if (trackers.isProgramme(t.id) || TRACKER_TYPES[t.kind].plan === 'food') return null
-    return { href: workHref(t.id), label: `Work for ${t.name}` }
+    return { href: workHref(t.id), label: `Work for ${t.name}`, name: 'Work' }
   })
 
-  const addLabel = computed(() => {
+  const addName = computed(() => {
     const t = tracker.value
     if (!t || summary.value || trackers.isProgramme(t.id)) return null
-    return `${TRACKER_TYPES[t.kind].addLabel} to ${t.name}`
+    return TRACKER_TYPES[t.kind].addLabel
   })
+  const addLabel = computed(() =>
+    addName.value === null ? null : `${addName.value} to ${tracker.value!.name}`,
+  )
 
   /** Add: the new item page for the tracker (K104), not a dialog. */
   function add(): void {
@@ -72,5 +86,5 @@ export function useTrackerLinks(id: () => string | null): {
     if (at !== null) location.hash = newItemHref(at)
   }
 
-  return { work, addLabel, add }
+  return { work, addLabel, addName, add }
 }

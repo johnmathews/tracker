@@ -1346,6 +1346,78 @@ def test_section_look_exports_and_imports_into_unsaved_settings_only(
         assert "sectionLook" not in carol.get("/api/state").json()["settings"]
 
 
+def test_settings_carry_icon_names_left_out_until_it_is_set(
+    client: TestClient, config: Config
+) -> None:
+    """Names under the icons (the Labs tab) is saved with the account as true or false. Until it
+    is set the key is left out, which the app reads as icons only; the state and the export carry
+    it once set, and a second session reads what the first saved."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    assert "iconNames" not in client.put("/api/settings", json=mine).json()
+    assert "iconNames" not in client.get("/api/state").json()["settings"]
+    for named in (True, False, True):
+        put = client.put("/api/settings", json={**mine, "iconNames": named}).json()
+        assert put["iconNames"] is named
+        assert client.get("/api/state").json()["settings"]["iconNames"] is named
+        assert client.get("/api/export").json()["settings"]["iconNames"] is named
+    # The other Labs and Appearance picks travel beside it, each on its own.
+    put = client.put(
+        "/api/settings",
+        json={**mine, "iconNames": False, "shadeWeeks": True, "sectionLook": "bands"},
+    ).json()
+    assert (put["iconNames"], put["shadeWeeks"], put["sectionLook"]) == (False, True, "bands")
+
+
+def test_settings_without_icon_names_keep_the_saved_one_and_a_non_boolean_is_not_sent(
+    client: TestClient, config: Config
+) -> None:
+    """A tab from before Names under the icons sends none, and a value that isn't a boolean
+    counts as not sent: either keeps the saved one, and drops cleanly where nothing is saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    others: list[Any] = [None, "true", "on", 1, 0, "", [], {}]
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "iconNames": other}).json()
+        assert "iconNames" not in put, other
+    client.put("/api/settings", json={**old_tab, "iconNames": True})
+    assert client.put("/api/settings", json=old_tab).json()["iconNames"] is True
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "iconNames": other}).json()
+        assert put["iconNames"] is True, other
+    # False is a pick, and it replaces the saved true.
+    put = client.put("/api/settings", json={**old_tab, "iconNames": False}).json()
+    assert put["iconNames"] is False
+    assert client.put("/api/settings", json=old_tab).json()["iconNames"] is False
+
+
+def test_icon_names_exports_and_imports_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries it; an import applies it only where no settings are saved, and a file
+    without it leaves it unset."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"accent": "#30d158", "dailyPick": 3, "iconNames": True})
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["iconNames"] is True
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        assert "iconNames" not in carol.get("/api/state").json()["settings"]
+    # A file whose settings say off sets off where nothing is saved, and leaves a saved pick be.
+    off = {**file, "settings": {**file["settings"], "iconNames": False}}
+    with other_client(config) as dave:
+        sign_up(dave, config, "dave@example.com")
+        assert post_import(dave, off).json()["settings"] is True
+        assert dave.get("/api/state").json()["settings"]["iconNames"] is False
+    assert post_import(client, off).json()["settings"] is False
+    assert client.get("/api/state").json()["settings"]["iconNames"] is True
+
+
 def test_settings_carry_the_week_view_mon_to_sun_by_default(
     client: TestClient, config: Config
 ) -> None:

@@ -6,7 +6,14 @@
 // the title, which is its own field (TitleField card, K257, K262): a press puts the cursor in it,
 // Enter or a press away saves, Escape puts the old name back. Measured in a real layout.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { callUpBar, expectNoSidewaysScroll, openApp, settle } from './support'
+import {
+  callUpBar,
+  expectNoSidewaysScroll,
+  keyboardFocus,
+  namesOn,
+  openApp,
+  settle,
+} from './support'
 
 const screenOf = (page: Page, id: string) =>
   page.locator(`section[data-tracker="${id}"][data-planner-screen]:not([inert] *)`)
@@ -42,7 +49,7 @@ for (const { name, viewport, touch } of [
     }) => {
       await openApp(page)
       await callUpBar(page)
-      const [icon, text] = viewport.width > 1000 ? [30, 14] : [26, 16]
+      const icon = viewport.width > 1000 ? 30 : 26
       for (const [id, tracker, add] of [
         ['exercise', 'Strength', 'Add exercise to Strength'],
         ['cardio', 'Cardio', 'Add cardio to Cardio'],
@@ -66,11 +73,13 @@ for (const { name, viewport, touch } of [
           names.filter((n) => n.startsWith('Add ')),
           id,
         ).toEqual(['Add tracker'])
+        // Icons only (K336): the icon at the week's size, the name for a screen reader and the
+        // Tooltip.
         const size = await bin.evaluate((el) => [
           el.querySelector('svg')!.getBoundingClientRect().width,
-          parseFloat(getComputedStyle(el.querySelector('span')!).fontSize),
+          el.querySelector('span')!.classList.contains('sr-only'),
         ])
-        expect(size, id).toEqual([icon, text])
+        expect(size, id).toEqual([icon, true])
         // The line has no + and no bin any more, worded or not.
         const line = screenOf(page, id).locator('[data-slot="section-header"]')
         await expect(line.getByRole('button', { name: add })).toHaveCount(0)
@@ -93,6 +102,28 @@ for (const { name, viewport, touch } of [
       await expect(dialog).toContainText('Delete Strength?')
       await dialog.getByRole('button', { name: 'Cancel' }).click()
       await expect(dialog).toHaveCount(0)
+      await expect(titleOf(page, 'exercise')).toHaveText('Strength')
+      await expect(bin).toBeFocused()
+    })
+
+    test('a Tooltip on the bar’s Delete tracker leaves Escape to the dialog it opens (K336)', async ({
+      page,
+    }) => {
+      await openApp(page)
+      await callUpBar(page)
+      const bin = bar(page).getByRole('button', { name: 'Delete tracker, Strength' })
+      // Folded, focus scrolls the page and a Tooltip closes on a scroll under it: the page is
+      // kept still here to see the bubble.
+      await keyboardFocus(page, bin, true)
+      await expect(page.getByRole('tooltip')).toHaveText('Delete tracker')
+      await page.keyboard.press('Enter')
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText('Delete Strength?')
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+      // Escape closes the dialog, and only the dialog: Edit plan stays, the tracker stays.
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(page.locator('html.edit-screens')).toHaveCount(1)
       await expect(titleOf(page, 'exercise')).toHaveText('Strength')
       await expect(bin).toBeFocused()
     })
@@ -226,43 +257,102 @@ test.describe('a laptop, 1280×800: the title renames the tracker (TitleField)',
 // (K316, K318). On a laptop they must all stay in
 // the window, whole, with Ask on and on another week too (View current week after the week),
 // never pushing Profile past the window's edge (K317). At 1280 × 800 on this week, with Ask, they
-// keep one row, so the bar stays the band's height (K306).
-for (const { width, height, week } of [
-  { width: 1280, height: 800, week: 'this' },
-  { width: 1280, height: 800, week: 'another' },
-  { width: 1024, height: 768, week: 'this' },
-  { width: 1440, height: 900, week: 'another' },
-]) {
-  test(`at ${width}×${height} with Ask on, on ${week} week, Edit plan's bar keeps every action whole in the window (K317)`, async ({
+// keep one row, so the bar stays the band's height (K306): icons only (K336), and with Names
+// under the icons too, every name uncut.
+for (const named of [false, true])
+  for (const { width, height, week } of [
+    { width: 1280, height: 800, week: 'this' },
+    { width: 1280, height: 800, week: 'another' },
+    { width: 1024, height: 768, week: 'this' },
+    { width: 1440, height: 900, week: 'another' },
+  ]) {
+    test(`at ${width}×${height} with Ask on, on ${week} week, ${named ? 'with names' : 'icons only'}, Edit plan's bar keeps every action whole in the window (K317)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openApp(page, { ask: true, seed: named ? namesOn : undefined })
+      await callUpBar(page)
+      if (week === 'another') {
+        await page.keyboard.press('ArrowLeft')
+        await expect(page.getByTestId('this-week-button')).toBeVisible()
+        await settle(page)
+      }
+      const actions = bar(page).locator('[data-slot="bar-action"]')
+      await expect(actions).toHaveCount(8)
+      for (const action of await actions.all()) {
+        const box = (await action.boundingBox())!
+        const name = (await action.textContent())!.trim()
+        expect(box.x, `${name}'s left`).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${name}'s right`).toBeLessThanOrEqual(width)
+        const look = await action.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          const icon = el.querySelector('svg')!.getBoundingClientRect()
+          const span = el.querySelector('span')!
+          return {
+            iconInside: icon.left >= r.left - 0.5 && icon.right <= r.right + 0.5,
+            hidden: span.classList.contains('sr-only'),
+            cut: span.scrollWidth > span.clientWidth + 0.5,
+          }
+        })
+        expect(look.iconInside, `${name}'s icon`).toBe(true)
+        // Icons only, the name is for a screen reader and the Tooltip; with names, it shows whole.
+        if (named) expect([look.hidden, look.cut], `${name}'s name`).toEqual([false, false])
+        else expect(look.hidden, `${name}'s name`).toBe(true)
+      }
+      await expectNoSidewaysScroll(page)
+      if (width === 1280 && week === 'this') {
+        const tops = await actions.evaluateAll((els) =>
+          els.map((el) => Math.round(el.getBoundingClientRect().top)),
+        )
+        expect(new Set(tops).size, 'one row').toBe(1)
+      }
+    })
+  }
+
+// Ask moves to just before Print… (K336): its tab stop comes after Programmes, on the week's bar
+// floated by the keyboard and in Edit plan.
+test.describe('a laptop, 1280×800, with Ask on', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('the bar’s order puts Ask after Programmes, its tab stop just before Print… (K336)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height })
     await openApp(page, { ask: true })
-    await callUpBar(page)
-    if (week === 'another') {
-      await page.keyboard.press('ArrowLeft')
-      await expect(page.getByTestId('this-week-button')).toBeVisible()
-      await settle(page)
-    }
     const actions = bar(page).locator('[data-slot="bar-action"]')
-    await expect(actions).toHaveCount(8)
-    for (const action of await actions.all()) {
-      const box = (await action.boundingBox())!
-      const name = (await action.textContent())!.trim()
-      expect(box.x, `${name}'s left`).toBeGreaterThanOrEqual(0)
-      expect(box.x + box.width, `${name}'s right`).toBeLessThanOrEqual(width)
-      const cut = await action.evaluate((el) => {
-        const span = el.querySelector('span')!
-        return span.scrollWidth > span.clientWidth + 0.5
-      })
-      expect(cut, `${name}'s name cut`).toBe(false)
-    }
-    await expectNoSidewaysScroll(page)
-    if (width === 1280 && week === 'this') {
-      const tops = await actions.evaluateAll((els) =>
-        els.map((el) => Math.round(el.getBoundingClientRect().top)),
-      )
-      expect(new Set(tops).size, 'one row').toBe(1)
-    }
+    // On the week, the bar the keyboard floats.
+    await expect(actions).toHaveText([
+      'Settings',
+      'Programmes',
+      'Ask',
+      'Print…',
+      'Full screen',
+      'Profile',
+    ])
+    await page.getByTestId('programmes-button').focus()
+    await page.keyboard.press('Tab')
+    await expect(page.getByTestId('ask-button')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(bar(page).getByRole('button', { name: 'Print…' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    // In Edit plan, Add tracker and Delete tracker first.
+    await callUpBar(page)
+    await expect(actions).toHaveText([
+      'Add tracker',
+      'Delete tracker',
+      'Settings',
+      'Programmes',
+      'Ask',
+      'Print…',
+      'Full screen',
+      'Profile',
+    ])
+    await page.getByTestId('programmes-button').focus()
+    await page.keyboard.press('Tab')
+    await expect(page.getByTestId('ask-button')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByTestId('programmes-button')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await expect(bar(page).getByRole('button', { name: 'Print…' })).toBeFocused()
   })
-}
+})

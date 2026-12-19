@@ -215,7 +215,7 @@ describe('the planner’s screens (K24–K27)', () => {
     }
   })
 
-  it('at phone width keeps Ask, Settings, Programmes and Profile, and hides Print and Full screen (K160)', async () => {
+  it('at phone width keeps Settings, Programmes, Ask and Profile, and hides Print and Full screen (K160)', async () => {
     Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true })
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null })
     try {
@@ -231,7 +231,7 @@ describe('the planner’s screens (K24–K27)', () => {
       const shown = actions
         .filter((b) => !b.classes().includes('max-sm:hidden'))
         .map((b) => b.text())
-      expect(shown).toEqual(['Ask', 'Settings', 'Programmes', 'Profile'])
+      expect(shown).toEqual(['Settings', 'Programmes', 'Ask', 'Profile'])
       expect(wrapper.get('[data-testid="fullscreen-button"]').classes()).toContain('max-sm:hidden')
     } finally {
       Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: undefined })
@@ -413,7 +413,8 @@ describe('the planner’s screens (K24–K27)', () => {
         mountApp()
         await press('e')
         expect(editing()).toBe(true)
-        const adds = wrapper.findAll('[data-add]')
+        // (An empty tracker's own Add row, K338, is another, with no key of its own.)
+        const adds = wrapper.findAll('[data-add]:not([data-slot="empty-add"])')
         // Each tracker's short screen icon (K284); the bar holds no Add (K318).
         expect(adds.map((b) => b.attributes('aria-keyshortcuts'))).toEqual(Array(3).fill('A'))
         expect(wrapper.find('[data-slot="bar"] [data-testid^="bar-add-"]').exists()).toBe(false)
@@ -470,8 +471,9 @@ describe('the planner’s screens (K24–K27)', () => {
         await press('l')
         expect(back).toHaveBeenCalledTimes(2)
         expect(forward).toHaveBeenCalledOnce()
-        // On Settings too, where the week's own keys don't reach.
-        location.hash = '#/settings'
+        // On Programmes too, a page where the week's own keys don't reach. (Settings is a dialog
+        // on a laptop now, K339, whose keys are its own.)
+        location.hash = '#/programmes'
         window.dispatchEvent(new HashChangeEvent('hashchange'))
         await flushPromises()
         expect((await press('b')).defaultPrevented).toBe(true)
@@ -570,6 +572,12 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(toggle.attributes('data-slot')).toBe('edit-toggle')
     expect(toggle.attributes('data-size')).toBe('week')
     expect(toggle.classes()).toContain('text-ink-secondary')
+    // A gear (K337), the same in the band and the bar; Settings is sliders.
+    expect(toggle.find('svg.lucide-settings').exists()).toBe(true)
+    expect(toggle.find('svg.lucide-square-pen').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="settings-button"] svg').classes()).toContain(
+      'lucide-sliders-horizontal',
+    )
     const ends = toggle.element.parentElement!
     expect([...ends.classList]).toEqual(
       expect.arrayContaining(['full:flex', 'short:hidden', 'absolute']),
@@ -598,6 +606,7 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(pressed.classes()).toEqual(
       expect.arrayContaining(['text-ink-secondary', 'hover:text-ink']),
     )
+    expect(pressed.find('svg.lucide-settings').exists()).toBe(true)
     expect(pressed.classes().filter((c) => c.includes('aria-pressed'))).toEqual([])
     const nav = bar().get('nav[aria-label="Week"]').element
     expect(pressed.element.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(

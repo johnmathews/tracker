@@ -58,6 +58,7 @@ import {
   isNewProgrammeHash,
   cameFromWeek,
   isPanelHash,
+  isProfileHash,
   isProgrammesHash,
   itemHref,
   markFromProgrammes,
@@ -78,7 +79,7 @@ import ItemPage from '@/components/ItemPage.vue'
 import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
-import { addIn } from '@/lib/screens'
+import { EMPTY_ADD, addIn } from '@/lib/screens'
 
 const store = usePlannerStore()
 const trackers = useTrackersStore()
@@ -130,8 +131,9 @@ const connectId = ref(connectRequest())
  * §9.1, §9.2), a plain tracker's Work page at `#/work/<tracker>` (K289, K291), otherwise the
  * planner. An item's page (`#/item/<tracker>/<id>`, ItemPage card, D5) and the new item page
  * (`#/new/<tracker>`, K104) are no pages of their own: they open in the PageDialog over the page
- * they were opened from, the week as a rule (K319), whose address is `base` below. So does New
- * tracker on a laptop (K322); folded (a phone, an iPad held upright) it stays a page.
+ * they were opened from, the week as a rule (K319), whose address is `base` below. So do New
+ * tracker (K322), Settings and Profile (K339) on a laptop; folded (a phone, an iPad held upright)
+ * each stays a page.
  */
 type Page =
   | 'planner'
@@ -149,7 +151,7 @@ function pageFor(hash: string): Page {
   if (parseProgrammeHash(hash)) return 'programme'
   if (parseWorkHash(hash)) return 'work'
   if (isNewProgrammeHash(hash) || parseEditProgrammeHash(hash)) return 'builder'
-  if (hash === '#/profile') return 'profile'
+  if (isProfileHash(hash)) return 'profile'
   if (hash === '#/ask') return 'ask'
   if (isNewTrackerHash(hash)) return 'new-tracker'
   return 'planner'
@@ -161,16 +163,24 @@ function dropHash(): void {
 // An item address naming no section or no good id opens the week (ItemPage card).
 if (isItemHash(location.hash) && !parseItemHash(location.hash)) dropHash()
 /**
- * Folded (a phone, an iPad held upright; main.css's `folded:`): New tracker is a page there, and
- * a modal elsewhere (K322).
+ * Folded (a phone, an iPad held upright; main.css's `folded:`): New tracker, Settings and Profile
+ * are pages there, and modals elsewhere (K322, K339).
  */
 const folded = useMediaQuery(
   'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
 )
-/** Whether an address opens the PageDialog: an item's page, the new item page, or New tracker
- * on a laptop. */
+/** Settings or Profile, when an address opens it in the PageDialog: on a laptop only (K339). */
+function pageSheetFor(hash: string): 'settings' | 'profile' | null {
+  if (folded.value) return null
+  if (parseSettingsHash(hash)) return 'settings'
+  return isProfileHash(hash) ? 'profile' : null
+}
+/** Whether an address opens the PageDialog: an item's page, the new item page, or on a laptop New
+ * tracker, Settings or Profile. */
 function inDialog(hash: string): boolean {
-  return isPanelHash(hash) || (isNewTrackerHash(hash) && !folded.value)
+  return (
+    isPanelHash(hash) || (isNewTrackerHash(hash) && !folded.value) || pageSheetFor(hash) !== null
+  )
 }
 /**
  * The address of the page on screen: the address itself, or under the PageDialog the address of
@@ -187,6 +197,8 @@ const item = ref<ItemRoute | null>(parseItemHash(location.hash))
 const newSection = ref(parseNewHash(location.hash))
 /** New tracker, open in the PageDialog on a laptop (K322). */
 const newTracker = ref(isNewTrackerHash(location.hash) && !folded.value)
+/** Settings or Profile, open in the PageDialog on a laptop (K339). */
+const pageSheet = ref(pageSheetFor(location.hash))
 /** The programme tracker whose overview is open. */
 const programmeTracker = ref(parseProgrammeHash(base))
 /** The plain tracker whose Work page is open (K289). */
@@ -203,10 +215,11 @@ let programmeFromWeek = false
 /** The library programme the builder edits, or null for a new one. */
 const builderProgramme = ref(parseEditProgrammeHash(base))
 /**
- * The open Settings tab (K119): the one the address names, then the one chosen on the page, which
- * writes its address there too.
+ * The open Settings tab (K119): the one the address names, then the one chosen on the page or in
+ * the dialog, which writes its address there too. The address is the dialog's own on a laptop
+ * (K339), and the page's folded.
  */
-const settingsTab = ref(parseSettingsHash(base) ?? 'appearance')
+const settingsTab = ref(parseSettingsHash(location.hash) ?? 'appearance')
 /** The item whose page was open last, so Back can put focus on its name. */
 let leftItem: ItemRoute | null = null
 /**
@@ -232,6 +245,7 @@ function onHash(): void {
   item.value = parseItemHash(location.hash)
   newSection.value = parseNewHash(location.hash)
   newTracker.value = isNewTrackerHash(location.hash) && !folded.value
+  pageSheet.value = pageSheetFor(location.hash)
   // The PageDialog opens over the page on screen (K319). Its entry notes that page's address, so
   // Back, Forward and a reload show it there again; opened from that page, closing goes back
   // through history to it.
@@ -247,7 +261,7 @@ function onHash(): void {
   leftWork = workTracker.value ?? leftWork
   workTracker.value = parseWorkHash(base)
   builderProgramme.value = parseEditProgrammeHash(base)
-  settingsTab.value = parseSettingsHash(base) ?? settingsTab.value
+  settingsTab.value = parseSettingsHash(location.hash) ?? settingsTab.value
   page.value = pageFor(base)
   // Opened from the week in this tab: its Back goes back through history (lib/routes).
   if (
@@ -267,15 +281,18 @@ function forgetPage(): void {
   item.value = null
   newSection.value = null
   newTracker.value = false
+  pageSheet.value = null
   page.value = 'planner'
 }
 /**
- * What the PageDialog shows (K319, K322): an item's page, the new item page, New tracker, or
- * nothing. It opens over the page on screen once the data is here, signed in, with no link's
- * screen in front.
+ * What the PageDialog shows (K319, K322, K339): an item's page, the new item page, New tracker,
+ * Settings, Profile, or nothing. It opens over the page on screen, signed in, with no link's screen
+ * in front, once the data is here. Settings and Profile open before it is, as their pages did, so
+ * Settings opens offline with nothing cached (F17).
  */
-const sheet = computed<'item' | 'new' | 'tracker' | null>(() =>
-  item.value ? 'item' : newSection.value ? 'new' : newTracker.value ? 'tracker' : null,
+type Sheet = 'item' | 'new' | 'tracker' | 'settings' | 'profile'
+const sheet = computed<Sheet | null>(() =>
+  item.value ? 'item' : newSection.value ? 'new' : newTracker.value ? 'tracker' : pageSheet.value,
 )
 const sheetOpen = computed(
   () =>
@@ -284,13 +301,18 @@ const sheetOpen = computed(
     !link.value &&
     !confirmLink.value &&
     !connectId.value &&
-    sync.loaded,
+    (sync.loaded || pageSheet.value !== null),
 )
+/** An activity's page or the new one: the compact modal in the account's section look (K330). */
+const activitySheet = computed(() => sheet.value === 'item' || sheet.value === 'new')
 /** How an activity's sections are set apart (K326): the account's look, tiles until it is known. */
 const sectionLook = computed(() => store.sectionLook)
-/** The dialog's title: the item's kind ("Exercise"), "New exercise", or "New tracker". */
+/** The dialog's title: the item's kind ("Exercise"), "New exercise", "New tracker", "Settings" or
+ * "Profile". */
 const sheetLabel = computed(() => {
   if (sheet.value === 'tracker') return 'New tracker'
+  if (sheet.value === 'settings') return 'Settings'
+  if (sheet.value === 'profile') return 'Profile'
   const section = item.value?.section ?? newSection.value
   if (!section) return ''
   const kind = trackers.typeOf(section).itemLabel
@@ -319,6 +341,7 @@ function dropSheet(): void {
   item.value = null
   newSection.value = null
   newTracker.value = false
+  pageSheet.value = null
 }
 // Back from Settings, Profile or Ask, focus returns to the bar button that opened it (Profile's is
 // the menu's trigger, K106); back from the new tracker page, to the new tracker's Add button, or to
@@ -436,7 +459,7 @@ function editToggle(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-slot="edit-toggle"][data-place="bar"]')
 }
 /** What the dialog showed last, and what had focus as it opened (K319). */
-let lastSheet: 'item' | 'new' | 'tracker' | null = null
+let lastSheet: Sheet | null = null
 let sheetOpener: HTMLElement | null = null
 watch(
   sheet,
@@ -453,27 +476,37 @@ watch(sheetOpen, (open) => {
  * replaces (K104, K302): from the new item page to the band's + for its tracker, in Edit plan to
  * the edit toggle in the bar (K318), and on a short screen to its line's +; from an item's page to
  * the item's name in its row; from New tracker to Add tracker, the bar naming the tracker it just
- * added (K322). Opened over another page (an overview's activity), or with none of those on the
- * week, to what had focus as it opened. Nothing scrolls: the page behind stays where it was.
+ * added (K322); from Settings or Profile (K339) to what had focus as it opened (the bar's Settings,
+ * Ask's "Add your goals"), else the bar's Settings or Profile (the S key, Profile's menu, which goes
+ * as the dialog opens). Opened over another page (an overview's activity), or with none of those on
+ * the week, to what had focus as it opened. Nothing scrolls: the page behind stays where it was.
  */
 async function sheetClosed(event: Event): Promise<void> {
   event.preventDefault()
   await nextTick()
   let target: HTMLElement | null | undefined
-  if (lastSheet === 'tracker' && addedTracker !== null) {
+  const opener = sheetOpener?.isConnected && sheetOpener !== document.body ? sheetOpener : null
+  if (lastSheet === 'settings' || lastSheet === 'profile')
+    target = opener ?? document.querySelector<HTMLElement>(`[data-testid="${OPENERS[lastSheet]}"]`)
+  else if (lastSheet === 'tracker' && addedTracker !== null) {
     target = (await barFor(addedTracker)) ?? addButton(addedTracker)
     addedTracker = null
   } else if (lastSheet === 'tracker')
     target = document.querySelector<HTMLElement>(`[data-testid="${OPENERS['new-tracker']}"]`)
   else if (shown.value === 'planner' && lastSheet === 'new' && leftNew !== null)
-    target = (await bandIcon(leftNew, 'add')) ?? editToggle() ?? addButton(leftNew)
+    // An empty tracker's own Add (K338) first, when it opened the page and is still there.
+    target =
+      (sheetOpener?.isConnected && sheetOpener.matches(EMPTY_ADD) ? sheetOpener : null) ??
+      (await bandIcon(leftNew, 'add')) ??
+      editToggle() ??
+      addButton(leftNew)
   else if (shown.value === 'planner' && lastSheet === 'item' && leftItem) {
     const href = itemHref(leftItem.section, leftItem.id)
     target = [...document.querySelectorAll<HTMLElement>('[data-slot="item-link"]')].find(
       (a) => a.getAttribute('href') === href,
     )
   }
-  if (!target && sheetOpener?.isConnected && sheetOpener !== document.body) target = sheetOpener
+  if (!target && opener) target = opener
   target?.focus({ preventScroll: true })
 }
 // Ask is off on this planner (no key, or turned off since): `#/ask` means the week.
@@ -921,20 +954,25 @@ onBeforeUnmount(() => {
         />
       </template>
     </main>
-    <!-- An item's page, the new item page and, on a laptop, New tracker (K319, K322; mockup
-         261217-modals-and-fields): a PageDialog over the page they opened from, the week or Edit
-         plan, dimmed behind it, as tall as its content. An activity's is the compact one, in the
-         account's section look (K326, K330), with its foot for Add another and Delete (K332). Escape,
-         × and a press on the scrim close it, back through history to that page. The activity page for an item not yet added is added once it has a name
-         (K259). Folded the dialog covers the screen, as a page. -->
+    <!-- An item's page, the new item page and, on a laptop, New tracker, Settings and Profile
+         (K319, K322, K339; mockups 261217-modals-and-fields, 261218-settings-profile-modals): a
+         PageDialog over the page they opened from, the week, Edit plan or Ask, dimmed behind it, as
+         tall as its content. An activity's is the compact one, in the account's section look (K326,
+         K330), with its foot for Add another and Delete (K332). Settings is the wide one at the
+         full height, its tabs down the left (split); Profile the narrow one. Escape, × and a press
+         on the scrim close it, back through history to that page. The activity page for an item
+         not yet added is added once it has a name (K259). Folded the dialog covers the screen, as
+         a page. -->
     <PageDialog
       :open="sheetOpen"
       :title="sheetLabel"
-      :kicker="sheet !== 'tracker'"
-      height="fit"
+      :kicker="activitySheet"
+      :width="sheet === 'settings' ? 'wide' : sheet === 'profile' ? 'narrow' : 'page'"
+      :height="sheet === 'settings' ? 'full' : 'fit'"
+      :split="sheet === 'settings'"
       foot
-      :compact="sheet !== 'tracker'"
-      :section-look="sheet === 'tracker' ? undefined : sectionLook"
+      :compact="activitySheet"
+      :section-look="activitySheet ? sectionLook : undefined"
       @update:open="(open) => open || closeSheet()"
       @close-auto-focus="sheetClosed"
     >
@@ -953,6 +991,8 @@ onBeforeUnmount(() => {
         @another="addAnother"
       />
       <NewTrackerPage v-else-if="newTracker" @added="onTrackerAdded" @close="closeSheet" />
+      <SettingsPage v-else-if="pageSheet === 'settings'" v-model:tab="settingsTab" />
+      <ProfilePage v-else-if="pageSheet === 'profile'" />
     </PageDialog>
     <!-- Outside the pages: keeping stops sync for its request, and the page shows "Loading"
          meanwhile, so a dialog inside it would go with it. -->

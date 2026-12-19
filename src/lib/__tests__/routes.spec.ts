@@ -14,6 +14,8 @@ import {
   panelOver,
   NEW_TRACKER_HREF,
   isNewTrackerHash,
+  isProfileHash,
+  PROFILE_HREF,
   parseItemHash,
   parseNewHash,
   parseSettingsHash,
@@ -106,6 +108,16 @@ describe('the new tracker page’s address (#/new-tracker, K124)', () => {
     expect(NEW_TRACKER_HREF).toBe('#/new-tracker')
     for (const hash of ['', '#/', '#/new-tracker/x', '#/new/tracker', '#/new-trackers'])
       expect(isNewTrackerHash(hash)).toBe(false)
+  })
+})
+
+describe('Profile’s address (#/profile, K106)', () => {
+  it('knows its own address and no other, and opens no panel itself (K339 is App’s)', () => {
+    expect(PROFILE_HREF).toBe('#/profile')
+    expect(isProfileHash(PROFILE_HREF)).toBe(true)
+    for (const hash of ['', '#/', '#/profile/', '#/profiles', '#/settings'])
+      expect(isProfileHash(hash)).toBe(false)
+    expect(isPanelHash(PROFILE_HREF)).toBe(false)
   })
 })
 

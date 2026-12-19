@@ -1,19 +1,31 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Maximize, MessageCircle, Pencil, Plus, Printer, Settings, Trash2 } from '@lucide/vue'
+import {
+  CalendarRange,
+  CircleUserRound,
+  Maximize,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Printer,
+  SlidersHorizontal,
+  Trash2,
+} from '@lucide/vue'
 import { BarAction } from '@/components/ui/bar-action'
+import { TooltipGroup } from '@/components/ui/tooltip'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
 const editing = ref(true)
 </script>
 
-<!-- The card's rows (components/BarAction/preview.html), in its names and icons. -->
+<!-- The card's rows (components/BarAction/preview.html), in its names and icons: icons only, each
+     name in a Tooltip (hover or Tab to one), and with Names under the icons (K336). -->
 <template>
   <div class="flex flex-col gap-8">
-    <ExampleGroup title="States">
+    <ExampleGroup title="Icons only (hover or Tab for the name)">
       <StateExample state="Default">
-        <BarAction id="sg-bar-action-default" label="Settings"><Settings /></BarAction>
+        <BarAction id="sg-bar-action-default" label="Settings"><SlidersHorizontal /></BarAction>
       </StateExample>
       <StateExample state="Focus (Tab to it)">
         <BarAction id="sg-bar-action-focus" label="Print…"><Printer /></BarAction>
@@ -33,29 +45,41 @@ const editing = ref(true)
         /></BarAction>
       </StateExample>
     </ExampleGroup>
-    <!-- Edit plan's bar (K316): Add tracker, then the tracker on show's Add, its shown name the
-         kind's and its accessible name the tracker's, then its Delete tracker, which asks first. -->
+    <!-- Edit plan's bar (K316, K336): Add tracker, the tracker on show's Delete tracker, which asks
+         first, then Settings, Programmes, Ask before Print…, Full screen and Profile; one
+         TooltipGroup, so moving along them shows each next name at once. -->
     <ExampleGroup title="In Edit plan, for the tracker on show">
-      <div class="flex flex-wrap gap-(--bar-gap)">
-        <BarAction label="Add tracker"><Plus /></BarAction>
-        <BarAction id="sg-bar-action-add" label="Add exercise" aria-label="Add exercise to Strength"
-          ><Plus
-        /></BarAction>
-        <BarAction
-          id="sg-bar-action-delete"
-          label="Delete tracker"
-          aria-label="Delete tracker, Strength"
+      <TooltipGroup>
+        <div class="flex flex-wrap gap-(--bar-gap)">
+          <BarAction label="Add tracker"><Plus /></BarAction>
+          <BarAction
+            id="sg-bar-action-delete"
+            label="Delete tracker"
+            aria-label="Delete tracker, Strength"
+            ><Trash2
+          /></BarAction>
+          <BarAction label="Settings"><SlidersHorizontal /></BarAction>
+          <BarAction label="Programmes"><CalendarRange /></BarAction>
+          <BarAction label="Ask"><MessageCircle /></BarAction>
+          <BarAction label="Print…"><Printer /></BarAction>
+          <BarAction label="Full screen"><Maximize /></BarAction>
+          <BarAction label="Profile"><CircleUserRound /></BarAction>
+        </div>
+      </TooltipGroup>
+    </ExampleGroup>
+    <!-- Settings › Labs › Names under the icons: each a tile, the icon over its name, no Tooltip. -->
+    <ExampleGroup title="Names under the icons (Settings › Labs)">
+      <div class="flex flex-wrap items-stretch gap-(--bar-gap)">
+        <BarAction id="sg-bar-action-named" named label="Add tracker"><Plus /></BarAction>
+        <BarAction named label="Delete tracker" aria-label="Delete tracker, Strength"
           ><Trash2
         /></BarAction>
-        <BarAction label="Settings"><Settings /></BarAction>
-      </div>
-    </ExampleGroup>
-    <ExampleGroup title="At the Header’s right">
-      <div class="flex flex-wrap gap-(--bar-gap)">
-        <BarAction label="Ask"><MessageCircle /></BarAction>
-        <BarAction label="Settings"><Settings /></BarAction>
-        <BarAction label="Print…"><Printer /></BarAction>
-        <BarAction label="Full screen"><Maximize /></BarAction>
+        <BarAction named label="Settings"><SlidersHorizontal /></BarAction>
+        <BarAction named label="Programmes"><CalendarRange /></BarAction>
+        <BarAction named label="Ask"><MessageCircle /></BarAction>
+        <BarAction named label="Print…"><Printer /></BarAction>
+        <BarAction named label="Full screen"><Maximize /></BarAction>
+        <BarAction named label="Profile"><CircleUserRound /></BarAction>
       </div>
     </ExampleGroup>
   </div>

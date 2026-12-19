@@ -22,6 +22,13 @@ export type Settings = {
   dailyPick: number
   foodPick: number
   itemSections?: Record<string, { order: string[]; hidden: string[]; left?: string[] }>
+  /** Settings › Labs › Names under the icons (K336); left out while the account has no pick. */
+  iconNames?: boolean
+}
+
+/** The account's settings with Names under the icons on (K336), for `openApp`'s `seed`. */
+export function namesOn(s: MockState): void {
+  s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, iconNames: true }
 }
 
 const G = 'great'
@@ -572,6 +579,30 @@ export async function openStyleGuide(
   await page.goto(`/styleguide?theme=${theme}`)
   await page.waitForSelector('#sg-main section')
   await settle(page)
+}
+
+/**
+ * Focus a control as the keyboard would: Shift first, so Chrome draws the focus ring
+ * (`:focus-visible`) even after a mouse press, and a Tooltip opens on it (K336). `still` keeps the
+ * page where it is: folded, focus scrolls the page, and a Tooltip closes on a scroll under it.
+ */
+export async function keyboardFocus(page: Page, control: Locator, still = false): Promise<void> {
+  await page.keyboard.press('Shift')
+  if (still) await control.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }))
+  else await control.focus()
+}
+
+/**
+ * Leaves Settings or Profile for the page under it: × on a laptop, where it is a dialog (K339), or
+ * the page's arrow back, folded.
+ */
+export async function leaveSettings(page: Page): Promise<void> {
+  const dialog = page.locator('[data-slot="page-dialog"]')
+  if (await dialog.count()) await dialog.getByRole('button', { name: 'Close' }).click()
+  else await page.getByRole('link', { name: 'Back to the week' }).click()
+  await expect(page.getByTestId('settings-page').or(page.getByTestId('profile-page'))).toHaveCount(
+    0,
+  )
 }
 
 /** Waits for web fonts and for transitions (colour, outline, size) to finish. */

@@ -707,7 +707,7 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     row = conn.execute(
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
-        " item_sections"
+        " icon_names, item_sections"
         " FROM settings"
         " WHERE user_id = ?",
         (user_id,),
@@ -736,6 +736,9 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     # NULL is not set: the key is left out, which the app reads as tiles.
     if row["section_look"] is not None:
         settings["sectionLook"] = row["section_look"]
+    # NULL is not set: the key is left out, which the app reads as off (icons only).
+    if row["icon_names"] is not None:
+        settings["iconNames"] = bool(row["icon_names"])
     # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
     if is_press_animation(row["press_animation"]):
         settings["pressAnimation"] = row["press_animation"]
@@ -1355,7 +1358,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # one of the three views keeps the saved one too; the result always has it, Mon-Sun when
     # nothing gave one. A shadeWeeks that isn't a boolean keeps the saved one too, but nothing
     # gives it a default: unset stays unset (NULL), which reads as off. A sectionLook that isn't
-    # one of the three looks keeps the saved one the same way; unset reads as tiles.
+    # one of the three looks keeps the saved one the same way; unset reads as tiles. An iconNames
+    # that isn't a boolean keeps the saved one as shadeWeeks does; unset reads as icons only.
     saved = load_settings(conn, user_id)
     if saved is not None:
         if "foodPick" not in raw:
@@ -1376,6 +1380,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "shadeWeeks": saved.get("shadeWeeks")}
         if not is_section_look(raw.get("sectionLook")):
             raw = {**raw, "sectionLook": saved.get("sectionLook")}
+        if not isinstance(raw.get("iconNames"), bool):
+            raw = {**raw, "iconNames": saved.get("iconNames")}
         if "itemSections" not in raw:
             raw = {**raw, "itemSections": saved.get("itemSections", {})}
         if not isinstance(raw.get("goals"), str):
@@ -1393,15 +1399,15 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         "INSERT INTO settings"
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
-        " item_sections)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " icon_names, item_sections)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
         " week_title = excluded.week_title, press_animation = excluded.press_animation,"
         " rest_look = excluded.rest_look, rest_colour = excluded.rest_colour,"
         " week_view = excluded.week_view, shade_weeks = excluded.shade_weeks,"
-        " section_look = excluded.section_look,"
+        " section_look = excluded.section_look, icon_names = excluded.icon_names,"
         " item_sections = excluded.item_sections",
         (
             user_id,
@@ -1418,6 +1424,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             settings["weekView"],
             None if "shadeWeeks" not in settings else int(settings["shadeWeeks"]),
             settings.get("sectionLook"),
+            None if "iconNames" not in settings else int(settings["iconNames"]),
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
         ),
     )

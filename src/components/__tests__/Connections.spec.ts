@@ -5,6 +5,14 @@ import App from '@/App.vue'
 import type { FakeApi, FakeConnection, FakeToken } from '@/lib/__tests__/fakeApi'
 import { USER, signedIn } from '@/lib/__tests__/signedIn'
 
+/**
+ * The whole document: Settings and Profile open in the PageDialog on a laptop (K339), which Reka
+ * teleports to <body>, out of the wrapper.
+ */
+function doc(): DOMWrapper<Element> {
+  return new DOMWrapper(document.body)
+}
+
 const NOW = new Date(2026, 10, 3, 14, 10)
 const at = (y: number, m: number, d: number, h = 12, min = 0) =>
   Math.floor(new Date(y, m, d, h, min).getTime() / 1000)
@@ -79,7 +87,7 @@ async function settle(): Promise<void> {
 }
 
 function section() {
-  return wrapper.get('[data-testid="connections-section"]')
+  return doc().get('[data-testid="connections-section"]')
 }
 
 function button(name: string, within = section()) {
@@ -129,7 +137,7 @@ afterEach(() => {
 describe('Settings › Connections', () => {
   it('comes after Your data and before Labs, and its address opens it (K106, K119, K325)', async () => {
     await openSettings()
-    const page = wrapper.get('[data-testid="settings-page"]')
+    const page = doc().get('[data-testid="settings-page"]')
     expect(page.findAll('[role="tab"]').map((t) => t.text())).toEqual([
       'Appearance',
       'Daily goal',

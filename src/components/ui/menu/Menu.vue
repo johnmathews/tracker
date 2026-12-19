@@ -1,6 +1,6 @@
 <!-- eslint-disable vue/multi-word-component-names -- shadcn-vue's name; it lives in components/ui/ -->
 <script setup lang="ts">
-import { defineComponent, useId, type HTMLAttributes } from 'vue'
+import { defineComponent, useId, watch, type HTMLAttributes } from 'vue'
 import {
   injectDropdownMenuRootContext,
   DropdownMenuContent,
@@ -40,6 +40,18 @@ const open = defineModel<boolean>('open', { default: false })
 
 const headerId = useId()
 
+/**
+ * As the menu closes, Reka puts focus back on the trigger. An item that went to another address
+ * (Profile, K339) hands focus to what that address shows, so it stays there.
+ */
+let openedAt = ''
+watch(open, (now) => {
+  if (now) openedAt = location.hash
+})
+function onCloseAutoFocus(event: Event): void {
+  if (location.hash !== openedAt) event.preventDefault()
+}
+
 // Reka gives the panel its id only when the panel mounts, after the trigger has drawn its open
 // state, so on the first open the trigger's aria-controls would be empty. Rendered before the
 // trigger, this names the panel first; Reka keeps an id once it has one.
@@ -56,7 +68,7 @@ const PanelId = defineComponent({
   The Menu card on Reka UI's DropdownMenu (K1, K106). The trigger opens it on a press, or on
   Enter, Space or Down Arrow with the first item focused; the arrow keys move between the items and
   wrap, passing over the header; an item's select, Escape or a press outside closes it, and Reka
-  returns focus to the trigger. It is not modal (K106): Tab or a press elsewhere closes it, and the
+  returns focus to the trigger, unless the item went to another address. It is not modal (K106): Tab or a press elsewhere closes it, and the
   page behind stays readable, as for the Popover card. It renders in place, not in a portal: inside
   the Header it stays within the banner landmark, and focus inside it keeps the Header's
   focus-within, so the bar the keyboard floated over the week doesn't slide away under it.
@@ -77,6 +89,7 @@ const PanelId = defineComponent({
         loop
         :aria-describedby="header === undefined ? undefined : headerId"
         :class="cn(menuVariants(), props.class)"
+        @close-auto-focus="onCloseAutoFocus"
       >
         <DropdownMenuLabel
           v-if="header !== undefined"

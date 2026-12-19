@@ -67,7 +67,9 @@ App checks the tracker against the loaded trackers once sync has loaded. `NEW_TR
 (`#/new-tracker`, K124) is New tracker's address: in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
-doesn't have. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
+doesn't have. `PROFILE_HREF` and `isProfileHash` are Profile's address. On a laptop App opens
+Settings and Profile in the PageDialog over the page they were opened from (K339), with the same
+`markPanelOver` and `panelOver` as an item's page. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
 `#/work/<tracker>` (K289, K291); App sends a food, programme or unknown tracker's address back to
 the week.
 `src/lib/history.ts` gives an item's recent weeks (`itemHistory`, which takes the tracker's `counts`
@@ -175,10 +177,12 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 ├── AppNavbar.vue       the Header card: Skip to today and a hidden Edit plan ("Done" in Edit
 │                       plan) for the keyboard; ‹ the week › first, as the page's title (K81),
 │                       by its dates or its number (K131), and "View current week" after the › while
-│                       another week is on screen (K130); then the BarActions Ask (only while the API answers
-│                       questions), Add tracker (in Edit plan only, K124), then the tracker
+│                       another week is on screen (K130); then the BarActions, icons only, each
+│                       name in a Tooltip, or under it with Settings › Labs' Names under the
+│                       icons (K336): Add tracker (in Edit plan only, K124), then the tracker
 │                       on show's Delete tracker (Edit plan only, not on a short
-│                       screen; useTrackerOnShow, useDeleteTracker, K316, K318), Settings, Programmes (K160), Print…
+│                       screen; useTrackerOnShow, useDeleteTracker, K316, K318), Settings, Programmes (K160), Ask
+│                       (only while the API answers questions, K336), Print…
 │                       and Full screen (useFullscreen, where the browser has one), both left out
 │                       below 640px wide (K160), and Profile, which opens the profile Menu: Signed in
 │                       as, Profile and Sign out (useSignOut, K106); the week's keys E, Esc,
@@ -196,7 +200,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 ├── ConnectPage.vue     an OAuth consent link (#/connect/<id>, K73), signed in or out: who is
 │                       asking, email and password, Read only or Read and change, Cancel and
 │                       Connect; then leaves for Claude's callback
-├── SettingsPage.vue    the SettingsPage card, at #/settings: the arrow back (K311), then a tab per
+├── SettingsPage.vue    the SettingsPage card, at #/settings: in the wide PageDialog on a laptop,
+│   │                   its tabs upright down the left (K339); folded a page with the arrow back
+│   │                   (K311). Either way a tab per
 │   │                   section (K119, the Tabs primitive), each at #/settings/<tab>:
 │   │                   Appearance (Week title, Marks, Press animation, then Theme, K136,
 │   │                   K205), Daily goal (K85),
@@ -204,7 +210,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   account has no Connections tab and no Import…
 │   └── ConnectionsSection.vue   the Connections row (K74): the MCP address with Copy and how to
 │                       connect Claude, the Apps connected by OAuth, and the personal Tokens
-├── ProfilePage.vue     the ProfilePage card, at #/profile (K106): the arrow back, then Account
+├── ProfilePage.vue     the ProfilePage card, at #/profile (K106): in the narrow PageDialog on a
+│                       laptop (K339), folded a page with the arrow back. Then Account
 │                       (who is signed in, or "Signed in to a demo account"; Sign out through
 │                       useSignOut), Your goals and Your
 │                       limits (K107), each a TextArea that saves when typing pauses
@@ -370,6 +377,7 @@ the settings.
 | `restColour`, `restColourKnown` | the sync store: server and per-user cache | Rest day colour (K218, K225): `green` by default, `blue`, `violet` or `sand`; sent only once known |
 | `sectionLook`, `sectionLookKnown` | the sync store: server and per-user cache | How the activity page sets its sections apart (Settings › Labs, K325): `'tiles'` by default and until the account's is read; sent only once known. ItemPage reads it as `data-section-look` |
 | `shadeWeeks`, `shadeWeeksKnown` | the sync store: server and per-user cache | Shade even weeks (K301): `false` by default and until the account's is read; sent only once known |
+| `iconNames`, `iconNamesKnown` | the sync store: server and per-user cache | Names under the icons (Settings › Labs, K336): `false` by default and until the account's is read, so the bar's and the week band's icons are alone, each name in a Tooltip; sent only once known. AppNavbar passes it to each BarAction (`named`) and the bar's edit toggle, WeekHeader to the band's toggle, + and Work (IconButton's `name`) |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
@@ -908,7 +916,8 @@ it drops the key, and a section without one has no rest days. Its `settings` may
 and `restColour`, each kept only when it is one of its choices, and `shadeWeeks` (K301), kept only
 when it is a boolean; a file without it leaves Shade even weeks unset, which reads as off. It may
 also carry `sectionLook` (Labs), kept only when it is `tiles`, `dividers` or `bands`; a file without
-it leaves it unset, which reads as tiles.
+it leaves it unset, which reads as tiles; and `iconNames` (Labs, K336), kept only when it is a
+boolean; a file without it leaves it unset, which reads as icons only.
 
 A file of version 6 or older holds one document per item. `parseExport` puts each one at its
 tracker's first week (D3), so every week shows it, as the `-v6` cache move does. The first week
@@ -1145,7 +1154,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   section's Add. Signing out on the page drops the hash, as on Settings.
 - **The page dialog** (K319, the Dialog card's Page size, `src/components/ui/dialog/PageDialog.vue`).
   `PageDialog` is Reka UI's modal Dialog in the middle of the window: 960u wide (960px at
-  1280 × 800), never wider than the window less `--page-dialog-x` a side, and the window's height
+  1280 × 800; `width: 'wide'` is 1120u, Settings', and `'narrow'` 720u, Profile's, K339), never wider than the window less `--page-dialog-x` a side, and the window's height
   less `--page-dialog-y` (48u) at the top and the bottom (`height: 'fit'` makes it as tall as its
   content, as New tracker is and the activity pages are). `compact` (K330) gives the head a `line`
   under it, smaller padding and ×, and two more places under `PAGE_DIALOG`, `name` and `beside`,
@@ -1156,7 +1165,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   prints alone. Its head holds the title (the kind, `kicker` drawing it as a small label; New
   tracker's in `title-2`), the content's actions (the `actions` slot and the selector it provides
   under `PAGE_DIALOG`, where ItemPage's Arrange sections go) and ×; its body scrolls; a `foot`
-  holds the content's buttons (New tracker's Cancel and Add tracker, teleported there). The title
+  holds the content's buttons (New tracker's Cancel and Add tracker, teleported there). `split`
+  (Settings) leaves the body's scroll to the content: Settings' tab list stays put beside its open
+  part, `[data-slot="page-dialog-part"]`, which scrolls. The title
   names the dialog. On open focus stays where the content put it (the name), else goes
   to the body's first control; on close it goes to what had it as the dialog opened, or where the
   consumer says (`close-auto-focus`: App's `sheetClosed`, the band's + or the activity's name, or
@@ -1175,7 +1186,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   (`dropSheet`) drops the dialog and keeps the page under it. Signing out forgets both.
 - **The name is a link.** In the week and in Edit plan, each row's name is an `<a href>` to its
   item's page (`data-slot="item-link"`). It looks as it always has, underlines under the pointer and
-  prints as plain text. There is no Edit button and no Remove: the page is where an item changes (K104, K120). In the grid the link is the
+  prints as plain text. There is no Edit button and no Remove or Delete in the grid: the page is where an item changes (K104, K120). In the grid the link is the
   name cell's widget, so Enter opens the page in one press, and F2 reaches the cell's other controls
   (§6.5).
 - **Config mode and normal mode.** Normal mode, the default on every load, only marks cells. The
@@ -1201,7 +1212,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H or B for back and L for forward,
   signed in, on every page (K105). `ownedElsewhere` leaves a key alone in a field,
   with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. Esc goes
-  back from Settings, Profile, Ask, Programmes, an overview, the builder and a Work page (K323):
+  back from Settings and Profile folded, Ask, Programmes, an overview, the builder and a Work page (K323):
   `useEscapeBack` (`src/composables/escapeBack.ts`), on while one of them is on screen and no
   PageDialog is open, presses the page's own Back, the one control marked `data-page-back`. Esc
   and Back then share the history step and the focus return (`OPENERS`, `bandIcon`), and a nested
@@ -1222,7 +1233,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   app always opens ready for ticking.
 - **Exercises and foods are editable.** The handoff had no way to change an item after adding it.
   The item's page changes everything about it, the same in both modes: its name (its title, K257),
-  its plan, and Remove (K104, K120). The Edit dialogs of K54 are gone. Sets and
+  its plan, and Delete (K104, K120, K332). The Edit dialogs of K54 are gone. Sets and
   weight can be left empty (an empty weight shows a grey "Bodyweight" placeholder; no field is
   marked optional), weight in kg; the sets/reps chip and the weight chip are separate so they
   wrap in the narrow name column.
@@ -1362,9 +1373,9 @@ component's own.
 
 | Group      | Primitives                                                                                                                                                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`; a toggle's `aria-pressed` draws nothing of its own, K315; a link with `href`, K296; the `week` size, K305), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119), BrandMark, BarAction (the Header's actions, K47) |
+| Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`; a toggle's `aria-pressed` draws nothing of its own, K315; a link with `href`, K296; the `week` size, K305; `name`, its words under the icon as a BarAction's tile, K336), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119; `orientation="vertical"`, upright down the left, K339), BrandMark, BarAction (the Header's actions, K47: icons only with a Tooltip, or `named`, K336) |
 | Forms      | TextField, TextArea, SegmentedControl (TextField, SegmentedControl and GroupField beside their label under `LABEL_COLUMN`, K321), Switch, Checkbox (K191), Stepper, RadioCard, FromDay (`from-day`, the day a plan change counts from, K286) |
-| Overlays   | Dialog (and its Page size, PageDialog, `page-dialog`: a page in a modal 960u wide and the window's height, K319), ConfirmDialog with ConfirmHost, Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106), Tooltip (`tooltip`, an icon's name in words, in place, K312) |
+| Overlays   | Dialog (and its Page size, PageDialog, `page-dialog`: a page in a modal 960u wide and the window's height, K319; wide for Settings and narrow for Profile, K339), ConfirmDialog with ConfirmHost, Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106), Tooltip (`tooltip`, an icon's name in words, in place, K312; `disabled` while the control shows its name, and TooltipGroup, one timer for the bar's or the band's icons, K336) |
 | Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), SectionHeader                                 |
 | Feedback   | InlineMessage, Banner, DemoNotice (`demo-notice`, the visitor demo's line, K217)                                                                                                                                                     |
 | Programmes | ProgrammeGrid (`programme-grid`, the plan's weeks, K142), ChangeSheet (`change-sheet`, the two-step change, K144), ProgrammeChart (`programme-chart`, an activity's step chart, K145), WorkChart (`work-chart`, work week by week, K180) |
@@ -1392,7 +1403,7 @@ it to the next conversation's bin, else to New conversation.
 
 A question never outlives what it asked about. It is answered false when the component that asked
 goes away, and `App.vue` closes any open question (`dismissConfirm()`) when the signed-in user
-changes, as when another tab signs in as someone else. Remove also notes the week before
+changes, as when another tab signs in as someone else. Delete also notes the week before
 asking and do nothing if the week changed while the question was open (past midnight on Sunday).
 
 ### 6.5 Keyboard in the grids
@@ -1631,7 +1642,8 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `bar-pull-<id>`. The bar's Add tracker is `add-tracker-button`, and the new tracker page
   `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`.
 - **Settings, Profile and Ask** are pages of their own (`#/settings` with its tabs' `#/settings/<tab>`, `#/profile`, `#/ask`), outside the screens and with
-  no bar (K52): each starts with the arrow back, an IconButton link of the `week` size named "Back
+  no bar (K52). On a laptop Settings and Profile open in the PageDialog instead (K339): × closes
+  them, and Esc, Back and the scrim close them too. Folded, and Ask always, each starts with the arrow back, an IconButton link of the `week` size named "Back
   to the week" with a Tooltip (`back-to-week`, K311, K312), and leaving one returns focus to the bar button
   that opened it. Ask fills the window (K67, K70): the SidePanel (`h-dvh`) and the page beside it
   scroll on their own, the page in Settings' rows at about 70% of its sizes (K83:

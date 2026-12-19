@@ -7,7 +7,7 @@
 // never rests under the names (WCAG 2.4.11), paper keeps its plain table, and the rest-day buttons
 // are in the accessibility tree once.
 import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, expectNoAxeViolations, openApp, settle } from './support'
+import { callUpBar, expectNoAxeViolations, leaveSettings, openApp, settle } from './support'
 import { openTenRows } from './tenRows'
 
 const SCREEN = (id: string) => `section[data-tracker="${id}"][data-planner-screen]`
@@ -316,7 +316,7 @@ test.describe('Last 14 days on an iPad held upright, 820×1180', () => {
       .getByTestId('week-view-control')
       .getByRole('button', { name: 'Last 14 days' })
       .click()
-    await page.getByRole('link', { name: 'Back to the week' }).click()
+    await leaveSettings(page)
     await settle(page)
     await toScreenFoot(page, 'exercise')
     const line = await stickLine(page)

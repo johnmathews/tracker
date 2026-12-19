@@ -161,6 +161,14 @@ export function parseSettingsHash(hash: string): SettingsTab | null {
   return (SETTINGS_TABS as readonly string[]).includes(tab) ? (tab as SettingsTab) : null
 }
 
+/** The Profile page's address (K106): the Profile menu's Profile and Ask's "Add your goals" open it. */
+export const PROFILE_HREF = '#/profile'
+
+/** Whether the address is Profile's. */
+export function isProfileHash(hash: string): boolean {
+  return hash === PROFILE_HREF
+}
+
 /** On an item page's history entry: the entry before it is the week, in this tab. */
 const FROM_WEEK = 'trackerFromWeek'
 
@@ -172,7 +180,8 @@ export function markFromWeek(): void {
 
 /**
  * The page under the PageDialog (K319): an item's page, the new item page and, on a laptop, New
- * tracker (K322) open over the page they were opened from, the week as a rule. Their history
+ * tracker (K322), Settings and Profile (K339) open over the page they were opened from, the week
+ * as a rule. Their history
  * entry keeps that page's address, so Back and Forward onto it, and a reload, show the same page
  * under the dialog. An address arriving from outside has none: the week.
  */
@@ -191,7 +200,7 @@ export function panelOver(): string | null {
 }
 
 /** Whether an address opens the PageDialog: an item's page or the new item page, good or not.
- * New tracker opens it too on a laptop, which App decides (K322). */
+ * New tracker, Settings and Profile open it too on a laptop, which App decides (K322, K339). */
 export function isPanelHash(hash: string): boolean {
   return isItemHash(hash) || parseNewHash(hash) !== null
 }

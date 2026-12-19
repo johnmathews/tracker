@@ -131,7 +131,7 @@ async function openSettings(tab?: SettingsTab): Promise<void> {
   await settingsButton().trigger('click')
   await settle()
   if (!tab) return
-  await wrapper.get(`[data-testid="settings-tab-${tab}"]`).trigger('mousedown')
+  await doc().get(`[data-testid="settings-tab-${tab}"]`).trigger('mousedown')
   await settle()
 }
 
@@ -285,7 +285,7 @@ describe('App', () => {
     await cell().trigger('click')
     expect(cell().find('[data-slot="day-mark-stroke"]').attributes('data-drawing')).toBe('zigzag')
     await openSettings()
-    const rows = () => wrapper.get(PANEL).get('[role="radiogroup"]').findAll('[role="radio"]')
+    const rows = () => doc().get(PANEL).get('[role="radiogroup"]').findAll('[role="radio"]')
     expect(rows().map((r) => r.text())).toEqual([
       'Squiggles',
       'Filled in',
@@ -834,34 +834,61 @@ describe('the Settings page', () => {
   })
   afterEach(() => wrapper?.unmount())
 
-  it('opens as a page and goes back to the week', async () => {
+  /** The PageDialog Settings opens in on a laptop (K339). */
+  function dialog() {
+    return doc().get('[data-slot="page-dialog"]')
+  }
+
+  /** A folded screen (a phone, an iPad held upright): Settings and Profile stay pages (K339). */
+  const FOLDED =
+    'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)'
+  function fold(): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === FOLDED,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  }
+
+  it('opens as a wide dialog over the week, its tabs down the left, and × goes back (K339)', async () => {
     mountApp()
-    expect(wrapper.find(PANEL).exists()).toBe(false)
+    expect(doc().find(PANEL).exists()).toBe(false)
     await openSettings()
     expect(location.hash).toBe('#/settings')
-    const heading = wrapper.get(PANEL).get('h1')
-    expect(heading.text()).toBe('Settings')
-    expect(document.activeElement).toBe(heading.element)
-    // A tab per section (K119), Appearance open: only its section shows.
+    // The dialog's head is the title, an h2, and ×; the page's arrow back and h1 are gone.
+    expect(dialog().attributes('role')).toBe('dialog')
+    expect(dialog().get('h2[data-slot="page-dialog-title"]').text()).toBe('Settings')
+    expect(doc().get(PANEL).find('h1').exists()).toBe(false)
+    expect(doc().get(PANEL).find('a[aria-label="Back to the week"]').exists()).toBe(false)
+    expect(dialog().classes().join(' ')).toContain('calc(var(--u)*1120)')
+    expect(dialog().get('[data-slot="page-dialog-body"]').attributes('data-split')).toBe('')
+    // A tab per section (K119), upright and named Settings, Appearance open and focused.
+    const list = doc().get(PANEL).get('[role="tablist"]')
+    expect(list.attributes('aria-orientation')).toBe('vertical')
+    expect(list.attributes('aria-label')).toBe('Settings')
+    expect(list.findAll('[role="tab"]').map((t) => t.text())).toEqual([
+      'Appearance',
+      'Daily goal',
+      'Your data',
+      'Connections',
+      'Labs',
+    ])
+    expect(document.activeElement).toBe(list.get('[aria-selected="true"]').element)
     expect(
-      wrapper
-        .get(PANEL)
-        .findAll('[role="tab"]')
-        .map((t) => t.text()),
-    ).toEqual(['Appearance', 'Daily goal', 'Your data', 'Connections', 'Labs'])
-    expect(wrapper.get(PANEL).get('[role="tablist"]').attributes('aria-labelledby')).toBe(
-      heading.attributes('id'),
-    )
-    expect(
-      wrapper
+      doc()
         .get(PANEL)
         .findAll('h2')
         .map((h) => h.text()),
     ).toEqual(['Appearance'])
+    // The open tab's section scrolls on its own, beside the list.
+    expect(doc().get(PANEL).get('[data-slot="page-dialog-part"]').find('section').exists()).toBe(
+      true,
+    )
     // Week title, Week view, Marks, Rest days and its colour (K218), Press animation, then Theme
     // (K136); the daily targets are set in Edit plan (K56).
     expect(
-      wrapper
+      doc()
         .get(PANEL)
         .findAll('[data-slot="radio-card-label"], [data-slot="segmented-control-label"]')
         .map((l) => l.text()),
@@ -874,32 +901,82 @@ describe('the Settings page', () => {
       'Press animation',
       'Theme',
     ])
-    expect(wrapper.get(PANEL).find('[data-slot="stepper"]').exists()).toBe(false)
-    // The week is off screen, and the bar holds only the wordmark.
-    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
-    expect(wrapper.find('nav[aria-label="Week"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="edit-plan-button"]').exists()).toBe(false)
+    expect(doc().get(PANEL).find('[data-slot="stepper"]').exists()).toBe(false)
+    // The week stays under the dialog.
+    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
     // The marks' pens are fixed, so there is no ink to choose.
-    expect(wrapper.get(PANEL).find('[role="radiogroup"][aria-label="Ink"]').exists()).toBe(false)
-    expect(wrapper.get(PANEL).text()).not.toContain('Ink')
+    expect(doc().get(PANEL).find('[role="radiogroup"][aria-label="Ink"]').exists()).toBe(false)
+    expect(doc().get(PANEL).text()).not.toContain('Ink')
 
+    await closeSheet()
+    expect(doc().find(PANEL).exists()).toBe(false)
+    expect(location.hash).toBe('')
+    expect(document.activeElement).toBe(settingsButton().element)
+  })
+
+  it('opens before the account has loaded, offline with nothing cached (F17)', async () => {
+    history.replaceState(null, '', '/#/settings/labs')
+    api = signedIn()
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    api.offline = true
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    await settle()
+    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
+    expect(dialog().get('[data-slot="page-dialog-title"]').text()).toBe('Settings')
+    expect(doc().get(PANEL).get('[role="tab"][aria-selected="true"]').text()).toBe('Labs')
+  })
+
+  it('stays a page when folded: the arrow back, the heading, the tabs in a row (K339)', async () => {
+    fold()
+    mountApp()
+    await openSettings()
+    expect(doc().find('[data-slot="page-dialog"]').exists()).toBe(false)
+    const heading = wrapper.get(PANEL).get('h1')
+    expect(heading.text()).toBe('Settings')
+    expect(document.activeElement).toBe(heading.element)
+    const list = wrapper.get(PANEL).get('[role="tablist"]')
+    expect(list.attributes('aria-orientation')).toBe('horizontal')
+    expect(list.attributes('aria-labelledby')).toBe(heading.attributes('id'))
+    // The week is off screen, and the bar with it.
+    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="edit-plan-button"]').exists()).toBe(false)
     expect(wrapper.get(PANEL).get('a[href="#/"]').attributes('aria-label')).toBe('Back to the week')
     await backToWeek()
     expect(wrapper.find(PANEL).exists()).toBe(false)
     expect(document.activeElement).toBe(settingsButton().element)
   })
 
-  it('opens straight from a #/settings address', async () => {
+  it('opens straight from a #/settings address, over the week', async () => {
     history.replaceState(null, '', '/#/settings')
     mountApp()
     await settle()
-    expect(wrapper.get(PANEL).get('h1').text()).toBe('Settings')
-    expect(wrapper.get(PANEL).get('[role="tab"][aria-selected="true"]').text()).toBe('Appearance')
+    expect(dialog().get('[data-slot="page-dialog-title"]').text()).toBe('Settings')
+    expect(doc().get(PANEL).get('[role="tab"][aria-selected="true"]').text()).toBe('Appearance')
+    expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
+  })
+
+  it('returns focus after S to what had it, and Esc closes the dialog', async () => {
+    mountApp()
+    await settle()
+    const box = wrapper.get('button[aria-label^="Push-ups,"]')
+    ;(box.element as HTMLElement).focus()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }))
+    await settle()
+    expect(location.hash).toBe('#/settings')
+    expect(doc().find('[data-slot="page-dialog"]').exists()).toBe(true)
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await settle()
+    expect(doc().find(PANEL).exists()).toBe(false)
+    expect(document.activeElement).toBe(box.element)
   })
 
   /** The open tab's name, and the headings of the sections on screen. */
   function shownTab(): [string, string[]] {
-    const page = wrapper.get(PANEL)
+    const page = doc().get(PANEL)
     return [
       page.get('[role="tab"][aria-selected="true"]').text(),
       page.findAll('h2').map((h) => h.text()),
@@ -923,7 +1000,7 @@ describe('the Settings page', () => {
     mountApp()
     await openSettings()
     const entries = history.length
-    const page = wrapper.get(PANEL)
+    const page = doc().get(PANEL)
     for (const [tab, name] of [
       ['daily-goal', 'Daily goal'],
       ['data', 'Your data'],
@@ -935,10 +1012,10 @@ describe('the Settings page', () => {
       expect(shownTab()).toEqual([name, [name]])
       expect(location.hash).toBe(`#/settings/${tab}`)
     }
-    // Replaced, never pushed: the browser's Back still leaves the page.
+    // Replaced, never pushed: the browser's Back still leaves the dialog.
     expect(history.length).toBe(entries)
-    // Focus stays where it was: the page isn't opened again.
-    expect(document.activeElement).toBe(page.get('h1').element)
+    // Focus stays on the tab pressed: the dialog isn't opened again.
+    expect(document.activeElement).toBe(page.get('[role="tab"][aria-selected="true"]').element)
 
     await page.get('[data-testid="settings-tab-connections"]').trigger('mousedown')
     await settle()
@@ -964,7 +1041,7 @@ describe('the Settings page', () => {
     await openSettings('connections')
     expect(location.hash).toBe('#/settings/connections')
     await backToWeek()
-    expect(wrapper.find(PANEL).exists()).toBe(false)
+    expect(doc().find(PANEL).exists()).toBe(false)
     expect(document.activeElement).toBe(settingsButton().element)
     // The bar opens Settings on its first tab again.
     await openSettings()
@@ -985,13 +1062,13 @@ describe('the Settings page', () => {
     await settle()
     await openSettings()
     expect(
-      wrapper
+      doc()
         .get(PANEL)
         .findAll('[role="tab"]')
         .map((t) => t.text()),
     ).toEqual(['Appearance', 'Daily goal', 'Your data', 'Labs'])
     await openSettings('data')
-    const page = wrapper.get(PANEL)
+    const page = doc().get(PANEL)
     expect(page.findAll('button').map((b) => b.text())).toContain('Export')
     expect(page.findAll('button').map((b) => b.text())).not.toContain('Import…')
     expect(page.find('[data-testid="import-file"]').exists()).toBe(false)
@@ -1010,7 +1087,7 @@ describe('the Settings page', () => {
     history.replaceState(null, '', '/#/settings/goals')
     mountApp()
     await settle()
-    expect(wrapper.find(PANEL).exists()).toBe(false)
+    expect(doc().find(PANEL).exists()).toBe(false)
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
   })
 
@@ -1112,12 +1189,14 @@ describe('export and import', () => {
   }
 
   function button(name: string) {
-    return wrapper.findAll('button').find((b) => b.text() === name)!
+    return doc()
+      .findAll('button')
+      .find((b) => b.text() === name)!
   }
 
   /** jsdom cannot open a file picker; hand the input a file and fire `change`. */
   async function choose(file: File): Promise<void> {
-    const input = wrapper.get('[data-testid="import-file"]')
+    const input = doc().get('[data-testid="import-file"]')
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
     await input.trigger('change')
     await flushPromises()
@@ -1199,7 +1278,7 @@ describe('export and import', () => {
     mountApp()
     await openSettings('data')
     const picker = vi.spyOn(
-      wrapper.get('[data-testid="import-file"]').element as HTMLInputElement,
+      doc().get('[data-testid="import-file"]').element as HTMLInputElement,
       'click',
     )
     await button('Import…').trigger('click')
@@ -1214,15 +1293,15 @@ describe('export and import', () => {
     await choose(jsonFile(EXPORT))
     // The tick gave this week its own plan, so only last week's exercise plan and this week's food
     // plan are new. Settings are saved here, so the file's accent and daily pick don't apply.
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds two weekly plans and three marked days. Existing plans and marks stay as they are.',
     )
     expect(trackerView('exercise').isDone('sq', 0)).toBe(false)
 
     await button('Import').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="status"]').text()).toBe('Imported.')
-    expect(wrapper.find('[data-testid="import-summary"]').exists()).toBe(false)
+    expect(doc().get('[role="status"]').text()).toBe('Imported.')
+    expect(doc().find('[data-testid="import-summary"]').exists()).toBe(false)
     await backToWeek()
     expect(rowCells('Squats')[0]!.attributes('aria-pressed')).toBe('true')
     expect(rowCells('Push-ups')[4]!.attributes('aria-pressed')).toBe('true')
@@ -1234,7 +1313,7 @@ describe('export and import', () => {
     mountApp()
     await openSettings('data')
     await choose(jsonFile(EXPORT))
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds three weekly plans and three marked days, plus the exercises and foods a day. Existing plans and marks stay as they are.',
     )
     await button('Import').trigger('click')
@@ -1261,7 +1340,7 @@ describe('export and import', () => {
         },
       }),
     )
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds one weekly plan and one marked day. Existing plans and marks stay as they are.',
     )
   })
@@ -1270,9 +1349,9 @@ describe('export and import', () => {
     mountApp()
     await openSettings('data')
     await choose(jsonFile(EXPORT))
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toContain('plus the exercises')
+    expect(doc().get('[data-testid="import-summary"]').text()).toContain('plus the exercises')
     await saveSettings()
-    expect(wrapper.get('[data-testid="import-summary"]').text()).not.toContain('plus the exercises')
+    expect(doc().get('[data-testid="import-summary"]').text()).not.toContain('plus the exercises')
     await button('Import').trigger('click')
     await flushPromises()
     expect(useTrackersStore().dailyTarget('exercise')).toBe(3)
@@ -1285,10 +1364,10 @@ describe('export and import', () => {
     api.offline = true
     await button('Import').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe(
+    expect(doc().get('[role="alert"]').text()).toBe(
       'Can’t reach the server, so nothing was imported. Try again when you’re online.',
     )
-    expect(wrapper.find('[data-testid="import-summary"]').exists()).toBe(true)
+    expect(doc().find('[data-testid="import-summary"]').exists()).toBe(true)
     api.offline = false
     const before = api.paths('POST /import').length // the attempt made while offline
     const release = api.hold()
@@ -1297,7 +1376,7 @@ describe('export and import', () => {
     release()
     await flushPromises()
     expect(api.paths('POST /import')).toHaveLength(before + 1)
-    expect(wrapper.get('[role="status"]').text()).toBe('Imported.')
+    expect(doc().get('[role="status"]').text()).toBe('Imported.')
   })
 
   it('says when the account is full', async () => {
@@ -1307,7 +1386,7 @@ describe('export and import', () => {
     api.failNext('POST', '/import', 413, { error: 'quota' })
     await button('Import').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe(
+    expect(doc().get('[role="alert"]').text()).toBe(
       'Your account is full, so nothing was imported.',
     )
   })
@@ -1317,7 +1396,7 @@ describe('export and import', () => {
     await openSettings('data')
     await choose(jsonFile(EXPORT))
     await button('Cancel').trigger('click')
-    expect(wrapper.find('[data-testid="import-summary"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="import-summary"]').exists()).toBe(false)
     await backToWeek()
     expect(rowCells('Squats')[0]!.attributes('aria-pressed')).toBe('false')
     expect(localStorage.getItem('tracker-v2')).toBeNull()
@@ -1327,10 +1406,10 @@ describe('export and import', () => {
     mountApp()
     await openSettings('data')
     await choose(jsonFile({ format: 'fitness-planner-export', version: 1 }))
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    expect(doc().get('[role="status"]').text()).toBe(
       'Nothing new: everything in that file is already here.',
     )
-    expect(wrapper.find('[data-testid="import-summary"]').exists()).toBe(false)
+    expect(doc().find('[data-testid="import-summary"]').exists()).toBe(false)
   })
 
   it('offers a file whose only news is rest days, and imports them (K218)', async () => {
@@ -1344,13 +1423,13 @@ describe('export and import', () => {
         sections: { exercise: { plans: {}, log: {}, rest: { '2026-10-19': 0b100 } } },
       }),
     )
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().find('[role="status"]').exists()).toBe(false)
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds zero weekly plans and zero marked days, plus one rest day. Existing plans and marks stay as they are.',
     )
     await button('Import').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="import-notice"]').text()).toBe('Imported.')
+    expect(doc().get('[data-testid="import-notice"]').text()).toBe('Imported.')
     expect(api.accounts.get(USER)!.rest.exercise).toEqual({ '2026-10-19': 0b100 })
   })
 
@@ -1368,7 +1447,7 @@ describe('export and import', () => {
     const before = { ...localStorage }
     await openSettings('data')
     await choose(file)
-    const alert = wrapper.get('[role="alert"]')
+    const alert = doc().get('[role="alert"]')
     expect(alert.text()).toBe(message)
     expect(alert.attributes('data-tone')).toBe('error')
     expect({ ...localStorage }).toEqual(before)
@@ -1380,20 +1459,20 @@ describe('export and import', () => {
     const file = jsonFile(EXPORT)
     vi.spyOn(file, 'text').mockRejectedValue(new Error('gone'))
     await choose(file)
-    expect(wrapper.get('[role="alert"]').text()).toBe('That file couldn’t be read.')
+    expect(doc().get('[role="alert"]').text()).toBe('That file couldn’t be read.')
   })
 
   it('ignores a change with no file, and clears the outcome when reopened', async () => {
     mountApp()
     await openSettings('data')
-    await wrapper.get('[data-testid="import-file"]').trigger('change')
+    await doc().get('[data-testid="import-file"]').trigger('change')
     await flushPromises()
-    expect(wrapper.find('[role="alert"], [role="status"]').exists()).toBe(false)
+    expect(doc().find('[role="alert"], [role="status"]').exists()).toBe(false)
     await choose(new File(['{oops'], 'x.json'))
-    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(doc().find('[role="alert"]').exists()).toBe(true)
     await openSettings('data')
     await openSettings('data')
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(doc().find('[role="alert"]').exists()).toBe(false)
   })
 })
 
@@ -1485,7 +1564,9 @@ describe('export and import with the sample data', () => {
   })
 
   function button(name: string) {
-    return wrapper.findAll('button').find((b) => b.text() === name)!
+    return doc()
+      .findAll('button')
+      .find((b) => b.text() === name)!
   }
 
   beforeEach(() => {
@@ -1549,12 +1630,12 @@ describe('export and import with the sample data', () => {
     mountApp()
     await flushPromises()
     await openSettings('data')
-    const input = wrapper.get('[data-testid="import-file"]')
+    const input = doc().get('[data-testid="import-file"]')
     const file = new File([JSON.stringify(v5Sample)], 'sample.json', { type: 'application/json' })
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
     await input.trigger('change')
     await flushPromises()
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds seven weekly plans and 108 marked days, plus the notes and details of three items, the exercises and foods a day, your goals and your limits. Existing plans and marks stay as they are.',
     )
     await button('Import').trigger('click')
@@ -1581,12 +1662,12 @@ describe('export and import with the sample data', () => {
     mountApp()
     await flushPromises()
     await openSettings('data')
-    const input = wrapper.get('[data-testid="import-file"]')
+    const input = doc().get('[data-testid="import-file"]')
     const file = new File([JSON.stringify(sample)], 'sample.json', { type: 'application/json' })
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
     await input.trigger('change')
     await flushPromises()
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toMatch(/^Adds .*two trackers/)
+    expect(doc().get('[data-testid="import-summary"]').text()).toMatch(/^Adds .*two trackers/)
     await button('Import').trigger('click')
     await flushPromises()
     expect(cached().trackers.map((t) => t.id)).toEqual(
@@ -1601,13 +1682,13 @@ describe('export and import with the sample data', () => {
     mountApp()
     await flushPromises()
     await openSettings('data')
-    const input = wrapper.get('[data-testid="import-file"]')
+    const input = doc().get('[data-testid="import-file"]')
     const file = new File([JSON.stringify(v7Sample)], 'sample.json', { type: 'application/json' })
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
     await input.trigger('change')
     await flushPromises()
     // Four items gain notes or details, however many weeks each brings.
-    expect(wrapper.get('[data-testid="import-summary"]').text()).toBe(
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds nine weekly plans and 111 marked days, plus two trackers, the notes and details of four items, the exercises and foods a day, your goals and your limits. Existing plans and marks stay as they are.',
     )
     await button('Import').trigger('click')
@@ -1677,7 +1758,7 @@ describe('theme', () => {
     expect(isDarkClass()).toBe(false)
     await openSettings()
     const themeButton = (name: string) =>
-      wrapper
+      doc()
         .get(PANEL)
         .findAll('[role="group"] button[aria-pressed]')
         .find((b) => b.text() === name)!
@@ -1710,7 +1791,10 @@ describe('config mode and weekly plans', () => {
     vi.restoreAllMocks()
   })
 
-  const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)
+  const button = (text: string) =>
+    doc()
+      .findAll('button')
+      .find((b) => b.text() === text)
 
   function chips(name: string): string {
     const row = ex()

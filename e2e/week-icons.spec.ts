@@ -4,13 +4,58 @@
 // link to its Work page, or a programme's overview) alone at its right end; on a laptop 30px icons
 // in 48px targets, and Edit plan's bar the band's height. They follow the tracker as the screens
 // move; a food tracker has no Work and a programme tracker no Add. Nothing shows under the last
-// row on a click any more (K236 retired). Measured in a real layout.
-import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, openApp, settle } from './support'
+// row on a click any more (K236 retired). Round 3 (K336, mockup 261218-bar-and-empty-tracker):
+// every icon in the band and the bar is an icon alone with its name in a Tooltip, or, with
+// Settings › Labs' Names under the icons on, shows its name under it. Measured in a real layout.
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { callUpBar, keyboardFocus, namesOn, openApp, settle } from './support'
 
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
 const work = (page: Page) => band(page).locator('[data-slot="band-work"]')
 const add = (page: Page) => band(page).locator('[data-slot="band-add"]')
+const barOf = (page: Page) => page.locator('[data-slot="bar"]')
+
+/**
+ * Focuses `control`. Folded (a phone, an upright iPad) focus scrolls the page, and a Tooltip
+ * closes on any scroll of the page under it (Reka's), so there the focus keeps the page still to
+ * see the bubble; a laptop's focus scrolls nothing.
+ */
+async function focusOn(page: Page, control: Locator): Promise<void> {
+  const folded = await page.evaluate(
+    () =>
+      matchMedia(
+        'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
+      ).matches,
+  )
+  await keyboardFocus(page, control, folded)
+}
+
+/**
+ * Each control, by its accessible name, has a Tooltip with its shown name on keyboard focus, its
+ * bubble inside the window (K336). `[label, shown]`: "Delete tracker, Strength" shows "Delete
+ * tracker".
+ */
+async function expectTooltips(
+  page: Page,
+  within: Locator,
+  controls: (readonly [string, string])[],
+): Promise<void> {
+  const width = page.viewportSize()!.width
+  for (const [label, shown] of controls) {
+    const control = within.getByRole(label === 'Work for Strength' ? 'link' : 'button', {
+      name: label,
+      exact: true,
+    })
+    await expect(control, label).toHaveAccessibleName(label)
+    await focusOn(page, control)
+    await expect(page.getByRole('tooltip'), label).toHaveText(shown)
+    const bubble = page.locator('[data-slot="tooltip-content"]')
+    await expect(bubble, label).toBeVisible()
+    const box = (await bubble.boundingBox())!
+    expect(box.x, `${label}'s bubble starts in the window`).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width, `${label}'s bubble ends in the window`).toBeLessThanOrEqual(width)
+  }
+}
 
 /** Moves to tracker `id`'s screen by its arrow, as a person does, and waits for it to rest. */
 async function goTo(page: Page, id: string): Promise<void> {
@@ -64,6 +109,53 @@ for (const { name, viewport, touch } of [
       const ink = await toggle.evaluate((el) => getComputedStyle(el).color)
       await expect(work(page)).toHaveCSS('color', ink)
       await expect(add(page)).toHaveCSS('color', ink)
+      // Icons alone, each named in a Tooltip by its short name (K336).
+      for (const at of [toggle, add(page), work(page)]) await expect(at).toHaveText('')
+      await expectTooltips(page, band(page), [
+        ['Edit plan', 'Edit plan'],
+        ['Add exercise to Strength', 'Add exercise'],
+        ['Work for Strength', 'Work'],
+      ])
+    })
+
+    test('every icon in the bar has a Tooltip with its name and keeps its accessible name, on the week and in Edit plan (K336)', async ({
+      page,
+    }) => {
+      await openApp(page, { ask: true })
+      const laptop = viewport.width > 1000
+      const wide = laptop
+        ? ([
+            ['Print…', 'Print…'],
+            ['Full screen', 'Full screen'],
+          ] as const)
+        : []
+      const actions = [
+        ['Settings', 'Settings'],
+        ['Programmes', 'Programmes'],
+        ['Ask', 'Ask'],
+        ...wide,
+        ['Profile', 'Profile'],
+      ] as const
+      const arrows = [
+        ['Previous week', 'Previous week'],
+        ['Next week', 'Next week'],
+      ] as const
+      // On the week, the bar the keyboard floats over the band.
+      await expectTooltips(page, barOf(page), [...arrows, ...actions])
+      await page.keyboard.press('Escape')
+      await callUpBar(page)
+      await expectTooltips(page, barOf(page), [
+        ['Edit plan', 'Edit plan'],
+        ...arrows,
+        ['Add tracker', 'Add tracker'],
+        ['Delete tracker, Strength', 'Delete tracker'],
+        ...actions,
+      ])
+      // No action shows its name: each is for a screen reader and the Tooltip.
+      const shown = await barOf(page)
+        .locator('[data-slot="bar-action"]:visible > span:not(.sr-only)')
+        .count()
+      expect(shown).toBe(0)
     })
 
     test('Edit plan’s bar: the pressed toggle where the band’s was, drawn as the band’s, its actions at the week’s size (W7, Q2 A, K315)', async ({
@@ -98,36 +190,111 @@ for (const { name, viewport, touch } of [
         expect(Math.abs(t[0]! - before.x), 'x').toBeLessThan(1)
         expect(Math.abs(t[1]! - before.y), 'y').toBeLessThan(1)
       }
-      const actions = await bar
-        .locator('[data-slot="bar-action"]:visible')
-        .evaluateAll((els) =>
-          els.map((el) => [
-            el.querySelector('svg')!.getBoundingClientRect().width,
-            parseFloat(getComputedStyle(el.querySelector('span')!).fontSize),
-          ]),
-        )
-      expect(actions.length).toBeGreaterThanOrEqual(5)
-      for (const a of actions) expect(a).toEqual(laptop ? [30, 14] : [26, 16])
-      // Delete tracker among them, for the tracker on show, and no Add (K316, K318), and every
-      // action whole inside the window, its name uncut.
-      await expect(bar.getByRole('button', { name: /^Add .* to / })).toHaveCount(0)
-      await expect(bar.getByRole('button', { name: 'Delete tracker, Strength' })).toBeVisible()
-      const fit = await bar.locator('[data-slot="bar-action"]:visible').evaluateAll((els) =>
+      // Icons only (K336): each action the week's icon in at least the week's target, its name
+      // for a screen reader and the Tooltip.
+      const actions = await bar.locator('[data-slot="bar-action"]:visible').evaluateAll((els) =>
         els.map((el) => {
           const r = el.getBoundingClientRect()
-          const name = el.querySelector('span')!
+          const i = el.querySelector('svg')!.getBoundingClientRect()
           return {
-            name: name.textContent!.trim(),
+            name: el.textContent!.trim(),
+            icon: i.width,
+            width: r.width,
+            height: r.height,
             inside: r.left >= 0 && r.right <= innerWidth,
-            uncut: name.scrollWidth <= Math.ceil(name.getBoundingClientRect().width) + 0.5,
-            nameInside:
-              name.getBoundingClientRect().left >= r.left - 0.5 &&
-              name.getBoundingClientRect().right <= r.right + 0.5,
+            iconInside: i.left >= r.left && i.right <= r.right && i.top >= r.top,
+            hidden: el.querySelector('span')!.classList.contains('sr-only'),
           }
         }),
       )
-      for (const f of fit)
-        expect(f, f.name).toEqual({ ...f, inside: true, uncut: true, nameInside: true })
+      expect(actions.length).toBeGreaterThanOrEqual(5)
+      for (const a of actions) {
+        expect([a.icon, a.inside, a.iconInside, a.hidden], a.name).toEqual([icon, true, true, true])
+        expect(a.height, a.name).toBeCloseTo(target, 0)
+        expect(a.width, a.name).toBeGreaterThanOrEqual(target - 0.5)
+      }
+      // Delete tracker among them, for the tracker on show, and no Add (K316, K318).
+      await expect(bar.getByRole('button', { name: /^Add .* to / })).toHaveCount(0)
+      await expect(bar.getByRole('button', { name: 'Delete tracker, Strength' })).toBeVisible()
+    })
+
+    test('with Names under the icons, the band and the bar show every name, the arrows none (K336)', async ({
+      page,
+    }) => {
+      await openApp(page, { seed: namesOn })
+      const laptop = viewport.width > 1000
+      const [icon, text] = laptop ? [30, 14] : [26, 16]
+      const toggle = band(page).getByRole('button', { name: 'Edit plan' })
+      const ends = [
+        [toggle, 'Edit plan'],
+        [add(page), 'Add exercise'],
+        [work(page), 'Work'],
+      ] as const
+      const title = (await band(page).locator('h1').boundingBox())!
+      const ink = await toggle.evaluate((el) => getComputedStyle(el).color)
+      for (const [at, name] of ends) {
+        await expect(at).toHaveText(name)
+        const look = await at.evaluate((el) => {
+          const span = el.querySelector('span')!
+          const s = span.getBoundingClientRect()
+          const r = el.getBoundingClientRect()
+          return {
+            icon: el.querySelector('svg')!.getBoundingClientRect().width,
+            size: parseFloat(getComputedStyle(span).fontSize),
+            colour: getComputedStyle(span).color,
+            uncut: span.scrollWidth <= Math.ceil(s.width) + 0.5,
+            inside: s.left >= r.left - 0.5 && s.right <= r.right + 0.5,
+          }
+        })
+        // The band's names take their icon's ink-secondary.
+        expect(look, name).toEqual({ icon, size: text, colour: ink, uncut: true, inside: true })
+        // No Tooltip: the name is on show.
+        await at.focus()
+        await page.waitForTimeout(100)
+        await expect(page.getByRole('tooltip')).toHaveCount(0)
+      }
+      // The title keeps clear of the named ends.
+      const t = (await toggle.boundingBox())!
+      const a = (await add(page).boundingBox())!
+      const w = (await work(page).boundingBox())!
+      const now = (await band(page).locator('h1').boundingBox())!
+      expect(a.x + a.width, 'the title after Add').toBeLessThanOrEqual(now.x + 0.5)
+      expect(now.x + now.width, 'the title before Work').toBeLessThanOrEqual(w.x + 0.5)
+      expect(Math.abs(now.y - title.y)).toBeLessThan(1)
+      // In Edit plan, the toggle is the band's width, and every action shows its name in ink.
+      await callUpBar(page)
+      const bar = barOf(page)
+      const pressed = bar.getByRole('button', { name: 'Edit plan', pressed: true })
+      await expect(pressed).toHaveText('Edit plan')
+      expect(Math.abs((await pressed.boundingBox())!.width - t.width)).toBeLessThan(1)
+      const names = await bar.locator('[data-slot="bar-action"]:visible').evaluateAll((els) =>
+        els.map((el) => {
+          const span = el.querySelector('span')!
+          const s = span.getBoundingClientRect()
+          const r = el.getBoundingClientRect()
+          return {
+            name: span.textContent!.trim(),
+            size: parseFloat(getComputedStyle(span).fontSize),
+            hidden: span.classList.contains('sr-only'),
+            uncut: span.scrollWidth <= Math.ceil(s.width) + 0.5,
+            inside: s.left >= r.left - 0.5 && s.right <= r.right + 0.5 && r.right <= innerWidth,
+          }
+        }),
+      )
+      expect(names.length).toBeGreaterThanOrEqual(5)
+      for (const n of names)
+        expect(n, n.name).toEqual({ ...n, size: text, hidden: false, uncut: true, inside: true })
+      const barInk = await bar
+        .getByTestId('settings-button')
+        .evaluate((el) => getComputedStyle(el.querySelector('span')!).color)
+      expect(barInk, 'the bar’s names in ink').not.toBe(ink)
+      // The arrows stay bare, their names in Tooltips.
+      for (const name of ['Previous week', 'Next week']) {
+        const arrow = bar.getByRole('button', { name, exact: true })
+        await expect(arrow).toHaveText('')
+        await focusOn(page, arrow)
+        await expect(page.getByRole('tooltip')).toHaveText(name)
+      }
     })
 
     test('the icons name and act on the tracker on show after moving to the next screen', async ({
@@ -317,4 +484,48 @@ test.describe('a laptop, 1280×800, with a mouse', () => {
     await expect(page.locator('[data-slot="blank-space"]')).toHaveCount(0)
     await expect(screen.getByRole('button', { name: 'Add exercise' })).toHaveCount(0)
   })
+})
+
+// K317 at a phone's width (K336): Edit plan's six actions (Add tracker, Delete tracker, Settings,
+// Programmes, Ask, Profile) keep one line, icons only, so the bar is a line shorter than with
+// names; with Names under the icons they take two lines, and no name is cut.
+test.describe('a phone upright, 390×844, Edit plan’s bar with Ask on', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  for (const named of [false, true]) {
+    test(`${named ? 'with names, two lines of actions' : 'icons only, one line of actions'} (K317, K336)`, async ({
+      page,
+    }) => {
+      await openApp(page, { ask: true, seed: named ? namesOn : undefined })
+      await callUpBar(page)
+      const bar = barOf(page)
+      const actions = bar.locator('[data-slot="bar-action"]:visible')
+      await expect(actions).toHaveCount(6)
+      const boxes = await actions.evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          const span = el.querySelector('span')!
+          return {
+            top: Math.round(r.top),
+            left: r.left,
+            right: r.right,
+            uncut: span.classList.contains('sr-only') || span.scrollWidth <= span.clientWidth + 0.5,
+          }
+        }),
+      )
+      const lines = new Set(boxes.map((b) => b.top)).size
+      const height = (await bar.boundingBox())!.height
+      test.info().annotations.push({
+        type: 'measured',
+        description: `390×844 ${named ? 'names' : 'icons'}: ${lines} line(s), bar ${height}px`,
+      })
+      expect(lines).toBe(named ? 2 : 1)
+      for (const b of boxes) {
+        expect(b.left).toBeGreaterThanOrEqual(0)
+        expect(b.right).toBeLessThanOrEqual(390)
+        expect(b.uncut).toBe(true)
+      }
+      await expect(page.locator('[data-slot="bar"]')).toBeVisible()
+    })
+  }
 })

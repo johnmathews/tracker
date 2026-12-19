@@ -11,7 +11,8 @@ export { default as IconButton } from './IconButton.vue'
  * what it opens is open (aria-expanded). A toggle (aria-pressed, the edit toggle) looks the same
  * pressed or not: its state is for a screen reader, and the page shows it (K315). Quiet has no
  * border; outlined draws the control border. Only `disabled` fades, to 40%.
- * With `href` it is a link in the same look (the week band's Work, W2).
+ * With `href` it is a link in the same look (the week band's Work, W2). With `name` (Names under
+ * the icons, K336) its words sit under the icon in BarAction's tile, and the size gives way to it.
  */
 export const iconButtonVariants = cva(
   [

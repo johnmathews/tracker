@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=1700 subtitle="Settings as a page of its own, a tab per section, in rows like the week: appearance (week title, marks, rest days, rest day colour, press animation, theme), daily goal, your data, connections, labs" -->
+<!-- @dsCard group="Screens" height=2700 subtitle="Settings as a page of its own (folded) and as a wide dialog on a laptop (K339), a tab per section, in rows like the week: appearance (week title, marks, rest days, rest day colour, press animation, theme), daily goal, your data, connections, labs (activity sections, names under the icons)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -166,6 +166,23 @@
     .choice .picture { width: auto; gap: 6px; padding-left: 0; }
     .smark { width: 44px; height: 44px; }
   }
+  /* On a laptop (K339): the Dialog card's wide Page size over the dimmed page, 1120 wide at u = 1;
+     the title and ×, a line, the tabs upright down the left (208, a line at their right, the open
+     one's 3px rule on it) and the open tab's section beside them, its heading over its settings. */
+  .window { position: relative; overflow: hidden; height: 800px; margin-top: var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); }
+  .window .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: .4; }
+  .window .dlg { position: absolute; inset: 48px; margin: 0 auto; max-width: 1120px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .dlg-head { display: flex; align-items: center; gap: 8px; padding: 20px 20px 0 32px; }
+  .dlg-head h2 { margin-right: auto; }
+  .dlg-head .x { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); }
+  .dlg-head .x:hover { background: var(--tile); }
+  .dlg-head .x svg { width: 30px; height: 30px; }
+  .split { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 208px minmax(0, 1fr); margin-top: 16px; border-top: 1px solid var(--line); }
+  .split .tabs { flex-direction: column; flex-wrap: nowrap; row-gap: 4px; border-bottom: 0; border-right: 1px solid var(--line); padding: 16px 0 16px 32px; }
+  .split .tabs button { min-height: 52px; padding: 0 16px 0 0; margin-right: -1px; justify-content: flex-start; }
+  .split .tabs button[aria-selected="true"] { box-shadow: inset -3px 0 0 var(--ink); }
+  .split .part { overflow-y: auto; padding: 4px 32px 32px; }
+  .split section { display: flex; flex-direction: column; gap: 24px; padding: 12px 0 32px; }
 </style>
 </head>
 <body>
@@ -274,11 +291,51 @@
           </div>
           <p class="lede caption hint">How the activity page sets its sections apart. Try each one on an activity.</p>
         </div>
+        <!-- Names under the icons (K336): a Switch, off by default, saved with the account. -->
+        <div class="shade">
+          <button type="button" class="switch" role="switch" aria-checked="false" aria-describedby="l-names-hint"><span class="track"><span class="thumb"></span></span>Names under the icons</button>
+          <p class="hint" id="l-names-hint">Shows each icon’s name under it, in the bar and beside the week. Off, an icon shows its name when you point at it.</p>
+        </div>
       </div>
     </section>
     </div>
 
   </main>
+</div>
+<p class="label" style="margin: var(--space-8) 0 0">On a laptop (K339): Settings as a dialog over Edit plan, on Labs</p>
+<div class="window">
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="d-title">
+    <div class="dlg-head">
+      <h2 class="title-2" id="d-title">Settings</h2>
+      <button type="button" class="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="split">
+      <div class="tabs" role="tablist" aria-label="Settings" aria-orientation="vertical">
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Appearance</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Daily goal</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Your data</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Connections</button>
+        <button type="button" role="tab" aria-selected="true" tabindex="0">Labs</button>
+      </div>
+      <div class="part" role="tabpanel" aria-label="Labs" tabindex="0">
+        <section aria-labelledby="d-labs">
+          <h2 class="title-2" id="d-labs" style="margin:0;font-size:27px;line-height:34px">Labs</h2>
+          <div class="body-col">
+            <div class="group">
+              <span class="label" id="d-look">Activity sections</span>
+              <div class="seg" role="group" aria-labelledby="d-look">
+                <button type="button" aria-pressed="true" tabindex="0">Tiles</button>
+                <button type="button" aria-pressed="false" tabindex="-1">Dividers</button>
+                <button type="button" aria-pressed="false" tabindex="-1">Bands</button>
+              </div>
+              <p class="lede" style="font-size:16px;line-height:22px">How the activity page sets its sections apart. Try each one on an activity.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
 </div>
 <script>
 (() => {

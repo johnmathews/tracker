@@ -45,8 +45,9 @@ export type DialogPanelVariants = VariantProps<typeof dialogPanelVariants>
 /**
  * The Dialog card's page size (K319, mockup 261217-modals-and-fields, Q1 C): a page in a modal, an
  * activity's or New tracker. 960u wide (max(416px, 960u)), never wider than the window less
- * `--page-dialog-x` at each side; `full` the window's height less `--page-dialog-y` above and below,
- * `fit` as tall as its content up to that. A Dialog's panel otherwise: panel fill, a 1px line
+ * `--page-dialog-x` at each side; `wide` 1120u, Settings', and `narrow` 720u, Profile's (K339).
+ * `full` the window's height less `--page-dialog-y` above and below, `fit` as tall as its content
+ * up to that. A Dialog's panel otherwise: panel fill, a 1px line
  * border, radius-lg, the overlay shadow, centred without a transform. It appears at once. Folded (a
  * phone, an iPad held upright) it covers the screen with no edge, as a page does. On paper it
  * prints alone, as a page: everything else in <body> stays off it while one is open.
@@ -54,7 +55,6 @@ export type DialogPanelVariants = VariantProps<typeof dialogPanelVariants>
 export const pageDialogVariants = cva(
   [
     'fixed inset-0 z-50 m-auto flex flex-col outline-none',
-    'w-[min(calc(100%-2*var(--page-dialog-x)),max(26rem,calc(var(--u)*960)))]',
     'rounded-lg border border-line bg-panel text-ink shadow-overlay',
     'folded:h-full folded:max-h-none folded:w-full folded:rounded-none folded:border-0 folded:shadow-none',
     'print:static print:h-auto print:max-h-none print:w-auto print:rounded-none print:border-0 print:shadow-none',
@@ -62,12 +62,18 @@ export const pageDialogVariants = cva(
   ],
   {
     variants: {
+      width: {
+        page: 'w-[min(calc(100%-2*var(--page-dialog-x)),max(26rem,calc(var(--u)*960)))]',
+        wide: 'w-[min(calc(100%-2*var(--page-dialog-x)),max(26rem,calc(var(--u)*1120)))]',
+        narrow: 'w-[min(calc(100%-2*var(--page-dialog-x)),max(26rem,calc(var(--u)*720)))]',
+      },
       height: {
         full: 'h-[calc(100dvh-2*var(--page-dialog-y))]',
         fit: 'h-fit max-h-[calc(100dvh-2*var(--page-dialog-y))]',
       },
     },
     defaultVariants: {
+      width: 'page',
       height: 'full',
     },
   },

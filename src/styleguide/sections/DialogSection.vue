@@ -5,6 +5,7 @@ import { List } from '@lucide/vue'
 import { Dialog, PageDialog } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper } from '@/components/ui/stepper'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TextField } from '@/components/ui/text-field'
 
 const MEASURE = [
@@ -28,10 +29,23 @@ const weight = ref('8')
 // The Page size (K319): a new exercise, as the week's + opens it on a laptop.
 const pageOpen = ref(false)
 const pageName = ref('Hip thrusts')
+
+// Wide and split (K339): Settings, its tabs down the left; narrow (K339): Profile, as tall as its
+// content.
+const wideOpen = ref(false)
+const wideTab = ref('daily-goal')
+const WIDE_TABS = [
+  { value: 'appearance', label: 'Appearance' },
+  { value: 'daily-goal', label: 'Daily goal' },
+  { value: 'data', label: 'Your data' },
+  { value: 'labs', label: 'Labs' },
+]
+const narrowOpen = ref(false)
 </script>
 
 <!-- The card's examples (components/Dialog/preview.html): Edit exercise as it was before K104,
-     and the Page size (K319), a new exercise as the week's + opens it on a laptop. Each opens from
+     the Page size (K319), a new exercise as the week's + opens it on a laptop, and its wide and
+     narrow forms (K339), Settings and Profile. Each opens from
      its button only, so nothing traps the page on load; focus goes to the first field and returns
      to the button on close. -->
 <template>
@@ -100,6 +114,42 @@ const pageName = ref('Hip thrusts')
       </template>
       <h2 class="title-1 mb-4 text-(length:--fs-title) leading-tight">{{ pageName }}</h2>
       <TextField id="sg-page-dialog-name" v-model="pageName" label="Name" />
+    </PageDialog>
+    <Button id="sg-page-dialog-wide-open" @click="wideOpen = true">Settings, wide</Button>
+    <p class="caption text-ink-secondary">
+      1120u wide and the window’s height; the tabs down the left, the open part scrolling beside
+      them.
+    </p>
+    <PageDialog v-model:open="wideOpen" title="Settings" width="wide" split>
+      <Tabs
+        v-model="wideTab"
+        orientation="vertical"
+        class="grid min-h-0 flex-1 grid-cols-[calc(var(--u)*208)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+      >
+        <TabsList
+          aria-label="Settings"
+          class="py-[calc(var(--u)*16)] pl-[max(24px,calc(var(--u)*32))]"
+        >
+          <TabsTrigger v-for="t in WIDE_TABS" :key="t.value" :value="t.value">
+            {{ t.label }}
+          </TabsTrigger>
+        </TabsList>
+        <div
+          data-slot="page-dialog-part"
+          class="min-h-0 overflow-y-auto px-[max(24px,calc(var(--u)*32))] pt-[calc(var(--u)*16)]"
+        >
+          <TabsContent v-for="t in WIDE_TABS" :key="t.value" :value="t.value">
+            <h3 class="title-2 text-(length:--set-h2) text-ink">{{ t.label }}</h3>
+          </TabsContent>
+        </div>
+      </Tabs>
+    </PageDialog>
+    <Button id="sg-page-dialog-narrow-open" @click="narrowOpen = true">Profile, narrow</Button>
+    <p class="caption text-ink-secondary">720u wide and as tall as its content.</p>
+    <PageDialog v-model:open="narrowOpen" title="Profile" width="narrow" height="fit">
+      <p class="body text-(length:--set-text) text-ink-secondary">
+        Signed in as <span class="font-semibold text-ink">alex@example.com</span>
+      </p>
     </PageDialog>
   </div>
 </template>
