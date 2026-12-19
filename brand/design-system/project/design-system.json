@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-17T22:22:24Z",
+    "at": "2026-12-19T09:58:35Z",
     "via": "Claude Code",
-    "note": "K292-K331: Edit plan from a toggle by the week, Work and Add as icons on the week's line, Add tracker and Delete tracker in the bar (Header, BarAction, IconButton, PlannerScreen, WeekGrid, SectionHeader); the hover Tooltip; an activity, a new activity and New tracker as a modal on a laptop (Dialog, ItemPage, NewTrackerPage); round five's compact activity page: the plan's numbers as a table, a kg field, name and Group in the head, Arrange as two lists, and three section looks chosen in Settings' new Labs tab (ItemPage, GroupField, SegmentedControl, SettingsPage); Esc as Back on every page (ProfilePage, ProgrammesPage, ProgrammeGrid, ProgrammeBuilder, WorkChart)."
+    "note": "K332-K344: every week row one height with two lines and a box that fills it, the pill on the name's baseline, the count at its size, a measured name column and day names that stay at the top (WeekGrid, DayMark, Chip, GroupRow, PlannerScreen); a notes switch and a NoteMark corner for a hidden note (ItemPage, NoteMark); the activity modal's foot with Add another and Delete, the one red button on new danger-fill tokens (Button, ConfirmDialog, Dialog, Tooltip, ItemPage); arranging by dragging the tiles by their grips (ItemPage, RowGrip); the bar icons only with tooltips and a Labs switch for names, a gear for Edit plan and sliders for Settings (BarAction, Header, IconButton, SectionHeader, Tooltip, SettingsPage); Add on an empty tracker (WeekGrid, PlannerScreen); Settings and Profile as dialogs on a laptop, with upright Tabs (Dialog, Tabs, SettingsPage, ProfilePage, Menu)."
   },
   "layout": "files",
   "libraries": [],
