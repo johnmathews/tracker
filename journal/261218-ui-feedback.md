@@ -4,8 +4,8 @@
 >
 > Records John's ten points of 2026-12-18, the decisions that answered them (K332 to K344,
 > `docs/decisions.md` §4.54), the unit that built each, and the lessons worth keeping. Final:
-> W1 to W10 are built and shown on the local stack. W11, the check on John's Windows 4K screen in
-> Edge, waits for the release.
+> all ten are live on production since 2026-12-19, and John checked the week on his Windows 4K
+> screen in Edge (W11).
 
 ## 1. The request
 
@@ -135,25 +135,28 @@ Profile). His picks are recorded in K332 to K344.
   `~/.local/share/tracker/eng-ui-feedback-1218-preview/`, so marks John made while looking
   landed in the copy. The real data stays at migration 29 until `main` holds 30.
 - **A flaky test is removed.** Three `a11y.spec.ts` cases failed once while the dev stack and the
-  suite ran together, then passed alone and in the next full run. They stay unless they fail
-  again.
+  suite ran together, then passed alone and in the next full run, so they stayed. On `main`, the
+  trackpad swipe test (K272) failed once in 60 runs and was removed; JOH-50 records it.
+- **CI is slower than the Mac.** The first push went red: the style guide's axe test took 11 to
+  14s locally and about 35s on a CI runner, over the 30s default, once the new sections joined
+  the style guide. It is marked `test.slow()`. A test that takes more than a third of its
+  timeout locally can time out in CI.
 - **Decision numbers collide across sessions.** K332 to K344 were re-checked against
   `origin/main` before the push.
 
 ## 5. Verification
 
 - John looked at W1 to W3 on the local stack ("w1 to w3 looks great") and at W4 to W6 ("this is
-  good. proceed"). W7 to W10 are shown on the preview stack.
-- The touch behaviour of the sticky day names, the tile drag and the empty row was checked by
-  CDP emulation only. John tries them on his iPhone over Tailscale before the push.
+  good. proceed"). He approved W7 to W10 on the preview stack ("ship it").
+- John tried the sticky day names, the tile drag and the empty row on his iPhone over Tailscale
+  before the push: "all fine".
+- After the release, John checked the week in Edge on his Windows 4K screen: "it looks fine, even
+  with a lot of items in a tracker". The window size and scale were not read, so whether his
+  first photo was at 150% (F18) stays unsettled; the fix covers both.
 - The design-system gate (`python3 scripts/check_design_system.py brand/design-system --complete`)
   passes.
 
 ## 6. Open
 
-- **W11.** After the release, John checks the week on his Windows 4K screen in Edge. The row
-  heights, the box size and the sticky names there are the original point 1.
-- **Design system.** The changed components are republished to the artifact after the push, with
-  `lastChange` recorded: the danger Button, the upright Tabs and the WeekGrid rules.
 - **New activity head.** After an add, the head says "New exercise" until the modal closes. This
   predates the change.
