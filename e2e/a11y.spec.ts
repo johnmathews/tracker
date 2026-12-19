@@ -53,6 +53,9 @@ test.describe('dark really is dark', () => {
 test.describe('the style guide passes axe', () => {
   for (const theme of THEMES) {
     test(theme, async ({ page }) => {
+      // axe reads the whole style guide: about 35s on a CI runner since the K332–K339 sections
+      // joined it, over the 30s default.
+      test.slow()
       await openStyleGuide(page, { theme })
       // Its trackers' sections are on the page axe reads (K123, K124): SectionHeader in Edit plan,
       // its title as its field (W7), the bar's Delete tracker for the tracker on show

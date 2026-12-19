@@ -150,7 +150,8 @@ A test that fails at random is removed, not skipped or retried until it passes. 
 more than it catches (John, 2026-12-10). Never time the browser's scroll momentum frame by frame:
 a busy runner drops frames, and the test reads a stop. On that ground three tests went on
 2026-12-10: a fast swipe on a phone (K116, K118), one trackpad flick moving one screen (K45, K94)
-and Add tracker's place on a phone's bar (K124). JOH-34 records what each one checked.
+and Add tracker's place on a phone's bar (K124). JOH-34 records what each one checked. On
+2026-12-19 a trackpad's sideways swipe moving the week by one (K272) went too; JOH-50 records it.
 
 - `a11y.spec.ts`: axe (WCAG 2.0–2.2 A and AA plus best practice) on the style guide in both themes,
   and on the app's (its mocked week holds every kind of mark) week view, the bar called up, Edit plan, another week with "View current week" in the bar and the band (K130), Settings on each of its tabs, Labs included (K119), an item's page (desktop with words selected in its notes and the FormatBar over them, folded at 390px, and while arranging at both sizes, with nothing scrolling sideways), a cardio item's page with its name field and Remove, and renaming one in Edit plan (K120, K257), the new item page (K104), the new tracker page with Mobility chosen and its name asked for (desktop and folded at 390px, K124), the Delete tracker dialog (K122), a tracker being renamed in Edit plan, Edit plan with a Tooltip open and then with Names under the icons in the band and the bar (K336), the Ask page (an answer with the history beside it, its Delete all question open, and at 375px with the history drawer open), the folded week at 375px,
