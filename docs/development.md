@@ -196,7 +196,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   arrows bare and no Tooltip on a named action.
 - `edit-plan-line.spec.ts`: Edit plan's title line and bar (K308, K316, K318) at 1280×800 and
   390×844: for each tracker on show the bar has "Delete tracker" ("Delete tracker, Strength")
-  right after Add tracker and before Settings, icons and names at the bar's size, no Add of the
+  right after Add tracker and before Settings, icons only with the names for screen readers and
+  the Tooltip (K336), no Add of the
   tracker's, and the line has no + or bin;
   Delete tracker asks first and Cancel keeps the tracker with focus back on it; Delete ends Cardio,
   the page rests on Food under the bar and focus stays on Delete tracker, which names Food; the A
@@ -365,11 +366,37 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   the arrangement, its `left` with it, reaches the mocked server's settings, every exercise's page follows, a food's
   page doesn't, and a reload reads it back. Folded, each section's controls sit on its heading's
   line. The mock keeps `PUT /api/settings` and returns it from `GET /api/state`, as the API does.
+- `week-sizing.spec.ts`: every row one height (K340, K341), with John's ten Strength & Mobility
+  rows from `e2e/tenRows.ts` (mockup `261218-week-rows`), three of them with notes. At each screen
+  size every row is two lines tall, the note's line blank in a row without one, and a day's box is
+  the row less 8px, from 44px to 86% of the day's width or 144px, its square the box less 12px. At
+  3840×2160 the rows grow past the type's cap and leave at most a row under the grid.
+- `name-line.spec.ts`: a row's name line (K342, K343), with the same ten rows: the chips sit on
+  the name's baseline with no fill and the count is their size; the name column fits "Club swings
+  3 × 12 each side 5 kg" whole, and a tracker of short names keeps the 320u floor; the count's
+  contrast on green and yellow paper is measured in both themes, since axe skips the boxes.
+- `sticky-days.spec.ts`: the day names stay (K344). After a long list scrolls, they stand at the
+  band's foot, and in Edit plan at the bar's foot; a box reached by the keyboard never rests under
+  them; a row carried up to them scrolls the page (K276); a second tracker's names take over from
+  the first's, never stacked. On a phone's strip and the 14-day window, an aria-hidden copy sticks
+  in their place, lines up after a sideways scroll, marks a rest day when pressed, keeps the
+  rest-day buttons in the tree once with axe passing, and moves nothing new under reduced motion;
+  print shows the names once, at the table's top.
+- `empty-tracker.spec.ts`: an empty tracker's Add (K338, mockup `261218-bar-and-empty-tracker`):
+  one quiet row under the day names, "+ Add exercise" (or "Add food"), on the week and in Edit
+  plan; a press opens the new item page and cancelling puts focus back on the row's button; a
+  programme tracker shows no row; the row sits in the grid and leaves the name column as it was.
+- `settings-dialog.spec.ts`: Settings and Profile as dialogs on a laptop (K339). S opens Settings
+  over the week with focus on its open upright tab; Esc, ×, and the browser's Back close it, focus
+  back where it was or on the bar's Settings; a reload of `#/settings/labs` shows the week under
+  it, on Labs; its edges stay put on every tab; Profile is a narrow dialog with focus in Your goals,
+  Sign out's question opens over it, and Ask's "Add your goals" opens it over Ask; Settings opens
+  offline before the account has loaded (F17); on a phone both stay pages with the arrow back.
 - `screens.spec.ts`: a tall Strength screen, a tall Cardio screen and a tall Food screen
   (`openApp`'s `moreExercises`, `moreCardio` and `moreFoods`), wheel-scrolled down and back up a notch at a time at 1280×800: the page never
   rests showing part of both, and it reaches Food (K38); a rotation (and back, and a phone on
   its side) never leaves it resting across two screens (K40); a short trackpad fling reaches
-  Food before the fling has ended (K45); each resting place is measured from the fixed week's foot
+  Cardio before the fling has ended (K45); each resting place is measured from the fixed week's foot
   (K88); and a wheel turned round straight after a sprint goes straight back, both ways (K89).
   In Edit plan each screen is at least the window less the bar, a mouse wheel's notches never rest
   across two, and Cardio and then Food (by the arrow) rest just under the sticky bar (K99).
@@ -499,6 +526,10 @@ listed in [api.md](api.md) §10):
   non-text group drops the field; a food and a cardio item have none.
 - `fixtures/transfer/parse/plan-days.json` and `plan-days-none.json`: a file's `planDays` (K286)
   kept for the weeks it brings, what doesn't fit dropped; a file without them reads as none.
+- `fixtures/transfer/parse/notes-hidden.json` and `notes-hidden-v6.json`: an item's
+  `notesHidden` (K335) kept beside the notes and fields, or alone, and only as `true`; a row or a
+  version 6 document that only hides the notes stays; in a version 7 file each week keeps its own
+  switch.
 - `fixtures/transfer/merge/plan-days-follow-plans.json`: day values come in only with a week the
   merge adds.
 - `fixtures/transfer/merge/counts-follow-marks.json`: a day's count goes with its mark (K198). A
@@ -604,6 +635,8 @@ listed in [api.md](api.md) §10):
   Escape (heard by nothing else) and a cancelled pointer putting it back, the dialog's body
   scrolled near its foot, a slide on the drop and none under reduced motion, a press only on a
   grip; the keyboard's keys left alone until Space; and each place as it is said (`placeIn`).
+  The pointer, keyboard and announcing code it shares with Edit plan's rows (`carry.ts`) is
+  checked through it.
 - `src/lib/__tests__/editBarMotion.spec.ts`: the Edit plan bar's motion (K210): the bar from above
   and the page from where it was, 300ms in and 200ms out, a fade and nothing moving under reduced
   motion, and nothing where the Web Animations API is missing.

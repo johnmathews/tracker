@@ -1004,18 +1004,23 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   because the nginx CSP allows scripts only from `'self'`.
 - **Settings page.** The handoff calls accent and daily pick user settings but shows no UI for
   them. Settings started as a popover and became a page of its own (`SettingsPage.vue`, at
-  `#/settings`) so it has room to grow. App reads the hash (as it does for invite and reset links)
-  and shows the page in place of the week, without the Header (K52). Arriving moves
-  focus to the page's heading, and coming back to the week puts it on the Settings button. The
-  page is in tabs (K119), one per section: Appearance, Daily goal, Your data and Connections, on
+  `#/settings`) so it has room to grow. App reads the hash (as it does for invite and reset links).
+  On a laptop it opens as a PageDialog over the week, its tabs upright down the left (K339): focus
+  goes to the open tab, and Esc, × or the browser's Back closes it with focus back where it was, or
+  on the bar's Settings. Folded (under 760px wide, or upright under 1000px) it stays a page in place of the week, without
+  the Header (K52): arriving moves focus to the page's heading, and coming back puts it on the
+  Settings button. It is in tabs (K119), one per section: Appearance, Daily goal, Your data,
+  Connections and Labs, on
   Reka UI's Tabs with automatic activation, and only the open tab's section renders. Each tab has
   an address: `#/settings` and `#/settings/appearance` open Appearance, and
-  `#/settings/daily-goal`, `#/settings/data` and `#/settings/connections` open theirs. App keeps
+  `#/settings/daily-goal`, `#/settings/data`, `#/settings/connections` and `#/settings/labs`
+  open theirs. App keeps
   the open tab (`v-model:tab`), from the address on a hash change; choosing a tab writes its
-  address with `history.replaceState`, so a reload keeps it and Back still leaves the page. A tab
+  address with `history.replaceState`, so a reload keeps it and Back still leaves Settings. A tab
   Settings doesn't have opens the week. The bar's Settings button and **S** open `#/settings`. The
   **Profile page** (`ProfilePage.vue`, at `#/profile`, K106) works the same way, opened from the
-  profile Menu at the end of the bar, and focus comes back to the Profile button. Signing out (on
+  profile Menu at the end of the bar; on a laptop it is a narrow dialog with focus in Your goals,
+  and focus comes back to the Profile button. Signing out (on
   the Profile page or from the Menu) drops any page's hash, so the next sign-in opens on the week. The marks' pens are fixed, so
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,

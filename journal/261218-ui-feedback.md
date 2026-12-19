@@ -159,4 +159,12 @@ Profile). His picks are recorded in K332 to K344.
 ## 6. Open
 
 - **New activity head.** After an add, the head says "New exercise" until the modal closes. This
-  predates the change.
+  predates the change. Filed as JOH-51.
+
+## 7. Wrap-up
+
+- A docs audit against the shipped code (a Sonnet subagent reading `origin/main`) found
+  `docs/development.md` missing five new e2e specs and the `notes-hidden` fixtures, still giving
+  the bar names at its size, and `docs/architecture.md` describing Settings and Profile as pages
+  on a laptop, without the Labs tab. Both are fixed. The migration, API and module docs were
+  current.
