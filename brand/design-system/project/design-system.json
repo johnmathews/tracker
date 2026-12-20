@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-20T21:48:41Z",
+    "at": "2026-12-20T23:51:29Z",
     "via": "Claude Code",
-    "note": "K344-K357: edge push between trackers, only the current tracker showing and touch slides eased in and out over half a second (PlannerScreen, WeekGrid); A adds, the bar's icons in three groups and the Labs header experiment, the tracker's name as the title with a border and fill on today's column (Header, BarAction, SettingsPage, RadioCard and its today swatch, new today-* tokens); few-row trackers with smaller boxes and centred names for rows without a note (WeekGrid, DayMark, Chip); the phone's activity modal fitted and dialogs kept above the keyboard (ItemPage, SegmentedControl, TextField, Dialog, Tooltip)."
+    "note": "K358-K363: on a phone, the tracker's name takes the room its ends leave, the bar stays away after a press until the keyboard brings it, the group actions on one line in Edit plan and the grip level with its name (Header, Menu, RowGrip); Add tracker's icon is layers-plus (BarAction); Today's highlight fills today's day name with the colour and draws no line, the Fill switch gone (WeekGrid, RadioCard and its today swatch, SettingsPage, DayMark, today-* tokens)."
   },
   "layout": "files",
   "libraries": [],
