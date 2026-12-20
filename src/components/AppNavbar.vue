@@ -186,9 +186,9 @@ watch(
 watch([nameBand, folded], measureGroups, { flush: 'post' })
 onBeforeUnmount(() => document.documentElement.style.removeProperty('--bar-groups-w'))
 /*
- * Edit plan's line's ends (--band-ends-w on the line), measured as the band's are: the wider of
- * the gear and +, and Work's room. main.css takes the wider of that and the groups as each end's
- * column (--band-side), so the field stands where the band's name does, centred.
+ * Edit plan's line's ends, measured as the band's are, each its own (K358): --band-start-w the
+ * gear and +, --band-end-w Work's room. main.css takes the wider of Work's room and the groups as
+ * the end's least width (--band-side), so the field stands where the band's name does.
  */
 const lineEl = ref<HTMLElement | null>(null)
 const barStart = ref<HTMLElement | null>(null)
@@ -196,8 +196,11 @@ const workRoom = ref<HTMLElement | null>(null)
 function measureEnds(): void {
   const line = lineEl.value
   if (!line) return
-  const wide = Math.max(barStart.value?.offsetWidth ?? 0, workRoom.value?.offsetWidth ?? 0)
-  if (nameLine.value && wide > 0) line.style.setProperty('--band-ends-w', `${wide}px`)
+  if (!nameLine.value) return
+  const start = barStart.value?.offsetWidth ?? 0
+  const end = workRoom.value?.offsetWidth ?? 0
+  if (start > 0) line.style.setProperty('--band-start-w', `${start}px`)
+  if (end > 0) line.style.setProperty('--band-end-w', `${end}px`)
 }
 let endsSize: ResizeObserver | undefined
 watch(
@@ -508,7 +511,8 @@ function skipToToday(): void {
   name, so the name, the gear and + stay put as Edit plan opens and only the groups appear;
   nothing slides (editBarMotion). On the week, out of sight, the tracker's group is laid out but
   unseen and inert, so the width is the same in both. Folded, the groups take a line of their own
-  under the name's, which keeps Work's room.
+  under the name's, which keeps Work's room, and the week's bar lays out no tracker's group, since
+  nothing reads its width there: with names its two groups share one line (K360).
 
   "Skip to today" comes first in the tab order (F15), and "Edit plan" second, reading "Done" in
   Edit plan (K82, K91): each hidden until it has focus, then shown over the start of the bar with
@@ -521,9 +525,10 @@ function skipToToday(): void {
   screen the bar stays out of sight in Edit plan, and each tracker's week, "Week 51 ⌄" at the end of
   its line, brings it down over the screen (K284, 2A), 760px or wider too. On a short screen the
   bar is laid out as folded, whether the week folds or not: the toggle and the week on the first
-  line, the actions sharing the second, so it fits the window's width (W2). Focus inside the bar
-  slides it down over the screen, so it stays reachable by Tab: it is moved out of view, never
-  hidden.
+  line, the actions sharing the second, so it fits the window's width (W2). Keyboard focus inside
+  the bar (`:focus-visible`) slides it down over the screen, so it stays reachable by Tab: it is
+  moved out of view, never hidden. Focus a press leaves there (Back from Settings, then out of Edit
+  plan by a press) doesn't, so the bar never stays over the band (K359).
 -->
 <template>
   <header
@@ -538,7 +543,7 @@ function skipToToday(): void {
             'fixed inset-x-0 motion-safe:transition-transform motion-safe:duration-160 motion-safe:ease-out',
             barDown
               ? 'translate-y-0 shadow-overlay'
-              : '-translate-y-[110%] focus-within:translate-y-0 focus-within:shadow-overlay',
+              : '-translate-y-[110%] has-[:focus-visible]:translate-y-0 has-[:focus-visible]:shadow-overlay',
           ]
         : 'sticky'
     "
@@ -580,7 +585,7 @@ function skipToToday(): void {
         :data-slot="nameBand ? 'bar-name-line' : undefined"
         :class="
           nameLine
-            ? 'grid min-h-[calc(var(--week-band)-1px)] grid-cols-[minmax(var(--band-ends-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] items-start gap-x-(--band-name-gap) gap-y-1.5 px-[calc(var(--screen-pad-x)-10px)] pt-(--screen-pad-top) pb-(--week-pad-bottom)'
+            ? 'grid min-h-[calc(var(--week-band)-1px)] grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] items-start gap-x-(--band-name-gap) gap-y-1.5 px-[calc(var(--screen-pad-x)-10px)] pt-(--screen-pad-top) pb-(--week-pad-bottom)'
             : nameBand
               ? 'flex min-h-[calc(var(--week-band)-1px)] items-start gap-x-(--band-name-gap) px-[calc(var(--screen-pad-x)-10px)] pt-(--screen-pad-top) pb-(--week-pad-bottom) folded:flex-wrap folded:gap-y-1.5'
               : 'flex min-h-[calc(var(--week-band)-1px)] items-center justify-between gap-x-4 px-(--screen-pad-x) pt-[calc(var(--screen-pad-top)-var(--week-pad-bottom))] folded:h-auto folded:min-h-0 folded:flex-wrap folded:gap-x-(--bar-gap) folded:gap-y-1.5 folded:px-3 folded:pt-2 folded:pb-2.5 short:h-auto short:min-h-0 short:flex-wrap short:gap-x-(--bar-gap) short:gap-y-1.5 short:px-3 short:pt-2 short:pb-2.5'
@@ -787,7 +792,8 @@ function skipToToday(): void {
            Folded, the groups share the second row, spread to its ends; at phone width without
            Print and Full screen (K160). With Tracker name as the title on they sit at the end of
            the name's line, folded on a line of their own, and on the week the tracker's group is
-           laid out unseen, so their width (--bar-groups-w) is Edit plan's. -->
+           laid out unseen, so their width (--bar-groups-w) is Edit plan's; folded it isn't laid
+           out at all (K360). -->
         <div
           ref="groupsEl"
           data-slot="bar-actions"
@@ -795,7 +801,7 @@ function skipToToday(): void {
             nameLine
               ? 'col-start-3 row-start-1 flex h-(--band-name-line) w-max items-center gap-x-(--bar-group-gap) justify-self-end folded:col-span-3 folded:col-start-1 folded:row-start-2 folded:mx-1.5 folded:h-auto folded:w-auto folded:flex-wrap folded:justify-between folded:gap-y-1.5 folded:justify-self-stretch'
               : nameBand
-                ? 'ml-auto flex h-(--band-name-line) shrink-0 items-center gap-x-(--bar-group-gap) folded:mx-1.5 folded:h-auto folded:basis-full folded:flex-wrap folded:justify-between folded:gap-y-1.5'
+                ? 'ml-auto flex h-(--band-name-line) shrink-0 items-center gap-x-(--bar-group-gap) folded:mx-1.5 folded:h-auto folded:basis-[calc(100%-12px)] folded:flex-wrap folded:justify-between folded:gap-y-1.5'
                 : 'flex min-w-0 flex-wrap items-stretch justify-end gap-x-(--bar-group-gap) gap-y-1 folded:basis-full folded:justify-between folded:gap-y-1.5 short:basis-full short:justify-between short:gap-y-1.5'
           "
         >
@@ -804,7 +810,7 @@ function skipToToday(): void {
             data-slot="bar-group"
             data-group="tracker"
             class="flex items-stretch gap-x-(--bar-gap)"
-            :class="!store.configMode && 'invisible'"
+            :class="!store.configMode && 'invisible folded:hidden'"
             :inert="!store.configMode || undefined"
             :aria-hidden="store.configMode ? undefined : 'true'"
           >

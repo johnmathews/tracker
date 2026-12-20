@@ -1,7 +1,7 @@
 // Week view's rolling windows (K243–K247): Last 7 days and Last 14 days end on today, the
 // right-most column. Each day is its own week's: a press on last Saturday saves to last week. On a
 // phone the days are one strip that scrolls sideways a day at a time and ends at today (K252).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { expectNoSidewaysScroll, leaveSettings, openApp, settle } from './support'
 
 const bandTitle = (page: Page) => page.locator('[data-slot="week-band"] h1')
@@ -35,6 +35,16 @@ async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14
   await page.getByTestId('week-view-control').getByRole('button', { name }).click()
   await leaveSettings(page)
   await settle(page)
+}
+
+/**
+ * Presses a control of the bar from the keyboard. On the week the bar is out of sight and only the
+ * keyboard brings it down (K25, K359), so its arrows are pressed as a keyboard presses them.
+ */
+async function pressInBar(page: Page, control: Locator): Promise<void> {
+  await page.keyboard.press('Shift')
+  await control.focus()
+  await control.press('Enter')
 }
 
 /** Settings › Appearance › Shade even weeks on, then back to the week. */
@@ -258,22 +268,22 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
     // The strip holds four weeks at first, from Monday 28 September. Resting within two weeks of
     // its start, it loads earlier weeks, the same days still on show.
     const before = await grid.locator('[data-testid="day-head"]').count()
-    await page.getByRole('button', { name: 'Previous week' }).click()
+    await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
     await expect(label).toHaveText('8–14 October')
     await expect
       .poll(() => grid.locator('[data-testid="day-head"]').count())
       .toBeGreaterThan(before)
     await expect(label).toHaveText('8–14 October')
-    await page.getByRole('button', { name: 'Previous week' }).click()
+    await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
     await expect(label).toHaveText('1–7 October')
-    await page.getByRole('button', { name: 'Previous week' }).click()
+    await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
     await expect(label).toHaveText('24–30 September')
     // Presses before the strip lands add up.
-    await page.getByRole('button', { name: 'Next week' }).click()
-    await page.getByRole('button', { name: 'Next week' }).click()
+    await pressInBar(page, page.getByRole('button', { name: 'Next week' }))
+    await pressInBar(page, page.getByRole('button', { name: 'Next week' }))
     await expect(label).toHaveText('8–14 October')
     await expect(page.getByTestId('this-week-button')).toHaveText('View today')
-    await page.getByTestId('this-week-button').click()
+    await pressInBar(page, page.getByTestId('this-week-button'))
     await expect(label).toHaveText('Last 7 days')
     expect(await onShow(grid)).toBe(7)
     await expectNoSidewaysScroll(page)
@@ -283,7 +293,7 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
     await openApp(page)
     await pickView(page, 'Mon–Sun')
     const label = page.getByTestId('week-label')
-    await page.getByRole('button', { name: 'Previous week' }).click()
+    await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
     await expect(label).toHaveText('12–18 October')
     await page.keyboard.press('e')
     await expect(label).toHaveText('12–18 October')

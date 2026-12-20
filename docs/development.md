@@ -211,8 +211,14 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   Names under the icons; a name drops a size at a time to the section title's, then is cut; Edit
   plan's daily target sits in the grid's empty corner. At 390×844 the band is one line (gear, +,
   the name and Work) and Edit plan adds the groups on a line under it; on another week the link
-  follows the name and the band keeps its height. At 844×390 the short screen keeps its title line
-  and bar (K284).
+  follows the name, cut, and fills the room between the ends (K358), and the band keeps its
+  height. At 844×390 the short screen keeps its title line and bar (K284).
+- `phone-header.spec.ts`: the phone's band and bar at 390×844 with touch (K358 to K361). "Strength
+  & Mobility" shows whole between + and Work, icons only, and with Names under the icons the name
+  has the room between the ends; Edit plan, Settings, back and a press out of Edit plan leave the
+  bar out of sight and the band pressable, while keyboard focus still brings it down; with names,
+  the week's bar keeps its groups on one line inside the window, with Ask or without; in Edit plan
+  a row's grip is level with its name, with a note or without.
 - `today-border.spec.ts`: Today's border (K352, K353, mockup `261219-name-title`). On a laptop, in
   both themes, each colour measures 3:1 on every ground and its filled name 4.5:1, computed in the
   test since axe can't see them; unfilled, the name keeps its own ink and a rest band shows inside
@@ -1099,7 +1105,7 @@ listed in [api.md](api.md) §10):
   group's cells, an open group's heading and the sideways grid's copy of the names, and nothing
   flagged in a week without today (K352).
 - `src/components/__tests__/NameTitle.spec.ts`: Tracker name as the title (K350, K351) in the
-  mounted app: the band names the tracker on show, centred between equal ends with Work at the
+  mounted app: the band names the tracker on show, centred while it fits (each end keeping its own least width, K358) with Work at the
   right one and View current week after the name, the week kept as its h1, and today's band with
   the switch off; the screen's title line goes, its h2 kept, no arrow back, Edit plan's daily
   target in the grid's corner on a laptop and on a short line of its own folded, and a short screen

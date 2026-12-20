@@ -1659,3 +1659,33 @@ How K345–K357 are built (2026-12-19/20):
   the dialog's view. Measured by `src/composables/__tests__/useKeyboardViewport.spec.ts`.
 - **Cards:** Header, BarAction, PlannerScreen, WeekGrid, DayMark, ItemPage, SegmentedControl,
   TextField, Chip and RadioCard.
+
+### 4.56 The phone's band and bar, from John's iPhone (2026-12-20)
+
+John's four iPhone screenshots of 2026-12-20 (23:22–23:28), taken after K345–K357 went live, with
+"How many problems can you identify?", then "Let's fix those issues and ship them". Each fix
+restores a rule already decided (K350, K351, K354, Header card), so none had a mockup. He checked
+them on his iPhone over Tailscale: "Much improved."
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| K358 | The name line's two ends each keep their own least width: the start the toggle and + (`--band-start-w`), the end Work or, on a laptop, Edit plan's groups (`--band-side`, now from `--band-end-w`). Where the name fits between equal ends it stays centred; a longer one takes the narrower end's spare room, clear of both, as K350 says, so at 390 × 844 "Strength & Mobility" shows whole at the section title's size (227px in 238px, cut at 194px before). With Names under the icons it gets the room between "Add exercise" and "Work" (157px), where it had 36px ("S…"). The same in Edit plan's line. Amends K350's build | John's screenshots: "Strength & Mo…" with room to its right, and "S…" with names on. Both ends had held the wider end's width, so the name could never leave the centre |
+| K359 | The bar slides down over the week only for keyboard focus inside it (`:focus-visible`), where it slid for any focus. Back from Settings still puts focus on the bar's Settings, and a press out of Edit plan leaves it there, but the bar stays out of sight and the band, the day names and the rows take presses. Tab into the bar brings it down as before. Edit plan's motion moves the bar unless it holds keyboard focus. Amends the Header card's Out of sight | John's 23:27 screenshot: the bar with "Week 51", Programmes, Ask, Settings and Profile over the band and the day names after Settings. The e2e had stepped round it (`callUpBar`'s "Back to the week leaves it there") |
+| K360 | Folded, the week's bar lays out no tracker's group (`folded:hidden` while not in Edit plan), since nothing reads its width there, and its actions' line is the line's width less its margins. With names under the icons at 390px, [Programmes, Ask] and [Settings, Profile] share one line, 12px in from each edge. Amends K351's build | The same screenshot: the unseen [Add tracker, Delete tracker] pushed the two groups onto a line each, and the line, 12px too wide, ran Ask to the screen's edge |
+| K361 | On a phone in Edit plan a row's grip is level with its name: beside a note line at the top, as before, and in the middle where a row without a note centres its name (K354). Amends K354's build | John's 23:26 screenshot: the grips of Forward fold, Push Ups and Hangs above their names |
+
+How K358–K361 are built (2026-12-20):
+
+- **K358:** `WeekHeader` and `AppNavbar` set `--band-start-w` and `--band-end-w` from the two ends'
+  widths; the three columns are `minmax(var(--band-start-w), 1fr) auto minmax(var(--band-side), 1fr)`,
+  and `--band-side` is `max(var(--band-end-w), var(--bar-groups-w))` (main.css). The auto column
+  grows to the name's width first, and the two `1fr` columns share what is left, each down to its
+  own least width, so the name moves off centre only when it must.
+- **K359:** the overlay bar's classes are `has-[:focus-visible]:translate-y-0` and its shadow;
+  `editBarMotion` reads `:has(:focus-visible)`. A press's programmatic focus doesn't match
+  `:focus-visible` in Chrome or Safari; the keyboard's does.
+- **K360** and **K361:** `AppNavbar` and `TrackerRow` classes.
+- Measured by `e2e/phone-header.spec.ts` (each test seen failing first). Two
+  `e2e/rolling-days.spec.ts` tests pressed the phone bar's week arrows after Settings, which the
+  stuck bar allowed; they press them from the keyboard now. `e2e/labs-header.spec.ts`'s
+  long name on another week now fills the room between the ends rather than staying centred.

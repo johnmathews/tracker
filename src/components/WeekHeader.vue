@@ -59,12 +59,13 @@ const WEEK_BAND =
 /**
  * The name's line (K350): from the toggle's edge, on the margin less 10px, to Work's, in three
  * columns. The two ends share the room the name leaves equally, so it is centred in the band, but
- * never narrower than what they hold: the start the toggle and +, the end Edit plan's groups
- * (--band-side). A name too long to centre between equal ends keeps clear of both, as near the
- * centre as it can be, and the columns are Edit plan's, so it doesn't move as the groups appear.
+ * each is never narrower than what it holds: the start the toggle and + (--band-start-w), the end
+ * Work or Edit plan's groups (--band-side). A name too long to centre between equal ends takes the
+ * narrower end's spare room, clear of both, as near the centre as it can be (K358), and the columns
+ * are Edit plan's, so it doesn't move as the groups appear.
  */
 const NAME_BAND =
-  'full:grid full:grid-cols-[minmax(var(--band-ends-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] full:items-start full:gap-x-(--band-name-gap) full:px-[calc(var(--screen-pad-x)-10px)]'
+  'full:grid full:grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] full:items-start full:gap-x-(--band-name-gap) full:px-[calc(var(--screen-pad-x)-10px)]'
 
 const nameEl = useTemplateRef<HTMLElement>('nameEl')
 /** The name at the title's size while it fits, else smaller, to the section title's (fitBandName). */
@@ -88,17 +89,19 @@ watch(
 )
 watch([bandName, () => store.otherWeek, named], fitName, { flush: 'post' })
 /*
- * The ends' room (--band-ends-w on the band): the wider of its two ends, the toggle and + or Work.
- * main.css takes the wider of that and Edit plan's groups (--bar-groups-w) as each end's column,
- * --band-side, so the name stays centred, and still as the groups appear.
+ * The ends' room, each its own (K358): --band-start-w the toggle and +, --band-end-w Work. main.css
+ * takes the wider of Work and Edit plan's groups (--bar-groups-w) as the end's least width,
+ * --band-side, so the name stays centred while there is room, and still as the groups appear.
  */
 const bandStart = useTemplateRef<HTMLElement>('bandStart')
 const bandEnd = useTemplateRef<HTMLElement>('bandEnd')
 function measureEnds(): void {
   const band = bandEl.value
   if (!band) return
-  const wide = Math.max(bandStart.value?.offsetWidth ?? 0, bandEnd.value?.offsetWidth ?? 0)
-  if (wide > 0) band.style.setProperty('--band-ends-w', `${wide}px`)
+  const start = bandStart.value?.offsetWidth ?? 0
+  const end = bandEnd.value?.offsetWidth ?? 0
+  if (start > 0) band.style.setProperty('--band-start-w', `${start}px`)
+  if (end > 0) band.style.setProperty('--band-end-w', `${end}px`)
 }
 let endsSize: ResizeObserver | undefined
 watch(

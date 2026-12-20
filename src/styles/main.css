@@ -1476,13 +1476,13 @@ table[data-slide-copy] > tbody > tr > th {
   --edit-screen-top: var(--screen-gap-top);
 }
 /* The name centred in the band and in Edit plan's line (K350, as amended): the ends share the
-   room equally, the start never narrower than the wider of the line's own ends (--band-ends-w,
-   measured), the end never narrower than that or Edit plan's groups (--band-side; no groups
-   folded, where they take a line of their own). Both lines have the same columns, so the name
-   doesn't move as the groups appear. */
+   room equally, the start never narrower than the toggle and + (--band-start-w, measured), the
+   end never narrower than Work or Edit plan's groups (--band-side; no groups folded, where they
+   take a line of their own). A long name takes the narrower end's spare room (K358). Both lines
+   have the same columns, so the name doesn't move as the groups appear. */
 [data-slot='week-band'][data-name-title],
 [data-slot='bar-name-line'] {
-  --band-side: max(var(--band-ends-w, 0px), var(--bar-groups-w, 0px));
+  --band-side: max(var(--band-end-w, 0px), var(--bar-groups-w, 0px));
 }
 [data-slot='bar-name'] [data-slot='title-field'] {
   display: block;

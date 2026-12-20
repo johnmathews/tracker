@@ -617,11 +617,11 @@ describe('the planner’s screens (K24–K27)', () => {
     })
   })
 
-  it('has no strip along the top edge, and floats the bar only for focus (K79, K80)', () => {
+  it('has no strip along the top edge, and floats the bar only for keyboard focus (K79, K80, K359)', () => {
     mountApp()
     expect(wrapper.find('div[aria-hidden="true"].fixed').exists()).toBe(false)
     expect(bar().classes()).toContain('-translate-y-[110%]')
-    expect(bar().classes()).toContain('focus-within:translate-y-0')
+    expect(bar().classes()).toContain('has-[:focus-visible]:translate-y-0')
   })
 
   it('sets a long week a size smaller and measures again until it fits, where text narrows less than its size (K300)', () => {

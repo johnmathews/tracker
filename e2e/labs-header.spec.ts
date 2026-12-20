@@ -373,7 +373,7 @@ test.describe('a phone upright, 390×844', () => {
     expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
   })
 
-  test('on another week the link follows the name, which drops and is cut, and the band keeps its height', async ({
+  test('on another week the link follows the name, which drops, is cut and fills the room between the ends, and the band keeps its height', async ({
     page,
   }) => {
     await openApp(page, { seed: seed('Strength & Mobility') })
@@ -389,9 +389,18 @@ test.describe('a phone upright, 390×844', () => {
     expect(
       Math.abs(linkBox.y + linkBox.height / 2 - (look.top + look.height / 2)),
     ).toBeLessThanOrEqual(2)
-    // The name and the link, one unit, centred in the band.
-    const unit = (look.left + linkBox.x + linkBox.width) / 2
-    expect(Math.abs(unit - 390 / 2), 'the unit centred').toBeLessThanOrEqual(1)
+    // The name and the link, one unit, too wide to centre between equal ends: it takes the room
+    // the narrower end leaves spare (Work, here), clear of + and of Work, as near the centre as it
+    // can be (K350, K358).
+    const start = (await band(page).locator('[data-slot="band-start"]').boundingBox())!
+    const end = (await band(page).locator('[data-slot="band-end"]').boundingBox())!
+    expect(look.left).toBeGreaterThanOrEqual(start.x + start.width)
+    expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(end.x)
+    const room = end.x - (start.x + start.width)
+    // The room less the two 4px gaps between the columns.
+    expect(linkBox.x + linkBox.width - look.left, 'fills the room').toBeGreaterThanOrEqual(
+      room - 8 - 2,
+    )
     expect(look.size).toBeGreaterThanOrEqual(await sizeOf(page, '--fs-section'))
   })
 })

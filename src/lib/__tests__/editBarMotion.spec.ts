@@ -63,17 +63,25 @@ describe('the Edit plan bar easing in and out (K210)', () => {
     )
   })
 
-  it('leaves a bar holding focus where it is, floated by focus, and moves only the page', () => {
+  it('leaves a bar holding keyboard focus where it is, floated by it, and moves only the page (K359)', () => {
     for (const reduced of [false, true]) {
       for (const entering of [true, false]) {
         const bar = el()
         const page = el()
-        vi.spyOn(bar, 'matches').mockImplementation((q: string) => q === ':focus-within')
+        vi.spyOn(bar, 'matches').mockImplementation((q: string) => q === ':has(:focus-visible)')
         playEditBarMotion({ bar, page, entering, moved: entering ? -73 : 73, reduced })
         expect(bar.animate).not.toHaveBeenCalled()
         expect(page.animate).toHaveBeenCalledTimes(reduced ? 0 : 1)
       }
     }
+  })
+
+  it('moves a bar whose focus a press left there, which is out of sight (K359)', () => {
+    const bar = el()
+    const page = el()
+    vi.spyOn(bar, 'matches').mockImplementation((q: string) => q === ':focus-within')
+    playEditBarMotion({ bar, page, entering: false, moved: 73, reduced: false })
+    expect(bar.animate).toHaveBeenCalledTimes(1)
   })
 
   it('leaves a bar that stays out of sight alone on a short screen, and moves only the page (K284)', () => {

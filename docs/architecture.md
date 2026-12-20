@@ -1726,8 +1726,9 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `--band-ends-end` 34px, K304) and `fitTitle` sets a week too long for it a size smaller (K300). After
   a week change `App.vue` rests the tracker that was on show under the band again
   (`trackerInView`, `restOnTracker`, K234). Edit plan's bar is sticky, so the page sits below it
-  and it covers nothing. The only floating bar left is `focus-within`, which slides the fixed bar
-  over the screens for the keyboard; Escape takes focus out of it (`useBarEscape`).
+  and it covers nothing. The only floating bar left is `has-[:focus-visible]`, which slides the
+  fixed bar over the screens for the keyboard and not for focus a press left in it (K359); Escape
+  takes focus out of it (`useBarEscape`).
   `html.planner-screens` turns off text selection and the iOS callout outside fields, popovers and
   dialogs, for a day box's own long press (K201). The bar is moved out of view with a transform,
   never hidden, so its controls stay reachable by Tab.

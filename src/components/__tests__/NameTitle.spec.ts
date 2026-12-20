@@ -115,7 +115,7 @@ describe('Tracker name as the title: the band (K350)', () => {
     expect(band().classes()).toEqual(
       expect.arrayContaining([
         'full:grid',
-        'full:grid-cols-[minmax(var(--band-ends-w,0px),1fr)_auto_minmax(var(--band-side),1fr)]',
+        'full:grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)]',
       ]),
     )
     expect(band().get('[data-slot="band-title"]').classes()).toContain('justify-center')
@@ -213,7 +213,7 @@ describe('Tracker name as the title: Edit plan’s bar is the band’s line (K35
     expect(bar().get('[data-slot="bar-name-line"]').classes()).toEqual(
       expect.arrayContaining([
         'grid',
-        'grid-cols-[minmax(var(--band-ends-w,0px),1fr)_auto_minmax(var(--band-side),1fr)]',
+        'grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)]',
       ]),
     )
     expect(bar().get('[data-slot="bar-name"]').classes()).toContain('justify-center')

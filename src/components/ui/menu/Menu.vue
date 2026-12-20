@@ -70,8 +70,8 @@ const PanelId = defineComponent({
   wrap, passing over the header; an item's select, Escape or a press outside closes it, and Reka
   returns focus to the trigger, unless the item went to another address. It is not modal (K106): Tab or a press elsewhere closes it, and the
   page behind stays readable, as for the Popover card. It renders in place, not in a portal: inside
-  the Header it stays within the banner landmark, and focus inside it keeps the Header's
-  focus-within, so the bar the keyboard floated over the week doesn't slide away under it.
+  the Header it stays within the banner landmark, and keyboard focus inside it keeps the Header's
+  `:has(:focus-visible)`, so the bar the keyboard floated over the week doesn't slide away under it.
 -->
 <template>
   <DropdownMenuRoot v-model:open="open" :modal="false">

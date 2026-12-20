@@ -1,4 +1,4 @@
-A grip that carries what it leads, by pointer or by keyboard: a row of the week's plan in Edit plan, as a 44px button (K276), or a section's tile on an activity's page while it is arranged (K334).
+A grip that carries what it leads, by pointer or by keyboard: a row of the week's plan in Edit plan, as a 44px button (K276); on a phone at the end of the row's name line, level with the name, in the middle where a row without a note centres its name (K354, K361), or a section's tile on an activity's page while it is arranged (K334).
 
 ## Use
 
