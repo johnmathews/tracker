@@ -47,10 +47,31 @@ questions, not faults.
 ## 5. Open
 
 - **Add tracker's icon:** John asked to see alternatives to the second "+" in Edit plan. From the
-  mockup `261221-today-loop-and-add-tracker` he picked D, `layers-plus`. Built in a follow-up.
+  mockup `261221-today-loop-and-add-tracker` he picked D, `layers-plus`. Built as K362 (§6).
 - **Today's border on a phone:** John, after the fixes: "can we have one big loop around all the
   activities for day, instead of each individual activity on today's column being in its own
   box?" Shown the options in the same mockup, he chose none: "Let's remove the loop option
-  entirely and just have the current day highlighted as with existing options." Built in a
-  follow-up, once its scope is confirmed.
+  entirely and just have the current day highlighted as with existing options." Asked where:
+  "Everywhere". Built as K363 (§6).
 - **Names on touch:** left to the Labs switch ("Leave as is").
+
+## 6. The two follow-ups (K362, K363)
+
+Both built on 2026-12-21 from the mockup `261221-today-loop-and-add-tracker`, now marked decided
+(`docs/decisions.md` §4.57).
+
+- **K362, Add tracker's icon.** Lucide's `layers-plus` in place of `plus` in Edit plan's bar, so it
+  no longer reads as a second "+" under the band's Add exercise. The Header and BarAction cards and
+  the style guide's bar draw it. A unit test checks the icon.
+- **K363, Today's highlight.** No line anywhere. A colour fills today's day name: the heading's
+  cell on a laptop, as K353's fill drew it, and the name's button on a phone. The "Fill today's
+  name" switch is gone, and Labs calls the setting "Today's highlight". The key stays `todayBorder`,
+  so nothing migrates. The API keeps `todayFill` (stored, validated, exported); the app stopped
+  reading and sending it, which was clean because a body without the key keeps the saved value.
+- **What went with the line.** The rows' cells no longer carry `data-today`, and `todayAt` (today's
+  place inside a cell across several days) is gone, since nothing painted them any more. Today's
+  heading and its copy over a sideways grid keep `data-today` for the fill. `--today-w` went too.
+- **Testing "no line".** The e2e spec records every border, outline and box-shadow in the grid and
+  the names' copy under None, then checks each colour paints exactly the same lines. Its first run
+  failed on a pseudo-element now drawn (the heading's fill) that had been skipped under None; an
+  undrawn pseudo-element now counts as one with no lines.

@@ -8,7 +8,7 @@ import { useGridNav } from '@/composables/gridNav'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { playDaySlide, takeDays } from '@/lib/daySlide'
 import { STRIP_REST_MS, lastOnShow, leftFor, nearStart } from '@/lib/dayStrip'
-import TrackerRow, { todayAt, type PausedLine } from '@/components/TrackerRow.vue'
+import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
 import {
   blocksOf,
@@ -688,11 +688,9 @@ watch(
   (or a rolling window's 7 or 14, the last today, K243)
   hairline rules between rows, an ink rule under the header, no boxes and no
   card around it. Today has no band (K36): only its name for a screen reader says it, unless
-  Settings › Labs › Today's border has a colour (K352). Then main.css draws a line round today's
-  column, from the root's `data-today-border`, and fills today's name with it under Fill today's
-  name (K353). Every cell of today's column carries `data-today` for it: the heading, each row's
-  cell of every kind, the empty tracker's row, the copy of the names and the sliding copies, which
-  clone the grid.
+  Settings › Labs › Today's highlight has a colour (K363). Then main.css fills today's day name
+  with it, from the root's `data-today-border`, and draws no line anywhere. Today's heading and its
+  copy over a sideways grid carry `data-today` for it (the sliding copies clone the grid).
 
   On screen the table is a CSS grid (its row groups and body rows `display: contents`, so the
   explicit roles carry the table's meaning). Its heading row is a subgrid row across it, sticky
@@ -971,8 +969,7 @@ watch(
            so its days stand where a short list's do. The button is `contain: inline-size`, so
            however long its words it never widens the column. Folded it is grid row 2 under the
            names, across the grid, and a 14-day window's days scroll under its button, held at the
-           left edge as a name is. The second cell only carries the row's rule across the days,
-           and today's place for its border (K352). -->
+           left edge as a name is. The second cell only carries the row's rule across the days. -->
         <tr
           v-if="emptyAdd"
           role="row"
@@ -1006,8 +1003,6 @@ watch(
             aria-hidden="true"
             :colspan="days.length"
             class="screen:col-[2/-1] screen:row-start-2 screen:border-b screen:border-line folded:hidden"
-            :style="todayAt(days) ?? undefined"
-            :data-today="todayAt(days) ? 'true' : undefined"
           ></td>
         </tr>
         <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the

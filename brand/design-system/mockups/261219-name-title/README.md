@@ -25,7 +25,7 @@ border offers. Decided in round 1, and drawn in every window:
 
 Stays as it is: the rows, the boxes, the keys, the week swipe, short screens and paper.
 
-**Status:** decided: no week line; today's border in five Labs colours plus Fill today's name; three separate Labs settings; Edit plan groups [Add tracker, Delete tracker] [Programmes, Ask] [Settings, Print, Full screen, Profile], Work in normal mode only (K350–K353)
+**Status:** decided: no week line; today's border in five Labs colours plus Fill today's name; three separate Labs settings; Edit plan groups [Add tracker, Delete tracker] [Programmes, Ask] [Settings, Print, Full screen, Profile], Work in normal mode only (K350–K353). The border and Fill today's name were superseded on 2026-12-21 by K363 (mockup `261221-today-loop-and-add-tracker`): no line, today's name filled
 
 **Built:** K350 (Tracker name as the title), K351 (Edit plan's three groups, also with the switch off), K352 (Today's border) and K353 (Fill today's name), 2026-12-19/20. Two changes in the build. The "Back to" chevron (K42) goes under the switch (John, 2026-12-20: "Drop it under the switch (Recommended)"). The name is centred in the band, as the week title is, not started after the + as drawn here (John, 2026-12-20, after trying it: "the tracker name should be centered").
 

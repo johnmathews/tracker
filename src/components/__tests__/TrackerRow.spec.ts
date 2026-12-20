@@ -247,58 +247,27 @@ describe('TrackerRow on a rest day (K218, K224)', () => {
   })
 })
 
-describe('TrackerRow’s cells in today’s column (K352)', () => {
+describe('TrackerRow’s cells in today’s column (K363)', () => {
   const today = DAYS.map((d, i) => ({ ...d, isToday: i === 4 }))
-  const flags = () => [...document.querySelectorAll('td')].map((c) => c.getAttribute('data-today'))
 
-  it('flags today’s cell for the border, and no other day’s', () => {
+  it('flags no cell for today: only the day name is highlighted, and no line runs round a cell', () => {
     mountRow(undefined, { days: today })
-    expect(flags()).toEqual([null, null, null, null, 'true', null, null])
-    // The flag is the cell's: its DayMark keeps its own.
-    expect(document.querySelectorAll('td[data-today] [data-slot="day-mark-button"]')).toHaveLength(
-      1,
-    )
+    expect(document.querySelectorAll('td[data-today]')).toHaveLength(0)
+    // Today's DayMark keeps its own flag, which says nothing about a line.
+    expect(document.querySelectorAll('[data-slot="day-mark"][data-today="true"]')).toHaveLength(1)
   })
 
-  it('flags today’s cell when its week doesn’t plan the item (K244)', () => {
-    const planned = [true, true, true, true, false, true, true]
-    mountRow(undefined, { days: today, planned })
-    expect(document.querySelector('[data-testid="day-off"]')!.getAttribute('data-today')).toBe(
-      'true',
+  it('flags neither an unplanned day nor a paused stretch that holds today, nor places today in it', () => {
+    mountRow(undefined, { days: today, planned: [true, true, true, true, false, true, true] })
+    expect(document.querySelector('[data-testid="day-off"]')!.hasAttribute('data-today')).toBe(
+      false,
     )
-  })
-
-  it('places today’s column inside a paused row’s single cell, as its share of the cell', () => {
+    wrapper?.unmount()
     mountRow(undefined, { days: today, paused: { lead: 'Paused.', reason: null } })
     const cell = document.querySelector<HTMLElement>('[data-testid="paused-row"]')!
-    expect(cell.getAttribute('data-today')).toBe('true')
-    // Friday, 4 of 7: from 57.1429% of the cell, a seventh of it wide.
-    expect(cell.style.getPropertyValue('--today-from')).toBe('57.1429%')
-    expect(cell.style.getPropertyValue('--today-span')).toBe('14.2857%')
-  })
-
-  it('flags only the paused stretch that holds today, measured across that stretch (K243)', () => {
-    const days = [
-      ...DAYS.map((d) => ({ ...d, key: `${d.key}a` })),
-      ...DAYS.map((d, i) => ({ ...d, isToday: i === 6 })),
-    ]
-    const knee = { lead: 'Paused.', reason: 'Knee.' }
-    const rest = { lead: 'Paused until Mon 2 Nov.', reason: null }
-    mountRow(undefined, {
-      days,
-      marks: Array(14).fill(null),
-      paused: [...Array(7).fill(knee), ...Array(3).fill(null), ...Array(4).fill(rest)],
-    })
-    const cells = [...document.querySelectorAll<HTMLElement>('[data-testid="paused-row"]')]
-    expect(cells.map((c) => c.getAttribute('data-today'))).toEqual([null, 'true'])
-    expect(cells[1]!.style.getPropertyValue('--today-from')).toBe('75.0000%')
-    expect(cells[1]!.style.getPropertyValue('--today-span')).toBe('25.0000%')
-    expect(cells[0]!.style.getPropertyValue('--today-from')).toBe('')
-  })
-
-  it('flags nothing in a week without today', () => {
-    mountRow(undefined, { paused: { lead: 'Paused.', reason: null } })
-    expect(document.querySelectorAll('[data-today]')).toHaveLength(0)
+    expect(cell.hasAttribute('data-today')).toBe(false)
+    expect(cell.style.getPropertyValue('--today-from')).toBe('')
+    expect(cell.style.getPropertyValue('--today-span')).toBe('')
   })
 })
 

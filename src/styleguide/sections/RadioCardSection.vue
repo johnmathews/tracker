@@ -36,8 +36,8 @@ const COLOURS = [
   { value: 'sand', label: 'Sand' },
 ]
 
-// Settings › Labs › Today's border (K352): None, then the five colours, each ending in its swatch,
-// "Sat" in its border; filled while Fill today's name is on (K353).
+// Settings › Labs › Today's highlight (K363): None, then the five colours, each ending in its
+// swatch, "Sat" filled with the colour as today's name is, with no line.
 const BORDERS = [
   { value: 'none', label: 'None' },
   { value: 'orange', label: 'Orange' },
@@ -49,7 +49,6 @@ const BORDERS = [
 
 const chosen = ref('ticks')
 const border = ref('orange')
-const borderFilled = ref('pale-red')
 const colour = ref('green')
 const animation = ref('pop')
 const focus = ref('squiggles')
@@ -110,11 +109,13 @@ const access = ref('read')
         </template>
       </RadioCard>
     </StateExample>
-    <StateExample state="A today swatch in columns: Today’s border in Labs, Orange chosen (K352)">
+    <StateExample
+      state="A today swatch in columns: Today’s highlight in Labs, Orange chosen, each swatch filled with its colour (K363)"
+    >
       <RadioCard
         id="sg-radio-card-today"
         v-model="border"
-        label="Today’s border"
+        label="Today’s highlight"
         :options="BORDERS"
         columns
         class="max-w-xl"
@@ -123,24 +124,6 @@ const access = ref('read')
           <RadioCardTodaySwatch
             v-if="option.value !== 'none'"
             :colour="option.value as Exclude<TodayBorder, 'none'>"
-          />
-        </template>
-      </RadioCard>
-    </StateExample>
-    <StateExample state="The same with Fill today’s name on: each swatch filled (K353)">
-      <RadioCard
-        id="sg-radio-card-today-filled"
-        v-model="borderFilled"
-        label="Today’s border"
-        :options="BORDERS"
-        columns
-        class="max-w-xl"
-      >
-        <template #picture="{ option }">
-          <RadioCardTodaySwatch
-            v-if="option.value !== 'none'"
-            :colour="option.value as Exclude<TodayBorder, 'none'>"
-            fill
           />
         </template>
       </RadioCard>

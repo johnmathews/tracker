@@ -735,7 +735,6 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.iconNames !== ls.iconNames ||
     bs.nameTitle !== ls.nameTitle ||
     bs.todayBorder !== ls.todayBorder ||
-    bs.todayFill !== ls.todayFill ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
     // No key and `{}` are both every page as it comes (K66).
@@ -991,12 +990,15 @@ export const useSyncStore = defineStore('sync', () => {
   function iconNames(): Pick<KnownSettings, 'iconNames'> {
     return planner.iconNamesKnown ? { iconNames: planner.iconNames } : {}
   }
-  /** The header experiment's three Labs settings to send and compare, each once known. */
-  function headerLabs(): Pick<KnownSettings, 'nameTitle' | 'todayBorder' | 'todayFill'> {
+  /**
+   * The header experiment's Labs settings to send and compare, each once known: Tracker name as
+   * the title and Today's highlight. The account's `todayFill` (K353) draws nothing since K363, so
+   * it is neither sent nor compared; the server keeps it.
+   */
+  function headerLabs(): Pick<KnownSettings, 'nameTitle' | 'todayBorder'> {
     return {
       ...(planner.nameTitleKnown ? { nameTitle: planner.nameTitle } : {}),
       ...(planner.todayBorderKnown ? { todayBorder: planner.todayBorder } : {}),
-      ...(planner.todayFillKnown ? { todayFill: planner.todayFill } : {}),
     }
   }
 
@@ -1914,8 +1916,6 @@ export const useSyncStore = defineStore('sync', () => {
         planner.nameTitleKnown,
         planner.todayBorder,
         planner.todayBorderKnown,
-        planner.todayFill,
-        planner.todayFillKnown,
         planner.goals,
         planner.limits,
         planner.itemSections,

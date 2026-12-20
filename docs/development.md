@@ -145,8 +145,9 @@ icon and favicon with `python3 scripts/app_icon.py` and commit what it writes in
 clock is fixed to Wednesday 21 October 2026, so every run sees the same week. The mock
 (`e2e/support.ts`) answers `GET /api/state` with details by item and week (`detailsByWeek`, K194) and keeps the tracker, plan,
 mark and details writes, so a later read returns what the app wrote. `labsOn(picks)` is a `seed`
-for `openApp` that saves the header Labs settings (the `HeaderLabs` type: `nameTitle`,
-`todayBorder` and `todayFill`) on the account, on top of any settings an earlier seed gave;
+for `openApp` that saves the header Labs settings (the `HeaderLabs` type: `nameTitle` and
+`todayBorder`, and `todayFill` for an account from before K363, which the app ignores) on the
+account, on top of any settings an earlier seed gave;
 `nameTitleOn` is `labsOn({ nameTitle: true })`.
 
 A test that fails at random is removed, not skipped or retried until it passes. A flaky test costs
@@ -200,9 +201,10 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
 - `labs.spec.ts`: Settings › Labs. The Activity sections look saves and is still picked after a
   reload (K325). Names under the icons (K336), turned on, saves with the account, and a second
   device on the same account shows every name in the band and the bar after a reload, the
-  arrows bare and no Tooltip on a named action. Tracker name as the title, Today's border and Fill
-  today's name (K350, K352, K353) each save on their own and a reload keeps them; Labs shows the
-  account's picks and sends nothing for them.
+  arrows bare and no Tooltip on a named action. Tracker name as the title and Today's highlight (K350,
+  K363) each save on their own, the highlight under `todayBorder` with no `todayFill`, and a reload
+  keeps them; Fill today's name and "Today's border" are gone; Labs shows the account's picks, an
+  old `todayFill` included, and sends nothing for them.
 - `labs-header.spec.ts`: Tracker name as the title (K350, K351, mockup `261219-name-title`). At
   1280×800 and 1440×900 the band's title is the tracker on show's name, centred, the h1 still the
   week and no title line over the grid; the gear toggles Edit plan and only the right-hand groups
@@ -219,11 +221,14 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   bar out of sight and the band pressable, while keyboard focus still brings it down; with names,
   the week's bar keeps its groups on one line inside the window, with Ask or without; in Edit plan
   a row's grip is level with its name, with a note or without.
-- `today-border.spec.ts`: Today's border (K352, K353, mockup `261219-name-title`). On a laptop, in
-  both themes, each colour measures 3:1 on every ground and its filled name 4.5:1, computed in the
-  test since axe can't see them; unfilled, the name keeps its own ink and a rest band shows inside
-  the line; None marks nothing (K36). Folded and on a phone's strip, a box round today's name, each
-  of its boxes and the names' copy, and None marks nothing.
+- `today-border.spec.ts`: Today's highlight (K363, mockup `261221-today-loop-and-add-tracker`).
+  On a laptop at 1280×900, in both themes, each colour fills today's heading down to the day names'
+  rule, 6px in from the column's edges and rounded at the top, over a rest band, its words in the
+  colour's `-on` at 4.5:1 or more on the fill, computed in the test since axe can't see it; an
+  account's stored `todayFill` off doesn't stop the fill; None marks nothing (K36). Folded at
+  375×800 and on a phone's strip at 390×844, the name's button (and the names' copy) is filled with
+  no ring. "No line anywhere" is measured as every border, outline and box-shadow in the grid and
+  the names' copy being the same as with None, in every colour.
 - `row-lines.spec.ts`: a two-line row's name line (K354): a row without a note centres its name
   line in the row, level with its grip; a row with a note keeps its name on the first line and its
   note on the second.
@@ -548,9 +553,9 @@ listed in [api.md](api.md) §10):
   skip-unchanged writes, storage that throws, a cardio item's time and distance and no default
   cardio (K90), `migrateKeyPrefix` moving `fitness-planner-` and
   `exercise-planner-` keys to `tracker-`, the newer name's copy winning (K44), and
-  `normalisePortableSettings` keeping `shadeWeeks` only as a boolean (K301), `nameTitle` and
-  `todayFill` only as booleans, and `todayBorder` only as None or one of the five colours, Orange
-  first, else each left out and read as off (K350, K352, K353).
+  `normalisePortableSettings` keeping `shadeWeeks` only as a boolean (K301), `nameTitle` only as
+  a boolean, and `todayBorder` only as None or one of the five colours, Orange first, else each
+  left out and read as off (K350, K352), and leaving `todayFill` out whatever it holds (K363).
 - `src/lib/__tests__/plans.spec.ts`: which week's plan a week shows (own, carried forward, earliest,
   none) and plan copies; day values (K286): `changeFrom` counting a change from a day (reps and
   seconds moving together), the normaliser dropping what doesn't fit, and `planChanges`.
@@ -855,8 +860,8 @@ listed in [api.md](api.md) §10):
   (merged into the settings key), the keys from before accounts never being written, and
   `savedSettings` (tracked in memory, set by adopting or changing settings, never by the theme),
   no shade until the account's Shade even weeks is known, and the stand-in never sent (K301),
-  the header experiment read as off until each of its settings is known, never a stand-in sent
-  (K350, K352, K353),
+  the header experiment read as off until each of its settings is known, never a stand-in sent,
+  and `todayFill` never sent (K350, K363),
   no note kept in the week (an exercise's notes are its details), and `clear` forgetting the
   details too.
 - `src/stores/__tests__/plannerWindow.spec.ts`: the Week view's columns (K243): Mon–Sun by
@@ -976,9 +981,10 @@ listed in [api.md](api.md) §10):
     the solid and hatch drawings unable to empty a `great-solid` day (K41);
   - `importFile`: queued writes first, then one server import and a read; offline, refused, a
     full account (`quota`), 401, and nobody signed in.
-  - the header experiment (K350, K352, K353): the three sent in one settings write and cached,
-    another device reading them, a setting never sent before it is read when starting from an
-    older tab's cache, and `diff` finding a changed setting and a first pick of each.
+  - the header experiment (K350, K363): the two sent in one settings write and cached, another
+    device reading them, a setting never sent before it is read when starting from an older tab's
+    cache, an account's `todayFill` neither cached nor sent and kept by the server, and `diff`
+    finding a changed setting and a first pick of each.
   - `hold` and `release` (nothing sent or read while on hold, the stores kept, replies on their way
     ignored) and `rename` (the cache, outbox and runs moved to a kept demo's name);
   - Shade even weeks (K301): the switch sent in one settings write and cached, another device
@@ -1022,9 +1028,10 @@ listed in [api.md](api.md) §10):
   device remembers, and the drawer on a phone.
 - `src/components/__tests__/SettingsAsk.spec.ts`: Settings' tabs (Appearance, Daily goal, Your
   data, Connections; no goals and no Sign out on any, K107, K119), each test opening its tab by
-  address; Labs' header experiment (K350, K352, K353): three settings after Names under the icons,
-  each off or None, Fill today's name hidden while None, each saving on its own, a colour showing
-  Fill, a reload keeping all three, and None again hiding Fill and keeping its saved value; Daily goal, on by default, unknown until read
+  address; Labs' header experiment (K350, K363): two settings after Names under the icons, off and
+  None, labelled Tracker name as the title and Today's highlight, filled swatches, no Fill today's
+  name, each saving on its own under its key with no `todayFill`, a reload keeping both, and an
+  account's saved `todayFill` left unread, unsent and kept by the server; Daily goal, on by default, unknown until read
   (K85); turned off it saves with the account, hides both steppers and every met day (exercises and
   foods), and back on the numbers return; an off read from the account goes with the next settings
   write. Week view (K243) saves with the account. Shade even weeks (K301) is a Switch under
@@ -1095,15 +1102,14 @@ listed in [api.md](api.md) §10):
 - `src/components/__tests__/TrackerRow.spec.ts`: one row on its own: a note's popover opening with
   the note rendered and its link opening a new tab, no note line without a note or with an empty
   one (K43), a long note kept to one line in the row and whole in a panel that scrolls, and no
-  Remove cell (K120); today's cell flagged for the border (`data-today`) and no other day's, also
-  when its week doesn't plan the item, and placed as its share of a paused row's cell or of the
-  paused stretch that holds it (K352).
+  Remove cell (K120); no cell flagged for today (`data-today`), nor an unplanned day's or a
+  paused stretch's, which places no share of today either: only the day name is highlighted
+  (K363), and today's DayMark keeps its own flag.
 - `src/components/__tests__/TrackerGrid.spec.ts`: one grid on its own: the names and the seven days
   with no Remove column or header (K120), and a day's press emitted as the item, the day and the
-  press: `add`, `back` (Backspace) or `empty` (Delete) (K201); today's heading and today's cell in
-  every row flagged and no other column, today placed inside an empty tracker's row, a folded
-  group's cells, an open group's heading and the sideways grid's copy of the names, and nothing
-  flagged in a week without today (K352).
+  press: `add`, `back` (Backspace) or `empty` (Delete) (K201); today's heading and the sideways grid's
+  copy of the names flagged, and no row's cell, nothing in an empty tracker's row and nothing in a
+  group's cells, folded or open (K363).
 - `src/components/__tests__/NameTitle.spec.ts`: Tracker name as the title (K350, K351) in the
   mounted app: the band names the tracker on show, centred while it fits (each end keeping its own least width, K358) with Work at the
   right one and View current week after the name, the week kept as its h1, and today's band with
@@ -1202,7 +1208,7 @@ listed in [api.md](api.md) §10):
   (K316, K318), and the A key opening the add page with focus back on the edit toggle; Delete tracker (K122: from the bar, asking first, gone from this week and the weeks
   after, the week before keeping it with its marks, focus staying on the bar's Delete tracker,
   which names the tracker that takes the screen, or the bar's Add tracker when none is left); the skip
-  link going to the first tracker; and Add tracker and New tracker (K124, K125, K322: a modal over
+  link going to the first tracker; and Add tracker, Lucide's `layers-plus` and not a bare + (K362), and New tracker (K124, K125, K322: a modal over
   Edit plan titled "New tracker", the trackers list with each tracker's kind and size, a
   programme's run as "a programme, week 3 of 12", the new tile following the name and kind, Cancel
   and Add tracker in the foot; the

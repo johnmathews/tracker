@@ -1,0 +1,211 @@
+/* The week and Edit plan's header this mockup draws (Header, BarAction, IconButton, Tooltip,
+   PlannerScreen, TitleField, WeekGrid, TrackerRow, GroupRow, DayMark), on a phone upright
+   (390 × 844, folded) and a laptop (1440 × 900, unfolded) for comparison. One frame (.fs) is one
+   window at its real size in pixels; proto.js scales it down to the page, or crops it at real size.
+   Colours and fonts are the system's tokens (today's colours are the `today-*` tokens, K352); the
+   proposed values are the --candidate-* properties. */
+
+/* The proposed values, declared on every themed subtree (and .fs), so a value that names a token
+   resolves in that subtree's theme, and the page's contrast measures see them too. */
+:root, [data-theme], .fs {
+  /* Q1: the loop's corners: the rest box's 8px folded (K230), the laptop's 14px top and 12px foot. */
+  --candidate-loop-r: 8px;
+  /* Q1 C: the tint inside the loop, the border's colour at 8% over the page. */
+  --candidate-today-tint-mix: 8%;
+  --candidate-today-tint: color-mix(in srgb, var(--today-line) var(--candidate-today-tint-mix), var(--canvas));
+  /* Q1 B: the clear space either side of the words where the loop steps behind them. */
+  --candidate-knockout-pad: 4px;
+}
+/* Today's colour, per window (main.css: data-today-border). */
+.fs, .ic-strip { --today-line: var(--today-orange); --today-on: var(--today-orange-on); }
+[data-today="pale-red"] { --today-line: var(--today-pale-red); --today-on: var(--today-pale-red-on); }
+[data-today="ink"] { --today-line: var(--today-ink); --today-on: var(--today-ink-on); }
+[data-today="violet"] { --today-line: var(--today-violet); --today-on: var(--today-violet-on); }
+[data-today="sand"] { --today-line: var(--today-sand); --today-on: var(--today-sand-on); }
+/* The rest day colour: green, the default. */
+.fs { --rest: var(--rest-green); --rest-band: var(--rest-band-green); }
+
+.device { position: relative; width: 100%; }
+.device[data-zoom="1"] { overflow-x: auto; overflow-y: hidden; }
+.device > .view { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden;
+                  border: 1px solid var(--line); border-radius: 10px; box-sizing: content-box; }
+.device > .view[data-crop] { border-style: dashed; border-radius: 4px; }
+.fs {
+  position: absolute; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+}
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs p, .fs h1, .fs h2 { margin: 0; }
+.fs svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.fs .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fs [data-keep] > * { visibility: hidden; }
+
+/* The planner's sizes (main.css). The phone, folded (n = 1); the laptop, u = 1.125. */
+.fs[data-shape="phone"] {
+  --u: 0.75px;
+  --pad-x: 16px; --pad-top: 34px; --week-pad-bottom: 8px; --title: 30px;
+  --gap-top: 10px; --ib: 44px; --ibi: 26px; --name: 20px; --chip: 18px; --day: 20px;
+  --boxes: 52px; --bar-gap: 4px; --bar-name: 16px; --tile-pad-x: 4px;
+  --rest-inset: 3px; --rest-box-y: 4px; --rest-foot-px: 6px;
+  --head-btn: max(44px, calc(var(--day) * 1.25 + 26px));
+  --row-name-lh: calc(var(--name) * 1.2); --row-note-lh: calc(var(--chip) * 1.35);
+  border-radius: 28px;
+}
+.fs[data-shape="laptop"] {
+  --u: 1.125px; --g: 1.125px;
+  --pad-x: calc(var(--u) * 48); --pad-top: calc(var(--u) * 28); --week-pad-bottom: calc(var(--u) * 12);
+  --title: max(30px, calc(var(--u) * 40)); --gap-top: calc(var(--u) * 12);
+  --ib: max(44px, calc(var(--u) * 48)); --ibi: max(26px, calc(var(--u) * 30));
+  --name: max(20px, calc(var(--u) * 27)); --chip: max(18px, calc(var(--u) * 19)); --day: max(20px, calc(var(--u) * 27));
+  --name-w: calc(var(--u) * 320); --row: calc(var(--g) * 82);
+  --rest-inset: 6px; --rest-foot-px: calc(var(--u) * 9 + 3px);
+  --head-btn: max(44px, calc(var(--day) * 1.25 + 30px));
+  --bar-gap: calc(var(--u) * 8); --bar-name: max(14px, calc(var(--u) * 14)); --tile-pad-x: calc(var(--u) * 6);
+  --today-w: max(2px, calc(var(--u) * 3));
+}
+.fs { --today-w: max(2px, calc(var(--u) * 3)); }
+
+/* ---- IconButton: --ib square, the icon at --ibi; its Tooltip (ink, on-ink 14px semibold). ---- */
+.fs .ib { position: relative; width: var(--ib); height: var(--ib); flex: none; display: grid; place-items: center;
+          border-radius: var(--radius-md); cursor: pointer; color: var(--ink); }
+.fs .ib[data-tone="sec"] { color: var(--ink-secondary); }
+.fs .ib svg.i, .fs .tile svg.i { width: var(--ibi); height: var(--ibi); }
+.fs .ib:hover { background: var(--tile); color: var(--ink); }
+.fs .ib[aria-pressed="true"], .fs .tile[aria-pressed="true"] { background: var(--tile); color: var(--ink); }
+.fs .ib:focus-visible, .fs .tile:focus-visible, .fs .tf:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fs .tip { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 40; white-space: nowrap;
+           background: var(--ink); color: var(--on-ink); font: 600 14px / 1.2 var(--font-sans);
+           padding: 6px 10px; border-radius: var(--radius-sm); pointer-events: none; visibility: hidden; }
+.fs .ib:hover .tip, .fs .ib:focus-visible .tip { visibility: visible; }
+/* Names under the icons (K336): a tile, the icon over its name, as wide as its name. */
+.fs .tile { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 2px; min-width: var(--ib); padding: 3px var(--tile-pad-x); border-radius: var(--radius-md); cursor: pointer; color: var(--ink); }
+.fs .tile .nm { font: 600 var(--bar-name) / 1.3 var(--font-sans); white-space: nowrap; }
+.fs .tile[data-tone="sec"], .fs .tile[data-tone="sec"] .nm { color: var(--ink-secondary); }
+.fs .tile:hover { background: var(--tile); }
+
+/* ---- The band (K350): one line, the gear and + at its start, the name centred, Work at the end;
+   folded Edit plan adds the bar's groups on a line under it (K351). ---- */
+.fs .nb { position: relative; z-index: 8; flex: none; background: var(--canvas); padding: var(--pad-top) 6px var(--week-pad-bottom); border-bottom: 1px solid var(--line); }
+.fs[data-shape="laptop"] .nb { padding: var(--pad-top) calc(var(--pad-x) - 10px) var(--week-pad-bottom); border-bottom-color: transparent; }
+.fs .nb .bline { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 4px; }
+.fs .nb .lft { display: flex; align-items: center; justify-self: start; }
+.fs .nb .rgt { display: flex; align-items: center; justify-self: end; }
+.fs .nb .ttl { min-width: 0; text-align: center; }
+.fs .nb .nmt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--title) / 1.1 var(--font-serif); color: var(--ink); }
+.fs .nb .eo { display: contents; }
+.fs .acts2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; margin: 6px 6px 0; }
+.fs .acts2 .grp { display: flex; gap: var(--bar-gap); }
+.fs .acts2 .grp:last-child .tip { left: auto; right: 0; transform: none; }
+.fs[data-labels] .nb .bline { align-items: start; }
+
+/* ---- The screen ---- */
+.fs .sec { position: relative; flex: 1 1 auto; min-height: 0; padding: var(--gap-top) var(--pad-x) 0; }
+
+/* ---- The day names: met in pen, underlined (K60); a rest day in the rest ink with "rest" under
+   it (K218, K225). ---- */
+.fs .dn { position: relative; z-index: 3; font: 600 var(--day) / 1.25 var(--font-sans); white-space: nowrap; color: var(--ink); }
+.fs .dn.met { color: var(--pen); text-decoration: underline; text-decoration-thickness: max(2px, calc(var(--u) * 3)); text-underline-offset: 0.22em; }
+.fs [data-rest] .dn { color: var(--rest); }
+.fs .rw { position: relative; z-index: 3; font: italic 400 15px / 18px var(--font-serif); color: var(--rest); }
+.fs[data-shape="laptop"] .rw { font-size: 18px; line-height: 22px; }
+.fs[data-cap] .hd[data-today] .dn, .fs[data-cap] .hd[data-today] .rw { color: var(--today-on); }
+
+/* ---- DayMark: the hand-drawn box, the pen's fill and the count. ---- */
+.fs .c { position: relative; container-type: size; display: grid; place-items: center; }
+.fs .mk { position: relative; z-index: 1; display: grid; place-items: center; aspect-ratio: 1; }
+.fs .mk svg { width: 94%; height: 94%; overflow: visible; }
+.fs .mk .bx { fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.fs .mk .ink { fill: var(--pen); }
+.fs .mk[data-m="p"] .ink { fill: var(--pen-partial); }
+.fs .mk .ct { position: absolute; inset: 0; display: grid; place-items: center; color: var(--canvas); font: 700 var(--chip) / 1 var(--font-serif); }
+.fs .mk:not([data-m]) .ct { display: none; }
+
+/* ---- The row's lines: the name and its chips (no fill, on the name's baseline, K342), then the
+   note (serif italic) or a group's names. ---- */
+.fs .nm { font: 600 var(--name) / 1.2 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fs .chip { flex: none; font: 400 var(--chip) / 1.2 var(--font-sans); color: var(--ink-secondary); white-space: nowrap; }
+.fs .chev { display: grid; color: var(--ink-secondary); }
+.fs .chev svg.i { width: 20px; height: 20px; }
+.fs .note { font: italic 400 var(--chip) / 1.35 var(--font-serif); color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs .members { font: 400 16px / 22px var(--font-sans); color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ================= Folded (a phone) ================= */
+.fs .grid.folded { position: relative; }
+.fs .hrow { display: flex; border-bottom: 1px solid var(--ink); }
+.fs .hrow .hd { flex: 1 1 0; display: flex; justify-content: center; padding: 6px 0; }
+.fs .hrow .db { width: calc(100% - 2 * var(--rest-inset)); height: var(--head-btn); display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; }
+.fs .hrow .hd[data-rest] .db { background: var(--rest-band); }
+.fs .frow { border-bottom: 1px solid var(--line); }
+.fs .frow .nl { position: relative; z-index: 3; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start;
+                height: calc(6px + var(--row-name-lh) + var(--row-note-lh) + 2px); padding: 6px 0 2px; }
+/* K354: a row without a note centres its name line in the row's two lines. */
+.fs .frow .nl[data-one] { justify-content: center; padding: 4px 0 0; }
+.fs .frow .run { display: flex; align-items: baseline; gap: 8px; width: max-content; max-width: 100%; min-width: 0; }
+.fs .frow .nl1 { height: var(--row-name-lh); }
+.fs .frow .nl2 { display: block; height: var(--row-note-lh); line-height: var(--row-note-lh); }
+.fs .frow .members.nl2 { line-height: var(--row-note-lh); }
+.fs .frow .grip { position: absolute; right: -6px; top: 8px; color: var(--ink-secondary); }
+.fs .frow .bl { display: flex; height: var(--boxes); }
+.fs .frow .bl > .c { flex: 1 1 0; }
+.fs[data-shape="phone"] .mk { width: min(86cqw, calc(100cqh - 14px), 144px); }
+/* A rest day is a rounded box in each cell (K230). */
+.fs .frow .bl > .c[data-rest]::before { content: ''; position: absolute; z-index: 1; inset: var(--rest-box-y) var(--rest-inset); border-radius: 8px; background: var(--rest-band); }
+
+/* ---- Today's border as built (K352): a ring round the day's name and a box round each of its
+   boxes. ---- */
+.fs .grid[data-loop="boxes"] .hd[data-today] .db { box-shadow: inset 0 0 0 var(--today-w) var(--today-line); }
+.fs[data-cap] .grid[data-loop="boxes"] .hd[data-today] .db { background: var(--today-line); }
+.fs .grid[data-loop="boxes"] .c[data-today]::after { content: ''; position: absolute; z-index: 2; inset: var(--rest-box-y) var(--rest-inset); border-radius: 8px;
+                                                     border: var(--today-w) solid var(--today-line); pointer-events: none; }
+
+/* ---- Q1: one loop down today's column, from the top of the day's name to 6px under the last
+   row's rule, --rest-inset in from the column's edges. proto.js lays it over the grid from the
+   cells' boxes; the app would paint it per cell, as the laptop's line is (main.css). The layers,
+   bottom to top: the tint (C), the filled name, a rest day's box and the day boxes, the loop, the
+   words (A puts the loop over the words). ---- */
+.fs .tloop, .fs .ttint, .fs .tcap { position: absolute; pointer-events: none; }
+.fs .tloop { z-index: 2; border: var(--today-w) solid var(--today-line); border-radius: var(--candidate-loop-r); }
+.fs .grid[data-loop="a"] .tloop { z-index: 4; }
+/* Fill today's name (K353): the name's cell filled out to the loop, from its top to the rule. */
+.fs .tcap { z-index: 1; background: var(--today-line); border-radius: var(--candidate-loop-r) var(--candidate-loop-r) 0 0; }
+.fs[data-cap] .grid:not([data-loop="boxes"]) .hd[data-today] .db { background: transparent; }
+/* B: the words keep the loop off them: each line's run of words has the page under it, with
+   --candidate-knockout-pad either side, so the loop stops at the words and goes on after them. */
+.fs .grid[data-loop="b"] .frow .run { background: var(--canvas); padding-inline: var(--candidate-knockout-pad); margin-inline: calc(-1 * var(--candidate-knockout-pad)); max-width: calc(100% + 2 * var(--candidate-knockout-pad)); }
+/* C: the column tinted inside the loop, under everything; the words cross it. */
+.fs .ttint { z-index: 0; background: var(--candidate-today-tint); border-radius: var(--candidate-loop-r); }
+/* D: every line stops 8px short of the loop, its last 20px faded; the names are not cut short with
+   an ellipsis first, so a long one fades out mid-word. */
+.fs .grid[data-loop="d"] .frow .run { max-width: var(--stop, 100%); overflow: hidden; }
+.fs .grid[data-loop="d"] .frow .nm { flex: none; overflow: visible; }
+.fs .grid[data-loop="d"] .frow .run[data-cut] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); text-overflow: clip; }
+.fs .grid[data-loop="d"] .frow .note, .fs .grid[data-loop="d"] .frow .members { text-overflow: clip; }
+
+/* ================= Unfolded (a laptop, for comparison) ================= */
+.fs .grid.wide { position: relative; }
+.fs .lhead { position: relative; z-index: 1; display: flex; border-bottom: 1px solid var(--ink); }
+.fs .lhead .corner { flex: none; width: var(--name-w); }
+.fs .lhead .hd { position: relative; flex: 1 1 0; display: flex; justify-content: center; padding: calc(var(--u) * 12 + 4px) 0 0; height: calc(var(--u) * 24 + var(--head-btn)); }
+.fs .lhead .db { display: flex; flex-direction: column; align-items: center; padding: 4px 8px; }
+.fs .lrow { position: relative; z-index: 1; display: flex; height: var(--row); border-bottom: 1px solid var(--line); }
+.fs .lrow .nmc { flex: none; width: var(--name-w); display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; padding-right: calc(var(--u) * 12); }
+.fs .lrow .nl1 { display: flex; align-items: baseline; gap: calc(var(--u) * 12); min-width: 0; }
+.fs .lrow .nl2 { display: block; }
+.fs .lrow > .c { flex: 1 1 0; }
+.fs[data-shape="laptop"] .mk { width: min(86cqw, calc(100cqh - 8px), 144px); }
+.fs .rcol, .fs .tcol, .fs .tcapw { position: absolute; pointer-events: none; }
+.fs .rcol { z-index: 0; background: var(--rest-band); border-radius: 14px 18px 12px 12px / 12px 14px 12px 12px; }
+.fs .tcol { z-index: 3; border: var(--today-w) solid var(--today-line); border-radius: 14px 14px 12px 12px; }
+.fs .tcapw { z-index: 0; background: var(--today-line); border-radius: 14px 14px 0 0; }
+
+/* ---- Q2's icon strip on the page: each candidate at the bar's size beside the band's +. ---- */
+.ic-strip { display: flex; flex-wrap: wrap; gap: 12px 28px; color: var(--ink); }
+.ic-strip figure { margin: 0; display: grid; justify-items: center; gap: 6px; }
+.ic-strip .pair-ic { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ic-strip svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ic-strip .band-ic { color: var(--ink-secondary); }
+.ic-strip figcaption { color: var(--ink-secondary); }
+/* B in Edit plan: a row's grip, at the end of its name line, keeps the loop off it too. */
+.fs .grid[data-loop="b"] .frow .grip { background: var(--canvas); border-radius: 4px; }

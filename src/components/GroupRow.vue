@@ -11,7 +11,7 @@ import { RowGrip } from '@/components/ui/row-grip'
 import { TitleField } from '@/components/ui/title-field'
 import { groupNameFrom } from '@/lib/rowOrder'
 import { GRIP, GROUP_NAME } from '@/composables/rowArrange'
-import { CELL, todayAt } from '@/components/TrackerRow.vue'
+import { CELL } from '@/components/TrackerRow.vue'
 
 const props = defineProps<{
   /** The row's place in the grid, 0 first: folded, it says which lines the row takes. */
@@ -282,7 +282,6 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
         :class="CELL.rule"
         :data-rest="rest?.[i] ? '' : undefined"
         :data-shade="day.shade ? '' : undefined"
-        :data-today="day.isToday ? 'true' : undefined"
         data-testid="group-day"
         :data-count="summaries[i]?.count"
         :data-mark="summaries[i]?.mark"
@@ -305,16 +304,14 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
         </div>
       </td>
     </template>
-    <!-- Open, the heading's days are empty: one cell across them, and none on a phone. It holds
-         today's place for today's border (K352), so the line runs on through it. -->
+    <!-- Open, the heading's days are empty: one cell across them, and none on a phone. -->
     <td
       v-else
       aria-hidden="true"
       :colspan="days.length"
       class="p-0 folded:hidden"
       :class="CELL.rule"
-      :style="{ gridColumn: `span ${days.length}`, ...todayAt(days) }"
-      :data-today="todayAt(days) ? 'true' : undefined"
+      :style="{ gridColumn: `span ${days.length}` }"
     />
   </tr>
 </template>

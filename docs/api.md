@@ -640,18 +640,19 @@ with the account and left out until it is set, which the app reads as off, so th
 export carry it only once set. Only the app reads it. A body without `iconNames`, or with a value
 that isn't a boolean, keeps the saved one, unset included. A file without it leaves it unset, and
 an import applies a file's only where no settings are saved.
-`nameTitle`, `todayBorder` and `todayFill` are the Labs tab's header experiment, three settings of
-their own. `nameTitle` is Tracker name as the title (K350): `true` shows the tracker on show's
+`nameTitle`, `todayBorder` and `todayFill` are the Labs tab's header experiment, each a setting of
+its own. `nameTitle` is Tracker name as the title (K350): `true` shows the tracker on show's
 name at the top of the week in place of the week, and Edit plan then adds only the icons on the
-right. `todayBorder` is Today's border (K352): `"none"`, or a line round today's column in
-`"orange"`, `"pale-red"`, `"ink"`, `"violet"` or `"sand"`. `todayFill` is Fill today's name
-(K353): `true` fills today's name in the border's colour; the app shows the switch only while a
-border is chosen, and keeps its value while the border is `"none"`. Each is saved with the account
-and left out until it is set, which the app reads as off, `"none"` and off, so the state and the
-export carry each only once set. Only the app reads them. A body without one, or with a value that
-isn't a boolean (for `todayBorder`, one of its six), keeps the saved one, unset included, each on
-its own. A file without them leaves them unset, and an import applies a file's only where no
-settings are saved.
+right. `todayBorder` is Today's highlight (K363; it was Today's border, K352, hence the key):
+`"none"`, or today's day name filled in `"orange"`, `"pale-red"`, `"ink"`, `"violet"` or
+`"sand"`. `todayFill` was Fill today's name (K353), a switch the app no longer has: since K363 a
+colour always fills the name. The key is kept but unused: the API still validates, stores, returns
+and exports it as before, and the app neither reads nor sends it, so a body from the app leaves it
+as saved. Each is saved with the account and left out until it is set, which the app reads as off
+and `"none"`, so the state and the export carry each only once set. Only the app reads them. A
+body without one, or with a value that isn't a boolean (for `todayBorder`, one of its six), keeps
+the saved one, unset included, each on its own. A file without them leaves them unset, and an
+import applies a file's only where no settings are saved.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
 `food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "notes", "details", "plan"], "hidden": ["details"], "left": ["plan", "history"]}}`.
 `left` (K327) lists the sections in the left column on a laptop. It keeps the known keys once each, in the default order, and is left out when it is the plan alone, so an absent `left` means the plan at the left and the rest at the right. A `left` that is not a list is ignored. An empty list is kept: every section at the right.
@@ -2522,8 +2523,8 @@ Tests sit in `api/tests/`:
 - `test_validate.py`: the write checks REST and MCP share: week keys, plan bodies, item ids, days,
   marks, the stricter item shape for MCP writes, cardio's normaliser, `counted_sets` per kind and
   item, and `keep_counted` reading each week's `plan_source` (K200); the header Labs settings:
-  `test_header_labs_switches_are_kept_only_as_booleans` (Tracker name as the title and Fill today's
-  name, K350, K353) and `test_today_border_is_kept_only_as_one_of_its_choices` (K352), each also
+  `test_header_labs_switches_are_kept_only_as_booleans` (Tracker name as the title, K350, and the
+  unused `todayFill`, K353) and `test_today_border_is_kept_only_as_one_of_its_choices` (K352), each also
   through `parse_export`.
 - `conftest.py` gives each test a temporary database, a controllable clock, a cheap hasher and a
   mailer that records instead of sending (`mail_client`), and puts the package logger back after

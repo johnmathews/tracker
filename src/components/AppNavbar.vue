@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleUserRound,
+  LayersPlus,
   LogOut,
   Maximize,
   MessageCircle,
@@ -819,7 +820,8 @@ function skipToToday(): void {
               label="Add tracker"
               data-testid="add-tracker-button"
               @click="openNewTracker"
-              ><Plus
+              ><!-- A stack of screens with one more (K362), unlike the band's bare + (Add
+               exercise) right above it on a phone. --><LayersPlus
             /></BarAction>
             <!-- The tracker on show's Delete tracker ("Delete tracker, Strength", asked first), in
                Edit plan only (K316): it follows the tracker as the screens move. Not on a short

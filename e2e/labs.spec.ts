@@ -111,18 +111,17 @@ test('Names under the icons, turned on, shows every name in the band and the bar
   await other.close()
 })
 
-// The header experiment (K350, K352, K353): three settings of their own after Names under the
-// icons. Today's border lists None, then the five colours, Orange first; Fill today's name shows
-// only while a border is chosen. Each is saved with the account on its own.
-test('Labs saves Tracker name as the title, Today’s border and Fill today’s name, each on its own, and a reload keeps them', async ({
+// The header experiment (K350, K363): two settings of their own after Names under the icons.
+// Today's highlight lists None, then the five colours, Orange first, and saves under K352's key,
+// `todayBorder`. Fill today's name is gone (K363). Each is saved with the account on its own.
+test('Labs saves Tracker name as the title and Today’s highlight, each on its own, and a reload keeps them', async ({
   page,
 }) => {
   const s = (await openApp(page)) as MockState
   await page.goto('/#/settings/labs')
   await expect(page.getByRole('tab', { name: 'Labs', selected: true })).toBeVisible()
   const title = page.getByRole('switch', { name: 'Tracker name as the title' })
-  const border = page.getByRole('radiogroup', { name: 'Today’s border' })
-  const fill = page.getByRole('switch', { name: 'Fill today’s name' })
+  const highlight = page.getByRole('radiogroup', { name: 'Today’s highlight' })
   const put = (check: (body: Record<string, unknown>) => boolean) =>
     page.waitForResponse(
       (r) =>
@@ -135,8 +134,8 @@ test('Labs saves Tracker name as the title, Today’s border and Fill today’s 
   await expect(title).toHaveAccessibleDescription(
     'Shows the tracker’s name at the top in place of the week. Edit plan then adds only the icons on the right.',
   )
-  // Each row's name; a colour's row ends in its swatch, "Sat", hidden from screen readers (K352).
-  await expect(border.locator('[data-slot="radio-card-name"]')).toHaveText([
+  // Each row's name; a colour's row ends in its swatch, "Sat" filled, hidden from screen readers.
+  await expect(highlight.locator('[data-slot="radio-card-name"]')).toHaveText([
     'None',
     'Orange',
     'Pale red',
@@ -144,11 +143,13 @@ test('Labs saves Tracker name as the title, Today’s border and Fill today’s 
     'Violet',
     'Sand',
   ])
-  await expect(border.getByRole('radio', { name: 'None' })).toBeChecked()
+  await expect(highlight.getByRole('radio', { name: 'None' })).toBeChecked()
   await expect(page.getByTestId('today-border-hint')).toHaveText(
-    'A line round today’s column. None keeps the week as it is.',
+    'Fills today’s day name with the colour. None keeps the week as it is.',
   )
-  await expect(fill).toHaveCount(0)
+  // The old names are gone (K363).
+  await expect(page.getByRole('switch', { name: 'Fill today’s name' })).toHaveCount(0)
+  await expect(page.getByRole('radiogroup', { name: 'Today’s border' })).toHaveCount(0)
   // In the page's order, after Names under the icons.
   const order = await page
     .getByTestId('settings-page')
@@ -158,43 +159,31 @@ test('Labs saves Tracker name as the title, Today’s border and Fill today’s 
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
   expect(order).toEqual(['icon-names', 'name-title', 'today-border-control'])
 
-  // The title alone: the border stays None, and the PUT carries the title only.
+  // The title alone: the highlight stays None, and the PUT carries the title only.
   let saved = put((b) => b.nameTitle === true)
   await title.click()
   const titleBody = (await saved).request().postDataJSON()
   expect('todayBorder' in titleBody || 'todayFill' in titleBody).toBe(false)
-  await expect(fill).toHaveCount(0)
 
-  // A colour shows Fill today's name, off.
+  // A colour saves under todayBorder, and no todayFill goes with it.
   saved = put((b) => b.todayBorder === 'orange')
-  await border.getByRole('radio', { name: 'Orange' }).click()
-  expect((await saved).ok()).toBe(true)
-  await expect(fill).toHaveAttribute('aria-checked', 'false')
-  await expect(fill).toHaveAccessibleDescription(
-    'Fills the day’s name in the border’s colour, out to the border.',
-  )
-  saved = put((b) => b.todayFill === true)
-  await fill.click()
-  expect((await saved).ok()).toBe(true)
-  expect(s.settings).toMatchObject({ nameTitle: true, todayBorder: 'orange', todayFill: true })
+  await highlight.getByRole('radio', { name: 'Orange' }).click()
+  const colourBody = (await saved).request().postDataJSON()
+  expect('todayFill' in colourBody).toBe(false)
+  expect(s.settings).toMatchObject({ nameTitle: true, todayBorder: 'orange' })
+  await expect(page.getByRole('switch', { name: 'Fill today’s name' })).toHaveCount(0)
 
   await page.reload()
   await settle(page)
   await expect(page).toHaveURL(/#\/settings\/labs$/)
   await expect(title).toHaveAttribute('aria-checked', 'true')
-  await expect(border.getByRole('radio', { name: 'Orange' })).toBeChecked()
-  await expect(fill).toHaveAttribute('aria-checked', 'true')
-
-  // None hides the fill and keeps its value for when a colour comes back.
-  saved = put((b) => b.todayBorder === 'none')
-  await border.getByRole('radio', { name: 'None' }).click()
-  expect((await saved).request().postDataJSON().todayFill).toBe(true)
-  await expect(fill).toHaveCount(0)
+  await expect(highlight.getByRole('radio', { name: 'Orange' })).toBeChecked()
 })
 
 test('Labs shows the account’s header experiment picks, and sends nothing for them', async ({
   page,
 }) => {
+  // An account from before K363 still holds todayFill: nothing shows or sends it.
   await openApp(page, { seed: labsOn({ nameTitle: true, todayBorder: 'ink', todayFill: true }) })
   const puts: unknown[] = []
   page.on('request', (r) => {
@@ -206,12 +195,9 @@ test('Labs shows the account’s header experiment picks, and sends nothing for 
     'true',
   )
   await expect(
-    page.getByRole('radiogroup', { name: 'Today’s border' }).getByRole('radio', { name: 'Ink' }),
+    page.getByRole('radiogroup', { name: 'Today’s highlight' }).getByRole('radio', { name: 'Ink' }),
   ).toBeChecked()
-  await expect(page.getByRole('switch', { name: 'Fill today’s name' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
+  await expect(page.getByRole('switch', { name: 'Fill today’s name' })).toHaveCount(0)
   await settle(page)
   expect(puts).toEqual([])
 })

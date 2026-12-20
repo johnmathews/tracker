@@ -392,8 +392,7 @@ the settings.
 | `shadeWeeks`, `shadeWeeksKnown` | the sync store: server and per-user cache | Shade even weeks (K301): `false` by default and until the account's is read; sent only once known |
 | `iconNames`, `iconNamesKnown` | the sync store: server and per-user cache | Names under the icons (Settings › Labs, K336): `false` by default and until the account's is read, so the bar's and the week band's icons are alone, each name in a Tooltip; sent only once known. AppNavbar passes it to each BarAction (`named`) and the bar's edit toggle, WeekHeader to the band's toggle, + and Work (IconButton's `name`) |
 | `nameTitle`, `nameTitleKnown` | the sync store: server and per-user cache | Tracker name as the title (Settings › Labs, K350): `false` by default and until the account's is read, so the band shows the week; sent only once known |
-| `todayBorder`, `todayBorderKnown` | the sync store: server and per-user cache | Today's border (Settings › Labs, K352): `'none'` by default and until the account's is read, or `orange`, `pale-red`, `ink`, `violet` or `sand`; sent only once known |
-| `todayFill`, `todayFillKnown` | the sync store: server and per-user cache | Fill today's name (Settings › Labs, K353): `false` by default and until the account's is read; sent only once known. App sets `data-today-fill` only while a border colour is chosen |
+| `todayBorder`, `todayBorderKnown` | the sync store: server and per-user cache | Today's highlight (Settings › Labs, K363; the key is K352's Today's border): `'none'` by default and until the account's is read, or `orange`, `pale-red`, `ink`, `violet` or `sand`; sent only once known. App sets it on the root as `data-today-border` |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
@@ -942,10 +941,11 @@ and `restColour`, each kept only when it is one of its choices, and `shadeWeeks`
 when it is a boolean; a file without it leaves Shade even weeks unset, which reads as off. It may
 also carry `sectionLook` (Labs), kept only when it is `tiles`, `dividers` or `bands`; a file without
 it leaves it unset, which reads as tiles; and `iconNames` (Labs, K336), kept only when it is a
-boolean; a file without it leaves it unset, which reads as icons only. `nameTitle` and `todayFill`
-(Labs, K350, K353) are each kept only when they are a boolean, and `todayBorder` (K352) only when it
-is `none` or one of the five colours; a file without one leaves it unset, which reads as off, or as
-None, and any other value is left out.
+boolean; a file without it leaves it unset, which reads as icons only. `nameTitle` (Labs, K350) is
+kept only when it is a boolean, and `todayBorder` (Today's highlight, K363) only when it is `none`
+or one of the five colours; a file without one leaves it unset, which reads as off, or as None, and
+any other value is left out. A file's `todayFill` (K353) is always left out: since K363 the app
+reads it nowhere, and the server keeps the account's own.
 
 A file of version 6 or older holds one document per item. `parseExport` puts each one at its
 tracker's first week (D3), so every week shows it, as the `-v6` cache move does. The first week
@@ -1054,7 +1054,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds five controls, each with a hint under it and saved with the account like the others: Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Names under the icons (K336), a Switch; Tracker name as the title (K350), a Switch; Today's border (K352), a RadioCard of None and five colours, each with a swatch (`RadioCardTodaySwatch`); and Fill today's name (K353), a Switch shown only while a border colour is chosen. All five sync as settings. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds four controls, each with a hint under it and saved with the account like the others: Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Names under the icons (K336), a Switch; Tracker name as the title (K350), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All four sync as settings. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1683,10 +1683,11 @@ K284), where each tracker's title is a line above its grid whether the week fold
   two-line row keeps its room (K347). Every screen's content starts at its top, with the arrow
   to the next screen at its foot (K114). Each day cell is a size container that `DayMark fill` fills (86%, up to 128px). Folded,
   each `TrackerRow` sets `--line-row` and `--box-row`, the two grid lines it takes. By default nothing
-  marks today (K36). With Settings › Labs › Today's border on a colour, App sets
-  `data-today-border` (and `data-today-fill`) on the root, main.css maps it to `--today-line` and
-  `--today-on`, and every cell of today's column carries `data-today`; a cell across several days
-  draws the line at `--today-from` and `--today-span` (`todayAt`), so it never breaks (K352, K353).
+  marks today (K36). With Settings › Labs › Today's highlight on a colour, App sets
+  `data-today-border` on the root, main.css maps it to `--today-line` and `--today-on`, and fills
+  today's heading (`data-today`, and its copy over a sideways grid): unfolded its `::before`, down
+  to the day names' rule, folded the name's button. No line anywhere, and the rows' cells carry no
+  mark of today (K363, which replaced K352's line and K353's switch).
 - **A tight list (K303).** `useTightList` (TrackerSection) marks a screen `data-tight` while its
   list ends more than a pixel below the screen's least height (the window under the band). It
   measures with the mark taken off and puts it back before the browser paints, so tightening

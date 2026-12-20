@@ -27,9 +27,15 @@ export type Settings = {
   iconNames?: boolean
   /** Settings › Labs › Tracker name as the title (K350); left out while the account has no pick. */
   nameTitle?: boolean
-  /** Settings › Labs › Today's border (K352); left out while the account has no pick (None). */
+  /**
+   * Settings › Labs › Today's highlight (K363; the key is K352's); left out while the account has
+   * no pick (None).
+   */
   todayBorder?: 'none' | 'orange' | 'pale-red' | 'ink' | 'violet' | 'sand'
-  /** Settings › Labs › Fill today's name (K353); left out while the account has no pick. */
+  /**
+   * The old Fill today's name (K353), gone from Settings since K363. The API still stores it, so an
+   * account from before may hold it; the app reads it nowhere and never sends it.
+   */
   todayFill?: boolean
 }
 
@@ -38,7 +44,7 @@ export function namesOn(s: MockState): void {
   s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, iconNames: true }
 }
 
-/** The header experiment's three Labs settings (K350, K352, K353). */
+/** The header experiment's Labs settings (K350, K363), and an old account's todayFill (K353). */
 export type HeaderLabs = Pick<Settings, 'nameTitle' | 'todayBorder' | 'todayFill'>
 
 /**

@@ -1,15 +1,16 @@
-// Today's border (K352) and its filled name (K353), Settings › Labs: a line round today's column in
-// one of five colours, on a laptop, on the folded week and on a phone's strip, in both themes. axe
-// measures neither a border nor a pseudo-element's paint (memory: axe blind spots), so this reads
-// the painted colours with getComputedStyle and works out the WCAG ratios itself: the line at
-// least 3:1 on canvas, tile and every rest band, and the filled name's words at least 4.5:1 on
-// the fill. With None the week is as it was (K36): nothing marks today.
+// Today's highlight (K363, Settings › Labs; the setting keeps K352's key, `todayBorder`): a colour
+// fills today's day name, its words in the colour's -on, and nothing else marks today. No line
+// anywhere: not round the column on a laptop, not round the name or each box on a phone. Checked
+// in every colour, on a laptop, on the folded week and on a phone's strip, in both themes. axe
+// measures neither a pseudo-element's paint nor a border (memory: axe blind spots), so this reads
+// the painted colours with getComputedStyle and works out the words' WCAG ratio on the fill itself.
+// "No line" is measured as every border, outline and box-shadow in the grid (and the names' copy)
+// being the same as with None. With None the week is as it was (K36): nothing marks today.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { THEMES, labsOn, openApp, settle, type Theme } from './support'
 
 const COLOURS = ['orange', 'pale-red', 'ink', 'violet', 'sand'] as const
-type Colour = (typeof COLOURS)[number]
-const REST_BANDS = ['green', 'blue', 'violet', 'sand'] as const
+type Colour = (typeof COLOURS)[number] | 'none'
 
 /** An opaque `rgb(r, g, b)` colour's relative luminance (WCAG 2.2). */
 function luminance(colour: string): number {
@@ -26,37 +27,15 @@ function contrast(a: string, b: string): number {
   return (light! + 0.05) / (dark! + 0.05)
 }
 
-/** Each colour the line has to stand out from, as the page paints it in its theme. */
-function grounds(page: Page): Promise<Record<string, string>> {
-  return page.evaluate(
-    (bands) => {
-      const paint = (value: string) => {
-        const probe = document.createElement('div')
-        probe.style.backgroundColor = value
-        document.body.append(probe)
-        const colour = getComputedStyle(probe).backgroundColor
-        probe.remove()
-        return colour
-      }
-      return Object.fromEntries([
-        ['canvas', paint('var(--canvas)')],
-        ['tile', paint('var(--tile)')],
-        ...bands.map((b) => [`rest-band-${b}`, paint(`var(--rest-band-${b})`)]),
-      ])
-    },
-    REST_BANDS as unknown as string[],
-  )
-}
-
-/** The chosen colour's line and the fill's words, from the root as App sets them. */
-function chosen(page: Page): Promise<{ line: string; on: string }> {
+/** The chosen colour's fill and its words, from the root as App sets them. */
+function chosen(page: Page): Promise<{ fill: string; on: string }> {
   return page.evaluate(() => {
     const probe = document.createElement('div')
     probe.style.backgroundColor = 'var(--today-line)'
     probe.style.color = 'var(--today-on)'
     document.body.append(probe)
     const s = getComputedStyle(probe)
-    const out = { line: s.backgroundColor, on: s.color }
+    const out = { fill: s.backgroundColor, on: s.color }
     probe.remove()
     return out
   })
@@ -68,223 +47,222 @@ async function pick(page: Page, colour: Colour): Promise<void> {
   await settle(page)
 }
 
-function expectStandsOut(line: string, ground: Record<string, string>, what: string): void {
-  for (const [name, colour] of Object.entries(ground)) {
-    const ratio = contrast(line, colour)
-    expect(ratio, `${what} on ${name}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
-  }
+/**
+ * Every line the grid and the names' copy paint: each element's and pseudo-element's borders,
+ * outline and box-shadow, in document order. Equal under a colour and under None means the
+ * highlight draws no line anywhere.
+ */
+function lines(grid: Locator): Promise<string[]> {
+  return grid.evaluate((g) => {
+    const roots = [g, ...document.querySelectorAll<HTMLElement>('[data-slot="day-head-copy"]')]
+    const out: string[] = []
+    for (const root of roots) {
+      for (const el of [root, ...root.querySelectorAll('*')]) {
+        for (const pseudo of [null, '::before', '::after']) {
+          const s = getComputedStyle(el, pseudo)
+          // A pseudo-element that isn't drawn paints no line, as one drawn with none.
+          if (pseudo && s.content === 'none') {
+            out.push('- - - - | - | none')
+            continue
+          }
+          const sides = ['Top', 'Right', 'Bottom', 'Left'].map((side) => {
+            const w = s.getPropertyValue(`border-${side.toLowerCase()}-width`)
+            const style = s.getPropertyValue(`border-${side.toLowerCase()}-style`)
+            const colour = s.getPropertyValue(`border-${side.toLowerCase()}-color`)
+            return style === 'none' || parseFloat(w) === 0 ? '-' : `${w} ${colour}`
+          })
+          const outline = s.outlineStyle === 'none' ? '-' : `${s.outlineWidth} ${s.outlineColor}`
+          out.push(`${sides.join(' ')} | ${outline} | ${s.boxShadow}`)
+        }
+      }
+    }
+    return out
+  })
 }
 
-/** Today's column as a laptop paints it: the heading's line and fill, each row's sides, the foot. */
+/** Today's heading as a laptop paints it: the fill (the heading's ::before) and the name. */
 function laptopPaint(grid: Locator) {
   return grid.evaluate((g) => {
     const th = g.querySelector<HTMLElement>('th[data-today="true"]')!
-    const cells = [...g.querySelectorAll('tbody > tr')].map((r) =>
-      r.querySelector<HTMLElement>('td[data-today="true"]')!,
-    )
     const head = getComputedStyle(th, '::before')
-    const name = th.querySelector<HTMLElement>('[data-slot="day-name"]')!
+    const button = th.querySelector<HTMLElement>('[data-slot="rest-day-button"]')!
     return {
-      head: {
-        content: head.content,
-        top: parseFloat(head.borderTopWidth),
-        left: parseFloat(head.borderLeftWidth),
-        right: parseFloat(head.borderRightWidth),
-        colour: head.borderTopColor,
-        radius: parseFloat(head.borderTopLeftRadius),
-        fill: head.backgroundImage,
-        name: getComputedStyle(name).color,
-        ground: getComputedStyle(th).backgroundColor,
-      },
-      cells: cells.map((c) => {
-        const b = getComputedStyle(c, '::before')
-        return {
-          content: b.content,
-          left: parseFloat(b.borderLeftWidth),
-          right: parseFloat(b.borderRightWidth),
-          bottom: parseFloat(b.borderBottomWidth),
-          colour: b.borderLeftColor,
-        }
-      }),
+      content: head.content,
+      fill: head.backgroundColor,
+      top: head.top,
+      bottom: head.bottom,
+      left: head.left,
+      right: head.right,
+      radiusTop: parseFloat(head.borderTopLeftRadius),
+      radiusBottom: parseFloat(head.borderBottomLeftRadius),
+      border: ['Top', 'Right', 'Bottom', 'Left'].map((side) =>
+        parseFloat(head.getPropertyValue(`border-${side.toLowerCase()}-width`)),
+      ),
+      name: getComputedStyle(th.querySelector('[data-slot="day-name"]')!).color,
+      button: getComputedStyle(button).backgroundColor,
+      ground: getComputedStyle(th).backgroundColor,
     }
   })
 }
 
-test.describe('today’s border on a laptop (K352, K353)', () => {
+test.describe('today’s highlight on a laptop (K363)', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
   for (const theme of THEMES) {
-    test(`each colour stands out on every ground, and its filled name reads, ${theme}`, async ({
+    test(`each colour fills today’s name, its words read, and nothing draws a line, ${theme}`, async ({
       page,
     }) => {
-      await openApp(page, { theme, seed: labsOn({ todayBorder: 'orange', todayFill: true }) })
+      await openApp(page, { theme })
       const grid = page.getByTestId('exercise-grid').first()
-      await expect(page.locator('html')).toHaveAttribute('data-today-border', 'orange')
-      await expect(page.locator('html')).toHaveAttribute('data-today-fill', '')
-      // Today, Wednesday, rests too, so the line runs over its band.
+      await expect(page.locator('html')).toHaveAttribute('data-today-border', 'none')
+      // Today, Wednesday, rests too, so the fill lies over its band.
       const wed = grid.getByRole('button', { name: /^Wed 21 October, today, / })
       await wed.click()
       await expect(wed).toHaveAttribute('aria-pressed', 'true')
       await page.mouse.move(4, 450)
-      const ground = await grounds(page)
+      await settle(page)
+      const none = await lines(grid)
+      const band = (await laptopPaint(grid)).ground
       for (const colour of COLOURS) {
         await pick(page, colour)
-        const { line, on } = await chosen(page)
+        const { fill, on } = await chosen(page)
         const paint = await laptopPaint(grid)
-        // The heading: a line on the top and both sides, rounded at the top, max(2px, 3u).
-        expect(paint.head.content).not.toBe('none')
-        expect(paint.head.colour).toBe(line)
-        for (const width of [paint.head.top, paint.head.left, paint.head.right])
-          expect(width).toBeGreaterThanOrEqual(2)
-        expect(paint.head.radius).toBeGreaterThan(0)
-        // Each row: both sides; the last row closes it with a foot.
-        for (const cell of paint.cells) {
-          expect(cell.content).not.toBe('none')
-          expect(cell.colour).toBe(line)
-          expect(cell.left).toBeGreaterThanOrEqual(2)
-          expect(cell.right).toBeGreaterThanOrEqual(2)
-        }
-        expect(paint.cells.at(-1)!.bottom).toBeGreaterThanOrEqual(2)
-        expect(paint.cells.slice(0, -1).every((c) => c.bottom === 0)).toBe(true)
-        expectStandsOut(line, ground, `${colour} line, ${theme}`)
-        // Filled: the name's cell is the line's colour, and its words reach 4.5:1 on it. The
-        // rest band stays the heading's own background under the fill.
-        expect(paint.head.fill).toContain(line)
-        expect(paint.head.name).toBe(on)
-        const words = contrast(paint.head.name, line)
+        // The heading's fill: the colour, down to the day names' rule, the rest band's inset in
+        // from the column's edges, rounded at the top only, with no border of its own.
+        expect(paint.content).not.toBe('none')
+        expect(paint.fill).toBe(fill)
+        expect([paint.top, paint.bottom]).toEqual(['0px', '0px'])
+        expect([paint.left, paint.right]).toEqual(['6px', '6px'])
+        expect(paint.radiusTop).toBeGreaterThan(0)
+        expect(paint.radiusBottom).toBe(0)
+        expect(paint.border).toEqual([0, 0, 0, 0])
+        // The name's button lets the fill through; the rest band stays the heading's own ground.
+        expect(paint.button).toBe('rgba(0, 0, 0, 0)')
+        expect(paint.ground).toBe(band)
+        // The words in the colour's -on, at least 4.5:1 on the fill.
+        expect(paint.name).toBe(on)
+        const words = contrast(paint.name, fill)
         expect(words, `${colour} words, ${theme}: ${words.toFixed(2)}:1`).toBeGreaterThanOrEqual(
           4.5,
         )
-        expect(paint.head.ground).toBe(ground['rest-band-green'])
+        // No line anywhere: every border, outline and shadow is as with None.
+        expect(await lines(grid)).toEqual(none)
       }
     })
   }
 
-  test('unfilled, the name keeps its own ink, and the rest band shows inside the line', async ({
+  test('an account’s stored todayFill, off, doesn’t stop the fill: the switch is gone', async ({
     page,
   }) => {
-    await openApp(page, { seed: labsOn({ todayBorder: 'ink' }) })
+    await openApp(page, { seed: labsOn({ todayBorder: 'orange', todayFill: false }) })
+    await expect(page.locator('html')).toHaveAttribute('data-today-border', 'orange')
     await expect(page.locator('html')).not.toHaveAttribute('data-today-fill', /.*/)
-    const grid = page.getByTestId('exercise-grid').first()
-    const paint = await laptopPaint(grid)
-    expect(paint.head.content).not.toBe('none')
-    expect(paint.head.fill).toBe('none')
-    expect(paint.head.name).not.toBe((await chosen(page)).on)
+    const paint = await laptopPaint(page.getByTestId('exercise-grid').first())
+    expect(paint.fill).toBe((await chosen(page)).fill)
+    expect(paint.name).toBe((await chosen(page)).on)
   })
 
   test('None, the default, marks nothing: the week is as it was (K36)', async ({ page }) => {
     await openApp(page)
     await expect(page.locator('html')).toHaveAttribute('data-today-border', 'none')
     const paint = await laptopPaint(page.getByTestId('exercise-grid').first())
-    expect(paint.head.content).toBe('none')
-    expect(paint.head.ground).toBe('rgba(0, 0, 0, 0)')
-    for (const cell of paint.cells) expect(cell.content).toBe('none')
+    expect(paint.content).toBe('none')
+    expect(paint.ground).toBe('rgba(0, 0, 0, 0)')
   })
 })
 
-/** Today's boxes as the folded week paints them: the name's box and a box in each row. */
+/** Today's name as the folded week paints it: the name's button and, on a strip, its copy. */
 function foldedPaint(grid: Locator) {
   return grid.evaluate((g) => {
     const th = g.querySelector<HTMLElement>('th[data-today="true"]')!
     const button = th.querySelector<HTMLElement>('[data-slot="rest-day-button"]')!
-    const cells = [...g.querySelectorAll('tbody > tr')]
-      .map((r) => r.querySelector<HTMLElement>('td[data-today="true"]'))
-      .filter((c): c is HTMLElement => c !== null)
+    const copy = document.querySelector<HTMLElement>(
+      '[data-slot="day-head-copy"][data-today="true"] > [data-slot="rest-day-copy"]',
+    )
     return {
-      ring: getComputedStyle(button).boxShadow,
-      fill: getComputedStyle(button).backgroundColor,
-      name: getComputedStyle(button.querySelector('[data-slot="day-name"]')!).color,
       head: getComputedStyle(th, '::before').content,
-      // The last row's rest box, under today's box in the same cell.
-      rest: cells.length ? getComputedStyle(cells.at(-1)!, '::before').content : 'none',
-      boxes: cells.map((c) => {
-        const a = getComputedStyle(c, '::after')
-        return {
-          content: a.content,
-          width: parseFloat(a.borderTopWidth),
-          colour: a.borderTopColor,
-          radius: parseFloat(a.borderTopLeftRadius),
-          top: parseFloat(a.top),
-          bottom: parseFloat(a.bottom),
-        }
-      }),
+      fill: getComputedStyle(button).backgroundColor,
+      ring: getComputedStyle(button).boxShadow,
+      radius: parseFloat(getComputedStyle(button).borderTopLeftRadius),
+      name: getComputedStyle(button.querySelector('[data-slot="day-name"]')!).color,
+      copy: copy
+        ? {
+            fill: getComputedStyle(copy).backgroundColor,
+            ring: getComputedStyle(copy).boxShadow,
+            words: getComputedStyle(copy.querySelector('span')!).color,
+          }
+        : null,
     }
   })
 }
 
-async function checkFolded(page: Page, theme: Theme): Promise<void> {
+async function checkFolded(page: Page, theme: Theme, strip: boolean): Promise<void> {
   const grid = page.getByTestId('exercise-grid').first()
-  await expect(page.locator('html')).toHaveAttribute('data-today-border', 'orange')
-  // Today rests too, so each box sits with the rest day's box in its cell, the last row's too.
+  // Today rests too, so its boxes sit in the rest day's box, which keeps its own look.
   const wed = grid.getByRole('button', { name: /^Wed 21 October, today, / })
   await wed.click()
   await expect(wed).toHaveAttribute('aria-pressed', 'true')
-  const ground = await grounds(page)
+  await pick(page, 'none')
+  const none = await lines(grid)
   for (const colour of COLOURS) {
     await pick(page, colour)
-    const { line, on } = await chosen(page)
+    const { fill, on } = await chosen(page)
     const paint = await foldedPaint(grid)
-    expect(paint.rest).not.toBe('none')
-    // No column line folded: the name lines break the column, so a box in each cell instead.
+    // No column fill folded: the name's button is filled, rounded, with no ring.
     expect(paint.head).toBe('none')
-    expect(paint.ring).toContain(line)
-    expect(paint.boxes.length).toBeGreaterThan(0)
-    for (const box of paint.boxes) {
-      expect(box.content).not.toBe('none')
-      expect(box.colour).toBe(line)
-      expect(box.width).toBeGreaterThanOrEqual(2)
-      expect(box.radius).toBeGreaterThan(0)
-      expect(box.top).toBeGreaterThan(0)
-      expect(box.bottom).toBeGreaterThan(0)
-    }
-    expectStandsOut(line, ground, `${colour} box, ${theme}`)
-    // Filled: the name's box is the line's colour, its words 4.5:1 on it.
-    expect(paint.fill).toBe(line)
+    expect(paint.fill).toBe(fill)
+    expect(paint.ring).toBe('none')
+    expect(paint.radius).toBeGreaterThan(0)
     expect(paint.name).toBe(on)
-    const words = contrast(paint.name, line)
+    const words = contrast(paint.name, fill)
     expect(words, `${colour} words, ${theme}: ${words.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
+    if (strip) {
+      // The copy of the names over the strip (K344) fills today's name as the names do.
+      expect(paint.copy).not.toBeNull()
+      expect(paint.copy!.fill).toBe(fill)
+      expect(paint.copy!.ring).toBe('none')
+      expect(paint.copy!.words).toBe(on)
+    }
+    // No box round the name or any of today's boxes: every line is as with None.
+    expect(await lines(grid)).toEqual(none)
   }
 }
 
-test.describe('today’s border on the folded week (K352, K353)', () => {
+test.describe('today’s highlight on the folded week (K363)', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 
   for (const theme of THEMES) {
-    test(`a box round today’s name and each of its boxes, ${theme}`, async ({ page }) => {
-      await openApp(page, { theme, seed: labsOn({ todayBorder: 'orange', todayFill: true }) })
-      await checkFolded(page, theme)
+    test(`today’s name filled, and no box round it or its boxes, ${theme}`, async ({ page }) => {
+      await openApp(page, { theme, seed: labsOn({ todayBorder: 'orange' }) })
+      await expect(page.locator('html')).toHaveAttribute('data-today-border', 'orange')
+      await checkFolded(page, theme, false)
     })
   }
 
   test('None marks nothing folded (K36)', async ({ page }) => {
     await openApp(page)
-    const paint = await foldedPaint(page.getByTestId('exercise-grid').first())
+    const grid = page.getByTestId('exercise-grid').first()
+    const paint = await foldedPaint(grid)
     expect(paint.ring).toBe('none')
-    for (const box of paint.boxes) expect(box.content).toBe('none')
+    // The name keeps the look a colour would replace.
+    await pick(page, 'orange')
+    const filled = await foldedPaint(grid)
+    expect(paint.fill).not.toBe(filled.fill)
+    expect(paint.name).not.toBe(filled.name)
   })
 })
 
-test.describe('today’s border on a phone’s strip (K252, K352)', () => {
+test.describe('today’s highlight on a phone’s strip (K252, K363)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   for (const theme of THEMES) {
-    test(`a box round today’s name, each of its boxes and the names’ copy, ${theme}`, async ({
-      page,
-    }) => {
-      await openApp(page, { theme, seed: labsOn({ todayBorder: 'orange', todayFill: true }) })
+    test(`today’s name and its copy filled, and no box anywhere, ${theme}`, async ({ page }) => {
+      await openApp(page, { theme, seed: labsOn({ todayBorder: 'orange' }) })
       const grid = page.getByTestId('exercise-grid').first()
       await expect(grid).toHaveAttribute('data-strip', '')
       // Today is in view: the strip opens at its end.
       await expect(grid.locator('th[data-today="true"]')).toBeInViewport()
-      await checkFolded(page, theme)
-      // The copy of the names over the strip (K344) boxes today as the names do.
-      const copy = await page.evaluate(() => {
-        const day = document.querySelector<HTMLElement>(
-          '[data-slot="day-head-copy"][data-today="true"] > [data-slot="rest-day-copy"]',
-        )!
-        return getComputedStyle(day).boxShadow
-      })
-      expect(copy).toContain((await chosen(page)).line)
+      await checkFolded(page, theme, true)
     })
   }
 })

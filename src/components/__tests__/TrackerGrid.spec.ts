@@ -249,36 +249,26 @@ describe('the day names stay (K344)', () => {
   })
 })
 
-describe('TrackerGrid, today’s column (K352)', () => {
+describe('TrackerGrid, today’s column (K363)', () => {
   const today = DAYS.map((d, i) => ({ ...d, isToday: i === 2 }))
   const todays = (cells: Element[]) => cells.map((c) => c.getAttribute('data-today') === 'true')
   const only = (n: number, at: number) => Array.from({ length: n }, (_, i) => i === at)
 
-  it('flags today’s heading and today’s cell in every row, and no other column', () => {
+  it('flags today’s heading, which the highlight fills, and no row’s cell', () => {
     mountGrid({ days: today })
     expect(todays([...document.querySelectorAll('[data-testid="day-head"]')])).toEqual(only(7, 2))
-    for (const row of document.querySelectorAll('tbody > tr'))
-      expect(todays([...row.querySelectorAll('td')])).toEqual(only(7, 2))
+    expect(document.querySelectorAll('tbody td[data-today]')).toHaveLength(0)
   })
 
-  it('places today inside an empty tracker’s row, which carries the rule across the days (K338)', () => {
+  it('places nothing for today in an empty tracker’s row (K338)', () => {
     mountGrid({
       days: today,
       items: [],
       add: { text: 'Add an exercise', label: 'Add an exercise' },
     })
-    const row = document.querySelector('[data-slot="empty-row"]')!
-    const across = row.querySelector<HTMLElement>('td[colspan]')!
-    expect(across.getAttribute('data-today')).toBe('true')
-    expect(across.style.getPropertyValue('--today-from')).toBe('28.5714%')
-    expect(across.style.getPropertyValue('--today-span')).toBe('14.2857%')
-    // The Add's own cell, in the name column, is never today's.
-    expect(row.querySelector('td:not([colspan])')!.hasAttribute('data-today')).toBe(false)
-  })
-
-  it('leaves an empty tracker’s row unflagged in a week without today', () => {
-    mountGrid({ items: [], add: { text: 'Add an exercise', label: 'Add an exercise' } })
-    expect(document.querySelector('[data-slot="empty-row"] td[data-today]')).toBeNull()
+    const across = document.querySelector<HTMLElement>('[data-slot="empty-row"] td[colspan]')!
+    expect(across.hasAttribute('data-today')).toBe(false)
+    expect(across.style.getPropertyValue('--today-from')).toBe('')
   })
 
   it('flags today in the copy of a sideways grid’s names (K344)', () => {
@@ -288,7 +278,7 @@ describe('TrackerGrid, today’s column (K352)', () => {
     expect(todays(names)).toEqual(only(14, 13))
   })
 
-  it('flags today in a folded group’s cells and places it in an open group’s heading (K277)', async () => {
+  it('flags nothing in a group’s cells, folded or open (K277)', async () => {
     mountGrid({
       days: today,
       groups: true,
@@ -299,11 +289,9 @@ describe('TrackerGrid, today’s column (K352)', () => {
       ],
     })
     const heading = () => document.querySelector('tr[data-row-kind="group"]')!
-    expect(todays([...heading().querySelectorAll('[data-testid="group-day"]')])).toEqual(only(7, 2))
+    expect(heading().querySelectorAll('[data-today]')).toHaveLength(0)
     await wrapper!.get('[data-slot="group-toggle"]').trigger('click')
-    const across = heading().querySelector<HTMLElement>('td[colspan]')!
-    expect(across.getAttribute('data-today')).toBe('true')
-    expect(across.style.getPropertyValue('--today-from')).toBe('28.5714%')
+    expect(heading().querySelectorAll('[data-today]')).toHaveLength(0)
   })
 })
 

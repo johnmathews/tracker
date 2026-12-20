@@ -722,6 +722,11 @@ export class FakeApi {
     if (method === 'PUT' && path === '/settings') {
       // As the API: a client that sends no foodPick (K57), Daily goal (K85) or itemSections (K66) keeps the saved
       // one; an arrangement is normalised, and left out when every page has the default.
+      // As the API: the account's todayFill (K353) is kept, stored and returned, when a body
+      // leaves it out, though the app reads it nowhere since K363 (normalisePortableSettings
+      // drops it, so it is laid back on here).
+      const saved = a.settings as { todayFill?: unknown } | undefined
+      const todayFill = typeof body.todayFill === 'boolean' ? body.todayFill : saved?.todayFill
       a.settings = normalisePortableSettings({
         accent: String(body.accent),
         dailyPick: Number(body.dailyPick),
@@ -746,10 +751,9 @@ export class FakeApi {
         sectionLook: isSectionLook(body.sectionLook) ? body.sectionLook : a.settings?.sectionLook,
         // Names under the icons the same way, with no default: unknown stays unknown.
         iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
-        // The header experiment's three the same way, each on its own, with no default.
+        // The header experiment's two the same way, each on its own, with no default.
         nameTitle: typeof body.nameTitle === 'boolean' ? body.nameTitle : a.settings?.nameTitle,
         todayBorder: isTodayBorder(body.todayBorder) ? body.todayBorder : a.settings?.todayBorder,
-        todayFill: typeof body.todayFill === 'boolean' ? body.todayFill : a.settings?.todayFill,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),
@@ -760,6 +764,7 @@ export class FakeApi {
             : (a.settings?.limits ?? ''),
         itemSections: 'itemSections' in body ? body.itemSections : a.settings?.itemSections,
       })
+      if (typeof todayFill === 'boolean') Object.assign(a.settings, { todayFill })
       // As the API: the `exercise` and `diet` trackers hold the daily targets in step (K123).
       for (const [id, target] of [
         ['exercise', a.settings.dailyPick],

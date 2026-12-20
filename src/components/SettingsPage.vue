@@ -249,11 +249,10 @@ const iconNames = computed({
 })
 const iconNamesHint = useId()
 /**
- * Labs › the header experiment (K350, K352, K353): three settings of their own, each saved with
- * the account and synced like Names under the icons. Today's border lists None, then the five
- * colours, Orange first, each row ending in its swatch ("Sat" in its border, filled while Fill
- * today's name is on); Fill today's name shows only while a border is chosen, and keeps its value
- * while the border is None.
+ * Labs › the header experiment (K350, K363): two settings of their own, each saved with the
+ * account and synced like Names under the icons. Today's highlight lists None, then the five
+ * colours, Orange first, each row ending in its swatch ("Sat" filled with the colour, as today's
+ * name is). Fill today's name (K353) is gone: a colour always fills the name, and draws no line.
  */
 const nameTitle = computed({
   get: () => store.nameTitle,
@@ -275,11 +274,6 @@ const todayBorder = computed({
     if (isTodayBorder(value)) store.setTodayBorder(value)
   },
 })
-const todayFill = computed({
-  get: () => store.todayFill,
-  set: (on: boolean) => store.setTodayFill(on),
-})
-const todayFillHint = useId()
 /**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
  * RadioCard gives only its options' values, as Theme's SegmentedControl does.
@@ -698,8 +692,8 @@ async function confirmImport(data: ExportData): Promise<void> {
               Labs
             </h2>
             <!-- Designs still being tried: the activity page's sections, in one of three looks, then
-               names under the bar's and the band's icons (K336), then the header experiment's three
-               settings, each on its own (K350, K352, K353). -->
+               names under the bar's and the band's icons (K336), then the header experiment's two
+               settings, each on its own (K350, K363). -->
             <div class="flex min-w-0 flex-col gap-(--set-gap)">
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
                 <SegmentedControl
@@ -751,7 +745,7 @@ async function confirmImport(data: ExportData): Promise<void> {
               <div class="flex min-w-0 flex-col gap-[calc(var(--u)*6)]">
                 <RadioCard
                   v-model="todayBorder"
-                  label="Today’s border"
+                  label="Today’s highlight"
                   :options="TODAY_BORDER_OPTIONS"
                   columns
                   data-testid="today-border-control"
@@ -760,7 +754,6 @@ async function confirmImport(data: ExportData): Promise<void> {
                     <RadioCardTodaySwatch
                       v-if="option.value !== 'none'"
                       :colour="option.value as Exclude<TodayBorder, 'none'>"
-                      :fill="todayFill"
                     />
                   </template>
                 </RadioCard>
@@ -768,26 +761,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                   data-testid="today-border-hint"
                 >
-                  A line round today’s column. None keeps the week as it is.
-                </p>
-              </div>
-              <div
-                v-if="todayBorder !== 'none'"
-                class="flex flex-col items-start gap-[calc(var(--u)*6)]"
-              >
-                <Switch
-                  v-model="todayFill"
-                  label="Fill today’s name"
-                  class="-ml-2"
-                  :aria-describedby="todayFillHint"
-                  data-testid="today-fill"
-                />
-                <p
-                  :id="todayFillHint"
-                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-                  data-testid="today-fill-hint"
-                >
-                  Fills the day’s name in the border’s colour, out to the border.
+                  Fills today’s day name with the colour. None keeps the week as it is.
                 </p>
               </div>
             </div>

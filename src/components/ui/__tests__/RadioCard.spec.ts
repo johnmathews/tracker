@@ -150,19 +150,17 @@ describe('RadioCard', () => {
   })
 })
 
-describe('RadioCardTodaySwatch (K352, K353)', () => {
-  it('is "Sat" inside the colour’s border, hidden from screen readers, filled with the fill on', async () => {
+describe('RadioCardTodaySwatch (K363)', () => {
+  it('is "Sat" filled with the colour, in the colour’s -on, with no line, hidden from screen readers', () => {
     const wrapper = mount(RadioCardTodaySwatch, { props: { colour: 'pale-red' } })
     const el = wrapper.get('[data-slot="radio-card-today-swatch"]')
     expect(el.text()).toBe('Sat')
     expect(el.attributes('aria-hidden')).toBe('true')
     // Its own `data-today-border` points `--today-line` and `--today-on` at its colour (main.css).
     expect(el.attributes('data-today-border')).toBe('pale-red')
-    expect(el.attributes('data-fill')).toBeUndefined()
-    expect(el.classes()).toEqual(expect.arrayContaining(['border-today', 'text-ink']))
-    await wrapper.setProps({ fill: true })
-    expect(el.attributes('data-fill')).toBe('')
     expect(el.classes()).toEqual(expect.arrayContaining(['bg-today', 'text-today-on']))
+    // Today's highlight draws no line (K363), so neither does its swatch.
+    expect(el.classes().some((c) => /^border(-|$)/.test(c))).toBe(false)
     wrapper.unmount()
   })
 })

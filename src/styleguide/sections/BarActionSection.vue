@@ -3,10 +3,10 @@ import { ref } from 'vue'
 import {
   CalendarRange,
   CircleUserRound,
+  LayersPlus,
   Maximize,
   MessageCircle,
   Pencil,
-  Plus,
   Printer,
   SlidersHorizontal,
   Trash2,
@@ -46,14 +46,14 @@ const editing = ref(true)
       </StateExample>
     </ExampleGroup>
     <!-- Edit plan's bar (K316, K336, K351): three groups, --bar-group-gap apart, the icons in each
-         --bar-gap apart: Add tracker and the tracker on show's Delete tracker, which asks first;
+         --bar-gap apart: Add tracker (layers-plus, K362) and the tracker on show's Delete tracker, which asks first;
          Programmes and Ask; Settings, Print…, Full screen and Profile. One TooltipGroup, so
          moving along them shows each next name at once. -->
     <ExampleGroup title="In Edit plan, for the tracker on show">
       <TooltipGroup>
         <div class="flex flex-wrap gap-x-(--bar-group-gap) gap-y-1">
           <div data-slot="bar-group" class="flex gap-x-(--bar-gap)">
-            <BarAction label="Add tracker"><Plus /></BarAction>
+            <BarAction label="Add tracker"><LayersPlus /></BarAction>
             <BarAction
               id="sg-bar-action-delete"
               label="Delete tracker"
@@ -78,7 +78,7 @@ const editing = ref(true)
     <ExampleGroup title="Names under the icons (Settings › Labs)">
       <div class="flex flex-wrap items-stretch gap-x-(--bar-group-gap) gap-y-1">
         <div data-slot="bar-group" class="flex items-stretch gap-x-(--bar-gap)">
-          <BarAction id="sg-bar-action-named" named label="Add tracker"><Plus /></BarAction>
+          <BarAction id="sg-bar-action-named" named label="Add tracker"><LayersPlus /></BarAction>
           <BarAction named label="Delete tracker" aria-label="Delete tracker, Strength"
             ><Trash2
           /></BarAction>

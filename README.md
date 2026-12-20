@@ -115,8 +115,8 @@
   before keep what they had. Raise Push Ups from 3 × 12 to 15 reps on a Wednesday, and Monday and
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - The bar's controls are icons, each named in a tooltip; Names under the icons (Settings › Labs)
-  writes the names under them. They sit in three groups: Add tracker and Delete tracker in Edit
-  plan; Programmes and Ask; Settings, Print…, Full screen and Profile. It starts with the week, as the page's title, and `‹` / `›` beside it move between weeks
+  writes the names under them. They sit in three groups: Add tracker (a stack of layers with a +) and
+  Delete tracker in Edit plan; Programmes and Ask; Settings, Print…, Full screen and Profile. It starts with the week, as the page's title, and `‹` / `›` beside it move between weeks
   for every tracker; past weeks persist. From the keyboard, the second Tab stop is a hidden **Edit
   plan** (**Done** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
@@ -152,7 +152,7 @@
   Faces or Stamped faces), the theme (System, Light or Dark), the Week view and Shade even weeks. It has the **Daily goal** switch,
   which turns the daily targets and green days on or off on every device. It also holds export and
   import, and the Claude connections. **Labs** holds designs still being tried: Activity sections
-  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, Tracker name as the title puts the tracker's name at the top in place of the week, Today's border draws a line round today's column, and Fill today's name fills that day's name in the border's colour. Each has a tab of its own, with its own address:
+  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, Tracker name as the title puts the tracker's name at the top in place of the week, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`. Programmes, Ask, the new tracker page and the Work
   page start with an arrow back to the week, its name in a tooltip, and so do Settings and Profile

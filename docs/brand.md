@@ -63,7 +63,7 @@ Ten project roles each mean one thing, and nothing else may use them:
 | `rest-<colour>` | A rest day: its name in the week's heading and "rest" under it, and a Rest day colour swatch's words (K218). One of `rest-green` (the default), `rest-blue`, `rest-violet` and `rest-sand`, by the account's Rest day colour | A met day, links, buttons, decoration |
 | `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, or on a phone a rounded box in each cell, when Rest days is Band (K218, K224, K230), and the swatch. Paired with its `rest-<colour>` | Surfaces, hover, marking today, paper |
 | `rest-hover-<colour>` | A rest day's name under the pointer, when Rest days is Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex | A band, surfaces, a day at rest |
-| `today-<colour>` and `today-<colour>-on` | Today's border, when Settings › Labs › Today's border is one of `today-orange`, `today-pale-red`, `today-ink`, `today-violet` or `today-sand`: the line round today's column, or folded a box round today's name and boxes (K352), the fill of today's name under Fill today's name with its words in the `-on` token (K353), and the Labs swatch | A met day, a rest day, links, buttons, paper |
+| `today-<colour>` and `today-<colour>-on` | Today's highlight, when Settings › Labs › Today's highlight is one of `today-orange`, `today-pale-red`, `today-ink`, `today-violet` or `today-sand`: the fill of today's day name, its words in the `-on` token, with no line anywhere (K363), and the Labs swatch | A met day, a rest day, links, buttons, paper |
 
 The primary action is `ink`, not a brand colour (K8): one colour for "act", the pens for "done".
 The rest colours are the one colour a person picks, in Settings › Appearance › **Rest day colour**:
@@ -73,10 +73,11 @@ band a paused row's `ink-secondary` and `paused-ink` reach 4.5:1, the box, `pen`
 3:1, and `pen-partial` is held to 1.5:1, in both themes, and the gate measures all 36 pairs (K225).
 The app maps the chosen colour to `--rest`, `--rest-band` and `--rest-hover` through
 `data-rest-colour` on the root, since `npm run tokens` writes only the themes.
-Today's border works the same way (K352): five measured colours and None, the default, never a
-free picker. Each colour reaches 3:1 on `canvas`, `tile`, `panel` and every rest band, and its
-`-on` 4.5:1 on it, in both themes: 40 pairs the gate measures. The app maps the choice to
-`--today-line` and `--today-on` through `data-today-border` on the root.
+Today's highlight works the same way (K352, K363): five measured colours and None, the default,
+never a free picker. Each colour reaches 3:1 on `canvas`, `tile`, `panel` and every rest band, and
+its `-on` 4.5:1 on it, in both themes: 40 pairs the gate measures. The 3:1 pairs were set for
+K352's line; the fill keeps them, so it stands apart from a rest band. The app maps the choice to
+`--today-line` (the fill) and `--today-on` through `data-today-border` on the root.
 Outside the day's mark, no meaning rests on colour alone: a met day's name and a met week's count
 are underlined as well as green (K60, K64), a rest day says "rest" under its name (K218), a programme's met week is a count underlined in `pen` or a filled dot beside an empty ring (K143, K145), and today adds "today" to the name. The day's mark is the one exception, by the
 owner's choice (K15): its pen alone tells great, partial and missed apart on screen, and the
@@ -142,7 +143,7 @@ Labels are sentence case, never uppercase with letter-spacing.
 | Partial | The box filled in `pen-partial`                           | `aria-pressed="true"`, "partly done"       |
 | Missed  | The box filled in `pen-missed`                            | `aria-pressed="true"`, "too difficult"    |
 | Empty   | The empty hand-drawn box, about 45px, in `control-border` | `aria-pressed="false"`                     |
-| Today   | Nothing on screen (K36); with Labs › Today's border, a line round its column in the chosen colour (K352) | "today" in the name, `aria-current="date"` |
+| Today   | Nothing on screen (K36); with Labs › Today's highlight, its day name filled in the chosen colour, and no line (K363) | "today" in the name, `aria-current="date"` |
 | Rest day | The day's name and "rest" in the rest ink, and with Band a soft band down the column (K218) | `aria-pressed="true"` on the day's name, named "…, rest day" |
 | Note    | A 10px folded corner in `ink-secondary` (NoteMark)        | "has a note" in the name                   |
 
@@ -260,8 +261,10 @@ tracker on show (K346). With a mouse or trackpad a few-row tracker's rows stop a
 a two-line row (K347). Folded, the activity modal's controls are 36px with a 44px touch area, and
 under 440px of content the plan's numbers are stacked rows (K348, K349). The bar's actions sit in
 three groups (K351). Settings › Labs holds the header experiment: Tracker name as the title, the
-name centred in the band (K350), Today's border in the `today-*` colours (K352) and Fill today's
-name (K353). A row without a note centres its name, and a run has no "Run" chip (K354).
+name centred in the band (K350), and Today's highlight, today's day name filled in one of the
+`today-*` colours with no line anywhere (K363, which replaced K352's border and K353's switch).
+A row without a note centres its name, and a run has no "Run" chip (K354). In Edit plan, Add
+tracker's icon is Lucide's `layers-plus` (K362).
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

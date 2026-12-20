@@ -113,9 +113,6 @@
   --rest-inset: 6px;
   --rest-foot-r: 12px;
   --rest-foot: calc(var(--u) * 9 + 3px);
-  /* Today's border (K352): max(2px, 3u), 3.4px on a 1440 × 900 laptop, 2.25px on a phone. It
-     takes the rest band's inset, foot and radii, so the two sit together on a resting today. */
-  --today-w: max(2px, calc(var(--u) * 3));
   --fs-title: max(30px, calc(var(--u) * 40));
   /* A section's title on the planner, the serif a step under the week's (K86, K87). */
   --fs-section: max(26px, calc(var(--u) * 32));
@@ -576,10 +573,11 @@
 }
 
 /*
- * Today's border colour (K352, K353). App sets `data-today-border` on <html> from Settings › Labs ›
- * Today's border, `none` by default, and these rules point `--today-line` (the line, and the fill
- * of today's name) and `--today-on` (the filled name's words) at the colour's tokens. A Labs
- * swatch sets its own. None sets nothing, and nothing below paints.
+ * Today's highlight colour (K363; the attribute keeps K352's name). App sets `data-today-border`
+ * on <html> from Settings › Labs › Today's highlight, `none` by default, and these rules point
+ * `--today-line` (the fill of today's day name; K352's line is gone) and `--today-on` (the filled
+ * name's words) at the colour's tokens. A Labs swatch sets its own. None sets nothing, and
+ * nothing below paints.
  */
 [data-today-border='orange'] {
   --today-line: var(--today-orange);
@@ -760,31 +758,23 @@
 }
 
 /*
- * Today's border (WeekGrid card, K352) and its filled name (K353), on screen only, while the root's
- * `data-today-border` names a colour; None paints nothing, and the week is as K36 left it. It is
- * painted per cell, as the rest band is, and over it: every cell of today's column carries
- * `data-today` (TrackerGrid, TrackerRow, GroupRow), the copies of the grid too.
+ * Today's highlight (WeekGrid card, K363), on screen only, while the root's `data-today-border`
+ * names a colour: today's day name is filled with it, its words in the colour's `--today-on`, and
+ * nothing else marks today. No line anywhere, on a laptop or a phone (K363 supersedes K352's line
+ * and K353's switch). None paints nothing, and the week is as K36 left it. Every cell of today's
+ * column still carries `data-today` (TrackerGrid, TrackerRow, GroupRow), the copies of the grid
+ * too; only the headings' paint here.
  *
- * Unfolded, it is one line down today's column, `--rest-inset` in from its edges, as the band is.
- * The heading's ::before draws the top and both sides, rounded at the top, under the name's button
- * (the heading isolates, so it sits over the cell's own background, the band, and under its
- * content); each row's cell's ::before draws both sides over the rule under it, over the box's
- * cell, which never reaches that far in; and the last row's reaches down over the band's foot and
- * closes it there, rounded. A cell across several days (a paused stretch, an empty tracker's row,
- * an open group's heading) draws it at today's place in it, `--today-from` and `--today-span`
- * (TrackerRow's `todayAt`). Fill today's name (`data-today-fill`, only while a colour is chosen)
- * fills the heading's ::before down to the day names' rule, out to the line, and its words take
- * `--today-on`; the name's button keeps the fill under the pointer, where `tile` would sink the
- * words.
+ * Unfolded, the heading's ::before fills it down to the day names' rule, `--rest-inset` in from the
+ * column's edges, rounded at the top, under the name's button (the heading isolates, so the fill
+ * sits over the cell's own background, a rest day's band, and under its content). The name's
+ * button keeps the fill under the pointer, where `tile` would sink the words.
  *
- * Folded (a phone, the strip too), the name lines break the column, so it is a box in each cell,
- * as a rest day's: a ring inside the name's button (and the copy of the names'), filled under
- * Fill today's name, and each row's cell's ::after over its box, inset as the rest box is, with
- * no foot.
+ * Folded (a phone, the strip too), the name's button (and the copy of the names') is filled, inset
+ * as a rest day's box is.
  */
 @media screen and (orientation: landscape) and (width >= 760px), screen and (width >= 1000px) {
-  [data-today-border]:not([data-today-border='none']) [role='grid'] th[data-today='true'],
-  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true'] {
+  [data-today-border]:not([data-today-border='none']) [role='grid'] th[data-today='true'] {
     position: relative;
     isolation: isolate;
   }
@@ -793,37 +783,16 @@
     position: absolute;
     z-index: -1;
     top: 0;
-    bottom: -1px;
+    bottom: 0;
     inset-inline: var(--rest-inset);
-    border: var(--today-w) solid var(--today-line);
-    border-bottom: 0;
+    background: var(--today-line);
     border-radius: 14px 14px 0 0;
-    pointer-events: none;
-  }
-  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true']::before {
-    content: '';
-    position: absolute;
-    z-index: 1;
-    top: 0;
-    bottom: -1px;
-    left: calc(var(--today-from, 0%) + var(--rest-inset));
-    width: calc(var(--today-span, 100%) - 2 * var(--rest-inset));
-    border-inline: var(--today-w) solid var(--today-line);
     pointer-events: none;
   }
   [data-today-border]:not([data-today-border='none'])
     [role='grid']
-    tr:last-child
-    > td[data-today='true']::before {
-    bottom: calc(-1px - var(--rest-foot));
-    border-bottom: var(--today-w) solid var(--today-line);
-    border-radius: 0 0 var(--rest-foot-r) var(--rest-foot-r);
-  }
-  [data-today-fill] [role='grid'] th[data-today='true']::before {
-    background: linear-gradient(var(--today-line), var(--today-line)) top / 100% calc(100% - 1px)
-      no-repeat;
-  }
-  [data-today-fill] [role='grid'] th[data-today='true'] > [data-slot='rest-day-button']:hover {
+    th[data-today='true']
+    > [data-slot='rest-day-button']:hover {
     background-color: transparent;
   }
 }
@@ -838,43 +807,25 @@
     th[data-today='true']
     > [data-slot='rest-day-button'],
   [data-today-border]:not([data-today-border='none'])
+    [role='grid']
+    th[data-today='true']
+    > [data-slot='rest-day-button']:hover,
+  [data-today-border]:not([data-today-border='none'])
     [data-slot='day-head-copy'][data-today='true']
-    > [data-slot='rest-day-copy'] {
-    box-shadow: inset 0 0 0 var(--today-w) var(--today-line);
-    border-radius: var(--rest-foot-r);
-  }
-  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true'] {
-    position: relative;
-    isolation: isolate;
-  }
-  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true']::after {
-    content: '';
-    position: absolute;
-    z-index: 1;
-    inset: var(--rest-box-y) auto;
-    left: calc(var(--today-from, 0%) + var(--rest-inset));
-    width: calc(var(--today-span, 100%) - 2 * var(--rest-inset));
-    height: auto;
-    background: none;
-    border: var(--today-w) solid var(--today-line);
-    border-radius: var(--rest-foot-r);
-    pointer-events: none;
-  }
-  [data-today-fill] [role='grid'] th[data-today='true'] > [data-slot='rest-day-button'],
-  [data-today-fill] [role='grid'] th[data-today='true'] > [data-slot='rest-day-button']:hover,
-  [data-today-fill] [data-slot='day-head-copy'][data-today='true'] > [data-slot='rest-day-copy'],
-  [data-today-fill]
+    > [data-slot='rest-day-copy'],
+  [data-today-border]:not([data-today-border='none'])
     [data-slot='day-head-copy'][data-today='true']
     > [data-slot='rest-day-copy']:hover {
     background-color: var(--today-line);
+    border-radius: var(--rest-foot-r);
   }
 }
 @media screen {
-  [data-today-fill]
+  [data-today-border]:not([data-today-border='none'])
     [role='grid']
     th[data-today='true']
     :is([data-slot='day-name'], [data-slot='rest-word']),
-  [data-today-fill]
+  [data-today-border]:not([data-today-border='none'])
     [data-slot='day-head-copy'][data-today='true']
     [data-slot='rest-day-copy']
     > span {
@@ -1856,8 +1807,8 @@ table[data-slide-copy] > tbody > tr > th {
   /* A rest day (K218): the chosen colour's ink and band, from the root's `data-rest-colour`. */
   --color-rest: var(--rest);
   --color-rest-band: var(--rest-band);
-  /* Today's border (K352) and its fill's words (K353): the chosen colour's, from the nearest
-     `data-today-border` (the root's, or a Labs swatch's own). */
+  /* Today's highlight (K363): the fill of today's name and its words, the chosen colour's, from
+     the nearest `data-today-border` (the root's, or a Labs swatch's own). */
   --color-today: var(--today-line);
   --color-today-on: var(--today-on);
 }

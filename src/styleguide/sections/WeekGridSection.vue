@@ -86,10 +86,10 @@ const oneRow = [rows[0]!]
 const otherRest = days.map((_, i) => i === 2)
 
 /*
- * Today's border (Settings › Labs, K352): a line round Thursday's column, today's, in the chosen
- * colour, over Saturday's rest band where they meet nothing; and with Fill today's name (K353) the
- * name filled out to the line, Thursday resting too. Each example sets its own colour, as App sets
- * the root's (main.css). With None nothing marks today (K36): the examples above.
+ * Today's highlight (Settings › Labs, K363): Thursday's name, today's, filled with the chosen
+ * colour, its words in the colour's own ink, and no line anywhere; Saturday rests in Band, and in
+ * one example Thursday rests too, its band under the fill. Each example sets its own colour, as
+ * App sets the root's (main.css). With None nothing marks today (K36): the examples above.
  */
 const satRest = days.map((_, i) => i === 5)
 const todayRest = days.map((_, i) => i === TODAY || i === 5)
@@ -372,9 +372,9 @@ function stripAsk(by: number | null): void {
       </div>
     </StateExample>
   </ExampleGroup>
-  <ExampleGroup title="Today’s border (Labs)">
+  <ExampleGroup title="Today’s highlight (Labs)">
     <StateExample
-      state="Orange, the first colour: a line round Thursday, today, from its name to a foot under the last row, rounded at the top. Saturday rests in Band. Folded, a box round today’s name and each of its boxes."
+      state="Orange, the first colour: Thursday’s name, today’s, filled down to the day names’ rule, rounded at the top, its words in the colour’s own ink. No line round the column or a box. Saturday rests in Band. Folded, the name’s button is filled."
       class="w-full"
     >
       <div
@@ -387,7 +387,7 @@ function stripAsk(by: number | null): void {
         <TrackerGrid
           section="exercise"
           label="Exercise"
-          table-label="Exercises, week of 19 October, today’s border in orange"
+          table-label="Exercises, week of 19 October, today’s highlight in orange"
           :items="rows"
           :days="days"
           :marks-for="marksFor"
@@ -397,21 +397,20 @@ function stripAsk(by: number | null): void {
       </div>
     </StateExample>
     <StateExample
-      state="Pale red with Fill today’s name: the name’s cell filled out to the line, its words in the colour’s own ink. Thursday rests too, its band inside the line."
+      state="Pale red, Thursday resting too: the fill over its rest band, which runs on down the column under it."
       class="w-full"
     >
       <div
-        id="sg-week-grid-today-filled"
+        id="sg-week-grid-today-rest"
         class="w-full"
         data-rest-look="band"
         data-rest-colour="green"
         data-today-border="pale-red"
-        data-today-fill
       >
         <TrackerGrid
           section="exercise"
           label="Exercise"
-          table-label="Exercises, week of 19 October, today’s border in pale red, filled"
+          table-label="Exercises, week of 19 October, today’s highlight in pale red, resting"
           :items="rows"
           :days="days"
           :marks-for="marksFor"
@@ -423,7 +422,7 @@ function stripAsk(by: number | null): void {
     <StateExample
       v-for="colour in OTHER_BORDERS"
       :key="colour"
-      :state="`${colour[0]!.toUpperCase()}${colour.slice(1)}, filled.`"
+      :state="`${colour[0]!.toUpperCase()}${colour.slice(1)}.`"
       class="w-full"
     >
       <div
@@ -432,12 +431,11 @@ function stripAsk(by: number | null): void {
         data-rest-look="band"
         data-rest-colour="green"
         :data-today-border="colour"
-        data-today-fill
       >
         <TrackerGrid
           section="exercise"
           label="Exercise"
-          :table-label="`Exercises, week of 19 October, today’s border in ${colour}, filled`"
+          :table-label="`Exercises, week of 19 October, today’s highlight in ${colour}`"
           :items="oneRow"
           :days="days"
           :marks-for="marksFor"

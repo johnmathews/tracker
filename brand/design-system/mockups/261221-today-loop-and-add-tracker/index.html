@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Today's loop on a phone, and Add tracker's icon</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker on an iPhone: four ways to draw today's border as one loop down today's column across the exercise name lines (over the words, stepping behind the words, a tinted column, names stopping short), with today on Sunday and on Wednesday, Fill today's name, and the laptop for comparison; and four Lucide icons for Add tracker in Edit plan's header (list-plus, square-plus, copy-plus, layers-plus), with names under the icons off and on. Light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md), round 1: two questions from John on his
+  iPhone, 2026-12-21. Every window is drawn in its real place by proto.js (the screens) and
+  proto.css (the cards' styles, every proposed value a --candidate-* property). Each stage is drawn
+  twice, in a light pane and a dark pane side by side. Measures: the Contrast section. Nothing on
+  the page moves, so it has no motion switch.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1440px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 80ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  q { quotes: "“" "”"; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3, .part h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p, .part > p, .option > ul, .part > ul { margin: 0; max-width: 80ch; }
+  .option, .part { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  .cost { color: var(--ink-secondary); }
+  .list { padding-left: 1.2em; display: grid; gap: 6px; }
+  /* The same stage in light and in dark, side by side; stacked on a narrow screen. */
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4, 16px); }
+  @media (min-width: 1000px) { .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph.lap { flex: 1 1 100%; }
+  .ph.up { flex: 1 1 190px; max-width: 390px; }
+  .ph.crop { flex: 0 1 auto; max-width: 100%; }
+  .ph figcaption { color: var(--ink-secondary); }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 120ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  .try { font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-21 · Tracker · Today’s border and Edit plan’s icons on a phone · Round 1</p>
+    <h1 class="title-1">Today’s loop on a phone, and Add tracker’s icon</h1>
+    <p class="body">Two questions from your iPhone. One: today’s border as one loop round the whole day, as the laptop draws it, rather than a box round each of today’s boxes. Two: a different icon for Add tracker, so Edit plan doesn’t show two identical + icons one above the other.</p>
+    <p class="caption mockup-meta">Week 51, 14 to 20 December. Strength has six rows and a daily target of 3; Thursday is a rest day in the Band look, green. Today is Sunday 20 or Wednesday 16, as each caption says. Today’s border is Orange (the <code>today-orange</code> token, K352) unless a caption says otherwise. A phone is drawn at 390 × 844, folded; a laptop at 1440 × 900. Each whole window is scaled to fit; a dashed frame is part of a window at its real size. Press the gear in any window and Edit plan opens and closes there.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Questions"><a href="#q1">1. Today’s loop on a phone</a><a href="#q2">2. Add tracker’s icon</a><a href="#laptop">The laptop, for comparison</a><a href="#contrast">Contrast</a><a href="try.html">Try it</a></nav>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. Today’s border on a phone: one loop (open)</h2>
+    <p class="body">You: <q>When I ‘show the current day’ using the orange border, can we have one big loop around all the activities for day, instead of each individual activity on today’s column being in its own box?</q></p>
+    <p class="body">The catch is that a phone’s row has two parts. The name line (the name, its chips, and a note or a group’s names under it) runs across all seven days, and the row’s seven boxes sit under it. So a loop down today’s column crosses every name line. When today is Saturday or Sunday, only a long line reaches it, such as “Kettlebell halos 8 each side 12 kg” or a note. When today is midweek, almost every line crosses it. The four options differ only in what happens where a line crosses the loop. Each loop runs from the top of the day’s name to 6px under the last row’s rule, 3px in from the column’s edges as a rest day’s box is. Its corners are 8px, and the line is 2.25px wide, as built.</p>
+
+    <div class="part" id="q1-now">
+      <h3 class="title-2">As built (K352): a box round the name and round each box</h3>
+      <div class="pair" data-frames='[
+        {"cap":"Today Sunday","cfg":{"loop":"boxes","today":6}},
+        {"cap":"Today Wednesday","cfg":{"loop":"boxes","today":2}},
+        {"cap":"Today Sunday, Fill today’s name","cfg":{"loop":"boxes","today":6,"cap":true}}]'></div>
+    </div>
+
+    <section class="option" id="q1-a" aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. One loop, drawn over the words</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">One continuous rounded loop from the day’s name to under the last row. The name lines don’t change, and the loop is drawn on top of them: where a line reaches today’s column, the loop’s side runs through its letters.</p>
+      <p class="body cost">Costs: an orange stroke through words. On Wednesday it crosses Squats’ chips, Upper body’s names, Kettlebell halos and the note, twice each. It reads as a line through the text, like a crossing-out.</p>
+      <p class="body"><a class="try" href="try.html?l=a">Try A</a></p>
+      <div class="pair" data-frames='[
+        {"cap":"Today Sunday","cfg":{"loop":"a","today":6}},
+        {"cap":"Today Wednesday","cfg":{"loop":"a","today":2}},
+        {"cap":"Today Sunday, Fill today’s name","cfg":{"loop":"a","today":6,"cap":true}},
+        {"cap":"Wednesday at real size, Plank to Walking lunges","kind":"crop","cfg":{"loop":"a","today":2,"crop":[0,380,390,340],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q1-b" data-recommended aria-labelledby="q1-b-h">
+      <div class="option-head"><h3 class="title-2" id="q1-b-h">B. One loop that steps behind the words</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">The same loop, drawn under the name lines. Each line’s run of words has the page’s colour under it, 4px either side (<code>--candidate-knockout-pad</code>). So the loop stops just before the words and carries on just after them, like a heading set into a frame. No word is cut, faded or moved. Where nothing crosses, which on Sunday is most rows, the loop is unbroken.</p>
+      <p class="body">Recommended: it is the one loop you asked for, and every word stays whole and clear of the line. Its top, its foot and the run down the boxes always hold the column together, even midweek, when most name lines open a gap in it.</p>
+      <p class="body cost">Costs: on Wednesday the loop has a gap at most name lines. The column still reads as one shape, but less firmly than on Sunday. Drawing it needs the name line’s words in one box with the page under it (TrackerRow’s name line already is one).</p>
+      <p class="body"><a class="try" href="try.html?l=b">Try B</a></p>
+      <div class="pair" data-frames='[
+        {"cap":"Today Sunday","cfg":{"loop":"b","today":6}},
+        {"cap":"Today Wednesday","cfg":{"loop":"b","today":2}},
+        {"cap":"Today Sunday, Fill today’s name","cfg":{"loop":"b","today":6,"cap":true}},
+        {"cap":"Today Wednesday, Fill today’s name","cfg":{"loop":"b","today":2,"cap":true}},
+        {"cap":"Today Sunday, a rest day, Fill today’s name","cfg":{"loop":"b","today":6,"restToday":true,"cap":true}},
+        {"cap":"Today Sunday, Pale red","cfg":{"loop":"b","today":6,"colour":"pale-red"}},
+        {"cap":"Wednesday at real size, Plank to Walking lunges","kind":"crop","cfg":{"loop":"b","today":2,"crop":[0,380,390,340],"zoom":1}},
+        {"cap":"Sunday at real size, Plank to Walking lunges","kind":"crop","cfg":{"loop":"b","today":6,"crop":[0,380,390,340],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q1-c" aria-labelledby="q1-c-h">
+      <div class="option-head"><h3 class="title-2" id="q1-c-h">C. One loop round a tinted column</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">The loop, with the column inside it tinted: the border’s colour at 8% over the page (<code>--candidate-today-tint</code>), as the laptop’s rest band tints a rest day. The tint carries the column through every name line, so the shape holds even where words cross it. The words sit over the tint and the loop, and the line runs under their letters.</p>
+      <p class="body cost">Costs: a second colour on the week. The orange tint is 1.0:1 from the green rest band in light, so a tinted today and a rest day read as the same kind of column. A met day’s name in pen measures 4.45:1 on the tint in light, just under 4.5:1 (a miss). The line still shows between the letters where words cross it.</p>
+      <p class="body"><a class="try" href="try.html?l=c">Try C</a></p>
+      <div class="pair" data-frames='[
+        {"cap":"Today Sunday","cfg":{"loop":"c","today":6}},
+        {"cap":"Today Wednesday","cfg":{"loop":"c","today":2}},
+        {"cap":"Today Sunday, Fill today’s name","cfg":{"loop":"c","today":6,"cap":true}},
+        {"cap":"Wednesday at real size, Plank to Walking lunges","kind":"crop","cfg":{"loop":"c","today":2,"crop":[0,380,390,340],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q1-d" aria-labelledby="q1-d-h">
+      <div class="option-head"><h3 class="title-2" id="q1-d-h">D. One loop, and the name lines stop short of it</h3><span class="label option-tag">Option D</span></div>
+      <p class="body">The name lines end 8px before the loop, with their last 20px faded, so the loop is unbroken and never touches a word. With today on Sunday only the longest lines lose their ends.</p>
+      <p class="body cost">Costs: words go missing. On Wednesday each name line gets the first two days’ width, about 95px. “Kettlebell halos” loses most of its name and both chips, and the note shows its first word. The same plan reads differently each day of the week.</p>
+      <p class="body"><a class="try" href="try.html?l=d">Try D</a></p>
+      <div class="pair" data-frames='[
+        {"cap":"Today Sunday","cfg":{"loop":"d","today":6}},
+        {"cap":"Today Wednesday","cfg":{"loop":"d","today":2}},
+        {"cap":"Today Sunday, Fill today’s name","cfg":{"loop":"d","today":6,"cap":true}},
+        {"cap":"Wednesday at real size, Plank to Walking lunges","kind":"crop","cfg":{"loop":"d","today":2,"crop":[0,380,390,340],"zoom":1}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. Add tracker’s icon (open)</h2>
+    <p class="body">In Edit plan on a phone, the band’s + (Add exercise, to the tracker on show) sits right above the bar’s + (Add tracker, the first icon of its [Add tracker, Delete tracker] group, K351). They look the same and do different things. The band’s + stays as it is. Each option gives Add tracker its own Lucide icon (Lucide 1.61, the app’s version; the shapes are copied from it). Every option is drawn with names under the icons off, as you have it, and on (Labs, K336).</p>
+
+    <div class="part" id="q2-now">
+      <h3 class="title-2">As built: + over +</h3>
+      <div class="pair" data-frames='[
+        {"cap":"Edit plan’s header at real size","kind":"crop","cfg":{"edit":true,"add":"plus","crop":[0,0,390,150],"zoom":1}},
+        {"cap":"Names under the icons on","kind":"crop","cfg":{"edit":true,"add":"plus","labels":true,"crop":[0,0,390,240],"zoom":1}}]'></div>
+    </div>
+
+    <div class="part">
+      <h3 class="title-2">The four icons beside the band’s +</h3>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="ic-strip" data-strip></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="ic-strip" data-strip></div></div>
+      </div>
+    </div>
+
+    <section class="option" id="q2-a" aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. <code>list-plus</code></h3><span class="label option-tag">Option A</span></div>
+      <p class="body">Three lines with a + beside them.</p>
+      <p class="body cost">Costs: it says “add an item to the list”, which is what the band’s + does (Add exercise adds a row). It is the wrong way round.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Names off, at real size","kind":"crop","cfg":{"edit":true,"add":"list-plus","crop":[0,0,390,150],"zoom":1}},
+        {"cap":"Names on, at real size","kind":"crop","cfg":{"edit":true,"add":"list-plus","labels":true,"crop":[0,0,390,240],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q2-b" aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. <code>square-plus</code></h3><span class="label option-tag">Option B</span></div>
+      <p class="body">The same + in a rounded square.</p>
+      <p class="body cost">Costs: still a +, only boxed, so the two are told apart by the frame alone. A square is also the week’s day box, so it can read as “add a mark”.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Names off, at real size","kind":"crop","cfg":{"edit":true,"add":"square-plus","crop":[0,0,390,150],"zoom":1}},
+        {"cap":"Names on, at real size","kind":"crop","cfg":{"edit":true,"add":"square-plus","labels":true,"crop":[0,0,390,240],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q2-c" aria-labelledby="q2-c-h">
+      <div class="option-head"><h3 class="title-2" id="q2-c-h">C. <code>copy-plus</code></h3><span class="label option-tag">Option C</span></div>
+      <p class="body">Two stacked sheets with a + on the front one.</p>
+      <p class="body cost">Costs: the app already uses it for “Copy to library” in Programmes and in a shared programme’s preview. A meaningful icon means one thing. It also says “duplicate”, and Add tracker starts a new, empty tracker.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Names off, at real size","kind":"crop","cfg":{"edit":true,"add":"copy-plus","crop":[0,0,390,150],"zoom":1}},
+        {"cap":"Names on, at real size","kind":"crop","cfg":{"edit":true,"add":"copy-plus","labels":true,"crop":[0,0,390,240],"zoom":1}}]'></div>
+    </section>
+
+    <section class="option" id="q2-d" data-recommended aria-labelledby="q2-d-h">
+      <div class="option-head"><h3 class="title-2" id="q2-d-h">D. <code>layers-plus</code></h3><span class="label option-tag">Option D</span></div>
+      <p class="body">A stack of layers with a + at its corner.</p>
+      <p class="body">Recommended: your trackers are a stack of screens you move through, and this icon adds one to the stack. Its outline is nothing like a bare +, and nothing else in the app uses it.</p>
+      <p class="body cost">Costs: the busiest of the four at 26px, and the + is small, at the bottom right.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Names off, at real size","kind":"crop","cfg":{"edit":true,"add":"layers-plus","crop":[0,0,390,150],"zoom":1}},
+        {"cap":"Names on, at real size","kind":"crop","cfg":{"edit":true,"add":"layers-plus","labels":true,"crop":[0,0,390,240],"zoom":1}},
+        {"cap":"Phone, Edit plan","cfg":{"edit":true,"add":"layers-plus","loop":"b"}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Laptop -->
+  <section class="question" id="laptop" aria-labelledby="laptop-h">
+    <h2 class="title-1" id="laptop-h">The laptop, for comparison</h2>
+    <p class="body">Unfolded, the names have their own column, so the loop (as built, K352) never meets a word. This doesn’t change.</p>
+    <div class="pair" data-frames='[
+      {"cap":"Laptop 1440 × 900, today Sunday","cfg":{"shape":"laptop","today":6}},
+      {"cap":"Laptop 1440 × 900, today Wednesday, Fill today’s name","cfg":{"shape":"laptop","today":2,"cap":true}}]'></div>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Every new pairing, measured on this page in each theme. Only option C adds one: its tint. A loop needs 3:1 against what is beside it, and words need 4.5:1. A, B and D use the line and the fill as built (K352, K353), on <code>canvas</code> and the rest bands, measured then.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink)" data-bg="color-mix(in srgb, var(--today-orange) var(--candidate-today-tint-mix), var(--canvas))" data-min="4.5">C: a name (ink) on the orange tint</li>
+      <li data-fg="var(--ink-secondary)" data-bg="color-mix(in srgb, var(--today-orange) var(--candidate-today-tint-mix), var(--canvas))" data-min="4.5">C: a chip or a note (ink-secondary) on the orange tint</li>
+      <li data-fg="var(--pen)" data-bg="color-mix(in srgb, var(--today-orange) var(--candidate-today-tint-mix), var(--canvas))" data-min="4.5">C: a met day’s name (pen) on the orange tint</li>
+      <li data-fg="var(--control-border)" data-bg="color-mix(in srgb, var(--today-orange) var(--candidate-today-tint-mix), var(--canvas))" data-min="3">C: an empty box (control-border) on the orange tint</li>
+      <li data-fg="var(--today-orange)" data-bg="color-mix(in srgb, var(--today-orange) var(--candidate-today-tint-mix), var(--canvas))" data-min="3">C: the orange loop on its tint</li>
+      <li data-fg="var(--today-pale-red)" data-bg="color-mix(in srgb, var(--today-pale-red) var(--candidate-today-tint-mix), var(--canvas))" data-min="3">C: the pale red loop on its tint</li>
+      <li data-fg="var(--ink-secondary)" data-bg="color-mix(in srgb, var(--today-pale-red) var(--candidate-today-tint-mix), var(--canvas))" data-min="4.5">C: a chip or a note on the pale red tint</li>
+      <li data-fg="var(--today-violet)" data-bg="color-mix(in srgb, var(--today-violet) var(--candidate-today-tint-mix), var(--canvas))" data-min="3">C: the violet loop on its tint</li>
+      <li data-fg="var(--today-sand)" data-bg="color-mix(in srgb, var(--today-sand) var(--candidate-today-tint-mix), var(--canvas))" data-min="3">C: the sand loop on its tint</li>
+      <li data-fg="var(--today-ink)" data-bg="color-mix(in srgb, var(--today-ink) var(--candidate-today-tint-mix), var(--canvas))" data-min="3">C: the ink loop on its tint</li>
+      <li data-fg="var(--ink-secondary)" data-bg="color-mix(in srgb, var(--today-ink) var(--candidate-today-tint-mix), var(--canvas))" data-min="4.5">C: a chip or a note on the ink tint</li>
+      <li data-fg="var(--rest-band-green)" data-bg="color-mix(in srgb, var(--today-orange) var(--candidate-today-tint-mix), var(--canvas))">C: a rest band beside the orange tint (no minimum: how far apart they are)</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="3">Q2: a bar icon (ink-secondary on canvas), unchanged</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Each .pair becomes two panes, light and dark, each drawing the same windows.
+  ;(() => {
+    for (const pair of document.querySelectorAll('.pair')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          fig.className = `ph ${f.kind || (f.cfg.shape === 'laptop' ? 'lap' : 'up')}`
+          if (f.kind === 'crop') fig.style.width = `${f.cfg.crop[2] + 2}px`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.textContent = f.cap
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="proto.js"></script>
+<script>
+  // Q2's strip: each candidate at the bar's size (26px), under the band's + in ink-secondary, as
+  // they stand in Edit plan. Lucide 1.61's own shapes.
+  ;(() => {
+    const s = (inner) => `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`
+    const plus = s('<path d="M5 12h14"/><path d="M12 5v14"/>')
+    const icons = [
+      ['plus', 'As built: +', '<path d="M5 12h14"/><path d="M12 5v14"/>'],
+      ['list-plus', 'A. list-plus', '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'],
+      ['square-plus', 'B. square-plus', '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/>'],
+      ['copy-plus', 'C. copy-plus', '<line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'],
+      ['layers-plus', 'D. layers-plus', '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 .83.18 2 2 0 0 0 .83-.18l8.58-3.9a1 1 0 0 0 0-1.831z"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 .825.178"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l2.116-.962"/>'],
+    ]
+    for (const el of document.querySelectorAll('[data-strip]')) {
+      el.innerHTML = icons.map(([, name, inner]) => `<figure><span class="pair-ic"><span class="band-ic">${plus}</span><span>${s(inner)}</span></span><figcaption class="caption">${name}</figcaption></figure>`).join('')
+    }
+  })()
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label. A colour-mix() computes to
+  // color(srgb r g b) with channels from 0 to 1.
+  (() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const str = getComputedStyle(probe).color
+      probe.remove()
+      const parts = str.replace(/^color\(srgb/, '').match(/[\d.]+/g).map(Number).slice(0, 3)
+      return str.startsWith('color(') ? parts.map((c) => c * 255) : parts
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(2)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}${min ? ` (needs ${min}:1)` : ''}`)
+    }
+  })()
+</script>
+</body>
+</html>

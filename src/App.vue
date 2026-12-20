@@ -719,14 +719,11 @@ watchEffect(() => {
   document.documentElement.setAttribute('data-rest-look', store.restLook)
   document.documentElement.setAttribute('data-rest-colour', store.restColour)
 })
-// Settings › Labs › Today's border and Fill today's name (K352, K353) on <html>, as the rest
-// days' are: `data-today-border` always, None until the account's is known, and main.css draws
-// the line round today's column for a colour; `data-today-fill` only while a colour is chosen,
-// so the fill keeps its saved value under None and paints nothing.
+// Settings › Labs › Today's highlight (K363; the setting's key is still `todayBorder`) on <html>,
+// as the rest days' are: `data-today-border` always, None until the account's is known, and
+// main.css fills today's day name with a colour, and draws nothing for None.
 watchEffect(() => {
-  const root = document.documentElement
-  root.setAttribute('data-today-border', store.todayBorder)
-  root.toggleAttribute('data-today-fill', store.todayBorder !== 'none' && store.todayFill)
+  document.documentElement.setAttribute('data-today-border', store.todayBorder)
 })
 // How many days the view's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
 // width by it for the rows' tallest height and, in Edit plan, which shows the Mon–Sun week, for

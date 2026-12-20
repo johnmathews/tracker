@@ -1042,6 +1042,14 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
     expect(actions.indexOf('Programmes')).toBe(2)
   })
 
+  it('draws Lucide’s layers-plus, a stack of screens with one more, not a bare + (K362)', async () => {
+    mountApp()
+    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+    const add = byId('add-tracker-button')
+    expect(add.find('svg.lucide-layers-plus').exists()).toBe(true)
+    expect(add.find('svg.lucide-plus').exists()).toBe(false)
+  })
+
   it('opens at #/new-tracker as a modal over Edit plan, headed New tracker, Cancel and Add tracker at its foot', async () => {
     await mountConfig()
     const page = await openNewTracker()

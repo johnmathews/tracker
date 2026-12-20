@@ -25,7 +25,7 @@ import {
 } from '@/stores/sync'
 import { DATA_KEY, DIET_KEY, LEGACY_DATA_KEY, SETTINGS_KEY, defaultExercises } from '@/lib/storage'
 import type { Arrangement, ItemSections } from '@/lib/itemSections'
-import type { DetailsMap, Log } from '@/lib/storage'
+import type { DetailsMap, Log, PortableSettings } from '@/lib/storage'
 import type { Plans } from '@/lib/plans'
 import type { TrackerTypeId } from '@/lib/trackerTypes'
 import type { TrackerInfo } from '@/lib/trackers'
@@ -962,17 +962,16 @@ describe('sync', () => {
     })
   })
 
-  describe('The header experiment (K350, K352, K353)', () => {
+  describe('The header experiment (K350, K363)', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
-    const HEADER = { nameTitle: true, todayBorder: 'pale-red', todayFill: true } as const
+    const HEADER = { nameTitle: true, todayBorder: 'pale-red' } as const
     const PUT = (c: { method: string; path: string }) =>
       c.method === 'PUT' && c.path === '/settings'
 
-    it('sends the three in one settings write and caches them; another device then reads them', async () => {
+    it('sends the two in one settings write and caches them; another device then reads them', async () => {
       const { sync, planner } = await start(emptyState())
       planner.setNameTitle(true)
       planner.setTodayBorder('pale-red')
-      planner.setTodayFill(true)
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
       expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, ...HEADER, itemSections: {} })
@@ -988,8 +987,22 @@ describe('sync', () => {
         'pale-red',
         true,
       ])
-      expect([other.planner.todayFill, other.planner.todayFillKnown]).toEqual([true, true])
       expect(api.calls.filter(PUT)).toHaveLength(1)
+    })
+
+    it('neither caches nor sends an account’s todayFill (K363), which the server keeps', async () => {
+      // An account from before K363, its todayFill still stored (the app's type no longer has it).
+      const before = { ...PICKS, goals: '', limits: '', todayFill: true }
+      api.accounts.get(USER)!.settings = before as PortableSettings
+      const { planner } = await start()
+      expect('todayFill' in (cached().settings as object)).toBe(false)
+      planner.setTodayBorder('orange')
+      await settle()
+      expect('todayFill' in (api.calls.find(PUT)!.body as object)).toBe(false)
+      expect(api.accounts.get(USER)!.settings).toMatchObject({
+        todayBorder: 'orange',
+        todayFill: true,
+      })
     })
 
     it('never sends a setting it has not read, when it starts from an older tab’s cache', async () => {
@@ -998,11 +1011,7 @@ describe('sync', () => {
       const old = emptyState()
       old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
       const { sync, planner } = await start(old)
-      expect([planner.nameTitle, planner.todayBorder, planner.todayFill]).toEqual([
-        false,
-        'none',
-        false,
-      ])
+      expect([planner.nameTitle, planner.todayBorder]).toEqual([false, 'none'])
       planner.setDailyGoal(false)
       await settle()
       expect(cached().settings).toEqual({ ...PICKS, dailyGoal: false, goals: '', limits: '' })
@@ -1011,11 +1020,7 @@ describe('sync', () => {
       const body = api.calls.find(PUT)!.body as object
       for (const key of Object.keys(HEADER)) expect(key in body).toBe(false)
       expect(api.accounts.get(USER)!.settings).toMatchObject(HEADER)
-      expect([planner.nameTitle, planner.todayBorder, planner.todayFill]).toEqual([
-        true,
-        'pale-red',
-        true,
-      ])
+      expect([planner.nameTitle, planner.todayBorder]).toEqual([true, 'pale-red'])
     })
   })
 
@@ -2225,9 +2230,9 @@ describe('diff', () => {
   })
 
   it('finds a changed header experiment setting, and a first pick of each', () => {
-    const picks = { nameTitle: true, todayBorder: 'orange', todayFill: true } as const
-    const firsts = { nameTitle: false, todayBorder: 'none', todayFill: false } as const
-    for (const key of ['nameTitle', 'todayBorder', 'todayFill'] as const) {
+    const picks = { nameTitle: true, todayBorder: 'orange' } as const
+    const firsts = { nameTitle: false, todayBorder: 'none' } as const
+    for (const key of ['nameTitle', 'todayBorder'] as const) {
       const on = empty()
       Object.assign(on.settings, { [key]: picks[key] })
       expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])

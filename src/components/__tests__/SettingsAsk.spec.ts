@@ -479,17 +479,16 @@ describe('Names under the icons in Settings › Labs (K336)', () => {
   })
 })
 
-describe('The header experiment in Settings › Labs (K350, K352, K353)', () => {
+describe('The header experiment in Settings › Labs (K350, K363)', () => {
   const nameTitle = () => doc().get('[data-testid="name-title"]')
-  const border = () => doc().get('[data-testid="today-border-control"]')
-  const fill = () => doc().find('[data-testid="today-fill"]')
+  const highlight = () => doc().get('[data-testid="today-border-control"]')
   /** A row by its option's name: the swatch's "Sat" is hidden from screen readers. */
   const row = (name: string) =>
-    border()
+    highlight()
       .findAll('[role="radio"]')
       .find((r) => r.get('[data-slot="radio-card-name"]').text() === name)!
-  const swatches = () => border().findAll('[data-slot="radio-card-today-swatch"]')
-  /** What the root carries for the week (App): the border's colour, and the fill while it paints. */
+  const swatches = () => highlight().findAll('[data-slot="radio-card-today-swatch"]')
+  /** What the root carries for the week (App): the colour, and never a fill switch's mark. */
   const root = () => [
     document.documentElement.getAttribute('data-today-border'),
     document.documentElement.getAttribute('data-today-fill'),
@@ -504,10 +503,9 @@ describe('The header experiment in Settings › Labs (K350, K352, K353)', () => 
 
   afterEach(() => {
     document.documentElement.removeAttribute('data-today-border')
-    document.documentElement.removeAttribute('data-today-fill')
   })
 
-  it('adds three settings after Names under the icons, each off or None, Fill hidden while None', async () => {
+  it('adds two settings after Names under the icons, off and None, and no Fill today’s name', async () => {
     await openSettings({ tab: 'labs' })
     expect(nameTitle().attributes('data-slot')).toBe('switch')
     expect(nameTitle().text()).toBe('Tracker name as the title')
@@ -515,17 +513,17 @@ describe('The header experiment in Settings › Labs (K350, K352, K353)', () => 
     expect(hintOf(nameTitle())).toBe(
       'Shows the tracker’s name at the top in place of the week. Edit plan then adds only the icons on the right.',
     )
-    expect(border().get('[data-slot="radio-card-label"]').text()).toBe('Today’s border')
+    expect(highlight().get('[data-slot="radio-card-label"]').text()).toBe('Today’s highlight')
     expect(
-      border()
+      highlight()
         .findAll('[data-slot="radio-card-name"]')
         .map((r) => r.text()),
     ).toEqual(['None', 'Orange', 'Pale red', 'Ink', 'Violet', 'Sand'])
     expect(row('None').attributes('aria-checked')).toBe('true')
-    expect(border().attributes('data-columns')).toBe('')
-    // Each colour's row ends in its swatch (K352), "Sat" in its border, hidden from screen
-    // readers; None has none. Unfilled while Fill today's name is off.
-    expect(border().attributes('data-swatches')).toBe('')
+    expect(highlight().attributes('data-columns')).toBe('')
+    // Each colour's row ends in its swatch, "Sat" filled with the colour (K363), hidden from
+    // screen readers; None has none.
+    expect(highlight().attributes('data-swatches')).toBe('')
     expect(row('None').find('[data-slot="radio-card-today-swatch"]').exists()).toBe(false)
     expect(swatches().map((w) => w.attributes('data-today-border'))).toEqual([
       'orange',
@@ -537,41 +535,40 @@ describe('The header experiment in Settings › Labs (K350, K352, K353)', () => 
     for (const w of swatches()) {
       expect(w.text()).toBe('Sat')
       expect(w.attributes('aria-hidden')).toBe('true')
-      expect(w.attributes('data-fill')).toBeUndefined()
+      expect(w.classes()).toEqual(expect.arrayContaining(['bg-today', 'text-today-on']))
     }
-    // The root says None, with no fill, from the start.
+    // The root says None from the start.
     expect(root()).toEqual(['none', null])
-    expect(doc().get('[data-testid="today-border-hint"]').text()).toBe(
-      'A line round today’s column. None keeps the week as it is.',
+    expect(doc().get('[data-testid="today-border-hint"]').text().replace(/\s+/g, ' ')).toBe(
+      'Fills today’s day name with the colour. None keeps the week as it is.',
     )
-    expect(fill().exists()).toBe(false)
-    // In the page's order: Activity sections, Names under the icons, then the three.
+    // The switch is gone (K363), and nothing on the page names it.
+    expect(doc().find('[data-testid="today-fill"]').exists()).toBe(false)
+    expect(doc().text()).not.toContain('Fill today’s name')
+    expect(doc().text()).not.toContain('Today’s border')
+    // In the page's order: Activity sections, Names under the icons, then the two.
     const names = doc().get('[data-testid="icon-names"]').element
     expect(after(doc().get('[data-testid="section-look-control"]').element, names)).toBe(true)
     expect(after(names, nameTitle().element)).toBe(true)
-    expect(after(nameTitle().element, border().element)).toBe(true)
+    expect(after(nameTitle().element, highlight().element)).toBe(true)
     const store = usePlannerStore()
-    expect([store.nameTitleKnown, store.todayBorderKnown, store.todayFillKnown]).toEqual([
-      false,
-      false,
-      false,
-    ])
+    expect([store.nameTitleKnown, store.todayBorderKnown]).toEqual([false, false])
     expect(puts()).toEqual([])
   })
 
-  it('each saves with the account on its own; a colour shows Fill today’s name; a reload keeps all three', async () => {
+  it('each saves with the account on its own, under the todayBorder key, and a reload keeps both', async () => {
     await openSettings({ tab: 'labs' })
     await nameTitle().trigger('click')
     await settle()
     expect(nameTitle().attributes('aria-checked')).toBe('true')
     expect(puts()).toEqual([{ ...SENT, nameTitle: true, goals: 'Ten pull-ups by March.' }])
-    // Turning the title on leaves the border None: the three are independent.
+    // Turning the title on leaves the highlight None: the two are independent.
     expect(row('None').attributes('aria-checked')).toBe('true')
-    expect(fill().exists()).toBe(false)
 
     await row('Orange').trigger('click')
     await settle()
     expect(row('Orange').attributes('aria-checked')).toBe('true')
+    // The same key as ever (K352), and no todayFill: the app never sends it now.
     expect(puts().at(-1)).toEqual({
       ...SENT,
       nameTitle: true,
@@ -579,22 +576,9 @@ describe('The header experiment in Settings › Labs (K350, K352, K353)', () => 
       goals: 'Ten pull-ups by March.',
     })
     expect(root()).toEqual(['orange', null])
-    expect(fill().exists()).toBe(true)
-    expect(fill().text()).toBe('Fill today’s name')
-    expect(fill().attributes('aria-checked')).toBe('false')
-    expect(hintOf(fill())).toBe('Fills the day’s name in the border’s colour, out to the border.')
-    expect(after(border().element, fill().element)).toBe(true)
-
-    await fill().trigger('click')
-    await settle()
-    expect(puts().at(-1)).toMatchObject({ todayFill: true })
-    // The root paints the fill, and every swatch shows it filled.
-    expect(root()).toEqual(['orange', ''])
-    for (const w of swatches()) expect(w.attributes('data-fill')).toBe('')
     expect(api.accounts.get(USER)!.settings).toMatchObject({
       nameTitle: true,
       todayBorder: 'orange',
-      todayFill: true,
     })
 
     // A reload with nothing cached on this device: the server's word only.
@@ -606,32 +590,32 @@ describe('The header experiment in Settings › Labs (K350, K352, K353)', () => 
     await settle()
     expect(nameTitle().attributes('aria-checked')).toBe('true')
     expect(row('Orange').attributes('aria-checked')).toBe('true')
-    expect(fill().attributes('aria-checked')).toBe('true')
   })
 
-  it('None again hides Fill today’s name and keeps its saved value', async () => {
-    await openSettings({
-      saved: {
-        ...PICKS,
-        goals: '',
-        limits: '',
-        nameTitle: false,
-        todayBorder: 'ink',
-        todayFill: true,
-      },
-      tab: 'labs',
-    })
+  it('leaves an account’s saved todayFill alone: unread, unsent, and kept by the server', async () => {
+    // An account from before K363, its todayFill still stored (the app's type no longer has it).
+    const saved = {
+      ...PICKS,
+      goals: '',
+      limits: '',
+      nameTitle: false,
+      todayBorder: 'ink',
+      todayFill: false,
+    } as PortableSettings
+    await openSettings({ saved, tab: 'labs' })
     expect(row('Ink').attributes('aria-checked')).toBe('true')
-    expect(fill().attributes('aria-checked')).toBe('true')
-    expect(root()).toEqual(['ink', ''])
+    // A colour fills the name whatever the old switch held: the root carries only the colour.
+    expect(root()).toEqual(['ink', null])
     expect(puts()).toEqual([])
     await row('None').trigger('click')
     await settle()
-    expect(fill().exists()).toBe(false)
-    // None paints nothing, the fill included, which keeps its saved value.
     expect(root()).toEqual(['none', null])
-    expect(puts().at(-1)).toMatchObject({ todayBorder: 'none', todayFill: true })
-    expect(api.accounts.get(USER)!.settings).toMatchObject({ todayBorder: 'none', todayFill: true })
+    expect(puts().at(-1)).toMatchObject({ todayBorder: 'none' })
+    expect(puts().at(-1)).not.toHaveProperty('todayFill')
+    expect(api.accounts.get(USER)!.settings).toMatchObject({
+      todayBorder: 'none',
+      todayFill: false,
+    })
   })
 })
 
