@@ -14,6 +14,8 @@ import {
   callUpBar,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
+  fakeKeyboard,
+  keyboard,
   rowPitch,
   rowsOnScreen,
   settle,
@@ -889,4 +891,45 @@ test('an activity opened from the overview opens in the modal over it; Escape re
   await expect(sheet).toHaveCount(0)
   await expect(page).toHaveURL(new RegExp(`#/programme/${TRACKER}$`))
   await expect(link).toBeFocused()
+})
+
+test.describe('on a phone, 390 × 844, with the keyboard up (K355)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('Pause activity’s card stays in the part that shows: the reason and the buttons above the keyboard', async ({
+    page,
+  }) => {
+    await fakeKeyboard(page)
+    await openStory(page, { hash: `#/item/${TRACKER}/squat` })
+    // The activity's page settled first, so its own focus on arriving can't close the card.
+    await expect(page.getByTestId('item-page')).toBeVisible()
+    await settle(page)
+    await page.getByTestId('activity-pause').click()
+    const sheet = page.getByTestId('change-sheet')
+    await expect(sheet).toHaveAttribute('data-step', '1')
+    await settle(page)
+    const reason = sheet.getByTestId('change-reason')
+    await reason.click()
+    await reason.fill('Knee')
+    // Safari pans the part that shows a little as the keyboard comes up: here by 80px.
+    const shows = await keyboard(page, 80)
+    await expect(reason).toBeFocused()
+    const inside = async (what: string, box: { y: number; height: number } | null) => {
+      expect(box, what).not.toBeNull()
+      expect(box!.y, `${what} top`).toBeGreaterThanOrEqual(shows.top)
+      expect(box!.y + box!.height, `${what} bottom`).toBeLessThanOrEqual(shows.bottom)
+    }
+    await inside('the card', await sheet.boundingBox())
+    await inside('the reason', await reason.boundingBox())
+    // The buttons end the card, which scrolls: they come into view by scrolling it, never under
+    // the keyboard.
+    const preview = sheet.getByTestId('change-preview-button')
+    await preview.evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
+    await inside('Preview change', await preview.boundingBox())
+    await inside('Cancel', await sheet.getByTestId('change-cancel').boundingBox())
+    // Down again, the card is centred on the screen as before.
+    await keyboard(page, 'down')
+    const card = (await sheet.boundingBox())!
+    expect(Math.abs(card.y - (844 - card.y - card.height))).toBeLessThan(2)
+  })
 })

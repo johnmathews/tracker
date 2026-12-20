@@ -14,7 +14,8 @@ import {
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
 import { IconButton } from '@/components/ui/icon-button'
-import { dialogPanelVariants, scrimVariants } from '.'
+import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
+import { cardInView, dialogPanelVariants, scrimVariants } from '.'
 
 const props = defineProps<{
   /** Sentence case, naming the task: "Add a token". Labels the dialog. */
@@ -37,6 +38,12 @@ const slots = defineSlots<{
 const open = defineModel<boolean>('open', { default: false })
 
 const body = useTemplateRef<HTMLElement>('body')
+
+// With the keyboard up (K355), the card stays in the part of the screen that shows.
+const shows = useKeyboardViewport(
+  () => open.value,
+  () => body.value?.parentElement,
+)
 
 // Opened from code rather than the trigger slot, the dialog returns focus to whatever had it,
 // including when it mounts already open (an Edit button that shows the dialog with its item).
@@ -79,6 +86,7 @@ function onCloseAutoFocus(event: Event): void {
         aria-modal="true"
         v-bind="description ? {} : { 'aria-describedby': undefined }"
         :class="cn(dialogPanelVariants({ size: 'md' }), props.class)"
+        :style="cardInView(shows)"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
       >

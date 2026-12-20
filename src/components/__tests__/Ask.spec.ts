@@ -127,13 +127,13 @@ afterEach(() => {
 })
 
 describe('Ask in the bar', () => {
-  it('shows only once the API says Ask is on, after Programmes and just before Print… (K336)', async () => {
+  it('shows only once the API says Ask is on, after Programmes in their group, before Settings (K336, K351)', async () => {
     await mountApp()
     const actions = wrapper
       .get('[data-slot="bar"]')
       .findAll('[data-slot="bar-action"]')
       .map((b) => b.text())
-    expect(actions.slice(0, 4)).toEqual(['Settings', 'Programmes', 'Ask', 'Print…'])
+    expect(actions.slice(0, 4)).toEqual(['Programmes', 'Ask', 'Settings', 'Print…'])
     expect(askButton().find('svg').exists()).toBe(true)
   })
 

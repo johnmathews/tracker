@@ -128,6 +128,33 @@ const details = useDetailsStore()
 const source = useItemSource()
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const root = useTemplateRef<HTMLElement>('root')
+/** A line across the page, no height: the page's content width alone (K348). */
+const widthGauge = useTemplateRef<HTMLElement>('widthGauge')
+/** The plan's numbers turn to rows under this much of the page's content (K348). */
+const NARROW_PLAN = 440
+/**
+ * The page's content is under 440px wide (K348, mockup 261219-phone-plan-fields): the plan's
+ * numbers are rows, each label beside a short box, rather than the table, which needs 404px with
+ * its tile (cardio's). Measured on the page itself, its `@container`, so a narrow dialog on any
+ * device gets the rows, and a phone on its side or a laptop keeps the table. One set of boxes
+ * either way: the switch is the page's, not two copies hidden by CSS. It watches a line of no
+ * height across the page, so the rows' own height never reports back as a change. Until a width
+ * is known (no ResizeObserver, or nothing laid out) the table stays.
+ */
+const narrowPlan = ref(false)
+watch(
+  widthGauge,
+  (el, _, onCleanup) => {
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const sizes = new ResizeObserver(([entry]) => {
+      const width = entry?.contentRect.width ?? 0
+      narrowPlan.value = width > 0 && width < NARROW_PLAN
+    })
+    sizes.observe(el)
+    onCleanup(() => sizes.disconnect())
+  },
+  { immediate: true, flush: 'post' },
+)
 /** The item's id: the address's, or the one a new item got when its name went in (K259). */
 const createdId = ref<string | null>(null)
 const itemId = computed(() => props.itemId ?? createdId.value)
@@ -921,7 +948,9 @@ const filled = computed(() =>
   section is its heading over its content, set apart by the account's look (K326): tiles, dividers
   or header bands. Recent weeks hides while it has no marks (K332). The foot holds Add another, on an
   item just added, and Delete (K332, K333). Each field's label sits in a label
-  column with its value beside it (K321); the plan's numbers are a table (K328). Every typed field
+  column with its value beside it (K321); the plan's numbers are a table (K328), or rows when the
+  page's content is under 440px wide (K348), which the page measures. Folded, the modal's controls
+  are 36px with a 44px touch area (K349). Every typed field
   saves when it loses focus (K259). A new item shows every row, empty where it has nothing yet
   (K260), and is added when its name goes in. On paper: the head, the notes and the details.
 -->
@@ -935,6 +964,8 @@ const filled = computed(() =>
     :data-section-look="sectionLook"
     :data-testid="isNew ? 'new-item-page' : 'item-page'"
   >
+    <!-- The page's content width, which the plan's layout follows (K348). -->
+    <div ref="widthGauge" class="h-0" aria-hidden="true" data-slot="item-width-gauge" />
     <!-- Arrange sections: in the dialog's head beside its × (Dialog card, Page; K319), else
          heading the page. The dialog's × is the way back to the view it opened from. -->
     <Teleport defer :to="headActions ?? 'body'" :disabled="!headActions">
@@ -1234,6 +1265,7 @@ const filled = computed(() =>
                   :target="planItem ? planItem.target : newTarget"
                   :errors="planErrors"
                   :id-base="ids.form"
+                  :narrow="narrowPlan"
                   @change="onPlanChange"
                   @update:target="onTarget"
                 />

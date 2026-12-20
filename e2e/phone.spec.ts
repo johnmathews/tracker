@@ -207,7 +207,7 @@ test.describe('no sideways scroll at 375px', () => {
     // On the week, focus floats the bar over the screen (K80).
     await page.getByTestId('settings-button').focus()
     await settle(page)
-    await expect(actions).toHaveText(['Settings', 'Programmes', 'Ask', 'Profile'])
+    await expect(actions).toHaveText(['Programmes', 'Ask', 'Settings', 'Profile'])
     await expect(page.getByTestId('fullscreen-button')).toBeHidden()
     expect(await expectApart(), 'one line').toBe(1)
     // Edit plan adds Add tracker (K124), and the tracker on show's Delete tracker (K316),
@@ -217,9 +217,9 @@ test.describe('no sideways scroll at 375px', () => {
     await expect(actions).toHaveText([
       'Add tracker',
       'Delete tracker',
-      'Settings',
       'Programmes',
       'Ask',
+      'Settings',
       'Profile',
     ])
     expect(await expectApart(), 'one line').toBe(1)

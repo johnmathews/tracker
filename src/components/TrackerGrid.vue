@@ -8,7 +8,7 @@ import { useGridNav } from '@/composables/gridNav'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { playDaySlide, takeDays } from '@/lib/daySlide'
 import { STRIP_REST_MS, lastOnShow, leftFor, nearStart } from '@/lib/dayStrip'
-import TrackerRow, { type PausedLine } from '@/components/TrackerRow.vue'
+import TrackerRow, { todayAt, type PausedLine } from '@/components/TrackerRow.vue'
 import { itemHref } from '@/lib/routes'
 import {
   blocksOf,
@@ -486,6 +486,10 @@ function lastKey(): string | null {
  */
 const endsByItself = () => 'onscrollend' in window
 let rest: ReturnType<typeof setTimeout> | undefined
+function onScrollEnd(): void {
+  endSlide()
+  atRest()
+}
 function atRest(): void {
   if (!props.strip) return
   if (aim !== null && lastNow() !== aim) return
@@ -495,7 +499,10 @@ function atRest(): void {
     emit('strip-more', props.days[0]!.key)
 }
 function onScroll(): void {
-  if (sideways.value) follow()
+  if (sideways.value) {
+    follow()
+    slide()
+  }
   if (!props.strip) return
   emit('strip-live', lastKey())
   clearTimeout(rest)
@@ -510,16 +517,99 @@ function onPointerDown(): void {
  * by CSS (main.css). A grid that scrolls sideways (a phone's strip, a 14-day window folded) is the
  * scroll container its row would stick in, and it never scrolls up or down, so the row can't
  * stick there. A copy of the names shares the grid's place instead (the root box is a one-cell
- * grid there), sticks under the band, and shows once the grid's own names have gone above the
- * band's foot. It moves sideways with the days, set straight from each scroll. It is aria-hidden
- * and holds no buttons: a press on a name in it marks the rest day, and the grid's buttons stay
- * the only ones a screen reader and the keyboard reach.
+ * grid there) and sticks under the band. It moves sideways with the days, set straight from each
+ * scroll. It is aria-hidden and holds no buttons: a press on a name in it marks the rest day, and
+ * the grid's buttons stay the only ones a screen reader and the keyboard reach.
+ *
+ * The copy lies over the grid's own names (z-4 over the row's z-3): in their place, the same
+ * names to the pixel, until they go above the band's foot, and at the band's foot from then on.
+ * Where it stands is the browser's own sticky, so no frame of a scroll waits for the page to hear
+ * of it. iOS Safari scrolls the page by itself and tells the page where it went frames later
+ * (2026-12-20, John's recordings: first rows ran under the band until the scroll ended, then the
+ * grid's own names stood 14px up under the band for 16 frames as Safari's toolbar folded away).
+ * Only while the days move sideways (`sliding`) and the names haven't gone up (`stuck`) does the
+ * copy lie under them (z-2): the grid's own names move with the days by themselves, where the copy
+ * follows each scroll event. The keyboard's focus in the grid's own names puts the copy under
+ * them too, so the focus ring shows. Until the names have gone up a press goes through the copy
+ * to the name under it, and a sideways drag that starts on the names scrolls the days.
  */
 const sideways = computed(() => Boolean(props.strip) || props.days.length > 7)
 const copy = ref<HTMLElement | null>(null)
 const copyTrack = ref<HTMLElement | null>(null)
-/** The copy is on show: the grid's own names have gone up past the copy's place. */
+/** The grid's own names have gone up past the copy's place: the copy stands in for them. */
 const stuck = ref(false)
+/**
+ * The days moving sideways (K252, K247): from the first sideways move of a finger on the grid,
+ * which comes before the browser scrolls them, and from each scroll of the grid, until the finger
+ * is off and the grid has rested: its `scrollend`, or STRIP_REST_MS without a scroll (iOS Safari
+ * has no `scrollend`; a finger that moved nothing).
+ */
+const sliding = ref(false)
+/** The keyboard's focus is in the grid's own names. */
+const headFocus = ref(false)
+/** Whether the copy lies over the grid's own names (see above). */
+const copyOver = computed(() => stuck.value || (!sliding.value && !headFocus.value))
+let slideEnd: ReturnType<typeof setTimeout> | undefined
+/** Where a finger came down on the grid, until its drag has gone one way or the other. */
+let touchAt: { x: number; y: number } | null = null
+/** A finger is on the grid, its drag gone sideways: the days move until it lifts. */
+let fingerSideways = false
+function slide(): void {
+  sliding.value = true
+  clearTimeout(slideEnd)
+  slideEnd = setTimeout(endSlide, STRIP_REST_MS)
+}
+function endSlide(): void {
+  clearTimeout(slideEnd)
+  if (!sliding.value || fingerSideways) return
+  // The copy takes over where the days came to rest.
+  follow()
+  sliding.value = false
+}
+function onTouchStart(e: TouchEvent): void {
+  const p = e.touches?.[0]
+  touchAt = p && e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null
+  fingerSideways = false
+}
+/**
+ * A finger's drag on the grid, by its first moves: leaning sideways it is the days' (iOS sends this
+ * before it scrolls them), up or down the page's, a lean an earlier move read taken back. Decided
+ * once it has gone 10px.
+ */
+function onTouchMove(e: TouchEvent): void {
+  const p = e.touches?.[0]
+  if (!sideways.value || !touchAt || !p) return
+  const dx = Math.abs(p.clientX - touchAt.x)
+  const dy = Math.abs(p.clientY - touchAt.y)
+  if (Math.max(dx, dy) < 3) return
+  fingerSideways = dx > dy
+  if (fingerSideways) slide()
+  else endSlide()
+  if (Math.max(dx, dy) >= 10) touchAt = null
+}
+/** The finger lifts: the days still glide, or rest, from here. */
+function onTouchEnd(): void {
+  touchAt = null
+  if (!fingerSideways) return
+  fingerSideways = false
+  slide()
+}
+function onFocusIn(e: FocusEvent): void {
+  const el = e.target as Element | null
+  headFocus.value = Boolean(el?.closest('thead') && focusVisible(el))
+}
+function onFocusOut(e: FocusEvent): void {
+  const to = e.relatedTarget as Element | null
+  headFocus.value = Boolean(to?.closest('thead') && table.value?.contains(to) && focusVisible(to))
+}
+/** Whether the browser shows `el`'s focus ring (as by the keyboard); a browser that can't say, yes. */
+function focusVisible(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
 function follow(): void {
   const el = table.value
   const names = copy.value
@@ -551,6 +641,7 @@ watch([() => props.days.length, () => props.days[0]?.key, col], () => void nextT
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', follow)
   window.removeEventListener('resize', follow)
+  clearTimeout(slideEnd)
 })
 
 let observer: ResizeObserver | undefined
@@ -596,13 +687,19 @@ watch(
   One week (brand/design-system/project/components/WeekGrid): the name column, seven day columns
   (or a rolling window's 7 or 14, the last today, K243)
   hairline rules between rows, an ink rule under the header, no boxes and no
-  card around it. Today has no band (K36): only its name for a screen reader says it.
+  card around it. Today has no band (K36): only its name for a screen reader says it, unless
+  Settings › Labs › Today's border has a colour (K352). Then main.css draws a line round today's
+  column, from the root's `data-today-border`, and fills today's name with it under Fill today's
+  name (K353). Every cell of today's column carries `data-today` for it: the heading, each row's
+  cell of every kind, the empty tracker's row, the copy of the names and the sliding copies, which
+  clone the grid.
 
   On screen the table is a CSS grid (its row groups and body rows `display: contents`, so the
   explicit roles carry the table's meaning). Its heading row is a subgrid row across it, sticky
   under the band on `canvas` (K344); a sideways grid held upright has a copy of it instead. It fills the height its screen leaves (PlannerScreen): rows
   share it, each one height (K340), at least --grid-row-min, the least its lines need, and the grid
-  stops at --grid-row-max a row (82g, main.css), so a tracker with few rows keeps its rows' height,
+  stops at --grid-row-max a row (--grid-row-cap, 82g, or 74g on a mouse or trackpad, K347;
+  main.css), so a tracker with few rows keeps its rows' height,
   from the grid's top, and space is left under it (K114). Every row has the same lines
   (`data-two-lines`): the name's, then the note's where any row shows a second line. Each day cell
   is a size container that its DayMark fills. Folded (held upright) the names leave their column: each row's
@@ -615,6 +712,11 @@ watch(
 
   Edit plan has the week's columns: no Edit button (K104) and no Remove column (K120). Its rows are
   a fixed 100u (K54).
+
+  The `corner` slot fills the heading row's empty corner, over the name column, at its foot: Edit
+  plan's daily target with Tracker name as the title on, where the screen has no title line
+  (K350). The corner keeps its name for a screen reader, the column's ("Exercise"), and is no
+  stop of the grid's own: what the slot holds keeps its own place in the Tab order.
 
   Keyboard (F15): the WAI-ARIA grid, one tab stop per grid (useGridNav). A day cell's focus is its
   DayMark and a name cell's its name's link, each the cell's one widget (Enter on a name opens the
@@ -636,17 +738,18 @@ watch(
   >
     <!-- The grid's place (K344) has no box of its own, so the table is its screen's flex item.
          On a sideways grid held upright it is a one-cell grid, which the copy of the day names
-         shares with the table. The copy is aria-hidden and holds no buttons. It shows once the
-         grid's own names have gone above its place, each name a day wide, moved sideways with
-         the days. -->
+         shares with the table. The copy is aria-hidden and holds no buttons, each name a day
+         wide, moved sideways with the days. It lies over the grid's own names, letting a press
+         through to them until they have gone above its place (`stuck`), and under them while
+         the days move sideways before then (`copyOver`). -->
     <div
       v-if="sideways"
       ref="copy"
       aria-hidden="true"
       data-slot="day-names-copy"
       data-noprint
-      class="hidden folded:sticky folded:top-(--grid-stick) folded:z-4 folded:block folded:self-start folded:overflow-hidden folded:bg-canvas folded:[grid-area:1/1]"
-      :class="!stuck && 'invisible'"
+      class="hidden folded:sticky folded:top-(--grid-stick) folded:block folded:self-start folded:overflow-hidden folded:bg-canvas folded:[grid-area:1/1]"
+      :class="[copyOver ? 'folded:z-4' : 'folded:z-2', !stuck && 'folded:pointer-events-none']"
       @click="pressCopy"
     >
       <div
@@ -665,6 +768,7 @@ watch(
           class="flex flex-col items-center justify-end border-b border-ink text-center"
           :data-rest="restDays?.[i] ? '' : undefined"
           :data-shade="d.shade ? '' : undefined"
+          :data-today="d.isToday ? 'true' : undefined"
           :data-day="i"
           data-slot="day-head-copy"
         >
@@ -713,8 +817,14 @@ watch(
       :data-arranging="arrange ? '' : undefined"
       :data-dragging="arranger.dragging.value ? '' : undefined"
       @scroll.passive="onScroll"
-      @scrollend="atRest"
+      @scrollend="onScrollEnd"
       @pointerdown="onPointerDown"
+      @touchstart.passive="onTouchStart"
+      @touchmove.passive="onTouchMove"
+      @touchend.passive="onTouchEnd"
+      @touchcancel.passive="onTouchEnd"
+      @focusin="onFocusIn"
+      @focusout="onFocusOut"
     >
       <!-- Paper's column widths; on screen the grid's template sets them, and a colgroup would be
          a grid item. -->
@@ -729,16 +839,20 @@ watch(
         <tr
           role="row"
           class="border-b border-ink screen:sticky screen:top-(--grid-stick) screen:z-4 screen:col-span-full screen:row-start-1 screen:grid screen:grid-cols-subgrid screen:border-b-0 screen:bg-canvas"
-          :class="sideways && 'folded:static'"
+          :class="sideways && 'folded:relative folded:top-0 folded:z-3'"
         >
+          <!-- The corner keeps the column's name when the `corner` slot fills it (K350): what
+               the slot holds would otherwise name the heading. -->
           <th
             scope="col"
             role="columnheader"
             class="p-0 screen:flex screen:flex-col screen:justify-end screen:border-b screen:border-ink folded:hidden"
+            :aria-label="$slots.corner ? label : undefined"
           >
             <span class="sr-only" data-slot="grid-label">{{ label }}</span>
             <!-- What every grip's description says: its keys (K276). Hidden, it is still read. -->
             <span v-if="arrange" :id="helpId" hidden>{{ GRIP_HELP }}</span>
+            <slot name="corner" />
           </th>
           <th
             v-for="(d, i) in days"
@@ -857,7 +971,8 @@ watch(
            so its days stand where a short list's do. The button is `contain: inline-size`, so
            however long its words it never widens the column. Folded it is grid row 2 under the
            names, across the grid, and a 14-day window's days scroll under its button, held at the
-           left edge as a name is. The second cell only carries the row's rule across the days. -->
+           left edge as a name is. The second cell only carries the row's rule across the days,
+           and today's place for its border (K352). -->
         <tr
           v-if="emptyAdd"
           role="row"
@@ -891,6 +1006,8 @@ watch(
             aria-hidden="true"
             :colspan="days.length"
             class="screen:col-[2/-1] screen:row-start-2 screen:border-b screen:border-line folded:hidden"
+            :style="todayAt(days) ?? undefined"
+            :data-today="todayAt(days) ? 'true' : undefined"
           ></td>
         </tr>
         <!-- The carried row's lift (K276): its edge and shadow under its cells, which take the

@@ -253,11 +253,11 @@ describe('Steps and Run on an exercise (K238, K239)', () => {
     ])
   })
 
-  it('calls a run "Run", then its weight', () => {
+  it('gives a run no chip on the week, and only its weight when it has one (K354)', () => {
     const run: Exercise = { id: 'r', name: 'Run', measure: 'run', reps: 0, target: 3 }
-    expect(exerciseDetails(run)).toEqual(['Run'])
-    expect(exerciseDetails({ ...run, weight: 12 })).toEqual(['Run', '12 kg'])
-    expect(TRACKER_TYPES.mobility.details(run)).toEqual(['Run'])
+    expect(exerciseDetails(run)).toEqual([])
+    expect(exerciseDetails({ ...run, weight: 12 })).toEqual(['12 kg'])
+    expect(TRACKER_TYPES.mobility.details(run)).toEqual([])
   })
 
   it('reads an item’s measure: its own, else time with a duration, else reps', () => {
@@ -313,6 +313,19 @@ describe('changedDetails: a changed week’s chips (K287)', () => {
     expect(chip).toMatchObject({ said: '2 × 12, then 2 × 15 from Wednesday' })
     expect(chipText(chip!)).toBe('2 × 12 → 15 from Wed')
     expect(chipText('3 × 12')).toBe('3 × 12')
+  })
+
+  it('says "none" for a run’s amount, which has no chip (K354)', () => {
+    const run: Exercise = { id: 'r', name: 'Run', measure: 'run', reps: 0, target: 3 }
+    expect(drawn(changedDetails('strength', run, { ...run, weight: 8 }, 2))).toEqual([
+      '[Bodyweight] → <8 kg> from Wed',
+    ])
+    expect(drawn(changedDetails('strength', run, { ...PU, id: 'r' }, 2))).toEqual([
+      '[None] → <2 × 12> from Wed',
+    ])
+    expect(drawn(changedDetails('strength', { ...PU, id: 'r' }, run, 2))).toEqual([
+      '[2 × 12] → <none> from Wed',
+    ])
   })
 
   it('keeps a chip that didn’t change, and changes the weight’s own chip', () => {

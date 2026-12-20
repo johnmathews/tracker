@@ -31,8 +31,13 @@ const props = withDefaults(
     errors: PlanErrors
     /** Prefix for the fields' ids, unique on the page. */
     idBase: string
+    /**
+     * The page's content is under 440px wide (K348; ItemPage measures it): the numbers are rows,
+     * each label beside a short box, in place of the table, which needs 404px with its tile.
+     */
+    narrow?: boolean
   }>(),
-  { weighted: true },
+  { weighted: true, narrow: false },
 )
 const emit = defineEmits<{
   /**
@@ -47,7 +52,9 @@ const emit = defineEmits<{
  * The plan's numbers as one table (K328, mockup 261217-compact-activity-modal, Q2 A): the
  * kind's numbers as its headings over one row of boxes. An exercise's Sets, its amount (Reps,
  * Seconds or Steps, following Measure) and Times a week; a cardio item's Minutes, Distance in km
- * and Times a week; a food's Times a week alone. Each box is named by its heading.
+ * and Times a week; a food's Times a week alone. Each box is named by its heading. On a narrow
+ * page (K348) the same columns are rows: `rowLabel` in the label column, the box with `unit`
+ * inside, `unitWords` finishing the label for a screen reader, and `rowPlaceholder` in an empty one.
  */
 type Column = {
   key: 'sets' | 'reps' | 'minutes' | 'distance' | 'target'
@@ -60,6 +67,14 @@ type Column = {
   disabled?: boolean
   /** The column's width: a short number's, or a heading longer than its number. */
   width: string
+  /** A row's label, when it isn't the heading: cardio's Time and Distance. */
+  rowLabel?: string
+  /** The unit inside a row's box, drawn only ("min", "km"). */
+  unit?: string
+  /** The unit in words after a row's label, for a screen reader: "in minutes". */
+  unitWords?: string
+  /** A row's empty box, when not the heading's hint: "Add". */
+  rowPlaceholder?: string
   onInput: (ev: Event) => void
   onChange: () => void
 }
@@ -124,6 +139,10 @@ const columns = computed<Column[]>(() => {
         placeholder: 'Add minutes',
         error: props.errors.minutes,
         width: WIDE,
+        rowLabel: 'Time',
+        unit: 'min',
+        unitWords: 'in minutes',
+        rowPlaceholder: 'Add',
         onInput: c.onMinutesInput,
         onChange: change,
       },
@@ -136,6 +155,10 @@ const columns = computed<Column[]>(() => {
         placeholder: 'Add a distance',
         error: props.errors.distance,
         width: WIDE,
+        rowLabel: 'Distance',
+        unit: 'km',
+        unitWords: 'in km',
+        rowPlaceholder: 'Add',
         onInput: c.onDistanceInput,
         onChange: change,
       },
@@ -154,6 +177,16 @@ function onPerSide(value: boolean): void {
   props.form.onPerSide(value)
   emit('change')
 }
+/** A press on a box outside its number (its edge, its unit, its touch strip, K349) puts the cursor
+ * in the number: a plan row's box, and In kg's. */
+function focusBox(ev: MouseEvent): void {
+  const input = (ev.currentTarget as HTMLElement).querySelector('input')
+  if (input && ev.target !== input && !input.disabled) input.focus()
+}
+/** Weight on a narrow page: the switch keeps its width, and In kg's box gives way down to 64px,
+ * so it stays on In kg's line (K329) rather than wrap under it. */
+const WEIGHT_NARROW =
+  '[&_[data-slot=segmented-control-value]]:flex-nowrap [&_[role=group]]:flex-none'
 
 /* ---- Times a week: a whole number from 0 to 7, typed like Sets (K266, K269). ---- */
 const timesDraft = ref(String(props.target))
@@ -211,15 +244,83 @@ function onKgBlur(): void {
 <!-- This week's plan's controls (ItemPage card), as the activity page shows them, new or not
      (K104, K259). The numbers are one table (K328): the kind's numbers as headings over one row of
      boxes. An exercise's Sets, the amount and Times a week; a cardio item's Minutes, Distance in
-     km and Times a week (K90); a food's Times a week alone. Numbers get boxes, which take whole
-     numbers where a count is meant (K269). An exercise then has Measure (Reps, Time, Steps or Run,
-     K238, K239), Sides, and Weight: Bodyweight or In kg (K268), which a mobility item hasn't (W8),
-     each label beside its choice in the label column (K321); folded, each label over it. In kg
-     has its number in a box right after it, "kg" inside the box (K329). A run greys out Sets, the
-     amount and Sides in place, empty (K239, K241), and keeps Weight and Times a week. -->
+     km and Times a week (K90); a food's Times a week alone. On a narrow page (`narrow`: the page's
+     content under 440px, K348; mockup 261219-phone-plan-fields, Q1 A) the same numbers are rows
+     instead, each a `<label for>` in the label column beside a 96px box, its unit inside ("min",
+     "km"): a cardio item's read Time and Distance there, an empty box "Add"; a food's one row.
+     Numbers get boxes, which take whole numbers where a count is meant (K269). An exercise then has
+     Measure (Reps, Time, Steps or Run, K238, K239), Sides, and Weight: Bodyweight or In kg (K268),
+     which a mobility item hasn't (W8), each label beside its choice in the label column (K321);
+     folded, each label over it. In kg has its number in a box right after it, "kg" inside the box
+     (K329); on a narrow page the box gives way down to 64px rather than leave In kg's line. A run
+     greys out Sets, the amount and Sides in place, empty (K239, K241), and keeps Weight and Times a
+     week. Folded, every box and choice is drawn 36px with a 44px touch area (K349, main.css). -->
 <template>
-  <div class="flex flex-col gap-(--item-line-gap,8px)" data-slot="plan-fields">
+  <div
+    class="flex flex-col gap-(--item-line-gap,8px)"
+    data-slot="plan-fields"
+    :data-narrow="narrow ? '' : undefined"
+  >
+    <!-- A narrow page (K348): a row to each number, its label in the label column, a 96px box
+         beside it with its unit inside, 8px apart so the boxes' touch areas meet (K349). -->
+    <div
+      v-if="narrow"
+      :id="`${idBase}-plan-rows`"
+      class="flex flex-col gap-2"
+      data-slot="plan-rows"
+      data-testid="plan-rows"
+    >
+      <div
+        v-for="col in columns"
+        :key="col.key"
+        class="grid grid-cols-[var(--label-col)_max(96px,calc(var(--u)*96))] items-center gap-x-(--label-gap)"
+        :class="col.disabled && 'opacity-40'"
+        data-slot="plan-row"
+        :data-testid="`plan-row-${col.key}`"
+      >
+        <label
+          :id="`${idBase}-${col.key}-label`"
+          :for="`${idBase}-${col.key}`"
+          class="label text-(length:--set-label) leading-[1.3] text-ink"
+          data-slot="plan-row-label"
+          >{{ col.rowLabel ?? col.label
+          }}<span v-if="col.unitWords" class="sr-only">{{ ` ${col.unitWords}` }}</span></label
+        >
+        <!-- The box's edge, its unit and its touch strip (K349) are its number's: a press there
+             puts the cursor in it. The number is the keyboard's stop, so the box needs no key. -->
+        <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
+        <span
+          class="relative flex h-(--set-control) min-w-0 cursor-text items-center rounded-sm border border-control-border bg-panel px-2.5 text-(length:--set-text) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus has-[input:disabled]:cursor-not-allowed"
+          data-slot="plan-row-box"
+          @click="focusBox"
+        >
+          <input
+            :id="`${idBase}-${col.key}`"
+            :value="col.value"
+            :inputmode="col.inputmode"
+            :maxlength="col.maxlength"
+            :placeholder="col.rowPlaceholder ?? col.placeholder"
+            :disabled="col.disabled"
+            :aria-invalid="col.error ? 'true' : undefined"
+            :aria-describedby="col.error ? `${idBase}-${col.key}-error` : undefined"
+            :data-field="col.key"
+            data-slot="plan-row-input"
+            class="relative z-1 h-full w-0 min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink tabular-nums outline-none placeholder:text-ink-secondary disabled:cursor-not-allowed aria-invalid:underline aria-invalid:decoration-error-ink aria-invalid:decoration-2 aria-invalid:underline-offset-4"
+            @input="col.onInput"
+            @change="col.onChange"
+          />
+          <span
+            v-if="col.unit"
+            class="flex-none pl-1 text-ink-secondary"
+            aria-hidden="true"
+            data-slot="plan-row-unit"
+            >{{ col.unit }}</span
+          >
+        </span>
+      </div>
+    </div>
     <table
+      v-else
       class="w-max border-separate border-spacing-0 overflow-hidden rounded-md border border-control-border bg-panel tabular-nums"
       data-slot="plan-table"
     >
@@ -291,15 +392,23 @@ function onKgBlur(): void {
           :model-value="form.inKg.value ? 'kg' : 'body'"
           label="Weight"
           :options="WEIGHT_OPTIONS"
-          :class="LINE"
+          :class="[LINE, narrow && WEIGHT_NARROW]"
           data-field="weight-mode"
           @update:model-value="onWeightMode"
         >
-          <!-- In kg: its number in a box right after it, "kg" inside the box (K329). -->
+          <!-- In kg: its number in a box right after it, "kg" inside the box (K329). A press on
+               the box's edge, "kg" or its touch strip (K349) puts the cursor in it. -->
+          <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
           <span
             v-if="form.inKg.value"
-            class="inline-flex h-(--set-control) w-[max(92px,calc(var(--u)*92))] flex-none items-center rounded-sm border border-control-border bg-panel px-2.5 text-(length:--set-text) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus"
+            class="inline-flex h-(--set-control) items-center rounded-sm border border-control-border bg-panel px-2.5 text-(length:--set-text) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus"
+            :class="
+              narrow
+                ? 'min-w-16 flex-[0_1_max(92px,calc(var(--u)*92))]'
+                : 'w-[max(92px,calc(var(--u)*92))] flex-none'
+            "
             data-slot="kg-field"
+            @click="focusBox"
           >
             <input
               :id="`${idBase}-weight`"

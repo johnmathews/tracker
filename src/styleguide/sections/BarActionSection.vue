@@ -45,41 +45,54 @@ const editing = ref(true)
         /></BarAction>
       </StateExample>
     </ExampleGroup>
-    <!-- Edit plan's bar (K316, K336): Add tracker, the tracker on show's Delete tracker, which asks
-         first, then Settings, Programmes, Ask before Print…, Full screen and Profile; one
-         TooltipGroup, so moving along them shows each next name at once. -->
+    <!-- Edit plan's bar (K316, K336, K351): three groups, --bar-group-gap apart, the icons in each
+         --bar-gap apart: Add tracker and the tracker on show's Delete tracker, which asks first;
+         Programmes and Ask; Settings, Print…, Full screen and Profile. One TooltipGroup, so
+         moving along them shows each next name at once. -->
     <ExampleGroup title="In Edit plan, for the tracker on show">
       <TooltipGroup>
-        <div class="flex flex-wrap gap-(--bar-gap)">
-          <BarAction label="Add tracker"><Plus /></BarAction>
-          <BarAction
-            id="sg-bar-action-delete"
-            label="Delete tracker"
-            aria-label="Delete tracker, Strength"
-            ><Trash2
-          /></BarAction>
-          <BarAction label="Settings"><SlidersHorizontal /></BarAction>
-          <BarAction label="Programmes"><CalendarRange /></BarAction>
-          <BarAction label="Ask"><MessageCircle /></BarAction>
-          <BarAction label="Print…"><Printer /></BarAction>
-          <BarAction label="Full screen"><Maximize /></BarAction>
-          <BarAction label="Profile"><CircleUserRound /></BarAction>
+        <div class="flex flex-wrap gap-x-(--bar-group-gap) gap-y-1">
+          <div data-slot="bar-group" class="flex gap-x-(--bar-gap)">
+            <BarAction label="Add tracker"><Plus /></BarAction>
+            <BarAction
+              id="sg-bar-action-delete"
+              label="Delete tracker"
+              aria-label="Delete tracker, Strength"
+              ><Trash2
+            /></BarAction>
+          </div>
+          <div data-slot="bar-group" class="flex gap-x-(--bar-gap)">
+            <BarAction label="Programmes"><CalendarRange /></BarAction>
+            <BarAction label="Ask"><MessageCircle /></BarAction>
+          </div>
+          <div data-slot="bar-group" class="flex gap-x-(--bar-gap)">
+            <BarAction label="Settings"><SlidersHorizontal /></BarAction>
+            <BarAction label="Print…"><Printer /></BarAction>
+            <BarAction label="Full screen"><Maximize /></BarAction>
+            <BarAction label="Profile"><CircleUserRound /></BarAction>
+          </div>
         </div>
       </TooltipGroup>
     </ExampleGroup>
     <!-- Settings › Labs › Names under the icons: each a tile, the icon over its name, no Tooltip. -->
     <ExampleGroup title="Names under the icons (Settings › Labs)">
-      <div class="flex flex-wrap items-stretch gap-(--bar-gap)">
-        <BarAction id="sg-bar-action-named" named label="Add tracker"><Plus /></BarAction>
-        <BarAction named label="Delete tracker" aria-label="Delete tracker, Strength"
-          ><Trash2
-        /></BarAction>
-        <BarAction named label="Settings"><SlidersHorizontal /></BarAction>
-        <BarAction named label="Programmes"><CalendarRange /></BarAction>
-        <BarAction named label="Ask"><MessageCircle /></BarAction>
-        <BarAction named label="Print…"><Printer /></BarAction>
-        <BarAction named label="Full screen"><Maximize /></BarAction>
-        <BarAction named label="Profile"><CircleUserRound /></BarAction>
+      <div class="flex flex-wrap items-stretch gap-x-(--bar-group-gap) gap-y-1">
+        <div data-slot="bar-group" class="flex items-stretch gap-x-(--bar-gap)">
+          <BarAction id="sg-bar-action-named" named label="Add tracker"><Plus /></BarAction>
+          <BarAction named label="Delete tracker" aria-label="Delete tracker, Strength"
+            ><Trash2
+          /></BarAction>
+        </div>
+        <div data-slot="bar-group" class="flex items-stretch gap-x-(--bar-gap)">
+          <BarAction named label="Programmes"><CalendarRange /></BarAction>
+          <BarAction named label="Ask"><MessageCircle /></BarAction>
+        </div>
+        <div data-slot="bar-group" class="flex items-stretch gap-x-(--bar-gap)">
+          <BarAction named label="Settings"><SlidersHorizontal /></BarAction>
+          <BarAction named label="Print…"><Printer /></BarAction>
+          <BarAction named label="Full screen"><Maximize /></BarAction>
+          <BarAction named label="Profile"><CircleUserRound /></BarAction>
+        </div>
       </div>
     </ExampleGroup>
   </div>

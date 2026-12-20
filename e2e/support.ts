@@ -1,6 +1,7 @@
 // Shared set-up for the browser checks: a signed-in app with /api mocked, the style guide in any
 // look, axe, and the measurements the specs repeat.
 import AxeBuilder from '@axe-core/playwright'
+import axe from 'axe-core'
 import { expect, type Locator, type Page } from '@playwright/test'
 
 /** Longer than the slowest transition (120ms in the primitives, 150ms in older screens). */
@@ -24,12 +25,34 @@ export type Settings = {
   itemSections?: Record<string, { order: string[]; hidden: string[]; left?: string[] }>
   /** Settings › Labs › Names under the icons (K336); left out while the account has no pick. */
   iconNames?: boolean
+  /** Settings › Labs › Tracker name as the title (K350); left out while the account has no pick. */
+  nameTitle?: boolean
+  /** Settings › Labs › Today's border (K352); left out while the account has no pick (None). */
+  todayBorder?: 'none' | 'orange' | 'pale-red' | 'ink' | 'violet' | 'sand'
+  /** Settings › Labs › Fill today's name (K353); left out while the account has no pick. */
+  todayFill?: boolean
 }
 
 /** The account's settings with Names under the icons on (K336), for `openApp`'s `seed`. */
 export function namesOn(s: MockState): void {
   s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, iconNames: true }
 }
+
+/** The header experiment's three Labs settings (K350, K352, K353). */
+export type HeaderLabs = Pick<Settings, 'nameTitle' | 'todayBorder' | 'todayFill'>
+
+/**
+ * A `seed` for `openApp` that saves the header experiment's Labs settings on the account, on top
+ * of any settings an earlier seed gave it: `labsOn({ nameTitle: true, todayBorder: 'orange' })`.
+ */
+export function labsOn(picks: HeaderLabs): (s: MockState) => void {
+  return (s) => {
+    s.settings = { ...(s.settings ?? { accent: '#30d158', dailyPick: 3, foodPick: 2 }), ...picks }
+  }
+}
+
+/** The account's settings with Tracker name as the title on (K350), for `openApp`'s `seed`. */
+export const nameTitleOn = labsOn({ nameTitle: true })
 
 const G = 'great'
 const P = 'partial'
@@ -618,12 +641,21 @@ export function canvasToken(page: Page): Promise<string> {
   )
 }
 
+/** axe, its colour contrast leaving out a tracker hidden on the week's screens (K356). */
+const AXE_SOURCE = `${axe.source}
+axe.configure({ rules: [{ id: 'color-contrast', selector: '*:not([data-tracker-off], [data-tracker-off] *)' }] });`
+
 /**
  * Runs axe for WCAG 2.2 A and AA, plus axe's best practices (heading order, landmarks), and fails
  * with one line per rule: how many nodes, and the first few with axe's reason.
  */
 export async function expectNoAxeViolations(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page })
+  // A tracker hidden on the week's screens (K356) stands at 0.01 of its opacity, so WebKit keeps it
+  // painted (main.css), and axe would read its text as faint ink: colour contrast leaves it out, as
+  // it would one at 0, and every other rule still reads it. The rule is narrowed, not the page
+  // restyled: a style added and taken away round axe made the next step race the page (Settings
+  // opened as a laptop's dialog at a phone's width, back-arrow.spec).
+  const { violations } = await new AxeBuilder({ page, axeSource: AXE_SOURCE })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
     .analyze()
   expect(
@@ -640,14 +672,24 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
 }
 
 /**
- * No sideways scroll: the page is no wider than the viewport. A failure names what sticks out. The
- * width is the viewport the test set, since a phone's (`isMobile`) widens its layout to fit what
- * sticks out, and `innerWidth` then grows with the page.
+ * No sideways scroll: the page is no wider than the viewport, and no box that scrolls (the
+ * activity modal's body, a panel) scrolls sideways either, unless it is meant to (W5, F9: the
+ * modal's body once panned sideways under a too-wide plan, and the page check skipped it). A box
+ * meant to scroll sideways keeps its sideways overscroll to itself (`overscroll-x-contain`: the
+ * week's strip, the programme grid, a long work chart), so its two overscroll behaviours differ; a
+ * box that only scrolls up and down sets both or neither. Form fields and anything in `.sr-only`
+ * (off-screen text, the work chart's table) are left out. A failure names what sticks out, and
+ * how far. The width is the viewport the test set, since a phone's (`isMobile`) widens its layout
+ * to fit what sticks out, and `innerWidth` then grows with the page.
  */
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const viewport = page.viewportSize()!.width
   const size = await page.evaluate((viewport) => {
     const innerWidth = viewport
+    const name = (el: Element) =>
+      `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${
+        el.getAttribute('data-slot') ? `[data-slot=${el.getAttribute('data-slot')}]` : ''
+      }${el.getAttribute('data-testid') ? `[data-testid=${el.getAttribute('data-testid')}]` : ''}`
     // What sticks out past the viewport, leaving out what scrolls inside its own box (the grids).
     const clipped = (el: HTMLElement) => {
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
@@ -655,16 +697,95 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
       }
       return false
     }
-    const wide = [...document.body.querySelectorAll<HTMLElement>('*')]
+    const all = [...document.body.querySelectorAll<HTMLElement>('*')]
+    const wide = all
       .filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5 && !clipped(el))
       .slice(0, 3)
-      .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}`)
-    return { scrollWidth: document.documentElement.scrollWidth, innerWidth, wide }
+      .map(name)
+    // Inside the boxes that scroll: what runs past a box that isn't meant to scroll sideways.
+    const offstage = (el: Element) => el.closest('.sr-only') !== null
+    const inside = all
+      .filter((box) => {
+        if (offstage(box) || box.matches('input, textarea, select')) return false
+        const st = getComputedStyle(box)
+        if (st.overflowX !== 'auto' && st.overflowX !== 'scroll') return false
+        if (st.overscrollBehaviorX !== st.overscrollBehaviorY) return false
+        return box.scrollWidth - box.clientWidth > 1
+      })
+      .slice(0, 3)
+      .map((box) => {
+        const edge = box.getBoundingClientRect().left + box.clientLeft + box.clientWidth
+        const past = [...box.querySelectorAll('*')]
+          .filter((el) => !offstage(el))
+          .map((el) => [el, el.getBoundingClientRect().right - edge] as const)
+          .filter(([, by]) => by > 0.5)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([el, by]) => `${name(el)} +${Math.round(by)}px`)
+        return `${name(box)} scrolls ${box.scrollWidth - box.clientWidth}px sideways (${past.join(', ')})`
+      })
+    return { scrollWidth: document.documentElement.scrollWidth, innerWidth, wide, inside }
   }, viewport)
   expect(
     size.scrollWidth,
     `page is ${size.scrollWidth}px wide in a ${size.innerWidth}px viewport (${size.wide.join(', ')})`,
   ).toBeLessThanOrEqual(size.innerWidth)
+  expect(size.inside, 'a box that scrolls up and down also scrolls sideways').toEqual([])
+}
+
+/**
+ * What runs past the sides of a box's content (W5, F2: the plan's table ran past its tile on a
+ * phone): each element `what` picks inside `box` whose left or right edge is outside the box's
+ * content box, with how far, in px. Anything in `.sr-only` is left out, and so is what scrolls or
+ * is clipped inside a box of its own within `box`. Empty when everything fits.
+ */
+export function overflowInside(box: Locator, what = '*'): Promise<string[]> {
+  return box.evaluate((b, what) => {
+    const r = b.getBoundingClientRect()
+    const st = getComputedStyle(b)
+    const left = r.left + b.clientLeft + parseFloat(st.paddingLeft)
+    const right = r.left + b.clientLeft + b.clientWidth - parseFloat(st.paddingRight)
+    const contained = (el: Element) => {
+      for (let a = el.parentElement; a && a !== b; a = a.parentElement) {
+        if (getComputedStyle(a).overflowX !== 'visible') return true
+      }
+      return false
+    }
+    return [...b.querySelectorAll(what)]
+      .filter((el) => el.closest('.sr-only') === null && !contained(el))
+      .flatMap((el) => {
+        const e = el.getBoundingClientRect()
+        if (e.width === 0 && e.height === 0) return []
+        const by = Math.max(e.right - right, left - e.left)
+        if (by <= 0.5) return []
+        const slot = el.getAttribute('data-slot') ?? el.getAttribute('data-testid') ?? ''
+        return [`${el.tagName.toLowerCase()}${slot ? `[${slot}]` : ''} +${Math.round(by)}px`]
+      })
+  }, what)
+}
+
+/**
+ * A control's drawn height and its touch area's (K349): the touch area is the run of points down
+ * the control's middle (x) where a press lands on the control (`elementFromPoint` finds it or
+ * something in it), its `::before` strips included; scanned in half pixels from 12px above it to
+ * 12px below. The control is scrolled into view first.
+ */
+export async function touchArea(control: Locator): Promise<{ drawn: number; touch: number }> {
+  await control.scrollIntoViewIfNeeded()
+  return control.evaluate((c) => {
+    const r = c.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    let top = Infinity
+    let bottom = -Infinity
+    for (let y = r.top - 12; y <= r.bottom + 12; y += 0.5) {
+      const hit = document.elementFromPoint(x, y)
+      if (hit && (hit === c || c.contains(hit))) {
+        top = Math.min(top, y)
+        bottom = Math.max(bottom, y)
+      }
+    }
+    return { drawn: r.height, touch: bottom - top + 0.5 }
+  })
 }
 
 /**
@@ -854,4 +975,58 @@ export async function servePlainWork(page: Page): Promise<string[]> {
     return route.fulfill({ json: PLAIN_WORK })
   })
   return asked
+}
+
+/**
+ * The iPhone's keyboard as the page sees it (K355): Playwright shows no keyboard, and a smaller
+ * window isn't one, since it shrinks the layout viewport too. On iOS the layout viewport keeps its
+ * height under the keyboard, and only `visualViewport` changes: shorter by the keyboard, and
+ * panned down by Safari as it brings the field into view. So the page gets a `visualViewport` of
+ * its own before it loads, the real one's until `keyboard` says otherwise.
+ */
+export async function fakeKeyboard(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const real = window.visualViewport!
+    const fake = new EventTarget()
+    let up: { height: number; offsetTop: number } | null = null
+    for (const key of [
+      'width',
+      'height',
+      'offsetLeft',
+      'offsetTop',
+      'pageLeft',
+      'pageTop',
+      'scale',
+    ] as const) {
+      Object.defineProperty(fake, key, {
+        get: () => (up && key in up ? up[key as keyof typeof up] : real[key]),
+      })
+    }
+    Object.defineProperty(window, 'visualViewport', { get: () => fake, configurable: true })
+    ;(window as unknown as { keyboardUp: (h: number, top: number) => void }).keyboardUp = (
+      height,
+      offsetTop,
+    ) => {
+      up = { height, offsetTop }
+      fake.dispatchEvent(new Event('resize'))
+      fake.dispatchEvent(new Event('scroll'))
+    }
+  })
+}
+
+/** A 336px keyboard (an iPhone 14's, with its bar), the part that shows panned `pan` px down;
+ * `down` puts it away. The part that shows, from the layout viewport's top. */
+export async function keyboard(
+  page: Page,
+  pan: number | 'down',
+): Promise<{ top: number; bottom: number }> {
+  const screen = page.viewportSize()!.height
+  const [height, top] = pan === 'down' ? [screen, 0] : [screen - 336, pan]
+  await page.evaluate(
+    ([h, t]) =>
+      (window as unknown as { keyboardUp: (h: number, t: number) => void }).keyboardUp(h!, t!),
+    [height, top],
+  )
+  await settle(page)
+  return { top, bottom: top + height }
 }

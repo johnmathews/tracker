@@ -40,8 +40,10 @@ async function leaveEditPlan(page: Page): Promise<void> {
  */
 async function addTracker(page: Page, name: string, kind: string): Promise<string> {
   const { height } = page.viewportSize()!
-  // A short screen's bar stays out of sight until a week's title brings it down (2A, K284).
-  if (height <= 540) await page.locator('[data-slot="bar-pull"]:visible').first().tap()
+  // A short screen's bar stays out of sight until a week's title brings it down (2A, K284). Not
+  // in a screen's inert copy beyond an end (K100), the first in the page on a touch screen.
+  if (height <= 540)
+    await page.locator('[data-slot="bar-pull"]:visible:not([inert] *)').first().tap()
   await page.getByTestId('add-tracker-button').first().click()
   // A modal on a laptop, a page folded (K322).
   await page

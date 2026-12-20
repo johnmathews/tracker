@@ -21,6 +21,7 @@ import {
   DEFAULT_REST_LOOK,
   DEFAULT_SETTINGS,
   DEFAULT_SECTION_LOOK,
+  DEFAULT_TODAY_BORDER,
   DEFAULT_WEEK_VIEW,
   SETTINGS_KEY,
   isRecord,
@@ -36,6 +37,7 @@ import {
   type RestLook,
   type WeekTitle,
   type SectionLook,
+  type TodayBorder,
   type WeekView,
   parsePressAnimation,
 } from '@/lib/storage'
@@ -78,7 +80,7 @@ export type Day = {
  * their trackers (K123). The sync store adds `dailyPick` and `foodPick` from the `exercise` and
  * `diet` trackers wherever settings are sent or cached, so a tab on older code still reads them.
  */
-export type { SectionLook }
+export type { SectionLook, TodayBorder }
 export type PlannerSettings = Omit<KnownSettings, 'dailyPick' | 'foodPick'>
 
 /** The chips under an exercise name: the strength kind's (src/lib/trackerTypes.ts). */
@@ -158,6 +160,21 @@ export const usePlannerStore = defineStore('planner', () => {
   const iconNames = ref(false)
   /** Whether `iconNames` is known, as `weekViewKnown`: off until then, and not sent. */
   const iconNamesKnown = ref(false)
+  /**
+   * Tracker name as the title (Settings › Labs, K350): the week's band shows the tracker on show's
+   * name in place of the week, and Edit plan adds only the right-hand icons.
+   */
+  const nameTitle = ref(false)
+  /** Whether `nameTitle` is known, as `weekViewKnown`: off until then, and not sent. */
+  const nameTitleKnown = ref(false)
+  /** Today's border (Settings › Labs, K352): None, or a line round today's column in a colour. */
+  const todayBorder = ref<TodayBorder>(DEFAULT_TODAY_BORDER)
+  /** Whether `todayBorder` is known, as `weekViewKnown`: None until then, and not sent. */
+  const todayBorderKnown = ref(false)
+  /** Fill today's name (Settings › Labs, K353): today's name filled in the border's colour. */
+  const todayFill = ref(false)
+  /** Whether `todayFill` is known, as `weekViewKnown`: off until then, and not sent. */
+  const todayFillKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -508,6 +525,18 @@ export const usePlannerStore = defineStore('planner', () => {
       iconNames.value = settings.iconNames
       iconNamesKnown.value = true
     }
+    if (settings?.nameTitle !== undefined) {
+      nameTitle.value = settings.nameTitle
+      nameTitleKnown.value = true
+    }
+    if (settings?.todayBorder !== undefined) {
+      todayBorder.value = settings.todayBorder
+      todayBorderKnown.value = true
+    }
+    if (settings?.todayFill !== undefined) {
+      todayFill.value = settings.todayFill
+      todayFillKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -541,6 +570,12 @@ export const usePlannerStore = defineStore('planner', () => {
     sectionLookKnown.value = false
     iconNames.value = false
     iconNamesKnown.value = false
+    nameTitle.value = false
+    nameTitleKnown.value = false
+    todayBorder.value = DEFAULT_TODAY_BORDER
+    todayBorderKnown.value = false
+    todayFill.value = false
+    todayFillKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -625,6 +660,27 @@ export const usePlannerStore = defineStore('planner', () => {
     iconNamesKnown.value = true
     settingsSaved.value = true
   }
+  /** Tracker name as the title, from Settings › Labs; it syncs. */
+  function setNameTitle(next: boolean): void {
+    if (nameTitleKnown.value && next === nameTitle.value) return
+    nameTitle.value = next
+    nameTitleKnown.value = true
+    settingsSaved.value = true
+  }
+  /** Today's border, from Settings › Labs; it syncs. */
+  function setTodayBorder(next: TodayBorder): void {
+    if (todayBorderKnown.value && next === todayBorder.value) return
+    todayBorder.value = next
+    todayBorderKnown.value = true
+    settingsSaved.value = true
+  }
+  /** Fill today's name, from Settings › Labs; it syncs. */
+  function setTodayFill(next: boolean): void {
+    if (todayFillKnown.value && next === todayFill.value) return
+    todayFill.value = next
+    todayFillKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -658,6 +714,9 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(shadeWeeksKnown.value ? { shadeWeeks: shadeWeeks.value } : {}),
       ...(sectionLookKnown.value ? { sectionLook: sectionLook.value } : {}),
       ...(iconNamesKnown.value ? { iconNames: iconNames.value } : {}),
+      ...(nameTitleKnown.value ? { nameTitle: nameTitle.value } : {}),
+      ...(todayBorderKnown.value ? { todayBorder: todayBorder.value } : {}),
+      ...(todayFillKnown.value ? { todayFill: todayFill.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -734,6 +793,15 @@ export const usePlannerStore = defineStore('planner', () => {
     iconNames,
     iconNamesKnown,
     setIconNames,
+    nameTitle,
+    nameTitleKnown,
+    setNameTitle,
+    todayBorder,
+    todayBorderKnown,
+    setTodayBorder,
+    todayFill,
+    todayFillKnown,
+    setTodayFill,
     otherWeek,
     windowLength,
     rolling,

@@ -51,6 +51,7 @@ PLAN_DAYS_STEP = "ADD COLUMN days_json"
 SHADE_WEEKS_STEP = "ADD COLUMN shade_weeks"
 SECTION_LOOK_STEP = "ADD COLUMN section_look"
 ICON_NAMES_STEP = "ADD COLUMN icon_names"
+HEADER_LABS_STEP = "ADD COLUMN name_title"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -68,9 +69,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     without a CHECK on the section, for Cardio, 15 the limits note, 16 the trackers, 17 the
     week title, 18 the programmes, 19 the shared library, 20 item details by week, 21 counted
     sets, 22 the press animation, 23 who may ask, 24 guest accounts, 25 rest days, 26 the
-    week view, 27 the plans' day values, 28 Shade even weeks, 29 the section look and 30 Names
-    under the icons (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 30
+    week view, 27 the plans' day values, 28 Shade even weeks, 29 the section look, 30 Names
+    under the icons and 31 the header experiment's three Labs settings (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 31
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -97,8 +98,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         SHADE_WEEKS_STEP,
         SECTION_LOOK_STEP,
         ICON_NAMES_STEP,
+        HEADER_LABS_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 31)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 32)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -2231,7 +2233,7 @@ def test_plan_days_migration_keeps_every_row_and_reads_each_plan_the_same_all_we
     plans_before = table_rows(c, "plans")["plans"]
     assert plans_before, "the production-shaped database has plans"
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 30
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 31
     assert table_rows(c, *others) == before
     assert (
         sorted(
@@ -2293,7 +2295,7 @@ def test_shade_weeks_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings"))  # noqa: S608
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 30
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 31
     assert table_rows(c, *others) == before
     assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings")) == (  # noqa: S608
         settings_before
@@ -2332,7 +2334,7 @@ def test_section_look_migration_leaves_saved_settings_unset(
     others = [n for n in names if n != "settings"]
     before = table_rows(c, *others)
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 30
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 31
     assert table_rows(c, *others) == before
     assert ("section_look", "TEXT", 0) in columns_of(c, "settings")
     assert [r[0] for r in c.execute("SELECT section_look FROM settings")] == [None, None]
@@ -2370,10 +2372,10 @@ def test_icon_names_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = table_rows(c, "settings")["settings"]
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 30
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 31
     assert table_rows(c, *others) == before
-    # Every row and value as it was, the new column NULL on each.
-    assert [r[:-1] for r in table_rows(c, "settings")["settings"]] == settings_before
+    # Every row and value as it was, the new column (and step 31's three after it) NULL on each.
+    assert [r[: len(r) - 4] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert ("icon_names", "INTEGER", 0) in columns_of(c, "settings")
     assert [r[0] for r in c.execute("SELECT icon_names FROM settings")] == [None, None]
     saved = load_settings(c, 1)
@@ -2392,3 +2394,130 @@ def test_icon_names_migration_leaves_saved_settings_unset(
     migrate(c)
     assert table_rows(c, *names) == after
     c.close()
+
+
+#: Step 31's columns on `settings`, in order: Tracker name as the title, Today's border and Fill
+#: today's name (K350, K352, K353).
+HEADER_LABS_COLUMNS = [
+    ("name_title", "INTEGER", 0),
+    ("today_border", "TEXT", 0),
+    ("today_fill", "INTEGER", 0),
+]
+
+
+def before_header_labs(path: Path, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Connection:
+    """The production-shaped database of `before_rest_days`, migrated to schema 30, the last one
+    before the header experiment, with every Labs and Appearance pick saved on user 1 (the one
+    with an account's worth of rows) and user 2's settings left as they were."""
+    c = before_rest_days(path, monkeypatch)
+    migrate_through(c, ICON_NAMES_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 30
+    c.execute(
+        "UPDATE settings SET shade_weeks = 1, section_look = 'dividers', icon_names = 1,"
+        " week_view = 'last14', rest_look = 'name', rest_colour = 'violet' WHERE user_id = 1"
+    )
+    return c
+
+
+def test_header_labs_migration_keeps_every_saved_setting_and_leaves_the_new_ones_unset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 31 adds `settings.name_title`, `today_border` and `today_fill`, nullable. A
+    production-shaped database at schema 30, with an account's saved settings, keeps every row of
+    every table and every value of its settings; each saved settings row reads with none of the
+    three keys (off, None, off); a second run changes nothing; the switches' CHECK takes 0 and 1
+    only, and the border's column has no CHECK (as `rest_colour`, K222), an unknown value reading
+    as not set."""
+    from tracker_api.data import load_settings
+
+    c = before_header_labs(tmp_path / "f.db", monkeypatch)
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "settings"]
+    before = table_rows(c, *others)
+    settings_before = table_rows(c, "settings")["settings"]
+    assert len(settings_before) == 2
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 31
+    assert table_rows(c, *others) == before
+    # Every row and value as it was, the three new columns NULL on each.
+    assert [r[:-3] for r in table_rows(c, "settings")["settings"]] == settings_before
+    assert columns_of(c, "settings")[-3:] == HEADER_LABS_COLUMNS
+    new_columns = c.execute("SELECT name_title, today_border, today_fill FROM settings")
+    assert [tuple(r) for r in new_columns] == [(None, None, None), (None, None, None)]
+    saved = load_settings(c, 1)
+    assert saved is not None and not {"nameTitle", "todayBorder", "todayFill"} & set(saved)
+    # The account's other picks read as they were saved.
+    assert {k: saved[k] for k in ("shadeWeeks", "sectionLook", "iconNames", "weekView")} == {
+        "shadeWeeks": True,
+        "sectionLook": "dividers",
+        "iconNames": True,
+        "weekView": "last14",
+    }
+    assert (saved["restLook"], saved["restColour"]) == ("name", "violet")
+    for value, on in ((1, True), (0, False)):
+        c.execute(
+            "UPDATE settings SET name_title = ?, today_fill = ? WHERE user_id = 1", (value, value)
+        )
+        picked = load_settings(c, 1)
+        assert picked is not None and (picked["nameTitle"], picked["todayFill"]) == (on, on)
+    for border in ("none", "orange", "pale-red", "ink", "violet", "sand"):
+        c.execute("UPDATE settings SET today_border = ? WHERE user_id = 1", (border,))
+        picked = load_settings(c, 1)
+        assert picked is not None and picked["todayBorder"] == border
+    # A colour a later version adds reads as not set here, rather than failing the read.
+    c.execute("UPDATE settings SET today_border = 'teal' WHERE user_id = 1")
+    picked = load_settings(c, 1)
+    assert picked is not None and "todayBorder" not in picked
+    for column in ("name_title", "today_fill"):
+        for bad in ("2", "-1", "'yes'"):
+            with pytest.raises(sqlite3.IntegrityError):
+                c.execute(f"UPDATE settings SET {column} = {bad}")  # noqa: S608
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    after = table_rows(c, *names)
+    migrate(c)
+    assert table_rows(c, *names) == after
+    c.close()
+
+
+def test_header_labs_migration_reruns_from_a_partial_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 31's three columns and its version bump commit as one: a step that fails after its
+    first ALTER leaves the database at schema 30 with none of the three columns and every saved
+    setting as it was, and the next start runs the whole step again."""
+    from tracker_api import db
+
+    c = before_header_labs(tmp_path / "f.db", monkeypatch)
+    columns_before = columns_of(c, "settings")
+    rows_before = table_rows(c, "settings")["settings"]
+    step = _step_of(HEADER_LABS_STEP)
+    assert step == 30
+    sql = db.MIGRATIONS[step]
+    # Fail between the step's second and third ALTER: the first two columns are in, the third not.
+    first, second, third = (s for s in sql.split(";") if s.strip())
+    broken = f"{first};{second}; SELECT * FROM no_such_table;{third};"  # noqa: S608
+    monkeypatch.setattr(db, "MIGRATIONS", [*db.MIGRATIONS[:step], broken])
+    with pytest.raises(sqlite3.OperationalError):
+        db.migrate(c)
+    monkeypatch.undo()
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 30
+    assert columns_of(c, "settings") == columns_before
+    assert table_rows(c, "settings")["settings"] == rows_before
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert columns_of(c, "settings")[-3:] == HEADER_LABS_COLUMNS
+    assert [r[:-3] for r in table_rows(c, "settings")["settings"]] == rows_before
+    c.close()
+
+
+def test_a_fresh_database_leaves_the_header_labs_settings_unset(conn: sqlite3.Connection) -> None:
+    """A new account's saved settings carry none of the three until each is picked."""
+    from tracker_api.data import load_settings, put_settings
+
+    conn.execute("INSERT INTO users (username, password_hash, created_at) VALUES ('a', 'h', 0)")
+    put_settings(conn, 1, {"accent": "#30d158", "dailyPick": 3})
+    saved = load_settings(conn, 1)
+    assert saved is not None and not {"nameTitle", "todayBorder", "todayFill"} & set(saved)
+    row = conn.execute("SELECT name_title, today_border, today_fill FROM settings").fetchone()
+    assert tuple(row) == (None, None, None)

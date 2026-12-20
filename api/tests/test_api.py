@@ -1418,6 +1418,122 @@ def test_icon_names_exports_and_imports_into_unsaved_settings_only(
     assert client.get("/api/state").json()["settings"]["iconNames"] is True
 
 
+#: The header experiment's three Labs settings (K350, K352, K353), each with a value to set.
+HEADER_LABS: dict[str, list[Any]] = {
+    "nameTitle": [True, False, True],
+    "todayBorder": ["orange", "none", "pale-red", "ink", "violet", "sand"],
+    "todayFill": [True, False, True],
+}
+
+
+def test_settings_carry_the_header_labs_settings_left_out_until_each_is_set(
+    client: TestClient, config: Config
+) -> None:
+    """Tracker name as the title, Today's border and Fill today's name (the Labs tab) are saved
+    with the account, each on its own. Until one is set its key is left out, which the app reads
+    as off (None for the border); the state and the export carry each once set."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    put = client.put("/api/settings", json=mine).json()
+    state = client.get("/api/state").json()["settings"]
+    for key, values in HEADER_LABS.items():
+        assert key not in put and key not in state, key
+        for value in values:
+            put = client.put("/api/settings", json={**mine, key: value}).json()
+            assert put[key] == value, key
+            assert client.get("/api/state").json()["settings"][key] == value, key
+            assert client.get("/api/export").json()["settings"][key] == value, key
+    # All three travel beside the other Labs picks, each keeping its own value.
+    put = client.put(
+        "/api/settings",
+        json={
+            **mine,
+            "nameTitle": False,
+            "todayBorder": "violet",
+            "todayFill": True,
+            "iconNames": True,
+            "sectionLook": "bands",
+        },
+    ).json()
+    assert (
+        put["nameTitle"],
+        put["todayBorder"],
+        put["todayFill"],
+        put["iconNames"],
+        put["sectionLook"],
+    ) == (False, "violet", True, True, "bands")
+
+
+def test_settings_without_the_header_labs_settings_keep_the_saved_ones(
+    client: TestClient, config: Config
+) -> None:
+    """A tab from before the experiment sends none of the three, and a value that isn't one of a
+    setting's choices counts as not sent: either keeps the saved one, and drops cleanly where
+    nothing is saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    bad: dict[str, list[Any]] = {
+        "nameTitle": [None, "true", 1, 0, "", [], {}],
+        "todayBorder": [None, "green", "Orange", "pale red", 1, True, "", [], {}],
+        "todayFill": [None, "true", 1, 0, "", [], {}],
+    }
+    for key, others in bad.items():
+        for other in others:
+            put = client.put("/api/settings", json={**old_tab, key: other}).json()
+            assert key not in put, (key, other)
+    picks = {"nameTitle": True, "todayBorder": "sand", "todayFill": True}
+    client.put("/api/settings", json={**old_tab, **picks})
+    put = client.put("/api/settings", json=old_tab).json()
+    assert {k: put[k] for k in picks} == picks
+    for key, others in bad.items():
+        for other in others:
+            put = client.put("/api/settings", json={**old_tab, key: other}).json()
+            assert put[key] == picks[key], (key, other)
+    # Off and None are picks, and each replaces its saved value on its own.
+    put = client.put("/api/settings", json={**old_tab, "todayBorder": "none"}).json()
+    assert (put["nameTitle"], put["todayBorder"], put["todayFill"]) == (True, "none", True)
+    put = client.put("/api/settings", json={**old_tab, "nameTitle": False, "todayFill": False})
+    assert (put.json()["nameTitle"], put.json()["todayFill"]) == (False, False)
+    put = client.put("/api/settings", json=old_tab).json()
+    assert (put["nameTitle"], put["todayBorder"], put["todayFill"]) == (False, "none", False)
+
+
+def test_header_labs_settings_export_and_import_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries the three; an import applies them only where no settings are saved, and a
+    file without them leaves them unset."""
+    sign_up(client, config)
+    picks = {"nameTitle": True, "todayBorder": "pale-red", "todayFill": True}
+    client.put("/api/settings", json={"accent": "#30d158", "dailyPick": 3, **picks})
+    file = client.get("/api/export").json()
+    assert {k: file["settings"][k] for k in picks} == picks
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        settings = bob.get("/api/state").json()["settings"]
+        assert {k: settings[k] for k in picks} == picks
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        settings = carol.get("/api/state").json()["settings"]
+        assert not set(picks) & set(settings)
+    # A file that says off sets off where nothing is saved, and leaves a saved pick be.
+    off = {
+        **file,
+        "settings": {**file["settings"], "nameTitle": False, "todayBorder": "none"},
+    }
+    with other_client(config) as dave:
+        sign_up(dave, config, "dave@example.com")
+        assert post_import(dave, off).json()["settings"] is True
+        settings = dave.get("/api/state").json()["settings"]
+        assert (settings["nameTitle"], settings["todayBorder"]) == (False, "none")
+    assert post_import(client, off).json()["settings"] is False
+    settings = client.get("/api/state").json()["settings"]
+    assert {k: settings[k] for k in picks} == picks
+
+
 def test_settings_carry_the_week_view_mon_to_sun_by_default(
     client: TestClient, config: Config
 ) -> None:

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=2300 subtitle="One week Mon–Sun, or the last 7 or 14 days: days that meet the daily pick, each name a link to its item's page, rest days (Band or Name only, four colours) toggled from the day's name, folded when narrow, and print" -->
+<!-- @dsCard group="Planner" height=2520 subtitle="One week Mon–Sun, or the last 7 or 14 days: days that meet the daily pick, each name a link to its item's page, rest days (Band or Name only, four colours) toggled from the day's name, today's border from Labs (K352), folded when narrow, and print" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -66,7 +66,26 @@
   th.d.day-met .label { color: var(--pen); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
 
   /* Today: no band for being today (K36); its header and marks say "today" for a screen reader.
-     A rest day's band shows on today as on any day (K218). */
+     A rest day's band shows on today as on any day (K218).
+     Today's border (Settings › Labs, K352), while a colour is chosen: a line round today's column,
+     3px at u = 1 (max(2px, 3u)), 6px in from the column's edges as a rest band is, rounded at the
+     top, closed by a foot under the last row. Fill today's name (K353) fills the name's cell out to
+     the line, its words in the colour's -on. Paper prints none. */
+  [data-today-border="orange"] { --today-line: var(--today-orange); --today-on: var(--today-orange-on); }
+  [data-today-border="pale-red"] { --today-line: var(--today-pale-red); --today-on: var(--today-pale-red-on); }
+  [data-today-border="ink"] { --today-line: var(--today-ink); --today-on: var(--today-ink-on); }
+  [data-today-border="violet"] { --today-line: var(--today-violet); --today-on: var(--today-violet-on); }
+  [data-today-border="sand"] { --today-line: var(--today-sand); --today-on: var(--today-sand-on); }
+  [data-today-border] .d.tb { position: relative; }
+  [data-today-border] thead th.d.tb::before { content: ""; position: absolute; top: 0; bottom: -1px; left: 6px; right: 6px; box-sizing: border-box;
+    border: 3px solid var(--today-line); border-bottom: 0; border-radius: 14px 14px 0 0; pointer-events: none; }
+  [data-today-border] tbody td.d.tb::before { content: ""; position: absolute; top: 0; bottom: -1px; left: 6px; right: 6px; box-sizing: border-box;
+    border-inline: 3px solid var(--today-line); pointer-events: none; }
+  [data-today-border] tbody tr:last-child td.d.tb::after { content: ""; position: absolute; top: calc(100% + 1px); left: 6px; right: 6px; height: 12px; box-sizing: border-box;
+    border: 3px solid var(--today-line); border-top: 0; border-radius: 0 0 12px 12px; pointer-events: none; }
+  [data-today-fill] thead th.d.tb::before { background: var(--today-line); }
+  [data-today-fill] thead th.d.tb .day-btn { position: relative; z-index: 1; }
+  [data-today-fill] thead th.d.tb .label { color: var(--today-on); }
 
   /* The day's name is a button: pressing it marks the day as a rest day, and again unmarks it (K218, K223).
      It is two lines tall with the name at its top, so a name never moves when "rest" appears under it. */
@@ -310,6 +329,10 @@
 <div class="specimens" id="rest-looks" inert></div>
 
 <div class="gap"></div>
+<p class="variant label">Today’s border, a Settings › Labs choice (K352): a line round today’s column in the chosen colour, over a rest day’s band where they meet; Fill today’s name fills the name out to the line (K353)</p>
+<div class="specimens" id="today-borders" inert></div>
+
+<div class="gap"></div>
 <p class="variant label">A day's name, a button that marks a rest day</p>
 <div class="specimens" id="rest-states" inert></div>
 
@@ -460,10 +483,10 @@
   // Specimens: a few days of a week, drawn as the grid draws them, in each look and colour, and the
   // day's button in its states. Not pressable.
   const DAYS = { Mon: 'Mon 19 October', Wed: 'Wed 21 October', Thu: 'Thu 22 October', Fri: 'Fri 23 October', Sat: 'Sat 17 October', Sun: 'Sun 18 October' };
-  function mini({ look = 'band', colour = 'green', caption, heads, marks }) {
-    const th = heads.map((h) => `<th scope="col" class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}${h.met ? ' day-met' : ''}"><button type="button" class="day-btn${h.state ? ` is-${h.state}` : ''}" tabindex="-1" aria-pressed="${Boolean(h.rest)}"${h.locked ? ' aria-disabled="true"' : ''} aria-label="${DAYS[h.d]}${h.locked ? ', locked' : ''}${h.met && !h.rest ? ', daily goal met' : ''}, rest day"><span class="label">${h.d}</span><span class="rest-word" aria-hidden="true">rest</span></button></th>`).join('');
-    const td = heads.map((h, i) => marks[i] === 'off' ? `<td class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}"></td>` : `<td class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}"><div class="day"><span class="mark"${marks[i] ? ` data-mark="great" data-drawing="${marks[i]}"` : ''} aria-hidden="true"></span></div></td>`).join('');
-    return `<div class="specimen" data-rest-look="${look}" data-rest-colour="${colour}"><table class="grid" aria-label="${caption}"><colgroup><col class="c-day" span="${heads.length}"></colgroup><thead><tr>${th}</tr></thead><tbody><tr>${td}</tr></tbody></table><span class="caption variant">${caption}</span></div>`;
+  function mini({ look = 'band', colour = 'green', border, fill, caption, heads, marks }) {
+    const th = heads.map((h) => `<th scope="col" class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}${h.met ? ' day-met' : ''}${h.today ? ' tb' : ''}"><button type="button" class="day-btn${h.state ? ` is-${h.state}` : ''}" tabindex="-1" aria-pressed="${Boolean(h.rest)}"${h.locked ? ' aria-disabled="true"' : ''} aria-label="${DAYS[h.d]}${h.today ? ', today' : ''}${h.locked ? ', locked' : ''}${h.met && !h.rest ? ', daily goal met' : ''}, rest day"><span class="label">${h.d}</span><span class="rest-word" aria-hidden="true">rest</span></button></th>`).join('');
+    const td = heads.map((h, i) => marks[i] === 'off' ? `<td class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}"></td>` : `<td class="d${h.rest ? ' rest' : ''}${h.shade ? ' shade' : ''}${h.today ? ' tb' : ''}"><div class="day"><span class="mark"${marks[i] ? ` data-mark="great" data-drawing="${marks[i]}"` : ''} aria-hidden="true"></span></div></td>`).join('');
+    return `<div class="specimen" data-rest-look="${look}" data-rest-colour="${colour}"${border ? ` data-today-border="${border}"` : ''}${fill ? ' data-today-fill' : ''}><table class="grid" aria-label="${caption}"><colgroup><col class="c-day" span="${heads.length}"></colgroup><thead><tr>${th}</tr></thead><tbody><tr>${td}</tr></tbody></table><span class="caption variant">${caption}</span></div>`;
   }
   const week = [{ d: 'Wed', rest: true }, { d: 'Thu', met: true }, { d: 'Fri' }];
   const weekMarks = ['zigzag', 'hatch', null];
@@ -480,6 +503,18 @@
     mini({ caption: 'A rest day, under the pointer', heads: [{ d: 'Mon', rest: true, state: 'hover' }], marks: [null] }),
     mini({ caption: 'A rest day, keyboard focus', heads: [{ d: 'Mon', rest: true, state: 'focus' }], marks: [null] }),
     mini({ caption: 'Locked: it doesn’t toggle', heads: [{ d: 'Mon', locked: true }], marks: ['solid'] }),
+  ].join('');
+  // Today's border (Settings › Labs, K352): Thursday is today, Wednesday rests, so the line meets a
+  // band. Fill today's name (K353) fills the name's cell out to the line.
+  const todayWeek = [{ d: 'Wed', rest: true }, { d: 'Thu', today: true }, { d: 'Fri' }];
+  const todayMarks = ['zigzag', 'hatch', null];
+  document.getElementById('today-borders').innerHTML = [
+    mini({ caption: 'None, the default: nothing marks today (K36)', heads: todayWeek, marks: todayMarks }),
+    mini({ border: 'orange', caption: 'Orange, the first colour', heads: todayWeek, marks: todayMarks }),
+    mini({ border: 'pale-red', fill: true, caption: 'Pale red, with Fill today’s name (K353)', heads: todayWeek, marks: todayMarks }),
+    mini({ border: 'ink', caption: 'Ink', heads: todayWeek, marks: todayMarks }),
+    mini({ border: 'violet', fill: true, caption: 'Violet, filled', heads: todayWeek, marks: todayMarks }),
+    mini({ border: 'sand', caption: 'Sand', heads: todayWeek, marks: todayMarks }),
   ].join('');
   // A rolling window crosses weeks (K243): Saturday and Sunday are last week's, Monday this week's,
   // whose plan dropped the item, so its day has no box (K244).

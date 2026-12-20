@@ -297,7 +297,7 @@ test.describe('a laptop, 1280×800, closing', () => {
 test.describe('a phone upright, 390×844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('an activity’s page covers the screen, the plan’s table and choices under their labels', async ({
+  test('an activity’s page covers the screen, the plan’s rows and choices under their labels', async ({
     page,
   }) => {
     await openApp(page)
@@ -310,9 +310,9 @@ test.describe('a phone upright, 390×844', () => {
     await expect(modal(page).getByTestId('item-type')).toBeVisible()
     await expect(modal(page).locator('[data-slot="page-dialog-title"]')).not.toBeInViewport()
     const plan = modal(page).getByTestId('item-plan')
-    // The numbers' table under its heading, the width of the screen less its margins (K328).
-    const table = await box(plan.locator('[data-slot="plan-table"]'))
-    expect(table.x + table.width).toBeLessThanOrEqual(390 - 16)
+    // The numbers' rows under its heading, the width of the screen less its margins (K348).
+    const rows = await box(plan.getByTestId('plan-rows'))
+    expect(rows.x + rows.width).toBeLessThanOrEqual(390 - 16)
     // Sides and Weight under their labels too, as Measure (K330): a phone has no label column.
     for (const field of ['measure', 'sides', 'weight-mode']) {
       const l = await box(
@@ -325,6 +325,37 @@ test.describe('a phone upright, 390×844', () => {
     const notes = await box(modal(page).getByTestId('item-notes'))
     expect(notes.x).toBeLessThan(40)
     await expectNoSidewaysScroll(page)
+  })
+
+  test('closing an activity’s page on the last tracker puts focus back on its name, not on the copy of it above the first', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await servePlainWork(page)
+    // The page resting on the last tracker, whose copy sits above the first (K100).
+    const last = await page.evaluate(() => {
+      const screens = document.querySelectorAll<HTMLElement>('[data-planner-screen]')
+      const screen = screens[screens.length - 1]!
+      const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
+      window.scrollTo({
+        top: screen.getBoundingClientRect().top + scrollY - band.height,
+        behavior: 'instant',
+      })
+      return screen.dataset.tracker!
+    })
+    await settle(page)
+    expect(await page.locator('[data-snap-copy] [data-slot="item-link"]').count()).toBeGreaterThan(
+      0,
+    )
+    const name = page
+      .locator(`[data-planner-screen][data-tracker="${last}"] [data-slot="item-link"]`)
+      .first()
+    await name.tap()
+    await expect(modal(page)).toBeVisible()
+    await settle(page)
+    await page.keyboard.press('Escape')
+    await expect(modal(page)).toHaveCount(0)
+    await expect(name).toBeFocused()
   })
 
   test('New tracker stays a page, the list under the form; Escape goes back', async ({ page }) => {

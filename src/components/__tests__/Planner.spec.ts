@@ -275,9 +275,9 @@ describe('the planner grids (W10)', () => {
         'Edit plan',
         'Previous week',
         'Next week',
-        'Settings',
-        // The Programmes page (spec §9.1).
+        // The pages' group, then the page's own (K351): the Programmes page (spec §9.1).
         'Programmes',
+        'Settings',
         'Print…',
         // The last action (K106): it opens the profile menu.
         'Profile',

@@ -1,0 +1,143 @@
+<title>How hard should it be to push past the edge of a tracker?</title>
+<meta name="claude:search" content="A design mockup for a training tracker app: three trackers stacked as screens under a fixed week band. A live prototype of how the page moves from one tracker to the next with a mouse wheel, a trackpad and a finger: today's behaviour, and an edge push that stops at a tracker's edge and needs a deliberate push to move on, with a ring round the arrow that fills as the push builds. Decided: edge push with no hint, on every tracker, in light and dark.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md), a live prototype: proto.js draws the week
+  band and three trackers as screens (PlannerScreen, WeekGrid, DayMark, IconButton cards) into each
+  frame, a 1280 × 800 laptop or a 390 × 844 phone scaled to its pane. Each frame scrolls: a wheel
+  or trackpad over it, or a finger, pages between the trackers as the option says. try.html is the
+  same at full size, with the constants on sliders.
+
+  Data: Week 51, 14–20 December 2026; today is Saturday 19 December. Strength & Mobility is John's
+  eight rows and seven more, so it runs past the window; Eating & Drinking his three rows; Cardio
+  six. The frames start at Strength & Mobility's foot; the phones hold a finger's pull part way.
+  Round 2: option A and every tracker decided; no new colour or value on the page.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2, .question h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p, .question p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .controls { position: sticky; top: 0; z-index: 50; background: var(--canvas); border-bottom: 1px solid var(--line);
+              display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 0; align-items: center; }
+  .controls label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  .controls input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; }
+  .rm { color: var(--ink-secondary); }
+
+  .question { display: grid; gap: var(--space-8, 32px); }
+  .question > header { display: grid; gap: var(--space-2, 8px); max-width: 70ch; border-top: 1px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .option > p, .option ul { max-width: 70ch; }
+  .option ul, .question ul, .question ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .panes.phones { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 280px)); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  .try { font-weight: 600; }
+
+  table { border-collapse: collapse; width: 100%; max-width: 880px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; }
+  .scroll-x { overflow-x: auto; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-19 · Tracker · Round 2</p>
+    <h1 class="title-1">How hard should it be to push past the edge of a tracker?</h1>
+    <p class="body">Decided: edge push, with no hint, on every tracker. A scroll stops at a tracker’s edge. Moving on takes a new, deliberate push from the edge: four mouse wheel clicks, a trackpad swipe of 0.30 of the window, or a finger’s pull of 0.40 of the screen.</p>
+    <p class="body">Two rules hold for every way of scrolling. A scroll that scrolls a tracker never also moves on. A scroll that moves on never also scrolls the tracker it lands on.</p>
+    <p class="body">Click a frame, then scroll in it. The frames start at Strength &amp; Mobility’s foot. <a class="try" href="try.html">Open it full size</a> to tune the values, with today’s behaviour to compare.</p>
+  </header>
+
+  <section class="question" aria-labelledby="q1-h">
+    <header>
+      <h2 class="title-2" id="q1-h">1. What the edge shows while you push (decided: A)</h2>
+      <p class="body">“we defintiely want ‘edge push’ - option A with the mousewheel needing ‘4 clicks’ … a good ui should not require hints.”</p>
+    </header>
+    <section class="option" id="a" aria-labelledby="a-h">
+      <div class="option-head"><h2 class="title-3" id="a-h">A. It just holds</h2><span class="label option-tag">Decided</span></div>
+      <p class="body">The page stops at the edge and nothing changes while you push. A finger’s pull stretches the page, as iOS does at a page’s end, and springs back if it is short.</p>
+      <div class="panes">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light · laptop, 1280 × 800</p><div class="device"></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark · laptop, 1280 × 800</p><div class="device"></div></div>
+      </div>
+      <div class="panes phones">
+        <div class="pane" data-theme="light"><p class="label pane-label">Light · iPhone, a 200px pull held</p><div class="device" data-phone></div></div>
+        <div class="pane" data-theme="dark"><p class="label pane-label">Dark · iPhone, a 200px pull held</p><div class="device" data-phone></div></div>
+      </div>
+      <p class="body"><a class="try" href="try.html">Try it full size</a>, on the laptop and on your iPhone.</p>
+    </section>
+  </section>
+
+  <section class="question" aria-labelledby="q2-h">
+    <header>
+      <h2 class="title-2" id="q2-h">2. Trackers that fit the window (decided: every tracker)</h2>
+      <p class="body">“Every tracker, and lets say that the scroll or swipe that scrolls a tracker cannot also be used to move to the next tracker, and a scroll that moves to another tracker cannot also scroll a tracker.”</p>
+    </header>
+    <ul class="body">
+      <li>Every move between trackers takes the push, so the page always feels the same. It reverses K95 (“scroll twice, move twice”).</li>
+      <li>A wheel or trackpad scroll that reaches the edge stops there, and the rest of it is ignored until the wheel is still for 150ms or a new swipe starts.</li>
+      <li>A finger that scrolled a tracker past its edge brings the page back to the edge on lifting.</li>
+      <li>After moving on, the rest of that scroll is ignored on the new tracker.</li>
+    </ul>
+  </section>
+
+  <section class="question" aria-labelledby="q3-h">
+    <header>
+      <h2 class="title-2" id="q3-h">The values</h2>
+      <p class="body">Four clicks is John’s. The trackpad and finger values are set to match it, to tune after trying them. try.html has each on a slider.</p>
+    </header>
+    <div class="scroll-x"><table class="body">
+      <thead><tr><th>Constant</th><th>Value</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td><code>EDGE_CLICKS</code></td><td>4</td><td>Mouse wheel clicks from the edge. A click is a wheel step in lines, or one of 50px or more after 100ms with no wheel.</td></tr>
+        <tr><td><code>EDGE_WHEEL_SHARE</code></td><td>0.30</td><td>A trackpad swipe, or a fast wheel spin, from the edge: 0.30 of the window under the week. 214px on a 1280 × 800 laptop.</td></tr>
+        <tr><td><code>EDGE_TOUCH_SHARE</code></td><td>0.40</td><td>A finger’s pull from the edge: 0.40 of the screen. 338px on an iPhone 390 × 844.</td></tr>
+        <tr><td><code>EDGE_RESET_MS</code></td><td>650</td><td>A push is forgotten after 650ms with no push, or when you turn back. The four clicks must each come within 650ms of the last.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="question" aria-labelledby="q4-h">
+    <header><h2 class="title-2" id="q4-h">What stays</h2></header>
+    <ul class="body">
+      <li>One push moves one tracker (K94, K96). The sprint takes 260ms, at once under reduced motion (K45).</li>
+      <li>The ends wrap round (K92): from the last tracker’s foot, the same push brings the first tracker up from below.</li>
+      <li>The arrows at a tracker’s foot and on its title’s line still move at once.</li>
+      <li>← and → still move the week. A scrollbar drag and the keyboard still settle on the nearer tracker at rest (K38).</li>
+      <li>A wheel the other way still stops a sprint (K89). A pinch and a sideways swipe stay the browser’s.</li>
+      <li>On a phone the browser still snaps inside a tall tracker (K98, K101). Only the push at its edge is new.</li>
+    </ul>
+  </section>
+</main>
+
+<script src="proto.js"></script>
+<script>
+  ;(() => {
+    for (const el of document.querySelectorAll('.device')) {
+      const phone = el.hasAttribute('data-phone')
+      EP.mount(el, { w: phone ? 390 : 1280, h: phone ? 844 : 800, demo: phone ? { pull: 200 } : {} })
+    }
+  })()
+</script>

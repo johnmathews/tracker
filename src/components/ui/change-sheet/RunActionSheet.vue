@@ -11,10 +11,11 @@ import {
   DialogTitle,
 } from 'reka-ui'
 import { Button } from '@/components/ui/button'
-import { dialogPanelVariants, scrimVariants } from '@/components/ui/dialog'
+import { cardInView, dialogPanelVariants, scrimVariants } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { TextField } from '@/components/ui/text-field'
+import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
 import { dayText, sentenceCase, type Outcome, type Problem, type Run } from '@/lib/programmes'
 import {
   previewWords,
@@ -109,6 +110,12 @@ function show(problems: Problem[], message: string | null): void {
 }
 
 const root = useTemplateRef<HTMLElement>('root')
+
+// With the keyboard up (K355), the card stays in the part of the screen that shows.
+const shows = useKeyboardViewport(
+  () => open.value,
+  () => root.value?.parentElement,
+)
 /** Focus the first of `selectors` the sheet has. */
 async function focus(...selectors: string[]): Promise<void> {
   await nextTick()
@@ -202,6 +209,7 @@ const TWO =
         data-slot="dialog"
         aria-modal="true"
         :class="dialogPanelVariants({ size: 'md' })"
+        :style="cardInView(shows)"
         data-testid="run-sheet"
         :data-action="action"
         :data-step="step"

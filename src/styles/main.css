@@ -113,6 +113,9 @@
   --rest-inset: 6px;
   --rest-foot-r: 12px;
   --rest-foot: calc(var(--u) * 9 + 3px);
+  /* Today's border (K352): max(2px, 3u), 3.4px on a 1440 × 900 laptop, 2.25px on a phone. It
+     takes the rest band's inset, foot and radii, so the two sit together on a resting today. */
+  --today-w: max(2px, calc(var(--u) * 3));
   --fs-title: max(30px, calc(var(--u) * 40));
   /* A section's title on the planner, the serif a step under the week's (K86, K87). */
   --fs-section: max(26px, calc(var(--u) * 32));
@@ -164,6 +167,14 @@
      so the band grows 28px on another week. */
   --band-link-h: 24px;
   --band-link-text: 15px;
+  /* Settings › Labs › Tracker name as the title (K350, mockup 261219-name-title): the band is one
+     line, the title's height, the name 14u after + and "View current week" 16u after the name, a
+     quiet link at 17u. Edit plan's actions in three groups, 32u apart, never under 24px (K351). */
+  --band-name-line: calc(var(--fs-title) * 1.1);
+  --band-name-gap: calc(var(--u) * 14);
+  --band-name-link-gap: calc(var(--u) * 16);
+  --band-name-link: max(15px, calc(var(--u) * 17));
+  --bar-group-gap: max(24px, calc(var(--u) * 32));
   /* The Settings page at the week's size (K51): headings like the row names, the rest at 19u. */
   --set-h2: max(22px, calc(var(--u) * 27));
   --set-label: max(16px, calc(var(--u) * 19));
@@ -225,10 +236,11 @@
   }
 
   /* Every row of a tracker is one height (K340): R = clamp(R_min, the screen's height left ÷ the
-     rows, 82g), and at most 1.25 × a day's width (K110). R_min is the row's lines and the 12px round them, at least the floor (56px). The
-     rows share the grid (1fr each, TrackerGrid), and the grid stops at 82g a row (its max-height),
-     so a tracker with few rows keeps that height, from the screen's top, and the space left goes
-     at its foot (K114). Both are worked out on the grid itself, where its lines are known.
+     rows, the cap), and at most 1.25 × a day's width (K110). R_min is the row's lines and the 12px round them, at least the floor (56px). The
+     rows share the grid (1fr each, TrackerGrid), and the grid stops at the cap a row (its
+     max-height), so a tracker with few rows keeps that height, from the screen's top, and the
+     space left goes at its foot (K114). The cap, `--grid-row-cap`, is 82g, and on a mouse or
+     trackpad, 74g but never under a two-line row (K347, below). Both are worked out on the grid itself, where its lines are known.
      `--view-days` is the view's day count, on the root (App): 7, or a rolling window's 7 or 14
      (K243). Edit plan shows the Mon–Sun week, yet sizes its rows by the view it was opened from,
      so entering and leaving it moves no row (K281): its screens fill the same way (TrackerGrid,
@@ -241,13 +253,28 @@
   }
   :root:is(.planner-screens, .edit-screens) [data-week-grid] {
     --grid-row-min: max(var(--grid-row-floor), calc(var(--row-lines) + 12px));
-    /* At most 82g, or 1.25 × a view's day where that is less (K110), which only fourteen days
-       reach, so Last 14 days' rows stay near its smaller boxes. Never under the least, so the
-       grid's max-height never counts rows shorter than they are (K284). */
+    /* At most the cap (82g), or 1.25 × a view's day where that is less (K110), which only
+       fourteen days reach, so Last 14 days' rows stay near its smaller boxes. Never under the
+       least, so the grid's max-height never counts rows shorter than they are (K284). */
+    --grid-row-cap: calc(var(--g) * 82);
     --grid-row-max: max(
       var(--grid-row-min),
-      min(calc(var(--g) * 82), calc(var(--view-day-w) * 1.25))
+      min(var(--grid-row-cap), calc(var(--view-day-w) * 1.25))
     );
+  }
+  /* A mouse or trackpad (K347, amends K340 and K110): the cap is 74g, so a tracker with few rows
+     has a smaller box, about 10% under 82g, but never under a two-line row (the name's line, the
+     note's and the 12px round them), so a few-row tracker's box is never smaller than a tracker
+     with notes at the same size. A touch screen, an iPad held sideways too, keeps 82g. */
+  @media (hover: hover) and (pointer: fine) {
+    :root:is(.planner-screens, .edit-screens) [data-week-grid] {
+      --grid-row-cap: calc(var(--g) * 74);
+      --grid-row-max: max(
+        var(--grid-row-min),
+        calc(var(--row-name-lh) + var(--row-note-lh) + 12px),
+        min(var(--grid-row-cap), calc(var(--view-day-w) * 1.25))
+      );
+    }
   }
   :root.edit-screens {
     --mark-max: min(144px, calc(var(--view-day-w) * 0.86));
@@ -349,6 +376,41 @@
   }
 }
 
+/* Only the current tracker shows (K356): useScreenSprint marks every other tracker's screens and
+   copies `data-tracker-off`, hidden here by opacity, so they keep their place, their snap points
+   and their place in the accessibility tree. On the week's screens only: not a short screen,
+   which has no band, not Edit plan, not paper. Hidden is 0.01, two levels of 255 between ink and
+   paper, not 0: WebKit drops a screen's painting at 0 and paints it whole again on the way back, a
+   long frame each switch. A press on one meets a clear cover, its `::after`, over everything in it
+   (z-4 at most) and under the band (z-5) should its opacity ever be 1; a click no one aims (a
+   screen reader's, Enter) still reaches what it names. Not `pointer-events: none`: every cell
+   inherits it, so WebKit restyles a whole screen each switch. A tracker fades out in
+   100ms (FADE_OUT_MS) and in over 150ms (FADE_MS), so the two never both show half or more; with
+   motion reduced, or for a switch marked `data-tracker-jump` (focus going into a tracker, the app
+   resting the page on one), at once. */
+@media screen and (orientation: portrait), screen and (height > 540px) {
+  :root.planner-screens [data-tracker-off] {
+    opacity: 0.01;
+  }
+  :root.planner-screens [data-tracker-off]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root.planner-screens :is([data-planner-screen], [data-snap-copy], [data-wrap-copy]) {
+    transition: opacity 150ms ease;
+  }
+  :root.planner-screens [data-tracker-off] {
+    transition-duration: 100ms;
+  }
+  :root.planner-screens [data-tracker-jump] {
+    transition: none;
+  }
+}
+
 /* A phone on its side: rows of 52px, so five still fit under the title line where the week
    doesn't fold (W2), and no room for the fixed week (K88). */
 @media screen and (orientation: landscape) and (height <= 540px) {
@@ -410,6 +472,8 @@
     --bar-arrow: calc(var(--n) * 26);
     --bar-arrow-box: calc(var(--n) * 48);
     --bar-gap: 6px;
+    --band-name-gap: 4px;
+    --band-name-link-gap: 8px;
     --bar-icon: calc(var(--n) * 26);
     /* Folded, the actions share their line (K336): each icon's box at least 44px, and as tall as
        the icon and 9px either side. */
@@ -509,6 +573,33 @@
   --rest: var(--rest-sand);
   --rest-band: var(--rest-band-sand);
   --rest-hover: var(--rest-hover-sand);
+}
+
+/*
+ * Today's border colour (K352, K353). App sets `data-today-border` on <html> from Settings › Labs ›
+ * Today's border, `none` by default, and these rules point `--today-line` (the line, and the fill
+ * of today's name) and `--today-on` (the filled name's words) at the colour's tokens. A Labs
+ * swatch sets its own. None sets nothing, and nothing below paints.
+ */
+[data-today-border='orange'] {
+  --today-line: var(--today-orange);
+  --today-on: var(--today-orange-on);
+}
+[data-today-border='pale-red'] {
+  --today-line: var(--today-pale-red);
+  --today-on: var(--today-pale-red-on);
+}
+[data-today-border='ink'] {
+  --today-line: var(--today-ink);
+  --today-on: var(--today-ink-on);
+}
+[data-today-border='violet'] {
+  --today-line: var(--today-violet);
+  --today-on: var(--today-violet-on);
+}
+[data-today-border='sand'] {
+  --today-line: var(--today-sand);
+  --today-on: var(--today-sand-on);
 }
 
 /*
@@ -665,6 +756,129 @@
   }
   [role='grid'] td[data-shade][data-rest]:not([colspan]) {
     background-color: var(--tile);
+  }
+}
+
+/*
+ * Today's border (WeekGrid card, K352) and its filled name (K353), on screen only, while the root's
+ * `data-today-border` names a colour; None paints nothing, and the week is as K36 left it. It is
+ * painted per cell, as the rest band is, and over it: every cell of today's column carries
+ * `data-today` (TrackerGrid, TrackerRow, GroupRow), the copies of the grid too.
+ *
+ * Unfolded, it is one line down today's column, `--rest-inset` in from its edges, as the band is.
+ * The heading's ::before draws the top and both sides, rounded at the top, under the name's button
+ * (the heading isolates, so it sits over the cell's own background, the band, and under its
+ * content); each row's cell's ::before draws both sides over the rule under it, over the box's
+ * cell, which never reaches that far in; and the last row's reaches down over the band's foot and
+ * closes it there, rounded. A cell across several days (a paused stretch, an empty tracker's row,
+ * an open group's heading) draws it at today's place in it, `--today-from` and `--today-span`
+ * (TrackerRow's `todayAt`). Fill today's name (`data-today-fill`, only while a colour is chosen)
+ * fills the heading's ::before down to the day names' rule, out to the line, and its words take
+ * `--today-on`; the name's button keeps the fill under the pointer, where `tile` would sink the
+ * words.
+ *
+ * Folded (a phone, the strip too), the name lines break the column, so it is a box in each cell,
+ * as a rest day's: a ring inside the name's button (and the copy of the names'), filled under
+ * Fill today's name, and each row's cell's ::after over its box, inset as the rest box is, with
+ * no foot.
+ */
+@media screen and (orientation: landscape) and (width >= 760px), screen and (width >= 1000px) {
+  [data-today-border]:not([data-today-border='none']) [role='grid'] th[data-today='true'],
+  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true'] {
+    position: relative;
+    isolation: isolate;
+  }
+  [data-today-border]:not([data-today-border='none']) [role='grid'] th[data-today='true']::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: -1px;
+    inset-inline: var(--rest-inset);
+    border: var(--today-w) solid var(--today-line);
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    pointer-events: none;
+  }
+  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true']::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: -1px;
+    left: calc(var(--today-from, 0%) + var(--rest-inset));
+    width: calc(var(--today-span, 100%) - 2 * var(--rest-inset));
+    border-inline: var(--today-w) solid var(--today-line);
+    pointer-events: none;
+  }
+  [data-today-border]:not([data-today-border='none'])
+    [role='grid']
+    tr:last-child
+    > td[data-today='true']::before {
+    bottom: calc(-1px - var(--rest-foot));
+    border-bottom: var(--today-w) solid var(--today-line);
+    border-radius: 0 0 var(--rest-foot-r) var(--rest-foot-r);
+  }
+  [data-today-fill] [role='grid'] th[data-today='true']::before {
+    background: linear-gradient(var(--today-line), var(--today-line)) top / 100% calc(100% - 1px)
+      no-repeat;
+  }
+  [data-today-fill] [role='grid'] th[data-today='true'] > [data-slot='rest-day-button']:hover {
+    background-color: transparent;
+  }
+}
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  [data-today-border]:not([data-today-border='none']) [role='grid'] th[data-today='true'],
+  [data-today-border]:not([data-today-border='none'])
+    [data-slot='day-head-copy'][data-today='true'] {
+    padding-inline: var(--rest-inset);
+  }
+  [data-today-border]:not([data-today-border='none'])
+    [role='grid']
+    th[data-today='true']
+    > [data-slot='rest-day-button'],
+  [data-today-border]:not([data-today-border='none'])
+    [data-slot='day-head-copy'][data-today='true']
+    > [data-slot='rest-day-copy'] {
+    box-shadow: inset 0 0 0 var(--today-w) var(--today-line);
+    border-radius: var(--rest-foot-r);
+  }
+  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true'] {
+    position: relative;
+    isolation: isolate;
+  }
+  [data-today-border]:not([data-today-border='none']) [role='grid'] td[data-today='true']::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: var(--rest-box-y) auto;
+    left: calc(var(--today-from, 0%) + var(--rest-inset));
+    width: calc(var(--today-span, 100%) - 2 * var(--rest-inset));
+    height: auto;
+    background: none;
+    border: var(--today-w) solid var(--today-line);
+    border-radius: var(--rest-foot-r);
+    pointer-events: none;
+  }
+  [data-today-fill] [role='grid'] th[data-today='true'] > [data-slot='rest-day-button'],
+  [data-today-fill] [role='grid'] th[data-today='true'] > [data-slot='rest-day-button']:hover,
+  [data-today-fill] [data-slot='day-head-copy'][data-today='true'] > [data-slot='rest-day-copy'],
+  [data-today-fill]
+    [data-slot='day-head-copy'][data-today='true']
+    > [data-slot='rest-day-copy']:hover {
+    background-color: var(--today-line);
+  }
+}
+@media screen {
+  [data-today-fill]
+    [role='grid']
+    th[data-today='true']
+    :is([data-slot='day-name'], [data-slot='rest-word']),
+  [data-today-fill]
+    [data-slot='day-head-copy'][data-today='true']
+    [data-slot='rest-day-copy']
+    > span {
+    color: var(--today-on);
   }
 }
 
@@ -990,8 +1204,8 @@ table[data-slide-copy] > tbody > tr > th {
 }
 /*
  * The activity's compact modal (K330, mockup 261217-compact-activity-modal): one 16px body size for
- * labels, values, notes and lines, 18px headings, the name at 28px, 36px controls (44px folded, for
- * a thumb), and a 112px label column with 12px to the value. Each grows with `u` from there, as
+ * labels, values, notes and lines, 18px headings, the name at 28px, 36px controls (folded too, each
+ * with a 44px touch area for a thumb, K349; below), and a 112px label column with 12px to the value. Each grows with `u` from there, as
  * the rest of the app does. The modal's head takes them too, since on a laptop it holds the kind,
  * the name, Group and Arrange sections. Between a section's lines 6u, between sections 10u,
  * between the two columns 16u.
@@ -1025,7 +1239,7 @@ table[data-slide-copy] > tbody > tr > th {
     --set-h2: 18px;
     --set-label: 16px;
     --set-text: 16px;
-    --set-control: 44px;
+    --set-control: 36px;
     --set-control-pad: 12px;
     --set-icon: 20px;
     --edit-ib: 44px;
@@ -1044,6 +1258,47 @@ table[data-slide-copy] > tbody > tr > th {
     flex-basis: 100%;
   }
 }
+/* ==== W5: the activity modal's 44px touch areas, folded (K349; mockup 261219-phone-plan-fields,
+   Q2 B). The modal's controls are drawn 36px (--set-control, above), and each keeps a 44px touch
+   area: an unseen `::before` reaching 4px above and below it, so a thumb hits it as easily as the
+   44px controls it replaces. The plan's rows of boxes are 8px apart, so their strips meet and never
+   overlap (PlanFields.vue). Applied to the plan's boxes and In kg's box, Measure's, Sides' and
+   Weight's segments (34px inside their 1px outline, so 5px each way), and the modal's text buttons:
+   Arrange sections in the head, Add another and Delete in the foot. A box's number sits above its
+   strip, and a press on the strip or the unit puts the cursor in it (PlanFields.vue). The laptop's
+   modal keeps 36px with no strips (a pointer). The narrow plan's rows themselves (K348) are
+   PlanFields'. ==== */
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  :is([data-slot='item-page'], [data-slot='page-dialog'][data-compact])
+    :is([data-slot='plan-row-box'], [data-slot='kg-field'], [data-slot='button']) {
+    position: relative;
+  }
+  :is([data-slot='item-page'], [data-slot='page-dialog'][data-compact])
+    :is([data-slot='plan-row-box'], [data-slot='kg-field'], [data-slot='button'])::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    /* From the padding box: each has a 1px edge. */
+    inset-block: calc((var(--set-control) - 44px) / 2 - 1px);
+  }
+  [data-slot='item-page'] [data-slot='segmented-control'] button::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block: calc((var(--set-control) - 2px - 44px) / 2);
+  }
+  [data-slot='item-page'] [data-slot='kg-field-input'] {
+    position: relative;
+    z-index: 1;
+  }
+  /* A folded page with 440px or more of content (an iPad held upright) keeps the plan's table
+     (K328), which clips a strip: its boxes stay 44px instead. The × is 36px with its own 4px
+     strip (PageDialog). */
+  [data-slot='item-page'] [data-slot='plan-table-input'] {
+    height: 44px;
+  }
+}
+/* ==== End of W5. ==== */
 /* The head's Arrange sections and Group, and the foot's Add another and Delete (K332), at the
    page's sizes (K330). */
 [data-slot='page-dialog'][data-compact]
@@ -1202,12 +1457,39 @@ table[data-slide-copy] > tbody > tr > th {
    screen, where there is no band (--week-band is 0 there). */
 @media screen and (orientation: portrait) and (width < 1000px),
   screen and (width < 760px) and (height > 540px) {
-  :root.planner-screens:has([data-slot='week-band'][data-other-week]) {
+  /* With Tracker name as the title on, the link follows the name on its line (K350). */
+  :root.planner-screens:has([data-slot='week-band'][data-other-week]:not([data-name-title])) {
     --week-band: calc(
       var(--screen-pad-top) + var(--fs-title) * 1.1 + var(--this-week-under) + var(--band-link-h) +
         var(--week-pad-bottom) + 1px
     );
   }
+}
+
+/*
+ * Tracker name as the title (K350): Edit plan's bar is the band's line, so the screen starts its
+ * gap under it on a phone too, with no arrow back to make room for (--edit-screen-top). The
+ * bar's name is its field, one line like the band's, cut with an ellipsis at the section title's
+ * size (fitBandName); unlayered, so it wins over TitleField's wrapping utilities.
+ */
+:root.edit-screens:has([data-slot='bar'][data-name-title]) {
+  --edit-screen-top: var(--screen-gap-top);
+}
+/* The name centred in the band and in Edit plan's line (K350, as amended): the ends share the
+   room equally, the start never narrower than the wider of the line's own ends (--band-ends-w,
+   measured), the end never narrower than that or Edit plan's groups (--band-side; no groups
+   folded, where they take a line of their own). Both lines have the same columns, so the name
+   doesn't move as the groups appear. */
+[data-slot='week-band'][data-name-title],
+[data-slot='bar-name-line'] {
+  --band-side: max(var(--band-ends-w, 0px), var(--bar-groups-w, 0px));
+}
+[data-slot='bar-name'] [data-slot='title-field'] {
+  display: block;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -1574,6 +1856,10 @@ table[data-slide-copy] > tbody > tr > th {
   /* A rest day (K218): the chosen colour's ink and band, from the root's `data-rest-colour`. */
   --color-rest: var(--rest);
   --color-rest-band: var(--rest-band);
+  /* Today's border (K352) and its fill's words (K353): the chosen colour's, from the nearest
+     `data-today-border` (the root's, or a Labs swatch's own). */
+  --color-today: var(--today-line);
+  --color-today-on: var(--today-on);
 }
 
 /* Tailwind's text sizes on the type scale (K19): `text-base` is `body`, 18/26, as in buttons,

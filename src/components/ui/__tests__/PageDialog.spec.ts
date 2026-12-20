@@ -1,8 +1,9 @@
 import { settle } from './setup'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Teleport, defineComponent, h, inject, ref, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import { PAGE_DIALOG, PageDialog, pageDialogVariants, scrimVariants } from '@/components/ui/dialog'
+import { FOLDED } from '@/components/ui/programme-grid'
 
 /** Content that teleports a button into the head and one into the foot, as ItemPage and
  * NewTrackerPage do. */
@@ -296,5 +297,66 @@ describe('PageDialog (the Dialog card’s page size, K319)', () => {
     expect(places!.beside).toBeNull()
     expect(dialog()!.hasAttribute('data-compact')).toBe(false)
     expect(dialog()!.hasAttribute('data-section-look')).toBe(false)
+  })
+})
+
+describe('PageDialog with the keyboard up (K355)', () => {
+  /** A phone (main.css's `folded`) or a laptop, an 844px layout viewport, and the page's
+   * `visualViewport`, which the keyboard shrinks and Safari pans. */
+  function screen(folded: boolean) {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: folded && query === FOLDED,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      value: 844,
+      configurable: true,
+    })
+    const vv = Object.assign(new EventTarget(), { height: 844, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', vv)
+    return (height: number, offsetTop: number, scale = 1) => {
+      Object.assign(vv, { height, offsetTop, scale })
+      vv.dispatchEvent(new Event('resize'))
+    }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    delete (document.documentElement as unknown as Record<string, unknown>).clientHeight
+  })
+
+  it('folded, takes the place and size of the part that shows, and the screen again after', async () => {
+    const keyboard = screen(true)
+    await open()
+    expect(dialog()!.style.height).toBe('')
+    keyboard(508, 160)
+    await settle()
+    expect(dialog()!.style).toMatchObject({ top: '160px', bottom: 'auto', height: '508px' })
+    keyboard(844, 0)
+    await settle()
+    expect(dialog()!.style.height).toBe('')
+    expect(dialog()!.style.top).toBe('')
+  })
+
+  it('stays the screen’s when zoomed in (a pinch)', async () => {
+    const keyboard = screen(true)
+    await open()
+    keyboard(400, 100, 2)
+    await settle()
+    expect(dialog()!.style.height).toBe('')
+  })
+
+  it('keeps the laptop’s size and place', async () => {
+    const keyboard = screen(false)
+    await open()
+    keyboard(508, 160)
+    await settle()
+    expect(dialog()!.style.height).toBe('')
+    expect(dialog()!.style.top).toBe('')
   })
 })

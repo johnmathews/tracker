@@ -733,6 +733,9 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.shadeWeeks !== ls.shadeWeeks ||
     bs.sectionLook !== ls.sectionLook ||
     bs.iconNames !== ls.iconNames ||
+    bs.nameTitle !== ls.nameTitle ||
+    bs.todayBorder !== ls.todayBorder ||
+    bs.todayFill !== ls.todayFill ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
     // No key and `{}` are both every page as it comes (K66).
@@ -988,6 +991,14 @@ export const useSyncStore = defineStore('sync', () => {
   function iconNames(): Pick<KnownSettings, 'iconNames'> {
     return planner.iconNamesKnown ? { iconNames: planner.iconNames } : {}
   }
+  /** The header experiment's three Labs settings to send and compare, each once known. */
+  function headerLabs(): Pick<KnownSettings, 'nameTitle' | 'todayBorder' | 'todayFill'> {
+    return {
+      ...(planner.nameTitleKnown ? { nameTitle: planner.nameTitle } : {}),
+      ...(planner.todayBorderKnown ? { todayBorder: planner.todayBorder } : {}),
+      ...(planner.todayFillKnown ? { todayFill: planner.todayFill } : {}),
+    }
+  }
 
   /** The settings to cache, or null while the user has none of their own. */
   function savedSettings(): KnownSettings | null {
@@ -1025,6 +1036,7 @@ export const useSyncStore = defineStore('sync', () => {
         ...shadeWeeks(),
         ...sectionLook(),
         ...iconNames(),
+        ...headerLabs(),
         goals: planner.goals,
         limits: planner.limits,
         itemSections: planner.itemSections,
@@ -1364,6 +1376,7 @@ export const useSyncStore = defineStore('sync', () => {
       ...shadeWeeks(),
       ...sectionLook(),
       ...iconNames(),
+      ...headerLabs(),
       ...(planner.goalsKnown ? { goals: planner.goals } : {}),
       ...(planner.limitsKnown ? { limits: planner.limits } : {}),
     })
@@ -1897,6 +1910,12 @@ export const useSyncStore = defineStore('sync', () => {
         planner.sectionLookKnown,
         planner.iconNames,
         planner.iconNamesKnown,
+        planner.nameTitle,
+        planner.nameTitleKnown,
+        planner.todayBorder,
+        planner.todayBorderKnown,
+        planner.todayFill,
+        planner.todayFillKnown,
         planner.goals,
         planner.limits,
         planner.itemSections,

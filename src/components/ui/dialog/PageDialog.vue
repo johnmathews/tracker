@@ -12,6 +12,9 @@ import {
 import { cn } from '@/lib/utils'
 import type { SectionLook } from '@/lib/storage'
 import { IconButton } from '@/components/ui/icon-button'
+import { FOLDED } from '@/components/ui/programme-grid'
+import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { PAGE_DIALOG, pageDialogVariants, scrimVariants, type PageDialogVariants } from '.'
 
 const props = withDefaults(
@@ -119,6 +122,15 @@ function onOpenAutoFocus(event: Event): void {
   ;(first ?? panel)?.focus()
 }
 
+// Folded, with the keyboard up (K355): the panel takes the place and size of the part of the
+// screen that shows (useKeyboardViewport), so the name stays at its top, its foot sits on the
+// keyboard, and its body scrolls the focused field into view.
+const folded = useMediaQuery(FOLDED)
+const shows = useKeyboardViewport(
+  () => open.value && folded.value,
+  () => body.value,
+)
+
 function onCloseAutoFocus(event: Event): void {
   emit('closeAutoFocus', event)
   if (event.defaultPrevented) return
@@ -156,6 +168,7 @@ function onCloseAutoFocus(event: Event): void {
         aria-modal="true"
         :aria-describedby="undefined"
         :class="cn(pageDialogVariants({ width, height }), props.class)"
+        :style="shows && { top: `${shows.top}px`, bottom: 'auto', height: `${shows.height}px` }"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
         @wheel.stop
@@ -198,7 +211,7 @@ function onCloseAutoFocus(event: Event): void {
               size="week"
               :class="
                 compact &&
-                'size-[max(40px,calc(var(--u)*40))] print:hidden folded:size-11 [&_svg]:size-[max(24px,calc(var(--u)*24))] folded:[&_svg]:size-[26px]'
+                'size-[max(40px,calc(var(--u)*40))] print:hidden folded:relative folded:size-9 folded:before:absolute folded:before:-inset-1 folded:before:content-[\'\'] [&_svg]:size-[max(24px,calc(var(--u)*24))] folded:[&_svg]:size-[26px]'
               "
               ><X
             /></IconButton>

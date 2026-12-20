@@ -291,7 +291,7 @@ describe('TrackerSection: the week (K123)', () => {
     const chips = grid('exercise')
       .findAll('[role="rowheader"]')
       .map((r) => r.findAll('[data-testid="item-detail"]').map((c) => c.text()))
-    expect(chips).toEqual([['Run'], ['3 × 20 steps']])
+    expect(chips).toEqual([[], ['3 × 20 steps']])
     const box = () => cells('exercise', 'Run')[1]!
     const number = () => box().find('[data-slot="day-mark-count"]')
     const seen: (string | null)[] = []
@@ -903,10 +903,10 @@ describe('TrackerSection: Edit plan’s bar holds Delete tracker for the tracker
       expect(line.find(`[data-testid="add-${id}"]`).exists()).toBe(false)
       expect(line.find(`[data-testid="delete-${id}"]`).exists()).toBe(false)
     }
-    // Add tracker, then Delete tracker, then Settings.
+    // Add tracker, then Delete tracker, their group, then Programmes, the next group's (K351).
     const actions = wrapper.findAll('[data-slot="bar-action"]').map((b) => b.text())
     const at = actions.indexOf('Add tracker')
-    expect(actions.slice(at, at + 3)).toEqual(['Add tracker', 'Delete tracker', 'Settings'])
+    expect(actions.slice(at, at + 3)).toEqual(['Add tracker', 'Delete tracker', 'Programmes'])
     expect(actions.some((a) => a.startsWith('Add ') && a !== 'Add tracker')).toBe(false)
   })
 
@@ -1036,8 +1036,10 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
     expect(has('add-tracker-button')).toBe(false)
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     const actions = wrapper.findAll('[data-slot="bar-action"]').map((b) => b.text())
-    // Then Delete tracker (K316), then Settings; no Add of the tracker's (K318).
-    expect(actions.indexOf('Add tracker')).toBe(actions.indexOf('Settings') - 2)
+    // Then Delete tracker (K316), then the next group's Programmes (K351); no Add of the
+    // tracker's (K318).
+    expect(actions.indexOf('Add tracker')).toBe(0)
+    expect(actions.indexOf('Programmes')).toBe(2)
   })
 
   it('opens at #/new-tracker as a modal over Edit plan, headed New tracker, Cancel and Add tracker at its foot', async () => {

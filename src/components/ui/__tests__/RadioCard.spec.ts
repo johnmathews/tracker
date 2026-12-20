@@ -2,7 +2,7 @@ import { settle } from './setup'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { RadioCard, radioCardVariants } from '@/components/ui/radio-card'
+import { RadioCard, RadioCardTodaySwatch, radioCardVariants } from '@/components/ui/radio-card'
 
 const marks = [
   { value: 'squiggles', label: 'Squiggles' },
@@ -147,5 +147,22 @@ describe('RadioCard', () => {
     expect(list.get('[role="radiogroup"]').classes()).toContain('flex-col')
     wrapper.unmount()
     list.unmount()
+  })
+})
+
+describe('RadioCardTodaySwatch (K352, K353)', () => {
+  it('is "Sat" inside the colour’s border, hidden from screen readers, filled with the fill on', async () => {
+    const wrapper = mount(RadioCardTodaySwatch, { props: { colour: 'pale-red' } })
+    const el = wrapper.get('[data-slot="radio-card-today-swatch"]')
+    expect(el.text()).toBe('Sat')
+    expect(el.attributes('aria-hidden')).toBe('true')
+    // Its own `data-today-border` points `--today-line` and `--today-on` at its colour (main.css).
+    expect(el.attributes('data-today-border')).toBe('pale-red')
+    expect(el.attributes('data-fill')).toBeUndefined()
+    expect(el.classes()).toEqual(expect.arrayContaining(['border-today', 'text-ink']))
+    await wrapper.setProps({ fill: true })
+    expect(el.attributes('data-fill')).toBe('')
+    expect(el.classes()).toEqual(expect.arrayContaining(['bg-today', 'text-today-on']))
+    wrapper.unmount()
   })
 })

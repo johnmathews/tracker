@@ -930,6 +930,79 @@ describe('this week’s plan', async () => {
   })
 })
 
+describe('the plan on a narrow page (K348)', () => {
+  /** The page's content width, as a ResizeObserver reports it to the page. */
+  let report: ((width: number) => void) | undefined
+  let observed = 0
+  let disconnected = 0
+  beforeEach(() => {
+    report = undefined
+    observed = 0
+    disconnected = 0
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(el: Element): void {
+          observed++
+          report = (width) =>
+            this.callback(
+              [{ target: el, contentRect: { width } as DOMRectReadOnly } as ResizeObserverEntry],
+              this as unknown as ResizeObserver,
+            )
+        }
+        unobserve(): void {}
+        disconnect(): void {
+          disconnected++
+        }
+      },
+    )
+  })
+
+  it('rows under 440px of content, the table from 440px; nothing measured yet keeps the table', async () => {
+    mountPage()
+    await nextTick()
+    expect(observed).toBe(1)
+    const plan = () => section('plan')
+    expect(plan().find('[data-slot="plan-table"]').exists()).toBe(true)
+    report!(358)
+    await nextTick()
+    expect(plan().find('[data-slot="plan-table"]').exists()).toBe(false)
+    expect(
+      plan()
+        .findAll('[data-slot="plan-row"] label')
+        .map((l) => l.text()),
+    ).toEqual(['Sets', 'Reps', 'Times a week'])
+    // The same box, its value and its id: only the layout changed.
+    expect(field('sets').element.value).toBe('3')
+    expect(field('sets').attributes('id')).toMatch(/-sets$/)
+    report!(439.5)
+    await nextTick()
+    expect(plan().find('[data-slot="plan-table"]').exists()).toBe(false)
+    report!(440)
+    await nextTick()
+    expect(plan().find('[data-slot="plan-table"]').exists()).toBe(true)
+    report!(0)
+    await nextTick()
+    expect(plan().find('[data-slot="plan-table"]').exists()).toBe(true)
+  })
+
+  it('a new cardio item measures too, and leaving stops measuring', async () => {
+    wrapper = mount(ItemPage, { props: { section: 'cardio' }, attachTo: document.body })
+    await nextTick()
+    report!(300)
+    await nextTick()
+    expect(
+      section('plan')
+        .findAll('[data-slot="plan-row"] label')
+        .map((l) => l.element.firstChild!.textContent!.trim()),
+    ).toEqual(['Time', 'Distance', 'Times a week'])
+    wrapper.unmount()
+    wrapper = undefined
+    expect(disconnected).toBe(1)
+  })
+})
+
 describe('a cardio item (K90)', () => {
   const runs = () => trackerView('cardio').plans['2026-10-19']!
 

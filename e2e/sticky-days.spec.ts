@@ -24,17 +24,22 @@ function stickLine(page: Page): Promise<number> {
 type Names = { top: number; bottom: number; copy: boolean; tableTop: number; tableBottom: number }
 
 /**
- * The day names on show for tracker `id`: the copy where it shows (a grid that scrolls sideways),
- * else the grid's own heading row. With the grid's top and foot.
+ * The day names on show for tracker `id`: the copy where it is over the grid's own names (a grid
+ * that scrolls sideways, its names gone above the band), else the grid's own heading row. With
+ * the grid's top and foot.
  */
 function names(page: Page, id: string): Promise<Names> {
   return page.evaluate((sel) => {
     const screen = document.querySelector(sel)!
     const table = screen.querySelector('[role="grid"]')!
     const copy = screen.querySelector<HTMLElement>('[data-slot="day-names-copy"]')
+    const own = table.querySelector('thead > tr')!
+    // The copy is always drawn, under the grid's own names until they go above it (K344).
     const shown =
-      copy && copy.getClientRects().length > 0 && getComputedStyle(copy).visibility === 'visible'
-    const box = (shown ? copy : table.querySelector('thead > tr')!).getBoundingClientRect()
+      copy &&
+      copy.getClientRects().length > 0 &&
+      Number(getComputedStyle(copy).zIndex) > Number(getComputedStyle(own).zIndex)
+    const box = (shown ? copy : own).getBoundingClientRect()
     const t = table.getBoundingClientRect()
     return {
       top: box.top,
@@ -101,11 +106,12 @@ for (const { label, viewport, touch } of SIZES) {
           const r = el.getBoundingClientRect()
           const screen = document.querySelector(sel)!
           const copy = screen.querySelector<HTMLElement>('[data-slot="day-names-copy"]')
+          const own = screen.querySelector('thead > tr')!
           const shown =
             copy &&
             copy.getClientRects().length > 0 &&
-            getComputedStyle(copy).visibility === 'visible'
-          const head = (shown ? copy : screen.querySelector('thead > tr')!).getBoundingClientRect()
+            Number(getComputedStyle(copy).zIndex) > Number(getComputedStyle(own).zIndex)
+          const head = (shown ? copy : own).getBoundingClientRect()
           return {
             focused: { top: r.top, bottom: r.bottom, slot: el.getAttribute('data-slot') },
             n: { bottom: head.bottom },

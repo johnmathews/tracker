@@ -35,6 +35,19 @@ export function shadeStops(shade: readonly boolean[]): string {
     .join(', ')
 }
 
+/**
+ * Where today's column sits inside a cell that spans several days (K352): a paused stretch, an
+ * empty tracker's row or an open group's heading. `--today-from` is how far in its left edge is
+ * and `--today-span` how wide it is, each a share of the cell, which main.css draws today's border
+ * at. Null when today isn't one of the cell's days.
+ */
+export function todayAt(days: readonly { isToday: boolean }[]): Record<string, string> | null {
+  const at = days.findIndex((d) => d.isToday)
+  if (at < 0) return null
+  const share = (n: number) => `${((n * 100) / days.length).toFixed(4)}%`
+  return { '--today-from': share(at), '--today-span': share(1) }
+}
+
 export function restStops(rest: readonly boolean[] | undefined): string {
   const at = (day: number) => `${((day * 100) / (rest?.length || 7)).toFixed(4)}%`
   return (rest ?? [])
@@ -153,7 +166,15 @@ const lines = computed(() => ({
  */
 type Segment =
   | { kind: 'day'; i: number }
-  | { kind: 'paused'; from: number; span: number; line: PausedLine; stops: string; shade: string }
+  | {
+      kind: 'paused'
+      from: number
+      span: number
+      line: PausedLine
+      stops: string
+      shade: string
+      today: Record<string, string> | null
+    }
 
 const sameLine = (a: PausedLine | null, b: PausedLine | null): boolean =>
   a !== null && b !== null && a.lead === b.lead && a.reason === b.reason
@@ -167,13 +188,14 @@ const segments = computed<Segment[]>(() => {
     const last = out.at(-1)
     if (line === null) out.push({ kind: 'day', i })
     else if (last?.kind === 'paused' && sameLine(last.line, line)) last.span += 1
-    else out.push({ kind: 'paused', from: i, span: 1, line, stops: '', shade: '' })
+    else out.push({ kind: 'paused', from: i, span: 1, line, stops: '', shade: '', today: null })
   })
   // A paused stretch's band, across its rest days' columns only (K224); empty without one.
   for (const seg of out) {
     if (seg.kind !== 'paused') continue
     seg.stops = restStops(props.rest?.slice(seg.from, seg.from + seg.span))
     seg.shade = shadeStops(props.days.slice(seg.from, seg.from + seg.span).map((d) => d.shade))
+    seg.today = todayAt(props.days.slice(seg.from, seg.from + seg.span))
   }
   return out
 })
@@ -200,6 +222,10 @@ const off = (i: number): boolean => props.planned?.[i] === false
   A rest day (K218, K224): its cell carries `data-rest`, and main.css paints the band as the cell's
   own background. A paused row is one cell across the week, so it carries the band in its rest
   days' columns only (`--rest-stops`), and the column never breaks. The boxes press as on any day.
+
+  Today (K352): today's cell carries `data-today`, whatever its kind, and main.css draws today's
+  border round it when Settings › Labs › Today's border has a colour. A paused stretch that holds
+  today carries it too, with today's place in it (`todayAt`), so the border never breaks.
 -->
 <template>
   <tr
@@ -227,11 +253,12 @@ const off = (i: number): boolean => props.planned?.[i] === false
         class="flex min-h-11 min-w-0 items-center gap-2 screen:grow folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))] folded:has-[[data-slot=popover-content]]:z-5"
         :class="grip && 'folded:w-full'"
       >
-        <!-- The row's lines (K340): as tall as the grid's lines (`--row-lines`), so a row without a
-             note keeps the note's line blank and every row is one height. They take the column's
-             width, which the name line alone sets (K343). -->
+        <!-- The row's lines (K340): as tall as the grid's lines (`--row-lines`), so every row is one
+             height. A row without a note centres its name line in them (K354), level with the
+             grip; a row with a note fills both lines. They take the column's width, which the
+             name line alone sets (K343). -->
         <div
-          class="flex min-w-0 flex-col gap-1 screen:min-h-(--row-lines) screen:grow screen:gap-0"
+          class="flex min-w-0 flex-col gap-1 screen:min-h-(--row-lines) screen:grow screen:justify-center screen:gap-0"
           data-slot="row-lines"
         >
           <!-- The name and its chips share one line on screen (K43, K340), the chips on the name's
@@ -342,9 +369,11 @@ const off = (i: number): boolean => props.planned?.[i] === false
           gridColumn: `span ${seg.span}`,
           ...(seg.stops ? { '--rest-stops': seg.stops } : {}),
           ...(seg.shade ? { '--shade-stops': seg.shade } : {}),
+          ...seg.today,
         }"
         :data-rest="seg.stops ? '' : undefined"
         :data-shade="seg.shade ? '' : undefined"
+        :data-today="seg.today ? 'true' : undefined"
         data-testid="paused-row"
       >
         <Pause :stroke-width="1.5" aria-hidden="true" class="inline size-[18px] flex-none" />
@@ -363,6 +392,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
         :class="CELL.rule"
         :data-rest="rest?.[seg.i] ? '' : undefined"
         :data-shade="days[seg.i]!.shade ? '' : undefined"
+        :data-today="days[seg.i]!.isToday ? 'true' : undefined"
         data-testid="day-off"
       >
         <span class="sr-only">{{ days[seg.i]!.full }}, not in this week’s plan</span>
@@ -374,6 +404,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
         :class="CELL.rule"
         :data-rest="rest?.[seg.i] ? '' : undefined"
         :data-shade="days[seg.i]!.shade ? '' : undefined"
+        :data-today="days[seg.i]!.isToday ? 'true' : undefined"
       >
         <DayMark
           :name="item.name"

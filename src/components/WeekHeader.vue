@@ -3,11 +3,13 @@ import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { useEventListener, useWindowScroll } from '@vueuse/core'
 import { Plus, Settings, TrendingUp } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
+import { useTrackersStore } from '@/stores/trackers'
 import { weekTitle } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipGroup } from '@/components/ui/tooltip'
-import { focusEditToggle } from '@/composables/barReveal'
+import { fitBandName, focusEditToggle } from '@/composables/barReveal'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 
@@ -38,6 +40,78 @@ const links = useTrackerLinks(() => onShow.value)
  * them ("Edit plan", "Add exercise", "Work"). Off, each is an icon alone, its name in a Tooltip.
  */
 const named = computed(() => store.iconNames)
+
+/* ---- Tracker name as the title (Settings › Labs, K350, mockup 261219-name-title). ---- */
+
+const trackers = useTrackersStore()
+/** A short screen has no band (K284): the switch changes nothing there. */
+const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+/** The band names the tracker on show, after +; the week is its h1 for a screen reader. */
+const nameBand = computed(() => store.nameTitle && !short.value)
+/** The tracker on show's name, the band's title with the switch on. */
+const bandName = computed(() => trackers.shown.find((t) => t.id === onShow.value)?.name ?? '')
+/** The band's own: one line, sticky at the top on the planner's screens, the week's h1 in it. */
+const BAND =
+  'pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:h-(--week-band) full:border-b full:border-transparent full:bg-canvas full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:data-under:border-line motion-safe:full:transition-colors short:sr-only'
+/** The week centred (K86), or folded over "View current week" (K235). */
+const WEEK_BAND =
+  'full:flex full:items-center full:justify-center full:px-(--screen-pad-x) full:text-center folded:flex-col folded:gap-y-(--this-week-under)'
+/**
+ * The name's line (K350): from the toggle's edge, on the margin less 10px, to Work's, in three
+ * columns. The two ends share the room the name leaves equally, so it is centred in the band, but
+ * never narrower than what they hold: the start the toggle and +, the end Edit plan's groups
+ * (--band-side). A name too long to centre between equal ends keeps clear of both, as near the
+ * centre as it can be, and the columns are Edit plan's, so it doesn't move as the groups appear.
+ */
+const NAME_BAND =
+  'full:grid full:grid-cols-[minmax(var(--band-ends-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] full:items-start full:gap-x-(--band-name-gap) full:px-[calc(var(--screen-pad-x)-10px)]'
+
+const nameEl = useTemplateRef<HTMLElement>('nameEl')
+/** The name at the title's size while it fits, else smaller, to the section title's (fitBandName). */
+function fitName(): void {
+  if (nameEl.value) fitBandName(nameEl.value)
+}
+let nameSize: ResizeObserver | undefined
+watch(
+  nameEl,
+  (el, _, onCleanup) => {
+    if (!el) return
+    fitName()
+    void document.fonts?.ready.then(fitName)
+    if (typeof ResizeObserver === 'undefined') return
+    // The name's room changes with the window, the link and the groups' width (--bar-groups-w).
+    nameSize = new ResizeObserver(fitName)
+    nameSize.observe(el.parentElement!)
+    onCleanup(() => nameSize?.disconnect())
+  },
+  { flush: 'post' },
+)
+watch([bandName, () => store.otherWeek, named], fitName, { flush: 'post' })
+/*
+ * The ends' room (--band-ends-w on the band): the wider of its two ends, the toggle and + or Work.
+ * main.css takes the wider of that and Edit plan's groups (--bar-groups-w) as each end's column,
+ * --band-side, so the name stays centred, and still as the groups appear.
+ */
+const bandStart = useTemplateRef<HTMLElement>('bandStart')
+const bandEnd = useTemplateRef<HTMLElement>('bandEnd')
+function measureEnds(): void {
+  const band = bandEl.value
+  if (!band) return
+  const wide = Math.max(bandStart.value?.offsetWidth ?? 0, bandEnd.value?.offsetWidth ?? 0)
+  if (wide > 0) band.style.setProperty('--band-ends-w', `${wide}px`)
+}
+let endsSize: ResizeObserver | undefined
+watch(
+  [bandStart, bandEnd],
+  (els, _, onCleanup) => {
+    measureEnds()
+    if (typeof ResizeObserver === 'undefined') return
+    endsSize = new ResizeObserver(measureEnds)
+    for (const el of els) if (el) endsSize.observe(el)
+    onCleanup(() => endsSize?.disconnect())
+  },
+  { flush: 'post' },
+)
 
 /**
  * Focus coming into the band by Tab: Chrome scrolls a pinned (sticky) box's control into view
@@ -186,6 +260,21 @@ defineExpose({
   plan", "Add exercise" (the kind's words), and "Work", or "Programme" on a programme's tracker.
   With Names under the icons on (Settings › Labs), each shows that name under its icon instead,
   in its ink-secondary, and has no Tooltip.
+
+  With Settings › Labs › Tracker name as the title on (K350, mockup 261219-name-title, centred
+  at John's word), the band is one line, the toggle and + at its start as above, Work at its end,
+  and its title the tracker on show's name (`band-name`) in the week's type, centred in the band
+  as the week is with the switch off. There is no week line: the h1 stays the week, for a screen
+  reader only, and "View current week" follows the name as a quiet link, the two centred together
+  (K130), on a laptop too. The line is three columns: the ends share the room the name leaves,
+  never narrower than the toggle and + or, at the end, Edit plan's three groups of actions
+  (--band-side, from --bar-groups-w, which AppNavbar measures). Edit plan's bar draws the same
+  line with the gear pressed and the name as its field, so only the end changes (K351). A long
+  name drops a size at a time to the section title's size (--fs-section), then is cut with an
+  ellipsis (fitBandName), the whole name in its tooltip; one too long to centre between equal
+  ends keeps clear of both, as near the centre as it can be. Folded, the ends are the toggle and
+  + and Work, since Edit plan's groups take a line of their own under it, and the band keeps its
+  height on another week. On a short screen nothing changes: there is no band (K284).
 -->
 <template>
   <div
@@ -194,97 +283,200 @@ defineExpose({
     :data-under="under || undefined"
     @focusin="keepPlace"
     :data-other-week="showButton || undefined"
-    class="pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:flex full:h-(--week-band) full:items-center full:justify-center full:border-b full:border-transparent full:bg-canvas full:px-(--screen-pad-x) full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:text-center full:data-under:border-line motion-safe:full:transition-colors folded:flex-col folded:gap-y-(--this-week-under) short:sr-only"
+    :data-name-title="nameBand ? '' : undefined"
+    :class="[BAND, nameBand ? NAME_BAND : WEEK_BAND]"
   >
-    <!-- The edit toggle, then Add beside it, at the band's left end (W7, Q1 A), level with the
+    <!-- Tracker name as the title (K350): one line, the toggle and + at its start, then the
+         tracker on show's name and, on another week, "View current week" after it; at its end
+         Work, in the room Edit plan's groups take (--bar-groups-w), so Edit plan's bar, the same
+         line with the gear pressed and the name its field, changes only that end. The week is
+         the h1, for a screen reader. -->
+    <template v-if="nameBand">
+      <h1 data-slot="week-band-title" class="sr-only">
+        {{ store.label
+        }}<span v-if="store.numberedWeek">, {{ weekTitle(store.numberedWeek, store.now) }}</span>
+      </h1>
+      <TooltipGroup>
+        <div
+          v-if="!store.configMode"
+          ref="bandStart"
+          data-slot="band-start"
+          class="col-start-1 row-start-1 hidden h-(--band-name-line) w-max items-center justify-self-start full:flex"
+          data-noprint
+        >
+          <Tooltip text="Edit plan" :disabled="named">
+            <IconButton
+              label="Edit plan"
+              size="week"
+              :name="named ? 'Edit plan' : undefined"
+              aria-pressed="false"
+              aria-keyshortcuts="E"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="edit-toggle"
+              data-place="band"
+              data-testid="band-edit-toggle"
+              @mousedown.prevent
+              @click="openEditPlan"
+              ><Settings
+            /></IconButton>
+          </Tooltip>
+          <Tooltip v-if="links.addLabel.value" :text="links.addName.value!" :disabled="named">
+            <IconButton
+              :label="links.addLabel.value"
+              size="week"
+              :name="named ? links.addName.value! : undefined"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="band-add"
+              data-add
+              aria-keyshortcuts="A"
+              :data-testid="`band-add-${onShow}`"
+              @mousedown.prevent
+              @click="links.add"
+              ><Plus
+            /></IconButton>
+          </Tooltip>
+        </div>
+        <div
+          data-slot="band-title"
+          class="col-start-2 row-start-1 flex h-(--band-name-line) min-w-0 items-center justify-center gap-x-(--band-name-link-gap)"
+        >
+          <!-- The name in the week's type; cut with an ellipsis at the section title's size, the
+               whole name in its tooltip. The h2 of its screen names it for a screen reader. -->
+          <p
+            ref="nameEl"
+            aria-hidden="true"
+            data-slot="band-name"
+            data-testid="band-name"
+            :title="bandName"
+            class="display min-w-0 truncate text-(length:--fs-title) leading-[1.1] text-ink"
+          >
+            {{ bandName }}
+          </p>
+          <Button
+            v-if="showButton"
+            variant="quiet"
+            class="relative h-auto shrink-0 px-0 py-2.5 text-(length:--band-name-link) leading-[1.3] font-normal text-ink-secondary underline underline-offset-[3px] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] hover:text-ink hover:not-disabled:bg-transparent short:hidden"
+            data-testid="band-this-week-button"
+            data-noprint
+            @click="store.thisWeek"
+            >{{ store.nowLabel }}</Button
+          >
+        </div>
+        <div
+          v-if="!store.configMode"
+          ref="bandEnd"
+          data-slot="band-end"
+          class="col-start-3 row-start-1 hidden h-(--band-name-line) w-max items-center justify-self-end full:flex"
+          data-noprint
+        >
+          <Tooltip v-if="links.work.value" :text="links.work.value.name" :disabled="named">
+            <IconButton
+              :href="links.work.value.href"
+              :label="links.work.value.label"
+              size="week"
+              :name="named ? links.work.value.name : undefined"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="band-work"
+              :data-testid="`work-link-${onShow}`"
+              @mousedown.prevent
+              ><TrendingUp
+            /></IconButton>
+          </Tooltip>
+        </div>
+      </TooltipGroup>
+    </template>
+    <template v-else>
+      <!-- The edit toggle, then Add beside it, at the band's left end (W7, Q1 A), level with the
          title's line (its middle 0.55 of the title's size under the band's top padding), whether
          or not "View current week" adds a line under it. The toggle's left edge on the margin
          less 10px, so its icon lines up with the page. -->
-    <TooltipGroup>
-      <div
-        v-if="!store.configMode"
-        ref="startEnd"
-        class="absolute top-[calc(var(--screen-pad-top)+var(--fs-title)*0.55)] left-[calc(var(--screen-pad-x)-10px)] hidden -translate-y-1/2 items-center full:flex short:hidden"
-        data-noprint
-      >
-        <Tooltip text="Edit plan" :disabled="named">
-          <IconButton
-            label="Edit plan"
-            size="week"
-            :name="named ? 'Edit plan' : undefined"
-            aria-pressed="false"
-            aria-keyshortcuts="E"
-            class="text-ink-secondary hover:text-ink"
-            data-slot="edit-toggle"
-            data-place="band"
-            data-testid="band-edit-toggle"
-            @mousedown.prevent
-            @click="openEditPlan"
-            ><Settings
-          /></IconButton>
-        </Tooltip>
-        <Tooltip v-if="links.addLabel.value" :text="links.addName.value!" :disabled="named">
-          <IconButton
-            :label="links.addLabel.value"
-            size="week"
-            :name="named ? links.addName.value! : undefined"
-            class="text-ink-secondary hover:text-ink"
-            data-slot="band-add"
-            data-add
-            :data-testid="`band-add-${onShow}`"
-            @mousedown.prevent
-            @click="links.add"
-            ><Plus
-          /></IconButton>
-        </Tooltip>
-      </div>
-      <!-- Work for the tracker on show, alone at the right end, its right edge on the margin less
-           10px (W7, Q1 A). -->
-      <Tooltip
-        v-if="!store.configMode && links.work.value"
-        :text="links.work.value.name"
-        :disabled="named"
-      >
-        <IconButton
-          :href="links.work.value.href"
-          :label="links.work.value.label"
-          size="week"
-          :name="named ? links.work.value.name : undefined"
-          class="absolute top-[calc(var(--screen-pad-top)+var(--fs-title)*0.55)] right-[calc(var(--screen-pad-x)-10px)] hidden -translate-y-1/2 text-ink-secondary hover:text-ink full:inline-flex short:hidden"
-          data-slot="band-work"
-          :data-testid="`work-link-${onShow}`"
+      <TooltipGroup>
+        <div
+          v-if="!store.configMode"
+          ref="startEnd"
+          class="absolute top-[calc(var(--screen-pad-top)+var(--fs-title)*0.55)] left-[calc(var(--screen-pad-x)-10px)] hidden -translate-y-1/2 items-center full:flex short:hidden"
           data-noprint
-          @mousedown.prevent
-          ><TrendingUp
-        /></IconButton>
-      </Tooltip>
-    </TooltipGroup>
-    <!-- Folded, the title's row keeps clear of the toggle and the icons: centred while it fits
+        >
+          <Tooltip text="Edit plan" :disabled="named">
+            <IconButton
+              label="Edit plan"
+              size="week"
+              :name="named ? 'Edit plan' : undefined"
+              aria-pressed="false"
+              aria-keyshortcuts="E"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="edit-toggle"
+              data-place="band"
+              data-testid="band-edit-toggle"
+              @mousedown.prevent
+              @click="openEditPlan"
+              ><Settings
+            /></IconButton>
+          </Tooltip>
+          <Tooltip v-if="links.addLabel.value" :text="links.addName.value!" :disabled="named">
+            <IconButton
+              :label="links.addLabel.value"
+              size="week"
+              :name="named ? links.addName.value! : undefined"
+              class="text-ink-secondary hover:text-ink"
+              data-slot="band-add"
+              data-add
+              aria-keyshortcuts="A"
+              :data-testid="`band-add-${onShow}`"
+              @mousedown.prevent
+              @click="links.add"
+              ><Plus
+            /></IconButton>
+          </Tooltip>
+        </div>
+        <!-- Work for the tracker on show, alone at the right end, its right edge on the margin less
+           10px (W7, Q1 A). -->
+        <Tooltip
+          v-if="!store.configMode && links.work.value"
+          :text="links.work.value.name"
+          :disabled="named"
+        >
+          <IconButton
+            :href="links.work.value.href"
+            :label="links.work.value.label"
+            size="week"
+            :name="named ? links.work.value.name : undefined"
+            class="absolute top-[calc(var(--screen-pad-top)+var(--fs-title)*0.55)] right-[calc(var(--screen-pad-x)-10px)] hidden -translate-y-1/2 text-ink-secondary hover:text-ink full:inline-flex short:hidden"
+            data-slot="band-work"
+            :data-testid="`work-link-${onShow}`"
+            data-noprint
+            @mousedown.prevent
+            ><TrendingUp
+          /></IconButton>
+        </Tooltip>
+      </TooltipGroup>
+      <!-- Folded, the title's row keeps clear of the toggle and the icons: centred while it fits
          between them, else moved over from the icons' side ("21–27 September"), and a week
          longer still a size smaller (fitTitle), so it never runs under them. Its line keeps the
          title's height, so nothing else moves. Elsewhere the row is the band's own. -->
-    <div
-      ref="titleRow"
-      class="contents folded:grid folded:w-full folded:grid-cols-[minmax(var(--band-ends-start),1fr)_auto_minmax(var(--band-ends-end),1fr)]"
-    >
-      <h1
-        ref="titleEl"
-        data-slot="week-band-title"
-        class="display whitespace-nowrap text-ink full:text-(length:--fs-title) full:leading-[1.1] folded:col-start-2 folded:leading-[calc(var(--fs-title)*1.1)]"
+      <div
+        ref="titleRow"
+        class="contents folded:grid folded:w-full folded:grid-cols-[minmax(var(--band-ends-start),1fr)_auto_minmax(var(--band-ends-end),1fr)]"
       >
-        {{ store.label
-        }}<span v-if="store.numberedWeek" class="sr-only"
-          >, {{ weekTitle(store.numberedWeek, store.now) }}</span
+        <h1
+          ref="titleEl"
+          data-slot="week-band-title"
+          class="display whitespace-nowrap text-ink full:text-(length:--fs-title) full:leading-[1.1] folded:col-start-2 folded:leading-[calc(var(--fs-title)*1.1)]"
         >
-      </h1>
-    </div>
-    <Button
-      v-if="showButton"
-      class="relative hidden h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text) full:ml-(--this-week-gap) full:inline-flex folded:ml-0 folded:h-(--band-link-h) folded:border-transparent folded:px-2 folded:text-(length:--band-link-text) folded:text-ink-secondary folded:underline folded:underline-offset-[3px] folded:before:absolute folded:before:inset-x-0 folded:before:top-1/2 folded:before:h-11 folded:before:-translate-y-1/2 folded:before:content-[''] short:hidden"
-      data-testid="band-this-week-button"
-      data-noprint
-      @click="store.thisWeek"
-      >{{ store.nowLabel }}</Button
-    >
+          {{ store.label
+          }}<span v-if="store.numberedWeek" class="sr-only"
+            >, {{ weekTitle(store.numberedWeek, store.now) }}</span
+          >
+        </h1>
+      </div>
+      <Button
+        v-if="showButton"
+        class="relative hidden h-(--this-week-h) px-(--this-week-pad-x) text-(length:--this-week-text) full:ml-(--this-week-gap) full:inline-flex folded:ml-0 folded:h-(--band-link-h) folded:border-transparent folded:px-2 folded:text-(length:--band-link-text) folded:text-ink-secondary folded:underline folded:underline-offset-[3px] folded:before:absolute folded:before:inset-x-0 folded:before:top-1/2 folded:before:h-11 folded:before:-translate-y-1/2 folded:before:content-[''] short:hidden"
+        data-testid="band-this-week-button"
+        data-noprint
+        @click="store.thisWeek"
+        >{{ store.nowLabel }}</Button
+      >
+    </template>
   </div>
 </template>

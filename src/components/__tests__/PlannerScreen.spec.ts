@@ -8,6 +8,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { signedIn } from '@/lib/__tests__/signedIn'
+import { useTrackersStore } from '@/stores/trackers'
 
 const NOW = new Date(2026, 9, 23, 18, 0)
 
@@ -231,7 +232,8 @@ describe('the planner’s screens (K24–K27)', () => {
       const shown = actions
         .filter((b) => !b.classes().includes('max-sm:hidden'))
         .map((b) => b.text())
-      expect(shown).toEqual(['Settings', 'Programmes', 'Ask', 'Profile'])
+      // In their groups (K351): the pages', then the page's own.
+      expect(shown).toEqual(['Programmes', 'Ask', 'Settings', 'Profile'])
       expect(wrapper.get('[data-testid="fullscreen-button"]').classes()).toContain('max-sm:hidden')
     } finally {
       Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: undefined })
@@ -341,16 +343,18 @@ describe('the planner’s screens (K24–K27)', () => {
       }
     })
 
-    it('A opens Ask on the week, only while Ask is offered (K109)', async () => {
+    it('Ask has no key, even while it is offered (K346)', async () => {
       try {
         signedIn().ask = true
         const pinia = createPinia()
         setActivePinia(pinia)
         wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
         await flushPromises()
-        expect(wrapper.get('[data-testid="ask-button"]').attributes('aria-keyshortcuts')).toBe('A')
-        expect((await press('a')).defaultPrevented).toBe(true)
-        expect(location.hash).toBe('#/ask')
+        expect(
+          wrapper.get('[data-testid="ask-button"]').attributes('aria-keyshortcuts'),
+        ).toBeUndefined()
+        await press('a')
+        expect(location.hash).not.toBe('#/ask')
       } finally {
         history.replaceState(null, '', location.pathname)
       }
@@ -401,11 +405,103 @@ describe('the planner’s screens (K24–K27)', () => {
       }
     })
 
-    it('A does nothing on the week while Ask is off (K109)', async () => {
-      mountApp()
-      await flushPromises()
-      expect((await press('a')).defaultPrevented).toBe(false)
-      expect(location.hash).toBe('')
+    /** jsdom lays nothing out: the week band is drawn, as on a laptop, and `shown` is on show. */
+    function bandOn(shown: 'exercise' | 'cardio' | 'diet'): void {
+      const band = document.querySelector<HTMLElement>('[data-slot="week-band"]')!
+      band.getBoundingClientRect = () => ({ height: 69, width: 1000 }) as DOMRect
+      const order = ['exercise', 'cardio', 'diet']
+      document.querySelectorAll<HTMLElement>('[data-planner-screen]').forEach((s, i) => {
+        const top = (i - order.indexOf(shown)) * 800
+        s.getBoundingClientRect = () =>
+          ({
+            top,
+            bottom: top + 800,
+            height: 800,
+            left: 0,
+            right: 0,
+            width: 0,
+            x: 0,
+            y: top,
+          }) as DOMRect
+      })
+    }
+
+    it('A opens the new item page for the tracker on show, on the week (K346)', async () => {
+      try {
+        mountApp()
+        await flushPromises()
+        expect(editing()).toBe(false)
+        const plus = wrapper.get('[data-testid="band-add-exercise"]')
+        expect(plus.attributes('aria-keyshortcuts')).toBe('A')
+        bandOn('exercise')
+        expect((await press('a')).defaultPrevented).toBe(true)
+        expect(location.hash).toBe('#/new/exercise')
+      } finally {
+        history.replaceState(null, '', location.pathname)
+      }
+    })
+
+    it('A opens New food on a food tracker on show, on the week (K346)', async () => {
+      try {
+        mountApp()
+        await flushPromises()
+        bandOn('diet')
+        window.dispatchEvent(new Event('resize'))
+        await flushPromises()
+        expect(wrapper.get('[data-slot="band-add"]').attributes('aria-label')).toMatch(/^Add food/)
+        expect((await press('a')).defaultPrevented).toBe(true)
+        expect(location.hash).toBe('#/new/diet')
+      } finally {
+        history.replaceState(null, '', location.pathname)
+      }
+    })
+
+    it('A does nothing on a programme tracker on show, on the week (K346)', async () => {
+      try {
+        mountApp()
+        await flushPromises()
+        useTrackersStore().setProgrammes(['exercise'])
+        bandOn('exercise')
+        await flushPromises()
+        expect(wrapper.find('[data-slot="band-add"]').exists()).toBe(false)
+        expect((await press('a')).defaultPrevented).toBe(false)
+        expect(location.hash).toBe('')
+      } finally {
+        history.replaceState(null, '', location.pathname)
+      }
+    })
+
+    it('A on a short screen presses the Add of the screen showing most (K346, K284)', async () => {
+      try {
+        mountApp()
+        await flushPromises()
+        // The band is screen-reader-only there, a pixel across: laid out, but not in sight.
+        const band = document.querySelector<HTMLElement>('[data-slot="week-band"]')!
+        band.getBoundingClientRect = () => ({ height: 1, width: 1 }) as DOMRect
+        const line = wrapper.get('[data-testid="line-add-cardio"]')
+        expect(line.attributes('aria-keyshortcuts')).toBe('A')
+        const sections = [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')]
+        sections.forEach((s, i) => {
+          const top = (i - 1) * 800
+          s.getBoundingClientRect = () =>
+            ({
+              top,
+              bottom: top + 800,
+              height: 800,
+              left: 0,
+              right: 0,
+              width: 0,
+              x: 0,
+              y: top,
+            }) as DOMRect
+        })
+        ;(line.element as HTMLElement).getClientRects = () =>
+          [{ width: 44, height: 44 }] as unknown as DOMRectList
+        expect((await press('a')).defaultPrevented).toBe(true)
+        expect(location.hash).toBe('#/new/cardio')
+      } finally {
+        history.replaceState(null, '', location.pathname)
+      }
     })
 
     it('A in Edit plan opens the new item page for the tracker on screen (K109)', async () => {

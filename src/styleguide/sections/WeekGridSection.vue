@@ -85,6 +85,16 @@ const OTHER_COLOURS = ['blue', 'violet', 'sand'] as const
 const oneRow = [rows[0]!]
 const otherRest = days.map((_, i) => i === 2)
 
+/*
+ * Today's border (Settings › Labs, K352): a line round Thursday's column, today's, in the chosen
+ * colour, over Saturday's rest band where they meet nothing; and with Fill today's name (K353) the
+ * name filled out to the line, Thursday resting too. Each example sets its own colour, as App sets
+ * the root's (main.css). With None nothing marks today (K36): the examples above.
+ */
+const satRest = days.map((_, i) => i === 5)
+const todayRest = days.map((_, i) => i === TODAY || i === 5)
+const OTHER_BORDERS = ['ink', 'violet', 'sand'] as const
+
 /** The grid's keys (WeekGrid card, Accessibility; src/composables/gridNav.ts). */
 const KEYS: [string, string][] = [
   ['Tab', 'Lands once on the grid: today’s first mark, or the last cell used. Tab again leaves.'],
@@ -358,6 +368,81 @@ function stripAsk(by: number | null): void {
           :marks-for="marksFor"
           :details-for="(item) => (item as Row).chips"
           :rest-days="otherRest"
+        />
+      </div>
+    </StateExample>
+  </ExampleGroup>
+  <ExampleGroup title="Today’s border (Labs)">
+    <StateExample
+      state="Orange, the first colour: a line round Thursday, today, from its name to a foot under the last row, rounded at the top. Saturday rests in Band. Folded, a box round today’s name and each of its boxes."
+      class="w-full"
+    >
+      <div
+        id="sg-week-grid-today-orange"
+        class="w-full"
+        data-rest-look="band"
+        data-rest-colour="green"
+        data-today-border="orange"
+      >
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises, week of 19 October, today’s border in orange"
+          :items="rows"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :rest-days="satRest"
+        />
+      </div>
+    </StateExample>
+    <StateExample
+      state="Pale red with Fill today’s name: the name’s cell filled out to the line, its words in the colour’s own ink. Thursday rests too, its band inside the line."
+      class="w-full"
+    >
+      <div
+        id="sg-week-grid-today-filled"
+        class="w-full"
+        data-rest-look="band"
+        data-rest-colour="green"
+        data-today-border="pale-red"
+        data-today-fill
+      >
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          table-label="Exercises, week of 19 October, today’s border in pale red, filled"
+          :items="rows"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :rest-days="todayRest"
+        />
+      </div>
+    </StateExample>
+    <StateExample
+      v-for="colour in OTHER_BORDERS"
+      :key="colour"
+      :state="`${colour[0]!.toUpperCase()}${colour.slice(1)}, filled.`"
+      class="w-full"
+    >
+      <div
+        :id="`sg-week-grid-today-${colour}`"
+        class="w-full"
+        data-rest-look="band"
+        data-rest-colour="green"
+        :data-today-border="colour"
+        data-today-fill
+      >
+        <TrackerGrid
+          section="exercise"
+          label="Exercise"
+          :table-label="`Exercises, week of 19 October, today’s border in ${colour}, filled`"
+          :items="oneRow"
+          :days="days"
+          :marks-for="marksFor"
+          :details-for="(item) => (item as Row).chips"
+          :rest-days="satRest"
         />
       </div>
     </StateExample>

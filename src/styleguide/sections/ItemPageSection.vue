@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
@@ -7,6 +7,10 @@ import { firstTrackers } from '@/lib/trackers'
 import { SECTION_LOOKS, type Mark, type SectionLook } from '@/lib/storage'
 import { useDetailsStore } from '@/stores/details'
 import ItemPage from '@/components/ItemPage.vue'
+import PlanFields from '@/components/PlanFields.vue'
+import { useExerciseForm } from '@/composables/exerciseForm'
+import { useCardioForm } from '@/composables/cardioForm'
+import { H2, SECTION } from '@/lib/itemPage'
 import { Button } from '@/components/ui/button'
 import { PageDialog } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -158,6 +162,41 @@ const look = computed({
   get: () => planner.sectionLook,
   set: (value: string) => planner.setSectionLook(value as SectionLook),
 })
+// The plan on a narrow page (K348, mockup 261219-phone-plan-fields, Q1 A): under 440px of the
+// page's content its numbers are rows, each label beside a 96px box, the unit inside. Drawn here in
+// a tile at a phone modal's content width (the screen less 16px a side), as ItemPage switches it
+// there; folded, its controls are 36px with a 44px touch area too (K349), which a laptop doesn't
+// show. Kettlebell halos as the mockup drew it, Cycling with no distance, a food, and a run.
+const NARROW_KINDS = [
+  { value: 'exercise', label: 'Exercise' },
+  { value: 'cardio', label: 'Cardio' },
+  { value: 'food', label: 'Food' },
+  { value: 'run', label: 'Run' },
+] as const
+const NARROW_WIDTHS = [
+  { value: '358', label: 'Phone, 390' },
+  { value: '288', label: 'Phone, 320' },
+] as const
+const narrowKind = ref<string>('exercise')
+const narrowWidth = ref<string>('358')
+const halos = useExerciseForm()
+halos.sets.value = '3'
+halos.reps.value = '10'
+halos.onPerSide(true)
+halos.onWeightMode(true)
+halos.weight.value = '12'
+const parkRun = useExerciseForm()
+parkRun.onMeasure('run')
+const cycling = useCardioForm()
+cycling.minutes.value = '30'
+const narrowTargets = reactive<Record<string, number>>({ exercise: 3, cardio: 2, food: 7, run: 2 })
+const narrowPlan = computed(() => {
+  const k = narrowKind.value
+  return {
+    kind: k === 'cardio' ? 'cardio' : k === 'food' ? 'food' : 'exercise',
+    form: k === 'run' ? parkRun : halos,
+  } as const
+})
 // The page in the compact modal (K330), as the week opens it on a laptop: the kind its title.
 const modalOpen = ref(false)
 const KINDS: Record<string, string> = { exercise: 'Exercise', cardio: 'Cardio', diet: 'Food' }
@@ -169,7 +208,8 @@ const modalTitle = computed(() => {
 
 <!-- The app's own ItemPage, in a frame on the page's margins, for each state the card shows, one at
      a time, a new item's included (K259), in each of the three looks (K326); Open in the modal
-     shows it in the compact PageDialog, the name and Group in its head (K330). Notes, details, the plan, the name (K257), Remove (K120)
+     shows it in the compact PageDialog, the name and Group in its head (K330). Under it, the plan on
+     a narrow page (K348): its numbers as rows, in a tile at a phone modal's width. Notes, details, the plan, the name (K257), Remove (K120)
      and Arrange sections (K66) work, in this page's store only; naming the new item adds it there
      too. -->
 <template>
@@ -192,6 +232,49 @@ const modalTitle = computed(() => {
           :item-id="page.item ?? undefined"
           example
         />
+      </div>
+    </StateExample>
+    <div class="flex flex-wrap items-end gap-x-8 gap-y-3">
+      <SegmentedControl
+        id="sg-item-page-narrow-kind"
+        v-model="narrowKind"
+        label="Narrow plan"
+        :options="NARROW_KINDS"
+      />
+      <SegmentedControl
+        id="sg-item-page-narrow-width"
+        v-model="narrowWidth"
+        label="Width"
+        :options="NARROW_WIDTHS"
+      />
+    </div>
+    <StateExample
+      state="On a narrow page, under 440px of content (K348): the plan’s numbers are rows, each label beside a short box, its unit inside; In kg’s box keeps its line"
+      class="w-full"
+    >
+      <div
+        id="sg-item-page-narrow"
+        class="w-full"
+        :style="{ maxWidth: `${narrowWidth}px` }"
+        data-slot="item-page"
+        data-section-look="tiles"
+        :data-width="narrowWidth"
+      >
+        <!-- A div, not a section: the page above already has a "This week’s plan" landmark. -->
+        <div :class="SECTION" data-slot="item-section">
+          <h2 id="sg-item-page-narrow-h" :class="H2">This week’s plan</h2>
+          <PlanFields
+            :key="narrowKind"
+            :kind="narrowPlan.kind"
+            :form="narrowPlan.form"
+            :cardio-form="cycling"
+            :target="narrowTargets[narrowKind]!"
+            :errors="{}"
+            id-base="sg-item-page-narrow"
+            narrow
+            @update:target="(n: number) => (narrowTargets[narrowKind] = n)"
+          />
+        </div>
       </div>
     </StateExample>
     <PageDialog

@@ -11,13 +11,14 @@ import {
   DialogTitle,
 } from 'reka-ui'
 import { Button } from '@/components/ui/button'
-import { dialogPanelVariants, scrimVariants } from '@/components/ui/dialog'
+import { cardInView, dialogPanelVariants, scrimVariants } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
+import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
 import {
   FIELD_WORDS,
   barSentence,
@@ -179,6 +180,12 @@ function request(): ChangeRequest {
 }
 
 const root = useTemplateRef<HTMLElement>('root')
+
+// With the keyboard up (K355), the card stays in the part of the screen that shows.
+const shows = useKeyboardViewport(
+  () => open.value,
+  () => root.value?.parentElement,
+)
 /** Focus the first of `selectors` the sheet has. */
 async function focus(...selectors: string[]): Promise<void> {
   await nextTick()
@@ -326,6 +333,7 @@ const TWO =
         data-slot="dialog"
         aria-modal="true"
         :class="dialogPanelVariants({ size: 'md' })"
+        :style="cardInView(shows)"
         data-testid="change-sheet"
         :data-step="step"
         @open-auto-focus="onOpenAutoFocus"

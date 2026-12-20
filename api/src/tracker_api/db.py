@@ -632,6 +632,18 @@ MIGRATIONS = [
     """
     ALTER TABLE settings ADD COLUMN icon_names INTEGER CHECK (icon_names IN (0, 1));
     """,
+    # The header experiment, saved with the account (the Labs tab, K350, K352, K353): Tracker name
+    # as the title and Fill today's name, each 1 on and 0 off, and Today's border, `none` or a
+    # colour. NULL is not set, as every account already here reads: off, None and off. The
+    # border has no CHECK, as `rest_colour` has none (K222): another colour needs no table
+    # rebuild, and a value this version doesn't know reads as not set. The three columns and the
+    # version bump commit together, so a step cut short leaves none of them. It only adds
+    # columns, so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN name_title INTEGER CHECK (name_title IN (0, 1));
+    ALTER TABLE settings ADD COLUMN today_border TEXT;
+    ALTER TABLE settings ADD COLUMN today_fill INTEGER CHECK (today_fill IN (0, 1));
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

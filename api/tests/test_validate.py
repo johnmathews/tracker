@@ -7,6 +7,7 @@ import pytest
 
 from tracker_api.types import CARDIO, MOBILITY, STRENGTH
 from tracker_api.validate import (
+    TODAY_BORDERS,
     Invalid,
     PlanDaysInvalid,
     SectionData,
@@ -225,6 +226,38 @@ def test_icon_names_is_kept_only_as_a_boolean() -> None:
     file = {"format": "tracker-export", "version": 7, "settings": {"iconNames": True}}
     named = parse_export(json.dumps(file))["settings"]
     assert named is not None and named["iconNames"] is True
+
+
+def test_header_labs_switches_are_kept_only_as_booleans() -> None:
+    """Tracker name as the title and Fill today's name (K350, K353), as storage.ts's
+    normalisePortableSettings reads them: a boolean is kept, and anything else, or nothing,
+    leaves the key out (not known), which reads as off. A file carries each through the parse."""
+    for key in ("nameTitle", "todayFill"):
+        assert normalise_portable({key: True})[key] is True, key
+        assert normalise_portable({key: False})[key] is False, key
+        assert key not in normalise_portable({}), key
+        others: list[Any] = [None, 0, 1, "true", "", [], {}]
+        for other in others:
+            assert key not in normalise_portable({key: other}), (key, other)
+        file = {"format": "tracker-export", "version": 7, "settings": {key: True}}
+        on = parse_export(json.dumps(file))["settings"]
+        assert on is not None and on[key] is True, key
+
+
+def test_today_border_is_kept_only_as_one_of_its_choices() -> None:
+    """Today's border (K352): None or one of the five colours, Orange first. Anything else, or
+    nothing, leaves the key out (not known), which reads as None. A file carries it through."""
+    choices = ["none", "orange", "pale-red", "ink", "violet", "sand"]
+    assert list(TODAY_BORDERS) == choices
+    for choice in choices:
+        assert normalise_portable({"todayBorder": choice})["todayBorder"] == choice
+    assert "todayBorder" not in normalise_portable({})
+    others: list[Any] = [None, "green", "Orange", "pale red", "", 1, True, [], {}]
+    for other in others:
+        assert "todayBorder" not in normalise_portable({"todayBorder": other}), other
+    file = {"format": "tracker-export", "version": 7, "settings": {"todayBorder": "ink"}}
+    bordered = parse_export(json.dumps(file))["settings"]
+    assert bordered is not None and bordered["todayBorder"] == "ink"
 
 
 def test_an_export_carries_daily_goal_and_saved_settings_keep_theirs() -> None:

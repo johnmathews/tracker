@@ -3,8 +3,35 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import {
   CLICK_GAP_MS,
+  EDGE_CLICKS,
+  EDGE_RESET_MS,
+  EDGE_TOUCH_SHARE,
+  EDGE_WHEEL_SHARE,
+  EdgePush,
+  FLICK_KEEP,
+  FLICK_SHARE,
+  FLICK_SPEED,
+  SWAP_SLACK_PX,
+  PULL_PACE,
+  SETTLE_PX,
+  SWIPE_GAP_MS,
+  SWIPE_MIN_MS,
+  SwipeWatch,
+  SPRING_MS,
+  slideEase,
+  slideMs,
+  stuckAt,
+  pullReach,
+  pullTarget,
+  TOUCH_SLIDE_MS,
+  currentTracker,
+  followCurrent,
+  forgetCurrent,
+  showTracker,
+  rubberBand,
   MomentumWatch,
   bandHeight,
+  edgeOf,
   focusOnScreen,
   headOver,
   keepInView,
@@ -33,6 +60,36 @@ import {
   turnTarget,
   useScreenSprint,
 } from '@/composables/screenSprint'
+import recording from './fixtures/trackpad-swipes.json'
+import phone from './fixtures/phone-touches.json'
+
+/** One wheel step John's trackpad sent: when (ms) and how far (deltaY, px). */
+type Step = [number, number]
+
+/**
+ * John's swipes on his MacBook's trackpad (fixtures/trackpad-swipes.json, recorded 2026-12-20), as
+ * he made them: a new one after a silence of 100ms or more (inside a swipe the longest is 70ms,
+ * the pause before its coasting's last step; between two the shortest is 107ms), and the one he
+ * began inside the last one's coasting, at `rebuilds` (double's step 257: `… 4 3 6 16 19 21 …`).
+ */
+function swipesOf(steps: Step[], rebuilds: number[] = []): Step[][] {
+  const swipes: Step[][] = []
+  steps.forEach((step, i) => {
+    if (i === 0 || step[0] - steps[i - 1]![0] >= 100 || rebuilds.includes(i)) swipes.push([])
+    swipes.at(-1)!.push(step)
+  })
+  return swipes
+}
+const trials = recording.trials as unknown as Record<'bad' | 'double' | 'single', Step[]>
+/** Three big "slightly bad" swipes, each one that carried on through a tall tracker. */
+const bad = swipesOf(trials.bad)
+/**
+ * Seven swipes John made to move on with two: the second 268ms after the first one's coasting
+ * ended, or inside it as a clear rebuild; two he held to a stop, which end in steps back of 1–3px.
+ */
+const double = swipesOf(trials.double, [257])
+/** Three ordinary swipes, the first two 107ms apart. */
+const single = swipesOf(trials.single)
 
 /** A <main> whose own animation runs until `stop()` (K210): the page easing under the bar. */
 function easingPage(): { stop: () => void } {
@@ -56,7 +113,8 @@ describe('sprintTarget (K38)', () => {
 
   it('sprints on in the direction of travel when both screens show', () => {
     expect(sprintTarget(520, 800, starts, 1)).toBe(1300)
-    expect(sprintTarget(1200, 800, starts, -1)).toBe(500)
+    // Up, to the earlier screen's top (K116 on every device: "Top for those too").
+    expect(sprintTarget(1200, 800, starts, -1)).toBe(0)
   })
 
   it('settles on the screen that fills more of the window when nobody scrolled (K40)', () => {
@@ -76,7 +134,7 @@ describe('sprintTarget (K38)', () => {
     expect(sprintTarget(520, 800, starts, 1, 32)).toBeNull()
     expect(sprintTarget(540, 800, starts, 1, 32)).toBe(1300)
     expect(sprintTarget(1280, 800, starts, -1, 32)).toBeNull()
-    expect(sprintTarget(1260, 800, starts, -1, 32)).toBe(500)
+    expect(sprintTarget(1260, 800, starts, -1, 32)).toBe(0)
   })
 })
 
@@ -235,6 +293,21 @@ describe('screenInView and restOnScreen (K115)', () => {
     // A tracker the new week doesn't show: the screen on show instead.
     restOnTracker('mobility')
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 1200, behavior: 'auto' })
+  })
+
+  it('names the tracker of a copy beyond an end while it shows most, as a wrap brings it in (K92, K115)', () => {
+    // The copy of Food above Strength, a wrap partway down it: the copy shows 600px, Strength 168.
+    const screens = screensAt([-200, 600, 1400], 800)
+    screens[0]!.removeAttribute('data-planner-screen')
+    screens[0]!.setAttribute('data-snap-copy', '')
+    screens.forEach((s, i) => (s.dataset.tracker = ['food', 'strength', 'cardio'][i]))
+    expect(trackerInView()).toBe('food')
+    // The wheel's wrap copy counts too.
+    screens[0]!.removeAttribute('data-snap-copy')
+    screens[0]!.setAttribute('data-wrap-copy', '')
+    expect(trackerInView()).toBe('food')
+    // The screen on show for the A key and the page's own rests is still a real one.
+    expect(screenInView()).toBe(screens[1])
   })
 
   it('names no tracker and rests nowhere where there are no screens (K234)', () => {
@@ -440,6 +513,307 @@ describe('MomentumWatch (K95)', () => {
   })
 })
 
+describe('EdgePush (K345)', () => {
+  // An 800px window with no band: a trackpad's push moves on at 240px.
+  const room = 800
+  let now = 0
+
+  /** A mouse wheel's click at the screen's foot, `wait` ms after the last step. */
+  function click(push: EdgePush, wait = 200, way: 1 | -1 = 1, screen = 0): boolean {
+    now += wait
+    return push.push({ screen, way, size: 100, click: true, swipe: 1, now, room })
+  }
+  /**
+   * A trackpad's steps of swipe `swipe`, `size` px each, 16ms apart; the index of the one that
+   * moves on, or -1.
+   */
+  function pixels(push: EdgePush, steps: number[], swipe = 1, way: 1 | -1 = 1): number {
+    return steps.findIndex((size) => {
+      now += 16
+      return push.push({ screen: 0, way, size, click: false, swipe, now, room })
+    })
+  }
+
+  beforeEach(() => {
+    now = 0
+  })
+
+  it('moves on at the fourth click of a mouse wheel', () => {
+    const push = new EdgePush()
+    expect([click(push), click(push), click(push)]).toEqual([false, false, false])
+    expect(click(push)).toBe(true)
+    expect(EDGE_CLICKS).toBe(4)
+  })
+
+  it('moves on once a trackpad has pushed 0.30 of the window under the band', () => {
+    const push = new EdgePush()
+    expect(EDGE_WHEEL_SHARE).toBe(0.3)
+    // 20px a step: 220px after 11 steps, 240px at the 12th.
+    expect(pixels(push, Array<number>(20).fill(20))).toBe(11)
+  })
+
+  it('counts a click’s pixels only as a click, so clicks and pixels never add up', () => {
+    const push = new EdgePush()
+    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false) // 3 clicks, 300px
+    expect(pixels(push, [100, 100])).toBe(-1) // 200px of a trackpad's 240
+  })
+
+  it('forgets a push after 650ms without a step', () => {
+    const push = new EdgePush()
+    expect(EDGE_RESET_MS).toBe(650)
+    for (let i = 0; i < 6; i++) expect(click(push, 700)).toBe(false)
+    // 650ms apart is still one push: the last click above, and three more.
+    for (let i = 0; i < 2; i++) expect(click(push, EDGE_RESET_MS)).toBe(false)
+    expect(click(push, EDGE_RESET_MS)).toBe(true)
+  })
+
+  it('forgets a push when the wheel turns back, or at another screen’s edge', () => {
+    const push = new EdgePush()
+    for (let i = 0; i < 3; i++) click(push)
+    expect(click(push, 200, -1)).toBe(false) // up: the first click of a push up
+    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false)
+    expect(click(push, 200, 1, 1)).toBe(false) // the next screen's edge: a push of its own
+    expect(click(push)).toBe(false)
+  })
+
+  it('starts afresh once it has moved on, or when the gesture moves the page', () => {
+    const push = new EdgePush()
+    for (let i = 0; i < 3; i++) click(push)
+    expect(click(push)).toBe(true)
+    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false)
+    push.arrive(1) // the page moved
+    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false)
+    expect(click(push)).toBe(true)
+  })
+
+  it('holds what is left of a swipe that arrived at the edge, however long it runs', () => {
+    const push = new EdgePush()
+    push.arrive(1)
+    expect(pixels(push, Array<number>(60).fill(40))).toBe(-1)
+    const fade = Array.from({ length: 60 }, (_, i) => Math.max(1, Math.round(40 * 0.95 ** i)))
+    expect(pixels(push, fade)).toBe(-1)
+    expect(push.holds(1)).toBe(true)
+  })
+
+  it('takes the next swipe for a push, which moves on at 0.30 of the window', () => {
+    const push = new EdgePush()
+    push.arrive(1)
+    expect(pixels(push, [6, 12, 20, 28, 36, 40, 40, 40, 40, 40, 40, 40])).toBe(-1)
+    expect(push.holds(2)).toBe(false)
+    expect(pixels(push, Array<number>(20).fill(20), 2)).toBe(11)
+  })
+
+  it('takes a mouse wheel’s click inside the held swipe as a push at once', () => {
+    const push = new EdgePush()
+    push.arrive(1)
+    pixels(push, Array<number>(10).fill(40))
+    expect(click(push, CLICK_GAP_MS)).toBe(false)
+    for (let i = 0; i < 2; i++) expect(click(push)).toBe(false)
+    expect(click(push)).toBe(true)
+  })
+})
+
+describe('SwipeWatch (K95, K345)', () => {
+  /** Feeds `steps` 8ms apart from `t`; the indexes of those that start a swipe. */
+  function feed(watch: SwipeWatch, steps: number[], t = 0): number[] {
+    return steps.flatMap((size, i) => (watch.next(size, t + 8 * i) ? [i] : []))
+  }
+
+  it('starts a swipe at the first step, and another after a silence of 90ms, but not of 70ms', () => {
+    const watch = new SwipeWatch()
+    expect(watch.next(1, 0)).toBe(true)
+    expect(watch.swipe).toBe(1)
+    // A coasting's last step, 70ms after the one before: the same swipe.
+    expect(watch.next(1, 70)).toBe(false)
+    expect(SWIPE_GAP_MS).toBe(90)
+    expect(watch.next(1, 70 + SWIPE_GAP_MS)).toBe(true)
+    expect(watch.swipe).toBe(2)
+  })
+
+  it('finds each swipe John made, and nothing else', () => {
+    // Each trial's steps as recorded: where a swipe starts. The swipe begun inside the last one's
+    // coasting at double's step 257 is found three steps in, 214ms after the last one began.
+    const starts = (steps: Step[]) => {
+      const watch = new SwipeWatch()
+      return steps.flatMap(([t, dy], i) => (watch.next(Math.abs(dy), t) ? [i] : []))
+    }
+    expect(starts(trials.bad)).toEqual([0, 149, 295])
+    expect(starts(trials.double)).toEqual([0, 82, 207, 234, 260, 350, 385])
+    expect(starts(trials.single)).toEqual([0, 134, 265])
+  })
+
+  it('finds a swipe built inside a coasting only once the last one is 200ms old', () => {
+    const watch = new SwipeWatch()
+    // A flick: its peak, its coasting to 3px a step by 72ms, and a new swipe building from 80ms.
+    const steps = [2, 20, 60, 60, 40, 20, 8, 4, 3, ...Array<number>(30).fill(24)]
+    expect(SWIPE_MIN_MS).toBe(200)
+    // Found at the first step 200ms after the flick's first, at 200ms.
+    expect(feed(watch, steps)).toEqual([0, 25])
+  })
+
+  it('takes neither a doubled step nor the bump as coasting starts after a slow lift for a swipe', () => {
+    const watch = new SwipeWatch()
+    const coasting = Array.from({ length: 80 }, (_, i) => Math.max(1, Math.round(40 * 0.95 ** i)))
+    coasting[30] = 2 * coasting[30]! // two steps sent as one
+    coasting[31] = 2 * coasting[31]!
+    const bump = [2, 1, 1, 1, 2, 3, 4, 4, 4, 4, 4, 5, 5, 4, 4, 4, 4, 4, 3, 3, 3, 2, 2, 1]
+    expect(feed(watch, [5, 20, 40, 40, ...coasting, ...bump])).toEqual([0])
+  })
+
+  it('counts a turn of the wheel as a new swipe', () => {
+    const watch = new SwipeWatch()
+    feed(watch, [5, 20, 40])
+    watch.restart(24)
+    expect(watch.swipe).toBe(2)
+  })
+})
+
+describe('edgeOf (K345)', () => {
+  // Exercises 1300px tall from 0 in an 800px window (its foot rests at 500), Cardio fitting at
+  // 1300, Food 1100px tall from 2100 (its foot at 2400).
+  const screens = [
+    { rest: 0, foot: 500 },
+    { rest: 1300, foot: 1300 },
+    { rest: 2100, foot: 2400 },
+  ]
+
+  it('stops at a tall screen’s foot going down, and at its top going up', () => {
+    expect(edgeOf(200, 1, screens)).toEqual({ at: 500, screen: 0 })
+    expect(edgeOf(200, -1, screens)).toEqual({ at: 0, screen: 0 })
+    expect(edgeOf(2300, 1, screens)).toEqual({ at: 2400, screen: 2 })
+  })
+
+  it('stops at a screen that fits at its rest, both ways', () => {
+    expect(edgeOf(1300, 1, screens)).toEqual({ at: 1300, screen: 1 })
+    expect(edgeOf(1300, -1, screens)).toEqual({ at: 1300, screen: 1 })
+  })
+
+  it('takes a page within a pixel of an edge as at it', () => {
+    expect(edgeOf(499.5, 1, screens)).toEqual({ at: 500, screen: 0 })
+    expect(edgeOf(500.8, -1, screens)).toEqual({ at: 0, screen: 0 }) // on Exercises, a hair low
+    expect(edgeOf(1299.4, -1, screens)).toEqual({ at: 1300, screen: 1 })
+  })
+
+  it('between two screens, stops at the nearer edge the way it goes', () => {
+    expect(edgeOf(900, 1, screens)).toEqual({ at: 1300, screen: 1 })
+    expect(edgeOf(900, -1, screens)).toEqual({ at: 500, screen: 0 })
+  })
+
+  it('has nothing to stop at above the first screen, or below the last going down', () => {
+    expect(edgeOf(-50, 1, screens)).toBeNull()
+    expect(edgeOf(2500, 1, screens)).toBeNull()
+    expect(edgeOf(2500, -1, screens)).toEqual({ at: 2400, screen: 2 })
+    expect(edgeOf(0, 1, [])).toBeNull()
+  })
+})
+
+describe('pullTarget (K345, touch)', () => {
+  // A 390 × 844 iPhone: a pull moves on at 0.32 of the window, 270.08px.
+  const height = 844
+
+  it('moves on once the finger has pulled 0.32 of the window past the edge, the way it went', () => {
+    expect(EDGE_TOUCH_SHARE).toBe(0.32)
+    expect(pullTarget(271, height)).toBe(1)
+    expect(pullTarget(-271, height)).toBe(-1)
+    expect(pullTarget(700, height)).toBe(1)
+  })
+
+  it('moves on sooner from a quick pull: FLICK_SHARE of the window at FLICK_SPEED or faster', () => {
+    expect([FLICK_SHARE, FLICK_SPEED]).toEqual([0.12, 0.5])
+    expect(pullTarget(102, height, 0.5)).toBe(1) // 0.12 × 844 = 101.28
+    expect(pullTarget(-102, height, 0.5)).toBe(-1)
+    expect(pullTarget(101, height, 5)).toBe(0) // too short, however quick
+    expect(pullTarget(260, height, 0.49)).toBe(0) // too slow, and short of 0.32
+  })
+
+  it('springs back from a shorter pull, and from none', () => {
+    expect(pullTarget(270, height)).toBe(0)
+    expect(pullTarget(-270, height)).toBe(0)
+    expect(pullTarget(0, height)).toBe(0)
+    expect(pullTarget(0, 0)).toBe(0)
+  })
+
+  it('keeps a pull that swapped a little longer, by the rule that swapped it (K356)', () => {
+    expect([SWAP_SLACK_PX, FLICK_KEEP]).toEqual([8, 0.5])
+    expect(pullReach(271, height)).toBe('far')
+    expect(pullReach(102, height, 0.5)).toBe('flick')
+    expect(pullReach(263, height)).toBe(null)
+    // Far enough: back only SWAP_SLACK_PX under 270.08px, whatever its speed.
+    expect(pullReach(263, height, 0, 'far')).toBe('far')
+    expect(pullReach(262, height, 0, 'far')).toBe(null)
+    expect(pullTarget(-263, height, 0, 'far')).toBe(-1)
+    // A flick: on while it goes at FLICK_KEEP of FLICK_SPEED, from SWAP_SLACK_PX under FLICK_SHARE.
+    expect(pullReach(150, height, 0.3)).toBe(null)
+    expect(pullReach(150, height, 0.3, 'flick')).toBe('flick')
+    expect(pullReach(150, height, 0.24, 'flick')).toBe(null)
+    expect(pullReach(94, height, 0.3, 'flick')).toBe('flick') // 101.28 - 8
+    expect(pullReach(93, height, 0.3, 'flick')).toBe(null)
+    // A flick held still short of the distance goes back, however close to it.
+    expect(pullReach(265, height, 0, 'flick')).toBe(null)
+    // A flick that goes on far enough is far.
+    expect(pullReach(271, height, 0, 'flick')).toBe('far')
+  })
+})
+
+describe('stuckAt (K344)', () => {
+  it('stands a row of day names in its place, at the band’s foot once that has gone above it, never past its grid’s foot', () => {
+    expect(stuckAt(120, 900, 76)).toBe(120) // in its place, below the band
+    expect(stuckAt(-300, 900, 76)).toBe(76) // its place gone above: stuck under the band
+    expect(stuckAt(-900, 20, 76)).toBe(20) // its grid's foot near: pushed up with it
+  })
+})
+
+describe('slideEase and slideMs (K357, touch)', () => {
+  it('starts slow, speeds up to halfway, and slows to a stop, never past the end', () => {
+    expect(slideEase(0)).toBe(0)
+    expect(slideEase(1)).toBe(1)
+    expect(slideEase(0.5)).toBeCloseTo(0.5, 10)
+    expect(slideEase(0.1)).toBeCloseTo(0.004, 10) // a slow start
+    expect(1 - slideEase(0.9)).toBeCloseTo(0.004, 10) // and the same slow end
+    const at = Array.from({ length: 101 }, (_, i) => slideEase(i / 100))
+    const steps = at.slice(1).map((v, i) => v - at[i]!)
+    // Faster each step to halfway, slower each step after, all forward, at most three times the
+    // average at its quickest.
+    for (let i = 1; i < 50; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]!)
+    for (let i = 51; i < 100; i++) expect(steps[i]).toBeLessThan(steps[i - 1]!)
+    expect(Math.min(...steps)).toBeGreaterThan(0)
+    expect(Math.max(...steps)).toBeLessThanOrEqual(0.03)
+    expect(Math.max(...at)).toBe(1)
+  })
+
+  it('takes half a second, longer only where the slide’s middle would go faster than a sixth of the window a frame', () => {
+    expect(TOUCH_SLIDE_MS).toBe(500)
+    expect(SPRING_MS).toBe(400)
+    expect(slideMs(800, 800)).toBe(500) // a window: 3 × 800 / 8px a millisecond is 300ms
+    expect(slideMs(-1300, 800)).toBe(500) // 487.5ms
+    expect(slideMs(-2400, 800)).toBe(900) // three windows: 3 × 2400 / 8px a millisecond
+    expect(slideMs(500, 0)).toBe(500)
+  })
+})
+
+describe('rubberBand (K345, touch)', () => {
+  const room = 700
+
+  it('follows a pull at 0.55 of the finger at first, as iOS’s own bounce does', () => {
+    expect(rubberBand(0, room)).toBe(0)
+    expect(rubberBand(1, room)).toBeCloseTo(0.55, 2)
+    expect(rubberBand(room, room)).toBeCloseTo(248.39, 1) // 700 × (1 − 1/1.55)
+  })
+
+  it('follows less and less the further the finger goes, and never the whole room', () => {
+    const at = [100, 200, 300, 400].map((pull) => rubberBand(pull, room))
+    for (let i = 1; i < at.length; i++) {
+      expect(at[i]).toBeGreaterThan(at[i - 1]!)
+      expect(at[i]! - at[i - 1]!).toBeLessThan(i > 1 ? at[i - 1]! - at[i - 2]! : at[0]!)
+    }
+    expect(rubberBand(1e6, room)).toBeLessThan(room)
+  })
+
+  it('never moves the screens for a pull back past where it began', () => {
+    expect(rubberBand(-40, room)).toBe(0)
+  })
+})
+
 describe('useScreenSprint', () => {
   let scrollTo: ReturnType<typeof vi.fn<(options: ScrollToOptions) => void>>
   /** The wheel steps the screens scroll themselves (K108); the test still moves the page. */
@@ -457,13 +831,19 @@ describe('useScreenSprint', () => {
     return scrollTo.mock.lastCall?.[0].top
   }
 
+  /**
+   * Two screens taller than the 800px window: Exercises 0–1300, so its foot rests at 500, and Food
+   * 1300–2400, its foot resting at 1600 (K345).
+   */
   function screens(): void {
     document.body.innerHTML =
       '<section data-planner-screen></section><section data-planner-screen></section>'
     const [ex, food] = document.querySelectorAll<HTMLElement>('[data-planner-screen]')
     // Rectangles relative to the window, as the browser gives them.
-    ex!.getBoundingClientRect = () => ({ top: -window.scrollY }) as DOMRect
-    food!.getBoundingClientRect = () => ({ top: 1300 - window.scrollY }) as DOMRect
+    const rect = (top: number, height: number) =>
+      ({ top: top - window.scrollY, bottom: top + height - window.scrollY, height }) as DOMRect
+    ex!.getBoundingClientRect = () => rect(0, 1300)
+    food!.getBoundingClientRect = () => rect(1300, 1100)
   }
 
   const mounted: { unmount(): void }[] = []
@@ -540,6 +920,7 @@ describe('useScreenSprint', () => {
   afterEach(() => {
     // A test that failed before unmounting leaves its listeners; take them down here.
     for (const wrapper of mounted.splice(0)) wrapper.unmount()
+    forgetCurrent()
     vi.useRealTimers()
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
@@ -900,7 +1281,7 @@ describe('useScreenSprint', () => {
       expect(order().at(-1)).toBe('copy of Exercises')
       window.dispatchEvent(new Event('scrollend'))
       expect(order().at(-1)).toBe('copy of Exercises') // still sprinting
-      vi.advanceTimersByTime(SPRINT_MS + 50)
+      vi.advanceTimersByTime(slideMs(1600, 800) + 50) // a touch slide (K357)
       window.dispatchEvent(new Event('scroll'))
       vi.advanceTimersByTime(REST_MS)
       expect(order().at(-1)).toBe('copy of Workouts')
@@ -908,7 +1289,14 @@ describe('useScreenSprint', () => {
   })
 
   describe('on a touch screen a slow drag turns after a fifth of the window (K103)', () => {
-    /** Three screens 800px tall in an 800px window, with no band; the copies make five. */
+    /**
+     * Exercises 2000px tall, then Cardio and Food 800px, in an 800px window with no band, the
+     * copies beyond each end the same: the copy of Food 0–800, Exercises 800–2800 with its stops
+     * at 1440 and at its foot, 2000 (K101), Cardio 2800–3600, Food 3600–4400 and the copy of
+     * Exercises 4400–6400. A drag turns inside a tall screen: on a screen that fits, every touch
+     * up or down is the edge push's pull (K345), and the tests below send moves the browser
+     * already scrolls (not cancelable), as it does once a touch is its own.
+     */
     function layout(): void {
       document.body.innerHTML =
         '<main><section data-planner-screen><h2>Exercises</h2></section>' +
@@ -917,11 +1305,20 @@ describe('useScreenSprint', () => {
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: HTMLElement,
       ) {
-        const all = [...document.querySelectorAll('[data-planner-screen], [data-snap-copy]')]
-        const i = all.indexOf(this)
-        if (i < 0) return { top: 0, bottom: 0, height: 0 } as DOMRect
-        const top = i * 800 - window.scrollY
-        return { top, bottom: top + 800, height: 800 } as DOMRect
+        // A stop sits its offset down its screen (K101).
+        const stop = this.dataset.snapStop
+        const of = stop === undefined ? this : this.parentElement!
+        let top = -window.scrollY
+        for (const el of document.querySelectorAll('[data-planner-screen], [data-snap-copy]')) {
+          const height = el.querySelector('h2')!.textContent === 'Exercises' ? 2000 : 800
+          if (el === of && stop !== undefined) {
+            const at = top + Number(stop)
+            return { top: at, bottom: at + 1, height: 1 } as DOMRect
+          }
+          if (el === of) return { top, bottom: top + height, height } as DOMRect
+          top += height
+        }
+        return { top: 0, bottom: 0, height: 0 } as DOMRect
       })
     }
     const snap = () => document.documentElement.style.scrollSnapType
@@ -961,6 +1358,9 @@ describe('useScreenSprint', () => {
           (q) => ({ matches: q.includes('pointer: coarse') }) as unknown as MediaQueryList,
         ),
       )
+      // jsdom has `scrollend`, which these tests never send: the page rests by the timer, as in a
+      // browser without it (K100), whichever tests ran before.
+      Reflect.deleteProperty(window, 'onscrollend')
       layout()
       holder()
       await Promise.resolve()
@@ -971,23 +1371,40 @@ describe('useScreenSprint', () => {
       vi.restoreAllMocks()
     })
 
-    it('turns to the next screen when a slow drag lets go past a fifth', () => {
+    it('turns to the next stop when a slow drag lets go past a fifth', () => {
       touch('touchstart', 500)
       drag(180, 9, 100) // 20px every 100ms
       expect(snap()).toBe('none') // the browser won't pull it back first
       touch('touchend', 320)
-      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1600, behavior: 'smooth' })
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1440, behavior: 'smooth' })
       expect(snap()).toBe('none')
       arrive()
       expect(snap()).toBe('') // snapping again once it has landed
     })
 
-    it('turns back up to the screen before', () => {
-      Object.defineProperty(window, 'scrollY', { configurable: true, value: 1600 })
+    it('gives the browser the snap back when a second finger comes down on a slow drag', () => {
+      touch('touchstart', 500)
+      drag(180, 9, 100)
+      expect(snap()).toBe('none')
+      window.dispatchEvent(
+        Object.assign(new Event('touchstart'), {
+          touches: [{ clientY: 320 }, { clientY: 400 }],
+          changedTouches: [{ clientY: 400 }],
+        }),
+      )
+      expect(snap()).toBe('')
+      touch('touchend', 320)
+      vi.advanceTimersByTime(REST_MS)
+      expect(snap()).toBe('')
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('turns back up to the stop before', () => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 2000 }) // the foot
       touch('touchstart', 500)
       drag(-180, 9, 100)
       touch('touchend', 680)
-      expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: 'smooth' })
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1440, behavior: 'smooth' })
     })
 
     it('leaves a shorter drag to the browser, which snaps it back', () => {
@@ -1014,7 +1431,7 @@ describe('useScreenSprint', () => {
       vi.advanceTimersByTime(SPEED_MS)
       expect(snap()).toBe('none')
       touch('touchend', 200)
-      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1600, behavior: 'smooth' })
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1440, behavior: 'smooth' })
     })
 
     it('gives the browser the snap back when a slow drag speeds up', () => {
@@ -1055,7 +1472,47 @@ describe('useScreenSprint', () => {
       touch('touchstart', 500)
       drag(180, 9, 100)
       touch('touchend', 320)
-      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1600, behavior: 'auto' })
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1440, behavior: 'auto' })
+    })
+
+    it('never turns past the edges of the screen it began on: a drag past one glides back (K345)', () => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 1440 }) // a stop
+      touch('touchstart', 500)
+      drag(700, 35, 100) // past the foot (2000), Cardio's top 640px into the window
+      touch('touchend', -200)
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 2000, behavior: 'smooth' })
+      arrive()
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 800 }) // the top
+      touch('touchstart', 500)
+      drag(-200, 10, 100) // above it, into the copy of Food
+      touch('touchend', 700)
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: 'smooth' })
+    })
+
+    it('moves on from a drag past the edge of the screen it began on by a pull’s distance (K345)', () => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 1440 }) // a stop
+      touch('touchstart', 500)
+      drag(840, 42, 100) // past the foot (2000) by 280px: past 0.32 of the window, 256px
+      touch('touchend', -340)
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 2800, behavior: 'smooth' }) // Cardio's top
+      arrive()
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 800 }) // the top
+      touch('touchstart', 500)
+      drag(-300, 15, 100) // above it, into the copy of Food
+      touch('touchend', 800)
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' }) // the copy's top
+    })
+
+    it('brings a fling the browser took past the edge back to it, its snap off', () => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 1440 }) // a stop
+      touch('touchstart', 500)
+      drag(700, 5, 16) // past the foot (2000) by 140px, still going
+      expect(snap()).toBe('')
+      touch('touchend', -200)
+      expect(snap()).toBe('none') // the snap would bring it to whichever point iOS chose
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 2000, behavior: 'smooth' })
+      arrive()
+      expect(snap()).toBe('')
     })
 
     it('leaves a mouse or trackpad alone', () => {
@@ -1215,6 +1672,983 @@ describe('useScreenSprint', () => {
     })
   })
 
+  describe('only the current tracker shows (K356)', () => {
+    /** The trackers whose screens aren't marked hidden (main.css hides those), in order. */
+    const shown = (): string[] =>
+      [
+        ...new Set(
+          [...document.querySelectorAll<HTMLElement>('[data-tracker]')]
+            .filter((el) => !el.hasAttribute('data-tracker-off'))
+            .map((el) => el.dataset.tracker!),
+        ),
+      ].sort()
+    /** Whether a switch now would fade: no screen is marked to show at once. */
+    const fades = () => !document.querySelector('[data-tracker-jump]')
+    beforeEach(() => {
+      const [ex, food] = document.querySelectorAll<HTMLElement>('[data-planner-screen]')
+      ex!.dataset.tracker = 'ex'
+      food!.dataset.tracker = 'food'
+    })
+
+    it('is the tracker on show at rest, and changes where that does in a scroll no one sprints', () => {
+      holder()
+      followCurrent()
+      expect(currentTracker.value).toBe('ex')
+      expect(shown()).toEqual(['ex'])
+      scrollToY(400) // a scrollbar drag: Exercises still shows most
+      expect(currentTracker.value).toBe('ex')
+      scrollToY(1000) // Food shows most
+      expect(currentTracker.value).toBe('food')
+      expect(shown()).toEqual(['food'])
+      expect(fades()).toBe(true)
+    })
+
+    it('is the tracker a sprint goes to from its start, whatever shows most on the way, until it lands', () => {
+      holder()
+      followCurrent()
+      wheel()
+      scrollToY(540) // Food's top a step in: a sprint to it starts
+      expect(sprinting()).toBe(true)
+      expect(currentTracker.value).toBe('food') // at once, while Exercises still shows most
+      expect(shown()).toEqual(['food'])
+      vi.advanceTimersByTime(16)
+      window.dispatchEvent(new Event('scroll'))
+      expect(currentTracker.value).toBe('food')
+      expect(landed()).toBe(1300)
+      expect(currentTracker.value).toBe('food')
+    })
+
+    it('goes back to the tracker on show when a sprint stops halfway', () => {
+      holder()
+      followCurrent()
+      sprintTo(1300)
+      expect(currentTracker.value).toBe('food')
+      vi.advanceTimersByTime(32) // a few frames: still mostly on Exercises
+      stopSprint()
+      expect(currentTracker.value).toBe('ex')
+    })
+
+    it('swaps at once in a sprint when motion is reduced', () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn<(q: string) => MediaQueryList>(
+          (q) => ({ matches: q.includes('reduce') }) as unknown as MediaQueryList,
+        ),
+      )
+      holder()
+      followCurrent()
+      sprintTo(1300)
+      expect(scrollTo.mock.lastCall).toEqual([{ top: 1300, behavior: 'auto' }])
+      expect(currentTracker.value).toBe('food')
+      expect(sprinting()).toBe(false)
+    })
+
+    it('makes the tracker keyboard focus goes into current at once, and keeps it while it is in the window', () => {
+      holder()
+      followCurrent()
+      const food = document.querySelectorAll<HTMLElement>('[data-planner-screen]')[1]!
+      const button = food.appendChild(document.createElement('button'))
+      // Out of the window: Tab's focus, which the browser then scrolls into view. Food is current
+      // once it shows, at once.
+      button.focus()
+      expect(currentTracker.value).toBe('ex')
+      scrollToY(600) // Food 100px in, Exercises showing most
+      expect(currentTracker.value).toBe('food')
+      expect(shown()).toEqual(['food'])
+      expect(fades()).toBe(false) // shown at once, no fade
+      vi.advanceTimersByTime(20)
+      expect(fades()).toBe(true) // the fade back on for the next switch
+      scrollToY(0) // Food gone from the window: the tracker on show again
+      expect(currentTracker.value).toBe('ex')
+      scrollToY(600)
+      expect(currentTracker.value).toBe('ex') // the hold has gone with it
+      // In the window, the focus makes it current there and then.
+      button.blur()
+      button.focus()
+      expect(currentTracker.value).toBe('food')
+      expect(fades()).toBe(false)
+    })
+
+    it('never hides the tracker on show for a focus that leaves its screen out of the window', () => {
+      holder()
+      followCurrent()
+      const food = document.querySelectorAll<HTMLElement>('[data-planner-screen]')[1]!
+      food.appendChild(document.createElement('button')).focus({ preventScroll: true })
+      expect(currentTracker.value).toBe('ex')
+      expect(shown()).toEqual(['ex'])
+      window.dispatchEvent(new Event('resize'))
+      expect(currentTracker.value).toBe('ex')
+    })
+
+    describe('a move takes keyboard focus along to the tracker it goes to', () => {
+      beforeEach(() => {
+        for (const [i, screen] of document
+          .querySelectorAll<HTMLElement>('[data-planner-screen]')
+          .entries()) {
+          const heading = screen.appendChild(document.createElement('h2'))
+          heading.id = `heading-${i}`
+          screen.setAttribute('aria-labelledby', heading.id)
+          screen.appendChild(document.createElement('button')).dataset.testid = `mark-${i}`
+        }
+      })
+      const mark = (i: number) => document.querySelector<HTMLElement>(`[data-testid="mark-${i}"]`)!
+
+      it('to its heading, for the while the heading holds it, so Space can’t press a mark no one sees', () => {
+        holder()
+        followCurrent()
+        mark(0).focus()
+        sprintTo(1300) // on to Food: Exercises hidden
+        const heading = document.getElementById('heading-1')!
+        expect(document.activeElement).toBe(heading)
+        expect(heading.getAttribute('tabindex')).toBe('-1')
+        expect(
+          scrollTo.mock.calls.every(([o]) => (o as ScrollToOptions).behavior !== 'smooth'),
+        ).toBe(true)
+        expect(landed()).toBe(1300)
+        expect(currentTracker.value).toBe('food')
+        mark(1).focus()
+        expect(heading.hasAttribute('tabindex')).toBe(false)
+      })
+
+      it('leaves focus outside the screens, or on the tracker the move stays on, where it is', () => {
+        holder()
+        followCurrent()
+        const outside = document.body.appendChild(document.createElement('button'))
+        outside.focus()
+        sprintTo(1300)
+        expect(document.activeElement).toBe(outside)
+        expect(landed()).toBe(1300)
+        mark(1).focus()
+        sprintTo(1500) // further down Food
+        expect(document.activeElement).toBe(mark(1))
+      })
+    })
+
+    it('hides nothing while the current tracker has no screen on the page, as when it was just deleted', () => {
+      holder()
+      followCurrent()
+      expect(shown()).toEqual(['ex'])
+      showTracker('gone')
+      expect(shown()).toEqual(['ex', 'food'])
+    })
+
+    it('makes the tracker current at once where the app rests the page or names it', () => {
+      holder()
+      followCurrent()
+      const food = document.querySelectorAll<HTMLElement>('[data-planner-screen]')[1]!
+      restOnScreen(food)
+      expect(currentTracker.value).toBe('food')
+      expect(fades()).toBe(false)
+      showTracker('ex')
+      expect(currentTracker.value).toBe('ex')
+    })
+  })
+
+  describe('on a touch screen the edge push is a pull (K345)', () => {
+    /**
+     * Exercises 1300px tall and Food 800px in an 800px window with no band, the copies beyond each
+     * end the same: the copy of Food 0–800, Exercises 800–2100 (its foot rests at 1300), Food
+     * 2100–2900 and the copy of Exercises 2900–4200. Each screen's grid fills it, and its day
+     * names, NAMES tall, stick under the band (K344): at the window's top, as the browser stands
+     * them for where the page has scrolled, never past the grid's foot.
+     */
+    const NAMES = 60
+    function layout(): void {
+      const grid =
+        '<table data-week-grid><thead><tr style="position: sticky; top: 0px"></tr></thead></table>'
+      document.body.innerHTML =
+        `<main><section data-planner-screen data-tracker="ex"><h2>Exercises</h2>${grid}` +
+        '<span data-slot="row-grip"></span></section>' +
+        `<section data-planner-screen data-tracker="food"><h2>Food</h2>${grid}</section></main>`
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        let top = -window.scrollY
+        for (const el of document.querySelectorAll('[data-planner-screen], [data-snap-copy]')) {
+          const height = el.querySelector('h2')!.textContent === 'Exercises' ? 1300 : 800
+          if (el === this || (el.contains(this) && this.matches('table')))
+            return { top, bottom: top + height, height } as DOMRect
+          if (el.contains(this) && this.matches('tr, [data-slot="day-names-copy"]')) {
+            const at = stuckAt(top, top + height - NAMES, 0)
+            return { top: at, bottom: at + NAMES, height: NAMES } as DOMRect
+          }
+          top += height
+        }
+        return { top: 0, bottom: 0, height: 0 } as DOMRect
+      })
+    }
+    const snap = () => document.documentElement.style.scrollSnapType
+    const all = () => [
+      ...document.querySelectorAll<HTMLElement>('[data-planner-screen], [data-snap-copy]'),
+    ]
+    const exercises = () => document.querySelector<HTMLElement>('[data-planner-screen]')!
+    const names = (screen = exercises()) => screen.querySelector<HTMLElement>('tr')!
+    /** How far each screen and copy is moved, in page order. */
+    const moved = (els = all()) =>
+      els.map((el) => Number(/translateY\((.+)px\)/.exec(el.style.transform)?.[1] ?? 0))
+    function at(y: number): void {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y })
+    }
+    /**
+     * A finger at (`x`, `y`), on `on` (the page when not given). A move is cancelable unless the
+     * browser already scrolls (`cancelable` false), as it does once a touch is its own.
+     */
+    function finger(type: string, y: number, x = 200, on?: Element, cancelable = true): Event {
+      const point = { clientX: x, clientY: y }
+      const lifted = type === 'touchend' || type === 'touchcancel'
+      const event = Object.assign(new Event(type, { cancelable, bubbles: true }), {
+        touches: lifted ? [] : [point],
+        changedTouches: [point],
+      })
+      ;(on ?? window).dispatchEvent(event)
+      return event
+    }
+    /**
+     * A finger at the page's foot pulling `by` pixels down the page (moving up the window), held
+     * still before it lifts, so its distance alone decides (a quick one moves on sooner,
+     * FLICK_SPEED).
+     */
+    function pull(by: number, lift = 'touchend'): void {
+      finger('touchstart', 600)
+      for (let k = 1; k <= 4; k++) finger('touchmove', 600 - (by * k) / 4)
+      vi.advanceTimersByTime(SPEED_MS)
+      finger(lift, 600 - by)
+    }
+    /** The page arrives where it was sent, and rests. */
+    function arrive(): void {
+      window.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(REST_MS)
+    }
+
+    beforeEach(async () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn<(q: string) => MediaQueryList>(
+          (q) => ({ matches: q.includes('pointer: coarse') }) as unknown as MediaQueryList,
+        ),
+      )
+      Reflect.deleteProperty(window, 'onscrollend') // the page rests by the timer (K103's tests)
+      layout()
+      holder()
+      await Promise.resolve()
+      vi.advanceTimersByTime(20)
+      scrollTo.mockClear()
+      at(1300) // at Exercises' foot
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('takes the first move past a tall tracker’s foot, and the screens follow it, damped', () => {
+      finger('touchstart', 600)
+      expect(finger('touchmove', 590).defaultPrevented).toBe(true)
+      expect(snap()).toBe('none') // the browser can't snap to the moved screens
+      expect(finger('touchmove', 400).defaultPrevented).toBe(true)
+      for (const px of moved()) expect(px).toBeCloseTo(-rubberBand(200, 800), 1)
+      expect(moved()).toHaveLength(4) // the copies too, so the copy past an end comes in
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('after a tap where the browser has scrollend, a short pull still lowers the day names’ copy it raised, and the page is placed again', async () => {
+      Object.defineProperty(window, 'onscrollend', { configurable: true, value: null })
+      // Exercises' copy of its day names (TrackerGrid), sticky with them, in its grid's place.
+      const copy = document.createElement('div')
+      copy.dataset.slot = 'day-names-copy'
+      copy.style.position = 'sticky'
+      copy.style.top = '0px'
+      exercises().querySelector('table')!.append(copy)
+      // A tap: nothing scrolls, and the browser sends no scrollend.
+      finger('touchstart', 600)
+      finger('touchend', 600)
+      // A short pull: the copy goes over the grid's own names while the screens move, and back
+      // under them once they have sprung back, so TrackerGrid's own order holds again.
+      finger('touchstart', 600)
+      for (const y of [580, 560, 540]) finger('touchmove', y)
+      expect(copy.style.zIndex).toBe('4')
+      vi.advanceTimersByTime(SPEED_MS)
+      finger('touchend', 540)
+      vi.advanceTimersByTime(SPRING_MS + 40)
+      expect(moved()).toEqual(all().map(() => 0))
+      expect(copy.style.zIndex).toBe('')
+      // And the page is placed again when a screen changes: the copy of Exercises beyond the
+      // last tracker is made afresh with what changed.
+      const note = document.createElement('p')
+      note.dataset.probe = 'new'
+      exercises().append(note)
+      await Promise.resolve()
+      vi.advanceTimersByTime(40)
+      expect(document.querySelector('[data-snap-copy] [data-probe="new"]')).not.toBeNull()
+    })
+
+    it('holds the day names stuck under the band in place while the screens move (K344)', () => {
+      finger('touchstart', 600)
+      finger('touchmove', 400)
+      expect(moved([names()])[0]).toBeCloseTo(rubberBand(200, 800), 1)
+      finger('touchend', 400)
+      vi.advanceTimersByTime(SPRING_MS + 20)
+      expect(names().style.transform).toBe('')
+      // At Exercises' top they sit in their place, and move with it.
+      at(800)
+      finger('touchstart', 300)
+      finger('touchmove', 500)
+      expect(names().style.transform).toBe('')
+    })
+
+    it('springs a short pull back, frame by frame, then snaps again, the copies as they were', async () => {
+      const copies = [...document.querySelectorAll('[data-snap-copy]')]
+      pull(250) // short of 0.32 of 800, 256px
+      expect(scrollTo).not.toHaveBeenCalled()
+      expect(snap()).toBe('none')
+      // From where the pull left the screens, eased in and out over SPRING_MS (K357): slow to
+      // start, halfway at half the time, slow to a stop, never past its place; each frame set in
+      // script (no CSS transition), so the day names follow (stretch).
+      const track: number[] = []
+      for (let t = 0; t < SPRING_MS; t += 16) {
+        track.push(moved()[0]!)
+        vi.advanceTimersByTime(16)
+      }
+      const from = -rubberBand(250, 800)
+      expect(track[0]).toBeCloseTo(from, 1)
+      expect(track[3]! / from).toBeGreaterThan(0.95) // 48ms in: barely begun
+      // About half way at half the time (the first frame comes a little before 16ms).
+      expect(track[12]! / from).toBeGreaterThan(1 - slideEase(0.5))
+      expect(track[12]! / from).toBeLessThan(1 - slideEase(0.42))
+      expect(track.at(-1)! / from).toBeLessThan(0.01) // stopping
+      for (let i = 1; i < track.length; i++) expect(track[i]!).toBeGreaterThanOrEqual(track[i - 1]!)
+      expect(Math.max(...track)).toBeLessThanOrEqual(0)
+      expect(new Set(moved())).toHaveProperty('size', 1) // all together
+      expect(all().map((el) => el.style.transition)).toEqual(['', '', '', ''])
+      await Promise.resolve()
+      vi.advanceTimersByTime(50)
+      expect(all().map((el) => el.getAttribute('style') ?? '')).toEqual(['', '', '', ''])
+      expect(snap()).toBe('')
+      expect([...document.querySelectorAll('[data-snap-copy]')]).toEqual(copies)
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('moves on from a pull of 0.32 of the window: the stretch becomes scroll, then sprints on', () => {
+      pull(260)
+      // Nothing jumps: the screens stay where the pull left them, now by scroll.
+      expect(scrollTo.mock.calls).toEqual([
+        [{ top: 1300 + rubberBand(260, 800), behavior: 'auto' }],
+      ])
+      expect(moved()).toEqual([0, 0, 0, 0])
+      expect(snap()).toBe('none')
+      expect(sprinting()).toBe(true)
+      vi.advanceTimersByTime(TOUCH_SLIDE_MS - 50) // 679px: a touch slide's half second (K357)
+      expect(sprinting()).toBe(true)
+      vi.advanceTimersByTime(100)
+      expect(at_()).toBe(2100) // Food's top
+      expect(snap()).toBe('') // snapping again once it has landed
+    })
+
+    it('hands the stretch to the scroll with the browser’s snap off until the sprint lands, so nothing snaps back (K345)', () => {
+      // The browser snaps the page to its nearest snap point whenever it lays the page out with
+      // snapping on, and reading the scroll position lays it out (Chrome, 2026-12-20).
+      let y = 1300
+      const points = [0, 800, 1300, 2100, 2900]
+      Object.defineProperty(window, 'scrollY', {
+        configurable: true,
+        get: () => {
+          if (snap() !== 'none')
+            y = points.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a))
+          return y
+        },
+      })
+      scrollTo.mockImplementation((o) => {
+        y = o.top!
+      })
+      pull(260)
+      vi.advanceTimersByTime(TOUCH_SLIDE_MS + 50)
+      const tops = scrollTo.mock.calls.map(([o]) => o.top!)
+      const handed = 1300 + rubberBand(260, 800) // where the stretch left the screens
+      expect(tops[0]).toBe(handed)
+      expect(Math.min(...tops)).toBe(handed) // never back from there
+      expect(tops.at(-1)).toBe(2100)
+    })
+
+    it('slides on eased in and out, in half a second, longer the further it goes, so no frame goes further than a sixth of the window (K357)', () => {
+      expect(PULL_PACE).toBe(10)
+      at(2100)
+      const times: number[] = []
+      scrollTo.mockImplementation((o) => {
+        times.push(performance.now())
+        at(o.top!)
+      })
+      finger('touchstart', 300)
+      finger('touchmove', 650) // up from Food's top: on to Exercises' top, 1145px away
+      const lift = performance.now()
+      finger('touchend', 650)
+      const from = scrollTo.mock.lastCall![0].top!
+      vi.advanceTimersByTime(TOUCH_SLIDE_MS - 50)
+      expect(sprinting()).toBe(true) // a laptop's sprint would have landed
+      vi.advanceTimersByTime(100)
+      const tops = scrollTo.mock.calls.map(([o]) => o.top!).slice(1)
+      expect(tops.at(-1)).toBe(800)
+      expect(sprinting()).toBe(false)
+      const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i]!))
+      expect(Math.max(...steps)).toBeLessThanOrEqual(800 / 6)
+      // Slow at both ends, quickest in the middle: each frame's step to where slideEase has it.
+      const n = steps.length
+      expect(steps[0]!).toBeLessThan(steps[Math.floor(n / 2)]! / 10)
+      expect(steps.at(-1)!).toBeLessThan(steps[Math.floor(n / 2)]! / 10)
+      tops.forEach((top, i) => {
+        const k = Math.min(1, (times[i + 1]! - lift) / TOUCH_SLIDE_MS)
+        expect(top).toBeCloseTo(from + (800 - from) * slideEase(k), 0)
+      })
+      // Three windows away, it takes longer, at a sixth of the window a frame at most.
+      at(2100)
+      scrollTo.mockClear()
+      sprintTo(-300)
+      vi.advanceTimersByTime(TOUCH_SLIDE_MS + 50)
+      expect(sprinting()).toBe(true)
+      vi.advanceTimersByTime(slideMs(2400, 800) - TOUCH_SLIDE_MS)
+      expect(at_()).toBe(-300)
+      const far = scrollTo.mock.calls.map(([o]) => o.top!)
+      const farSteps = far.slice(1).map((top, i) => Math.abs(top - far[i]!))
+      expect(Math.max(...farSteps)).toBeLessThanOrEqual(800 / 6 + 1)
+    })
+
+    it('holds a finger that comes down while a pull moves on, and rests the page once both are done', () => {
+      at(2100)
+      pull(330) // past Food, the last: on to the copy of Exercises (K100)
+      finger('touchstart', 400)
+      expect(finger('touchmove', 300).defaultPrevented).toBe(true) // held still
+      vi.advanceTimersByTime(1000)
+      expect(at_()).toBe(2900) // landed on the copy, the finger still down
+      finger('touchend', 300)
+      expect(at_()).toBe(800) // then the same place on Exercises
+      expect(moved()).toEqual([0, 0, 0, 0])
+    })
+
+    it('pulls up from a screen’s top to the top of the screen before (K116), Food fitting both ways', () => {
+      at(2100)
+      finger('touchstart', 300)
+      expect(finger('touchmove', 310).defaultPrevented).toBe(true) // down the window: up the page
+      finger('touchmove', 650)
+      finger('touchend', 650)
+      vi.advanceTimersByTime(1000)
+      expect(at_()).toBe(800) // Exercises' top
+      scrollTo.mockClear()
+      at(2100)
+      pull(330) // and down past Food, the last: onto the copy of Exercises (K100)
+      vi.advanceTimersByTime(1000)
+      expect(scrollTo.mock.calls.map(([o]) => o.top)).toContain(2900)
+      expect(at_()).toBe(800) // then the same place on Exercises
+    })
+
+    it('leaves a first move into the tracker to the browser, and holds that swipe on it', () => {
+      at(800) // Exercises' top: down the page is inside it
+      finger('touchstart', 600)
+      expect(finger('touchmove', 590).defaultPrevented).toBe(false)
+      expect(snap()).toBe('')
+      // No other screen or copy is a place to rest while it runs, so the snap brings a fling
+      // past the foot back to it.
+      const others = all().filter((el) => el !== exercises())
+      expect(others.map((el) => el.style.scrollSnapAlign)).toEqual(['none', 'none', 'none'])
+      expect(exercises().style.scrollSnapAlign).toBe('')
+      expect(
+        exercises().querySelector<HTMLElement>('[data-snap-stop]')!.style.scrollSnapAlign,
+      ).toBe('')
+      at(1500)
+      window.dispatchEvent(new Event('scroll'))
+      finger('touchend', 300)
+      // Past the foot as it lifts, by less than a pull's distance: back to the foot.
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1300, behavior: 'smooth' })
+      expect(others[1]!.style.scrollSnapAlign).toBe('none') // until the page rests
+      arrive()
+      expect(all().map((el) => el.style.scrollSnapAlign)).toEqual(['', '', '', ''])
+    })
+
+    it('frees the screens to rest on again when a touch scrolled nothing', () => {
+      finger('touchstart', 600)
+      finger('touchmove', 600, 230) // sideways
+      finger('touchend', 600, 230)
+      expect(all().map((el) => el.style.scrollSnapAlign)).toEqual(['', '', '', ''])
+    })
+
+    it('decides on the first move alone, and leaves a sideways swipe to the week (K231)', () => {
+      finger('touchstart', 600)
+      expect(finger('touchmove', 598, 230).defaultPrevented).toBe(false)
+      expect(finger('touchmove', 400, 260).defaultPrevented).toBe(false)
+      finger('touchend', 400, 260)
+      // A first move the browser already scrolls can't be taken either.
+      finger('touchstart', 600)
+      expect(finger('touchmove', 590, 200, undefined, false).defaultPrevented).toBe(false)
+      expect(finger('touchmove', 400).defaultPrevented).toBe(false)
+      finger('touchend', 400)
+      expect(moved()).toEqual([0, 0, 0, 0])
+    })
+
+    it('leaves a row’s grip alone (K276), and a touch while a dialog is open', () => {
+      const grip = document.querySelector('[data-slot="row-grip"]')!
+      finger('touchstart', 600, 200, grip)
+      expect(finger('touchmove', 590, 200, grip).defaultPrevented).toBe(false)
+      finger('touchend', 590, 200, grip)
+      const dialog = document.body.appendChild(document.createElement('div'))
+      dialog.setAttribute('role', 'dialog')
+      finger('touchstart', 600, 200, dialog)
+      expect(finger('touchmove', 590, 200, dialog).defaultPrevented).toBe(false)
+      finger('touchend', 590, 200, dialog)
+      expect(moved()).toEqual([0, 0, 0, 0])
+    })
+
+    it('springs back from a cancelled touch, however far it pulled', () => {
+      pull(500, 'touchcancel')
+      expect(scrollTo).not.toHaveBeenCalled()
+      expect(moved()[0]).toBeCloseTo(-rubberBand(500, 800), 1) // from where it was
+      vi.advanceTimersByTime(SPRING_MS + 20)
+      expect(moved()).toEqual([0, 0, 0, 0])
+    })
+
+    it('stands the day names where they would stick while the screens move, and as they spring back (K344)', () => {
+      at(2100) // Food's top: Exercises' grid ends there, its names pushed up above the window
+      finger('touchstart', 300)
+      finger('touchmove', 310)
+      // Down the window by less than a row of names: Exercises' come down with its grid's foot.
+      finger('touchmove', 300 + 50 / 0.55)
+      const px = moved()[0]!
+      expect(px).toBeLessThan(NAMES)
+      expect(moved([names()])[0]).toBe(0)
+      // Further: they stop at the band's foot, while Exercises' rows above them come on down.
+      finger('touchmove', 650)
+      const far = moved()[0]!
+      expect(far).toBeGreaterThan(NAMES)
+      expect(-NAMES + far + moved([names()])[0]!).toBeCloseTo(0, 5) // at the window's top
+      // Food's, in their place at its top, stay with Food. Its grid's foot is far below.
+      expect(moved([names(all()[2])])[0]).toBe(0)
+      // A cancelled touch springs back, frame by frame: each frame they stand where they'd stick.
+      finger('touchcancel', 650)
+      for (let t = 0; t < SPRING_MS; t += 16) {
+        vi.advanceTimersByTime(16)
+        const by = moved()[0]!
+        const at = -NAMES + by + moved([names()])[0]!
+        expect(at).toBeCloseTo(Math.min(0, -NAMES + by), 5)
+      }
+    })
+
+    it('springs back at once and jumps on when motion is reduced', () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn<(q: string) => MediaQueryList>(
+          (q) => ({ matches: /coarse|reduce/.test(q) }) as unknown as MediaQueryList,
+        ),
+      )
+      pull(250)
+      expect(all().map((el) => el.getAttribute('style') ?? '')).toEqual(['', '', '', ''])
+      expect(snap()).toBe('')
+      pull(260)
+      expect(scrollTo.mock.calls.at(-1)).toEqual([{ top: 2100, behavior: 'auto' }])
+      expect(sprinting()).toBe(false)
+    })
+
+    it('ends a spring still running when a finger comes down, and measures afresh', () => {
+      pull(250)
+      finger('touchstart', 600)
+      expect(moved()).toEqual([0, 0, 0, 0])
+      expect(finger('touchmove', 500).defaultPrevented).toBe(true) // still at the foot: a pull
+    })
+
+    it('leaves a mouse or trackpad’s touch alone', () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn<(q: string) => MediaQueryList>(() => ({ matches: false }) as MediaQueryList),
+      )
+      finger('touchstart', 600)
+      expect(finger('touchmove', 590).defaultPrevented).toBe(false)
+    })
+
+    describe('a pull swaps to the tracker it would move on to at the threshold (K356)', () => {
+      /** The trackers whose screens and copies aren't marked hidden, in order. */
+      const shown = (): string[] =>
+        [
+          ...new Set(
+            [...document.querySelectorAll<HTMLElement>('[data-tracker]')]
+              .filter((el) => !el.hasAttribute('data-tracker-off'))
+              .map((el) => el.dataset.tracker!),
+          ),
+        ].sort()
+      /** A finger's move to `y`, `ms` after the last: 40ms a 10px step is 0.25px/ms, no flick. */
+      function slowly(y: number, ms = 40): void {
+        vi.advanceTimersByTime(ms)
+        finger('touchmove', y)
+      }
+      /** The one tracker on show, as the band names it: only one ever is. */
+      function only(): string {
+        expect(shown()).toEqual([currentTracker.value])
+        return currentTracker.value!
+      }
+      beforeEach(() => followCurrent())
+
+      it('swaps back, and follows the page again, for a pull that came before any tracker was current', () => {
+        forgetCurrent() // the week's screens just drawn again, nothing scrolled yet
+        expect(currentTracker.value).toBe(null)
+        finger('touchstart', 600)
+        for (let y = 590; y >= 340; y -= 10) slowly(y) // 260px: Food
+        expect(only()).toBe('food')
+        slowly(360) // 240px: back, to the tracker on show
+        expect(only()).toBe('ex')
+        vi.advanceTimersByTime(SPEED_MS)
+        finger('touchend', 360)
+        vi.advanceTimersByTime(SPRING_MS + 40)
+        expect(only()).toBe('ex')
+        at(2100) // a scroll no one sprints, to Food: the page is followed again
+        window.dispatchEvent(new Event('scroll'))
+        expect(only()).toBe('food')
+      })
+
+      it('swaps once a slow pull gets to 0.32 of the window, back once it goes SWAP_SLACK_PX under, and never for a short pull', () => {
+        expect(EDGE_TOUCH_SHARE * 800).toBe(256)
+        expect(SWAP_SLACK_PX).toBe(8)
+        expect(only()).toBe('ex') // at Exercises' foot
+        finger('touchstart', 600)
+        for (let y = 590; y >= 350; y -= 10) {
+          slowly(y) // 250px: short of 256px
+          expect(only()).toBe('ex')
+        }
+        slowly(340) // 260px: Food is current, the finger still down
+        expect(only()).toBe('food')
+        slowly(345) // 255px, 250px: within the slack, still Food
+        expect(only()).toBe('food')
+        slowly(350)
+        expect(only()).toBe('food')
+        slowly(355) // 245px: back
+        expect(only()).toBe('ex')
+        slowly(340)
+        expect(only()).toBe('food')
+        slowly(360)
+        expect(only()).toBe('ex')
+        vi.advanceTimersByTime(SPEED_MS)
+        finger('touchend', 360) // a short pull: springs back, Exercises showing
+        expect(only()).toBe('ex')
+        vi.advanceTimersByTime(SPRING_MS + 20)
+        expect(only()).toBe('ex')
+      })
+
+      it('holds the swap while the finger stays past the threshold, whatever a scroll event says', () => {
+        finger('touchstart', 600)
+        for (let y = 590; y >= 320; y -= 10) slowly(y)
+        expect(only()).toBe('food')
+        window.dispatchEvent(new Event('scroll')) // Exercises still fills the window
+        window.dispatchEvent(new Event('resize'))
+        vi.advanceTimersByTime(SPEED_MS * 3) // held still: its distance alone holds it
+        expect(only()).toBe('food')
+      })
+
+      it('swaps from FLICK_SHARE while the pull goes quickly, and back once it is held still', () => {
+        finger('touchstart', 600)
+        for (const y of [580, 550, 520, 490]) slowly(y, 16) // 110px at about 2px/ms
+        expect(only()).toBe('food')
+        vi.advanceTimersByTime(SPEED_MS) // held still: it would spring back now
+        expect(only()).toBe('ex')
+        finger('touchend', 490)
+        vi.advanceTimersByTime(SPRING_MS + 20)
+        expect(only()).toBe('ex')
+      })
+
+      it('keeps a flick’s swap while it slows to FLICK_KEEP of FLICK_SPEED, and moves on if it lifts then', () => {
+        expect(FLICK_SPEED * FLICK_KEEP).toBe(0.25)
+        finger('touchstart', 600)
+        for (const y of [580, 550, 520, 490]) slowly(y, 16)
+        expect(only()).toBe('food')
+        for (const y of [480, 470, 460, 450]) slowly(y, 30) // slowing: 0.33px/ms over the last 100ms
+        expect(pullReach(150, 800, 0.33)).toBe(null) // too slow to swap…
+        expect(pullReach(150, 800, 0.33, 'flick')).toBe('flick') // …not to stay swapped
+        expect(only()).toBe('food')
+        finger('touchend', 450)
+        expect(sprinting()).toBe(true)
+        expect(only()).toBe('food')
+        vi.advanceTimersByTime(TOUCH_SLIDE_MS + 50)
+        expect(at_()).toBe(2100)
+      })
+
+      it('keeps the tracker it swapped to current as the finger lifts past the threshold, through the slide', () => {
+        finger('touchstart', 600)
+        for (let y = 590; y >= 320; y -= 10) slowly(y)
+        expect(only()).toBe('food')
+        vi.advanceTimersByTime(SPEED_MS)
+        finger('touchend', 320)
+        expect(sprinting()).toBe(true)
+        expect(only()).toBe('food')
+        vi.advanceTimersByTime(TOUCH_SLIDE_MS / 2)
+        window.dispatchEvent(new Event('scroll')) // Exercises still shows most
+        expect(only()).toBe('food')
+        vi.advanceTimersByTime(TOUCH_SLIDE_MS / 2 + 50)
+        expect(at_()).toBe(2100)
+        arrive()
+        expect(only()).toBe('food')
+      })
+
+      it('hides the copy beyond an end with its tracker, and a swap makes no copy afresh (K100)', async () => {
+        const copies = [...document.querySelectorAll<HTMLElement>('[data-snap-copy]')]
+        expect(copies.map((c) => [c.dataset.tracker, c.hasAttribute('data-tracker-off')])).toEqual([
+          ['food', true],
+          ['ex', false],
+        ])
+        finger('touchstart', 600)
+        for (let y = 590; y >= 320; y -= 10) slowly(y)
+        expect(copies.map((c) => c.hasAttribute('data-tracker-off'))).toEqual([false, true])
+        await Promise.resolve()
+        vi.advanceTimersByTime(50)
+        expect([...document.querySelectorAll('[data-snap-copy]')]).toEqual(copies)
+      })
+
+      it('swaps back when the touch is cancelled', () => {
+        finger('touchstart', 600)
+        for (let y = 590; y >= 300; y -= 10) slowly(y)
+        expect(only()).toBe('food')
+        finger('touchcancel', 300)
+        expect(only()).toBe('ex')
+        vi.advanceTimersByTime(SPRING_MS + 20)
+        expect(only()).toBe('ex')
+      })
+
+      it('swaps to the copy’s tracker past an end, as the wrap round would bring it, and pulling down (K100)', () => {
+        at(2100) // Food's top: up the page is Exercises; at its foot the copy of Exercises
+        followCurrent()
+        expect(only()).toBe('food')
+        finger('touchstart', 300)
+        for (let y = 310; y <= 600; y += 10) slowly(y) // down the window: up onto Exercises
+        expect(only()).toBe('ex')
+        finger('touchcancel', 600)
+        vi.advanceTimersByTime(SPRING_MS + 20)
+        expect(only()).toBe('food')
+        finger('touchstart', 600) // Food fits: its foot is its top
+        for (let y = 590; y >= 300; y -= 10) slowly(y) // up the window: on to the copy of Exercises
+        expect(only()).toBe('ex')
+        vi.advanceTimersByTime(SPEED_MS)
+        finger('touchend', 300)
+        expect(only()).toBe('ex')
+      })
+    })
+  })
+
+  describe('John’s iPhone, replayed (K345)', () => {
+    /**
+     * The phone as the recording has it once the address bar went: a window 783px tall under a
+     * week band 76px tall, the first tracker 775px tall (68px taller than the window under the
+     * band, its foot resting at 775), the others 707px, which fit. With the copies beyond each
+     * end, each tracker rests at: the copy of the last 0, the first 707 (its stop and foot at
+     * 775), the second 1482, the third 2189, the last 2896, the copy of the first 3603.
+     */
+    const HEIGHT = phone.window.height
+    const BAND = phone.window.band
+    function layout(): void {
+      document.body.innerHTML =
+        `<div data-slot="week-band" style="position: sticky"></div><main>` +
+        ['First', 'Second', 'Third', 'Last']
+          .map((name) => `<section data-planner-screen><h2>${name}</h2></section>`)
+          .join('') +
+        '</main>'
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (this.dataset.slot === 'week-band')
+          return { top: 0, bottom: BAND, height: BAND } as DOMRect
+        const stop = this.dataset.snapStop
+        const of = stop === undefined ? this : this.parentElement!
+        let top = BAND - window.scrollY
+        for (const el of document.querySelectorAll('[data-planner-screen], [data-snap-copy]')) {
+          const height = el.querySelector('h2')!.textContent === 'First' ? 775 : 707
+          if (el === of && stop !== undefined) {
+            const at = top + Number(stop)
+            return { top: at, bottom: at + 1, height: 1 } as DOMRect
+          }
+          if (el === of) return { top, bottom: top + height, height } as DOMRect
+          top += height
+        }
+        return { top: 0, bottom: 0, height: 0 } as DOMRect
+      })
+    }
+    type Touch = (typeof phone.touches)[number]
+    const touchAt = (at: number): Touch => phone.touches.find((t) => t.at === at)!
+    function at(y: number): void {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y })
+    }
+    function finger(type: string, y: number, cancelable = true): Event {
+      const point = { clientX: 200, clientY: y }
+      const lifted = type === 'touchend'
+      const event = Object.assign(new Event(type, { cancelable, bubbles: true }), {
+        touches: lifted ? [] : [point],
+        changedTouches: [point],
+      })
+      window.dispatchEvent(event)
+      return event
+    }
+    /**
+     * A touch from the recording, at its own pace, from where the page was when it came down.
+     * Where the page took it, the page stays put while the finger moves; where the browser did,
+     * the page follows the finger, and each move after the first is the browser's own (not
+     * cancelable), as on the phone. What became of each move: whether the page cancelled it.
+     */
+    function replay(touch: Touch): boolean[] {
+      at(touch.page)
+      finger('touchstart', touch.y)
+      let t = 0
+      let browsers = false
+      const cancelled: boolean[] = []
+      for (const [ms, y] of touch.moves as [number, number][]) {
+        vi.advanceTimersByTime(ms - t)
+        t = ms
+        if (browsers) {
+          at(touch.page + touch.y - y)
+          window.dispatchEvent(new Event('scroll'))
+        }
+        const event = finger('touchmove', y, !browsers)
+        cancelled.push(event.defaultPrevented)
+        if (!event.defaultPrevented && Math.abs(touch.y - y) >= 8) browsers = true
+      }
+      const [ms, y] = touch.lift as [number, number]
+      vi.advanceTimersByTime(ms - t)
+      finger('touchend', y)
+      return cancelled
+    }
+    const snap = () => document.documentElement.style.scrollSnapType
+    /** Where the page goes once whatever the lift began has run. */
+    function goes(): number | undefined {
+      vi.advanceTimersByTime(2000)
+      return scrollTo.mock.lastCall?.[0].top
+    }
+
+    beforeEach(async () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn<(q: string) => MediaQueryList>(
+          (q) => ({ matches: q.includes('pointer: coarse') }) as unknown as MediaQueryList,
+        ),
+      )
+      Reflect.deleteProperty(window, 'onscrollend')
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: HEIGHT })
+      layout()
+      holder()
+      await Promise.resolve()
+      vi.advanceTimersByTime(20)
+      scrollTo.mockClear()
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('fits the recording: the second tracker fits the window, the first is 68px taller', () => {
+      at(707)
+      window.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(REST_MS)
+      expect(bandHeight()).toBe(76)
+      expect(
+        [...document.querySelectorAll<HTMLElement>('[data-snap-stop]')].map(
+          (s) => s.dataset.snapStop,
+        ),
+      ).toEqual(['68'])
+    })
+
+    it('moves on from the quick pulls that sprang back: 232px in 102ms, 171px in 119ms', () => {
+      // 232px is 0.30 of the 783px window, short of 0.32 (250.6px); 171px, 0.22.
+      expect(replay(touchAt(14157)).every(Boolean)).toBe(true)
+      expect(goes()).toBe(2189) // the third tracker's top
+      scrollTo.mockClear()
+      expect(replay(touchAt(27700)).every(Boolean)).toBe(true)
+      vi.advanceTimersByTime(2000)
+      // On round the end: onto the copy of the first, then the first itself (K100).
+      expect(scrollTo.mock.calls.map(([o]) => o.top)).toContain(3603)
+    })
+
+    it('still moves on from every pull that moved on, each to the next tracker’s top', () => {
+      const went: Record<number, number> = {
+        11088: 1482,
+        17770: 2189,
+        19386: 2896,
+        21624: 2189,
+        23437: 1482,
+        24500: 2189,
+        25649: 2896,
+      }
+      for (const [start, to] of Object.entries(went)) {
+        scrollTo.mockClear()
+        // Taken from the first move past a tap's jitter (TAP_SLOP_PX) on.
+        const cancelled = replay(touchAt(Number(start)))
+        expect(cancelled.slice(cancelled.indexOf(true)).every(Boolean)).toBe(true)
+        expect(goes(), `the pull at ${start}ms`).toBe(to)
+        window.dispatchEvent(new Event('scroll'))
+        vi.advanceTimersByTime(REST_MS)
+      }
+    })
+
+    it('springs back from a short pull the finger held still before lifting', () => {
+      at(1482)
+      finger('touchstart', 620)
+      for (let k = 1; k <= 10; k++) {
+        vi.advanceTimersByTime(30)
+        finger('touchmove', 620 - 17 * k) // 170px in 300ms
+      }
+      vi.advanceTimersByTime(SPEED_MS)
+      finger('touchend', 450)
+      vi.advanceTimersByTime(2000)
+      expect(scrollTo).not.toHaveBeenCalled()
+      expect(snap()).toBe('')
+    })
+
+    it('leaves a tap’s jitter alone, so the tap still clicks (iOS clicks no button whose move was cancelled)', () => {
+      // John’s taps on Mark that clicked nothing: his finger moved 4.6px and 2.4px.
+      for (const start of [15556, 31296]) {
+        expect(replay(touchAt(start)), `the tap at ${start}ms`).not.toContain(true)
+        vi.advanceTimersByTime(2000)
+      }
+      expect(scrollTo).not.toHaveBeenCalled()
+      // A move past the jitter is still the first that decides, and it can still be taken.
+      at(1482)
+      finger('touchstart', 600)
+      expect(finger('touchmove', 596).defaultPrevented).toBe(false)
+      expect(finger('touchmove', 580).defaultPrevented).toBe(true)
+      finger('touchend', 580)
+    })
+
+    it('moves on from a drag the browser took past the tall first tracker’s foot by a pull’s distance', () => {
+      // 533px from its top: past its foot (68px down) by more than 0.32 of the window. The phone
+      // brought the page back to the foot, 68px from where it began, as if nothing had happened.
+      expect(replay(touchAt(9299)).some(Boolean)).toBe(false)
+      expect(goes()).toBe(1482) // the second tracker’s top
+    })
+
+    it('brings a swipe the browser took a little past the first tracker’s foot back to the foot', () => {
+      // 276px from its top, past its foot by less than a pull’s distance. The phone went back to
+      // the first tracker’s top.
+      expect(replay(touchAt(5925)).some(Boolean)).toBe(false)
+      expect(goes()).toBe(775) // the first tracker’s foot
+    })
+
+    it('carries a move on on from where it was when the phone draws late as the finger lifts, never jumping', () => {
+      // The phone drew the first frame after every pull lifted 32–41ms late, and the page moved
+      // 195–320px in it: a quarter to two fifths of the window.
+      let now = performance.now()
+      const frames: FrameRequestCallback[] = []
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+      vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+      const paint = (ms: number) => {
+        now += ms
+        for (const cb of frames.splice(0)) cb(now)
+      }
+      at(1482)
+      finger('touchstart', 650)
+      for (let k = 1; k <= 8; k++) {
+        now += 16
+        finger('touchmove', 650 - 40 * k) // 320px in 128ms
+      }
+      now += 16
+      finger('touchend', 330)
+      const tops = () => scrollTo.mock.calls.map(([o]) => o.top!)
+      paint(1) // the hand-over drawn
+      paint(41) // the next frames late, as the phone drew them
+      paint(31)
+      for (let k = 0; k < 40; k++) paint(16.7)
+      const steps = tops()
+        .slice(1)
+        .map((top, i) => Math.abs(top - tops()[i]!))
+      expect(tops().at(-1)).toBe(2189)
+      expect(Math.max(...steps)).toBeLessThanOrEqual(HEIGHT / 4)
+    })
+  })
+
   it('turns snapping off while it sprints, and back on when it lands or stops (K98)', () => {
     const html = document.documentElement
     sprintTo(1300)
@@ -1236,17 +2670,18 @@ describe('useScreenSprint', () => {
 
     it('cancels a step it lets through and scrolls it by script, so the next stays cancellable', () => {
       const wrapper = holder()
+      scrollToY(200) // inside Exercises, whose foot rests at 500
       expect(step({ deltaY: 3 }).defaultPrevented).toBe(true)
       expect(scrollBy).toHaveBeenLastCalledWith({ top: 3, behavior: 'instant' })
       expect(step({ deltaY: -2 }).defaultPrevented).toBe(true) // turned round: through, by script
       expect(scrollBy).toHaveBeenLastCalledWith({ top: -2, behavior: 'instant' })
-      // Lines and pages, as a mouse wheel may send them.
+      // Lines and pages, as a mouse wheel may send them; a page's step only as far as the foot.
       vi.advanceTimersByTime(WHEEL_MS)
       step({ deltaY: 3, deltaMode: 1 })
       expect(scrollBy).toHaveBeenLastCalledWith({ top: 48, behavior: 'instant' })
       vi.advanceTimersByTime(WHEEL_MS)
       step({ deltaY: 1, deltaMode: 2 })
-      expect(scrollBy).toHaveBeenLastCalledWith({ top: 800, behavior: 'instant' })
+      expect(scrollBy).toHaveBeenLastCalledWith({ top: 300, behavior: 'instant' })
       wrapper.unmount()
     })
 
@@ -1299,6 +2734,377 @@ describe('useScreenSprint', () => {
       expect(step({ deltaY: -3 }, inner).defaultPrevented).toBe(true)
       wrapper.unmount()
     })
+
+    describe('the edge push (K345)', () => {
+      /**
+       * Exercises 1300px tall from 0, so its foot rests at 500 in the 800px window; Cardio and
+       * Food fitting it, from 1300 and 2100. The page follows each step the script scrolls.
+       */
+      beforeEach(() => {
+        document.body.innerHTML = '<section data-planner-screen></section>'.repeat(3)
+        const rect = (top: number, height: number) =>
+          ({ top: top - window.scrollY, bottom: top + height - window.scrollY, height }) as DOMRect
+        const [ex, cardio, food] = document.querySelectorAll<HTMLElement>('[data-planner-screen]')
+        ex!.getBoundingClientRect = () => rect(0, 1300)
+        cardio!.getBoundingClientRect = () => rect(1300, 800)
+        food!.getBoundingClientRect = () => rect(2100, 800)
+        scrollBy.mockImplementation((o) => scrollToY(window.scrollY + o.top!))
+      })
+
+      /** A mouse wheel's click, `wait` ms after the step before. */
+      function click(deltaY = 100, wait = 200): WheelEvent {
+        vi.advanceTimersByTime(wait)
+        return step({ deltaY })
+      }
+      /** A trackpad's steps, 16ms apart. */
+      function swipe(deltas: number[]): void {
+        for (const deltaY of deltas) {
+          vi.advanceTimersByTime(16)
+          step({ deltaY })
+        }
+      }
+
+      it('scrolls a step that would cross a tall screen’s foot only to it, and holds the rest of that gesture there', () => {
+        const wrapper = holder()
+        scrollToY(400)
+        vi.advanceTimersByTime(REST_MS)
+        expect(step({ deltaY: 30 }).defaultPrevented).toBe(true)
+        expect(window.scrollY).toBe(430)
+        step({ deltaY: 150 }) // would end at 580, past the foot
+        expect(scrollBy).toHaveBeenLastCalledWith({ top: 70, behavior: 'instant' })
+        expect(window.scrollY).toBe(500)
+        // The same gesture going on, however long: held at the foot, and never moving on.
+        const scrolled = scrollBy.mock.calls.length
+        for (let i = 0; i < 40; i++) {
+          vi.advanceTimersByTime(16)
+          expect(step({ deltaY: 30 }).defaultPrevented).toBe(true)
+        }
+        expect(scrollBy.mock.calls.length).toBe(scrolled)
+        vi.advanceTimersByTime(REST_MS + SPRINT_MS)
+        expect(scrollTo).not.toHaveBeenCalled()
+        expect(window.scrollY).toBe(500)
+        wrapper.unmount()
+      })
+
+      it('from the foot, three clicks hold and the fourth moves on; a screen that fits needs four too', () => {
+        const wrapper = holder()
+        scrollToY(500)
+        for (let i = 0; i < 3; i++) {
+          expect(click().defaultPrevented).toBe(true)
+          expect(window.scrollY).toBe(500)
+        }
+        expect(scrollTo).not.toHaveBeenCalled()
+        click()
+        expect(landed()).toBe(1300)
+        const sprints = scrollTo.mock.calls.length
+        vi.advanceTimersByTime(EDGE_RESET_MS)
+        for (let i = 0; i < 3; i++) click()
+        expect(scrollTo.mock.calls.length).toBe(sprints)
+        expect(window.scrollY).toBe(1300)
+        click()
+        expect(landed()).toBe(2100)
+        wrapper.unmount()
+      })
+
+      it('leaves the wheel to the browser while a modal is over the page, and moves nothing behind it', () => {
+        const wrapper = holder()
+        scrollToY(500)
+        const ask = document.createElement('div')
+        ask.setAttribute('role', 'alertdialog')
+        ask.setAttribute('aria-modal', 'true')
+        document.body.append(ask)
+        for (let i = 0; i < 6; i++) expect(click().defaultPrevented).toBe(false)
+        vi.advanceTimersByTime(SPRINT_MS)
+        expect(scrollTo).not.toHaveBeenCalled()
+        expect(scrollBy).not.toHaveBeenCalled()
+        expect(window.scrollY).toBe(500)
+        // Closed, the wheel is the screens' again: a push of four moves on.
+        ask.remove()
+        vi.advanceTimersByTime(EDGE_RESET_MS)
+        for (let i = 0; i < 4; i++) click()
+        expect(landed()).toBe(1300)
+        wrapper.unmount()
+      })
+
+      it('starts the count again after a pause of more than 650ms', () => {
+        const wrapper = holder()
+        scrollToY(1300)
+        for (let i = 0; i < 3; i++) click()
+        click(100, EDGE_RESET_MS + 50) // the first click of a new push
+        for (let i = 0; i < 2; i++) click()
+        expect(scrollTo).not.toHaveBeenCalled()
+        click()
+        expect(landed()).toBe(2100)
+        wrapper.unmount()
+      })
+
+      it('starts the count again when the wheel turns back', () => {
+        const wrapper = holder()
+        scrollToY(1300)
+        for (let i = 0; i < 3; i++) click()
+        click(-100) // up: the first click of a push up
+        for (let i = 0; i < 3; i++) click()
+        expect(scrollTo).not.toHaveBeenCalled()
+        click()
+        expect(landed()).toBe(2100)
+        wrapper.unmount()
+      })
+
+      it('counts a click made inside the held momentum', () => {
+        const wrapper = holder()
+        scrollToY(400)
+        swipe(Array<number>(12).fill(30)) // to the foot, and held there
+        expect(window.scrollY).toBe(500)
+        click(100, CLICK_GAP_MS + 20) // still inside the gesture's WHEEL_MS, but a click
+        for (let i = 0; i < 2; i++) click()
+        expect(scrollTo).not.toHaveBeenCalled()
+        click()
+        expect(landed()).toBe(1300)
+        wrapper.unmount()
+      })
+
+      it('moves on once a trackpad has pushed 0.30 of the window, and the rest of the swipe never scrolls the screen it lands on', () => {
+        const wrapper = holder()
+        scrollToY(1300)
+        // Up from Cardio: 11 steps of 20px hold, the 12th (240px) moves on to Exercises' top, as
+        // going down does (K116 on every device: "Top, everywhere").
+        swipe(Array<number>(11).fill(-20))
+        expect(scrollTo).not.toHaveBeenCalled()
+        swipe([-20])
+        expect(sprinting()).toBe(true)
+        coast(SPRINT_MS + 300, 20, -1)
+        expect(at_()).toBe(0)
+        expect(window.scrollY).toBe(0)
+        expect(scrollBy).not.toHaveBeenCalled()
+        wrapper.unmount()
+      })
+
+      /**
+       * One big trackpad swipe down from Exercises' top, of the shape John made on Strength
+       * (2026-12-20): fast all the way to the foot (500), then at the foot it slows below 70% of
+       * its peak there and speeds up again, two steps 1.6 times the slowest and more, and runs on.
+       */
+      const fast = [10, 25, 45, 60, 70, 70, 65, 60, 55, 50] // 510px: to the foot, and held there
+      const slowing = [45, 40, 30, 22, 18]
+      const upAgain = [30, 34, 36, 38, 40, 40, 38, 35, 30, 25, 20, 15, 10, 6, 3, 1] // 441px
+      const slightlyBad = [...fast, ...slowing, ...upAgain]
+
+      it('holds one swipe at the foot however it runs: a swipe that slows and speeds up there never moves on (K345)', () => {
+        const wrapper = holder()
+        swipe(slightlyBad)
+        expect(window.scrollY).toBe(500)
+        vi.advanceTimersByTime(REST_MS + SPRINT_MS)
+        expect(scrollTo).not.toHaveBeenCalled()
+        expect(window.scrollY).toBe(500)
+        wrapper.unmount()
+      })
+
+      /** A clean swipe down from Exercises' top: to the foot at the 17th step, then fading there. */
+      const toTheFoot = [...Array<number>(20).fill(30), 24, 18, 12, 8, 4, 2, 1]
+
+      it('takes a swipe after a silence of 90ms for a new push: 0.30 of the window moves on (K345)', () => {
+        const wrapper = holder()
+        swipe(toTheFoot)
+        expect(window.scrollY).toBe(500)
+        vi.advanceTimersByTime(SWIPE_GAP_MS - 16) // the next step comes 90ms after the last
+        swipe(Array<number>(11).fill(20)) // 220px: held
+        expect(scrollTo).not.toHaveBeenCalled()
+        swipe([20]) // 240px of the 800px window
+        expect(landed()).toBe(1300)
+        wrapper.unmount()
+      })
+
+      it('holds a step 70ms after the last, as a coasting’s last step comes, as the same swipe (K345)', () => {
+        const wrapper = holder()
+        swipe(toTheFoot)
+        vi.advanceTimersByTime(70 - 16)
+        swipe([1])
+        swipe(Array<number>(4).fill(1))
+        expect(window.scrollY).toBe(500)
+        // A finger that rolls on slowly, with no silence and no build: the same swipe still.
+        swipe(Array<number>(40).fill(2))
+        vi.advanceTimersByTime(REST_MS + SPRINT_MS)
+        expect(scrollTo).not.toHaveBeenCalled()
+        wrapper.unmount()
+      })
+
+      it('takes a swipe begun inside the last one’s coasting for a new push (K345)', () => {
+        const wrapper = holder()
+        swipe(toTheFoot)
+        expect(window.scrollY).toBe(500)
+        // No silence: the coasting at a pixel a step builds again, as John's second swipe did.
+        swipe([4, 20, 30]) // held: the new swipe is found at its third step
+        expect(scrollTo).not.toHaveBeenCalled()
+        swipe(Array<number>(7).fill(36)) // 34px and 216px more of it: 250px
+        expect(landed()).toBe(1300)
+        wrapper.unmount()
+      })
+
+      it('holds the rest of a swipe that moved on at the edge it lands on; the next swipe moves on again (K345)', () => {
+        const wrapper = holder()
+        scrollToY(500)
+        swipe(Array<number>(12).fill(20)) // 240px from Exercises' foot: on to Cardio
+        coast(SPRINT_MS + 50, 20)
+        expect(at_()).toBe(1300)
+        swipe(Array<number>(20).fill(2)) // its coasting still: held
+        expect(at_()).toBe(1300)
+        expect(window.scrollY).toBe(1300)
+        vi.advanceTimersByTime(SWIPE_GAP_MS - 16)
+        swipe(Array<number>(12).fill(20))
+        expect(landed()).toBe(2100)
+        wrapper.unmount()
+      })
+
+      it('holds a swipe’s steps back under 6px at the edge it reached, so the next one pushes from it (K345)', () => {
+        const wrapper = holder()
+        swipe(toTheFoot)
+        expect(SETTLE_PX).toBe(6)
+        // John's swipes held to a stop end like this: the finger settling, not a turn.
+        swipe([-1, -1, -3, -2, -2, -2, -2, -1])
+        expect(window.scrollY).toBe(500)
+        vi.advanceTimersByTime(1000)
+        swipe(Array<number>(12).fill(20))
+        expect(landed()).toBe(1300)
+        wrapper.unmount()
+      })
+
+      it('never stops a sprint for a swipe’s steps back under 6px; a bigger one turns round (K89, K345)', () => {
+        const wrapper = holder()
+        scrollToY(500)
+        swipe(Array<number>(12).fill(20)) // on to Cardio
+        expect(sprinting()).toBe(true)
+        swipe([-1, -2, -3, -5])
+        expect(landed()).toBe(1300)
+        // The next swipe, on to Food; 6px back while it runs is the person turning round.
+        vi.advanceTimersByTime(SWIPE_GAP_MS)
+        swipe(Array<number>(12).fill(20))
+        expect(sprinting()).toBe(true)
+        swipe([-6])
+        expect(landed()).toBe(1300)
+        wrapper.unmount()
+      })
+    })
+
+    describe('John’s trackpad, replayed (K345)', () => {
+      /** The window John recorded in, 828px tall; no band, so the whole of it is the room. */
+      const HEIGHT = 828
+
+      /**
+       * Four screens from the top of the page: the first `first`px tall (its foot resting at
+       * `first - HEIGHT`), then three that fit the window. The page follows each step the script
+       * scrolls.
+       */
+      function layout(first: number): number[] {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: HEIGHT })
+        document.body.innerHTML = '<section data-planner-screen></section>'.repeat(4)
+        const heights = [first, HEIGHT, HEIGHT, HEIGHT]
+        const tops = heights.map((_, i) => heights.slice(0, i).reduce((a, b) => a + b, 0))
+        document.querySelectorAll<HTMLElement>('[data-planner-screen]').forEach((el, i) => {
+          el.getBoundingClientRect = () =>
+            ({
+              top: tops[i]! - window.scrollY,
+              bottom: tops[i]! + heights[i]! - window.scrollY,
+              height: heights[i]!,
+            }) as DOMRect
+        })
+        scrollBy.mockImplementation((o) => scrollToY(window.scrollY + o.top!))
+        return tops
+      }
+
+      /** The page at `y`, at rest a second. */
+      function restAt(y: number): void {
+        scrollToY(y)
+        vi.advanceTimersByTime(1000)
+      }
+
+      /**
+       * Each recorded step at its recorded time and size, then a second for the last sprint to
+       * land and the page to rest; how many times the page moved on.
+       */
+      function replay(steps: Step[]): number {
+        let moves = 0
+        let was = sprinting()
+        let t = steps[0]![0]
+        for (const [at, deltaY] of steps) {
+          vi.advanceTimersByTime(at - t)
+          t = at
+          window.dispatchEvent(new WheelEvent('wheel', { deltaY, cancelable: true, bubbles: true }))
+          if (sprinting() && !was) moves++
+          was = sprinting()
+        }
+        vi.advanceTimersByTime(1000)
+        return moves
+      }
+
+      /** How far a swipe takes the page at most, from where it starts. */
+      function reach(steps: Step[]): number {
+        let y = 0
+        let most = 0
+        for (const [, dy] of steps) most = Math.max(most, (y += dy))
+        return most
+      }
+
+      describe('a bad swipe, from a tall screen’s top', () => {
+        for (const [i, swipe] of bad.entries())
+          for (const foot of [300, 600, 900, 1500])
+            it(`holds bad swipe ${i} at the foot it reaches after ${foot}px, and never moves on`, () => {
+              const wrapper = holder()
+              layout(HEIGHT + foot)
+              restAt(0)
+              expect(replay(swipe)).toBe(0)
+              expect(window.scrollY).toBe(foot)
+              wrapper.unmount()
+            })
+      })
+
+      describe('one swipe from an edge at rest', () => {
+        const swipes = [
+          ...bad.map((s, i) => [`bad swipe ${i}`, s] as const),
+          ...single.map((s, i) => [`single swipe ${i}`, s] as const),
+        ]
+        for (const [name, swipe] of swipes) {
+          it(`moves on once from a screen that fits: ${name}`, () => {
+            const wrapper = holder()
+            const tops = layout(HEIGHT)
+            restAt(0)
+            expect(replay(swipe)).toBe(1)
+            expect(window.scrollY).toBe(tops[1])
+            wrapper.unmount()
+          })
+          it(`moves on once from a tall screen’s foot: ${name}`, () => {
+            const wrapper = holder()
+            const tops = layout(HEIGHT + 500)
+            restAt(500)
+            expect(replay(swipe)).toBe(1)
+            expect(window.scrollY).toBe(tops[1])
+            wrapper.unmount()
+          })
+        }
+
+        it('moves on twice for single burst 0, two swipes 107ms apart', () => {
+          const wrapper = holder()
+          const tops = layout(HEIGHT)
+          restAt(0)
+          expect(replay([...single[0]!, ...single[1]!])).toBe(2)
+          expect(window.scrollY).toBe(tops[2])
+          wrapper.unmount()
+        })
+      })
+
+      describe('two swipes, the first reaching a tall screen’s foot', () => {
+        for (let i = 0; i + 1 < double.length; i++)
+          for (const share of [1, 0.5])
+            it(`moves on once: double swipes ${i} and ${i + 1}, the first reaching the foot ${share === 1 ? 'as it ends' : 'halfway'}`, () => {
+              const wrapper = holder()
+              const foot = Math.round(reach(double[i]!) * share)
+              const tops = layout(HEIGHT + foot)
+              restAt(0)
+              expect(replay([...double[i]!, ...double[i + 1]!])).toBe(1)
+              expect(window.scrollY).toBe(tops[1])
+              wrapper.unmount()
+            })
+      })
+    })
   })
 
   it('swallows the wheel during a sprint and until it is quiet after', () => {
@@ -1330,14 +3136,20 @@ describe('useScreenSprint', () => {
     coast(SPRINT_MS + 50)
     expect(at_()).toBe(1300)
     expect(wheeled(1)).toBe('held')
-    // The other way, while the wheel is still busy: not held back.
-    expect(wheeled(-10)).toBe('through')
-    expect(wheeled(-10)).toBe('through')
+    // The other way, while the wheel is still busy: not swallowed, but a push from Food's top
+    // like any other (K345), which moves back to Exercises' top (K116) once it has gone 0.30 of
+    // the window.
+    expect(wheeled(-100)).toBe('held')
+    expect(wheeled(-100)).toBe('held')
+    expect(sprinting()).toBe(false)
+    wheel(-100)
+    expect(landed()).toBe(0)
     wrapper.unmount()
   })
 
   it('holds back a wheel with no way to it, as it does the sprint’s own way', () => {
     const wrapper = holder()
+    scrollToY(200) // inside Exercises, where either way scrolls
     sprintTo(window.scrollY) // a sprint that goes nowhere: no way to turn back from
     expect(wheeled(0)).toBe('held')
     expect(wheeled(-10)).toBe('through')
@@ -1362,7 +3174,7 @@ describe('useScreenSprint', () => {
     wrapper.unmount()
   })
 
-  it('sprints back up to the end of Exercises, at once when motion is reduced', () => {
+  it('sprints back up to the top of Exercises, at once when motion is reduced', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn<(q: string) => MediaQueryList>(
@@ -1374,7 +3186,7 @@ describe('useScreenSprint', () => {
     wheel()
     scrollToY(1100)
     expect(scrollTo).toHaveBeenCalledTimes(1)
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'auto' })
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' })
     wrapper.unmount()
   })
 
@@ -1486,7 +3298,9 @@ describe('useScreenSprint', () => {
     vi.advanceTimersByTime(WHEEL_MS + 1)
     wheel()
     scrollToY(1180) // back up: Exercises' end comes a step into the screens' part
-    expect(landed()).toBe(500) // its end meets the bottom of the window
+    // Its top under the week (K116 on every device): 80px above the page's top, which the
+    // browser holds at 0.
+    expect(landed()).toBe(-80)
     wrapper.unmount()
   })
 
@@ -1540,6 +3354,13 @@ describe('useScreenSprint', () => {
       const list = [{ clientY: y }]
       Object.assign(event, type === 'touchstart' ? { touches: list } : { changedTouches: list })
       window.dispatchEvent(event)
+    }
+    /** A trackpad's push past an end, 40px steps 16ms apart: 240px, 0.30 of the window (K345). */
+    function pushOn(way: 1 | -1): void {
+      for (let i = 0; i < 6; i++) {
+        vi.advanceTimersByTime(16)
+        wheel(way * 40)
+      }
     }
 
     beforeEach(() => {
@@ -1602,27 +3423,30 @@ describe('useScreenSprint', () => {
       expect(copy()).toBeNull()
     })
 
-    it('wraps once a new wheel gesture at the foot has gone a step on, and can’t be turned round', () => {
+    it('wraps once a new wheel gesture at the foot has pushed 0.30 of the window on, and can’t be turned round (K345)', () => {
       const wrapper = holder()
       at(1300)
       const first = wheel(10)
       expect(first.defaultPrevented).toBe(true)
-      expect(copy()).toBeNull() // 10px: not yet a step
-      wheel(30)
+      for (const d of [40, 80, 100]) wheel(d)
+      expect(copy()).toBeNull() // 230px: not yet a push
+      wheel(10) // 240px of the 800px window
       expect(copy()).not.toBeNull()
       expect(wheeled(-10)).toBe('held') // a wrap runs to its end
       expect(landed()).toBe(0)
       wrapper.unmount()
     })
 
-    it('wraps straight back when the wheel turns round as a wrap lands (K89)', () => {
+    it('takes a wheel turned round as a wrap lands as a push back, which wraps back once big enough (K89, K345)', () => {
       const wrapper = holder()
       at(1300)
-      wheel(40)
+      pushOn(1)
       coast(SPRINT_MS + 50, 30)
       expect(at_()).toBe(0)
       expect(wheeled(1)).toBe('held') // the wrap's own momentum, still swallowed
-      expect(wheeled(-40)).toBe('held') // turned round at the top: wraps back up
+      // Turned round at the top: not swallowed, a push up from Exercises' top like any other.
+      expect(wheeled(-120)).toBe('held')
+      wheel(-120)
       expect(landed()).toBe(1300)
       wrapper.unmount()
     })
@@ -1630,7 +3454,7 @@ describe('useScreenSprint', () => {
     it('moves one screen a gesture: the rest of it is swallowed, however it runs (K94)', () => {
       const wrapper = holder()
       at(1300)
-      wheel(40)
+      pushOn(1)
       coast(SPRINT_MS + 50, 30)
       expect(at_()).toBe(0) // wrapped to the top
       // The same gesture's momentum going on, however long: swallowed, no second screen.
@@ -1643,9 +3467,16 @@ describe('useScreenSprint', () => {
     it('takes a new gesture after the wheel was still as the next push (K94)', () => {
       const wrapper = holder()
       at(1300)
+      // Four clicks of a mouse wheel: a push past the end (K345).
+      for (let i = 0; i < 3; i++) {
+        vi.advanceTimersByTime(200)
+        wheel(100)
+      }
+      expect(scrollTo).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(200)
       wheel(100)
       expect(landed()).toBe(0) // the wheel was still while it ran
-      // A new notch: let through, and the page is not at the end it goes past, so it scrolls.
+      // A new notch: let through, and the page is not at the edge it goes past, so it scrolls.
       expect(wheeled(100)).toBe('through')
       expect(copy()).toBeNull()
       wrapper.unmount()
@@ -1667,7 +3498,7 @@ describe('useScreenSprint', () => {
     it('counts a push that began mid-sprint once it has landed, as it goes on (K96)', () => {
       const wrapper = holder()
       at(1300)
-      wheel(40)
+      pushOn(1)
       coast(SPRINT_MS - 100, 40) // momentum while the wrap runs
       for (const d of [2, 8, 14]) wheel(d) // a new swipe starting before it lands
       vi.advanceTimersByTime(150)
@@ -1679,21 +3510,30 @@ describe('useScreenSprint', () => {
     it('lets a new swipe through inside the last one’s momentum once the sprint has landed (K95)', () => {
       const wrapper = holder()
       at(1300)
-      wheel(40)
+      pushOn(1)
       coast(SPRINT_MS + 50, 40)
       expect(at_()).toBe(0)
-      // The momentum cut off by a new swipe: steps drop, then grow.
-      for (const d of [2, 1]) expect(wheeled(d)).toBe('held')
-      expect(wheeled(8)).toBe('held')
-      expect(wheeled(14)).toBe('through') // the second step up: a new push
+      // The coasting cut off by a new swipe: steps drop, then build, two steps running past the
+      // slowest by a pixel a millisecond (SwipeWatch).
+      for (const d of [2, 1, 8, 14, 20]) expect(wheeled(d)).toBe('held')
+      expect(wheeled(24)).toBe('through') // a new push
       wrapper.unmount()
     })
 
-    it('counts a wheel in lines, and wraps up from the top', () => {
+    it('counts a wheel’s clicks in lines, and wraps up from the top at the fourth', () => {
       const wrapper = holder()
       at(0)
-      const event = new WheelEvent('wheel', { deltaY: -3, deltaMode: 1, cancelable: true })
-      window.dispatchEvent(event)
+      const line = () =>
+        window.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: -3, deltaMode: 1, cancelable: true }),
+        )
+      for (let i = 0; i < 3; i++) {
+        vi.advanceTimersByTime(200)
+        line()
+      }
+      expect(scrollTo).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(200)
+      line()
       expect(landed()).toBe(1300)
       wrapper.unmount()
     })
@@ -1703,9 +3543,15 @@ describe('useScreenSprint', () => {
       at(1000)
       wheel(40) // the gesture starts above the foot
       at(1300)
-      expect(wheeled(40)).toBe('through')
+      // It reached Food's foot, the page's end, mid-gesture: held there, however long it runs.
+      expect(wheeled(40)).toBe('held')
+      for (let i = 0; i < 20; i++) {
+        vi.advanceTimersByTime(16)
+        expect(wheeled(40)).toBe('held')
+      }
+      expect(copy()).toBeNull()
       vi.advanceTimersByTime(WHEEL_MS)
-      expect(wheeled(-40)).toBe('through') // up from the foot: an ordinary scroll
+      expect(wheeled(-40)).toBe('held') // up from Food's top, which fits: a push, not yet enough
       wheel(0)
       expect(copy()).toBeNull()
       wrapper.unmount()

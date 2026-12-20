@@ -502,9 +502,11 @@ async function sheetClosed(event: Event): Promise<void> {
       addButton(leftNew)
   else if (shown.value === 'planner' && lastSheet === 'item' && leftItem) {
     const href = itemHref(leftItem.section, leftItem.id)
-    target = [...document.querySelectorAll<HTMLElement>('[data-slot="item-link"]')].find(
-      (a) => a.getAttribute('href') === href,
-    )
+    // In a screen: a copy beyond an end is inert, and on a touch screen the copy of the last
+    // tracker comes before the first (K100), so it would take nothing.
+    target = [
+      ...document.querySelectorAll<HTMLElement>('[data-planner-screen] [data-slot="item-link"]'),
+    ].find((a) => a.getAttribute('href') === href)
   }
   if (!target && opener) target = opener
   target?.focus({ preventScroll: true })
@@ -716,6 +718,15 @@ watchEffect(() =>
 watchEffect(() => {
   document.documentElement.setAttribute('data-rest-look', store.restLook)
   document.documentElement.setAttribute('data-rest-colour', store.restColour)
+})
+// Settings › Labs › Today's border and Fill today's name (K352, K353) on <html>, as the rest
+// days' are: `data-today-border` always, None until the account's is known, and main.css draws
+// the line round today's column for a colour; `data-today-fill` only while a colour is chosen,
+// so the fill keeps its saved value under None and paints nothing.
+watchEffect(() => {
+  const root = document.documentElement
+  root.setAttribute('data-today-border', store.todayBorder)
+  root.toggleAttribute('data-today-fill', store.todayBorder !== 'none' && store.todayFill)
 })
 // How many days the view's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
 // width by it for the rows' tallest height and, in Edit plan, which shows the Mon–Sun week, for

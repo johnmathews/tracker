@@ -150,6 +150,60 @@ describe('the day names stay (K344)', () => {
     expect(wrapper!.find('[data-slot="day-names-copy"]').exists()).toBe(false)
   })
 
+  it('a 14-day window’s copy lies under its own names while the days move sideways, from a finger’s first sideways move, and over them again at rest (K247, K344)', async () => {
+    vi.useFakeTimers()
+    const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b` }))]
+    mountGrid({ days, marksFor: () => Array(14).fill(null) })
+    const copy = () => wrapper!.get('[data-slot="day-names-copy"]').classes()
+    const table = wrapper!.get('table')
+    const touch = (type: string, x: number, y: number) =>
+      table.trigger(type, { touches: type === 'touchend' ? [] : [{ clientX: x, clientY: y }] })
+    // A drag up the page: the copy stays over them.
+    await touch('touchstart', 100, 100)
+    await touch('touchmove', 101, 88)
+    expect(copy()).toContain('folded:z-4')
+    await touch('touchend', 101, 88)
+    // Sideways: under them before the days have moved.
+    await touch('touchstart', 100, 100)
+    await touch('touchmove', 88, 101)
+    expect(copy()).toContain('folded:z-2')
+    // However long the finger stays, until it lifts and the days have rested.
+    vi.advanceTimersByTime(STRIP_REST_MS * 3)
+    await nextTick()
+    expect(copy()).toContain('folded:z-2')
+    await touch('touchend', 88, 101)
+    await table.trigger('scroll')
+    vi.advanceTimersByTime(STRIP_REST_MS - 10)
+    await nextTick()
+    expect(copy()).toContain('folded:z-2')
+    vi.advanceTimersByTime(20)
+    await nextTick()
+    expect(copy()).toContain('folded:z-4')
+    // A scroll of the days (an arrow's), until its scrollend.
+    await table.trigger('scroll')
+    expect(copy()).toContain('folded:z-2')
+    await table.trigger('scrollend')
+    expect(copy()).toContain('folded:z-4')
+    vi.useRealTimers()
+  })
+
+  it('a 14-day window’s copy lies under its own names while the keyboard is on one, so its focus ring shows (K223, K344)', async () => {
+    const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b` }))]
+    mountGrid({ days, marksFor: () => Array(14).fill(null) })
+    const copy = () => wrapper!.get('[data-slot="day-names-copy"]').classes()
+    const name = wrapper!.get<HTMLElement>('[data-slot="rest-day-button"]').element
+    // By the keyboard, so the browser shows the ring. jsdom judges that by the last input it
+    // saw, which another test's touches leave as a press: say so for it.
+    const matches = name.matches.bind(name)
+    vi.spyOn(name, 'matches').mockImplementation((sel) => sel === ':focus-visible' || matches(sel))
+    name.focus()
+    await nextTick()
+    expect(copy()).toContain('folded:z-2')
+    name.blur()
+    await nextTick()
+    expect(copy()).toContain('folded:z-4')
+  })
+
   it('a 14-day window gets an aria-hidden copy of its names, with no buttons, a press marking the rest day', async () => {
     const days = [...DAYS, ...DAYS.map((d) => ({ ...d, key: `${d.key}b` }))]
     const rest = days.map((_, i) => i === 3)
@@ -162,12 +216,19 @@ describe('the day names stay (K344)', () => {
       days.map((d, i) => (rest[i] ? `${d.name}rest` : d.name)),
     )
     expect(names[3]!.attributes('data-rest')).toBe('')
-    // Shown only once the grid's own names have gone up past it.
-    expect(copy.classes()).toContain('invisible')
+    // Always drawn, over the grid's own names in their place, so it stands at the band's foot in
+    // the frames before a scroll event says the names have gone (iOS Safari), letting a press
+    // through to the names under it until then.
+    expect(copy.classes()).not.toContain('invisible')
+    expect(copy.classes()).toEqual(
+      expect.arrayContaining(['folded:z-4', 'folded:pointer-events-none']),
+    )
     // Held upright the grid's place is a one-cell grid the copy shares, and the grid's own row no
-    // longer sticks inside the grid, which scrolls sideways.
+    // longer sticks inside the grid, which scrolls sideways: it lies over the copy, in its place.
     expect(wrapper!.element.classList).toContain('folded:grid')
-    expect(wrapper!.get('thead > tr').classes()).toContain('folded:static')
+    expect(wrapper!.get('thead > tr').classes()).toEqual(
+      expect.arrayContaining(['folded:relative', 'folded:top-0', 'folded:z-3']),
+    )
     await names[5]!.trigger('click')
     expect(wrapper!.emitted('toggle-rest')).toEqual([[5]])
     // The rest-day buttons stay the grid's: one a day.
@@ -185,6 +246,64 @@ describe('the day names stay (K344)', () => {
     await names[0]!.trigger('click')
     await names[2]!.trigger('click')
     expect(wrapper!.emitted('toggle-rest')).toEqual([[2]])
+  })
+})
+
+describe('TrackerGrid, today’s column (K352)', () => {
+  const today = DAYS.map((d, i) => ({ ...d, isToday: i === 2 }))
+  const todays = (cells: Element[]) => cells.map((c) => c.getAttribute('data-today') === 'true')
+  const only = (n: number, at: number) => Array.from({ length: n }, (_, i) => i === at)
+
+  it('flags today’s heading and today’s cell in every row, and no other column', () => {
+    mountGrid({ days: today })
+    expect(todays([...document.querySelectorAll('[data-testid="day-head"]')])).toEqual(only(7, 2))
+    for (const row of document.querySelectorAll('tbody > tr'))
+      expect(todays([...row.querySelectorAll('td')])).toEqual(only(7, 2))
+  })
+
+  it('places today inside an empty tracker’s row, which carries the rule across the days (K338)', () => {
+    mountGrid({
+      days: today,
+      items: [],
+      add: { text: 'Add an exercise', label: 'Add an exercise' },
+    })
+    const row = document.querySelector('[data-slot="empty-row"]')!
+    const across = row.querySelector<HTMLElement>('td[colspan]')!
+    expect(across.getAttribute('data-today')).toBe('true')
+    expect(across.style.getPropertyValue('--today-from')).toBe('28.5714%')
+    expect(across.style.getPropertyValue('--today-span')).toBe('14.2857%')
+    // The Add's own cell, in the name column, is never today's.
+    expect(row.querySelector('td:not([colspan])')!.hasAttribute('data-today')).toBe(false)
+  })
+
+  it('leaves an empty tracker’s row unflagged in a week without today', () => {
+    mountGrid({ items: [], add: { text: 'Add an exercise', label: 'Add an exercise' } })
+    expect(document.querySelector('[data-slot="empty-row"] td[data-today]')).toBeNull()
+  })
+
+  it('flags today in the copy of a sideways grid’s names (K344)', () => {
+    const days = [...DAYS, ...DAYS.map((d, i) => ({ ...d, key: `${d.key}b`, isToday: i === 6 }))]
+    mountGrid({ days, marksFor: () => Array(14).fill(null) })
+    const names = [...document.querySelectorAll('[data-slot="day-head-copy"]')]
+    expect(todays(names)).toEqual(only(14, 13))
+  })
+
+  it('flags today in a folded group’s cells and places it in an open group’s heading (K277)', async () => {
+    mountGrid({
+      days: today,
+      groups: true,
+      reduced: true,
+      items: [
+        { id: 'pu', name: 'Push Ups', target: 3, group: 'Push' },
+        { id: 'sw', name: 'Sideways', target: 3, group: 'Push' },
+      ],
+    })
+    const heading = () => document.querySelector('tr[data-row-kind="group"]')!
+    expect(todays([...heading().querySelectorAll('[data-testid="group-day"]')])).toEqual(only(7, 2))
+    await wrapper!.get('[data-slot="group-toggle"]').trigger('click')
+    const across = heading().querySelector<HTMLElement>('td[colspan]')!
+    expect(across.getAttribute('data-today')).toBe('true')
+    expect(across.style.getPropertyValue('--today-from')).toBe('28.5714%')
   })
 })
 

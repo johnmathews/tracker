@@ -103,7 +103,10 @@ labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `sr
 (`src/composables/barReveal.ts`, Escape out of the floating navbar, with the bar's id, `barDown`
 and `focusEditToggle`), `useTrackerLinks` (`src/composables/trackerLinks.ts`, a tracker's Work and
 Add by the week, K296), `useTrackerOnShow` (`src/composables/trackerOnShow.ts`, the tracker on show
-that the band's icons and Edit plan's bar act on, K316), `useDeleteTracker`
+that the band's icons and Edit plan's bar act on, K316), `fitBandName`
+(`src/composables/barReveal.ts`, the band's name sized to fit its room, K350),
+`useKeyboardViewport` (`src/composables/useKeyboardViewport.ts`, the part of the screen a dialog
+sits in with the keyboard up, K355), `useDeleteTracker`
 (`src/composables/deleteTracker.ts`, Delete tracker asked first, K122), `useTightList` (`src/composables/tightList.ts`, a list taller than the
 window marked `data-tight`, K303) and `useFullscreen`
 (`src/composables/fullscreen.ts`, the browser's full screen). The Profile page and the bar's profile
@@ -179,14 +182,20 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       by its dates or its number (K131), and "View current week" after the › while
 │                       another week is on screen (K130); then the BarActions, icons only, each
 │                       name in a Tooltip, or under it with Settings › Labs' Names under the
-│                       icons (K336): Add tracker (in Edit plan only, K124), then the tracker
+│                       icons (K336), in three `data-slot="bar-group"` boxes (K351): the
+│                       tracker's, Add tracker (in Edit plan only, K124) and the tracker
 │                       on show's Delete tracker (Edit plan only, not on a short
-│                       screen; useTrackerOnShow, useDeleteTracker, K316, K318), Settings, Programmes (K160), Ask
-│                       (only while the API answers questions, K336), Print…
-│                       and Full screen (useFullscreen, where the browser has one), both left out
-│                       below 640px wide (K160), and Profile, which opens the profile Menu: Signed in
-│                       as, Profile and Sign out (useSignOut, K106); the week's keys E, Esc,
-│                       F, P, S and A, ← and → (useShortcuts, K91, K109, K133, K178), and a sideways swipe for the week on a touch screen other than a phone's strip of days or on a trackpad (useWeekSwipe, K231, K252, K272); full width, sized by main.css's --bar-* (K47, K49); on the
+│                       screen; useTrackerOnShow, useDeleteTracker, K316, K318); the pages',
+│                       Programmes (K160) and Ask (only while the API answers questions, K336);
+│                       the page's, Settings, Print… and Full screen (useFullscreen, where the
+│                       browser has one), both left out below 640px wide (K160), and Profile,
+│                       which opens the profile Menu: Signed in as, Profile and Sign out
+│                       (useSignOut, K106); with Settings › Labs › Tracker name as the title on
+│                       (K350), the band's line drawn again in Edit plan: the gear, the tracker
+│                       on show's + and its name as a TitleField, the tracker's group laid out
+│                       unseen on the week so `--bar-groups-w` is the same; the week's keys E,
+│                       Esc, F, P, S and A (A adds to the tracker on show, K346), ← and →
+│                       (useShortcuts, K91, K109, K133, K178, K346), and a sideways swipe for the week on a touch screen other than a phone's strip of days or on a trackpad (useWeekSwipe, K231, K252, K272); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until the edit toggle opens Edit plan,
 │                       where the same toggle, pressed but drawn the same, starts the bar
 │                       (K293, K294, K315, §6.6); on a
@@ -272,7 +281,10 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       under it as a quiet link when folded (K130, K235); at its left end
 │                       the edit toggle and Add for the tracker on show, at its right end that
 │                       tracker's Work (K293, K296, K304); folded, the title kept clear of
-│                       both ends (K300)
+│                       both ends (K300); with Tracker name as the title on (K350), one line
+│                       whose title is the tracker on show's name, centred in the band
+│                       (`band-name`, `aria-hidden`, fitted by barReveal's fitBandName), View
+│                       current week after it, and Work in an end `--bar-groups-w` wide
 └── TrackerSection.vue  one per tracker the week shows, in position order (K123): its
     │                   SectionHeader with the tracker's name; in Edit plan the title as a
     │                   TitleField that renames the tracker (Enter or a press away saves,
@@ -280,7 +292,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
     │                   day", from the kind's itemsLabel) after it while Daily goal is on and
     │                   the kind has a target (K85, K309); Delete tracker is the
     │                   bar's (K316), and Add is the week's + (K318); on the screens "Back to <previous>" on its title line
-    │                   and "Go to <next>" at its foot (K42); on a short screen the line starts
+    │                   and "Go to <next>" at its foot (K42), the title line sr-only and no
+    │                   "Back to" with Tracker name as the title on (K350); on a short screen the line starts
     │                   with the edit toggle and Add and ends with Work, or in Edit plan the
     │                   week's button (K295, K298, K304); `data-tight` on a list taller than
     │                   the window (useTightList, K303)
@@ -378,6 +391,9 @@ the settings.
 | `sectionLook`, `sectionLookKnown` | the sync store: server and per-user cache | How the activity page sets its sections apart (Settings › Labs, K325): `'tiles'` by default and until the account's is read; sent only once known. ItemPage reads it as `data-section-look` |
 | `shadeWeeks`, `shadeWeeksKnown` | the sync store: server and per-user cache | Shade even weeks (K301): `false` by default and until the account's is read; sent only once known |
 | `iconNames`, `iconNamesKnown` | the sync store: server and per-user cache | Names under the icons (Settings › Labs, K336): `false` by default and until the account's is read, so the bar's and the week band's icons are alone, each name in a Tooltip; sent only once known. AppNavbar passes it to each BarAction (`named`) and the bar's edit toggle, WeekHeader to the band's toggle, + and Work (IconButton's `name`) |
+| `nameTitle`, `nameTitleKnown` | the sync store: server and per-user cache | Tracker name as the title (Settings › Labs, K350): `false` by default and until the account's is read, so the band shows the week; sent only once known |
+| `todayBorder`, `todayBorderKnown` | the sync store: server and per-user cache | Today's border (Settings › Labs, K352): `'none'` by default and until the account's is read, or `orange`, `pale-red`, `ink`, `violet` or `sand`; sent only once known |
+| `todayFill`, `todayFillKnown` | the sync store: server and per-user cache | Fill today's name (Settings › Labs, K353): `false` by default and until the account's is read; sent only once known. App sets `data-today-fill` only while a border colour is chosen |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
@@ -407,6 +423,15 @@ and `plannedIn` whether a day's week plans an item; a day that doesn't has no bo
 week holding the last column, which Edit plan, the item pages and a programme's week link use. A
 rolling `label` is "Last 7 days" on the window ending today, else the window's dates (K246), and
 `nowLabel` says "View today" there. App sets `--days` on the root for the grid's row height.
+
+**The day names stay (K344).** On screen a grid's heading row is a subgrid row, `sticky` at
+`--grid-stick` (the band's height on the week, the bar's in Edit plan), so the names stay while
+the rows scroll under them. A grid that scrolls sideways (a phone's strip, a 14-day window folded)
+is the scroll container its row would stick in, so it holds an `aria-hidden` copy of the names
+instead (`data-slot="day-names-copy"`), sticky at the same place. The copy always lies over the
+grid's own names (z-4), so the browser's own sticky places it with no wait for the page to hear of
+a scroll; it lies under them (z-2) only while the days scroll sideways and the names haven't gone
+up, and while the keyboard is on a name. A press on a name in it goes to the name's own button.
 
 **Shade and slide (K248–K250, K270, K271, K301).** In a rolling view each day's `shade` is true when
 Shade even weeks is on (`shadeWeeks`, off by default and until the account's is read) and its week's ISO
@@ -917,7 +942,10 @@ and `restColour`, each kept only when it is one of its choices, and `shadeWeeks`
 when it is a boolean; a file without it leaves Shade even weeks unset, which reads as off. It may
 also carry `sectionLook` (Labs), kept only when it is `tiles`, `dividers` or `bands`; a file without
 it leaves it unset, which reads as tiles; and `iconNames` (Labs, K336), kept only when it is a
-boolean; a file without it leaves it unset, which reads as icons only.
+boolean; a file without it leaves it unset, which reads as icons only. `nameTitle` and `todayFill`
+(Labs, K350, K353) are each kept only when they are a boolean, and `todayBorder` (K352) only when it
+is `none` or one of the five colours; a file without one leaves it unset, which reads as off, or as
+None, and any other value is left out.
 
 A file of version 6 or older holds one document per item. `parseExport` puts each one at its
 tracker's first week (D3), so every week shows it, as the `-v6` cache move does. The first week
@@ -995,8 +1023,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   week shows is a screen (K123), the page sprints between them, and the navbar keeps out of sight until it is
   wanted (K24, K25; §6.6). Edit plan has a sticky navbar (K27) and is one tracker per screen under
   it too (K99), full width at the week's sizes, its rows and boxes the size the view gives them (K281). Settings has no navbar (K52) and is full
-  width in rows like the week (K51), and an item's page follows it, rows and all (K64, K65). The navbar keeps the week controls with View current week after them (K130), Ask,
-  Add tracker (Edit plan only, K124), Settings, Programmes (K160), Print…, Full screen and Profile (K106). Below 640px wide Print and Full screen are left out (K160).
+  width in rows like the week (K51), and an item's page follows it, rows and all (K64, K65). The navbar keeps the week controls with View current week after them (K130), then three
+  groups (K351): Add tracker (Edit plan only, K124) and Delete tracker; Programmes (K160) and Ask;
+  Settings, Print…, Full screen and Profile (K106). Below 640px wide Print and Full screen are left out (K160).
 - **Light and dark themes.** The handoff is dark-only. Settings offers System (the default, which
   follows `prefers-color-scheme` live), Light and Dark. `App.vue` toggles a `dark` class on
   `<html>`; `public/theme-init.js` applies the saved choice before first paint so a dark preference
@@ -1025,7 +1054,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds one row, Activity sections, a SegmentedControl of Tiles, Dividers and Bands with a hint under it, saved with the account like the others. All three are saved with the account and sync as settings. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds five controls, each with a hint under it and saved with the account like the others: Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Names under the icons (K336), a Switch; Tracker name as the title (K350), a Switch; Today's border (K352), a RadioCard of None and five colours, each with a swatch (`RadioCardTodaySwatch`); and Fill today's name (K353), a Switch shown only while a border colour is chosen. All five sync as settings. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1202,8 +1231,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   Esc or the hidden button (reading "Done") turns Edit plan off. No long press, double-click or
   handle opens it (K292). `useShortcuts`
   (`src/composables/shortcuts.ts`) carries the week's keys: E, Esc (full screen first, then Edit
-  plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for Ask, or in Edit plan the new item page of the tracker on show, as the week's + opens it, or
-  on a short screen the Add button of the screen showing most (K109, K318), and ← and → for the previous and the next week, unless
+  plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for the new item page of the tracker on show, as the week's + opens it, in
+  both modes, or on a short screen the Add button of the screen showing most (K318, K346; Ask has
+  no key), and ← and → for the previous and the next week, unless
   focus is in a grid, a SegmentedControl, tabs, a menu, a list or a slider, which move by the
   arrows themselves (K133). On a touch screen `useWeekSwipe` (`src/composables/weekSwipe.ts`)
   does the same for a sideways swipe (K231), but on a phone's strip of days, which scrolls (K252): passive touch listeners judge the finger when it
@@ -1226,7 +1256,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   popover, and with a handler that took it first (`defaultPrevented`); a field counts as the
   page's, since none of these pages uses Esc in one. New tracker's page keeps its own Escape
   (K322), which runs first. Edit plan's
-  bar holds, after Add tracker, the tracker on show's Delete tracker ("Delete tracker, Strength",
+  bar's first group holds, after Add tracker, the tracker on show's Delete tracker ("Delete tracker, Strength",
   asked first), a BarAction that follows the tracker as the screens move (`useTrackerOnShow`,
   K316); it has no Add, since the week's + and the A key open the add page (K318). On a
   short screen, whose bar is out of sight, each title line keeps its + and More (K284). Edit plan
@@ -1469,17 +1499,33 @@ sprint takes it off the window's top, so each screen rests just under it. `useSc
 page from resting across two screens. A wheel or a fling sprints as soon as the line between two
 screens is a step (4% of the window, at least 16px) inside it, while it is still moving (K45); a finger on the
 screen waits until it lifts; a scrollbar drag or the keyboard 120ms after the scroll stops (K38).
-`sprintTarget` picks the place, in the direction of travel, and `sprintTo` moves there in 260ms,
-eased out, setting the position each frame so a fling's momentum can't carry the page past it. A
-push moves one screen (K94, K95). Once a wheel gesture (events less than 150ms apart) has moved
-one, it is `spent` and its momentum is swallowed, but `MomentumWatch` still looks for a new push
-in it: steps that fall below 70% of their peak and then rise twice, or a mouse wheel's click after
-100ms of silence, judged by speed (px a ms) so steps the browser sends merged mid-sprint can't
-pass for one. A new push moves on once the sprint has landed; nothing queues while one runs (K96).
+`sprintTarget` picks the place, in the direction of travel, and `sprintTo` moves there, setting the
+position each frame so a fling's momentum can't carry the page past it. With a mouse or a
+trackpad it takes `SPRINT_MS` (260ms), eased out; on a touch screen it takes `slideMs`, eased in
+and out (K357, below).
+A wheel moves on by edge push (K345). A scroll inside a screen stops at its edge (`edgeOf`: its
+foot at the window's foot going down, its top under the band going up), and the rest of that
+gesture is held there: `EdgePush.arrive()` marks the swipe (`SwipeWatch`, below) that moved the
+page, and the rest of it, its momentum or a fast spin, is swallowed. Moving on takes a fresh push from the edge:
+`EDGE_CLICKS` (4) clicks of a mouse wheel, or `EDGE_WHEEL_SHARE` (0.30) of the window under the
+band on a trackpad. `push()` adds each step and forgets the sum after `EDGE_RESET_MS` (650ms)
+without one, when the wheel turns back, or at another screen's edge. A mouse wheel's click (a step
+of `CLICK_PX`, 50px, or more after `CLICK_GAP_MS`, 100ms, of silence, or any step in lines) is a
+push of its own. `SwipeWatch` tells a trackpad's new swipe from the rest of the last, by a rule
+fitted to a recording of a MacBook trackpad (`src/composables/__tests__/fixtures/
+trackpad-swipes.json`): a step after `SWIPE_GAP_MS` (90ms) of silence, or, once a swipe is
+`SWIPE_MIN_MS` (200ms) old, a rebuild of speed inside its coasting (two steps running at least
+1px/ms and twice as fast as the slowest since its speed fell to a quarter of its peak). A step
+back under `SETTLE_PX` (6px) from a swipe that has moved the page is the fingers settling, and is
+held. The same rule serves a new push inside a move's momentum (K95); `MomentumWatch` serves the
+week's sideways swipe (K272). Nothing moves on while a sprint runs (K96). `moveOn` sprints to the next screen's top
+(`rest`) both ways, or wraps round (K92); the wrap rests on a screen's top in both directions too.
+A scroll the wheel didn't make (a fling, an uncancellable step, a scrollbar drag, the keyboard)
+still goes through `sprintTarget`, which sends a move up to the earlier screen's top (K116).
 The screens scroll the wheel themselves (K108): a step they let through is cancelled and scrolled
 by `window.scrollBy`, because Chrome lets a page cancel only a scroll sequence's first wheel event
 and sends the rest uncancellable once that one goes through, which left a swipe's momentum free to
-drift the page into a second sprint. A pinch (Ctrl), a mostly sideways step (a Mac's Back and
+carry the page past the edge. A pinch (Ctrl), a mostly sideways step (a Mac's Back and
 Forward), a step over an inner area that can scroll that way, and one already uncancellable stay
 the browser's (`ownWheel`). A wheel the other way stops the sprint and scrolls back (K89). After a resize or rotation, the page
 settles on the screen that fills more of the window (K40). It replaced `scroll-snap-type: y mandatory`, which a mouse wheel couldn't
@@ -1505,6 +1551,52 @@ than 0.3px a ms over the last 100ms, or still, and `turnTarget()` finds the drag
 of the window, snapping is off. On `touchend` the browser's smooth `scrollTo` carries the page to
 the next snap point the way it went, and snapping comes back on when it rests there, or after
 `GLIDE_MS`. A faster finger turns snapping back on, so a fling stays iOS's own. A `touchcancel` counts as a lift.
+A finger moves on by edge push too (K345). While the page rests on a screen, `guard()` sets the
+other screens' snap points aside, so a swipe or a fling that scrolls a tracker comes back to its
+edge and never leaves it; `unguard()` restores them. At an edge, the first `touchmove` that goes
+`TAP_SLOP_PX` (8px) is cancelled, since iOS lets a page cancel only a touch's first move and a
+tap's finger shifts a few pixels, and the script takes the touch: snapping goes off, and the
+screens and the copies beyond each end follow the finger by a transform damped by `rubberBand`
+(0.55 at first, less as the pull grows). A row of day names that has stuck under the band
+(K344) holds its place, and one that has not moves with its screen until it does (`stretch`,
+`stuckAt`); the copies of the names on sideways grids are raised over the grids' own (`raise`).
+On lift, `pullTarget` moves on after a pull of `EDGE_TOUCH_SHARE` (0.32) of the whole window, the
+finger's own travel counted, or `FLICK_SHARE` (0.12) when the finger is still going at
+`FLICK_SPEED` (0.5px/ms) as it lifts. A shorter pull springs back (`springBack`): a script loop
+that sets the stretch frame by frame over `SPRING_MS` (400ms) along `slideEase`, so the day names
+stand where they would stick in each frame; at once when motion is reduced. A slow drag never
+turns past the edges of the screen it began on. A drag the browser carries past the edge by
+`EDGE_TOUCH_SHARE` of the window moves on, and a shorter one comes back to the edge (`overrun`,
+by a smooth `scrollTo`, which keeps the browser's own speed).
+
+**Only the current tracker shows (K356).** `currentTracker` (`screenSprint.ts`) names the tracker
+the band names; `useTrackerOnShow` reads it. Every other tracker's screens and the copies beyond
+the ends and round the wrap carry `data-tracker-off`, which main.css hides at opacity 0.01 (not
+0: WebKit drops a screen's painting at 0) on the week's screens, with a 100ms fade out and a 150ms
+fade in (`FADE_OUT_MS`, `FADE_MS`), at once under reduced motion. A clear `::after` cover stops
+taps on a hidden tracker; the screens keep their place, snap points and place in the accessibility
+tree. A move makes its target current as it starts (`sprintTo`, `glide`, a wrap), and a scroll no
+one sprints makes the tracker showing most current (`followCurrent`). A pull swaps at the move-on
+point with the finger still down (`swapPull`, `pullReach`, `SWAP_SLACK_PX` 8, `FLICK_KEEP` 0.5),
+and swaps back when it falls short. Keyboard focus into a hidden tracker makes it current at once.
+Nothing is hidden on a short screen or in Edit plan, and the band, the bar and dialogs are never hidden.
+
+**Touch slides (K357).** On a touch screen `sprintTo` takes `slideMs`: `TOUCH_SLIDE_MS` (500ms)
+along `slideEase`, a cubic ease in and out, or longer where its middle would pass `PULL_PACE` (a
+sixth of the window a frame), which is a slide of more than about 1.7 windows. `FRAME_CAP_MS`
+(20ms) caps each frame's step of the course, so a late frame carries on from where the last
+left off. It covers a pull's move on, the arrows and a wrap. The browser-driven glides (`scrollTo`
+with `behavior: 'smooth'`: the slow-drag turn of K103, `overrun`, the glide of K116) keep the
+browser's speed.
+
+**The keyboard on a phone (K355).** `useKeyboardViewport` (`src/composables/`) reads
+`visualViewport` while a dialog is open and gives the part of the screen that shows: its `top`,
+`height` and the `bottom` the keyboard covers. It is null while nothing is hidden (a laptop, no
+keyboard) and while pinch-zoomed. On a phone (folded) `PageDialog` takes its top and height from it; the card dialogs
+(Dialog, ChangeSheet, RunActionSheet) take `cardInView` (`ui/dialog/index.ts`), which centres the
+card in that part and caps its height there. When the keyboard opens, the focused field scrolls
+into the dialog's view.
+
 When a swipe rests partway into a different screen than the last one it rested on (`restingOn`),
 `place(swiped)` glides on to that screen's top (K116). The app's own moves set `restingOn` so they
 stay where they chose: `focusOnScreen()` rests the page on the focused element's screen
@@ -1513,7 +1605,9 @@ stay where they chose: `focusOnScreen()` rests the page on the focused element's
 (K111, K319); `screenInView()` names the screen showing most under the band, and App.vue notes it the
 moment `configMode` flips (a sync watcher) and calls `restOnScreen()` once the new layout has
 rendered (a post watcher), so Edit plan on or off keeps the tracker on show (K115); AppNavbar's
-A key presses that screen's `[data-add]` (K109). Custom variants in main.css carry
+A key (`addHere`) opens the add page of the tracker on show, as the band's + does, while the
+band or Edit plan's bar is in sight, or else presses the `[data-add]` of the screen showing most;
+a short screen's band, a pixel tall, counts as out of sight (K346). Custom variants in main.css carry
 the layout, all screen-only so paper keeps the table: `screen:` (the WeekGrid is a CSS grid),
 `full:`, `edit:` (Edit plan's screens, K99), `folded:` (upright under 1000px wide, or under 760px
 wide) and `short:` (landscape, 540px tall or less, on the week's screens and Edit plan's alike,
@@ -1536,7 +1630,7 @@ K284), where each tracker's title is a line above its grid whether the week fold
   boxes stay the size the view it was opened from gives them, so opening and closing it moves no
   row. main.css gives `.edit-screens` the planner's row rules (least 56px, 52px short, less in a
   tight list, K303; tallest
-  82u or 1.25 × the view's day width), working the day width out from `--view-days`, the view's day
+  82u, 74g with a mouse, or 1.25 × the view's day width, K347), working the day width out from `--view-days`, the view's day
   count that App puts on the root (`windowLength`, 7 or 14), not the seven on show. Edit plan's
   screens fill as the week's do (`edit:` beside `full:` in `SCREEN_GRID`, TrackerSection and
   TrackerGrid's `max-height`), and `--mark-max`, 86% of the view's day width (128px folded, where
@@ -1583,11 +1677,16 @@ K284), where each tracker's title is a line above its grid whether the week fold
 - **The grid.** `TrackerGrid` makes the table `display: grid` with its row groups and rows
   `display: contents`, so the cells place themselves and gridNav still walks `table.rows`. Rows
   share the height (`minmax(--grid-row-min, 1fr)`), and a `max-height` of the rows at
-  `--grid-row-max` plus the header row's `--grid-head-h` stops them at 82u, or 1.25 × a day's
-  width where that is less (K110). Every screen's content starts at its top, with the arrow
+  `--grid-row-max` plus the header row's `--grid-head-h` stops them at `--grid-row-cap`, or 1.25 × a day's
+  width where that is less (K110). The cap is 82g; inside `(hover: hover) and (pointer: fine)` it
+  is 74g, and `--grid-row-max` never falls under the name's line plus the note's plus 12px, so a
+  two-line row keeps its room (K347). Every screen's content starts at its top, with the arrow
   to the next screen at its foot (K114). Each day cell is a size container that `DayMark fill` fills (86%, up to 128px). Folded,
-  each `TrackerRow` sets `--line-row` and `--box-row`, the two grid lines it takes. There is no
-  band for today (K36).
+  each `TrackerRow` sets `--line-row` and `--box-row`, the two grid lines it takes. By default nothing
+  marks today (K36). With Settings › Labs › Today's border on a colour, App sets
+  `data-today-border` (and `data-today-fill`) on the root, main.css maps it to `--today-line` and
+  `--today-on`, and every cell of today's column carries `data-today`; a cell across several days
+  draws the line at `--today-from` and `--today-span` (`todayAt`), so it never breaks (K352, K353).
 - **A tight list (K303).** `useTightList` (TrackerSection) marks a screen `data-tight` while its
   list ends more than a pixel below the screen's least height (the window under the band). It
   measures with the mark taken off and puts it back before the browser paints, so tightening
@@ -1613,8 +1712,9 @@ K284), where each tracker's title is a line above its grid whether the week fold
   other once Vue has drawn it. The band's and the bar's controls take `@mousedown.prevent`, so a
   pointer's press doesn't focus them: on a touch screen a focused control in the sticky band
   scrolled the page up onto the copy of the last screen (K100). `WeekHeader` and `AppNavbar` each
-  name the tracker on show with `useTrackerOnShow` (`src/composables/trackerOnShow.ts`:
-  `trackerInView()` on every scroll and resize, and again when a tracker comes or goes); App calls
+  name the tracker on show with `useTrackerOnShow` (`src/composables/trackerOnShow.ts`, K356): it
+  reads the shared `currentTracker` ref (§6.6), and calls `followCurrent` on every scroll and
+  resize, on mount, and again once the screens are drawn when a tracker is added or deleted; App calls
   their exposed `show(id)` where it has just rested the page on a tracker, so focus coming back
   finds that tracker's icon: the band's Add or Work, or after the new tracker page Add tracker in Edit plan's bar (K318). The bar's
   Delete tracker asks with `useDeleteTracker` (`src/composables/deleteTracker.ts`, K122), then

@@ -55,6 +55,25 @@ for (const { name, viewport } of [
   test.describe(`a phone on its side, ${name}`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true })
 
+    test('a tap into Edit plan makes the copies beyond each end afresh: each holds its screen’s week, inert (K100)', async ({
+      page,
+    }) => {
+      await openApp(page)
+      await settle(page)
+      const copies = page.locator('[data-snap-copy]')
+      await expect(copies).toHaveCount(2)
+      await expect(copies.locator('[data-slot="bar-pull"]')).toHaveCount(0) // the view has none
+      // A tap scrolls nothing, and the browser sends no scrollend: the copies follow Edit plan all
+      // the same (they once stayed as the view drew them until the next scroll).
+      await toggle(page).tap()
+      await expect(page.locator('html.edit-screens')).toHaveCount(1)
+      await settle(page)
+      for (const copy of await copies.all()) {
+        await expect(copy).toHaveAttribute('inert')
+        await expect(copy.locator('[data-slot="bar-pull"]')).toHaveCount(1)
+      }
+    })
+
     test('Edit plan keeps the view’s rows, with chips and notes hidden as there (K284)', async ({
       page,
     }) => {

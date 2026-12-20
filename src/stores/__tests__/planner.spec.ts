@@ -289,6 +289,49 @@ describe('planner store', () => {
     expect([s.iconNames, s.iconNamesKnown]).toEqual([false, false])
   })
 
+  it('reads the header experiment as off until each of its settings is known, and never sends a stand-in', () => {
+    const s = usePlannerStore()
+    expect([s.nameTitle, s.nameTitleKnown]).toEqual([false, false])
+    expect([s.todayBorder, s.todayBorderKnown]).toEqual(['none', false])
+    expect([s.todayFill, s.todayFillKnown]).toEqual([false, false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    const sent = () => s.portableSettings() as Record<string, unknown>
+    for (const key of ['nameTitle', 'todayBorder', 'todayFill']) expect(key in sent()).toBe(false)
+    // The same as the stand-in is still a pick once unknown: it becomes known and goes out, and
+    // each goes out on its own.
+    s.setTodayBorder('none')
+    expect(sent()).toMatchObject({ todayBorder: 'none' })
+    expect('nameTitle' in sent() || 'todayFill' in sent()).toBe(false)
+    s.setNameTitle(false)
+    s.setTodayFill(false)
+    expect(sent()).toMatchObject({ nameTitle: false, todayBorder: 'none', todayFill: false })
+    s.setNameTitle(true)
+    s.setTodayBorder('orange')
+    s.setTodayFill(true)
+    expect(s.savedSettings()).toMatchObject({
+      nameTitle: true,
+      todayBorder: 'orange',
+      todayFill: true,
+    })
+    // Settings without them (an older cache or tab) keep the picks; signing out forgets them.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect([s.nameTitle, s.todayBorder, s.todayFill]).toEqual([true, 'orange', true])
+    expect(sent()).toMatchObject({ nameTitle: true, todayBorder: 'orange', todayFill: true })
+    s.adopt({
+      accent: '#30d158',
+      goals: '',
+      limits: '',
+      nameTitle: false,
+      todayBorder: 'ink',
+      todayFill: false,
+    })
+    expect([s.nameTitle, s.todayBorder, s.todayFill]).toEqual([false, 'ink', false])
+    s.clear()
+    expect([s.nameTitle, s.nameTitleKnown]).toEqual([false, false])
+    expect([s.todayBorder, s.todayBorderKnown]).toEqual(['none', false])
+    expect([s.todayFill, s.todayFillKnown]).toEqual([false, false])
+  })
+
   it('shows tiles until the account’s section look is known, and never sends the stand-in', () => {
     const s = usePlannerStore()
     expect([s.sectionLook, s.sectionLookKnown]).toEqual(['tiles', false])

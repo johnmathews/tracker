@@ -272,9 +272,10 @@ test.describe('a laptop, 1280×800', () => {
     await openApp(page, { moreExercises: 1 })
     await expect(screen(page)).not.toHaveAttribute('data-tight')
     expect((await rowsOnScreen(page, 'exercise')).whole).toBe(6)
-    // Every row one height, sharing the screen, 6px round its lines, the boxes the row less 8px.
+    // Every row one height, sharing the screen up to the laptop's 74g cap (K347), 6px round its
+    // lines, the boxes the row less 8px.
     for (const r of await laptopRows(page)) {
-      expect(r.h, r.name).toBeCloseTo(80, 0)
+      expect(r.h, r.name).toBeCloseTo(74, 0)
       expect(r.padTop, r.name).toBeCloseTo(6, 1)
       expect(r.box, r.name).toBeCloseTo(r.h - 8, 0)
     }

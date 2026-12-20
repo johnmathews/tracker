@@ -129,10 +129,11 @@ for (const { name, viewport, touch } of [
             ['Full screen', 'Full screen'],
           ] as const)
         : []
+      // In their groups (K351): the pages', then the page's own.
       const actions = [
-        ['Settings', 'Settings'],
         ['Programmes', 'Programmes'],
         ['Ask', 'Ask'],
+        ['Settings', 'Settings'],
         ...wide,
         ['Profile', 'Profile'],
       ] as const
@@ -528,4 +529,45 @@ test.describe('a phone upright, 390×844, Edit plan’s bar with Ask on', () => 
       await expect(page.locator('[data-slot="bar"]')).toBeVisible()
     })
   }
+})
+
+// A adds to the tracker on show (K346, K109): the band's + and a short screen's title-line + carry
+// A, Ask has none, and the key opens the new item page for the tracker the screen shows.
+test.describe('the A key on a laptop, 1280×800', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('opens the new item page for the tracker on show, "New food" on Food, and Ask has no key (K346)', async ({
+    page,
+  }) => {
+    await openApp(page, { ask: true })
+    await expect(add(page)).toHaveAttribute('aria-keyshortcuts', 'A')
+    await expect(page.getByTestId('ask-button')).not.toHaveAttribute('aria-keyshortcuts', /.*/)
+    await page.keyboard.press('a')
+    await expect(page).toHaveURL(/#\/new\/exercise$/)
+    await expect(page.getByTestId('item-type')).toHaveText('New exercise')
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    await settle(page)
+    await expect(page).not.toHaveURL(/#\/new/)
+    await expect(page.getByTestId('band-add-exercise')).toBeFocused()
+    await goTo(page, 'diet')
+    await page.keyboard.press('a')
+    await expect(page).toHaveURL(/#\/new\/diet$/)
+    await expect(page.getByTestId('item-type')).toHaveText('New food')
+    await expect(page).not.toHaveURL(/#\/ask/)
+  })
+})
+
+test.describe('the A key on a short screen, 844×390', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+
+  test('presses the title line’s + of the screen showing most (K346, K284)', async ({ page }) => {
+    await openApp(page)
+    await expect(page.getByTestId('line-add-exercise').first()).toHaveAttribute(
+      'aria-keyshortcuts',
+      'A',
+    )
+    await page.keyboard.press('a')
+    await expect(page).toHaveURL(/#\/new\/exercise$/)
+    await expect(page.getByTestId('item-type')).toHaveText('New exercise')
+  })
 })

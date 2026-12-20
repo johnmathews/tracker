@@ -71,7 +71,9 @@ for (const { width, height } of [
       const lines = await nameLines(page)
       expect(lines).toHaveLength(10)
       for (const line of lines) {
-        expect(line.chipBases.length, line.name).toBeGreaterThan(0)
+        // Every row has a chip but Run's: a run has no amount chip (K354).
+        if (line.name === 'Run') expect(line.chipBases, line.name).toHaveLength(0)
+        else expect(line.chipBases.length, line.name).toBeGreaterThan(0)
         for (const base of line.chipBases)
           expect(Math.abs(base - line.nameBase), `${line.name}: the chip’s baseline`).toBeLessThan(
             1,

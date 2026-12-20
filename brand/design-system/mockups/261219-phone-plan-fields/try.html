@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Try it: the plan’s numbers on a phone</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!-- One phone at full size, that works. Open it on an iPhone: the modal fills the screen under
+     the switches. Height (question 2) sets every control's height, each keeping a 44px touch
+     area, which Touch shows. Plan picks today's table or the decided rows (question 1). Type in
+     the boxes (the keypad comes up) and press the choices. On a laptop, Width picks a phone's
+     width (320 is Display Zoom; 600 shows the table, since the page is then wider than 440px).
+     The address takes the same switches: ?ctl=36&kind=cardio&theme=dark&w=320&touch=1. -->
+<style>
+  html, body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .bar-try { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px max(12px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); }
+  .bar-try label { display: inline-flex; gap: 6px; align-items: center; }
+  /* 16px, so iOS doesn't zoom in when a switch is pressed. */
+  .bar-try select { font: inherit; font-size: 16px; min-height: 36px; padding: 2px 4px; color: var(--ink); background: var(--panel); border: 1px solid var(--control-border); border-radius: var(--radius-sm); }
+  .bar-try a { color: inherit; }
+  .wrap { margin: 0 auto; }
+  .wrap[data-fixed] { padding: 16px; }
+  .note { margin: 8px 16px 16px; color: var(--ink-secondary); max-width: 70ch; }
+  .wrap:not([data-fixed]) + .note { display: none; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<form class="bar-try caption" aria-label="Switches">
+  <a href="index.html">Back</a>
+  <label>Height <select name="ctl"><option value="44">Today: 44</option><option value="40">A: 40</option><option value="36" selected>B: 36</option><option value="32">C: 32</option></select></label>
+  <label>Touch <select name="touch"><option value="">Hidden</option><option value="1">Shown</option></select></label>
+  <label>Plan <select name="opt"><option value="now">Today: table</option><option value="a" selected>Rows (decided)</option></select></label>
+  <label>Kind <select name="kind"><option value="strength">Strength</option><option value="cardio">Cardio</option><option value="food">Food</option></select></label>
+  <label>Theme <select name="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>Width <select name="w"><option value="">The screen</option><option value="320">320</option><option value="375">375</option><option value="390">390</option><option value="430">430</option><option value="600">600</option></select></label>
+</form>
+<div class="wrap" id="wrap"><div class="device" id="try"></div></div>
+<p class="note caption">Height sets every control in the modal; each keeps a 44px touch area, and Touch shows it. Type in the boxes and press the choices. At 600 the table shows, since the page is wider than 440px.</p>
+<script src="proto.js"></script>
+<script>
+  const form = document.querySelector('form')
+  const el = document.getElementById('try')
+  const wrap = document.getElementById('wrap')
+  const params = new URLSearchParams(location.search)
+  form.elements.theme.value = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  for (const [k, v] of params) if (form.elements[k]) form.elements[k].value = v
+  let lastW = 0
+  function draw() {
+    const f = Object.fromEntries(new FormData(form))
+    document.documentElement.dataset.theme = f.theme
+    const fixed = Number(f.w) || 0
+    wrap.toggleAttribute('data-fixed', !!fixed)
+    const bar = form.getBoundingClientRect().height
+    const w = fixed || document.documentElement.clientWidth
+    const h = fixed ? (fixed === 320 ? 693 : fixed === 375 ? 667 : fixed === 430 ? 932 : 844) : Math.max(480, innerHeight - bar)
+    wrap.style.width = `${w + (fixed ? 32 : 0)}px`
+    lastW = document.documentElement.clientWidth
+    PF.mount(el, { opt: f.opt, kind: f.kind, ctl: Number(f.ctl), touch: !!f.touch, w, h, fill: true })
+  }
+  form.addEventListener('change', draw)
+  // Only a change of width draws again: the iPhone's keyboard changes the height, not the width.
+  addEventListener('resize', () => { if (document.documentElement.clientWidth !== lastW) draw() })
+  addEventListener('DOMContentLoaded', draw)
+</script>
+</body>
+</html>

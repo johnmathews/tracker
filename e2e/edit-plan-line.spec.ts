@@ -63,12 +63,13 @@ for (const { name, viewport, touch } of [
         await expect(bin).toBeVisible()
         await expect(bin).toHaveText('Delete tracker')
         await expect(bar(page).getByRole('button', { name: add, exact: true })).toHaveCount(0)
-        // Add tracker, then Delete tracker, then Settings; no Add of the tracker's.
+        // Add tracker, then Delete tracker, their group, then Programmes, the next group's (K351);
+        // no Add of the tracker's.
         const names = await bar(page)
           .locator('[data-slot="bar-action"]:visible')
           .evaluateAll((els) => els.map((el) => el.textContent!.trim()))
         const at = names.indexOf('Add tracker')
-        expect(names.slice(at, at + 3), id).toEqual(['Add tracker', 'Delete tracker', 'Settings'])
+        expect(names.slice(at, at + 3), id).toEqual(['Add tracker', 'Delete tracker', 'Programmes'])
         expect(
           names.filter((n) => n.startsWith('Add ')),
           id,
@@ -309,21 +310,30 @@ for (const named of [false, true])
     })
   }
 
-// Ask moves to just before Print… (K336): its tab stop comes after Programmes, on the week's bar
-// floated by the keyboard and in Edit plan.
+// The actions in three groups (K351, request point 6): [Add tracker, Delete tracker] [Programmes,
+// Ask] [Settings, Print…, Full screen, Profile], a gap between groups wider than the gap inside
+// one, on the week's bar floated by the keyboard and in Edit plan. The tab order is the groups'.
 test.describe('a laptop, 1280×800, with Ask on', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('the bar’s order puts Ask after Programmes, its tab stop just before Print… (K336)', async ({
+  /** The gaps between the visible actions, left to right, in px. */
+  async function gaps(page: Page): Promise<number[]> {
+    const boxes = await bar(page)
+      .locator('[data-slot="bar-action"]:visible')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))
+    return boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i]!.right))
+  }
+
+  test('the bar’s actions sit in three groups, Ask after Programmes, the tab stops the groups’ order (K336, K351)', async ({
     page,
   }) => {
     await openApp(page, { ask: true })
     const actions = bar(page).locator('[data-slot="bar-action"]')
     // On the week, the bar the keyboard floats.
     await expect(actions).toHaveText([
-      'Settings',
       'Programmes',
       'Ask',
+      'Settings',
       'Print…',
       'Full screen',
       'Profile',
@@ -332,27 +342,36 @@ test.describe('a laptop, 1280×800, with Ask on', () => {
     await page.keyboard.press('Tab')
     await expect(page.getByTestId('ask-button')).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(page.getByTestId('settings-button')).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(bar(page).getByRole('button', { name: 'Print…' })).toBeFocused()
     await page.keyboard.press('Escape')
-    // In Edit plan, Add tracker and Delete tracker first.
+    // In Edit plan, the tracker's group first.
     await callUpBar(page)
     await expect(actions).toHaveText([
       'Add tracker',
       'Delete tracker',
-      'Settings',
       'Programmes',
       'Ask',
+      'Settings',
       'Print…',
       'Full screen',
       'Profile',
     ])
-    await page.getByTestId('programmes-button').focus()
-    await page.keyboard.press('Tab')
-    await expect(page.getByTestId('ask-button')).toBeFocused()
+    await expect(bar(page).locator('[data-slot="bar-group"]')).toHaveCount(3)
+    // 8u inside a group, 32u between groups: u is 1 at 1280×800.
+    expect(await gaps(page)).toEqual([8, 32, 8, 32, 8, 8, 8])
+    await page.getByTestId('add-tracker-button').focus()
+    for (const next of [
+      'bar-delete-exercise',
+      'programmes-button',
+      'ask-button',
+      'settings-button',
+    ]) {
+      await page.keyboard.press('Tab')
+      await expect(page.getByTestId(next)).toBeFocused()
+    }
     await page.keyboard.press('Shift+Tab')
-    await expect(page.getByTestId('programmes-button')).toBeFocused()
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
-    await expect(bar(page).getByRole('button', { name: 'Print…' })).toBeFocused()
+    await expect(page.getByTestId('ask-button')).toBeFocused()
   })
 })

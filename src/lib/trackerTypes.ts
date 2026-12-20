@@ -156,14 +156,16 @@ export const MEASURE_LABELS: Readonly<Record<MeasureChoice, string>> = {
 }
 
 /**
- * An exercise's two chips, each in its place even when it has none (null): its amount ("3 × 12",
- * "Run") and its weight ("16 kg"). A changed week's chips compare place by place (K287).
+ * An exercise's two chips, each in its place even when it has none (null): its amount ("3 × 12")
+ * and its weight ("16 kg"). A run (K239) has no amount chip on the week (K354), so its place is
+ * null. A changed week's chips compare place by place (K287): a change between a run and a counted
+ * measure reads "none → 3 × 12" or "3 × 12 → none".
  */
 function exerciseChips(e: Exercise): [string | null, string | null] {
   const side = e.perSide ? ' each side' : ''
   const steps = e.measure === 'steps'
   let amount: string | null = null
-  if (e.measure === 'run') amount = 'Run'
+  if (e.measure === 'run') amount = null
   else if (e.duration) {
     const time = durationText(e.duration)
     amount = e.sets ? `${e.sets} × ${time}${side}` : `${time}${side}`
@@ -183,7 +185,8 @@ function cardioChips(c: Cardio): [string | null, string | null] {
  * The chips under an exercise name, in the Chip card's words: "3 × 12" or "3 × 8 each side" with
  * sets, "10 reps a set" or "8 each side" without, "3 sets" without reps, then "16 kg" when
  * weighted. Steps (K238) say so: "3 × 20 steps", "20 steps a set", "20 steps each side". A run
- * (K239) is "Run", then its weight. None at all when it has none of these (no dash).
+ * (K239) has no amount chip (K354), only its weight. None at all when it has none of these (no
+ * dash).
  */
 export function exerciseDetails(e: Exercise): string[] {
   return exerciseChips(e).filter((c) => c !== null)

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=1620 subtitle="A row per choice with a picture of it, a line saying what it means, or short rows in columns, with a swatch when the choice is a colour: the Marks setting, an app’s access, Press animation and Rest day colour; hover and focus" -->
+<!-- @dsCard group="Forms" height=1940 subtitle="A row per choice with a picture of it, a line saying what it means, or short rows in columns, with a swatch when the choice is a colour: the Marks setting, an app’s access, Press animation, Rest day colour and Today’s border; hover and focus" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -70,6 +70,17 @@
   .smark[data-mark="partial"] { color: var(--pen-partial); }
   .smark[data-mark="missed"] { color: var(--pen-missed); }
   .smark .paper { color: var(--canvas); }
+  /* A today swatch in columns (K352, K353): "Sat" inside today's border in the colour, filled with it
+     while Fill today's name is on, its word then in the colour's -on. None has no swatch. */
+  .tswatch { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; box-sizing: border-box;
+    border-radius: 10px; border: 2.5px solid var(--line-of); color: var(--ink); font-size: 15px; line-height: 18px; font-weight: 600; }
+  .tswatch[data-fill] { background: var(--line-of); color: var(--on-of); }
+  .tswatch[data-colour="orange"] { --line-of: var(--today-orange); --on-of: var(--today-orange-on); }
+  .tswatch[data-colour="pale-red"] { --line-of: var(--today-pale-red); --on-of: var(--today-pale-red-on); }
+  .tswatch[data-colour="ink"] { --line-of: var(--today-ink); --on-of: var(--today-ink-on); }
+  .tswatch[data-colour="violet"] { --line-of: var(--today-violet); --on-of: var(--today-violet-on); }
+  .tswatch[data-colour="sand"] { --line-of: var(--today-sand); --on-of: var(--today-sand-on); }
+  @media (max-width: 639px) { .tswatch { width: 44px; height: 44px; } }
 </style>
 </head>
 <body>
@@ -87,6 +98,12 @@
 </div>
 <div class="cell"><p class="caption state">A swatch in columns: Rest day colour in Settings, Green chosen, hover on Blue, keyboard focus on Violet (K218)</p>
   <div class="field"><span class="label" id="l5">Rest day colour</span><div class="choices columns swatches" role="radiogroup" aria-labelledby="l5"><button type="button" role="radio" class="choice short has-swatch" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span class="body name">Green</span><span class="swatch" data-colour="green" aria-hidden="true"><b>Wed</b><i>rest</i></span></button><button type="button" role="radio" class="choice short has-swatch is-hover" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Blue</span><span class="swatch" data-colour="blue" aria-hidden="true"><b>Wed</b><i>rest</i></span></button><button type="button" role="radio" class="choice short has-swatch is-focus" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Violet</span><span class="swatch" data-colour="violet" aria-hidden="true"><b>Wed</b><i>rest</i></span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Sand</span><span class="swatch" data-colour="sand" aria-hidden="true"><b>Wed</b><i>rest</i></span></button></div></div>
+</div>
+<div class="cell"><p class="caption state">A today swatch in columns: Today’s border in Labs, Orange chosen (K352)</p>
+  <div class="field"><span class="label" id="l6">Today’s border</span><div class="choices columns swatches" role="radiogroup" aria-labelledby="l6"><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">None</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span class="body name">Orange</span><span class="tswatch" data-colour="orange" aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Pale red</span><span class="tswatch" data-colour="pale-red" aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Ink</span><span class="tswatch" data-colour="ink" aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Violet</span><span class="tswatch" data-colour="violet" aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Sand</span><span class="tswatch" data-colour="sand" aria-hidden="true">Sat</span></button></div></div>
+</div>
+<div class="cell"><p class="caption state">With Fill today’s name on: each swatch filled, its word in the colour’s own ink (K353)</p>
+  <div class="field"><span class="label" id="l7">Today’s border</span><div class="choices columns swatches" role="radiogroup" aria-labelledby="l7"><button type="button" role="radio" class="choice short" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">None</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Orange</span><span class="tswatch" data-colour="orange" data-fill aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="true" tabindex="0"><span class="dot" aria-hidden="true"></span><span class="body name">Pale red</span><span class="tswatch" data-colour="pale-red" data-fill aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Ink</span><span class="tswatch" data-colour="ink" data-fill aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Violet</span><span class="tswatch" data-colour="violet" data-fill aria-hidden="true">Sat</span></button><button type="button" role="radio" class="choice short has-swatch" aria-checked="false" tabindex="-1"><span class="dot" aria-hidden="true"></span><span class="body name">Sand</span><span class="tswatch" data-colour="sand" data-fill aria-hidden="true">Sat</span></button></div></div>
 </div>
 <script>
 (() => {

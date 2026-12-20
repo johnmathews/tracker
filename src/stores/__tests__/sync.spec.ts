@@ -962,6 +962,63 @@ describe('sync', () => {
     })
   })
 
+  describe('The header experiment (K350, K352, K353)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+    const HEADER = { nameTitle: true, todayBorder: 'pale-red', todayFill: true } as const
+    const PUT = (c: { method: string; path: string }) =>
+      c.method === 'PUT' && c.path === '/settings'
+
+    it('sends the three in one settings write and caches them; another device then reads them', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setNameTitle(true)
+      planner.setTodayBorder('pale-red')
+      planner.setTodayFill(true)
+      await settle()
+      expect(api.paths('PUT')).toEqual(['PUT /settings'])
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, ...HEADER, itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, ...HEADER })
+      expect(api.accounts.get(USER)!.settings).toMatchObject(HEADER)
+
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect([other.planner.nameTitle, other.planner.nameTitleKnown]).toEqual([true, true])
+      expect([other.planner.todayBorder, other.planner.todayBorderKnown]).toEqual([
+        'pale-red',
+        true,
+      ])
+      expect([other.planner.todayFill, other.planner.todayFillKnown]).toEqual([true, true])
+      expect(api.calls.filter(PUT)).toHaveLength(1)
+    })
+
+    it('never sends a setting it has not read, when it starts from an older tab’s cache', async () => {
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: '', limits: '', ...HEADER }
+      api.offline = true
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      expect([planner.nameTitle, planner.todayBorder, planner.todayFill]).toEqual([
+        false,
+        'none',
+        false,
+      ])
+      planner.setDailyGoal(false)
+      await settle()
+      expect(cached().settings).toEqual({ ...PICKS, dailyGoal: false, goals: '', limits: '' })
+      api.offline = false
+      await sync.refresh()
+      const body = api.calls.find(PUT)!.body as object
+      for (const key of Object.keys(HEADER)) expect(key in body).toBe(false)
+      expect(api.accounts.get(USER)!.settings).toMatchObject(HEADER)
+      expect([planner.nameTitle, planner.todayBorder, planner.todayFill]).toEqual([
+        true,
+        'pale-red',
+        true,
+      ])
+    })
+  })
+
   describe('Week view', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
     const PUT = (c: { method: string; path: string }) =>
@@ -2165,6 +2222,20 @@ describe('diff', () => {
     base.settings.shadeWeeks = false
     expect(diff(base, on)).toEqual([{ kind: 'settings' }])
     expect(diff(on, structuredClone(on))).toEqual([])
+  })
+
+  it('finds a changed header experiment setting, and a first pick of each', () => {
+    const picks = { nameTitle: true, todayBorder: 'orange', todayFill: true } as const
+    const firsts = { nameTitle: false, todayBorder: 'none', todayFill: false } as const
+    for (const key of ['nameTitle', 'todayBorder', 'todayFill'] as const) {
+      const on = empty()
+      Object.assign(on.settings, { [key]: picks[key] })
+      expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
+      const base = empty()
+      Object.assign(base.settings, { [key]: firsts[key] })
+      expect(diff(base, on)).toEqual([{ kind: 'settings' }])
+      expect(diff(on, structuredClone(on))).toEqual([])
+    }
   })
 
   it('finds a changed Names under the icons, and a first pick', () => {

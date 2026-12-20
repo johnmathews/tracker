@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
-import { RadioCard, RadioCardSwatch } from '@/components/ui/radio-card'
-import { MARK_KINDS, type MarkSet, type RestColour } from '@/lib/storage'
+import { RadioCard, RadioCardSwatch, RadioCardTodaySwatch } from '@/components/ui/radio-card'
+import { MARK_KINDS, type MarkSet, type RestColour, type TodayBorder } from '@/lib/storage'
 import { PRESS_ANIMATION_CHOICES, PRESS_ANIMATION_NAMES } from '@/lib/pressAnimation'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -36,7 +36,20 @@ const COLOURS = [
   { value: 'sand', label: 'Sand' },
 ]
 
+// Settings › Labs › Today's border (K352): None, then the five colours, each ending in its swatch,
+// "Sat" in its border; filled while Fill today's name is on (K353).
+const BORDERS = [
+  { value: 'none', label: 'None' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'pale-red', label: 'Pale red' },
+  { value: 'ink', label: 'Ink' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'sand', label: 'Sand' },
+]
+
 const chosen = ref('ticks')
+const border = ref('orange')
+const borderFilled = ref('pale-red')
 const colour = ref('green')
 const animation = ref('pop')
 const focus = ref('squiggles')
@@ -94,6 +107,41 @@ const access = ref('read')
       >
         <template #picture="{ option }">
           <RadioCardSwatch :colour="option.value as RestColour" />
+        </template>
+      </RadioCard>
+    </StateExample>
+    <StateExample state="A today swatch in columns: Today’s border in Labs, Orange chosen (K352)">
+      <RadioCard
+        id="sg-radio-card-today"
+        v-model="border"
+        label="Today’s border"
+        :options="BORDERS"
+        columns
+        class="max-w-xl"
+      >
+        <template #picture="{ option }">
+          <RadioCardTodaySwatch
+            v-if="option.value !== 'none'"
+            :colour="option.value as Exclude<TodayBorder, 'none'>"
+          />
+        </template>
+      </RadioCard>
+    </StateExample>
+    <StateExample state="The same with Fill today’s name on: each swatch filled (K353)">
+      <RadioCard
+        id="sg-radio-card-today-filled"
+        v-model="borderFilled"
+        label="Today’s border"
+        :options="BORDERS"
+        columns
+        class="max-w-xl"
+      >
+        <template #picture="{ option }">
+          <RadioCardTodaySwatch
+            v-if="option.value !== 'none'"
+            :colour="option.value as Exclude<TodayBorder, 'none'>"
+            fill
+          />
         </template>
       </RadioCard>
     </StateExample>

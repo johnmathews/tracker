@@ -115,13 +115,14 @@
   before keep what they had. Raise Push Ups from 3 × 12 to 15 reps on a Wednesday, and Monday and
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - The bar's controls are icons, each named in a tooltip; Names under the icons (Settings › Labs)
-  writes the names under them. Ask comes just before Print…. It starts with the week, as the page's title, and `‹` / `›` beside it move between weeks
+  writes the names under them. They sit in three groups: Add tracker and Delete tracker in Edit
+  plan; Programmes and Ask; Settings, Print…, Full screen and Profile. It starts with the week, as the page's title, and `‹` / `›` beside it move between weeks
   for every tracker; past weeks persist. From the keyboard, the second Tab stop is a hidden **Edit
-  plan** (**Done** in Edit plan). **Print…** (or **P**) produces a page for each tracker, with the week at the top of each, in
+  plan** (**Done** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
-  plan, **F** is full screen, **P** print and **S** Settings. **A** opens Ask, where Ask is on;
-  in Edit plan it adds to the tracker on screen. On every page, **H** or **B** goes
+  plan, **F** is full screen, **P** Programmes and **S** Settings. **A** adds to the tracker on
+  show, on the week and in Edit plan. On every page, **H** or **B** goes
   back and **L** forward, as the browser's buttons do. They do nothing while you type in a field or
   a dialog is open.
 - **Esc goes back** from every page the week opens: Settings, Profile, Ask, Programmes, a
@@ -138,7 +139,7 @@
   down, and keeps + and **More** (the daily target and Delete tracker) on the line, since the bar
   is out of sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:
   every row is one height, two lines tall. Scrolling brings
-  each tracker in turn, each taking the screen: a flick jumps straight to the next. An arrow at the
+  each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: four clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the
   foot of a screen leads to the next one, and an arrow at the top back to the one before. The
   screens wrap round: scrolling on past the last brings the first up from below, and scrolling up
   past the first brings the last down from above. Held upright, a phone or an iPad folds the week: each row's name
@@ -151,7 +152,7 @@
   Faces or Stamped faces), the theme (System, Light or Dark), the Week view and Shade even weeks. It has the **Daily goal** switch,
   which turns the daily targets and green days on or off on every device. It also holds export and
   import, and the Claude connections. **Labs** holds designs still being tried: Activity sections
-  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar. Each has a tab of its own, with its own address:
+  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, Tracker name as the title puts the tracker's name at the top in place of the week, Today's border draws a line round today's column, and Fill today's name fills that day's name in the border's colour. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`. Programmes, Ask, the new tracker page and the Work
   page start with an arrow back to the week, its name in a tooltip, and so do Settings and Profile

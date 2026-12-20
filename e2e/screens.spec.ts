@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { openApp, settle } from './support'
 
 test.use({ viewport: { width: 1280, height: 800 } })
-// Forty wheel steps, each left to settle.
+// Wheel clicks 700ms apart, each left to settle, and pushes of four clicks (K345).
 test.setTimeout(90_000)
 
 /**
@@ -70,10 +70,56 @@ async function wheel(page: Page, steps: number, dy: number) {
   return { stops, ends }
 }
 
+/** The page's scroll position, rounded. */
+function scrollTop(page: Page): Promise<number> {
+  return page.evaluate(() => Math.round(window.scrollY))
+}
+
+/**
+ * Clicks of a mouse wheel, `dy` px each and `every` ms apart: each a click of its own (K345), far
+ * enough apart to count one by one and close enough to be one push (650ms). The scroll position
+ * after each.
+ */
+async function clicks(page: Page, n: number, dy: number, every = 300): Promise<number[]> {
+  const at: number[] = []
+  for (let i = 0; i < n; i++) {
+    await page.mouse.wheel(0, dy)
+    await page.waitForTimeout(every)
+    at.push(await scrollTop(page))
+  }
+  return at
+}
+
+/** One push past an edge (K345): four clicks 200ms apart, then the sprint's landing. */
+async function push(page: Page, dy: number): Promise<number> {
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(0, dy)
+    await page.waitForTimeout(200)
+  }
+  await page.waitForTimeout(500)
+  return scrollTop(page)
+}
+
+/**
+ * Where tracker `id`'s screen rests, as scroll positions: `rest` with its top under the fixed week
+ * (K88), `foot` with its foot at the window's foot (the same as `rest` for a screen that fits).
+ */
+function reach(page: Page, id: string): Promise<{ rest: number; foot: number }> {
+  return page.evaluate((id) => {
+    const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect().height
+    const box = document
+      .querySelector(`[data-planner-screen][data-tracker="${id}"]`)!
+      .getBoundingClientRect()
+    const rest = box.top + window.scrollY - band
+    const foot = Math.max(rest, box.bottom + window.scrollY - window.innerHeight)
+    return { rest: Math.round(rest), foot: Math.round(foot) }
+  }, id)
+}
+
 test('a rotation never leaves the page resting across two screens (K40)', async ({ page }) => {
   await openApp(page, { moreExercises: 10 })
   await page.mouse.move(640, 400)
-  // Down past Exercises, then turn the screen: the layout changes height under the scroll position.
+  // Down Exercises, then turn the screen: the layout changes height under the scroll position.
   for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 120)
   await atRest(page)
   for (const size of [
@@ -90,24 +136,114 @@ test('a rotation never leaves the page resting across two screens (K40)', async 
   }
 })
 
-for (const [name, opts] of [
-  ['a tall Exercises screen', { moreExercises: 10 }],
-  ['a tall Cardio screen', { moreCardio: 12 }],
-  ['a tall Food screen', { moreFoods: 14 }],
+for (const [name, opts, id, arrows] of [
+  ['a tall Exercises screen', { moreExercises: 10 }, 'exercise', []],
+  ['a tall Cardio screen', { moreCardio: 12 }, 'cardio', ['to-cardio']],
+  ['a tall Food screen', { moreFoods: 14 }, 'diet', ['to-cardio', 'to-diet']],
 ] as const) {
-  test(`${name} scrolls as usual, and never rests beside the other`, async ({ page }) => {
+  test(`${name} scrolls as usual, stops at its foot and its top, and never rests beside the other (K345)`, async ({
+    page,
+  }) => {
     await openApp(page, opts)
+    // To the tall screen by the arrows at each screen's foot (K42).
+    for (const arrow of arrows) {
+      await page.getByTestId(arrow).click()
+      await page.waitForTimeout(700)
+    }
+    const screen = await reach(page, id)
+    expect(screen.foot).toBeGreaterThan(screen.rest)
+    expect(await scrollTop(page)).toBe(screen.rest)
+    // Clicks 700ms apart: each a push forgotten before the next (K345), so the wheel scrolls the
+    // screen down to its foot and up to its top, and never moves on.
     await page.mouse.move(640, 400)
-    const down = await wheel(page, 20, 120)
-    const up = await wheel(page, 20, -120)
+    const down = await wheel(page, 8, 120)
+    const foot = await scrollTop(page)
+    const up = await wheel(page, 8, -120)
     const stops = [...down.stops, ...up.stops]
     expect(
       stops.filter((s) => s.includes('<--')),
       stops.join('\n'),
     ).toEqual([])
-    expect(down.ends.has('next-start'), stops.join('\n')).toBe(true)
+    expect(foot, stops.join('\n')).toBe(screen.foot)
+    expect(await scrollTop(page), stops.join('\n')).toBe(screen.rest)
   })
 }
+
+test('a click past a tall tracker’s foot rests at the foot (K345)', async ({ page }) => {
+  await openApp(page, { moreExercises: 10 })
+  await page.mouse.move(640, 400)
+  const ex = await reach(page, 'exercise')
+  // 40px clicks from the top: the one that crosses the foot stops there.
+  const at = await clicks(page, Math.ceil(ex.foot / 40), 40)
+  expect(at.at(-2)).toBeLessThan(ex.foot)
+  expect(at.at(-1)).toBe(ex.foot)
+  await page.waitForTimeout(700)
+  expect(await scrollTop(page)).toBe(ex.foot)
+  // Cardio's top stays below the window: one tracker shows.
+  const next = await page.evaluate(
+    () =>
+      document
+        .querySelector('[data-planner-screen][data-tracker="cardio"]')!
+        .getBoundingClientRect().top - window.innerHeight,
+  )
+  expect(next).toBeGreaterThanOrEqual(-1)
+})
+
+test('from a tall tracker’s foot, three clicks hold and the fourth moves on (K345)', async ({
+  page,
+}) => {
+  await openApp(page, { moreExercises: 10 })
+  await page.mouse.move(640, 400)
+  const ex = await reach(page, 'exercise')
+  const cardio = await reach(page, 'cardio')
+  await clicks(page, Math.ceil(ex.foot / 100), 100)
+  expect(await scrollTop(page)).toBe(ex.foot)
+  expect(await clicks(page, 3, 100)).toEqual([ex.foot, ex.foot, ex.foot])
+  await clicks(page, 1, 100)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(cardio.rest)
+})
+
+test('a short tracker needs four clicks too (K345)', async ({ page }) => {
+  await openApp(page)
+  await page.mouse.move(640, 400)
+  const ex = await reach(page, 'exercise')
+  const cardio = await reach(page, 'cardio')
+  expect(ex.foot).toBe(ex.rest)
+  expect(await clicks(page, 3, 100)).toEqual([ex.rest, ex.rest, ex.rest])
+  await clicks(page, 1, 100)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(cardio.rest)
+})
+
+test('a pause of more than 650ms between clicks starts the count again (K345)', async ({
+  page,
+}) => {
+  await openApp(page)
+  await page.mouse.move(640, 400)
+  const ex = await reach(page, 'exercise')
+  const cardio = await reach(page, 'cardio')
+  await clicks(page, 3, 100)
+  await page.waitForTimeout(700) // with the last click's 300ms, a second without a click
+  expect(await clicks(page, 3, 100)).toEqual([ex.rest, ex.rest, ex.rest])
+  await clicks(page, 1, 100)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(cardio.rest)
+})
+
+test('a wheel turned back starts the count again (K345)', async ({ page }) => {
+  await openApp(page)
+  await page.mouse.move(640, 400)
+  const ex = await reach(page, 'exercise')
+  const cardio = await reach(page, 'cardio')
+  await clicks(page, 3, 100)
+  // Up: the first click of a push up, round the top (K92).
+  expect(await clicks(page, 1, -100)).toEqual([ex.rest])
+  expect(await clicks(page, 3, 100)).toEqual([ex.rest, ex.rest, ex.rest])
+  await clicks(page, 1, 100)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(cardio.rest)
+})
 
 test('a fling sprints to Cardio while it is still moving, not after (K45)', async ({ page }) => {
   await openApp(page)
@@ -250,27 +386,6 @@ test('the edit toggle at the band’s left opens Edit plan, pressed at the bar�
   await expect(toggle).toBeFocused()
 })
 
-test('a wheel the other way is never held back: it turns straight round (K45)', async ({
-  page,
-}) => {
-  await openApp(page)
-  await page.mouse.move(640, 400)
-  const top = () => page.evaluate(() => Math.round(window.scrollY))
-  // Three quick steps down sprint to Cardio; the wheel is still busy when the sprint lands.
-  await wheelSteps(page, Array<number>(3).fill(120))
-  await page.waitForTimeout(300)
-  const cardio = await top()
-  expect(cardio).toBeGreaterThan(0)
-  // At once, a step up: it goes back to Exercises rather than being swallowed.
-  await page.mouse.wheel(0, -120)
-  await page.waitForTimeout(500)
-  expect(await top()).toBe(0)
-  // And at once, down again.
-  await page.mouse.wheel(0, 120)
-  await page.waitForTimeout(500)
-  expect(await top()).toBe(cardio)
-})
-
 /** The page's scroll position, and its foot. */
 async function place(page: Page) {
   return page.evaluate(() => ({
@@ -296,20 +411,18 @@ test('the screens wrap round: past the last the first comes up, above the first 
   await openApp(page)
   await page.mouse.move(640, 400)
   const [, cardio] = await rests(page)
+  // A push of four clicks a screen (K345).
   for (const expected of [cardio, 'foot'] as const) {
-    await page.mouse.wheel(0, 120)
-    await page.waitForTimeout(700)
+    await push(page, 120)
     const at = await place(page)
     expect(at.y).toBe(expected === 'foot' ? at.max : expected)
   }
   // On down, past the end: back on the first screen, with no copy left behind.
-  await page.mouse.wheel(0, 120)
-  await page.waitForTimeout(700)
+  await push(page, 120)
   let at = await place(page)
   expect(at).toEqual({ y: 0, max: at.max, copies: 0 })
   // Up, past the top: the last screen.
-  await page.mouse.wheel(0, -120)
-  await page.waitForTimeout(700)
+  await push(page, -120)
   at = await place(page)
   expect(at).toEqual({ y: at.max, max: at.max, copies: 0 })
 })
@@ -318,13 +431,15 @@ test('a fling that reaches the foot of a tall screen stops there, and doesn’t 
   page,
 }) => {
   await openApp(page, { moreFoods: 14 })
-  await page.mouse.move(640, 400)
-  for (let i = 0; i < 2; i++) {
-    await page.mouse.wheel(0, 120) // to Cardio, then Food's top
+  // To Food's top by the arrows (K42).
+  for (const arrow of ['to-cardio', 'to-diet']) {
+    await page.getByTestId(arrow).click()
     await page.waitForTimeout(700)
   }
-  // Steps without a pause, each continuing the last, all the way down and on past the foot.
-  await wheelSteps(page, Array<number>(120).fill(60))
+  await page.mouse.move(640, 400)
+  // Steps without a pause, each continuing the last, all the way down and on past the foot: held
+  // there, the gesture having scrolled Food (K345).
+  await wheelSteps(page, Array<number>(40).fill(60))
   await page.waitForTimeout(700)
   const at = await place(page)
   expect(at.y).toBe(at.max)
@@ -352,18 +467,18 @@ test('the week’s keys: E in and out of Edit plan, Esc out, S to Settings (K91)
   )
 })
 
-test('a wrap turns straight back too: the other way at an end wraps back at once (K89, K92)', async ({
+test('a wrap turns straight back too: a push the other way at an end wraps back, never swallowed (K89, K92, K345)', async ({
   page,
 }) => {
   await openApp(page)
   await page.mouse.move(640, 400)
   const top = () => page.evaluate(() => Math.round(window.scrollY))
-  // Up past Exercises: a wrap to Food, the page's foot.
-  await page.mouse.wheel(0, -120)
-  await page.waitForTimeout(700)
+  // Up past Exercises: a push of four clicks wraps to Food, the page's foot (K345).
+  await push(page, -120)
   const food = await top()
   expect(food).toBe((await place(page)).max)
-  // On down past Food, the wheel still busy as the wrap lands on Exercises…
+  // On down past Food, a fast spin (a click, then steps too close to be clicks: 240px, past 0.30 of
+  // the window, K345), the wheel still busy as the wrap lands on Exercises…
   await wheelSteps(page, Array<number>(3).fill(120))
   await page.waitForTimeout(300)
   expect(await top()).toBe(0)
@@ -373,25 +488,18 @@ test('a wrap turns straight back too: the other way at an end wraps back at once
   expect(await top()).toBe(food)
 })
 
-test('each push the same way moves one screen, and keeps going round (K94)', async ({ page }) => {
+test('each push the same way moves one screen, and keeps going round (K94, K345)', async ({
+  page,
+}) => {
   await openApp(page)
   await page.mouse.move(640, 400)
-  const top = () => page.evaluate(() => Math.round(window.scrollY))
   const [ex, cardio, food] = await rests(page)
-  // A mouse wheel's notches, 300ms apart: a gesture each, so a screen each.
+  // A push of four clicks of a mouse wheel, 200ms apart: a screen each.
   const down: number[] = []
-  for (let i = 0; i < 4; i++) {
-    await page.mouse.wheel(0, 120)
-    await page.waitForTimeout(300)
-    down.push(await top())
-  }
+  for (let i = 0; i < 4; i++) down.push(await push(page, 120))
   expect(down).toEqual([cardio, food, ex, cardio])
   const up: number[] = []
-  for (let i = 0; i < 4; i++) {
-    await page.mouse.wheel(0, -120)
-    await page.waitForTimeout(300)
-    up.push(await top())
-  }
+  for (let i = 0; i < 4; i++) up.push(await push(page, -120))
   expect(up).toEqual([ex, food, cardio, ex])
 })
 
@@ -420,23 +528,24 @@ test('two swipes move twice, the second made while the first still coasts (K95)'
   expect(cardio).toBeGreaterThan(ex)
 })
 
-test('two clicks of a mouse wheel move twice; one made mid-sprint is let go (K95, K96)', async ({
+test('four clicks of a mouse wheel move once, eight twice; one made mid-sprint is let go (K96, K345)', async ({
   page,
 }) => {
   await openApp(page)
   await page.mouse.move(640, 400)
   const [ex, cardio, food] = await rests(page)
-  await page.mouse.wheel(0, 100)
-  await page.waitForTimeout(400)
-  await page.mouse.wheel(0, 100)
-  await page.waitForTimeout(700)
-  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(food)
-  // Two clicks 80ms apart: the second lands mid-sprint, and nothing moves on after it.
+  expect(await push(page, 100)).toBe(cardio)
+  expect(await push(page, 100)).toBe(food)
+  // Four clicks up, and a fifth 80ms after the fourth: it lands mid-sprint and is let go, so it
+  // counts for nothing, and three more after it hold.
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(0, -100)
+    await page.waitForTimeout(i < 3 ? 200 : 80)
+  }
   await page.mouse.wheel(0, -100)
-  await page.waitForTimeout(80)
-  await page.mouse.wheel(0, -100)
-  await page.waitForTimeout(700)
-  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(cardio)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(cardio)
+  expect(await clicks(page, 3, -100, 200)).toEqual([cardio, cardio, cardio])
   expect(ex).toBe(0)
 })
 
@@ -491,7 +600,7 @@ test('prints each tracker on a page of its own, the week over each (K97)', async
   expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(screens)
 })
 
-test('a tracker with few rows keeps them at 82u, from the top of its screen (K110, K114)', async ({
+test('a tracker with few rows keeps them at 74g on a mouse, from the top of its screen (K110, K114, K347)', async ({
   page,
 }) => {
   // Cardio has two rows: before K110 they stretched to fill the screen.
@@ -512,12 +621,52 @@ test('a tracker with few rows keeps them at 82u, from the top of its screen (K11
     }
   })
   expect(cardio.rows).toHaveLength(2)
-  // 1280 × 800 makes u 1px.
-  for (const h of cardio.rows) expect(h).toBeLessThanOrEqual(82.5)
+  // 1280 × 800 makes g 1px: the cap is 74g on a fine pointer (K347), not 82g.
+  for (const h of cardio.rows) expect(h).toBeLessThanOrEqual(74.5)
   // The heading at the top, as on a page; the space left over under the rows; the arrow at the foot.
   expect(cardio.above).toBeLessThan(40)
   expect(cardio.below).toBeGreaterThan(200)
   expect(cardio.arrowFoot).toBeLessThan(40)
+})
+
+/** The height of a tracker's first box (its day-mark button) on the Strength or Cardio screen. */
+function boxHeight(page: Page, id: string): Promise<number> {
+  return page.evaluate((id) => {
+    const screen = document.querySelector(`[aria-labelledby="tracker-${id}-heading"]`)!
+    return screen.querySelector('[data-slot="day-mark-button"]')!.getBoundingClientRect().height
+  }, id)
+}
+
+test.describe('the box cap on a mouse: 74g, never under a two-line row (K347)', () => {
+  test('a three-row tracker has a 75px box at 1440 × 900, and an eight-row one with notes 69px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openApp(page, { moreCardio: 1, moreExercises: 3 })
+    expect(Math.abs((await boxHeight(page, 'cardio')) - 75.3)).toBeLessThan(1)
+    expect(Math.abs((await boxHeight(page, 'exercise')) - 69)).toBeLessThan(1)
+  })
+
+  test('a three-row tracker has a 54.4px box at 1288 × 645, as Strength with notes does', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1288, height: 645 })
+    await openApp(page, { moreCardio: 1 })
+    expect(Math.abs((await boxHeight(page, 'cardio')) - 54.4)).toBeLessThan(0.6)
+    expect(Math.abs((await boxHeight(page, 'exercise')) - 54.4)).toBeLessThan(0.6)
+  })
+})
+
+test.describe('the box cap on a touch screen keeps 82g (K347)', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true })
+
+  test('an iPad held sideways: a three-row tracker has a 67.6px box', async ({ page }) => {
+    await openApp(page, { moreCardio: 1 })
+    expect(
+      await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches),
+    ).toBe(false)
+    expect(Math.abs((await boxHeight(page, 'cardio')) - 67.6)).toBeLessThan(0.6)
+  })
 })
 
 test('Edit plan’s title lines end with no + or bin: the bar has Delete tracker, for the tracker on show, and no Add (K316, K318)', async ({
@@ -668,17 +817,25 @@ test('Edit plan is one tracker per screen too, each resting under the sticky bar
     [...document.querySelectorAll('[data-planner-screen]')].map((s) => s.clientHeight),
   )
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(800 - first.bar - 1)
-  // A mouse wheel's notches never leave two trackers showing, and reach Cardio under the bar.
+  // A mouse wheel's notches 700ms apart, each a push forgotten before the next (K345), scroll
+  // Exercises to its foot and hold there: never two trackers showing, and never on to Cardio.
   await page.mouse.move(640, 500)
-  let cardio = false
-  for (let i = 0; i < 6 && !cardio; i++) {
+  for (let i = 0; i < 8; i++) {
     await page.mouse.wheel(0, 120)
     await page.waitForTimeout(700)
     const at = await place()
     expect(at.across).toBe(false)
-    cardio = Math.abs(at.tops[1]! - at.bar) <= 1
+    expect(at.tops[1]!).toBeGreaterThanOrEqual(800 - 1)
   }
-  expect(cardio).toBe(true)
+  // Four clicks close together: on to Cardio, under the bar.
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(0, 120)
+    await page.waitForTimeout(200)
+  }
+  await page.waitForTimeout(500)
+  const at = await place()
+  expect(at.across).toBe(false)
+  expect(Math.abs(at.tops[1]! - at.bar)).toBeLessThanOrEqual(1)
   // The arrow at Cardio's foot goes on to Food, its top just under the bar.
   await page.getByTestId('to-diet').click()
   await page.waitForTimeout(700)

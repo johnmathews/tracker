@@ -1,0 +1,397 @@
+{
+  "about": "John’s iPhone (390 × 844, 3x) in Firefox for iOS 162 on iOS 18.7, 2026-12-19, recorded by a temporary touch recorder, since removed. The window was 655px tall at load and 783px once the address bar went at the first scroll (a pull’s stretch fits innerHeight − band = 707 for every pull). The week band is 76px; the first tracker is 775px tall at 783 (68px taller than the window under the band), the others 707. Each touch: when it came down (ms) and where the page was (scrollY), the finger’s clientY, each move as [ms after it came down, clientY, cancelable, the app cancelled it], and the lift as [ms, clientY]. Marks are when John tapped Mark after a move he didn’t like.",
+  "window": {
+    "width": 390,
+    "heightAtLoad": 655,
+    "height": 783,
+    "band": 76
+  },
+  "marks": [4955, 8004, 17077, 32387],
+  "touches": [
+    {
+      "at": 2879,
+      "page": 603,
+      "y": 543.3,
+      "moves": [
+        [21, 535.7, true, false],
+        [107, 420.7, false, false],
+        [119, 383.3, false, false]
+      ],
+      "lift": [140, 383.3],
+      "what": "browser: scrolled into the tall first tracker, back at its top after the address bar went"
+    },
+    {
+      "at": 4843,
+      "page": 707,
+      "y": 760,
+      "moves": [],
+      "lift": [82, 760],
+      "what": "tap on Mark"
+    },
+    {
+      "at": 5925,
+      "page": 707,
+      "y": 673.3,
+      "moves": [
+        [6, 654, true, false],
+        [99, 505.3, false, false],
+        [104, 454.7, false, false],
+        [138, 397, false, false]
+      ],
+      "lift": [179, 397],
+      "what": "browser: scrolled past the tall first tracker’s foot, back at its top"
+    },
+    {
+      "at": 7927,
+      "page": 707,
+      "y": 764.3,
+      "moves": [],
+      "lift": [75, 764.3],
+      "what": "tap on Mark"
+    },
+    {
+      "at": 9299,
+      "page": 707,
+      "y": 678.7,
+      "moves": [
+        [6, 665, true, false],
+        [17, 654.3, true, false],
+        [100, 560.7, false, false],
+        [111, 535.3, false, false],
+        [144, 514, false, false],
+        [180, 458.3, false, false],
+        [213, 418.3, false, false],
+        [229, 400, false, false],
+        [263, 368.7, false, false],
+        [278, 355.3, false, false],
+        [311, 343.7, false, false],
+        [346, 304.3, false, false],
+        [361, 290.3, false, false],
+        [378, 277, false, false],
+        [394, 264.7, false, false],
+        [411, 253.7, false, false],
+        [428, 243.3, false, false],
+        [445, 233, false, false],
+        [461, 223, false, false],
+        [478, 214, false, false],
+        [495, 204, false, false],
+        [511, 193.3, false, false],
+        [528, 182.3, false, false],
+        [545, 172.3, false, false],
+        [561, 163.7, false, false],
+        [578, 156.3, false, false],
+        [595, 150.3, false, false],
+        [611, 146.3, false, false],
+        [628, 145.3, false, false],
+        [645, 145.3, false, false],
+        [661, 145.7, false, false]
+      ],
+      "lift": [663, 145.7],
+      "what": "browser: dragged past the tall first tracker’s foot, glided back to its foot"
+    },
+    {
+      "at": 11088,
+      "page": 775,
+      "y": 702.3,
+      "moves": [
+        [25, 686.7, true, true],
+        [45, 663, true, true],
+        [55, 632.3, true, true],
+        [71, 598, true, true],
+        [88, 561.7, true, true],
+        [105, 524.3, true, true],
+        [121, 490, true, true],
+        [138, 456.7, true, true],
+        [155, 422, true, true],
+        [171, 385, true, true],
+        [188, 349, true, true],
+        [205, 314.7, true, true],
+        [221, 283, true, true],
+        [238, 257, true, true],
+        [255, 237.7, true, true],
+        [271, 220, true, true],
+        [288, 202.3, true, true],
+        [305, 184, true, true],
+        [321, 165.7, true, true],
+        [338, 149, true, true],
+        [355, 134.7, true, true],
+        [371, 122.3, true, true],
+        [388, 110.3, true, true],
+        [405, 98.3, true, true],
+        [421, 85.3, true, true],
+        [438, 73.7, true, true],
+        [455, 65, true, true],
+        [471, 62.3, true, true],
+        [488, 63.3, true, true],
+        [505, 70, true, true],
+        [521, 74.7, true, true],
+        [538, 75, true, true]
+      ],
+      "lift": [559, 75],
+      "what": "pull: moved on"
+    },
+    {
+      "at": 14157,
+      "page": 1482,
+      "y": 649,
+      "moves": [
+        [6, 633.7, true, true],
+        [20, 612.3, true, true],
+        [34, 579.7, true, true],
+        [51, 536, true, true],
+        [67, 480.3, true, true],
+        [84, 417, true, true]
+      ],
+      "lift": [102, 417],
+      "what": "pull: sprang back"
+    },
+    {
+      "at": 15556,
+      "page": 1482,
+      "y": 762.7,
+      "moves": [
+        [10, 766.3, true, true],
+        [14, 767.3, true, true]
+      ],
+      "lift": [85, 767.3],
+      "what": "tap on Mark, its moves taken as a pull: no click"
+    },
+    {
+      "at": 17012,
+      "page": 1482,
+      "y": 759.3,
+      "moves": [],
+      "lift": [64, 759.3],
+      "what": "tap on Mark"
+    },
+    {
+      "at": 17770,
+      "page": 1482,
+      "y": 705.3,
+      "moves": [
+        [6, 693.3, true, true],
+        [20, 673.3, true, true],
+        [47, 646, true, true],
+        [52, 612.7, true, true],
+        [69, 577, true, true],
+        [86, 540.7, true, true],
+        [102, 503, true, true],
+        [119, 461, true, true],
+        [136, 416, true, true],
+        [152, 369.7, true, true],
+        [169, 323, true, true],
+        [186, 277.7, true, true],
+        [202, 238.3, true, true],
+        [219, 204.3, true, true],
+        [236, 170.3, true, true],
+        [252, 136.7, true, true],
+        [269, 104.7, true, true],
+        [286, 75.7, true, true],
+        [302, 62.3, true, true]
+      ],
+      "lift": [321, 62.3],
+      "what": "pull: moved on"
+    },
+    {
+      "at": 19386,
+      "page": 2189,
+      "y": 632.7,
+      "moves": [
+        [3, 615, true, true],
+        [7, 592, true, true],
+        [22, 564.3, true, true],
+        [48, 539.3, true, true],
+        [52, 514.3, true, true],
+        [69, 479, true, true],
+        [86, 442, true, true],
+        [102, 400.3, true, true],
+        [119, 353.7, true, true],
+        [135, 308.3, true, true],
+        [152, 267, true, true],
+        [169, 230, true, true],
+        [185, 197.3, true, true],
+        [202, 165, true, true],
+        [219, 129.7, true, true],
+        [235, 110.3, true, true]
+      ],
+      "lift": [252, 110.3],
+      "what": "pull: moved on"
+    },
+    {
+      "at": 21624,
+      "page": 2896,
+      "y": 210.3,
+      "moves": [
+        [10, 216.7, true, true],
+        [13, 250.7, true, true],
+        [14, 276.7, true, true],
+        [30, 304.3, true, true],
+        [46, 334, true, true],
+        [63, 368.3, true, true],
+        [79, 405.7, true, true],
+        [96, 442, true, true],
+        [113, 472, true, true],
+        [129, 497.7, true, true],
+        [146, 520, true, true],
+        [163, 541.3, true, true],
+        [179, 563.7, true, true],
+        [196, 584.3, true, true],
+        [213, 600.7, true, true],
+        [229, 615.3, true, true],
+        [246, 623, true, true]
+      ],
+      "lift": [261, 623],
+      "what": "pull: moved on"
+    },
+    {
+      "at": 23437,
+      "page": 2189,
+      "y": 287.3,
+      "moves": [
+        [5, 313.3, true, true],
+        [9, 335, true, true],
+        [22, 356.3, true, true],
+        [32, 381.3, true, true],
+        [54, 417.3, true, true],
+        [65, 449.3, true, true],
+        [82, 481, true, true],
+        [99, 511, true, true],
+        [115, 538.7, true, true],
+        [132, 561.3, true, true],
+        [149, 579, true, true],
+        [165, 597.7, true, true],
+        [182, 618.3, true, true]
+      ],
+      "lift": [214, 618.3],
+      "what": "pull: moved on"
+    },
+    {
+      "at": 24500,
+      "page": 1482,
+      "y": 605.3,
+      "moves": [
+        [6, 588.7, true, true],
+        [20, 567.3, true, true],
+        [45, 540.7, true, true],
+        [52, 510.3, true, true],
+        [68, 474.3, true, true],
+        [85, 435.3, true, true],
+        [102, 396.7, true, true],
+        [118, 361.3, true, true],
+        [135, 330.3, true, true],
+        [152, 298.7, true, true],
+        [168, 263, true, true],
+        [185, 234, true, true],
+        [202, 213.7, true, true],
+        [218, 196, true, true]
+      ],
+      "lift": [253, 196],
+      "what": "pull: moved on"
+    },
+    {
+      "at": 25649,
+      "page": 2189,
+      "y": 598.7,
+      "moves": [
+        [5, 575.7, true, true],
+        [24, 551.7, true, true],
+        [35, 522.7, true, true],
+        [52, 491, true, true],
+        [69, 453.7, true, true],
+        [85, 421.3, true, true],
+        [102, 388, true, true],
+        [119, 352, true, true],
+        [135, 309, true, true],
+        [152, 271.7, true, true]
+      ],
+      "lift": [183, 271.7],
+      "what": "pull: moved on"
+    },
+    {
+      "at": 27700,
+      "page": 2896,
+      "y": 620,
+      "moves": [
+        [12, 607.3, true, true],
+        [26, 592.3, true, true],
+        [35, 572.3, true, true],
+        [53, 531.7, true, true],
+        [66, 503, true, true],
+        [83, 476.3, true, true],
+        [100, 449.3, true, true]
+      ],
+      "lift": [119, 449.3],
+      "what": "pull: sprang back"
+    },
+    {
+      "at": 29251,
+      "page": 2896,
+      "y": 610.3,
+      "moves": [
+        [18, 605, true, true],
+        [31, 593.3, true, true],
+        [48, 578, true, true],
+        [68, 555.7, true, true],
+        [81, 538.7, true, true],
+        [98, 524.3, true, true],
+        [115, 513.3, true, true],
+        [131, 503, true, true],
+        [148, 491, true, true],
+        [165, 477.3, true, true],
+        [181, 463, true, true],
+        [198, 449.7, true, true],
+        [215, 436.3, true, true],
+        [231, 423.7, true, true],
+        [248, 413.7, true, true],
+        [265, 405, true, true],
+        [281, 397, true, true],
+        [298, 387.3, true, true],
+        [315, 376.3, true, true],
+        [331, 363.3, true, true],
+        [348, 350.7, true, true],
+        [364, 337.3, true, true],
+        [381, 324, true, true],
+        [398, 311.3, true, true],
+        [415, 299.7, true, true],
+        [431, 289.3, true, true],
+        [448, 281, true, true],
+        [464, 274.7, true, true]
+      ],
+      "lift": [501, 274.7],
+      "what": "pull: moved on, round the end"
+    },
+    {
+      "at": 31296,
+      "page": 707,
+      "y": 764.3,
+      "moves": [
+        [9, 766.7, true, true],
+        [13, 766.7, true, true],
+        [25, 766.7, true, true]
+      ],
+      "lift": [71, 766.7],
+      "what": "tap on Mark, its moves taken as a pull: no click"
+    },
+    {
+      "at": 32311,
+      "page": 707,
+      "y": 766,
+      "moves": [],
+      "lift": [75, 766],
+      "what": "tap on Mark"
+    },
+    {
+      "at": 32994,
+      "page": 707,
+      "y": 760.7,
+      "moves": [
+        [11, 759.3, true, false],
+        [36, 759.3, true, false],
+        [53, 759.3, true, false],
+        [70, 759.3, true, false]
+      ],
+      "lift": [75, 759.3],
+      "what": "tap on Send"
+    }
+  ]
+}

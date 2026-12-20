@@ -254,6 +254,18 @@ export function isSectionLook(v: unknown): v is SectionLook {
 export const DEFAULT_SECTION_LOOK: SectionLook = 'tiles'
 
 /**
+ * Today's border (Settings › Labs, K352): None, or a line round today's column in one of five
+ * colours, Orange first. Saved with the account; the API's TODAY_BORDERS.
+ */
+export const TODAY_BORDERS = ['none', 'orange', 'pale-red', 'ink', 'violet', 'sand'] as const
+export type TodayBorder = (typeof TODAY_BORDERS)[number]
+export function isTodayBorder(v: unknown): v is TodayBorder {
+  return (TODAY_BORDERS as readonly unknown[]).includes(v)
+}
+/** None until the account's border is known, as the API reads a border never set. */
+export const DEFAULT_TODAY_BORDER: TodayBorder = 'none'
+
+/**
  * A rest day's colour (K218): one of the four measured pairs of ink and band (K225), each the
  * tokens `rest-<colour>` and `rest-band-<colour>`. Saved with the account; the API's REST_COLOURS.
  */
@@ -911,6 +923,15 @@ export type PortableSettings = Pick<
    * from before it): it then reads as off, icons only, and a body without it keeps the account's.
    */
   iconNames?: boolean
+  /**
+   * The header experiment (Labs), saved with the account, each on its own: Tracker name as the
+   * title (K350), Today's border (K352) and Fill today's name (K353). Each is left out where it
+   * isn't known (a cache, file or tab from before it): it then reads as off, None and off, and a
+   * body without it keeps the account's.
+   */
+  nameTitle?: boolean
+  todayBorder?: TodayBorder
+  todayFill?: boolean
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -931,7 +952,8 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
  * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
  * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
- * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, Names under the icons only when it is a boolean, My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
+ * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, Names under the icons only when it is a boolean, Tracker name as the title and Fill
+ * today's name only when each is a boolean, Today's border only when it is one of TODAY_BORDERS, My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
  * them, and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
@@ -964,6 +986,9 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(typeof v.shadeWeeks === 'boolean' ? { shadeWeeks: v.shadeWeeks } : {}),
     ...(isSectionLook(v.sectionLook) ? { sectionLook: v.sectionLook } : {}),
     ...(typeof v.iconNames === 'boolean' ? { iconNames: v.iconNames } : {}),
+    ...(typeof v.nameTitle === 'boolean' ? { nameTitle: v.nameTitle } : {}),
+    ...(isTodayBorder(v.todayBorder) ? { todayBorder: v.todayBorder } : {}),
+    ...(typeof v.todayFill === 'boolean' ? { todayFill: v.todayFill } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

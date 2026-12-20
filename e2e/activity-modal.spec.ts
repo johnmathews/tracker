@@ -3,14 +3,21 @@
 // three section looks; contrast measured where axe can't (text on a tile, a met count in ink, and
 // Delete's error-ink on its pale red fill, K333); Arrange sections' tiles by keyboard (K334);
 // the foot's Add another and Delete (K332, mockup 261218-activity-modal), two activities added
-// from the keyboard alone; and the phone's sheet at 390 × 844.
+// from the keyboard alone; and the phone's sheet at 390 × 844. On a phone at 320, 375 and 390 the
+// plan's numbers are rows, each label beside a short box, for every kind, and nothing runs past
+// the plan's tile (K348); the controls are 36px with a 44px touch area (K349; mockup
+// 261219-phone-plan-fields).
 import { expect, test, type Page } from '@playwright/test'
 import {
   THEMES,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
+  fakeKeyboard,
+  keyboard,
   openApp,
+  overflowInside,
   settle,
+  touchArea,
   type MockState,
   type Theme,
 } from './support'
@@ -92,8 +99,13 @@ const WORK = {
   ],
 }
 
-async function open(page: Page, look: Look, theme: Theme = 'dark'): Promise<void> {
-  await openApp(page, { theme, seed: squats(look) })
+async function open(
+  page: Page,
+  look: Look,
+  theme: Theme = 'dark',
+  more: Parameters<typeof openApp>[1] = {},
+): Promise<void> {
+  await openApp(page, { theme, seed: squats(look), ...more })
   // After openApp's own routes, so this one answers first.
   await page.route('**/api/trackers/exercise/work**', (route) => route.fulfill({ json: WORK }))
 }
@@ -255,7 +267,8 @@ test.describe('on a laptop, 1280 × 800', () => {
     expect(modal.y + modal.height - (del.y + del.height)).toBeLessThan(20)
     expect(Math.round(del.height)).toBe(36)
     await expect(page.getByTestId('item-another')).toHaveCount(0)
-    // The numbers' table: headings over one row of boxes.
+    // The numbers' table: headings over one row of boxes; a laptop never has the phone's rows.
+    await expect(page.locator('[data-slot="plan-row"]')).toHaveCount(0)
     const table = page.locator('[data-slot="plan-table"]')
     await expect(table.getByRole('columnheader')).toHaveText(['Sets', 'Reps', 'Times a week'])
     await expect(table.getByRole('textbox', { name: 'Sets' })).toHaveValue('3')
@@ -583,23 +596,24 @@ test.describe('on a phone, 390 × 844', () => {
     await expect(body.getByRole('heading', { level: 1, name: 'Squats' })).toBeVisible()
     await expect(body.getByTestId('item-type')).toHaveText('Exercise')
     await expect(body.getByRole('combobox', { name: 'Group' })).toBeVisible()
-    // One column, in the order; Delete in the foot at the screen's bottom right, 44px (K332).
+    // One column, in the order; Delete in the foot at the screen's bottom right, 36px with a 44px
+    // touch area (K332, K349).
     const order = await page
       .locator('[data-slot="item-column"] > [data-testid]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
     expect(order).toEqual(['item-plan', 'item-notes', 'item-details', 'item-weeks'])
     const del = (await page.getByTestId('item-remove-button').boundingBox())!
-    expect(Math.round(del.height)).toBe(44)
+    expect(Math.round(del.height)).toBe(36)
     expect(390 - (del.x + del.width)).toBeLessThan(20)
     expect(844 - (del.y + del.height)).toBeLessThan(20)
-    // Measure's label over its segments; Weight's box on In kg's line, 44px tall.
+    // Measure's label over its segments; Weight's box on In kg's line, 36px tall (K349).
     const measureLabel = (await page.getByText('Measure', { exact: true }).boundingBox())!
     const reps = (await page.getByRole('button', { name: 'Reps', exact: true }).boundingBox())!
     expect(reps.y).toBeGreaterThan(measureLabel.y + measureLabel.height - 1)
     const inKg = (await page.getByRole('button', { name: 'In kg' }).boundingBox())!
     const kg = (await page.locator('[data-slot="kg-field"]').boundingBox())!
-    expect(Math.abs(kg.y - inKg.y)).toBeLessThan(4)
-    expect(Math.round(kg.height)).toBe(44)
+    expect(Math.abs(kg.y + kg.height / 2 - (inKg.y + inKg.height / 2))).toBeLessThan(2)
+    expect(Math.round(kg.height)).toBe(36)
     await expectNoSidewaysScroll(page)
     await shot(page, 'phone-dark-tiles-item')
     // Arranging keeps one column of tiles (K334).
@@ -611,15 +625,215 @@ test.describe('on a phone, 390 × 844', () => {
     await expectNoAxeViolations(page)
   })
 
-  test('a new exercise’s sheet: the name leads it, the table and the choices fit the width', async ({
+  test('a new exercise’s sheet: the name leads it, the plan’s rows and the choices fit the width', async ({
     page,
   }) => {
     await open(page, 'tiles', 'light')
     await openNew(page)
     const body = dialog(page).locator('[data-slot="page-dialog-body"]')
     await expect(body.getByRole('textbox', { name: 'Name' })).toBeFocused()
-    await expect(body.getByRole('table')).toBeVisible()
+    await expect(body.getByRole('table')).toHaveCount(0)
+    await expect(body.getByTestId('plan-rows')).toBeVisible()
     await expectNoSidewaysScroll(page)
     await shot(page, 'phone-light-tiles-new')
   })
+
+  test('with the keyboard up, the sheet fills what shows above it: a new exercise’s name in view at its top (K355)', async ({
+    page,
+  }) => {
+    await fakeKeyboard(page)
+    await open(page, 'tiles', 'light')
+    await openNew(page)
+    const name = dialog(page).getByRole('textbox', { name: 'Name' })
+    await name.click()
+    await page.keyboard.type('Pull ups')
+    // Safari pans the part that shows down as the keyboard comes up: here by 160px. The name is
+    // whole on screen, near the top, with nothing to scroll back.
+    const shows = await keyboard(page, 160)
+    await expect(name).toBeFocused()
+    const field = (await name.boundingBox())!
+    expect(field.y).toBeGreaterThanOrEqual(shows.top)
+    expect(field.y - shows.top).toBeLessThan(120)
+    expect(field.y + field.height).toBeLessThanOrEqual(shows.bottom)
+    // The sheet is the part that shows.
+    const sheet = (await dialog(page).boundingBox())!
+    expect(Math.round(sheet.y)).toBe(shows.top)
+    expect(Math.round(sheet.y + sheet.height)).toBe(shows.bottom)
+    // Down again, the sheet covers the screen as before.
+    await keyboard(page, 'down')
+    expect((await dialog(page).boundingBox())!).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 390,
+      height: 844,
+    })
+  })
+
+  test('with the keyboard up in Squats’ notes, the notes and the foot’s Delete show above it (K355)', async ({
+    page,
+  }) => {
+    await fakeKeyboard(page)
+    await open(page, 'tiles', 'light')
+    await openSquats(page)
+    const notes = page.getByTestId('item-notes').locator('[data-slot="notes-editor-input"]')
+    await notes.click()
+    const shows = await keyboard(page, 0)
+    // The notes come up into the part that shows, and the foot sits on the keyboard.
+    const field = (await notes.boundingBox())!
+    expect(field.y).toBeGreaterThanOrEqual(shows.top)
+    expect(field.y).toBeLessThan(shows.bottom - 24)
+    const del = (await page.getByTestId('item-remove-button').boundingBox())!
+    expect(del.y + del.height).toBeLessThanOrEqual(shows.bottom)
+    expect(shows.bottom - (del.y + del.height)).toBeLessThan(20)
+  })
+
+  test('every control is drawn 36px with a 44px touch area: the boxes, the choices, the kg box, Arrange sections and Delete (K349)', async ({
+    page,
+  }) => {
+    await open(page, 'tiles', 'light')
+    await openSquats(page)
+    const plan = page.getByTestId('item-plan')
+    const controls: [string, ReturnType<Page['locator']>, ReturnType<Page['locator']>][] = [
+      [
+        'Sets',
+        plan.locator('[data-testid="plan-row-sets"] [data-slot="plan-row-box"]'),
+        plan.locator('[data-testid="plan-row-sets"] [data-slot="plan-row-box"]'),
+      ],
+      [
+        'Times a week',
+        plan.locator('[data-testid="plan-row-target"] [data-slot="plan-row-box"]'),
+        plan.locator('[data-testid="plan-row-target"] [data-slot="plan-row-box"]'),
+      ],
+      // A choice's drawn height is its outline's; each segment inside takes the touch.
+      [
+        'Measure',
+        plan.locator('[data-field="measure"] [role="group"]'),
+        plan.getByRole('button', { name: 'Time', exact: true }),
+      ],
+      [
+        'Sides',
+        plan.locator('[data-field="sides"] [role="group"]'),
+        plan.getByRole('button', { name: 'Each side' }),
+      ],
+      [
+        'Weight',
+        plan.locator('[data-field="weight-mode"] [role="group"]'),
+        plan.getByRole('button', { name: 'In kg' }),
+      ],
+      ['kg', plan.locator('[data-slot="kg-field"]'), plan.locator('[data-slot="kg-field"]')],
+      ['Arrange sections', page.getByTestId('item-arrange'), page.getByTestId('item-arrange')],
+      ['Delete', page.getByTestId('item-remove-button'), page.getByTestId('item-remove-button')],
+    ]
+    for (const [name, drawn, touched] of controls) {
+      const outline = await touchArea(drawn)
+      expect(Math.round(outline.drawn), `${name} drawn`).toBe(36)
+      const { touch } = await touchArea(touched)
+      expect(touch, `${name} touch area`).toBeGreaterThanOrEqual(43.5)
+      expect(touch, `${name} touch area`).toBeLessThanOrEqual(45)
+    }
+    // A press in a box's touch strip, above its edge, puts the cursor in the box. (A click at the
+    // point: Chrome's emulated tap moves itself to the nearest input, here the box above.)
+    const timesBox = plan.locator('[data-testid="plan-row-target"] [data-slot="plan-row-box"]')
+    await timesBox.scrollIntoViewIfNeeded()
+    const times = (await timesBox.boundingBox())!
+    await page.mouse.click(times.x + times.width / 2, times.y - 3)
+    await expect(plan.getByRole('textbox', { name: 'Times a week' })).toBeFocused()
+    // And In kg's, under its edge.
+    const kg = (await plan.locator('[data-slot="kg-field"]').boundingBox())!
+    await page.mouse.click(kg.x + kg.width / 2, kg.y + kg.height + 3)
+    await expect(plan.getByRole('textbox', { name: 'Weight in kg' })).toBeFocused()
+    // The words keep 16px, so iOS doesn't zoom in on a box.
+    await expect(plan.getByRole('textbox', { name: 'Sets' })).toHaveCSS('font-size', '16px')
+  })
 })
+
+/** The three phones the plan is drawn on (mockup 261219-phone-plan-fields): Display Zoom's 320, an
+ * iPhone SE's 375 and an iPhone 14's 390. */
+const PHONES = [
+  { width: 320, height: 693 },
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+] as const
+/** Each kind's plan, open and new, with its numbers' names and their visible labels (K348). */
+const KINDS = [
+  {
+    kind: 'strength',
+    pages: ['/#/item/exercise/sq', '/#/new/exercise'],
+    names: ['Sets', 'Reps', 'Times a week'],
+    words: ['Sets', 'Reps', 'Times a week'],
+  },
+  {
+    kind: 'cardio',
+    pages: ['/#/item/cardio/cy', '/#/new/cardio'],
+    names: ['Time in minutes', 'Distance in km', 'Times a week'],
+    words: ['Time', 'Distance', 'Times a week'],
+  },
+  {
+    kind: 'food',
+    pages: ['/#/item/diet/f0', '/#/new/diet'],
+    names: ['Times a week'],
+    words: ['Times a week'],
+  },
+] as const
+
+for (const phone of PHONES) {
+  test.describe(`on a phone ${phone.width} wide, the plan’s numbers are rows (K348)`, () => {
+    test.use({ viewport: phone, hasTouch: true, isMobile: true })
+
+    for (const k of KINDS) {
+      test(`${k.kind}, open and new: each number a label tied to its box, and nothing runs past the tile`, async ({
+        page,
+      }) => {
+        await open(page, 'tiles', 'light', { moreFoods: 1 })
+        for (const hash of k.pages) {
+          await page.goto(hash)
+          const tile = dialog(page).getByTestId('item-plan')
+          await expect(tile.getByTestId('plan-rows')).toBeVisible()
+          await page.evaluate(() => document.fonts.ready)
+          await settle(page)
+          await expect(tile.locator('[data-slot="plan-table"]'), hash).toHaveCount(0)
+          const rows = tile.locator('[data-slot="plan-row"]')
+          await expect(rows, hash).toHaveCount(k.names.length)
+          for (const [i, name] of k.names.entries()) {
+            const row = rows.nth(i)
+            const label = row.locator('label')
+            const box = row.getByRole('textbox', { name, exact: true })
+            // The label shows its words and names its box (a <label for>); the box is right of it.
+            await expect(box, `${hash} ${name}`).toBeVisible()
+            await expect(label).toContainText(k.words[i]!)
+            expect(await label.getAttribute('for')).toBe(await box.getAttribute('id'))
+            const l = (await label.boundingBox())!
+            const b = (await row.locator('[data-slot="plan-row-box"]').boundingBox())!
+            expect(b.x, name).toBeGreaterThan(l.x + l.width - 1)
+            expect(Math.abs(b.y + b.height / 2 - (l.y + l.height / 2)), name).toBeLessThan(3)
+          }
+          // Nothing in the plan's fields runs past the tile's content, and nothing makes the
+          // modal's body scroll sideways (F2).
+          expect(
+            await overflowInside(tile, '[data-slot="plan-fields"], [data-slot="plan-fields"] *'),
+            `${hash} at ${phone.width}`,
+          ).toEqual([])
+          await expectNoSidewaysScroll(page)
+          await shot(
+            page,
+            `phone-${phone.width}-${k.kind}-${hash.includes('new') ? 'new' : 'open'}`,
+          )
+        }
+      })
+    }
+
+    test('In kg’s box keeps its line beside the switch (K329)', async ({ page }) => {
+      await open(page, 'tiles', 'light')
+      await page.goto('/#/item/exercise/sq')
+      const plan = dialog(page).getByTestId('item-plan')
+      await expect(plan.getByTestId('plan-rows')).toBeVisible()
+      await settle(page)
+      const inKg = (await plan.getByRole('button', { name: 'In kg' }).boundingBox())!
+      const kg = (await plan.locator('[data-slot="kg-field"]').boundingBox())!
+      expect(Math.abs(kg.y + kg.height / 2 - (inKg.y + inKg.height / 2))).toBeLessThan(2)
+      expect(kg.x).toBeGreaterThan(inKg.x + inKg.width)
+      expect(kg.width).toBeGreaterThanOrEqual(64)
+      expect(await overflowInside(plan, '[data-slot="plan-fields"] *')).toEqual([])
+    })
+  })
+}

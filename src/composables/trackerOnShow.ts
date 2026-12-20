@@ -1,41 +1,40 @@
-import { nextTick, onMounted, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, onMounted, watch, type Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useTrackersStore } from '@/stores/trackers'
-import { trackerInView } from '@/composables/screenSprint'
+import { currentTracker, followCurrent, showTracker } from '@/composables/screenSprint'
 
 /**
- * The tracker on show (screenInView, K115), by its id: the screen showing most of itself in the
- * window under the band or the bar, followed as the page scrolls, the window changes size and a
- * tracker comes or goes. Where no screen is laid out yet, the first tracker, or the one already
- * named while it is still in the week. The week band's Add and Work (W2) and Edit plan's bar's
- * Add and Delete tracker (K316) act on it.
+ * The tracker on show, by its id: the current tracker (K356), the one shown alone on the week's
+ * screens. At rest it is the screen showing most of itself in the window under the band or the bar
+ * (screenInView, K115), followed as the page scrolls, the window changes size and a tracker comes
+ * or goes; a move the script makes names the tracker it goes to as it starts, and a finger's pull
+ * the one it would move on to, once it has gone far enough to (K356). Where no screen is
+ * laid out yet, the first tracker, or the one already named while it is still in the week. The
+ * week band's name, Add and Work (W2) and Edit plan's bar's Add and Delete tracker (K316) act on
+ * it. Every caller shares it.
  *
  * `show(id)` names it at once, where the app has just rested the page on its screen, before the
  * scroll event says so (focus coming back to the band's or the bar's Add, K104, K302).
  */
-export function useTrackerOnShow(): { onShow: Ref<string | null>; show: (id: string) => void } {
+export function useTrackerOnShow(): {
+  onShow: Readonly<Ref<string | null>>
+  show: (id: string) => void
+} {
   const trackers = useTrackersStore()
-  const onShow = ref<string | null>(trackers.shown[0]?.id ?? null)
-
-  function follow(): void {
-    const seen = trackerInView()
+  const onShow = computed(() => {
     const ids = trackers.shown.map((t) => t.id)
-    if (seen) onShow.value = seen
-    else if (onShow.value === null || !ids.includes(onShow.value)) onShow.value = ids[0] ?? null
-  }
-  useEventListener(window, 'scroll', follow, { passive: true })
-  useEventListener(window, 'resize', follow, { passive: true })
-  onMounted(follow)
+    const id = currentTracker.value
+    return id !== null && ids.includes(id) ? id : (ids[0] ?? null)
+  })
+
+  useEventListener(window, 'scroll', followCurrent, { passive: true })
+  useEventListener(window, 'resize', followCurrent, { passive: true })
+  onMounted(followCurrent)
   // A tracker added or deleted moves the screens: read again once they are drawn.
   watch(
     () => trackers.shown.map((t) => t.id).join(),
-    () => void nextTick(follow),
+    () => void nextTick(followCurrent),
   )
 
-  return {
-    onShow,
-    show(id: string): void {
-      onShow.value = id
-    },
-  }
+  return { onShow, show: showTracker }
 }

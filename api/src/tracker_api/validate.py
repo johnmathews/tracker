@@ -328,6 +328,10 @@ WEEK_VIEWS: tuple[WeekView, ...] = ("week", "last7", "last14")
 DEFAULT_WEEK_VIEW: WeekView = "week"
 type SectionLook = Literal["tiles", "dividers", "bands"]
 SECTION_LOOKS: tuple[SectionLook, ...] = ("tiles", "dividers", "bands")
+#: Today's border (the Labs tab, K352): None, or a line round today's column in one of five
+#: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
+type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
+TODAY_BORDERS: tuple[TodayBorder, ...] = ("none", "orange", "pale-red", "ink", "violet", "sand")
 
 
 class Portable(TypedDict):
@@ -373,6 +377,16 @@ class Portable(TypedDict):
     #: their names under them. Left out where it isn't known (a file or a tab from before it, or
     #: an account that never set it), which reads as off: icons only.
     iconNames: NotRequired[bool]
+    #: Tracker name as the title (the Labs tab, K350): whether the week's band shows the tracker
+    #: on show's name in place of the week. Left out where it isn't known (a file or a tab from
+    #: before it, or an account that never set it), which reads as off.
+    nameTitle: NotRequired[bool]
+    #: Today's border (the Labs tab, K352): None or one of its colours. Left out where it isn't
+    #: known, which reads as None.
+    todayBorder: NotRequired[TodayBorder]
+    #: Fill today's name (the Labs tab, K353): whether today's name is filled in the border's
+    #: colour. Left out where it isn't known, which reads as off.
+    todayFill: NotRequired[bool]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -1563,6 +1577,10 @@ def is_section_look(v: object) -> TypeIs[SectionLook]:
     return isinstance(v, str) and v in SECTION_LOOKS
 
 
+def is_today_border(v: object) -> TypeIs[TodayBorder]:
+    return isinstance(v, str) and v in TODAY_BORDERS
+
+
 def normalise_portable(v: dict[str, Any]) -> Portable:
     accent = v.get("accent")
     out: Portable = {
@@ -1612,6 +1630,16 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     icon_names = v.get("iconNames")
     if isinstance(icon_names, bool):
         out["iconNames"] = icon_names
+    # The header experiment's switches the same way, and Today's border only when it is one of
+    # its choices: anything else is not known.
+    name_title, today_fill = v.get("nameTitle"), v.get("todayFill")
+    if isinstance(name_title, bool):
+        out["nameTitle"] = name_title
+    if isinstance(today_fill, bool):
+        out["todayFill"] = today_fill
+    today_border = v.get("todayBorder")
+    if is_today_border(today_border):
+        out["todayBorder"] = today_border
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections

@@ -1,0 +1,386 @@
+/* The week band, Edit plan and Settings › Labs this mockup draws (Header, BarAction, IconButton,
+   Tooltip, PlannerScreen, SectionHeader, TitleField, WeekGrid, DayMark, Stepper, SettingsPage,
+   Switch cards), at a laptop's size (1440 × 900 or 1288 × 645, unfolded, u from the window) and a
+   phone upright (390 × 844, folded). One frame (.fs) is one window at its real size in pixels;
+   proto.js scales it down to the page, or crops it at real size. Colours and fonts are the
+   system's tokens; the proposed values are the --candidate-* properties. */
+
+/* The proposed values, declared on every themed subtree (and .fs), so a value that names a token
+   resolves in that subtree's theme, and the page's contrast measures see them too. */
+:root, [data-theme], .fs {
+  /* Q2: today's border, a colour chosen in Settings › Labs (round 2). Each is at least 3:1 on
+     canvas, tile and every rest band, in both themes; its -on is the fill's words (Fill today's
+     name), at least 4.5:1 on it. */
+  --candidate-today-orange: #b5530e;   --candidate-today-orange-on: var(--on-ink);
+  --candidate-today-palered: #c46b63;  --candidate-today-palered-on: var(--ink);
+  --candidate-today-ink: var(--ink);   --candidate-today-ink-on: var(--on-ink);
+  /* Violet and Sand take the rest inks' measured values (rest-violet, rest-sand) for a role of
+     their own, as paused-ink takes error-ink's. */
+  --candidate-today-violet: var(--rest-violet); --candidate-today-violet-on: var(--on-ink);
+  --candidate-today-sand: var(--rest-sand);     --candidate-today-sand-on: var(--on-ink);
+  /* The border: max(2px, 3u), 3.4px on a 1440 × 900 laptop, 2.4px at 1288 × 645, 2.25px folded. */
+  --candidate-today-width: max(2px, calc(var(--u) * 3));
+  /* The blank space between Edit plan's right-hand groups (32u, 36px at 1440; 24px at least folded). */
+  --candidate-group-gap: max(24px, calc(var(--u) * 32));
+}
+[data-theme="dark"], [data-theme="dark"] .fs {
+  --candidate-today-orange: #ff9d57;
+  --candidate-today-palered: #f4a29a;  --candidate-today-palered-on: var(--on-ink);
+}
+/* The chosen colour, per window. */
+.fs, .sw-pic { --today-line: var(--candidate-today-orange); --today-on: var(--candidate-today-orange-on); }
+[data-today="palered"], [data-c="palered"] { --today-line: var(--candidate-today-palered); --today-on: var(--candidate-today-palered-on); }
+[data-today="ink"], [data-c="ink"] { --today-line: var(--candidate-today-ink); --today-on: var(--candidate-today-ink-on); }
+[data-today="violet"], [data-c="violet"] { --today-line: var(--candidate-today-violet); --today-on: var(--candidate-today-violet-on); }
+[data-today="sand"], [data-c="sand"] { --today-line: var(--candidate-today-sand); --today-on: var(--candidate-today-sand-on); }
+/* The rest day colour (main.css): the band, the name's ink. */
+.fs { --rest: var(--rest-green); --rest-band: var(--rest-band-green); }
+.fs[data-rest-colour="blue"] { --rest: var(--rest-blue); --rest-band: var(--rest-band-blue); }
+
+.device { position: relative; width: 100%; }
+.device[data-zoom="1"] { overflow-x: auto; overflow-y: hidden; }
+.device > .view { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden;
+                  border: 1px solid var(--line); border-radius: 10px; box-sizing: content-box; }
+.device > .view[data-crop] { border-style: dashed; border-radius: 4px; }
+.fs {
+  position: absolute; overflow: hidden; box-sizing: border-box;
+  background: var(--canvas); color: var(--ink); font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+}
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+.fs p, .fs h1, .fs h2 { margin: 0; }
+.fs svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* The planner's sizes (main.css). The laptop: u = min(1440 / 1280, 900 / 800) = 1.125. */
+.fs[data-shape="laptop"] {
+  --u: 1.125px;
+  --g: 1.125px;
+  --pad-x: calc(var(--u) * 48);
+  --pad-top: calc(var(--u) * 28);
+  --week-pad-bottom: calc(var(--u) * 12);
+  --title: max(30px, calc(var(--u) * 40));
+  --band: calc(var(--pad-top) + var(--title) * 1.1 + var(--week-pad-bottom) + 1px);
+  --gap-top: calc(var(--u) * 12);
+  --ib: max(44px, calc(var(--u) * 48));
+  --ibi: max(26px, calc(var(--u) * 30));
+  --section: max(26px, calc(var(--u) * 32));
+  --name: max(20px, calc(var(--u) * 27));
+  --chip: max(18px, calc(var(--u) * 19));
+  --day: max(20px, calc(var(--u) * 27));
+  --name-w: calc(var(--u) * 320);
+  --row: calc(var(--g) * 82);
+  --row-min: 56px;
+  --rest-inset: 6px;
+  --rest-foot-px: calc(var(--u) * 9 + 3px);
+  /* The name's size, and the least it shrinks to before it is cut: the section title's size. */
+  --name-title: var(--title);
+  --name-floor: max(26px, calc(var(--u) * 32));
+  --head-btn: max(44px, calc(var(--day) * 1.25 + 30px));
+  --bar-gap: calc(var(--u) * 8);
+  --bar-name: max(14px, calc(var(--u) * 14));
+  --tile-pad-x: calc(var(--u) * 6);
+}
+/* The phone, folded (n = 1). */
+.fs[data-shape="phone"] {
+  --u: 0.75px;
+  --pad-x: 16px; --pad-top: 34px; --week-pad-bottom: 8px; --title: 30px;
+  --band: calc(var(--pad-top) + var(--title) * 1.1 + var(--week-pad-bottom) + 1px);
+  --gap-top: 10px; --ib: 44px; --ibi: 26px; --section: 24px; --name: 20px; --chip: 18px; --day: 20px;
+  --boxes: 63px; --bar-gap: 6px; --bar-name: 16px; --tile-pad-x: 4px;
+  --rest-inset: 3px; --name-title: 30px; --name-floor: 22px;
+  border-radius: 28px;
+}
+
+/* ---- IconButton at the week's size: --ib square, the icon at --ibi. ---- */
+.fs .ib { position: relative; width: var(--ib); height: var(--ib); flex: none; display: grid; place-items: center;
+          border-radius: var(--radius-md); cursor: pointer; color: var(--ink); }
+.fs .ib[data-tone="sec"] { color: var(--ink-secondary); }
+.fs .ib svg.i { width: var(--ibi); height: var(--ibi); }
+.fs .ib:hover, .fs .ib[data-tip] { background: var(--tile); color: var(--ink); }
+.fs .ib:focus-visible, .fs .tile:focus-visible, .fs .vcw:focus-visible, .fs .rcr:focus-visible, .fs .tf:focus-visible, .fs .switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .fs .ib, .fs .tile, .fs .rcr { transition: background-color 120ms, color 120ms; } }
+/* The Tooltip (its card): ink fill, on-ink 14px semibold, 6px under the control, centred. It shows
+   after 400ms of hover, at once on keyboard focus; data-tip draws it open. */
+.fs .tip { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 40; white-space: nowrap;
+           background: var(--ink); color: var(--on-ink); font: 600 14px / 1.2 var(--font-sans);
+           padding: 6px 10px; border-radius: var(--radius-sm); pointer-events: none; opacity: 0; visibility: hidden; }
+.fs .ib:hover .tip { opacity: 1; visibility: visible; transition: opacity 120ms 400ms, visibility 0s 400ms; }
+.fs .ib:focus-visible .tip, .fs .ib[data-tip] .tip { opacity: 1; visibility: visible; transition: none; }
+@media (prefers-reduced-motion: reduce) { .fs .ib:hover .tip { transition: visibility 0s 400ms, opacity 0s 400ms; } }
+.fs .bar .acts .ib:last-child .tip { left: auto; right: 0; transform: none; }
+
+/* ---- With the Labs switch on: a tile, the icon over its name (BarAction), as wide as its name
+   with 6u either side, at least the icon's square, so the band's and the bar's line up. ---- */
+.fs .tile { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: calc(var(--u) * 2); min-width: var(--ib); padding: calc(var(--u) * 4) var(--tile-pad-x);
+            border-radius: var(--radius-md); cursor: pointer; color: var(--ink); }
+.fs .tile svg.i { width: var(--ibi); height: var(--ibi); }
+.fs .tile .nm { font: 600 var(--bar-name) / 1.3 var(--font-sans); white-space: nowrap; }
+.fs .tile[data-tone="sec"] { color: var(--ink-secondary); }
+.fs .tile[data-tone="sec"] .nm { color: var(--ink-secondary); }
+.fs .tile:hover { background: var(--tile); color: var(--ink); }
+.fs .tile:hover .nm { color: var(--ink); }
+
+/* ---- The week band: the title centred, the ends over it on the margin less 10px (K293, K304). ---- */
+.fs .band { position: relative; z-index: 4; height: var(--band); padding-top: var(--pad-top); background: var(--canvas); }
+.fs .band .trow { display: grid; grid-template-columns: 1fr auto 1fr; }
+.fs .band h1 { grid-column: 2; font: 600 var(--title) / 1.1 var(--font-serif); white-space: nowrap; }
+.fs .band .ends { position: absolute; top: calc(var(--pad-top) + var(--title) * 0.55); transform: translateY(-50%); display: flex; align-items: center; }
+.fs .band .ends.l { left: calc(var(--pad-x) - 10px); }
+.fs .band .ends.r { right: calc(var(--pad-x) - 10px); }
+
+/* ---- Edit plan's bar (Header): the band's height unfolded (K306), its line where the band's is. ---- */
+.fs .bar { position: relative; z-index: 4; background: var(--canvas); border-bottom: 1px solid var(--line); }
+.fs[data-shape="laptop"] .bar { display: flex; align-items: center; justify-content: space-between; column-gap: 16px;
+                                min-height: var(--band); padding: calc(var(--pad-top) - var(--week-pad-bottom)) var(--pad-x) 0; }
+.fs .btop { display: flex; align-items: center; gap: var(--bar-gap); }
+.fs[data-shape="laptop"] .btop .tog { margin-left: -10px; }
+.fs .wk { display: flex; align-items: center; }
+.fs .wk b { min-width: 6.5em; padding: 0 8px; text-align: center; font: 600 var(--title) / 1.1 var(--font-serif); white-space: nowrap; }
+.fs .wk .arr { width: max(48px, calc(var(--u) * 48)); height: max(48px, calc(var(--u) * 48)); display: grid; place-items: center; border-radius: var(--radius-md); color: var(--ink); }
+.fs .wk .arr svg.i { width: max(28px, calc(var(--u) * 30)); height: max(28px, calc(var(--u) * 30)); }
+.fs .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px var(--bar-gap); }
+/* Folded: the toggle and the week on the first line, the week centred; the actions sharing the
+   next, none narrower than its name, wrapping where they don't fit (K317). */
+.fs[data-shape="phone"] .bar { padding: 8px 12px 10px; }
+.fs[data-shape="phone"] .btop { position: relative; justify-content: center; }
+.fs[data-shape="phone"] .btop .tog { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+.fs[data-shape="phone"] .acts { margin-top: 6px; justify-content: stretch; gap: 6px var(--bar-gap); }
+.fs[data-shape="phone"] .acts > * { flex: 1 1 0; min-width: min-content; }
+.fs[data-shape="phone"] .acts > .ib { width: auto; }
+/* With names on a phone, the toggle's tile takes its own room at the line's start, and the week
+   centres in what is left. */
+.fs[data-shape="phone"][data-labels] .btop { justify-content: flex-start; }
+.fs[data-shape="phone"][data-labels] .btop .tog { position: static; transform: none; }
+.fs[data-shape="phone"][data-labels] .btop .wk { margin: 0 auto; }
+.fs[data-shape="phone"][data-labels] .wk b { min-width: 0; }
+
+/* ---- A tracker's screen: its title line, then the WeekGrid. ---- */
+.fs[data-screen="week"] { display: flex; flex-direction: column; }
+.fs .band, .fs .bar { flex: none; }
+.fs .sec { position: relative; flex: 1 1 auto; min-height: 0; padding: var(--gap-top) var(--pad-x) 0; }
+.fs .shead { position: relative; display: flex; align-items: center; gap: calc(var(--u) * 12); min-height: var(--ib); margin-bottom: calc(var(--u) * 20); }
+.fs[data-shape="phone"] .shead { margin-bottom: 8px; flex-wrap: wrap; }
+.fs .stitle { font: 600 var(--section) / 1.15 var(--font-serif); white-space: nowrap; }
+.fs .tf { cursor: text; }
+.fs .cue { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink-secondary); border-radius: var(--radius-md); }
+.fs .cue.down { top: auto; bottom: calc(var(--u) * 20); transform: translateX(-50%); }
+/* Folded Edit plan: the screen starts 48px under the bar, the arrow back above the title (K310). */
+.fs[data-shape="phone"][data-edit][data-legacy] .sec { padding-top: 48px; }
+.fs[data-shape="phone"][data-edit] .cue.up { top: -44px; transform: translateX(-50%); }
+.fs[data-shape="phone"][data-edit] .cue.down { display: none; }
+.fs[data-shape="phone"]:not([data-edit]) .cue.up { left: auto; right: 0; transform: translateY(-50%); }
+/* The daily target after the title (K309): a Stepper, "− 3 per day +". */
+.fs .step { display: inline-flex; align-items: stretch; height: max(44px, calc(var(--u) * 40)); border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+.fs .step .sb { width: max(44px, calc(var(--u) * 40)); display: grid; place-items: center; color: var(--ink); }
+.fs .step .sb svg.i { width: 20px; height: 20px; }
+.fs .step .sv { display: grid; place-items: center; padding: 0 4px; font: 400 max(17px, calc(var(--u) * 18)) / 1 var(--font-sans); white-space: nowrap; }
+
+/* WeekGrid on a laptop: the name column (320u), then seven days; the days' names over an ink rule. */
+.fs .lhead { display: flex; border-bottom: 1px solid var(--ink); }
+.fs .lhead .corner { flex: none; width: var(--name-w); }
+.fs .lhead .hd { flex: 1 1 0; display: flex; justify-content: center; padding: calc(var(--u) * 12 + 4px) 0 0; height: calc(var(--u) * 24 + var(--head-btn)); font: 600 var(--day) / 1.25 var(--font-sans); }
+.fs .lrow { position: relative; z-index: 1; display: flex; flex: 1 1 0; min-height: var(--row-min); max-height: var(--row); border-bottom: 1px solid var(--line); }
+.fs .lrow .nmc { position: relative; flex: none; width: var(--name-w); display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 4px 10px; }
+.fs .lrow .nm { font: 600 var(--name) / 1.2 var(--font-sans); }
+.fs .chip { font: 400 var(--chip) / 1.3 var(--font-sans); color: var(--ink-secondary); background: var(--tile); border-radius: var(--radius-sm); padding: 0 8px; white-space: nowrap; }
+.fs .lrow .grip { position: absolute; left: calc(var(--pad-x) * -1 + 6px); top: 50%; transform: translateY(-50%); color: var(--ink-secondary); }
+.fs .lrow > .c { flex: 1 1 0; container-type: size; display: grid; place-items: center; }
+/* A day's box (DayMark): 86% of the cell's shorter side, up to 128px. */
+.fs .mk { position: relative; display: grid; place-items: center; width: min(86cqw, calc(100cqh - 8px), 144px); aspect-ratio: 1; }
+.fs .mk svg { width: 94%; height: 94%; overflow: visible; }
+.fs .mk:not([data-m]):hover .bx { stroke: var(--ink); }
+.fs .mk .bx { fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.fs .mk .ink { fill: var(--pen); }
+.fs .mk[data-m="p"] .ink { fill: var(--pen-partial); }
+.fs .mk .ct { position: absolute; inset: 0; display: grid; place-items: center; color: var(--canvas); font: 700 var(--chip) / 1 var(--font-serif); }
+
+/* WeekGrid folded: the days' names, then per row a name line over its seven boxes. */
+.fs .hrow { display: flex; border-bottom: 1px solid var(--ink); }
+.fs .hrow .hd { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; height: 56px; padding-bottom: 10px; font: 600 var(--day) / 1.2 var(--font-sans); }
+.fs .frow { position: relative; border-bottom: 1px solid var(--line); }
+.fs .frow .nl { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 32px 2px 0; }
+.fs .frow .nm { font: 600 var(--name) / 1.2 var(--font-sans); }
+.fs .frow .grip { position: absolute; right: -6px; top: 8px; color: var(--ink-secondary); }
+.fs .frow .bl { display: flex; height: var(--boxes); }
+.fs .frow .bl > .c { flex: 1 1 0; container-type: size; display: grid; place-items: center; }
+
+/* ---- Settings › Labs (SettingsPage card), at the planner's u. ---- */
+.fs .set { position: relative; width: min(calc(var(--u) * 960), calc(100% - 2 * var(--pad-x))); margin: 0 auto; padding-top: calc(var(--u) * 28); }
+.fs .set .back { margin-left: -12px; }
+.fs .set-h1 { margin: calc(var(--u) * 12) 0 calc(var(--u) * 20); font: 600 var(--title) / 1.15 var(--font-serif); }
+.fs .tabs { display: flex; flex-wrap: wrap; column-gap: calc(var(--u) * 32); border-bottom: 1px solid var(--line); }
+.fs .tab { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 0; color: var(--ink-secondary); font: 600 max(18px, calc(var(--u) * 19)) / 1.35 var(--font-sans); white-space: nowrap; }
+.fs .tab[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+.fs .set-sec { display: grid; grid-template-columns: var(--name-w) minmax(0, 1fr); align-items: start; padding: calc(var(--u) * 32) 0; }
+.fs .set-sec h2 { font: 600 max(22px, calc(var(--u) * 27)) / 1.25 var(--font-sans); }
+.fs .set-body { display: flex; flex-direction: column; gap: calc(var(--u) * 28); min-width: 0; }
+.fs .field { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.fs .field.sw { gap: 6px; }
+.fs .flabel { font: 600 max(16px, calc(var(--u) * 19)) / 1.3 var(--font-sans); }
+.fs .seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+.fs .seg span { display: grid; place-items: center; height: max(44px, calc(var(--u) * 60) - 2px); padding: 0 calc(var(--u) * 22); border-radius: var(--radius-sm);
+                font: 600 max(16px, calc(var(--u) * 19)) / 1 var(--font-sans); white-space: nowrap; }
+.fs .seg span[data-on] { background: var(--ink); color: var(--on-ink); }
+.fs .hint { max-width: 60ch; color: var(--ink-secondary); font: 400 max(16px, calc(var(--u) * 16)) / 1.4 var(--font-sans); }
+/* Switch (its card), at the page's text size. */
+.fs .switch { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin-left: -8px; padding: 0 8px; border-radius: var(--radius-md);
+              color: var(--ink); font: 400 max(18px, calc(var(--u) * 19)) / 1.3 var(--font-sans); white-space: nowrap; cursor: pointer; }
+.fs .switch:hover { background: var(--tile); }
+.fs .track { position: relative; flex: none; width: 40px; height: 24px; border: 1px solid var(--control-border); border-radius: var(--radius-full); }
+.fs .thumb { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--ink-secondary); }
+.fs .switch[aria-checked="true"] .track { background: var(--ink); border-color: var(--ink); }
+.fs .switch[aria-checked="true"] .thumb { left: 19px; background: var(--on-ink); }
+/* Folded: one column, the heading over its settings. */
+.fs[data-shape="phone"] .set { width: auto; margin: 0 16px; padding-top: 12px; }
+.fs[data-shape="phone"] .set .back { margin-left: -10px; }
+.fs[data-shape="phone"] .set-h1 { font-size: 30px; margin: 8px 0 16px; }
+.fs[data-shape="phone"] .tabs { column-gap: 20px; }
+.fs[data-shape="phone"] .set-sec { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; }
+.fs[data-shape="phone"] .set-body { gap: 22px; }
+.fs[data-shape="phone"] .switch { white-space: normal; }
+
+
+/* ================= Under the experiment ================= */
+.fs .sr, .fs .nb .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fs [data-keep] { visibility: hidden; }
+
+/* The screen: the grid fills the height under the band, rows one height (WeekGrid, Filling the
+   screen); the arrow to the next tracker at the foot. */
+.fs .sec { display: flex; flex-direction: column; }
+.fs .grid.wide { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; padding-bottom: calc(var(--u) * 20 + 44px); }
+.fs .lhead { position: relative; z-index: 1; flex: none; }
+.fs .shead, .fs .grid.folded, .fs .pwk { flex: none; }
+.fs .cue.down { position: absolute; top: auto; bottom: calc(var(--u) * 20); left: 50%; transform: translateX(-50%); }
+.fs[data-shape="phone"] .cue.down { display: none; }
+
+/* ---- The band, under the experiment: one line, the gear and + at its start, the name after
+   them, the right end's icons last. The name's room is what Edit plan leaves it, in both modes:
+   Edit plan's icons are laid out on the week too, unseen, so nothing moves when they appear. ---- */
+.fs .nb { position: relative; z-index: 4; flex: none; background: var(--canvas); padding: var(--pad-top) calc(var(--pad-x) - 10px) var(--week-pad-bottom); }
+.fs .nb { border-bottom: 1px solid transparent; }
+.fs[data-edit] .nb { border-bottom-color: var(--line); }
+.fs .nb .bline { display: flex; align-items: flex-start; gap: calc(var(--u) * 14); }
+.fs .nb .lft, .fs .nb .rgt { flex: none; display: flex; align-items: center; height: calc(var(--name-title) * 1.1); }
+.fs .nb .rgt { position: relative; margin-left: auto; }
+.fs .nb .ttl { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 16); height: calc(var(--name-title) * 1.1); }
+.fs .nb .ttl-h { min-width: 0; }
+.fs .nb .ttl .vcw { flex: none; margin: 0; }
+.fs .nb .ttl-h { margin: 0; font: inherit; }
+.fs .nb .nmt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+               font: 600 var(--name-title) / 1.1 var(--font-serif); color: var(--ink); }
+/* In Edit plan the name is its field (TitleField, K308): no fill, a text cursor, nothing moves. */
+.fs .nb .tf { cursor: text; }
+/* Today's centred title, to show where a centred name would run (the "Why it starts after +" frame). */
+.fs .nb.centred .ttl { position: absolute; left: 0; right: 0; top: var(--pad-top); text-align: center; pointer-events: none; }
+.fs .nb.centred .nmt { display: inline-block; overflow: visible; }
+
+/* The right-hand groups: the icons of a group 8u apart, the groups --candidate-group-gap apart. */
+.fs .nb .grps, .fs .nb .grp { display: flex; align-items: center; }
+.fs .nb .grps { gap: var(--candidate-group-gap); }
+.fs .nb .grp { gap: var(--bar-gap); }
+.fs .nb .grp.w { margin-left: var(--candidate-group-gap); }
+.fs .nb .grp.w.over { position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0; }
+.fs .nb .eo { display: contents; }
+.fs .nb .eo[data-keep] > * { visibility: hidden; }
+.fs .nb .rgt .ib:last-child .tip, .fs .nb .grp.w .ib .tip { left: auto; right: 0; transform: none; }
+/* With names on, tiles line up on the icons' line. */
+.fs[data-labels] .nb .lft, .fs[data-labels] .nb .rgt { align-items: flex-start; height: auto; margin-top: calc(var(--u) * -4); }
+
+/* ---- View current week (K130), on another week only: after the name, a quiet link (K235). ---- */
+.fs .vcw { color: var(--ink-secondary); font: 400 max(15px, calc(var(--u) * 17)) / 1.3 var(--font-sans); text-decoration: underline; text-underline-offset: 3px;
+           cursor: pointer; white-space: nowrap; padding: 10px 0; }
+.fs .vcw:hover { color: var(--ink); }
+/* Edit plan, laptop: the daily target in the grid's corner, over the name column. */
+.fs .lhead .corner { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding-bottom: calc(var(--u) * 12 + 4px); }
+
+/* ---- The day names (the heading's buttons): met in pen, underlined (K60); a rest day in the rest
+   ink with "rest" under it (K218, K225). ---- */
+.fs .lhead .hd { position: relative; align-items: flex-start; }
+.fs .db { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 8px; border-radius: var(--radius-md); }
+.fs .dn { font: 600 var(--day) / 1.25 var(--font-sans); white-space: nowrap; color: var(--ink); }
+.fs .dn.met { color: var(--pen); text-decoration: underline; text-decoration-thickness: max(2px, calc(var(--u) * 3)); text-underline-offset: 0.22em; }
+.fs .dn.rest { color: var(--rest); }
+.fs .rw { font: italic 400 18px / 22px var(--font-serif); color: var(--rest); }
+.fs[data-shape="phone"] .rw { font-size: 15px; line-height: 18px; }
+
+/* ---- A rest day's band behind its column, and today's border over it (laptop): from the day's
+   name to a foot past the last row's rule, `--rest-inset` in from the column's edges. proto.js
+   lays them over the grid; the app paints them per cell, as the rest band is (main.css). ---- */
+.fs .rcol, .fs .tcol { position: absolute; z-index: 0; pointer-events: none; }
+.fs .rcol { background: var(--rest-band); border-radius: 14px 18px var(--rest-foot-r, 12px) var(--rest-foot-r, 12px) / 12px 14px var(--rest-foot-r, 12px) var(--rest-foot-r, 12px); }
+.fs .tcol { z-index: 3; border: var(--candidate-today-width) solid var(--today-line); border-radius: 14px 14px 12px 12px; }
+
+/* Fill today's name: the day's name cell filled in the border's colour, out to the border on the
+   left, right and top, down to the day names' rule; its words in the colour's -on. */
+.fs .tcap { position: absolute; z-index: 0; pointer-events: none; background: var(--today-line); border-radius: 14px 14px 0 0; }
+.fs[data-cap] .lhead .hd[data-today] .dn, .fs[data-cap] .lhead .hd[data-today] .rw { color: var(--today-on); }
+
+/* ---- Folded (a phone): a rest day is a rounded box in each cell (K230), and today's border the
+   same: round the day's name, and round each of its boxes' cells. ---- */
+.fs .hrow .hd { position: relative; align-items: flex-end; height: auto; min-height: 56px; padding: 6px 0; }
+.fs .hrow .db { width: calc(100% - 6px); padding: 4px 0; }
+.fs .hrow .hd[data-rest] .db { background: var(--rest-band); border-radius: 8px; }
+.fs .frow .bl > .c { position: relative; }
+.fs .frow .bl > .c[data-rest]::before { content: ''; position: absolute; inset: 4px 3px; border-radius: 8px; background: var(--rest-band); }
+.fs .frow .bl > .c > .mk { z-index: 1; }
+.fs .hrow .hd[data-today] .db { box-shadow: inset 0 0 0 var(--candidate-today-width) var(--today-line); border-radius: 8px; }
+.fs[data-cap] .hrow .hd[data-today] .db { background: var(--today-line); }
+.fs[data-cap] .hrow .hd[data-today] .dn, .fs[data-cap] .hrow .hd[data-today] .rw { color: var(--today-on); }
+.fs .frow .bl > .c[data-today]::after { content: ''; position: absolute; inset: 4px 3px; border-radius: 8px; border: var(--candidate-today-width) solid var(--today-line); z-index: 2; pointer-events: none; }
+.fs[data-shape="phone"] .frow .bl { height: var(--boxes); }
+.fs[data-shape="phone"] .mk { width: min(86cqw, calc(100cqh - 14px), 144px); }
+
+/* ---- Folded band: the name a size smaller where it needs to be, Work at the end; in Edit plan
+   the groups take their own line, spread across it with blank space between them. ---- */
+.fs[data-shape="phone"] .nb { padding: var(--pad-top) 6px var(--week-pad-bottom); border-bottom: 1px solid var(--line); }
+.fs[data-shape="phone"] .nb .bline { gap: 4px; }
+.fs[data-shape="phone"] .acts2 { display: flex; justify-content: space-between; gap: var(--candidate-group-gap); margin: 6px 6px 0; }
+.fs[data-shape="phone"] .acts2 .grp { display: flex; gap: 4px; }
+.fs[data-shape="phone"] .acts2 .grp:last-child .ib .tip { left: auto; right: 0; transform: none; }
+.fs[data-shape="phone"] .sec { padding-top: var(--gap-top); }
+.fs[data-shape="phone"] .shead.pstep { min-height: 0; margin: 0 0 6px; }
+
+/* ---- Settings, a dialog on a laptop (K339): the Dialog card's wide Page size over the dimmed
+   week, its tabs upright on the left. ---- */
+.fs[data-screen="settings"] { background: var(--canvas); }
+.fs .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0.45; }
+.fs .dlg { position: absolute; left: 50%; top: calc(var(--u) * 48); bottom: calc(var(--u) * 48); width: calc(var(--u) * 1120); transform: translateX(-50%);
+           background: var(--panel); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); display: flex; flex-direction: column; overflow: hidden; }
+.fs .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u) * 16) calc(var(--u) * 20) calc(var(--u) * 16) calc(var(--u) * 32); border-bottom: 1px solid var(--line); }
+.fs .dlg-h { font: 600 max(24px, calc(var(--u) * 30)) / 1.2 var(--font-serif); }
+.fs .dlg-main { display: flex; min-height: 0; flex: 1; }
+.fs .vtabs { flex: none; width: calc(var(--u) * 208); padding: calc(var(--u) * 12) 0 0 calc(var(--u) * 20); display: flex; flex-direction: column; }
+.fs .vtab { display: flex; align-items: center; min-height: 44px; padding: 0 calc(var(--u) * 12); border-radius: var(--radius-md); color: var(--ink-secondary); font: 600 max(18px, calc(var(--u) * 19)) / 1.3 var(--font-sans); }
+.fs .vtab[aria-selected="true"] { color: var(--ink); background: var(--tile); }
+.fs .dlg-sec { flex: 1; min-width: 0; padding: calc(var(--u) * 12) calc(var(--u) * 40) calc(var(--u) * 32) calc(var(--u) * 24); display: flex; flex-direction: column; gap: calc(var(--u) * 24); }
+.fs .dlg-sec h2 { font: 600 max(22px, calc(var(--u) * 27)) / 1.25 var(--font-sans); }
+.fs[data-shape="phone"] .set-sec h2 { font: 600 22px / 1.25 var(--font-sans); }
+
+
+/* ---- Settings › Labs, round 2: the border's colours as a RadioCard with swatches in columns, and
+   under the switch (Q1 A) the two settings that go with it, set in by 24u. ---- */
+.fs .subs { display: flex; flex-direction: column; gap: calc(var(--u) * 20); margin: calc(var(--u) * -12) 0 0; padding-left: calc(var(--u) * 24); border-left: 2px solid var(--line); }
+.fs .field.rc { gap: 10px; align-self: stretch; }
+.fs .rcs { align-self: stretch; max-width: calc(var(--u) * 600); display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 170), 1fr)); gap: 8px; }
+.fs .rcr { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 4px 8px 4px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-md);
+           font: 400 max(17px, calc(var(--u) * 18)) / 1.3 var(--font-sans); color: var(--ink); cursor: pointer; }
+.fs .rcr .rcn { flex: 1; white-space: nowrap; }
+.fs .rcr .dot { flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--control-border); }
+.fs .rcr[aria-checked="true"] { border: 2px solid var(--ink); padding: 3px 7px 3px 11px; }
+.fs .rcr[aria-checked="true"] .dot { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--panel), inset 0 0 0 10px var(--ink); }
+.fs .rcr:hover { background: var(--tile); }
+.fs[data-shape="phone"] .rcs { grid-template-columns: 1fr; }
+.fs[data-shape="phone"] .rcr { min-height: 56px; }
+/* The swatch: 52px (44px on a phone), "Sat" inside today's border, or filled with the fill on. */
+.sw-pic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px;
+          border: 2.5px solid var(--today-line); font: 600 15px / 18px var(--font-sans); color: var(--ink); box-sizing: border-box; }
+.sw-pic[data-cap] { background: var(--today-line); color: var(--today-on); }
+.fs[data-shape="phone"] .sw-pic { width: 44px; height: 44px; }
+/* The swatch row on the page. */
+.fs[data-screen="swatches"] { display: block; }
+.fs .swrow { display: flex; flex-wrap: wrap; gap: 16px 28px; padding: 20px 24px; }
+.fs .swc { display: flex; flex-direction: column; gap: 8px; }
+.fs .swn { font: 600 17px / 1.3 var(--font-sans); color: var(--ink); white-space: nowrap; }
+.fs .swd { font-weight: 400; color: var(--ink-secondary); }
+.fs .swp { display: flex; gap: 10px; }

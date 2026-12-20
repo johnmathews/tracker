@@ -1,5 +1,5 @@
 import { settle } from './setup'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { Button } from '@/components/ui/button'
@@ -190,5 +190,38 @@ describe('Dialog', () => {
     // Opacity on the layer, never a colour mix (the card), and no slide, scale or bounce.
     const all = dialogPanelVariants() + ' ' + scrimVariants()
     expect(all).not.toMatch(/bg-scrim\/|ring|outline-none|animate-|zoom|slide|scale/)
+  })
+})
+
+describe('Dialog with the keyboard up (K355)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    delete (document.documentElement as unknown as Record<string, unknown>).clientHeight
+  })
+
+  it('centres the card in the part of the screen that shows, and on the screen again after', async () => {
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      value: 844,
+      configurable: true,
+    })
+    const vv = Object.assign(new EventTarget(), { height: 844, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', vv)
+    const keyboard = (height: number, offsetTop: number) => {
+      Object.assign(vv, { height, offsetTop })
+      vv.dispatchEvent(new Event('resize'))
+    }
+    await openFrom('trigger')
+    expect(dialog()!.style.top).toBe('')
+    keyboard(508, 80)
+    await settle()
+    expect(dialog()!.style).toMatchObject({
+      top: '80px',
+      bottom: '256px',
+      maxHeight: 'calc(508px - 2rem)',
+    })
+    keyboard(844, 0)
+    await settle()
+    expect(dialog()!.style.top).toBe('')
+    expect(dialog()!.style.maxHeight).toBe('')
   })
 })

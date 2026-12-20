@@ -1,4 +1,5 @@
-import type { InjectionKey } from 'vue'
+import type { CSSProperties, InjectionKey } from 'vue'
+import type { VisiblePart } from '@/composables/useKeyboardViewport'
 import type { VariantProps } from 'class-variance-authority'
 import { cva } from 'class-variance-authority'
 
@@ -41,6 +42,20 @@ export const dialogPanelVariants = cva(
 )
 
 export type DialogPanelVariants = VariantProps<typeof dialogPanelVariants>
+
+/**
+ * The card with the keyboard up (K355): centred in the part of the screen that shows, 16px from
+ * its edges, and no taller, so its fields and buttons stay above the keyboard; the card scrolls
+ * inside. `shows` from useKeyboardViewport, with the card as its scroller; none while it is null.
+ */
+export function cardInView(shows: VisiblePart | null): CSSProperties | undefined {
+  if (!shows) return undefined
+  return {
+    top: `${shows.top}px`,
+    bottom: `${shows.bottom}px`,
+    maxHeight: `calc(${shows.height}px - 2rem)`,
+  }
+}
 
 /**
  * The Dialog card's page size (K319, mockup 261217-modals-and-fields, Q1 C): a page in a modal, an

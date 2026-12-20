@@ -6,6 +6,8 @@ import {
   MAX_GOALS,
   MAX_LIMITS,
   SETTINGS_KEY,
+  TODAY_BORDERS,
+  DEFAULT_TODAY_BORDER,
   defaultCardio,
   defaultExercises,
   defaultFoods,
@@ -414,6 +416,37 @@ describe('normalisePortableSettings, Names under the icons (K336)', () => {
     })
     for (const other of [undefined, null, 'true', 'on', 1, 0, '', [], {}]) {
       expect(normalisePortableSettings({ ...base, iconNames: other })).toEqual(base)
+    }
+  })
+})
+
+describe('normalisePortableSettings, the header experiment (K350, K352, K353)', () => {
+  const base = { accent: '#bf5af2', dailyPick: 4, foodPick: 5, goals: '', limits: '' }
+
+  it('keeps nameTitle and todayFill only as booleans, else leaves each out (read as off)', () => {
+    for (const key of ['nameTitle', 'todayFill'] as const) {
+      expect(normalisePortableSettings({ ...base, [key]: true })).toEqual({ ...base, [key]: true })
+      expect(normalisePortableSettings({ ...base, [key]: false })).toEqual({
+        ...base,
+        [key]: false,
+      })
+      for (const other of [undefined, null, 'true', 'on', 1, 0, '', [], {}]) {
+        expect(normalisePortableSettings({ ...base, [key]: other })).toEqual(base)
+      }
+    }
+  })
+
+  it('keeps todayBorder only as None or one of the five colours, Orange first (read as None)', () => {
+    expect(TODAY_BORDERS).toEqual(['none', 'orange', 'pale-red', 'ink', 'violet', 'sand'])
+    expect(DEFAULT_TODAY_BORDER).toBe('none')
+    for (const border of TODAY_BORDERS) {
+      expect(normalisePortableSettings({ ...base, todayBorder: border })).toEqual({
+        ...base,
+        todayBorder: border,
+      })
+    }
+    for (const other of [undefined, null, 'green', 'Orange', 'pale red', '', 1, true, [], {}]) {
+      expect(normalisePortableSettings({ ...base, todayBorder: other })).toEqual(base)
     }
   })
 })

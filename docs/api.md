@@ -78,7 +78,7 @@ that shows the item. They are in the edit tools' words, each only when the item 
 - An exercise, strength or mobility: `sets`; then `seconds` for a timed exercise or a hold (a
   set's), `steps` for one whose `measure` is steps (a set's; `update_item` takes them as `reps`),
   or else `reps`; `per_side`, true for one done on each side; and `weight_kg`. A run has only its
-  `weight_kg`, as its row shows "Run" and its weight.
+  `weight_kg`, as its row shows only its weight, with no amount chip (K354).
 - A cardio item: its session, `seconds` and `distance_km`, as above.
 - A food has none.
 
@@ -187,7 +187,7 @@ Every reader keeps these rules:
 | `oauth_retired`     | `(grant_id, refresh_hash)`          | the hashes of a grant's replaced refresh tokens, kept so a reused one is recognised                                                                                                                                                                                                                                                                            |
 | `oauth_codes`       | `code_hash`                         | `grant_id`, `client_id`, `redirect_uri`, `code_challenge`, `resource`, `expires_at`, `redeemed_at`: one authorization code                                                                                                                                                                                                                                     |
 | `oauth_access`      | `token_hash`                        | `grant_id`, `created_at`, `expires_at`: an access token                                                                                                                                                                                                                                                                                                        |
-| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336) |
+| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336), `name_title` (0, 1 or NULL for not set, K350), `today_border` (`none`, `orange`, `pale-red`, `ink`, `violet`, `sand` or NULL for not set, no CHECK, K352), `today_fill` (0, 1 or NULL for not set, K353) |
 | `plans`             | `(user_id, section, week)`          | `items_json`, `days_json` (the week's day values, NULL for none: §3, Plans), `rev`                                                                                                                                                                                                                                                                             |
 | `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); `counts`: seven 5-bit counted sets (K198); see below                                                                                                                                                                                                                             |
 | `rest_days`         | `(user_id, section, week)`          | `days`: a 7-bit mask of the week's rest days, 0 to 127 (bit 0 is Monday), K218. `week` is a Monday. A week with no rest day has no row                                                                                                                                                                                                                         |
@@ -382,6 +382,14 @@ Version 30 adds the Labs tab's Names under the icons: `settings.icon_names`, nul
 that it is 0 or 1. NULL is not set, as every saved settings row reads: the app shows icons only.
 It only adds a column, so rolling the code back leaves it unused.
 
+Version 31 adds the header experiment's three Labs settings: `settings.name_title` and
+`settings.today_fill`, nullable, each with a CHECK that it is 0 or 1, and `settings.today_border`,
+nullable text with no CHECK. The border has no CHECK for the reason `rest_colour` has none (K222):
+another colour needs no table rebuild, and a value this version doesn't know reads as not set.
+NULL is not set, as every saved settings row reads: off, None and off. The three columns and the
+version bump commit in one transaction, so a step cut short leaves none of them and the next start
+runs it again. It only adds columns, so rolling the code back leaves them unused.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -435,7 +443,7 @@ but the same `Content-Type` header.
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
-| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
+| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
 | `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes` and `runs` for a file with them |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
@@ -530,7 +538,7 @@ keys. Plan items differ by kind:
   weight is. Each is left out when not set, and an exercise's fields drop;
 - a food is `{id, name, target}`.
 
-`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, goals, limits, itemSections?}`, or null before any are saved.
+`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
@@ -632,6 +640,18 @@ with the account and left out until it is set, which the app reads as off, so th
 export carry it only once set. Only the app reads it. A body without `iconNames`, or with a value
 that isn't a boolean, keeps the saved one, unset included. A file without it leaves it unset, and
 an import applies a file's only where no settings are saved.
+`nameTitle`, `todayBorder` and `todayFill` are the Labs tab's header experiment, three settings of
+their own. `nameTitle` is Tracker name as the title (K350): `true` shows the tracker on show's
+name at the top of the week in place of the week, and Edit plan then adds only the icons on the
+right. `todayBorder` is Today's border (K352): `"none"`, or a line round today's column in
+`"orange"`, `"pale-red"`, `"ink"`, `"violet"` or `"sand"`. `todayFill` is Fill today's name
+(K353): `true` fills today's name in the border's colour; the app shows the switch only while a
+border is chosen, and keeps its value while the border is `"none"`. Each is saved with the account
+and left out until it is set, which the app reads as off, `"none"` and off, so the state and the
+export carry each only once set. Only the app reads them. A body without one, or with a value that
+isn't a boolean (for `todayBorder`, one of its six), keeps the saved one, unset included, each on
+its own. A file without them leaves them unset, and an import applies a file's only where no
+settings are saved.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
 `food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "notes", "details", "plan"], "hidden": ["details"], "left": ["plan", "history"]}}`.
 `left` (K327) lists the sections in the left column on a laptop. It keeps the known keys once each, in the default order, and is left out when it is the plan alone, so an absent `left` means the plan at the left and the rest at the right. A `left` that is not a list is ignored. An empty list is kept: every section at the right.
@@ -888,7 +908,7 @@ of the wrong type. A `planDays` that isn't an object reads as none, and a sectio
 has no `planDays` key.
 
 A settings `restLook`,
-`restColour` or `weekView` that isn't one of its choices, a `shadeWeeks` or `iconNames` that isn't a boolean, or a `sectionLook` that isn't one of its three, is
+`restColour`, `weekView` or `todayBorder` that isn't one of its choices, a `shadeWeeks`, `iconNames`, `nameTitle` or `todayFill` that isn't a boolean, or a `sectionLook` that isn't one of its three, is
 left out, so the account's saved one stays.
 
 A file of version 6 or older holds one document per item. Reading it puts each document at one
@@ -2332,7 +2352,10 @@ Tests sit in `api/tests/`:
   under its old key for a tab on older code, and Shade even weeks (K301): left out of the settings
   until set, a body without it or with a non-boolean keeping the saved one, and exported, then
   imported only into an account with no settings; and the Labs tab's section look: the same checks
-  with its three values.
+  with its three values. The header Labs settings (K350, K352, K353) have three tests:
+  `test_settings_carry_the_header_labs_settings_left_out_until_each_is_set`,
+  `test_settings_without_the_header_labs_settings_keep_the_saved_ones` and
+  `test_header_labs_settings_export_and_import_into_unsaved_settings_only`.
 - `test_trackers.py`: the tracker endpoints (create, the client's id sent again, rename, move, the
   daily target, revisions and conflicts, 400s, 404s and the cap), the weeks a tracker shows in and
   Delete tracker keeping its history, writes checked against the user's trackers and validated by
@@ -2451,7 +2474,12 @@ Tests sit in `api/tests/`:
   `token create` makes none for a guest; and `users` marks guests and counts them apart. Step 28
   leaves every saved settings row's `shade_weeks` NULL, read as off, and its CHECK takes 0 and 1
   only. Step 30 leaves every saved settings row's `icon_names` NULL, read as icons only, keeps
-  every other column and table, takes 0 and 1 only, and runs again as a no-op.
+  every other column and table, takes 0 and 1 only, and runs again as a no-op. Step 31, on a
+  production-shaped database whose account has every Labs and Appearance pick saved, keeps every
+  row and value, leaves `name_title`, `today_border` and `today_fill` NULL (read as off, None and
+  off), takes 0 and 1 only for the two switches, reads an unknown border as not set, runs again as
+  a no-op, and, cut short after its first two columns, leaves schema 30 with none of the three and
+  runs whole on the next start.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`
@@ -2493,7 +2521,10 @@ Tests sit in `api/tests/`:
   changes.
 - `test_validate.py`: the write checks REST and MCP share: week keys, plan bodies, item ids, days,
   marks, the stricter item shape for MCP writes, cardio's normaliser, `counted_sets` per kind and
-  item, and `keep_counted` reading each week's `plan_source` (K200).
+  item, and `keep_counted` reading each week's `plan_source` (K200); the header Labs settings:
+  `test_header_labs_switches_are_kept_only_as_booleans` (Tracker name as the title and Fill today's
+  name, K350, K353) and `test_today_border_is_kept_only_as_one_of_its_choices` (K352), each also
+  through `parse_export`.
 - `conftest.py` gives each test a temporary database, a controllable clock, a cheap hasher and a
   mailer that records instead of sending (`mail_client`), and puts the package logger back after
   each test;

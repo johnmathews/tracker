@@ -1,12 +1,117 @@
-import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type Ref } from 'vue'
+
+/*
+ * Edge push (K345), on every tracker, the wrap round included (K92), and in Edit plan (K99). A
+ * scroll that moves inside a tracker stops at its edge and never moves on: going down, where the
+ * tracker's foot meets the window's foot; going up, where its top meets the band; a tracker that
+ * fits the window has both at its rest. Moving on takes a fresh push from the edge, of the size
+ * below. A gesture that moved the page and reached the edge is held there to its end, however it
+ * runs: the next push takes a new swipe (SwipeWatch: one after a silence, or one begun inside the
+ * last one's coasting, never in its first SWIPE_MIN_MS) or a mouse wheel's click (John: "a minimum
+ * delay … between swipes for the second swipe to register as a second swipe"). A push is
+ * forgotten after EDGE_RESET_MS without one, or when the wheel turns back. A gesture that moves on
+ * never also scrolls the tracker it lands on. There is no hint: the page just holds while the push
+ * builds (John: "a good ui should not require hints"). The wheel's push (a mouse or a trackpad) is
+ * useScreenSprint's onWheel. A finger's pull, on a touch screen where the browser snaps (K98), is
+ * its touch handlers: at an edge the first move past it takes the touch, the screens follow the
+ * finger damped (rubberBand), and on lifting a pull of EDGE_TOUCH_SHARE of the window moves on
+ * (pullTarget), as does a quick one of FLICK_SHARE, while a shorter one springs back. A touch not
+ * taken scrolls its tracker and never leaves it, unless it left the page a pull's distance past the
+ * tracker's edge as the finger lifted (overrun).
+ */
+/** A mouse wheel's clicks from the edge that move on (K345). */
+export const EDGE_CLICKS = 4
+/** A trackpad's push from the edge that moves on, as a share of the window under the band (K345). */
+export const EDGE_WHEEL_SHARE = 0.3
+/**
+ * A finger's pull past the edge that moves on, as a share of the whole window, the band included
+ * (K345; touch): 270px on a 390 × 844 iPhone. The finger's own travel counts, not the damped
+ * distance the screens follow it.
+ */
+export const EDGE_TOUCH_SHARE = 0.32
+/**
+ * A quick pull moves on sooner (K345; touch): one still going at FLICK_SPEED px/ms or more, the
+ * way it pulls, when the finger lifts (over the last SPEED_MS), moves on from FLICK_SHARE of the
+ * whole window, as a flick turns a page on iOS. John's quick pulls on his iPhone, 232px in 102ms
+ * and 171px in 119ms (0.30 and 0.22 of its 783px window), were going at 2.3 and 1.5 px/ms as they
+ * lifted, and sprang back short of EDGE_TOUCH_SHARE (2026-12-19). A pull held still before it
+ * lifts goes by its distance alone.
+ */
+export const FLICK_SPEED = 0.5
+export const FLICK_SHARE = 0.12
+/**
+ * A pull that has swapped to the tracker it would move on to (K356; touch) swaps back only once it
+ * goes SWAP_SLACK_PX back under the distance that swapped it, or its flick slows under FLICK_KEEP
+ * of FLICK_SPEED, so a finger trembling at the threshold never swaps the trackers to and fro. Its
+ * lift goes by the same rule: the tracker on show is the one it moves on to (pullReach).
+ */
+export const SWAP_SLACK_PX = 8
+export const FLICK_KEEP = 0.5
+/**
+ * How far a finger may move before its first move decides whose the touch is (K345; touch). iOS
+ * clicks no button whose touch had a move cancelled, and a tap's finger shifts a few pixels: John's
+ * taps that a pull took moved 2.4px and 4.6px and clicked nothing (2026-12-19). His pulls' first
+ * moves went 5px to 26px, and a move stays the page's to cancel until the browser scrolls, which a
+ * move of 24px still hadn't started.
+ */
+export const TAP_SLOP_PX = 8
+/** A push from the edge is forgotten after this long without one (K345). */
+export const EDGE_RESET_MS = 650
+/**
+ * How long a finger's short pull takes to spring back (K345, K357; touch): the screens return to
+ * their place along slideEase, as a touch slide moves. At once when motion is reduced.
+ */
+export const SPRING_MS = 400
+
+/**
+ * How long a slide between trackers takes on a touch screen (K357; John: "more slidy- a bit slower
+ * with acceleration at the beginning and deceleration at the end"): a pull's move on, an arrow's,
+ * a wrap's, along slideEase. A longer way takes longer (slideMs). A mouse or a trackpad keeps
+ * SPRINT_MS, eased out.
+ */
+export const TOUCH_SLIDE_MS = 500
+
+/**
+ * How far a touch slide or a spring back has gone at `k` of its length (K357): the cubic ease in
+ * and out, slow to start, quickest halfway, at three times the average, and slowing to a stop.
+ */
+export function slideEase(k: number): number {
+  if (k <= 0) return 0
+  if (k >= 1) return 1
+  return k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2
+}
+/**
+ * A wheel step of this many pixels or more after CLICK_GAP_MS of silence is a mouse wheel's click
+ * (K345), as is any step in lines. A trackpad's steps come every frame and are smaller.
+ */
+export const CLICK_PX = 50
 
 /** How long the page must stay still before it counts as come to rest. */
 export const REST_MS = 120
 /** How far into the window the line between two screens must come before a moving scroll sprints. */
 export const STEP_SHARE = 0.04
 export const MIN_STEP_PX = 16
-/** How long a sprint takes, eased out (K45). */
+/** How long a sprint takes with a mouse or a trackpad, eased out (K45). */
 export const SPRINT_MS = 260
+/**
+ * The fastest a touch slide goes, in windows a second (K345, K357; touch): a sixth of the window
+ * a frame at 60Hz, at its middle. A slide further than about one and two thirds windows takes
+ * longer than TOUCH_SLIDE_MS, so the move up onto a tall tracker's top, its whole length away,
+ * never runs faster than the eye can follow. The browser's own smooth scroll took about a quarter
+ * of a second for any distance: a third to half the window a frame on that way.
+ */
+export const PULL_PACE = 10
+
+/**
+ * How long a touch slide of `distance` px takes in a window `height` tall (K357): TOUCH_SLIDE_MS,
+ * or longer where its middle, the fastest part of slideEase (three times the average), would go
+ * faster than PULL_PACE.
+ */
+export function slideMs(distance: number, height: number): number {
+  if (height <= 0) return TOUCH_SLIDE_MS
+  return Math.max(TOUCH_SLIDE_MS, (3 * Math.abs(distance)) / ((PULL_PACE * height) / 1000))
+}
+
 /**
  * How long after a wheel event, or after a finger lifts, a scroll counts as a wheel's or a fling's
  * and may sprint at once. A fling's momentum runs on after the finger lifts. A wheel event further
@@ -20,8 +125,99 @@ export const CLICK_GAP_MS = 100
 const MIN_STEP_MS = 8
 
 /**
+ * A wheel step after this long a silence starts a new swipe (K345). In John's recording (SwipeWatch)
+ * a swipe's steps come every 7–9ms, and its coasting ends with a pause of 61–70ms before its last
+ * step; his next swipe came 107ms after one's last step at the soonest. 90ms is halfway.
+ */
+export const SWIPE_GAP_MS = 90
+/**
+ * A new swipe is never found inside one in its first this long (K345; John: "a minimum delay
+ * (maybe 200ms) between swipes for the second swipe to register as a second swipe"): while the
+ * finger is on the pad, for 150–200ms up to its peak, a swipe's speed jumps about. John's
+ * recording holds for any length up to 280ms.
+ */
+export const SWIPE_MIN_MS = 200
+/** How far a swipe's coasting must have slowed, as a share of its peak, before a new one can build. */
+const SWIPE_COAST = 0.25
+/** How much faster than its slowest a new swipe must go, in px a millisecond, and twice as fast. */
+const SWIPE_RISE = 1
+/**
+ * A step back under this many pixels, of a swipe that has moved on or is held at the edge it went
+ * to, is its finger settling as it lifts (K345), not a turn (K89): the swipes John held to a stop
+ * end in steps back of 1–3px, and this is twice the largest. A turn's own steps pass it by its
+ * second or third.
+ */
+export const SETTLE_PX = 6
+
+/**
+ * Tells a trackpad's new swipe from the coasting of the last (K95, K345), fed every wheel step;
+ * built on John's MacBook trackpad, recorded in Chrome (src/composables/__tests__/fixtures/
+ * trackpad-swipes.json). A swipe's first 150–200ms, the finger on the pad, jumps about up to its
+ * peak (`1 6 12 23 5 74 7 93 39 45 36 30 22 61 69 …`); then it coasts, its speed falling smoothly
+ * over a second or more to a pixel a step, and ends with a pause of 61–70ms and a last step. A new
+ * swipe starts with a step after SWIPE_GAP_MS of silence, or inside the coasting once the swipe is
+ * SWIPE_MIN_MS old: there its speed has fallen to SWIPE_COAST of its peak or less, after the peak,
+ * and builds again, SWIPE_RISE px a millisecond faster than its slowest since and twice as fast,
+ * two steps running. Speed is the median of the last three steps', so a step the browser sends
+ * doubled or nearly empty counts for nothing. The bump where macOS's coasting starts after a slow
+ * lift (`… 2 1 1 1 2 3 4 4 4 4 4 5 5 …`) builds by half a pixel a millisecond; the swipe John began
+ * inside another's coasting (`… 4 3 6 16 19 21 …`) by one and a half and more.
+ */
+export class SwipeWatch {
+  /** The swipe going on, counted from 1 (0 before the first step). */
+  swipe = 0
+  private start = -Infinity
+  private at = -Infinity
+  private speeds: number[] = []
+  private peak = 0
+  private low = Infinity
+  private rising = 0
+
+  /** A new swipe from `now`: one found, or a turn of the wheel the other way (K89). */
+  restart(now: number): void {
+    this.swipe++
+    this.start = now
+    this.speeds = []
+    this.peak = 0
+    this.low = Infinity
+    this.rising = 0
+  }
+
+  /** One wheel step, `size` px at `now` (ms); true when it starts a new swipe. */
+  next(size: number, now: number): boolean {
+    const gap = now - this.at
+    this.at = now
+    const speed = size / Math.max(gap, MIN_STEP_MS)
+    if (gap >= SWIPE_GAP_MS) {
+      this.restart(now)
+      this.speeds = [speed]
+      return true
+    }
+    this.speeds = [...this.speeds, speed].slice(-3)
+    const ranked = [...this.speeds].sort((a, b) => a - b)
+    const median = ranked.length === 3 ? ranked[1]! : ranked[0]!
+    const builds = median >= Math.max(this.low + SWIPE_RISE, 2 * this.low)
+    this.rising = builds ? this.rising + 1 : 0
+    if (this.rising >= 2 && now - this.start >= SWIPE_MIN_MS) {
+      this.restart(now)
+      this.peak = median
+      return true
+    }
+    if (median > this.peak) {
+      // Still building to its peak: no coasting yet to build again from.
+      this.peak = median
+      this.low = Infinity
+      this.rising = 0
+    } else if (median <= SWIPE_COAST * this.peak && median < this.low) this.low = median
+    return false
+  }
+}
+
+/**
  * Tells a new push from the momentum of the last one (K95, K96), fed one wheel step at a time once
- * a gesture has moved a screen. It goes by speed, a step's size over the time since the last:
+ * a gesture has moved: the week's sideways swipe's (K272). The screens' edge push goes by
+ * SwipeWatch, built on a recording of John's trackpad, where this one took a swipe that jumps about
+ * for a new one (K345). It goes by speed, a step's size over the time since the last:
  * while the page sprints the browser sends steps late and merged, a frame's worth or three at
  * once, and their sizes jump though the speed doesn't. Momentum only slows. A trackpad's new swipe
  * cuts it off, so the speed drops and then grows: once it has fallen below 70% of its peak, two
@@ -74,15 +270,323 @@ export class MomentumWatch {
   }
 }
 
+/** One wheel step that meets an edge (K345), for EdgePush. */
+export type EdgeStep = {
+  /** The screen whose edge it is, by its place in the page. */
+  screen: number
+  /** The way it goes past the edge: 1 down, -1 up. */
+  way: 1 | -1
+  /** Its size in pixels. */
+  size: number
+  /** Whether it is a mouse wheel's click (CLICK_PX). */
+  click: boolean
+  /** The swipe it is part of (SwipeWatch). */
+  swipe: number
+  /** When it came (`performance.now()`). */
+  now: number
+  /** The window under the band, in pixels. */
+  room: number
+}
+
+/**
+ * A push past a screen's edge (K345), fed the wheel steps that meet an edge. A swipe that moved
+ * the page has arrived at the edge (`arrive`): what is left of it, its coasting or a fast spin, is
+ * held there and counts for nothing, however it runs. A push starts with a step of another swipe
+ * (SwipeWatch), or with a mouse wheel's click (CLICK_PX after CLICK_GAP_MS, or lines), each a
+ * push of its own. A push counts a mouse wheel's clicks towards EDGE_CLICKS and a
+ * trackpad's pixels towards EDGE_WHEEL_SHARE of the window under the band (a click's pixels count
+ * only as a click). It moves on once either is reached. A push is forgotten after EDGE_RESET_MS
+ * without a step, when the wheel turns the other way, at another screen's edge, when the gesture
+ * moves the page, and once it has moved on.
+ */
+export class EdgePush {
+  /** The swipe that has moved the page, whose steps are held (0 for none yet). */
+  private held = 0
+  private way = 0
+  private screen = -1
+  private at = -Infinity
+  private sum = 0
+  private clicks = 0
+
+  /** Swipe `swipe` moved the page: the rest of it is held at the edge. */
+  arrive(swipe: number): void {
+    this.held = swipe
+    this.forget()
+  }
+
+  /** Whether swipe `swipe` has moved the page, so is held. */
+  holds(swipe: number): boolean {
+    return swipe === this.held
+  }
+
+  /** Forget the push so far. */
+  forget(): void {
+    this.way = 0
+    this.sum = 0
+    this.clicks = 0
+  }
+
+  /** One step at an edge, the way past it; true when the push has gone far enough to move on. */
+  push(step: EdgeStep): boolean {
+    if (!step.click && step.swipe === this.held) return false
+    if (
+      step.way !== this.way ||
+      step.screen !== this.screen ||
+      step.now - this.at > EDGE_RESET_MS
+    ) {
+      this.forget()
+      this.way = step.way
+      this.screen = step.screen
+    }
+    this.at = step.now
+    if (step.click) this.clicks++
+    else this.sum += step.size
+    if (this.clicks < EDGE_CLICKS && this.sum < EDGE_WHEEL_SHARE * step.room) return false
+    this.forget()
+    return true
+  }
+}
+
+/**
+ * A screen's place on the page as scroll positions (K345): `rest` rests its top just under the
+ * band, and `foot` rests its foot at the window's foot, the same as `rest` for a screen that fits.
+ */
+export type Reach = { rest: number; foot: number }
+
+/**
+ * Where a wheel step from `top` going `way` stops (K345): an edge as a scroll position, and the
+ * screen (by its index in `screens`, in page order) whose edge it is. On a screen, going down, its
+ * foot; going up, its rest; a screen that fits has both at its rest. A page within a pixel of an
+ * edge is at it. Between two screens, more than a pixel past one's foot (a sprint stopped halfway,
+ * K89), the nearer edge the way it goes, which the step can only reach, never push past: the next
+ * screen's rest going down, the earlier one's foot going up. Null above the first screen, and below
+ * the last going down: nothing to stop at.
+ */
+export function edgeOf(
+  top: number,
+  way: 1 | -1,
+  screens: Reach[],
+): { at: number; screen: number } | null {
+  let i = -1
+  screens.forEach((s, k) => {
+    if (s.rest <= top + 1) i = k
+  })
+  const on = screens[i]
+  if (!on) return null
+  if (top <= on.foot + 1) return { at: way > 0 ? on.foot : on.rest, screen: i }
+  if (way < 0) return { at: on.foot, screen: i }
+  const next = screens[i + 1]
+  return next ? { at: next.rest, screen: i + 1 } : null
+}
+
+/**
+ * How far the screens follow a finger's pull of `pull` pixels past an edge (K345; touch), in a
+ * window `room` tall under the band. Taking the touch gives up iOS's own bounce, so the pull is
+ * damped as iOS damps it: at 0.55 of the finger at first, less and less the further it goes, and
+ * never the whole room. None for a pull back past where it began.
+ */
+export function rubberBand(pull: number, room: number): number {
+  if (pull <= 0 || room <= 0) return 0
+  return room * (1 - 1 / ((pull * 0.55) / room + 1))
+}
+
+/**
+ * Where a finger's pull past an edge goes when it lifts (K345; touch). `pull` is how far the finger
+ * went past the edge, positive down the page (the finger moving up) and negative up it, `height`
+ * the whole window's, and `speed` how fast the finger was still going the way it pulls as it
+ * lifted, in px/ms. A pull of EDGE_TOUCH_SHARE of the window or more moves on the way it went: 1 to
+ * the next screen, -1 to the one before; so does a quick one (FLICK_SPEED) of FLICK_SHARE. A
+ * shorter one springs back: 0. `was` is pullReach's last answer for this pull (K356).
+ */
+export function pullTarget(
+  pull: number,
+  height: number,
+  speed = 0,
+  was: PullReach = null,
+): 1 | -1 | 0 {
+  if (pull === 0 || !pullReach(pull, height, speed, was)) return 0
+  return pull > 0 ? 1 : -1
+}
+
+/** Why a pull would move on if the finger lifted now: its distance alone, or its speed. */
+export type PullReach = 'far' | 'flick' | null
+
+/**
+ * Why a pull of `pull` would move on if the finger lifted now (pullTarget), or null. `was`, the
+ * last answer for the same pull, which swapped the trackers (K356), keeps it a little longer: a
+ * pull that went far enough swaps back SWAP_SLACK_PX under that, and a flick once it slows under
+ * FLICK_KEEP of FLICK_SPEED (or goes SWAP_SLACK_PX under FLICK_SHARE). A flick that slows short of
+ * the distance swaps back, however close to it.
+ */
+export function pullReach(
+  pull: number,
+  height: number,
+  speed = 0,
+  was: PullReach = null,
+): PullReach {
+  const d = Math.abs(pull)
+  if (d >= EDGE_TOUCH_SHARE * height - (was === 'far' ? SWAP_SLACK_PX : 0)) return 'far'
+  const quick = speed >= FLICK_SPEED * (was ? FLICK_KEEP : 1)
+  if (quick && d >= FLICK_SHARE * height - (was ? SWAP_SLACK_PX : 0)) return 'flick'
+  return null
+}
+
+/** The screens and the copies beyond each end (K100), in page order. */
+const SCREENS_AND_COPIES = '[data-planner-screen], [data-snap-copy]'
+
+/**
+ * What lies over the page (as weekSwipe has it): a touch while one is open is never a pull, so a
+ * drag inside a dialog over the week scrolls the dialog, and the screens behind it stay put.
+ */
+const OVER_THE_PAGE = '[role="dialog"], [role="alertdialog"], [data-slot="popover-content"]'
+
+/**
+ * A modal over the page: a dialog, a sheet, an ask (each `aria-modal`). The wheel is the browser's
+ * while one is open, so it scrolls what is in the modal, and the screens behind it stay put: a
+ * push behind Delete tracker's ask would move the page on, and the ask name another tracker. A
+ * popover (a note) isn't modal: the wheel still moves the page under it.
+ */
+const MODAL_OVER_THE_PAGE = '[aria-modal="true"], [role="alertdialog"]'
+
+/** Whether the page is pinch-zoomed in, so a drag pans the zoomed page. */
+const zoomedIn = (): boolean => (window.visualViewport?.scale ?? 1) > 1.01
+
+/**
+ * The elements whose inline style the edge push sets on a touch screen (K345): the screens and
+ * copies it moves, the day names it holds and the snap points it sets aside. A change to their
+ * style is no change to what a copy shows, so the copies aren't made afresh for one.
+ */
+const pullStyled = new WeakSet<Element>()
+function setStyle(el: HTMLElement, property: string, value: string): void {
+  pullStyled.add(el)
+  if (value) el.style.setProperty(property, value)
+  else el.style.removeProperty(property)
+  if (!el.style.length) el.removeAttribute('style')
+}
+
+/**
+ * The snap points set aside while a touch the edge push didn't take runs (K345, rule 1): every
+ * screen and copy but the one the touch began on, with their marks. The browser's own snap then
+ * brings a fling that went past that screen's edge after the finger lifted back to it, in one
+ * smooth movement, so a swipe that scrolls a tracker never also moves on. One past the edge as the
+ * finger lifts is the script's (overrun). Put back once the page rests, or when a sprint (an
+ * arrow's) takes the page somewhere.
+ */
+let guarded: HTMLElement[] = []
+function guard(keep: HTMLElement): void {
+  unguard()
+  for (const el of document.querySelectorAll<HTMLElement>(SCREENS_AND_COPIES)) {
+    if (el === keep) continue
+    const marks = el.querySelectorAll<HTMLElement>(
+      ':scope > [data-snap-top], :scope > [data-snap-stop]',
+    )
+    for (const at of [el, ...marks]) {
+      setStyle(at, 'scroll-snap-align', 'none')
+      guarded.push(at)
+    }
+  }
+}
+function unguard(): void {
+  for (const el of guarded) setStyle(el, 'scroll-snap-align', '')
+  guarded = []
+}
+
+/**
+ * Where a row of day names stands in the window (K344): in its place `from` while that is below
+ * the `line` it sticks at, at the line once its place has gone above it, and never lower than `to`,
+ * where its grid's foot pushes it up.
+ */
+export function stuckAt(from: number, to: number, line: number): number {
+  return Math.max(from, Math.min(line, to))
+}
+
+/**
+ * A row of day names a pull moves (K344, K345): a grid's sticky heading row, or a sideways grid's
+ * copy of it, measured as the pull begins: where it stands (`at`), where it would stand unstuck
+ * (`from`), the lowest it can stand inside its grid (`to`), and the line it sticks at.
+ */
+type Head = { el: HTMLElement; at: number; from: number; to: number; line: number }
+
+/**
+ * The rows of day names in `screens` that stick (K344), measured (Head). The browser places a
+ * sticky row for where the page has scrolled, and a pull moves the screens without scrolling, so
+ * it stands each one where it would stick were the screens scrolled there (stretch). One it
+ * doesn't stand where stuckAt says moves with its screen.
+ */
+function measureHeads(screens: HTMLElement[]): Head[] {
+  const heads: Head[] = []
+  const px = (v: string) => parseFloat(v) || 0
+  for (const screen of screens)
+    for (const el of screen.querySelectorAll<HTMLElement>(
+      '[data-week-grid] thead > tr, [data-slot="day-names-copy"]',
+    )) {
+      const style = getComputedStyle(el)
+      const box = el.getBoundingClientRect()
+      if (style.position !== 'sticky' || !box.height) continue
+      // Its grid holds it: the table for a heading row, the grid's place for the copy.
+      const grid = el.matches('tr') ? el.closest<HTMLElement>('[data-week-grid]') : el.parentElement
+      if (!grid) continue
+      const g = grid.getBoundingClientRect()
+      const gs = getComputedStyle(grid)
+      const from = g.top + px(gs.borderTopWidth) + px(gs.paddingTop) + px(style.marginTop)
+      const to =
+        g.bottom -
+        px(gs.borderBottomWidth) -
+        px(gs.paddingBottom) -
+        px(style.marginBottom) -
+        box.height
+      const line = px(style.top)
+      if (Math.abs(stuckAt(from, to, line) - box.top) > 1.5) continue
+      heads.push({ el, at: box.top, from, to, line })
+    }
+  return heads
+}
+
+/** A screen's or a copy's place as scroll positions (K345), and the element. */
+type Placed = Reach & { el: HTMLElement }
+
+/**
+ * A finger on a touch screen (K345), from the moment it comes down. Measured then, since the
+ * window's height changes as the address bar comes and goes: where it came down, the screen the
+ * page rests on, and where a pull past each of that screen's edges moves on to: `down`, the next
+ * screen's top; `up`, the top of the screen before (K116); either a copy beyond an end (K100). Null
+ * where the page isn't at that edge, or nothing lies past it. Its first move decides whose the
+ * touch is (`taken`): the edge push's, the way it pulls (1 down the page, -1 up it), or the
+ * browser's (0).
+ */
+type EdgeTouch = {
+  x: number
+  y: number
+  band: number
+  room: number
+  height: number
+  screen: Placed | null
+  /** Where a pull down or up would move on to, as a scroll position, and the screen or copy there. */
+  down: number | null
+  up: number | null
+  downTo: HTMLElement | null
+  upTo: HTMLElement | null
+  taken?: 1 | -1 | 0
+  /** How far the finger has gone past the edge, in pixels. */
+  pull: number
+  /** Why the pull would move on now, so it shows the tracker it would move on to (K356). */
+  over?: PullReach
+  /** Where the finger has been, and when: the first where it came down. */
+  moves: { t: number; y: number }[]
+  /** The page scrolled while the finger was down: a fling may still run after it lifts. */
+  scrolled: boolean
+}
+
 /**
  * Where a scroll should go (PlannerScreen card, K38, K45). `top` is the scroll position, `height`
  * the screen's, `starts` each screen's top in page coordinates, in order, and `direction` the way
  * the person was scrolling (1 down, -1 up), or 0 when nobody scrolled (the window was resized or
  * the device rotated). A line counts once it is more than `step` pixels inside the window. Inside
  * one screen, nowhere: a tall screen scrolls as usual. Across the line between two, on in the
- * direction of travel: down to the next screen's top, up so the earlier screen's end meets the
- * bottom of the window. With no direction, to whichever screen fills more of the window. Returns
- * null when the page may stay where it is.
+ * direction of travel, to that screen's top: down to the next screen's, up to the earlier one's
+ * (K116 on every device; John: "Top for those too"). With no direction, to whichever screen fills
+ * more of the window, the earlier one with its end at the window's foot. Returns null when the
+ * page may stay where it is.
  */
 export function sprintTarget(
   top: number,
@@ -91,9 +595,11 @@ export function sprintTarget(
   direction: 1 | -1 | 0,
   step = 1,
 ): number | null {
-  for (const line of starts.slice(1)) {
+  for (let i = 1; i < starts.length; i++) {
+    const line = starts[i]!
     if (line > top + step && line < top + height - step) {
-      const down = direction === 0 ? line - top < height / 2 : direction > 0
+      if (direction < 0) return starts[i - 1]!
+      const down = direction === 0 ? line - top < height / 2 : true
       return down ? line : line - height
     }
   }
@@ -149,31 +655,64 @@ let landing: (() => void) | null = null
 let heading: 1 | -1 | 0 = 0
 
 /**
- * Move the page to `top` in SPRINT_MS, eased out, at once when motion is reduced (K45). Each frame
- * sets the position, so a fling's momentum can't carry the page past it. `done` runs on arrival.
+ * The most a touch slide or a spring back moves on in one frame, in ms of its course (K345, K357;
+ * touch): a frame and a fifth at 60Hz.
+ */
+const FRAME_CAP_MS = 20
+
+/**
+ * Move the page to `top`, at once when motion is reduced (K45). With a mouse or a trackpad in
+ * SPRINT_MS, eased out; on a touch screen in slideMs, eased in and out (slideEase, K357). Each
+ * frame sets the position, so a fling's momentum can't carry the page past it. `done` runs on
+ * arrival. The tracker it goes to is current from the start until it lands or stops (K356). On a
+ * touch screen it is paced: it goes on by its frames, each FRAME_CAP_MS of its course at most, so
+ * a frame the phone draws late carries on from where the last left the page: John's iPhone drew
+ * the first frame after a pull handed its stretch to the scroll 32–41ms late, and a sprint by the
+ * clock moved the page 195–320px in it, a quarter to two fifths of the window, its fastest part all
+ * at once (2026-12-19).
  */
 export function sprintTo(top: number, done?: () => void): void {
-  halt()
-  heading = top > window.scrollY ? 1 : top < window.scrollY ? -1 : 0
+  // A sprint running ends where it is, and the browser's snap goes off before anything reads the
+  // page: with it on even for an instant, laying the page out (as reading its position does)
+  // snaps it to the nearest snap point, and the sprint would start from there, a step back from
+  // where a pull handed it over (K345).
+  cancelAnimationFrame(frame)
+  landing = null
   snapOff()
+  // It may land on any screen: each is a place to rest again once it has (K345).
+  unguard()
+  heading = top > window.scrollY ? 1 : top < window.scrollY ? -1 : 0
+  commit(trackerAt(top))
+  focusAlong()
   if (reducedMotion()) {
     window.scrollTo({ top, behavior: 'auto' })
+    uncommit()
     done?.()
     snapOn()
+    followCurrent()
     return
   }
   const from = window.scrollY
+  const touch = touchSnaps()
+  const ms = touch ? slideMs(top - from, window.innerHeight) : SPRINT_MS
+  const ease = touch ? slideEase : (k: number) => 1 - (1 - k) ** 3
   const start = performance.now()
+  let last = start
+  let gone = 0
   landing = () => {
     landing = null
+    uncommit()
     done?.()
     snapOn()
+    followCurrent()
   }
   const step = (now: number) => {
     // A frame's time can fall just before `start` (the first frame of a sprint begun in a scroll
     // handler), which would ease the page backwards for that frame.
-    const k = Math.min(1, Math.max(0, (now - start) / SPRINT_MS))
-    window.scrollTo({ top: from + (top - from) * (1 - (1 - k) ** 3), behavior: 'auto' })
+    gone += Math.min(touch ? FRAME_CAP_MS : Infinity, Math.max(0, now - last))
+    last = Math.max(last, now)
+    const k = Math.min(1, gone / ms)
+    window.scrollTo({ top: from + (top - from) * ease(k), behavior: 'auto' })
     if (k < 1) frame = requestAnimationFrame(step)
     else landing?.()
   }
@@ -294,13 +833,13 @@ export function keepInView(el: HTMLElement): void {
 }
 
 /**
- * The screen on show (K109, K115): the one showing most of itself in the window under the band.
- * Null where there are no screens.
+ * The screen on show (K109, K115): the one showing most of itself in the window under the band,
+ * of those `among` (the screens). Null where there are none.
  */
-export function screenInView(): HTMLElement | null {
+export function screenInView(among = '[data-planner-screen]'): HTMLElement | null {
   const top = bandHeight()
   let best: { shown: number; screen: HTMLElement } | null = null
-  for (const screen of document.querySelectorAll<HTMLElement>('[data-planner-screen]')) {
+  for (const screen of document.querySelectorAll<HTMLElement>(among)) {
     const box = screen.getBoundingClientRect()
     const shown = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, top)
     if (shown > 0 && (!best || shown > best.shown)) best = { shown, screen }
@@ -318,16 +857,264 @@ export function pageEasing(): boolean {
   return page?.getAnimations?.().some((a) => a.playState === 'running') ?? false
 }
 
-/** Rest the page with `screen`'s top just under the band (K115), at once. */
+/**
+ * Rest the page with `screen`'s top just under the band (K115), at once, and make its tracker
+ * current at once (K356).
+ */
 export function restOnScreen(screen: HTMLElement): void {
   const top = screen.getBoundingClientRect().top + window.scrollY - bandHeight()
   restingOn = screen
   window.scrollTo({ top, behavior: 'auto' })
+  if (screen.dataset.tracker) setCurrent(screen.dataset.tracker, true)
 }
 
-/** The tracker on show, by its id (`data-tracker`), or null where no screen shows (K234). */
+/**
+ * The tracker on show, by its id (`data-tracker`), or null where no screen shows (K234). A copy
+ * beyond an end (K92, K100) counts as its tracker's screen: as a wrap brings the copy in, the band
+ * names the tracker it shows once it shows most, as for any screen, not the one the page left
+ * until the page jumps onto the real one at the end (John's recording, 2026-12-20: "Strength"
+ * over the copy of Beginner 5×5 the whole way).
+ */
 export function trackerInView(): string | null {
-  return screenInView()?.dataset.tracker ?? null
+  return screenInView(EVERY_SCREEN)?.dataset.tracker ?? null
+}
+
+/** The screens, the copies beyond each end (K100) and a wrap's copy (K92). */
+const EVERY_SCREEN = '[data-planner-screen], [data-snap-copy], [data-wrap-copy]'
+
+/*
+ * Only the current tracker shows (K356; John: "any tracker that isn't the currently focussed
+ * tracker to be invisible … Once a scroll passes resistance and the new tracker becomes the
+ * "current tracker" the it should become visible and the previous one become invisible"). The
+ * current tracker is the one the band names. A move the script makes commits to the tracker it
+ * goes to as it starts (sprintTo: a pull lifting past its threshold, the wheel's fourth click, the
+ * swipe that moves on, the arrows, a wrap; glide: the browser's own smooth scroll after a touch),
+ * and that tracker stays current until the move lands or stops. Any other scroll (a scrollbar
+ * drag, the keyboard, a touch scroll) leaves the tracker on show current (trackerInView), so it
+ * changes where that does. A pull swaps as it passes the point where it would move on, the finger
+ * still down (pullTarget, a flick included): the tracker it would move on to becomes current, and
+ * swaps back if the pull goes back under or a held finger's flick slows (John, 2026-12-20: "i can
+ * see more than one tracker at a time if i drag the current tracker far up or far down"; his pick:
+ * "Swap at the threshold"). Keyboard focus never sits on a hidden tracker: focus going into one
+ * makes it current at once, and it stays current while it is in the window (`focusHeld`).
+ *
+ * The other trackers' screens and copies carry `data-tracker-off`, and main.css hides them on the
+ * week's screens only (not Edit plan, nor a short screen, which has no band): to 0.01 of their
+ * opacity, which no eye sees (two levels of 255 between ink and paper), in FADE_OUT_MS, the one
+ * becoming current coming back in FADE_MS, so the two are never both half shown; at once when
+ * motion is reduced or the switch is a jump (restOnScreen, focus: `data-tracker-jump` for a
+ * frame). They stay laid out and in the accessibility tree, so snap points, measurements and
+ * what a screen reader reads are unchanged. A clear cover lies over a hidden one (its `::after`,
+ * main.css), so a tap during a move can't mark a day on a tracker no one can see, while a screen
+ * reader's or the keyboard's click, which no one aims, still reaches what it names. Nothing over
+ * the page (the band, the bar, a dialog, a popover) fades.
+ *
+ * Every switch is kept cheap for WebKit, where it falls in a finger's pull: attributes, not a style
+ * sheet written afresh (WebKit restyles the whole page for a new sheet, 100ms on the week);
+ * opacity 0.01, not 0 (WebKit drops a screen's painting at 0 and paints it whole again on the way
+ * back, a frame of 30–110ms a switch in WebKit on the Mac, none at 0.01); and a cover, not
+ * `pointer-events: none`, which every cell inherits, so WebKit restyled a hidden screen's every
+ * cell, 70–140ms a switch (2026-12-20).
+ */
+/** How long a tracker takes to fade in, and out (K356; main.css). */
+export const FADE_MS = 150
+export const FADE_OUT_MS = 100
+
+const current = shallowRef<string | null>(null)
+/** The current tracker (K356), by its id: null until a screen has shown. */
+export const currentTracker = computed(() => current.value)
+/** The tracker a move is going to, current until it lands or stops. */
+let committed: string | null = null
+/**
+ * Whether a pull has swapped to the tracker it would move on to, until the pull ends, and the
+ * tracker current before it: none, where the pull came before any tracker was (K356).
+ */
+let swapped = false
+let swappedFrom: string | null = null
+/** The screen keyboard focus went into, current while it holds focus and is in the window. */
+let focusHeld: HTMLElement | null = null
+let jumpFrame = 0
+/** A tracker's screens and copies not on show (K356), and those shown at once, with no fade. */
+const OFF = 'data-tracker-off'
+const JUMP = 'data-tracker-jump'
+
+/**
+ * Mark every tracker's screens and copies but the current one's hidden (K356);
+ * none while the current tracker has no screen on the page, so a tracker just deleted or not yet
+ * drawn never leaves the week empty. `instant` shows the change at once, with no fade.
+ */
+function paint(instant = false): void {
+  if (typeof document === 'undefined') return
+  const els = [...document.querySelectorAll<HTMLElement>(EVERY_SCREEN)]
+  const id = current.value
+  const drawn = els.some((el) => el.dataset.tracker === id && el.matches('[data-planner-screen]'))
+  if (instant) for (const el of els) if (!el.hasAttribute(JUMP)) el.setAttribute(JUMP, '')
+  for (const el of els) {
+    el.toggleAttribute(OFF, drawn && el.dataset.tracker !== id)
+  }
+  if (!instant) return
+  // Drawn once without the fade, then the fade back on for the next switch.
+  if (els[0]) void getComputedStyle(els[0]).opacity
+  cancelAnimationFrame(jumpFrame)
+  jumpFrame = requestAnimationFrame(() => {
+    for (const el of document.querySelectorAll(`[${JUMP}]`)) el.removeAttribute(JUMP)
+  })
+}
+
+/** Make `id` the current tracker (K356), fading, or at once when `instant`. */
+function setCurrent(id: string | null, instant = false): void {
+  current.value = id
+  paint(instant)
+}
+
+/**
+ * The tracker on show is current (K356), unless a move is going to another, or keyboard focus is in
+ * one in the window. Where no screen shows, the current tracker stays.
+ */
+export function followCurrent(): void {
+  if (committed !== null) return
+  if (focusHeld) {
+    if (
+      focusHeld.isConnected &&
+      focusHeld.contains(document.activeElement) &&
+      inWindow(focusHeld)
+    ) {
+      // Focus that went in out of the window, now scrolled into it (focusInto).
+      const id = focusHeld.dataset.tracker
+      if (id && id !== current.value) setCurrent(id, true)
+      return
+    }
+    focusHeld = null
+  }
+  const seen = trackerInView()
+  if (seen !== null) setCurrent(seen)
+}
+
+/** Whether a screen shows in the window, under the band. */
+function inWindow(screen: HTMLElement): boolean {
+  const box = screen.getBoundingClientRect()
+  return box.bottom > bandHeight() && box.top < window.innerHeight
+}
+
+/** A move going to tracker `id`: current until it lands or stops (K356). */
+function commit(id: string | null): void {
+  committed = id
+  focusHeld = null
+  if (id !== null) setCurrent(id)
+}
+
+/**
+ * A move that hides the tracker keyboard focus is in (the wheel, the arrows, a pull moving on, a
+ * wrap) takes focus along to the tracker it goes to (K356): to its heading, as focus goes to a new
+ * page's heading, so a screen reader names the tracker, the next Tab carries on in it, and Space
+ * can't press a mark no one can see. The heading takes focus for the while it holds it; nothing
+ * scrolls, as the move does that.
+ */
+function focusAlong(): void {
+  const active = document.activeElement
+  const from = active instanceof HTMLElement ? active.closest<HTMLElement>(SCREEN) : null
+  const id = committed
+  if (!from || id === null || from.dataset.tracker === id) return
+  const screen = [...document.querySelectorAll<HTMLElement>(SCREEN)].find(
+    (el) => el.dataset.tracker === id,
+  )
+  const heading = screen && document.getElementById(screen.getAttribute('aria-labelledby') ?? '')
+  if (!heading) {
+    ;(active as HTMLElement).blur()
+    return
+  }
+  if (!heading.hasAttribute('tabindex')) {
+    heading.setAttribute('tabindex', '-1')
+    heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true })
+  }
+  heading.focus({ preventScroll: true })
+}
+/** A screen of the week's (a copy beyond an end is inert, and holds no focus). */
+const SCREEN = '[data-planner-screen]'
+
+function uncommit(): void {
+  committed = null
+}
+
+/**
+ * A pull past the point where it would move on to tracker `id` (K356): `id` is current, held
+ * there (committed) while the finger is down. Null, the pull back under it: the tracker current
+ * before the swap is again. Either fades, or is at once with motion reduced.
+ */
+function swapPull(id: string | null): void {
+  if (id !== null && id !== current.value) {
+    if (!swapped) [swapped, swappedFrom] = [true, current.value]
+    commit(id)
+  } else if (id === null && swapped) {
+    const back = swappedFrom
+    keepSwap()
+    uncommit()
+    // None was current before: the tracker on show is.
+    if (back !== null) setCurrent(back)
+    else followCurrent()
+  }
+}
+/** A swapped pull moving on: the tracker it swapped to stays current (K356). */
+function keepSwap(): void {
+  swapped = false
+  swappedFrom = null
+}
+
+/**
+ * Make tracker `id` current at once (K356), where the app has just rested the page on its screen
+ * before the scroll event says so (useTrackerOnShow's `show`).
+ */
+export function showTracker(id: string): void {
+  setCurrent(id, true)
+}
+
+/**
+ * Keyboard focus going into a screen makes its tracker current at once (K356). Out of the window,
+ * once the browser has scrolled it in (Tab does, after the focus event: followCurrent): a focus
+ * that leaves it out (a script's, with preventScroll) never hides the tracker on show.
+ */
+function focusInto(el: Element): void {
+  const screen = el.closest<HTMLElement>(SCREEN)
+  const id = screen?.dataset.tracker
+  if (!screen || !id || id === current.value) return
+  focusHeld = screen
+  if (inWindow(screen)) setCurrent(id, true)
+}
+
+/**
+ * The tracker whose screen or copy would show most under the band with the page at `top` (K356),
+ * as trackerInView reads it at rest.
+ */
+function trackerAt(top: number): string | null {
+  const band = bandHeight()
+  const y = window.scrollY
+  let best: { shown: number; id: string } | null = null
+  for (const el of document.querySelectorAll<HTMLElement>(EVERY_SCREEN)) {
+    const box = el.getBoundingClientRect()
+    const shown =
+      Math.min(box.bottom + y - top, window.innerHeight) - Math.max(box.top + y - top, band)
+    const id = el.dataset.tracker
+    if (id && shown > 0 && (!best || shown > best.shown)) best = { shown, id }
+  }
+  return best?.id ?? null
+}
+
+/**
+ * Forget the current tracker and show every screen again (the app's screens going; a test's clean
+ * slate).
+ */
+export function forgetCurrent(): void {
+  cancelAnimationFrame(jumpFrame)
+  current.value = null
+  committed = null
+  swapped = false
+  swappedFrom = null
+  focusHeld = null
+  if (typeof document === 'undefined') return
+  for (const el of document.querySelectorAll(`[${OFF}], [${JUMP}]`)) {
+    el.removeAttribute(OFF)
+    el.removeAttribute(JUMP)
+  }
 }
 
 /**
@@ -364,14 +1151,21 @@ export function focusOnScreen(el: HTMLElement): void {
     )
     restingOn = screen
     window.scrollTo({ top, behavior: 'auto' })
+    if (screen.dataset.tracker) setCurrent(screen.dataset.tracker, true)
   }
   el.focus({ preventScroll: screen !== null })
 }
 
 function halt(): void {
   cancelAnimationFrame(frame)
+  const stopped = landing !== null
   landing = null
   snapOn()
+  // A sprint stopped halfway leaves the page where it is: the tracker on show is current (K356).
+  if (stopped) {
+    uncommit()
+    followCurrent()
+  }
 }
 
 /** Stop a running sprint where it is. A wrap's copy goes with it, so none is left behind. */
@@ -473,6 +1267,7 @@ function copyOf(screen: HTMLElement): HTMLElement {
   for (const stop of copy.querySelectorAll('[data-snap-stop]')) stop.remove()
   copy.removeAttribute('data-planner-screen')
   copy.removeAttribute('data-snap-free')
+  copy.removeAttribute(JUMP)
   copy.removeAttribute('aria-labelledby')
   copy.setAttribute('aria-hidden', 'true')
   copy.setAttribute('data-noprint', '')
@@ -496,8 +1291,8 @@ export function pageEnd(): 1 | -1 | 0 {
  * first the last comes down from above. A copy of the screen wrapped to, inert and hidden from a
  * screen reader, goes beyond the end, and the page sprints onto it. Then the copy goes and the
  * page jumps to the same place on the real screen, which looks the same, so the jump doesn't show.
- * Going down it rests the screen's top under the fixed week; going up, its end at the window's
- * foot, as a sprint up does. `done` runs once the page is on the real screen.
+ * Either way it rests the screen's top under the fixed week (K116 on every device, K345: "Top,
+ * everywhere"). `done` runs once the page is on the real screen.
  */
 export function wrapAround(way: 1 | -1, done?: () => void): boolean {
   const screens = [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')]
@@ -517,8 +1312,7 @@ export function wrapAround(way: 1 | -1, done?: () => void): boolean {
     // The copy pushes everything down; the page follows, so nothing moves on screen.
     const box = copy.getBoundingClientRect()
     window.scrollTo({ top: window.scrollY + box.height, behavior: 'auto' })
-    const at = copy.getBoundingClientRect()
-    to = Math.max(at.top + window.scrollY - band, at.bottom + window.scrollY - window.innerHeight)
+    to = copy.getBoundingClientRect().top + window.scrollY - band
   }
   sameScroll(copy, target)
   wrapping = true
@@ -541,20 +1335,28 @@ export function sprinting(): boolean {
 }
 
 /**
- * The planner's screens never rest side by side (K38): while `enabled`, a scroll that brings the
- * line between two screens into the window sprints on to the next one. A wheel or a fling sprints
- * as soon as the line is a step inside (K45), while it is still moving; a finger on the screen
- * waits until it lifts; anything else (a scrollbar drag, the keyboard) when the page comes to rest.
- * While a sprint runs, and until the wheel is quiet after it, the wheel and a finger can't move
- * the page, unless the wheel turns the other way (K89). At either end a new wheel gesture or a swipe
- * on past it wraps round to the screen at the other end (K92). A resize or a rotation that leaves the page across a line settles on the screen that
+ * The planner's screens never rest side by side (K38): while `enabled`, the page moves between
+ * them in sprints. With a mouse or a trackpad, the edge push (K345): the wheel scrolls inside a
+ * screen as usual but stops at its edge, and moves on only on a fresh push from the edge, of
+ * EDGE_CLICKS clicks or EDGE_WHEEL_SHARE of the window (EdgePush, edgeOf). At either end the same
+ * push wraps round to the screen at the other end (K92). A scroll the wheel didn't make (a fling
+ * after a finger lifts, a step the browser sent uncancellable) sprints as soon as the line between
+ * two screens is a step inside (K45), while it is still moving; a finger on the screen waits until
+ * it lifts, and a swipe on past an end wraps; anything else (a scrollbar drag, the keyboard) moves
+ * on at rest, once the line is a pixel inside. While a sprint runs, and until the wheel is quiet
+ * after it, the wheel and a finger can't move the page, unless the wheel turns the other way
+ * (K89). A resize or a rotation that leaves the page across a line settles on the screen that
  * fills more of the window (K40). On a touch screen the browser snaps instead (K98), and the script
- * keeps to the arrows, the copies beyond each end (K100), a tall screen's stops (K101, K102) and a
- * slow drag, which it turns after a fifth of the window (K103). The screens are the elements
- * matching `[data-planner-screen]`.
- * Scrolling inside a screen is left alone, so a screen with more rows than fit scrolls as usual.
+ * keeps to the arrows, the copies beyond each end (K100), a tall screen's stops (K101, K102), a
+ * slow drag, which it turns after a fifth of the window (K103), and the edge push's pull (K345):
+ * a touch whose first move goes past an edge of the screen the page rests on is the script's, and
+ * moves on or springs back when it lifts; any other touch is the browser's, and stays on its
+ * screen, unless it leaves the page a pull's distance past that screen's edge as it lifts. The
+ * screens are the elements matching `[data-planner-screen]`.
  */
 export function useScreenSprint(enabled: Ref<boolean>) {
+  // The app's screens start afresh: no tracker is current until one shows (K356).
+  forgetCurrent()
   let last = 0
   let direction: 1 | -1 | 0 = 1
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -562,22 +1364,42 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   /** When the last wheel event came, and when a finger last lifted. */
   let wheelAt = -Infinity
   let liftAt = -Infinity
+  /** The push from an edge building now, and whether the gesture going on has arrived (K345). */
+  const edge = new EdgePush()
+  /** Which swipe each wheel step is part of (K95, K345). */
+  const swipes = new SwipeWatch()
   /**
-   * A wheel gesture that began with the page at one of its ends, going on past it (K92): the way
-   * it goes and how far it has gone. Momentum arriving at an end mid-gesture never starts one.
+   * The swipe that has moved a screen (K94): a swipe and all its coasting, or a mouse wheel turned
+   * without stopping, moves one screen at most (0 for none yet).
    */
-  let push: { way: 1 | -1; sum: number } | null = null
-  /**
-   * Whether the wheel gesture going on now has already moved a screen (K94). A gesture is a run of
-   * wheel events less than WHEEL_MS apart: a swipe and all its momentum, or a mouse wheel turned
-   * without stopping. It moves one screen at most.
-   */
-  let spent = false
-  /** Watches a spent gesture's momentum for a new push (K95). */
-  const momentum = new MomentumWatch()
+  let spentOn = 0
+  /** The way the swipe going on goes (1 down, -1 up), from its first step. */
+  let swipeWay: 1 | -1 | 0 = 0
   /** Where a finger came down, and whether the page was at an end then. */
   let touchY = 0
   let touchEnd: 1 | -1 | 0 = 0
+  /** The finger on a touch screen now (K345), or null. */
+  let edgeTouch: EdgeTouch | null = null
+  /**
+   * The finger came down while a sprint ran (a pull's move on, an arrow's): held still, neither a
+   * pull nor a drag to turn, since the page moving under it is the sprint's (K345).
+   */
+  let held = false
+  /**
+   * What a pull moves, while it does and while it springs back: the screens and copies, by
+   * `stretched` pixels, and the rows of day names in them, each where it would stick (stretch).
+   */
+  let pulled: HTMLElement[] = []
+  let heads: Head[] = []
+  let stretched = 0
+  let springFrame = 0
+  let swapTimer: ReturnType<typeof setTimeout> | undefined
+  /**
+   * The copies of the day names a pull lifted over their grids' own names (K344, K345) until the
+   * page rests: TrackerGrid puts one over them once a scroll event says they have gone above it,
+   * a frame after the pull's move on scrolls the page.
+   */
+  let raised: HTMLElement[] = []
 
   /**
    * A drag on a touch screen (K103): where the page was when the finger came down, the snap
@@ -631,6 +1453,11 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       restTimer = setTimeout(() => place(swiped), REST_MS)
       return
     }
+    // At rest, every screen is a place to rest again (K345), and the copies of the day names a
+    // pull lifted go back under their grids' own names, which TrackerGrid now has over them where
+    // they have gone above the band.
+    unguard()
+    lower()
     // At rest, a screen freed for a touch snaps as usual again (K118).
     for (const el of document.querySelectorAll('[data-snap-free]'))
       el.removeAttribute('data-snap-free')
@@ -712,18 +1539,21 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     }
   }
 
-  /** At the next frame, or, while the page moves, once it rests. */
+  /**
+   * At the next frame, or, while the page moves, once it rests. Never while a pull moves the
+   * screens (K345): they measure where they are drawn, not where they rest.
+   */
   function refresh(): void {
     cancelAnimationFrame(refreshFrame)
     refreshFrame = requestAnimationFrame(() => {
-      if (!touchMoving && !finger && !sprinting() && gliding === null) place()
+      if (!touchMoving && !finger && !sprinting() && gliding === null && !pulled.length) place()
     })
   }
 
   /** The page came to rest on a touch screen (`scrollend`, or REST_MS without a scroll). */
   function rest(): void {
     clearTimeout(restTimer)
-    if (finger || sprinting()) return
+    if (finger || sprinting() || pulled.length) return
     if (gliding !== null) {
       if (Math.abs(window.scrollY - gliding) > 1) return // a turn still on its way
       endGlide()
@@ -777,7 +1607,11 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     else snapOn()
   }
 
-  /** Turn the page to `target`, the browser's own smooth scroll, then snap again once it lands. */
+  /**
+   * Turn the page to `target`, the browser's own smooth scroll, then snap again once it lands. The
+   * tracker it goes to is current from the start (K356); its pace is the browser's (K357 can't
+   * ease it).
+   */
   function glide(target: number): void {
     gliding = target
     clearTimeout(glideTimer)
@@ -785,12 +1619,16 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       endGlide()
       rest()
     }, GLIDE_MS)
+    commit(trackerAt(target))
+    focusAlong()
     window.scrollTo({ top: target, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
   function endGlide(): void {
     clearTimeout(glideTimer)
     gliding = null
     snapOn()
+    uncommit()
+    followCurrent()
   }
   const restsByItself = () => 'onscrollend' in window
 
@@ -802,8 +1640,11 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   function changed(records: MutationRecord[]): Set<HTMLElement> | 'all' {
     const screens = new Set<HTMLElement>()
     for (const record of records) {
-      // Freeing a screen for a touch (K118) changes nothing a copy shows.
+      // Freeing a screen for a touch (K118) changes nothing a copy shows, nor does a pull (K345).
       if (record.attributeName === 'data-snap-free') continue
+      // Nor does showing a tracker or hiding it (K356): the copies are shown with their tracker.
+      if (record.attributeName === OFF || record.attributeName === JUMP) continue
+      if (record.attributeName === 'style' && pullStyled.has(record.target as Element)) continue
       if (record.target === document.documentElement) return 'all'
       const nodes = [...record.addedNodes, ...record.removedNodes]
       if (nodes.length && nodes.every(isStop)) continue
@@ -849,6 +1690,19 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     return screens.map((el) => el.getBoundingClientRect().top + window.scrollY - band)
   }
 
+  /**
+   * Each screen's rest and foot as scroll positions, in page order, under a band `band` tall
+   * (K345); with SCREENS_AND_COPIES as `selector`, the copies beyond each end too (K100).
+   */
+  function reach(band: number, selector = '[data-planner-screen]'): Placed[] {
+    const screens = [...document.querySelectorAll<HTMLElement>(selector)]
+    return screens.map((el) => {
+      const box = el.getBoundingClientRect()
+      const rest = box.top + window.scrollY - band
+      return { el, rest, foot: Math.max(rest, box.bottom + window.scrollY - window.innerHeight) }
+    })
+  }
+
   function go(step: number): boolean {
     const band = bandHeight()
     const target = sprintTarget(
@@ -863,12 +1717,25 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     return true
   }
 
-  /** Sprint to `target`: the gesture that asked for it has had its screen. */
+  /**
+   * Sprint to `target`: the gesture that asked for it has had its screen, and has moved the page,
+   * so the rest of it is held at the edge it lands on too (K345).
+   */
   function begin(target: number): void {
     clearTimeout(timer)
-    spent = true
-    momentum.reset()
+    spentOn = swipes.swipe
+    edge.arrive(swipes.swipe)
     sprintTo(target, landed)
+  }
+
+  /**
+   * On past screen `i`'s edge going `way` (K345): to the next screen's top, going down or up (K116
+   * on every device; John: "Top, everywhere"), or round an end (K92).
+   */
+  function moveOn(screens: Reach[], i: number, way: 1 | -1): void {
+    const next = screens[i + way]
+    if (next) begin(next.rest)
+    else wrap(way)
   }
 
   /** A sprint or a wrap has landed. */
@@ -884,8 +1751,8 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   /** Wrap round to the first screen or the last (K92), then rest as after a sprint. */
   function wrap(way: 1 | -1): void {
     clearTimeout(timer)
-    spent = true
-    momentum.reset()
+    spentOn = swipes.swipe
+    edge.arrive(swipes.swipe)
     wrapAround(way, landed)
   }
 
@@ -899,10 +1766,12 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   }
 
   function onScroll(): void {
+    followCurrent()
     if (!enabled.value) return
     if (touchSnaps()) {
       // The browser snaps; here the script only waits for rest, to step off a copy (K100).
       touchMoving = true
+      if (edgeTouch) edgeTouch.scrolled = true
       clearTimeout(restTimer)
       if (!restsByItself()) restTimer = setTimeout(rest, REST_MS)
       return
@@ -930,89 +1799,351 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   }
 
   /**
-   * One push, one screen (K94, K95): once a wheel gesture has moved a screen, its momentum can't
-   * move the page, however long it runs. A new push (a new gesture after the wheel was still for
-   * WHEEL_MS, or one MomentumWatch finds inside the momentum) moves the next screen once the
-   * sprint before has landed; nothing moves on while one runs (K96). A wheel the other way is the person turning round
-   * (K89): it stops a sprint where it is, and counts as a new gesture.
+   * The edge push (K345). A step that would cross the edge of the screen the page is on (edgeOf)
+   * scrolls only to it, and its swipe has arrived there: the rest of it is held, however it runs,
+   * as is the rest of one that moved on. A push from the edge (EdgePush) starts with a step of
+   * another swipe (SwipeWatch: after a silence, or begun inside the last one's coasting), a mouse
+   * wheel's click (each one a push of its own), or a wheel turned round, and moves on once it is
+   * big enough, round an end at either end (K92).
+   * One push, one screen (K94, K95): once a swipe has moved a screen, its coasting can't move the
+   * page, however long it runs, so it never also scrolls the screen it lands on. A new swipe counts
+   * once the sprint before has landed; nothing moves on while one runs (K96). A step back under
+   * SETTLE_PX of a swipe that has moved the page is its finger settling: held. A bigger one is the
+   * person turning round (K89): it stops a sprint where it is, and counts as a new swipe.
    */
   function onWheel(event: WheelEvent): void {
     if (!enabled.value || touchSnaps()) return
+    if (document.querySelector(MODAL_OVER_THE_PAGE)) return
     // The browser's own (K108): a pinch, a sideways swipe (Back and Forward on a Mac), and a step
     // that scrolls an area inside the page.
     if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
     if (scrollsInside(event.target, Math.sign(event.deltaY))) return
     const now = performance.now()
     const gap = now - wheelAt
-    let fresh = gap >= WHEEL_MS
     wheelAt = now
-    const way = Math.sign(event.deltaY)
-    const size = Math.abs(wheelPixels(event))
-    if (fresh) spent = false
+    const way = Math.sign(event.deltaY) as 1 | -1 | 0
+    const px = wheelPixels(event)
+    const size = Math.abs(px)
+    if (swipes.next(size, now) || swipeWay === 0) swipeWay = way
+    const spent = spentOn === swipes.swipe
+    if (way !== 0 && way === -swipeWay) {
+      // A step back under SETTLE_PX of a swipe that has moved on, or is held at the edge it went
+      // to: its finger settling as it lifts, held there. A bigger one turns the swipe round.
+      const went = way > 0 ? -1 : 1
+      if (size < SETTLE_PX && (spent || (edge.holds(swipes.swipe) && atEdge(went)))) {
+        if (event.cancelable) event.preventDefault()
+        return
+      }
+      swipeWay = way
+    }
     if (sprinting() || spent) {
-      // A new push the same way, once the sprint has landed (K95). Never during it (K96): the
-      // momentum watch still sees the steps, so a push that started then goes on to count after.
-      const push = way !== 0 && way === heading && momentum.next(size, gap)
-      if (push && !sprinting()) {
-        spent = false
-        fresh = true
-      } else if (way === 0 || way === heading || wrapping) {
+      // Held while a sprint runs (K96), and after it until another swipe, whose steps count once
+      // the sprint has landed (K95).
+      if (way === 0 || way === heading || wrapping) {
         event.preventDefault()
         return
-      } else {
-        stopSprint()
-        spent = false
-        last = window.scrollY
-        fresh = true
       }
+      // The other way: the person turning round (K89).
+      stopSprint()
+      last = window.scrollY
+      swipes.restart(now)
     }
-    // A gesture starting at an end, the way past it, wraps once it has gone a step (K92).
-    const end = pageEnd()
-    if (fresh) push = end !== 0 && end === way ? { way: end, sum: 0 } : null
-    if (push && way === push.way && end === way) {
-      event.preventDefault()
-      push.sum += size
-      if (push.sum >= step()) {
-        push = null
-        wrap(way)
-      }
-      return
+    // A step the browser already sends uncancellable is its own (K108). Every other is cancelled,
+    // so the next stays cancellable, and the script scrolls it, or holds it.
+    if (!event.cancelable) return
+    event.preventDefault()
+    if (way === 0) return
+    const down = way > 0 ? 1 : -1
+    // A mouse wheel's click is a push of its own, so each click at an edge pushes; so does each
+    // step of another swipe (EdgePush sees to both).
+    const click = event.deltaMode === 1 || (gap >= CLICK_GAP_MS && size >= CLICK_PX)
+    const band = bandHeight()
+    const screens = reach(band)
+    const y = window.scrollY
+    const to = edgeOf(y, down, screens)
+    const crosses = to !== null && (down > 0 ? y + px > to.at + 0.5 : y + px < to.at - 0.5)
+    if (!to || !crosses) {
+      // Short of the edge: an ordinary scroll, and this swipe has moved the page.
+      edge.arrive(swipes.swipe)
+      through(px)
+    } else if (Math.abs(y - to.at) >= 1) {
+      // Past it: only as far as the edge, where the rest of this swipe is held.
+      edge.arrive(swipes.swipe)
+      through(to.at - y)
+    } else {
+      // At the edge: a push, which moves on once it is big enough.
+      const room = window.innerHeight - band
+      const swipe = swipes.swipe
+      if (edge.push({ screen: to.screen, way: down, size, click, swipe, now, room }))
+        moveOn(screens, to.screen, down)
     }
-    push = null
-    through(event)
+  }
+
+  /** Whether the page rests at the edge of the screen it is on, going `way` (K345). */
+  function atEdge(way: 1 | -1): boolean {
+    const to = edgeOf(window.scrollY, way, reach(bandHeight()))
+    return to !== null && Math.abs(window.scrollY - to.at) < 1
   }
 
   /**
-   * A wheel step the screens let through, scrolled by script (K108). Chrome lets a page cancel
-   * only a scroll sequence's first wheel event; once one goes through, the rest come uncancellable,
-   * so a swipe's momentum couldn't be swallowed after its sprint (K94) and drifted into another.
-   * Cancelling every step keeps the next one cancellable. One that already isn't is the browser's.
+   * A wheel step the screens let through, `px` of it (as far as the edge at most, K345), scrolled
+   * by script once its event is cancelled (K108). Chrome lets a page cancel only a scroll
+   * sequence's first wheel event; once one goes through, the rest come uncancellable, so a swipe's
+   * momentum couldn't be swallowed after its sprint (K94) and drifted into another. Cancelling every
+   * step keeps the next one cancellable. One that already isn't is the browser's.
    */
-  function through(event: WheelEvent): void {
-    if (!event.cancelable) return
+  function through(px: number): void {
+    window.scrollBy({ top: px, behavior: 'instant' })
+  }
+
+  /**
+   * A finger coming down on a touch screen, measured for the edge push (K345). None, and the touch
+   * is the browser's, for a second finger, while a dialog or popover is open, on a pinch-zoomed
+   * page, or while the page sprints.
+   */
+  function fingerDown(event: TouchEvent, band: number): EdgeTouch | null {
+    const point = event.touches?.[0]
+    if (!point || event.touches.length > 1 || sprinting() || zoomedIn()) return null
+    if (document.querySelector(OVER_THE_PAGE)) return null
+    const spans = reach(band, SCREENS_AND_COPIES)
+    const y = window.scrollY
+    // The screen the page rests on: the one it is within 2px of, else the one above it.
+    const near = spans.findIndex((s) => y > s.rest - 2 && y < s.foot + 2)
+    const i = near >= 0 ? near : (edgeOf(y, -1, spans)?.screen ?? -1)
+    const screen = spans[i] ?? null
+    const height = window.innerHeight
+    return {
+      x: point.clientX,
+      y: point.clientY,
+      band,
+      room: height - band,
+      height,
+      screen,
+      down: screen && Math.abs(y - screen.foot) < 2 ? (spans[i + 1]?.rest ?? null) : null,
+      up: screen && Math.abs(y - screen.rest) < 2 ? (spans[i - 1]?.rest ?? null) : null,
+      downTo: screen && Math.abs(y - screen.foot) < 2 ? (spans[i + 1]?.el ?? null) : null,
+      upTo: screen && Math.abs(y - screen.rest) < 2 ? (spans[i - 1]?.el ?? null) : null,
+      pull: 0,
+      moves: [{ t: performance.now(), y: point.clientY }],
+      scrolled: false,
+    }
+  }
+
+  /**
+   * Move the screens and copies a pull moves `px` down the window (up when negative), and stand
+   * each row of day names in them where it would stick were the page scrolled there (K344): at the
+   * band's foot once its place has gone above it, never past its grid's foot. A stuck row holds its
+   * place, as in iOS's own bounce; one that hasn't stuck yet moves with its screen until it does;
+   * the foot of a grid coming down brings its names down only once it is a row's height below
+   * the band.
+   */
+  function stretch(px: number): void {
+    stretched = px
+    for (const el of pulled) setStyle(el, 'transform', `translateY(${px}px)`)
+    for (const h of heads) {
+      const by = stuckAt(h.from + px, h.to + px, h.line) - (h.at + px)
+      setStyle(h.el, 'transform', Math.abs(by) < 0.01 ? '' : `translateY(${by}px)`)
+    }
+  }
+
+  /** Put what a pull moved back in its place at once, with no spring. */
+  function unstretch(): void {
+    cancelAnimationFrame(springFrame)
+    springFrame = 0
+    for (const el of [...pulled, ...heads.map((h) => h.el)]) setStyle(el, 'transform', '')
+    pulled = []
+    heads = []
+    stretched = 0
+  }
+
+  /** Lift the copies of the day names in `rows` over their grids' own names (`raised`). */
+  function raise(rows: Head[]): void {
+    for (const { el } of rows) {
+      if (!el.matches('[data-slot="day-names-copy"]')) continue
+      setStyle(el, 'z-index', '4')
+      raised.push(el)
+    }
+  }
+  function lower(): void {
+    for (const el of raised) setStyle(el, 'z-index', '')
+    raised = []
+  }
+
+  /**
+   * A short pull lifting: what it moved springs back, SPRING_MS along slideEase (K357), frame by
+   * frame so the day names stand where they would stick in each (stretch), and paced as a touch
+   * slide is, so a frame drawn late carries on from where the last left it; at once when motion is
+   * reduced. A pull that swapped swaps back (K356). Then the browser snaps again, the copies of the
+   * day names it raised go back under their grids' own names, and the page is placed as at rest.
+   */
+  function springBack(): void {
+    const done = () => {
+      unstretch()
+      lower()
+      snapOn()
+      refresh()
+    }
+    unswap()
+    cancelAnimationFrame(springFrame)
+    if (reducedMotion() || !pulled.length) {
+      done()
+      return
+    }
+    const from = stretched
+    let last = performance.now()
+    let gone = 0
+    const step = (now: number) => {
+      gone += Math.min(FRAME_CAP_MS, Math.max(0, now - last))
+      last = Math.max(last, now)
+      if (gone >= SPRING_MS) {
+        done()
+        return
+      }
+      stretch(from * (1 - slideEase(gone / SPRING_MS)))
+      springFrame = requestAnimationFrame(step)
+    }
+    springFrame = requestAnimationFrame(step)
+  }
+
+  /** A pull or its spring, ended at once: the screens back in place and the browser snapping. */
+  function endPull(): void {
+    unswap()
+    if (!pulled.length) return
+    unstretch()
+    snapOn()
+  }
+
+  /**
+   * Whether the pull would move on if the finger lifted now (pullTarget, the flick included), and
+   * so the tracker it would move on to is current (K356): it swaps in once the pull gets there,
+   * and back out under it (pullReach). A finger held still is looked at again once it has been
+   * still SPEED_MS, when a flick's speed has gone.
+   */
+  function swapCheck(t: EdgeTouch): void {
+    clearTimeout(swapTimer)
+    if (!t.taken) return
+    const reach = pullReach(t.pull, t.height, liftSpeed(t), t.over)
+    const to = !reach ? null : t.taken > 0 ? t.downTo : t.upTo
+    t.over = to ? reach : null
+    swapPull(to?.dataset.tracker ?? null)
+    if (to) swapTimer = setTimeout(() => swapCheck(t), SPEED_MS)
+  }
+  function unswap(): void {
+    clearTimeout(swapTimer)
+    swapPull(null)
+  }
+
+  /**
+   * A finger's move on a touch screen (K345). The first one decides whose the touch is, since iOS
+   * lets a page cancel only a touch's first move: once the page scrolls, the touch is the
+   * browser's. Up or down (not sideways), past an edge the page rests at with somewhere past it,
+   * cancelable, and not over an area that scrolls that way itself, it is the edge push's: the page
+   * doesn't scroll, the browser's snap is off, and the screens and copies follow the finger,
+   * damped (rubberBand), with the rows of day names in them standing where they would stick
+   * (stretch), and the copies of them on sideways grids lifted over the grids' own (raise), as
+   * they stay until the page rests. Otherwise it is the browser's, and only the screen it began on has places to rest until the page does
+   * (guard), so it never leaves that screen (rule 1). True while the touch is a pull.
+   */
+  function pullMove(event: TouchEvent, t: EdgeTouch): boolean {
+    const point = event.touches?.[0]
+    if (!point) return false
+    const dy = t.y - point.clientY
+    t.moves.push({ t: performance.now(), y: point.clientY })
+    if (t.taken === undefined) {
+      const dx = t.x - point.clientX
+      // A tap's finger shifts a little: the move that decides goes further (TAP_SLOP_PX).
+      if (Math.abs(dx) < TAP_SLOP_PX && Math.abs(dy) < TAP_SLOP_PX) return false
+      let way: 1 | -1 | 0 = 0
+      if (event.cancelable && Math.abs(dy) >= Math.abs(dx))
+        way = dy > 0 && t.down !== null ? 1 : dy < 0 && t.up !== null ? -1 : 0
+      if (way !== 0 && scrollsInside(event.target, way)) way = 0
+      t.taken = way
+      if (way === 0) {
+        if (t.screen) guard(t.screen.el)
+        return false
+      }
+      snapOff()
+      pulled = [...document.querySelectorAll<HTMLElement>(SCREENS_AND_COPIES)]
+      heads = measureHeads(pulled)
+      lower()
+      raise(heads)
+    }
+    if (!t.taken) return false
     event.preventDefault()
-    window.scrollBy({ top: wheelPixels(event), behavior: 'instant' })
+    t.pull = Math.max(0, t.taken * dy)
+    stretch(-t.taken * rubberBand(t.pull, t.room))
+    swapCheck(t)
+    return true
+  }
+
+  /**
+   * A pull lifting (K345). One of EDGE_TOUCH_SHARE of the window moves on (pullTarget): the
+   * stretch becomes scroll, so nothing jumps, and the page slides on to where the pull goes, eased
+   * in and out (K357), in slideMs, so a long way (up onto a tall tracker's top) is never a blur.
+   * The tracker it goes to has been current since the pull got far enough (K356), and stays so; the
+   * lift goes by the same rule as the swap (pullReach), so the tracker on show is the one the page
+   * moves on to. Snapping is off until it lands, and a finger is held still
+   * meanwhile, as in any sprint; then the page rests there. The touch is over, so nothing scrolls
+   * the screen it lands on (rule 2). A shorter pull, a cancelled one, or one with nowhere to go
+   * springs back.
+   */
+  function release(t: EdgeTouch, cancelled: boolean): void {
+    const way =
+      cancelled || !t.taken ? 0 : pullTarget(t.taken * t.pull, t.height, liftSpeed(t), t.over)
+    const to = way > 0 ? t.down : way < 0 ? t.up : null
+    if (to === null) {
+      springBack()
+      return
+    }
+    const top = window.scrollY + way * rubberBand(t.pull, t.room)
+    unstretch()
+    window.scrollTo({ top, behavior: 'auto' })
+    clearTimeout(swapTimer)
+    sprintTo(to, rest)
+    keepSwap()
+  }
+
+  /**
+   * How fast a pull's finger was still going the way it pulls as it lifted, in px/ms: from where
+   * it was SPEED_MS before (where it came down, for a shorter pull) to where it lifted.
+   */
+  function liftSpeed(t: EdgeTouch): number {
+    const now = performance.now()
+    const last = t.moves.at(-1)!
+    let from = t.moves[0]!
+    for (const m of t.moves) if (m.t <= now - SPEED_MS) from = m
+    return (t.taken! * (from.y - last.y)) / Math.max(1, now - from.t)
   }
 
   function onTouchStart(event: TouchEvent): void {
+    // A second finger on a pull (a pinch) springs it back. Otherwise a spring still running ends
+    // at once, so the screens measure where they rest (K345).
+    if (edgeTouch?.taken && (event.touches?.length ?? 0) > 1) springBack()
+    else endPull()
+    edgeTouch = null
+    unguard()
     // A finger on a row's grip carries the row (K276), and the page scrolls under it by script:
-    // never a turn of the screens.
+    // never a turn of the screens, nor a pull.
     if (event.target instanceof Element && event.target.closest('[data-slot="row-grip"]')) {
       points = []
       touchEnd = 0
+      held = false
       return
     }
     finger = true
+    held = sprinting()
     touchY = event.touches?.[0]?.clientY ?? 0
     touchEnd = sprinting() ? 0 : pageEnd()
-    // A finger on the page stops a turn where it is; the browser snaps again (K103).
+    // A finger on the page stops a turn where it is; the browser snaps again (K103), a turn still
+    // to come (a second finger on a slow drag) too.
     if (gliding !== null) endGlide()
     clearTimeout(stillTimer)
+    if (turning) snapOn()
     turning = false
     track = [{ t: performance.now(), y: touchY }]
     dragFrom = window.scrollY
     points = []
-    if (enabled.value && touchSnaps()) {
+    if (enabled.value && touchSnaps() && !held) {
       const band = bandHeight()
       points = snapPoints(band)
       room = window.innerHeight - band
@@ -1027,10 +2158,12 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       // rest at its foot. It is snapped as usual again once the page rests (place).
       const above = tallAbove(dragFrom, spans, room)
       spans.find((s) => s.top === above)?.el.setAttribute('data-snap-free', '')
+      edgeTouch = fingerDown(event, band)
     }
   }
   function onTouchMove(event: TouchEvent): void {
     if (enabled.value && sprinting()) event.preventDefault()
+    if (edgeTouch && pullMove(event, edgeTouch)) return
     const y = event.touches?.[0]?.clientY
     if (!points.length || y === undefined) return
     const now = performance.now()
@@ -1044,21 +2177,64 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     stillTimer = setTimeout(judge, SPEED_MS)
   }
   /**
+   * Where the page goes as a finger lifts, when the browser scrolled it past the edge of the screen
+   * the touch began on (K345; touch): on to the next screen's top, or the top of the one before
+   * (K116), a copy beyond an end included (K100), once it went past by EDGE_TOUCH_SHARE of the
+   * window, as a pull that far would; back to that edge short of it. Null while the page is within
+   * that screen, where the browser's snap rests it. John's swipes on his iPhone's first tracker,
+   * 68px taller than the window, took the page 58px and 415px past its foot; the browser's snap
+   * brought both back, one to its top, one to its foot, 68px from where it began (2026-12-19).
+   */
+  function overrun(t: EdgeTouch): number | null {
+    if (!t.screen) return null
+    const spans = reach(bandHeight(), SCREENS_AND_COPIES)
+    const i = spans.findIndex((s) => s.el === t.screen!.el)
+    const on = spans[i]
+    if (!on) return null
+    const y = window.scrollY
+    const far = EDGE_TOUCH_SHARE * t.height
+    if (y > on.foot + 1) return y - on.foot >= far ? (spans[i + 1]?.rest ?? on.foot) : on.foot
+    if (y < on.rest - 1) return on.rest - y >= far ? (spans[i - 1]?.rest ?? on.rest) : on.rest
+    return null
+  }
+
+  /**
    * A finger lifting. A swipe that began at an end and went a step the way past it, with the page
-   * still there, wraps round (K92). On a touch screen, a slow drag gone a fifth of the window glides
-   * on to the next snap point (K103); a cancelled touch counts as a lift. Anything else is a scroll
-   * like any other.
+   * still there, wraps round (K92). On a touch screen, a pull the edge push took moves on or
+   * springs back (K345); a touch the browser took that left the page past the edge of the screen
+   * it began on glides on to the next screen or back to that edge (overrun); and a slow drag gone
+   * a fifth of the window glides on to the next snap point (K103), never past the edges of the
+   * screen it began on. A cancelled touch counts as a lift, and a cancelled pull never moves on.
+   * Anything else is a scroll like any other.
    */
   function onTouchEnd(event: TouchEvent): void {
     finger = false
+    const wasHeld = held
+    held = false
     liftAt = performance.now()
     const y = event.changedTouches?.[0]?.clientY ?? touchY
     const way = Math.sign(touchY - y)
     clearTimeout(stillTimer)
-    if (turning) {
-      // A slow drag gone far enough turns to the next screen, or the next stop (K103).
+    const touch = edgeTouch
+    edgeTouch = null
+    if (touch?.taken) {
+      release(touch, event.type === 'touchcancel')
+      return
+    }
+    // Nothing scrolled, so no fling follows: every screen is a place to rest again.
+    if (touch && !touch.scrolled) unguard()
+    const over = enabled.value && touch ? overrun(touch) : null
+    if (over !== null) {
       turning = false
-      const target = enabled.value ? turnTarget(window.scrollY, dragFrom, points, room) : null
+      snapOff()
+      glide(over)
+    } else if (turning) {
+      // A slow drag gone far enough turns to the next stop, never past the edges of the screen it
+      // began on (K103, K345).
+      turning = false
+      let target = enabled.value ? turnTarget(window.scrollY, dragFrom, points, room) : null
+      if (target !== null && touch?.screen)
+        target = Math.min(touch.screen.foot, Math.max(touch.screen.rest, target))
       if (target === null || Math.abs(target - window.scrollY) < 1) snapOn()
       else glide(target)
     }
@@ -1074,7 +2250,13 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       wrap(touchEnd)
       return
     }
-    onScroll()
+    // A touch that scrolled nothing (a tap) is no move to wait for, where the browser says when a
+    // move comes to rest (`scrollend`): none comes, and marked moving the page would never be
+    // placed again until the next scroll (refresh).
+    if (!(touch && !touch.scrolled && touchSnaps() && restsByItself())) onScroll()
+    // A finger held while a sprint ran scrolled nothing, so no rest follows by itself: once the
+    // sprint has landed, the page rests where it went, its stops laid (K101, K345).
+    if (wasHeld && !sprinting() && enabled.value && touchSnaps()) rest()
   }
 
   watch(enabled, (on) => {
@@ -1083,12 +2265,18 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       clearTimeout(stillTimer)
       if (turning || gliding !== null) endGlide()
       turning = false
+      edgeTouch = null
+      endPull()
+      unguard()
     }
     dirty = 'all'
     refresh()
   })
   function onScrollEnd(): void {
     if (enabled.value && touchSnaps()) rest()
+  }
+  function onFocusIn(event: FocusEvent): void {
+    if (event.target instanceof Element) focusInto(event.target)
   }
   onMounted(() => {
     last = window.scrollY
@@ -1109,12 +2297,16 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     window.addEventListener('touchmove', onTouchMove, { passive: false })
     window.addEventListener('touchend', onTouchEnd, { passive: true })
     window.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    window.addEventListener('focusin', onFocusIn)
   })
   onBeforeUnmount(() => {
     clearTimeout(timer)
     clearTimeout(restTimer)
     clearTimeout(stillTimer)
     if (turning || gliding !== null) endGlide()
+    edgeTouch = null
+    endPull()
+    unguard()
     cancelAnimationFrame(refreshFrame)
     observer.disconnect()
     sizes?.disconnect()
@@ -1129,5 +2321,8 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     window.removeEventListener('touchmove', onTouchMove)
     window.removeEventListener('touchend', onTouchEnd)
     window.removeEventListener('touchcancel', onTouchEnd)
+    window.removeEventListener('focusin', onFocusIn)
+    clearTimeout(swapTimer)
+    forgetCurrent()
   })
 }

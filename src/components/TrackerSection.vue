@@ -31,6 +31,8 @@ import { viewRowStyle } from '@/lib/viewRows'
 import { newItemHref } from '@/lib/routes'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTightList } from '@/composables/tightList'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { FOLDED } from '@/components/ui/side-panel'
 import { dayText, reasonText, weekOf } from '@/lib/programmes'
 import type { Press, Tracked } from '@/lib/tracker'
 import { SectionHeader } from '@/components/ui/section-header'
@@ -342,6 +344,30 @@ function holdOpen(ev: PointerEvent): void {
 /** The daily target shows: Daily goal on, and a kind with one (not cardio). */
 const targetShown = computed(() => planner.dailyGoal && dailyTarget.value !== null)
 
+/* ---- Tracker name as the title (Settings › Labs, K350, mockup 261219-name-title). ---- */
+
+const folded = useMediaQuery(FOLDED)
+const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+/**
+ * The band names the tracker on show, so the title line goes, but on a short screen, which has no
+ * band and keeps its line (K284). Edit plan's bar has the name as its field (AppNavbar).
+ */
+const lineGoes = computed(() => planner.nameTitle && !short.value)
+/** Edit plan's daily target in the grid's empty corner: on a laptop, where the line has gone. */
+const targetInCorner = computed(
+  () => lineGoes.value && planner.configMode && !folded.value && targetShown.value,
+)
+/**
+ * The title line with the switch on: for a screen reader only, its h2 the screen's heading; folded
+ * in Edit plan a short line of the daily target's own, its h2 still for a screen reader.
+ */
+const lineClass = computed(() => {
+  if (!lineGoes.value) return undefined
+  return planner.configMode && folded.value && targetShown.value
+    ? 'screen:[&_h2]:sr-only'
+    : 'full:sr-only edit:sr-only'
+})
+
 /* ---- The title as its field in Edit plan (W7, Q3 A; TitleField card, K257, K262). ---- */
 
 const nameId = useId()
@@ -454,6 +480,13 @@ function removeFromMenu(): void {
   Outside Edit plan the line ends with the tracker's Work (W2, W7), the band's icon, since a short
   screen has no band. A screen whose list runs past the window at today's sizes carries
   `data-tight`, and its rows are a little shorter (3A, useTightList, main.css).
+
+  With Settings › Labs › Tracker name as the title on (K350, mockup 261219-name-title) the band
+  names the tracker on show, so the title line goes, but on a short screen, which has no band: its
+  h2 stays for a screen reader, and the grid starts under the band. The bar names the tracker as
+  its field in Edit plan (AppNavbar), so the line has none. The daily target moves into the
+  grid's empty corner on a laptop (TrackerGrid's `corner`); folded, it keeps a short line of its
+  own. The arrow back goes with the line: the screen's top is the day names.
 -->
 <template>
   <section
@@ -483,7 +516,7 @@ function removeFromMenu(): void {
          sprinting to the top of the tracker before. In Edit plan in the same place (W7), so the
          title and the grid stay put as it opens; folded, above the line (--edit-arrow-top). -->
     <IconButton
-      v-if="prev"
+      v-if="prev && !lineGoes"
       :label="`Back to ${prev.name}`"
       class="absolute top-(--screen-gap-top) left-1/2 hidden -translate-x-1/2 text-ink-secondary hover:text-ink full:inline-flex edit:top-(--edit-arrow-top) edit:inline-flex short:hidden"
       data-noprint
@@ -502,6 +535,7 @@ function removeFromMenu(): void {
         :heading-id="headingId(tracker)"
         :week="planner.label"
         :page="first ? planner.barLabel : undefined"
+        :class="lineClass"
       >
         <!-- The edit toggle on a short screen (1A, 2A), pressed in Edit plan but drawn the same
              (K315), then outside Edit plan the tracker's Add beside it (W7, Q1 A), as the band has
@@ -527,6 +561,7 @@ function removeFromMenu(): void {
               class="text-ink-secondary hover:text-ink"
               data-slot="line-add"
               data-add
+              aria-keyshortcuts="A"
               :data-testid="`line-add-${tracker.id}`"
               @click="add"
               ><Plus
@@ -537,7 +572,7 @@ function removeFromMenu(): void {
              puts the cursor in the name, Enter or a press away saves it, Escape puts the old name
              back. Inside the heading, so it still reads as the name. On a short screen it starts
              where the title does, clear of the toggle before it. -->
-        <template v-if="planner.configMode" #name>
+        <template v-if="planner.configMode && !lineGoes" #name>
           <TitleField
             ref="titleField"
             v-model="nameDraft"
@@ -578,7 +613,7 @@ function removeFromMenu(): void {
                in the view, so the days' row stays put): the Stepper alone, reading "− 3 per day +", its label, "Exercises a day", for
                a screen reader. On a short screen More has it (K284). -->
           <div
-            v-if="targetShown"
+            v-if="targetShown && !targetInCorner"
             data-slot="day-target"
             class="-my-[calc((44px-var(--fs-section)*1.25)/2)] ml-[max(8px,calc(var(--u)*12))] short:hidden"
             data-noprint
@@ -730,6 +765,23 @@ function removeFromMenu(): void {
         @rename-group="renameGroup"
         @announce="announce"
       >
+        <!-- With Tracker name as the title on, Edit plan's daily target in the grid's empty
+             corner, at its foot, on a laptop (K350): the line it followed has gone. -->
+        <template v-if="targetInCorner" #corner>
+          <div data-slot="day-target" class="mb-[calc(var(--u)*12+4px)] self-start" data-noprint>
+            <Stepper
+              v-model="dayTarget"
+              :label="`${type.itemsLabel} a day`"
+              :lower-label="`Fewer ${type.itemsLabel.toLowerCase()} a day`"
+              :raise-label="`More ${type.itemsLabel.toLowerCase()} a day`"
+              :min="MIN_DAILY_PICK"
+              :max="MAX_DAILY_PICK"
+              hide-label
+              suffix="per day"
+              :data-testid="`${tracker.id}-a-day`"
+            />
+          </div>
+        </template>
       </TrackerGrid>
       <!-- A row's moves, said to a screen reader as they happen (K276). -->
       <p

@@ -318,14 +318,11 @@ test.describe('phone, 390px', () => {
     const del = (await page.getByTestId('item-remove-button').boundingBox())!
     expect(844 - (del.y + del.height)).toBeLessThan(20)
     expect(390 - (del.x + del.width)).toBeLessThan(20)
-    // Each heading over its content: the plan's table starts under its heading, not beside it.
+    // Each heading over its content: the plan's rows (K348) start under its heading, not beside it.
     const plan = (await page
       .getByRole('heading', { level: 2, name: 'This week’s plan' })
       .boundingBox())!
-    const sets = (await page
-      .getByTestId('item-plan')
-      .getByRole('columnheader', { name: 'Sets' })
-      .boundingBox())!
+    const sets = (await page.getByTestId('item-plan').getByTestId('plan-row-sets').boundingBox())!
     expect(sets.y).toBeGreaterThan(plan.y + plan.height)
     expect(Math.abs(sets.x - plan.x)).toBeLessThan(2)
     await expectNoSidewaysScroll(page)

@@ -9,7 +9,7 @@ A row of two to five toggle buttons, exactly one chosen, for a setting whose opt
 - Two or three short options as a rule. Four or five only when each is one short word and the row fits a 375px phone, as Measure does (K242); past that the control wraps to a second row. More options, long labels, or options best told apart by a picture, take a RadioCard. A single on/off choice is a Switch.
 
 - **After the segments:** content passed to it sits beside the segments and wraps with them. On the activity page that is Weight's kg box (K329): 8u on, at the control's height, the number and "kg" inside a 1px `control-border` box on `panel`.
-- **On the activity page (K330)** it takes the page's compact size: 36u tall (44px folded), 16u type, segments padded 12u. Folded, Measure, Sides and Weight sit under their labels.
+- **On the activity page (K330)** it takes the page's compact size: 36u tall, 16u type, segments padded 12u. Folded it is 36px too, and each segment keeps a 44px touch area, an unseen strip 5px above and below it inside the outline (K349, mockup `261219-phone-plan-fields`). Folded, Measure, Sides and Weight sit under their labels.
 
 ## States
 

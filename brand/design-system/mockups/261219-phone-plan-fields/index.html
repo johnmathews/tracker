@@ -1,0 +1,230 @@
+<title>How should the plan's numbers lay out on a portrait phone?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A design mockup for a weekly training tracker's activity modal on a portrait phone: the plan's numbers in stacked rows instead of a wide table that overflows (decided), and how tall its controls should be (44, 40, 36 or 32px, each keeping a 44px touch area). Live phone prototype, light and dark.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md) for John's point 7 (2026-12-19). Each
+  phone is drawn by proto.js and proto.css (the ItemPage card's style block, from the mockup
+  261218-activity-modal, with the plan's fields as PlanFields lays them out today), at its real
+  size and scaled to fit, once in a light pane and once in a dark one. Every phone is live: type in
+  the boxes, press the choices, open C's sheet. Every proposed value is a --candidate-* property.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 2400px; margin: 0 auto; display: grid; gap: var(--space-8, 32px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 78ch; }
+  .mockup-head h1 { margin: 0; text-wrap: balance; }
+  .mockup-head p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .words { margin: 0; padding-left: 1.6em; }
+  .words q { quotes: "“" "”"; }
+  .same { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 78ch; }
+  nav.qs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  a { color: inherit; }
+  .question { display: grid; gap: var(--space-6, 24px); border-top: 1.5px solid var(--ink); padding-top: var(--space-6, 24px); }
+  .question > h2, .option h3 { margin: 0; text-wrap: balance; }
+  .question > p, .option > p { margin: 0; max-width: 78ch; }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); font-weight: 700; }
+  .option[data-recommended] { border-left: 3px solid var(--ink); padding-left: var(--space-4, 16px); }
+  .costs { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 78ch; }
+  /* Light and dark side by side at every width. Open try.html for one phone at its real size. */
+  .panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4, 16px); }
+  @media (max-width: 699px) { .panes { gap: 8px; } .pane { padding: 8px !important; } .stage { gap: 8px !important; } .ph figcaption { font-size: 12px; line-height: 16px; } }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .stage { display: flex; gap: var(--space-4, 16px) var(--space-3, 12px); align-items: flex-start; }
+  .ph { margin: 0; min-width: 0; display: grid; gap: var(--space-2, 8px); }
+  .ph figcaption { color: var(--ink-secondary); }
+  .amend { border: 1.5px solid var(--ink); border-radius: var(--radius-lg, 10px); padding: var(--space-3, 12px) var(--space-4, 16px); max-width: 78ch; display: grid; gap: 6px; }
+  .amend p { margin: 0; }
+  .measures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2, 8px); max-width: 100ch; }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 4px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; border-width: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-19 · Tracker · Your notes of 19 December, point 7, and round 2</p>
+    <h1 class="title-1">The activity modal on a portrait phone</h1>
+    <p class="body">Two questions about the activity modal on a phone held upright. Question 2 is open: how tall its controls are. Question 1 is decided: the plan’s numbers in stacked rows (A).</p>
+    <p class="caption mockup-meta">Three activities, one of each kind. Kettlebell halos, an exercise just added to Strength &amp; Mobility: 3 × 10 each side, 12 kg, three times a week. Cycling: 30 min, no distance, twice a week, with eight weeks of marks. Vegetables, from Eating &amp; Drinking: seven times a week. Each phone is drawn at its real size (390 × 844, an iPhone 14 or 15), scaled to fit the page. Every phone is live: type in the boxes and press the choices.</p>
+    <p class="body"><a href="try.html">Try it on your iPhone</a>: one phone at full size, with switches for the height, the kind of activity and the theme.</p>
+  </header>
+
+  <nav class="qs caption" aria-label="Sections"><a href="#q2">2. The controls’ height (open)</a><a href="#q1">1. The plan’s numbers (decided: A)</a><a href="#later">To check on your phone</a><a href="#contrast">Contrast</a></nav>
+
+  <!-- ===================================================== Q2 -->
+  <section class="question" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-1" id="q2-h">2. How tall should the modal’s controls be on a phone? (open)</h2>
+    <p class="body"><strong>Your note</strong>, word for word: <q>the height of each text field or button on the "add activity" view is unnecesarily tall. lets make the padding around the text ("run", "Reps", "Each side", "In kg", etc) between the text and the border to the button the text is on, a little less in the vertical direction</q></p>
+    <p class="body">Today every control in the folded modal is 44px tall (K330). Each option sets one height for all of them: the plan’s number boxes, Measure, Sides and Weight, the kg box, Arrange sections and ×, and the foot’s Add another and Delete. The words stay 16px, and the sides keep their padding. Group and the Details fields are plain words on a 28px line today, with no box, so they stay as they are.</p>
+    <p class="body"><strong>The touch area stays 44px</strong> in every option. An invisible strip above and below each control makes up the difference, so a thumb hits it as easily as today. The plan’s rows of boxes keep at least the same gap as the strips need, so no two touch areas overlap.</p>
+    <section class="option" aria-labelledby="q2-now-h">
+      <div class="option-head"><h3 class="title-2" id="q2-now-h">Today: 44px</h3></div>
+      <p class="body">The decided rows of question 1, at today’s height. Kettlebell halos’ plan tile is 501px tall.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Kettlebell halos: plan 501px","cfg":{"opt":"a","kind":"strength","ctl":44}},
+        {"cap":"Cycling: plan 466px","cfg":{"opt":"a","kind":"cardio","ctl":44}},
+        {"cap":"Vegetables: plan 151px","cfg":{"opt":"a","kind":"food","ctl":44}}]'></div>
+    </section>
+    <section class="option" id="q2-a" aria-labelledby="q2-a-h">
+      <div class="option-head"><h3 class="title-2" id="q2-a-h">A. 40px</h3><span class="label option-tag">Option A</span></div>
+      <p class="body">2px less above and below the words. The smallest step: it looks much as today. Kettlebell halos’ plan is 24px shorter (477px), and the whole modal 32px shorter.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Kettlebell halos: plan 477px, 24px shorter","cfg":{"opt":"a","kind":"strength","ctl":40}},
+        {"cap":"Cycling: plan 454px, 12px shorter","cfg":{"opt":"a","kind":"cardio","ctl":40}},
+        {"cap":"Vegetables: plan 147px, 4px shorter","cfg":{"opt":"a","kind":"food","ctl":40}}]'></div>
+    </section>
+    <section class="option" id="q2-b" data-recommended aria-labelledby="q2-b-h">
+      <div class="option-head"><h3 class="title-2" id="q2-b-h">B. 36px</h3><span class="label option-tag">Option B</span></div>
+      <p class="body">4px less above and below the words: the laptop modal’s own height (K330). Each control’s touch strips are 4px, so the plan’s 8px gap between boxes is just what they need: the touch areas meet and don’t overlap.</p>
+      <p class="body">Recommended: it is the “little less” you asked for, the words still have room round them, and it matches the laptop. Kettlebell halos’ plan is 48px shorter (453px), and the whole modal 64px shorter.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Kettlebell halos: plan 453px, 48px shorter","cfg":{"opt":"a","kind":"strength","ctl":36}},
+        {"cap":"Cycling: plan 442px, 24px shorter","cfg":{"opt":"a","kind":"cardio","ctl":36}},
+        {"cap":"Vegetables: plan 143px, 8px shorter","cfg":{"opt":"a","kind":"food","ctl":36}}]'></div>
+    </section>
+    <section class="option" id="q2-c" aria-labelledby="q2-c-h">
+      <div class="option-head"><h3 class="title-2" id="q2-c-h">C. 32px</h3><span class="label option-tag">Option C</span></div>
+      <p class="body">6px less above and below the words. Its touch strips are 6px, so the plan’s boxes need 12px between them, 4px more than today, which gives back part of the saving. The words sit close to the edges. Kettlebell halos’ plan is 64px shorter (437px), and the whole modal 88px shorter.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Kettlebell halos: plan 437px, 64px shorter","cfg":{"opt":"a","kind":"strength","ctl":32}},
+        {"cap":"Cycling: plan 438px, 28px shorter","cfg":{"opt":"a","kind":"cardio","ctl":32}},
+        {"cap":"Vegetables: plan 139px, 12px shorter","cfg":{"opt":"a","kind":"food","ctl":32}}]'></div>
+    </section>
+    <section class="option" aria-labelledby="q2-touch-h">
+      <div class="option-head"><h3 class="title-2" id="q2-touch-h">What B and C keep: the touch areas</h3></div>
+      <p class="body">Kettlebell halos’ plan, close up, with each control’s 44px touch area shaded and dashed. Neither shows in the app. In both, the strips of two boxes meet and don’t overlap: B’s 4px strips fill the 8px gap, C’s 6px strips a 12px one.</p>
+      <div class="pair" data-frames='[
+        {"cap":"B, 36px: the touch areas","cfg":{"opt":"a","kind":"strength","ctl":36,"touch":true,"h":560,"scroll":190}},
+        {"cap":"C, 32px: the touch areas","cfg":{"opt":"a","kind":"strength","ctl":32,"touch":true,"h":560,"scroll":190}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Q1 -->
+  <section class="question" id="q1" aria-labelledby="q1-h">
+    <h2 class="title-1" id="q1-h">1. How should the plan’s numbers lay out on a portrait phone? (decided: A)</h2>
+    <p class="body">You picked A, stacked rows, on 19 December: <q>How should the plan’s numbers lay out on a portrait phone? - A.</q> Each number gets a line of its own, the way Details lays out its fields: the label in the 112px label column, a 96px box right of it, the unit inside. A laptop keeps the table (K328). B (field cards) and C (a line that opens a sheet) are off the page; the README keeps them.</p>
+    <p class="body"><strong>Your note</strong>, word for word: <q>the add activity modal on a phone screen looks terrible - the "reps, sets, times-a-week" table overflows the borders, and on a screen this narrow we shouldnt try to have a wide table like that. show me options. the add activity screen on a portrait phone should be nicely formatter and laid out.</q></p>
+    <ul class="same body">
+      <li><strong>The switch is the page’s width,</strong> not the device: below 440px of the page’s content the rows show, above it the table. A narrow window on an iPad gets the rows too.</li>
+      <li><strong>The kg box keeps In kg’s line.</strong> At 320px it shrinks from 92px, down to 64px at the least, instead of dropping under the switch (K329).</li>
+      <li><strong>Food’s plan is one row,</strong> no longer a lone cell.</li>
+      <li><strong>Cardio’s numbers say their units in the box:</strong> “Time” with “min”, “Distance” with “km”. Empty, a box says “Add”, short for the table’s “Add a distance”.</li>
+    </ul>
+    <section class="option" aria-labelledby="q1-today-h">
+      <div class="option-head"><h3 class="title-2" id="q1-today-h">Today, as built, for comparison</h3></div>
+      <p class="body">The table’s columns are fixed, 84, 84 and 124px, and cardio’s are 124px each. Cardio’s runs 46px past the tile at 390. Food’s plan is a table of one cell. At 320px strength’s runs off too, and the kg box drops under Bodyweight | In kg.</p>
+      <div class="pair" data-frames='[
+        {"cap":"Kettlebell halos, 390","cfg":{"opt":"now","kind":"strength"}},
+        {"cap":"Cycling, 390: 46px past the tile","cfg":{"opt":"now","kind":"cardio"}},
+        {"cap":"Vegetables, 390: one cell","cfg":{"opt":"now","kind":"food"}},
+        {"cap":"Kettlebell halos, 320, scrolled to the plan","cfg":{"opt":"now","kind":"strength","w":320,"h":693,"scroll":150}}]'></div>
+    </section>
+    <section class="option" aria-labelledby="q1-a-h">
+      <div class="option-head"><h3 class="title-2" id="q1-a-h">A. Stacked rows (decided)</h3></div>
+      <div class="pair" data-frames='[
+        {"cap":"Kettlebell halos, 390","cfg":{"opt":"a","kind":"strength"}},
+        {"cap":"Cycling, 390","cfg":{"opt":"a","kind":"cardio"}},
+        {"cap":"Vegetables, 390","cfg":{"opt":"a","kind":"food"}},
+        {"cap":"Kettlebell halos, 320, scrolled to the plan","cfg":{"opt":"a","kind":"strength","w":320,"h":693,"scroll":150}}]'></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== Follow-up -->
+  <section class="question" id="later" aria-labelledby="later-h">
+    <h2 class="title-1" id="later-h">To check on your phone, after this</h2>
+    <p class="body">On an iPhone, a new activity puts the cursor in its name at once, so the keyboard opens over the lower half of the modal. It may cover the plan’s lower fields and the foot, Add another and Delete. The modal doesn’t follow the keyboard yet, and the number keypad has no Return key. Neither question changes that. It needs a look on your iPhone, as its own question.</p>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section class="question" id="contrast" aria-labelledby="contrast-h">
+    <h2 class="title-1" id="contrast-h">Contrast</h2>
+    <p class="body">Neither question adds a colour. Each pairing below is an existing one in a new place, measured in each theme. Words need 4.5:1, and the edges of controls 3:1. The close-up’s shading only marks the touch areas on this page.</p>
+    <ul class="measures caption">
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="4.5">A number on its box’s panel fill</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">A unit (min, km, kg) and an empty box’s “Add” on the panel</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">A number’s label on the plan’s tile</li>
+      <li data-fg="var(--control-border)" data-bg="var(--tile)" data-min="3">A box’s edge against the tile</li>
+      <li data-fg="var(--focus)" data-bg="var(--tile)" data-min="3">The focus ring round a box, on the tile</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Each .pair becomes a light pane and a dark pane side by side, each with the same phones.
+  (() => {
+    for (const pair of document.querySelectorAll('.pair[data-frames]')) {
+      const frames = JSON.parse(pair.dataset.frames)
+      const panes = document.createElement('div')
+      panes.className = 'panes'
+      for (const theme of ['light', 'dark']) {
+        const pane = document.createElement('div')
+        pane.className = 'pane'
+        pane.dataset.theme = theme
+        const label = document.createElement('p')
+        label.className = 'label pane-label'
+        label.textContent = theme === 'light' ? 'Light' : 'Dark'
+        const stage = document.createElement('div')
+        stage.className = 'stage'
+        for (const f of frames) {
+          const fig = document.createElement('figure')
+          fig.className = 'ph'
+          fig.style.flex = `0 1 ${f.cfg.w || 390}px`
+          const dev = document.createElement('div')
+          dev.className = 'device'
+          dev.dataset.cfg = JSON.stringify(f.cfg)
+          const cap = document.createElement('figcaption')
+          cap.className = 'caption'
+          cap.textContent = f.cap
+          fig.append(dev, cap)
+          stage.append(fig)
+        }
+        pane.append(label, stage)
+        panes.append(pane)
+      }
+      pair.replaceWith(panes)
+    }
+  })()
+</script>
+<script src="proto.js"></script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme (so --candidate-* values apply), written after the label.
+  ;(() => {
+    const rgb = (value, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      document.body.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, theme), rgb(li.dataset.bg, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(2)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')} (needs ${min}:1)`)
+    }
+  })()
+</script>
