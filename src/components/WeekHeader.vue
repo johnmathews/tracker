@@ -60,9 +60,9 @@ const WEEK_BAND =
  * The name's line (K350): from the toggle's edge, on the margin less 10px, to Work's, in three
  * columns. The two ends share the room the name leaves equally, so it is centred in the band, but
  * each is never narrower than what it holds: the start the toggle and + (--band-start-w), the end
- * Work or Edit plan's groups (--band-side). A name too long to centre between equal ends takes the
- * narrower end's spare room, clear of both, as near the centre as it can be (K358), and the columns
- * are Edit plan's, so it doesn't move as the groups appear.
+ * Work (--band-side). A name too long to centre between equal ends takes the narrower end's spare
+ * room, clear of both, as near the centre as it can be (K358). Edit plan's line keeps the groups'
+ * room at its end, so there the name steps over towards the start where they need it (K365).
  */
 const NAME_BAND =
   'full:grid full:grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] full:items-start full:gap-x-(--band-name-gap) full:px-[calc(var(--screen-pad-x)-10px)]'
@@ -80,7 +80,7 @@ watch(
     fitName()
     void document.fonts?.ready.then(fitName)
     if (typeof ResizeObserver === 'undefined') return
-    // The name's room changes with the window, the link and the groups' width (--bar-groups-w).
+    // The name's room changes with the window and the link.
     nameSize = new ResizeObserver(fitName)
     nameSize.observe(el.parentElement!)
     onCleanup(() => nameSize?.disconnect())
@@ -89,9 +89,9 @@ watch(
 )
 watch([bandName, () => store.otherWeek, named], fitName, { flush: 'post' })
 /*
- * The ends' room, each its own (K358): --band-start-w the toggle and +, --band-end-w Work. main.css
- * takes the wider of Work and Edit plan's groups (--bar-groups-w) as the end's least width,
- * --band-side, so the name stays centred while there is room, and still as the groups appear.
+ * The ends' room, each its own (K358): --band-start-w the toggle and +, --band-end-w Work, the
+ * end's least width (--band-side in main.css), so the name stays centred on the page while there
+ * is room (K365).
  */
 const bandStart = useTemplateRef<HTMLElement>('bandStart')
 const bandEnd = useTemplateRef<HTMLElement>('bandEnd')
@@ -270,9 +270,10 @@ defineExpose({
   as the week is with the switch off. There is no week line: the h1 stays the week, for a screen
   reader only, and "View current week" follows the name as a quiet link, the two centred together
   (K130), on a laptop too. The line is three columns: the ends share the room the name leaves,
-  never narrower than the toggle and + or, at the end, Edit plan's three groups of actions
-  (--band-side, from --bar-groups-w, which AppNavbar measures). Edit plan's bar draws the same
-  line with the gear pressed and the name as its field, so only the end changes (K351). A long
+  never narrower than the toggle and + or, at the end, Work (--band-side), so the name is centred
+  on the page (K365). Edit plan's bar draws the same line with the gear pressed and the name as
+  its field, its end Edit plan's three groups of actions (K351); where they leave no room to
+  centre the name, it steps over towards the start there, and back on the week. A long
   name drops a size at a time to the section title's size (--fs-section), then is cut with an
   ellipsis (fitBandName), the whole name in its tooltip; one too long to centre between equal
   ends keeps clear of both, as near the centre as it can be. Folded, the ends are the toggle and

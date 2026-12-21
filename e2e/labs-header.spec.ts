@@ -210,6 +210,33 @@ for (const { width, height } of [
       await expect(page.getByTestId('work-link-exercise')).toBeVisible()
     })
 
+    test('with names under the icons the name is centred on the week, and steps clear of Edit plan’s groups', async ({
+      page,
+    }) => {
+      // John's laptop (K365): "Strength & Mobility" with the icons' names on, where Edit plan's
+      // groups are too wide to centre the name beside them.
+      await openApp(page, { ask: true, seed: seed('Strength & Mobility', true) })
+      const week = await nameLook(bandName(page))
+      expect(week.cut).toBe(false)
+      expect(Math.abs(week.centre - width / 2), 'centred on the week').toBeLessThanOrEqual(1)
+      await page.getByTestId('band-edit-toggle').click()
+      await page.locator('[data-slot="bar"].sticky').waitFor()
+      await settle(page)
+      const edit = await nameLook(barName(page))
+      const first = (await groups(page).first().boundingBox())!
+      const plus = (await bar(page).getByTestId('bar-add-exercise').boundingBox())!
+      test.info().annotations.push({
+        type: 'measured',
+        description: `${width}×${height} names: week centre ${week.centre}, Edit plan ${edit.centre} (band centre ${width / 2}), groups from ${first.x}`,
+      })
+      // Centred while the groups leave room, else over towards the start, clear of both ends.
+      if (Math.abs(edit.centre - width / 2) > 1) expect(edit.centre).toBeLessThan(width / 2)
+      expect(edit.clipRight).toBeLessThanOrEqual(first.x)
+      expect(edit.left).toBeGreaterThan(plus.x + plus.width)
+      await leaveEditPlan(page)
+      expect(await nameLook(bandName(page))).toEqual(week)
+    })
+
     test('the tab order in Edit plan follows the groups, after the gear, + and the name', async ({
       page,
     }) => {
@@ -251,25 +278,31 @@ for (const { width, height } of [
         const week = await nameLook(bandName(page))
         const linkBox = (await link.boundingBox())!
         const end = (await band(page).locator('[data-slot="band-end"]').boundingBox())!
-        expect(week.size, 'at the section title’s size').toBe(floor)
-        expect(week.cut, 'then cut').toBe(true)
+        // Smaller as it must be, and cut only at the section title's size.
+        expect(week.size).toBeGreaterThanOrEqual(floor)
+        if (week.cut) expect(week.size, 'cut at the section title’s size').toBe(floor)
         expect(week.left).toBeGreaterThan(plus.x + plus.width)
         expect(week.clipRight).toBeLessThanOrEqual(linkBox.x)
         expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(end.x)
         // The name and the link, one unit, centred in the band while it fits between equal ends;
-        // longer, it keeps clear of both, as near the centre as it can be: cut, and left of it.
+        // longer, it keeps clear of both, as near the centre as it can be: towards Work, the
+        // narrower end on the week (K358, K365).
         const unit = (week.left + linkBox.x + linkBox.width) / 2
         test.info().annotations.push({
           type: 'measured',
           description: `${width}×${height}${named ? ' names' : ''}: unit centre ${unit.toFixed(1)} (band centre ${width / 2})`,
         })
-        if (Math.abs(unit - width / 2) > 1) expect(unit).toBeLessThan(width / 2)
+        if (Math.abs(unit - width / 2) > 1) expect(unit).toBeGreaterThan(width / 2)
         await expect(bandName(page)).toHaveAttribute('title', LONG)
         await callUpBar(page)
+        // Edit plan's line keeps the groups' room as well as Work's, so its name has no more room
+        // than the week's, and gives way at least as far (K365).
         const edit = await nameLook(barName(page))
-        expect(edit).toEqual(week)
+        expect(edit.size).toBeLessThanOrEqual(week.size)
+        expect(edit.size).toBeGreaterThanOrEqual(floor)
+        if (edit.cut) expect(edit.size).toBe(floor)
+        if (week.cut) expect(edit.cut).toBe(true)
         const barLink = (await bar(page).getByTestId('this-week-button').boundingBox())!
-        expect(barLink.x).toBeCloseTo(linkBox.x, 0)
         const first = (await groups(page).first().boundingBox())!
         expect(barLink.x + barLink.width).toBeLessThanOrEqual(first.x)
         const barPlus = (await bar(page).getByTestId('bar-add-exercise').boundingBox())!

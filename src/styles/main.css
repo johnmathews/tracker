@@ -1469,10 +1469,13 @@ table[data-slide-copy] > tbody > tr > th {
 }
 /* The name centred in the band and in Edit plan's line (K350, as amended): the ends share the
    room equally, the start never narrower than the toggle and + (--band-start-w, measured), the
-   end never narrower than Work or Edit plan's groups (--band-side; no groups folded, where they
-   take a line of their own). A long name takes the narrower end's spare room (K358). Both lines
-   have the same columns, so the name doesn't move as the groups appear. */
-[data-slot='week-band'][data-name-title],
+   end never narrower than what it holds (--band-side). A long name takes the narrower end's spare
+   room (K358). On the week the end holds Work alone, so the name is centred on the page (K365).
+   Edit plan's end holds the groups too (none folded, where they take a line of their own), so
+   where they leave no room to centre it the name steps over towards the start. */
+[data-slot='week-band'][data-name-title] {
+  --band-side: var(--band-end-w, 0px);
+}
 [data-slot='bar-name-line'] {
   --band-side: max(var(--band-end-w, 0px), var(--bar-groups-w, 0px));
 }

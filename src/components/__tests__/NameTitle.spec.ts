@@ -111,7 +111,7 @@ describe('Tracker name as the title: the band (K350)', () => {
     const end = band().get('[data-slot="band-end"]')
     expect(end.find('[data-testid="work-link-exercise"]').exists()).toBe(true)
     // Three columns, the ends sharing the room equally, never narrower than the band's own ends
-    // or, at the end, Edit plan's groups (--band-side), so the name is centred (K350 amended).
+    // (--band-side, Work's room alone, K365), so the name is centred (K350 amended).
     expect(band().classes()).toEqual(
       expect.arrayContaining([
         'full:grid',
@@ -209,7 +209,8 @@ describe('Tracker name as the title: Edit plan’s bar is the band’s line (K35
     expect(add.attributes('aria-label')).toBe('Add exercise to Strength')
     expect(add.attributes('aria-keyshortcuts')).toBe('A')
     expect(add.attributes('data-add')).toBeDefined()
-    // The band's three columns, so the field stands where the band's name does.
+    // The band's three columns, so the field stands where the band's name does while Edit plan's
+    // groups leave room to centre it (K365).
     expect(bar().get('[data-slot="bar-name-line"]').classes()).toEqual(
       expect.arrayContaining([
         'grid',

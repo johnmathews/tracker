@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-20T23:51:29Z",
+    "at": "2026-12-21T17:50:00Z",
     "via": "Claude Code",
-    "note": "K364: today's highlight fills today's day name with as much of itself under the name as over it, rounded at every corner, on a laptop and a phone (WeekGrid)."
+    "note": "K365: with Tracker name as the title on, the name is centred on the week at every width, and stands clear of Edit plan's groups when they need the room (Header)."
   },
   "layout": "files",
   "libraries": [],

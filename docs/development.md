@@ -209,7 +209,9 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   1280×800 and 1440×900 the band's title is the tracker on show's name, centred, the h1 still the
   week and no title line over the grid; the gear toggles Edit plan and only the right-hand groups
   change on screen, with nothing sliding; Edit plan's tab order follows the groups after the gear,
-  + and the name; a long name on another week overlaps nothing in either mode, with or without
+  + and the name; with Names under the icons, "Strength & Mobility" is centred on the week and
+  stands clear of Edit plan's groups, back at the centre after (K365); a long name on another
+  week overlaps nothing in either mode, with or without
   Names under the icons; a name drops a size at a time to the section title's, then is cut; Edit
   plan's daily target sits in the grid's empty corner. At 390×844 the band is one line (gear, +,
   the name and Work) and Edit plan adds the groups on a line under it; on another week the link

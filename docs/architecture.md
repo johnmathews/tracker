@@ -193,7 +193,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       (useSignOut, K106); with Settings › Labs › Tracker name as the title on
 │                       (K350), the band's line drawn again in Edit plan: the gear, the tracker
 │                       on show's + and its name as a TitleField, the tracker's group laid out
-│                       unseen on the week so `--bar-groups-w` is the same; the week's keys E,
+│                       unseen on the week so Edit plan's line has `--bar-groups-w` at once (K365); the week's keys E,
 │                       Esc, F, P, S and A (A adds to the tracker on show, K346), ← and →
 │                       (useShortcuts, K91, K109, K133, K178, K346), and a sideways swipe for the week on a touch screen other than a phone's strip of days or on a trackpad (useWeekSwipe, K231, K252, K272); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until the edit toggle opens Edit plan,
@@ -284,7 +284,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       both ends (K300); with Tracker name as the title on (K350), one line
 │                       whose title is the tracker on show's name, centred in the band
 │                       (`band-name`, `aria-hidden`, fitted by barReveal's fitBandName), View
-│                       current week after it, and Work in an end `--bar-groups-w` wide
+│                       current week after it, and Work in an end of its own width (K365)
 └── TrackerSection.vue  one per tracker the week shows, in position order (K123): its
     │                   SectionHeader with the tracker's name; in Edit plan the title as a
     │                   TitleField that renames the tracker (Enter or a press away saves,

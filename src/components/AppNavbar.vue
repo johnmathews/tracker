@@ -162,9 +162,10 @@ const nameBand = computed(() => store.nameTitle && !short.value)
 const nameLine = computed(() => nameBand.value && store.configMode)
 
 /*
- * The groups' width, as --bar-groups-w on the root: the band keeps that much clear at its end,
- * with Work at its right, so the name has the same room on the week and in Edit plan (K350).
- * Folded the groups take a line of their own, so the band keeps none.
+ * The groups' width, as --bar-groups-w on the root: Edit plan's line keeps that much clear at its
+ * end, so its name stands clear of the groups. The week's band keeps only Work's room, so its name
+ * is centred on the page, and steps over as Edit plan opens where the groups need the room (K365).
+ * Folded the groups take a line of their own, so the line keeps none.
  */
 const groupsEl = ref<HTMLElement | null>(null)
 function measureGroups(): void {
@@ -189,7 +190,8 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--bar-group
 /*
  * Edit plan's line's ends, measured as the band's are, each its own (K358): --band-start-w the
  * gear and +, --band-end-w Work's room. main.css takes the wider of Work's room and the groups as
- * the end's least width (--band-side), so the field stands where the band's name does.
+ * the end's least width (--band-side), so the field stands where the band's name does while the
+ * groups leave room to centre it, and clear of them where they don't (K365).
  */
 const lineEl = ref<HTMLElement | null>(null)
 const barStart = ref<HTMLElement | null>(null)
@@ -508,9 +510,10 @@ function skipToToday(): void {
   stood, then the tracker on show's name as its field (TitleField), which renames it, and "View
   current week" after it on another week, as on the band; the groups at the end. There are no
   week arrows and no week label: ← and → and the swipe still move the week. Work shows on the
-  week only. The groups' width is published as --bar-groups-w, which the band keeps clear for the
-  name, so the name, the gear and + stay put as Edit plan opens and only the groups appear;
-  nothing slides (editBarMotion). On the week, out of sight, the tracker's group is laid out but
+  week only. The groups' width is published as --bar-groups-w, which the line keeps clear for the
+  name, so the gear and + stay put as Edit plan opens and the groups appear; nothing slides
+  (editBarMotion). The band keeps only Work's room, so the name is centred on the week and, where
+  the groups leave no room to centre it, stands over towards the start in Edit plan (K365). On the week, out of sight, the tracker's group is laid out but
   unseen and inert, so the width is the same in both. Folded, the groups take a line of their own
   under the name's, which keeps Work's room, and the week's bar lays out no tracker's group, since
   nothing reads its width there: with names its two groups share one line (K360).
@@ -793,7 +796,7 @@ function skipToToday(): void {
            Folded, the groups share the second row, spread to its ends; at phone width without
            Print and Full screen (K160). With Tracker name as the title on they sit at the end of
            the name's line, folded on a line of their own, and on the week the tracker's group is
-           laid out unseen, so their width (--bar-groups-w) is Edit plan's; folded it isn't laid
+           laid out unseen, so their width (--bar-groups-w) is Edit plan's from the first frame; folded it isn't laid
            out at all (K360). -->
         <div
           ref="groupsEl"
