@@ -33,6 +33,30 @@ so nothing compiles. The runtime stage is `python:3.13-slim`, running as uid 100
 as its volume and uvicorn on port **8000**. `tracker-admin` is on the `PATH`, and the `HEALTHCHECK`
 calls `/api/healthz` with Python's `urllib` (the slim image has no curl).
 
+**Stopping.** `docker stop` sends a signal, waits 10 seconds, then sends SIGKILL. Each image
+bounds its own shutdown, so a deploy never waits for that kill. The fix lives in the images
+because production's compose file is in the home-server repo.
+
+- **The API.** uvicorn is PID 1 (exec-form `CMD`), so SIGTERM reaches it directly. It stops
+  accepting connections and waits for open requests. `--timeout-graceful-shutdown 3` cancels what
+  is left after 3 seconds. The app's shutdown then runs, and waits at most 5 seconds for a running
+  backup (`STOP_WAIT` in `backup.py`). `api/tests/test_image.py` checks that the two together stay
+  under 10 seconds.
+- **The web image.** Docker stops nginx with SIGQUIT, a graceful stop that waits for open requests.
+  The image's `CMD` adds `worker_shutdown_timeout 3s` through `nginx -g`, which closes what is left
+  after 3 seconds. The directive is valid only in nginx's main context, and the base image's
+  `nginx.conf` has no include there. `nginx.spec.ts` pins the `CMD`.
+
+Without these limits, neither container ever finished by itself on a deploy (JOH-38). On
+2026-12-14 the API logged `Waiting for connections to close` and was killed 10 seconds later, on
+all three deploys. At each kill nginx logged two to five `POST /api/mcp` requests from Claude Code
+and claude.ai still open, with part of a response sent. One of them had been open for 18 minutes.
+nginx's own graceful stop waited on the same proxied requests. Why those clients stop reading
+was not established, and the limits don't depend on it. On 2026-12-21, with stalled `tools/list`
+responses held open inside the compose network, `docker stop -t 10` took 11.2 s for the API and
+11.8 s for nginx, both ending in SIGKILL (exit 137). With the limits it took 3.9 s and 3.5 s, both
+exit 0. With nothing open, both stop in under a second.
+
 **Time zone.** `TIMEZONE` (default `Europe/Amsterdam`, [api.md](api.md) §6) is the zone in which
 the MCP tools count today and this week. The container's clock stays in UTC. The slim image
 ships the IANA zone files (checked on 2026-11-01, and on every build by the arm64 smoke test), so
@@ -108,6 +132,8 @@ does not get it.
 - Everything else gets `Cache-Control: no-cache`, so a new deploy takes effect on the next load.
   Unknown paths fall back to `index.html`.
 - `/healthz` returns `200 ok`; the image's `HEALTHCHECK` polls it with BusyBox `wget`.
+- On `docker stop`, open requests get 3 seconds to finish before nginx closes them
+  (`worker_shutdown_timeout`, set in the `Dockerfile`'s `CMD`, §1).
 - Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a
   Content-Security-Policy of `default-src 'self'`. `script-src` also allows
   `https://static.cloudflareinsights.com`: Cloudflare's edge injects its Web Analytics beacon into
@@ -257,6 +283,8 @@ whole path through nginx:
 
 - a user redeems a `tracker-admin` invite, writes a tick and reads it back;
 - a write from a foreign `Origin` gets 403;
+- with a client in the compose network holding `tools/list` responses open without reading them,
+  `docker stop -t 10` stops each container in 7 seconds or less with exit 0 (§1, Stopping);
 - with the API stopped, `/api/` answers 502 or 504 within seconds while nginx still serves the app.
 
 CI runs it on every pull request (the `compose` job in `docker.yml`); locally it takes about a

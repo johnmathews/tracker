@@ -14,3 +14,8 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+# Docker stops nginx with SIGQUIT, a graceful stop that waits for open requests, with no limit by
+# default. A proxied MCP response that its client stopped reading holds one open, and Docker sends
+# SIGKILL after 10 s (JOH-38). worker_shutdown_timeout closes what is left after 3 s. It is valid
+# only in the main context, which this image's nginx.conf gives no include for, hence -g.
+CMD ["nginx", "-g", "daemon off; worker_shutdown_timeout 3s;"]

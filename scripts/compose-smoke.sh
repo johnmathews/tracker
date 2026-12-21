@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end check of both images behind nginx, as production runs them (docs/deployment.md).
 # Builds and starts docker-compose.yml, signs a user up through the /api proxy, writes and reads
-# data, checks the write guard, then stops the API and checks nginx still serves the app.
+# data, checks the write guard, checks each container stops promptly while a client holds a
+# response open, then checks nginx still serves the app with the API stopped.
 # Used by CI (docker.yml) and runnable locally. Leaves nothing running.
 set -euo pipefail
 
@@ -43,7 +44,49 @@ expect_status 403 -b "$JAR" -X PUT -H 'Origin: http://evil.example' -H 'Content-
   -d '{"done":true}' "$BASE/api/ticks/exercise/2026-10-19/pu/1"
 echo "sign-up, write, read and the origin check work through nginx"
 
-compose stop fitness-api >/dev/null
+# A client that stops reading an MCP response holds the request open. Each container must still
+# exit by itself well inside Docker's 10 s grace period, not wait for SIGKILL (JOH-38). The
+# client runs in the compose network from the API image, and each of its connections pipelines
+# tools/list requests (about 80 kB each) without reading, so the responses back up into both
+# containers.
+mcp_token=$(compose exec -T fitness-api tracker-admin token create smoke@example.com --name smoke | grep '^trk_')
+[ -n "$mcp_token" ] || fail "no MCP token"
+STALL='
+import json, socket, sys, time
+host, port, token = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
+one = (f"POST /api/mcp HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\n"
+       "Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\n"
+       f"Content-Length: {len(body)}\r\n\r\n").encode() + body
+held = []
+for _ in range(4):
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
+    s.connect((host, port))
+    s.sendall(one * 40)
+    held.append(s)
+print("held", flush=True)
+time.sleep(60)
+'
+stopped_promptly() { # stopped_promptly <service> <host:port the stalled client reads from>
+  local service=$1 container stall elapsed code
+  container=$(compose ps -q "$service")
+  stall=$(docker run -d --rm --network "${PROJECT}_default" --entrypoint python \
+    "$(compose images -q fitness-api)" -c "$STALL" "${2%:*}" "${2#*:}" "$mcp_token")
+  sleep 5
+  docker logs "$stall" 2>&1 | grep -q held || fail "the stalled client did not connect to $2"
+  SECONDS=0
+  docker stop -t 10 "$container" >/dev/null
+  elapsed=$SECONDS
+  docker rm -f "$stall" >/dev/null 2>&1 || true
+  code=$(docker inspect -f '{{.State.ExitCode}}' "$container")
+  [ "$code" = 0 ] && [ "$elapsed" -le 7 ] \
+    || fail "$service took ${elapsed}s to stop with exit $code, holding a stalled MCP response"
+  echo "$service stopped in ${elapsed}s, exit 0, with stalled MCP responses held open"
+}
+stopped_promptly web web:8080
+compose up -d --wait --wait-timeout 60 web >/dev/null
+stopped_promptly fitness-api fitness-api:8000
 # 502 when the address is refused, 504 when nginx's cached address times out (3 s): the client
 # treats both as offline. Either way it must answer quickly, not after nginx's default 60 s.
 down=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE/api/healthz")

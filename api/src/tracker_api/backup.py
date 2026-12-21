@@ -13,6 +13,9 @@ from .db import connect
 
 log = logging.getLogger(__name__)
 PREFIX = "fitness-"
+#: How long the app's shutdown waits for a running backup or sweep, in seconds. With uvicorn's
+#: graceful limit it must end inside Docker's 10 s before SIGKILL (tests/test_image.py).
+STOP_WAIT = 5
 
 
 def backup_once(db_path: Path, backup_dir: Path, now: int, keep: int) -> Path | None:
@@ -78,4 +81,4 @@ class BackupThread(threading.Thread):
 
     def stop(self) -> None:
         self._stop_event.set()
-        self.join(timeout=5)
+        self.join(timeout=STOP_WAIT)

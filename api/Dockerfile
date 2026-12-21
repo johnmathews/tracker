@@ -28,5 +28,9 @@ USER 10001:10001
 VOLUME /data
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/healthz', timeout=2)"]
+# On SIGTERM uvicorn waits for open requests, with no limit by default. A client that stops
+# reading an MCP response holds one open, and Docker sends SIGKILL after 10 s (JOH-38). After
+# 3 s uvicorn cancels what is left and runs the app's shutdown (docs/deployment.md §1).
 CMD ["python", "-m", "uvicorn", "--factory", "tracker_api.app:create_app_from_env", \
-     "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+     "--host", "0.0.0.0", "--port", "8000", "--no-server-header", \
+     "--timeout-graceful-shutdown", "3"]

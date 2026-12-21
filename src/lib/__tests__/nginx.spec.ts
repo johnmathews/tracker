@@ -77,3 +77,19 @@ describe('nginx.conf', () => {
     expect(conf).toMatch(/~\^\/\\\.well-known\/\s+"no-store";/)
   })
 })
+
+describe('the web image (Dockerfile)', () => {
+  const dockerfile = readFileSync(join(import.meta.dirname, '../../../Dockerfile'), 'utf8')
+
+  it('stops inside Docker’s 10 s grace period, however long a proxied request is held open', () => {
+    // Docker stops nginx with SIGQUIT, which waits for open requests with no limit. A proxied MCP
+    // response that its client stopped reading kept every deploy waiting for SIGKILL (JOH-38).
+    // worker_shutdown_timeout is valid only in the main context, so it goes in through -g.
+    const cmd = dockerfile.match(/^CMD (\[.*\])$/m)?.[1]
+    expect(JSON.parse(cmd ?? 'null')).toEqual([
+      'nginx',
+      '-g',
+      'daemon off; worker_shutdown_timeout 3s;',
+    ])
+  })
+})
