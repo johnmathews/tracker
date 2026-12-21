@@ -6,6 +6,8 @@
 // the painted colours with getComputedStyle and works out the words' WCAG ratio on the fill itself.
 // "No line" is measured as every border, outline and box-shadow in the grid (and the names' copy)
 // being the same as with None. With None the week is as it was (K36): nothing marks today.
+// The fill has as much of itself under the name as over it, rounded at all four corners (K364):
+// measured from the painted boxes, on a plain today and on a resting one ("rest" under the name).
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { THEMES, labsOn, openApp, settle, type Theme } from './support'
 
@@ -80,6 +82,54 @@ function lines(grid: Locator): Promise<string[]> {
   })
 }
 
+/**
+ * Today's fill against its words (K364): the fill's box (a heading's or a button's ::before, from
+ * its offsets), the space over the name and under the last line ("rest" on a rest day), and its
+ * four corners' radii. `copy` measures the names' copy over a strip instead of the grid.
+ */
+function fillSpace(grid: Locator, copy = false) {
+  return grid.evaluate((g, copy) => {
+    // The copy of this grid's names: the nearest one round the grid, since every tracker on the
+    // page has its own.
+    let scope: HTMLElement = g as HTMLElement
+    while (copy && !scope.querySelector('[data-slot="day-head-copy"]')) scope = scope.parentElement!
+    const cell = copy
+      ? scope.querySelector<HTMLElement>('[data-slot="day-head-copy"][data-today="true"]')!
+      : g.querySelector<HTMLElement>('th[data-today="true"]')!
+    const button = cell.querySelector<HTMLElement>(
+      copy ? '[data-slot="rest-day-copy"]' : '[data-slot="rest-day-button"]',
+    )!
+    const folded = getComputedStyle(button, '::before').content !== 'none'
+    const host = folded ? button : cell
+    const fill = getComputedStyle(host, '::before')
+    const box = host.getBoundingClientRect()
+    const rule = folded ? 0 : parseFloat(getComputedStyle(cell).borderBottomWidth)
+    const top = box.top + parseFloat(fill.top)
+    const bottom = box.bottom - rule - parseFloat(fill.bottom)
+    const words = [...button.querySelectorAll<HTMLElement>(':scope > span:not(.sr-only)')]
+    const first = words[0]!.getBoundingClientRect()
+    const last = words.at(-1)!.getBoundingClientRect()
+    return {
+      lines: words.length,
+      above: first.top - top,
+      below: bottom - last.bottom,
+      radii: ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((c) =>
+        parseFloat(fill.getPropertyValue(`border-${c}-radius`)),
+      ),
+    }
+  }, copy)
+}
+
+/** The fill is even round its words and rounded at every corner (K364). */
+async function expectEven(grid: Locator, lines: number, copy = false): Promise<void> {
+  const space = await fillSpace(grid, copy)
+  expect(space.lines).toBe(lines)
+  expect(space.above).toBeGreaterThan(0)
+  expect(Math.abs(space.below - space.above), JSON.stringify(space)).toBeLessThanOrEqual(0.5)
+  for (const r of space.radii) expect(r).toBeGreaterThan(0)
+  expect(new Set(space.radii).size).toBe(1)
+}
+
 /** Today's heading as a laptop paints it: the fill (the heading's ::before) and the name. */
 function laptopPaint(grid: Locator) {
   return grid.evaluate((g) => {
@@ -93,8 +143,6 @@ function laptopPaint(grid: Locator) {
       bottom: head.bottom,
       left: head.left,
       right: head.right,
-      radiusTop: parseFloat(head.borderTopLeftRadius),
-      radiusBottom: parseFloat(head.borderBottomLeftRadius),
       border: ['Top', 'Right', 'Bottom', 'Left'].map((side) =>
         parseFloat(head.getPropertyValue(`border-${side.toLowerCase()}-width`)),
       ),
@@ -115,6 +163,10 @@ test.describe('today’s highlight on a laptop (K363)', () => {
       await openApp(page, { theme })
       const grid = page.getByTestId('exercise-grid').first()
       await expect(page.locator('html')).toHaveAttribute('data-today-border', 'none')
+      // A plain today: the fill stops as far under the name as it starts over it (K364).
+      await pick(page, 'orange')
+      await expectEven(grid, 1)
+      await pick(page, 'none')
       // Today, Wednesday, rests too, so the fill lies over its band.
       const wed = grid.getByRole('button', { name: /^Wed 21 October, today, / })
       await wed.click()
@@ -127,15 +179,15 @@ test.describe('today’s highlight on a laptop (K363)', () => {
         await pick(page, colour)
         const { fill, on } = await chosen(page)
         const paint = await laptopPaint(grid)
-        // The heading's fill: the colour, down to the day names' rule, the rest band's inset in
-        // from the column's edges, rounded at the top only, with no border of its own.
+        // The heading's fill: the colour, the rest band's inset in from the column's edges, with
+        // no border of its own. On a rest day "rest" fills the line under the name, so the fill
+        // runs to the day names' rule, as even round the two lines as over a plain name (K364).
         expect(paint.content).not.toBe('none')
         expect(paint.fill).toBe(fill)
         expect([paint.top, paint.bottom]).toEqual(['0px', '0px'])
         expect([paint.left, paint.right]).toEqual(['6px', '6px'])
-        expect(paint.radiusTop).toBeGreaterThan(0)
-        expect(paint.radiusBottom).toBe(0)
         expect(paint.border).toEqual([0, 0, 0, 0])
+        await expectEven(grid, 2)
         // The name's button lets the fill through; the rest band stays the heading's own ground.
         expect(paint.button).toBe('rgba(0, 0, 0, 0)')
         expect(paint.ground).toBe(band)
@@ -171,7 +223,10 @@ test.describe('today’s highlight on a laptop (K363)', () => {
   })
 })
 
-/** Today's name as the folded week paints it: the name's button and, on a strip, its copy. */
+/**
+ * Today's name as the folded week paints it: the name's button and, on a strip, its copy. The
+ * fill is each one's ::before (K364); the button's own background stays clear.
+ */
 function foldedPaint(grid: Locator) {
   return grid.evaluate((g) => {
     const th = g.querySelector<HTMLElement>('th[data-today="true"]')!
@@ -181,13 +236,13 @@ function foldedPaint(grid: Locator) {
     )
     return {
       head: getComputedStyle(th, '::before').content,
-      fill: getComputedStyle(button).backgroundColor,
+      fill: getComputedStyle(button, '::before').backgroundColor,
+      ground: getComputedStyle(button).backgroundColor,
       ring: getComputedStyle(button).boxShadow,
-      radius: parseFloat(getComputedStyle(button).borderTopLeftRadius),
       name: getComputedStyle(button.querySelector('[data-slot="day-name"]')!).color,
       copy: copy
         ? {
-            fill: getComputedStyle(copy).backgroundColor,
+            fill: getComputedStyle(copy, '::before').backgroundColor,
             ring: getComputedStyle(copy).boxShadow,
             words: getComputedStyle(copy.querySelector('span')!).color,
           }
@@ -198,6 +253,9 @@ function foldedPaint(grid: Locator) {
 
 async function checkFolded(page: Page, theme: Theme, strip: boolean): Promise<void> {
   const grid = page.getByTestId('exercise-grid').first()
+  // A plain today: the fill stops as far under the name as it starts over it (K364).
+  await expectEven(grid, 1)
+  if (strip) await expectEven(grid, 1, true)
   // Today rests too, so its boxes sit in the rest day's box, which keeps its own look.
   const wed = grid.getByRole('button', { name: /^Wed 21 October, today, / })
   await wed.click()
@@ -208,11 +266,13 @@ async function checkFolded(page: Page, theme: Theme, strip: boolean): Promise<vo
     await pick(page, colour)
     const { fill, on } = await chosen(page)
     const paint = await foldedPaint(grid)
-    // No column fill folded: the name's button is filled, rounded, with no ring.
+    // No column fill folded: the name's button is filled, even round "rest" and the name and
+    // rounded (K364), with no ring, and the button's own ground clear.
     expect(paint.head).toBe('none')
     expect(paint.fill).toBe(fill)
+    expect(paint.ground).toBe('rgba(0, 0, 0, 0)')
     expect(paint.ring).toBe('none')
-    expect(paint.radius).toBeGreaterThan(0)
+    await expectEven(grid, 2)
     expect(paint.name).toBe(on)
     const words = contrast(paint.name, fill)
     expect(words, `${colour} words, ${theme}: ${words.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
@@ -222,6 +282,7 @@ async function checkFolded(page: Page, theme: Theme, strip: boolean): Promise<vo
       expect(paint.copy!.fill).toBe(fill)
       expect(paint.copy!.ring).toBe('none')
       expect(paint.copy!.words).toBe(on)
+      await expectEven(grid, 2, true)
     }
     // No box round the name or any of today's boxes: every line is as with None.
     expect(await lines(grid)).toEqual(none)

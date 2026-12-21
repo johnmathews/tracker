@@ -262,7 +262,8 @@ a two-line row (K347). Folded, the activity modal's controls are 36px with a 44p
 under 440px of content the plan's numbers are stacked rows (K348, K349). The bar's actions sit in
 three groups (K351). Settings › Labs holds the header experiment: Tracker name as the title, the
 name centred in the band (K350), and Today's highlight, today's day name filled in one of the
-`today-*` colours with no line anywhere (K363, which replaced K352's border and K353's switch).
+`today-*` colours with no line anywhere (K363, which replaced K352's border and K353's switch),
+the fill even round the name and rounded at every corner (K364).
 A row without a note centres its name, and a run has no "Run" chip (K354). In Edit plan, Add
 tracker's icon is Lucide's `layers-plus` (K362).
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)

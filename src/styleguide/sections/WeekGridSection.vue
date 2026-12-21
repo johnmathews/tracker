@@ -87,7 +87,8 @@ const otherRest = days.map((_, i) => i === 2)
 
 /*
  * Today's highlight (Settings › Labs, K363): Thursday's name, today's, filled with the chosen
- * colour, its words in the colour's own ink, and no line anywhere; Saturday rests in Band, and in
+ * colour, its words in the colour's own ink, and no line anywhere; the fill even round the name
+ * and rounded at every corner (K364); Saturday rests in Band, and in
  * one example Thursday rests too, its band under the fill. Each example sets its own colour, as
  * App sets the root's (main.css). With None nothing marks today (K36): the examples above.
  */

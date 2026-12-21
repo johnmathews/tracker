@@ -221,7 +221,9 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   bar out of sight and the band pressable, while keyboard focus still brings it down; with names,
   the week's bar keeps its groups on one line inside the window, with Ask or without; in Edit plan
   a row's grip is level with its name, with a note or without.
-- `today-border.spec.ts`: Today's highlight (K363, mockup `261221-today-loop-and-add-tracker`).
+- `today-border.spec.ts`: Today's highlight (K363, mockup `261221-today-loop-and-add-tracker`),
+  and its fill even round the name and rounded at every corner, plain and resting (K364, mockup
+  `261221-today-fill-round`).
   On a laptop at 1280×900, in both themes, each colour fills today's heading down to the day names'
   rule, 6px in from the column's edges and rounded at the top, over a rest band, its words in the
   colour's `-on` at 4.5:1 or more on the fill, computed in the test since axe can't see it; an

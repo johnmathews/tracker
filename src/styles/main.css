@@ -765,16 +765,26 @@
  * column still carries `data-today` (TrackerGrid, TrackerRow, GroupRow), the copies of the grid
  * too; only the headings' paint here.
  *
- * Unfolded, the heading's ::before fills it down to the day names' rule, `--rest-inset` in from the
- * column's edges, rounded at the top, under the name's button (the heading isolates, so the fill
- * sits over the cell's own background, a rest day's band, and under its content). The name's
- * button keeps the fill under the pointer, where `tile` would sink the words.
+ * The fill has as much of itself under the name as over it, and is rounded at all four corners
+ * (K364). The name's button keeps a line free under the name for "rest" (K223): the button's
+ * height less its 4px padding and the name's line. The fill stops short of that line
+ * (`--today-foot`, worked out on each cell, since a folded grid sets its own button and name
+ * sizes). On a rest day "rest" (`rest-word`, in the name's button and in its copy) fills the line,
+ * so the fill runs to the button's foot.
  *
- * Folded (a phone, the strip too), the name's button (and the copy of the names') is filled, inset
- * as a rest day's box is.
+ * Unfolded, the heading's ::before fills it from its top to `--today-foot` above the day names'
+ * rule, `--rest-inset` in from the column's edges, under the name's button (the heading isolates,
+ * so the fill sits over the cell's own background, a rest day's band, and under its content). The
+ * name's button keeps the fill under the pointer, where `tile` would sink the words.
+ *
+ * Folded (a phone, the strip too), the name's button (and the copy of the names') is inset as a
+ * rest day's box is, and its ::before is the fill, from its top to `--today-foot` above its foot.
+ * The button isolates, so the fill sits over the button's own background and under its words. That
+ * background stays clear, even under the pointer, so nothing shows in the free line.
  */
 @media screen and (orientation: landscape) and (width >= 760px), screen and (width >= 1000px) {
   [data-today-border]:not([data-today-border='none']) [role='grid'] th[data-today='true'] {
+    --today-foot: calc(var(--grid-head-btn) - 8px - var(--fs-day) * 1.25);
     position: relative;
     isolation: isolate;
   }
@@ -783,11 +793,16 @@
     position: absolute;
     z-index: -1;
     top: 0;
-    bottom: 0;
+    bottom: var(--today-foot);
     inset-inline: var(--rest-inset);
     background: var(--today-line);
-    border-radius: 14px 14px 0 0;
+    border-radius: 14px;
     pointer-events: none;
+  }
+  [data-today-border]:not([data-today-border='none'])
+    [role='grid']
+    th[data-today='true']:has(> * > [data-slot='rest-word'])::before {
+    bottom: 0;
   }
   [data-today-border]:not([data-today-border='none'])
     [role='grid']
@@ -816,8 +831,34 @@
   [data-today-border]:not([data-today-border='none'])
     [data-slot='day-head-copy'][data-today='true']
     > [data-slot='rest-day-copy']:hover {
-    background-color: var(--today-line);
+    --today-foot: calc(var(--grid-head-btn) - 8px - var(--fs-day) * 1.25);
+    position: relative;
+    isolation: isolate;
+    background-color: transparent;
+  }
+  [data-today-border]:not([data-today-border='none'])
+    [role='grid']
+    th[data-today='true']
+    > [data-slot='rest-day-button']::before,
+  [data-today-border]:not([data-today-border='none'])
+    [data-slot='day-head-copy'][data-today='true']
+    > [data-slot='rest-day-copy']::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 var(--today-foot);
+    background: var(--today-line);
     border-radius: var(--rest-foot-r);
+    pointer-events: none;
+  }
+  [data-today-border]:not([data-today-border='none'])
+    [role='grid']
+    th[data-today='true']
+    > [data-slot='rest-day-button']:has(> [data-slot='rest-word'])::before,
+  [data-today-border]:not([data-today-border='none'])
+    [data-slot='day-head-copy'][data-today='true']
+    > [data-slot='rest-day-copy']:has(> [data-slot='rest-word'])::before {
+    bottom: 0;
   }
 }
 @media screen {

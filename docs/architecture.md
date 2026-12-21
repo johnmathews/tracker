@@ -1685,9 +1685,11 @@ K284), where each tracker's title is a line above its grid whether the week fold
   each `TrackerRow` sets `--line-row` and `--box-row`, the two grid lines it takes. By default nothing
   marks today (K36). With Settings › Labs › Today's highlight on a colour, App sets
   `data-today-border` on the root, main.css maps it to `--today-line` and `--today-on`, and fills
-  today's heading (`data-today`, and its copy over a sideways grid): unfolded its `::before`, down
-  to the day names' rule, folded the name's button. No line anywhere, and the rows' cells carry no
-  mark of today (K363, which replaced K352's line and K353's switch).
+  today's heading (`data-today`, and its copy over a sideways grid): unfolded the heading's
+  `::before`, folded the name's button's `::before`. Each stops `--today-foot` short of the foot,
+  the line the button keeps free for "rest", so the fill is even round the name and rounded at
+  every corner; on a rest day it runs to the foot (K364). No line anywhere, and the rows' cells
+  carry no mark of today (K363, which replaced K352's line and K353's switch).
 - **A tight list (K303).** `useTightList` (TrackerSection) marks a screen `data-tight` while its
   list ends more than a pixel below the screen's least height (the window under the band). It
   measures with the mark taken off and puts it back before the browser paints, so tightening

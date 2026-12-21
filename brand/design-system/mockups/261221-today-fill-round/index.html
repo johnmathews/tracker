@@ -1,0 +1,193 @@
+<title>Today's fill: rounded foot, even space round the name</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- The stage: the week's heading as the app draws it, measured in the app on 2026-12-21.
+     Laptop, 1440 x 900: a day column 131px, the heading 95px over a 1px ink rule, the name 30.4px
+     on a 38px line, 17.5px under the heading's top. The fill is 6px in from the column's edges.
+     Phone, 390 x 844: a day column 51px, the name's button 51px, the name 20px on a 25px line,
+     4px under the button's top. The button keeps a second line free for "rest" in both. ---- */
+  .lap { display: grid; grid-template-columns: 300px repeat(4, 131px); width: max-content; font-family: var(--font-sans); }
+  .lap .hd { position: relative; height: 95px; border-bottom: 1px solid var(--ink); }
+  .lap .day { display: flex; flex-direction: column; align-items: center; }
+  .lap .day .nm { position: relative; z-index: 1; margin-top: var(--candidate-lap-top); font-size: 30.4px; line-height: 38px; font-weight: 600; }
+  .lap .day .rw { position: relative; z-index: 1; font-family: var(--font-serif); font-style: italic; font-size: 18px; line-height: 22px; }
+  .lap .cell { height: 102px; border-bottom: 1px solid var(--line); display: grid; place-items: center; }
+  .lap .rowname { height: 102px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 600; }
+  .lap .rowname span { font-size: 22px; font-weight: 400; color: var(--ink-secondary); }
+  .box { width: 72px; height: 72px; border: 3px solid var(--control-border); border-radius: 6px; }
+  .rest-col { background: var(--rest-band-green); background-clip: content-box; padding-inline: 6px; }
+  .lap .hd.rest-col { border-radius: 14px 18px 0 0 / 12px 14px 0 0; }
+  .rest-col .nm, .rest-col .rw { color: var(--rest-green); }
+  .today .nm, .today .rw { color: var(--today-orange-on) !important; }
+  .lap .hd.today::before { content: ""; position: absolute; left: 6px; right: 6px; top: 0;
+    height: var(--candidate-lap-fill); background: var(--today-orange); border-radius: var(--candidate-lap-r); }
+  .lap .hd.today.rest-day::before { height: var(--candidate-lap-fill-rest); }
+  .lap .cap { grid-column: 1 / -1; padding-top: 8px; color: var(--ink-secondary); }
+
+  .ph { display: grid; grid-template-columns: repeat(7, 51px); width: max-content; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-family: var(--font-sans); }
+  .ph .day { position: relative; height: 51px; margin: 6px 3px 0; display: flex; flex-direction: column; align-items: center; }
+  .ph .day .nm { position: relative; z-index: 1; margin-top: var(--candidate-ph-top); font-size: 20px; line-height: 25px; font-weight: 600; }
+  .ph .day .rw { position: relative; z-index: 1; font-family: var(--font-serif); font-style: italic; font-size: 15px; line-height: 18px; }
+  .ph .day.today::before { content: ""; position: absolute; inset: 0 0 auto; height: var(--candidate-ph-fill); background: var(--today-orange); border-radius: 8px; }
+  .ph .day.today.rest-day::before { height: var(--candidate-ph-fill-rest); }
+  .ph .day.rest-col { background: var(--rest-band-green); border-radius: 8px; padding: 0; }
+  /* The laptop grid needs a pane's full width: light over dark, not side by side. */
+  .panes { grid-template-columns: 1fr; }
+  .lap .rowname { white-space: nowrap; }
+  .stages { display: grid; gap: var(--space-4, 16px); }
+  .stage-label { margin: 0; color: var(--ink-secondary); }
+
+  /* Now: the fill runs from the heading's top to the rule, square at the foot. */
+  #now, #now [data-theme] { --candidate-lap-top: 17.5px; --candidate-lap-fill: 95px; --candidate-lap-fill-rest: 95px; --candidate-lap-r: 14px 14px 0 0;
+    --candidate-ph-top: 4px; --candidate-ph-fill: 51px; --candidate-ph-fill-rest: 51px; }
+  /* A: the name stays put and the fill stops 17.5px under it (4px on a phone), rounded all round.
+     On a rest day "rest" takes the free line, so the fill reaches the rule as it does now. */
+  #a, #a [data-theme] { --candidate-lap-top: 17.5px; --candidate-lap-fill: 73px; --candidate-lap-fill-rest: 95px; --candidate-lap-r: 14px;
+    --candidate-ph-top: 4px; --candidate-ph-fill: 33px; --candidate-ph-fill-rest: 51px; }
+  /* B: the fill keeps its height, rounded all round, and every day's name moves down to its middle
+     (28.5px under the top; 13px on a phone). A rest day's name and "rest" sit in the middle together. */
+  #b, #b [data-theme] { --candidate-lap-top: 28.5px; --candidate-lap-fill: 95px; --candidate-lap-fill-rest: 95px; --candidate-lap-r: 14px;
+    --candidate-ph-top: 13px; --candidate-ph-fill: 51px; --candidate-ph-fill-rest: 51px; }
+  #b .rest-day .nm, #b .rest-col .nm { margin-top: calc(var(--candidate-lap-top) - 11px); }
+  #b .ph .rest-day .nm, #b .ph .rest-col .nm { margin-top: calc(var(--candidate-ph-top) - 9px); }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-21 · Tracker</p>
+    <h1 class="title-1">Today’s fill: rounded foot, even space round the name</h1>
+    <p class="body">With Settings › Labs › Today’s highlight on, today’s name is filled (K363). The fill is rounded at the top only, and it runs down to the day names’ rule. A laptop has 17.5px of fill over the name and 39.5px under it; a phone has 4px and 26px. John asked for rounded bottom corners and the same space under the name as over it.</p>
+    <p class="body">Stays as it is: the colours, the fill’s width (6px in from the column; 3px on a phone), the top corners, the rest band, the heading’s height and the rows.</p>
+    <p class="caption mockup-meta">Each pane: a laptop at 1440 × 900 with Monday today, then the same with Monday a rest day, then a phone at 390 wide (the same two). Sizes measured in the app.</p>
+  </header>
+  <section class="option" id="now" aria-labelledby="now-h">
+    <div class="option-head">
+      <h2 class="title-2" id="now-h">Now</h2>
+      <span class="label option-tag">For comparison</span>
+    </div>
+    <p class="body">The fill runs from the top of the heading down to the rule, square at its foot.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stages" data-stage></div></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stages" data-stage></div></div>
+    </div>
+    <ul class="measures caption">
+      <li data-fg="var(--today-orange-on)" data-bg="var(--today-orange)" data-min="4.5">Today’s name on its fill (unchanged)</li>
+    </ul>
+  </section>
+  <section class="option" id="a" data-recommended aria-labelledby="a-h">
+    <div class="option-head">
+      <h2 class="title-2" id="a-h">A. The fill stops under the name</h2>
+      <span class="label option-tag">Option A</span>
+    </div>
+    <p class="body">Every name stays where it is. The fill ends 17.5px under the name, as far as it starts over it, and its bottom corners round at 14px, like its top. That leaves 22px of page above the rule. On a phone the fill ends 4px under the name. On a rest day “rest” fills the free line, so the fill reaches the rule, with the same even space and round corners. Costs: the fill is shorter on a plain day than on a rest day.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stages" data-stage></div></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stages" data-stage></div></div>
+    </div>
+    <ul class="measures caption">
+      <li data-fg="var(--today-orange-on)" data-bg="var(--today-orange)" data-min="4.5">Today’s name on its fill (unchanged)</li>
+    </ul>
+  </section>
+  <section class="option" id="b" aria-labelledby="b-h">
+    <div class="option-head">
+      <h2 class="title-2" id="b-h">B. The name moves to the middle</h2>
+      <span class="label option-tag">Option B</span>
+    </div>
+    <p class="body">The fill keeps its full height and rounds its bottom corners. Every day’s name moves 11px down to the middle of the heading (9px on a phone), so the names stay in one line, with 28.5px of fill over and under today’s. Costs: every day name moves. Pressing a day for rest now moves its name back up to make room for “rest”, which K223 avoided. The fill’s round foot sits right on the rule.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stages" data-stage></div></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stages" data-stage></div></div>
+    </div>
+    <ul class="measures caption">
+      <li data-fg="var(--today-orange-on)" data-bg="var(--today-orange)" data-min="4.5">Today’s name on its fill (unchanged)</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Draws each pane's stages: a laptop heading and two rows, plain and on a rest day, and a phone strip.
+  (() => {
+    const lap = (rest) => {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu']
+      const cls = (i) => `${i === 0 ? ' today' : ''}${i === 0 && rest ? ' rest-day rest-col' : ''}`
+      const head = days.map((d, i) => `<div class="hd day${cls(i)}"><span class="nm">${d}</span>${i === 0 && rest ? '<span class="rw">rest</span>' : ''}</div>`).join('')
+      const row = (n, m) => `<div class="rowname">${n} <span>${m}</span></div>` + days.map((_, i) => `<div class="cell${i === 0 && rest ? ' rest-col' : ''}"><div class="box"></div></div>`).join('')
+      return `<div class="lap"><div class="hd"></div>${head}${row('Forward fold', '2 × 3 min')}${row('Push Ups', '2 × 15')}</div>`
+    }
+    const ph = (rest) => {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+      return `<div class="ph">${days.map((d, i) => `<div class="day${i === 0 ? ' today' : ''}${i === 0 && rest ? ' rest-day' : ''}"><span class="nm">${d}</span>${i === 0 && rest ? '<span class="rw">rest</span>' : ''}</div>`).join('')}</div>`
+    }
+    for (const el of document.querySelectorAll('[data-stage]')) {
+      el.innerHTML = `<p class="caption stage-label">Laptop</p>${lap(false)}<p class="caption stage-label">Laptop, today a rest day</p>${lap(true)}<p class="caption stage-label">Phone, then phone with today a rest day</p><div style="display:flex;gap:24px;flex-wrap:wrap">${ph(false)}${ph(true)}</div>`
+    }
+  })()
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

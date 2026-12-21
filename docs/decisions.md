@@ -1698,7 +1698,7 @@ Two follow-ups to §4.56, both asked on John's iPhone and shown in the mockup
 | ID | Decision | Why |
 | --- | --- | --- |
 | K362 | In Edit plan the bar's Add tracker (the first of [Add tracker, Delete tracker], K351) is Lucide's `layers-plus`, where it was `plus`. Its name, Tooltip, tab order and action are unchanged. Nothing else in the app uses the icon | On a phone the bar's + sat right under the band's + (Add exercise), both bare. John asked to see alternatives. Mockup `261221-today-loop-and-add-tracker`, Q2: he picked D, `layers-plus`, for the reason given as recommended: trackers are a stack of screens and this adds one to the stack; it looks nothing like a bare +; nothing else uses it |
-| K363 | Settings › Labs › Today's highlight (it was Today's border): None (the default), Orange, Pale red, Ink, Violet or Sand. A colour fills today's day name and draws no line anywhere, on a laptop or a phone. On a laptop the heading's cell is filled as K353 drew it: down to the day names' rule, `--rest-inset` in from the column's edges, rounded at the top, over a rest day's band. Folded and on a phone's strip the name's button (and its copy over the strip) is filled, inset as a rest day's box is. The words, "rest" and a met day's underline take the colour's `-on` token, at least 4.5:1 on it in both themes. No line round today's column, no box round its name and none round its boxes. The separate Fill today's name switch goes. The swatches show "Sat" filled. The setting keeps its key, `todayBorder`, so nothing migrates and the API is unchanged; its `todayFill` key is kept, stored and validated, but unused. Supersedes K352's line and K353's switch | John (2026-12-21), first: "When I 'show the current day' using the orange border, can we have one big loop around all the activities for day, instead of each individual activity on today's column being in its own box?" Shown four ways to draw the loop (mockup `261221-today-loop-and-add-tracker`, Q1), he chose none: "Let's remove the loop option entirely and just have the current day highlighted as with existing options. It's very clear which day is "today" with only the day of the week highlighted with its particular background color". Asked where: "Everywhere" |
+| K363 | (Amended by K364 for the fill's shape: it stops as far under the name as it starts over it, rounded at every corner.) Settings › Labs › Today's highlight (it was Today's border): None (the default), Orange, Pale red, Ink, Violet or Sand. A colour fills today's day name and draws no line anywhere, on a laptop or a phone. On a laptop the heading's cell is filled as K353 drew it: down to the day names' rule, `--rest-inset` in from the column's edges, rounded at the top, over a rest day's band. Folded and on a phone's strip the name's button (and its copy over the strip) is filled, inset as a rest day's box is. The words, "rest" and a met day's underline take the colour's `-on` token, at least 4.5:1 on it in both themes. No line round today's column, no box round its name and none round its boxes. The separate Fill today's name switch goes. The swatches show "Sat" filled. The setting keeps its key, `todayBorder`, so nothing migrates and the API is unchanged; its `todayFill` key is kept, stored and validated, but unused. Supersedes K352's line and K353's switch | John (2026-12-21), first: "When I 'show the current day' using the orange border, can we have one big loop around all the activities for day, instead of each individual activity on today's column being in its own box?" Shown four ways to draw the loop (mockup `261221-today-loop-and-add-tracker`, Q1), he chose none: "Let's remove the loop option entirely and just have the current day highlighted as with existing options. It's very clear which day is "today" with only the day of the week highlighted with its particular background color". Asked where: "Everywhere" |
 
 How K362–K363 are built (2026-12-21):
 
@@ -1736,3 +1736,32 @@ How K362–K363 are built (2026-12-21):
   `todayFill`.
 - **Cards:** Header, BarAction, WeekGrid, RadioCard, SettingsPage and DayMark, with
   `foundations.md` and the `today-*` tokens' usage in `tokens.json`.
+
+### 4.58 Today's fill, even round the name (2026-12-21)
+
+From a laptop screenshot John sent, with Monday today and Today's highlight on Orange. Shown in the
+mockup `261221-today-fill-round`.
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| K364 | Today's fill (K363) has as much of itself under the name as over it, and is rounded at all four corners, on a laptop and folded. The name's button keeps a line free under the name for "rest" (K223); the fill stops short of that line. On a 1440 × 900 laptop that is 17.5px over and under the name, 14px corners, and 22px of page left above the day names' rule; on a phone, 4px over and under, 8px corners. On a rest day "rest" fills the line, so the fill runs to the foot, as even round the two lines. No name moves. Amends K363's "down to the day names' rule, rounded at the top" | John (2026-12-21): "can we make the orange highlighted day (monday, in the screenshot) have radiused corners at the bottom like it does at the top, and the amount of highlighting (vertical distance) below the day name should be equal to the amount of vertical highlighting (vertical distance) above the name." The fill had 17.5px over the name and 39.5px under it (4px and 26px on a phone). Mockup `261221-today-fill-round`: he picked A, the fill stops under the name, over B, every name moving to the middle (which would move a name when its day is pressed for rest, against K223), and asked for the phone too |
+
+How K364 is built (2026-12-21):
+
+- **The paint** (`src/styles/main.css`, "Today's highlight"). Today's heading (unfolded) and its
+  name's button and the names' copy (folded) set `--today-foot`, the free line:
+  `--grid-head-btn` less 8px of padding and the name's line (`--fs-day` × 1.25). It is worked out
+  on each cell, since a folded grid sets its own button and name sizes. Unfolded, the heading's
+  `::before` runs from its top to `--today-foot` above its foot, 14px corners. Folded, the fill
+  moved from the button's background to its `::before`, inset `0 0 var(--today-foot)` at
+  `--rest-foot-r`; the button isolates, so the fill sits over its own clear background and under
+  its words, and stays clear under the pointer, so nothing shows in the free line. While "rest"
+  shows under the name (`:has([data-slot='rest-word'])`; the names' copy now marks its "rest"
+  with that slot too), the fill's bottom is 0. It keys on the word, not on `[data-rest]`, because
+  `print.spec.ts` keeps a `[data-rest]` pseudo-element to the day cells, which hold no words.
+- Measured by `e2e/today-border.spec.ts`, in both themes, from the painted boxes: on a laptop, a
+  plain today and a resting one in every colour; folded and on a phone's strip, the name's button
+  and the names' copy, plain and resting. Each has the same space over its first line as under
+  its last, to half a pixel, and four equal, non-zero corners.
+- **Cards:** WeekGrid (README and preview: the fill stops 22px above the rule, at the button's
+  free line).

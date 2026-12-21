@@ -68,17 +68,20 @@
   /* Today: no band for being today (K36); its header and marks say "today" for a screen reader.
      A rest day's band shows on today as on any day (K218).
      Today's highlight (Settings › Labs, K363), while a colour is chosen: today's name cell filled
-     with it, down to the day names' rule, 6px in from the column's edges as a rest band is,
-     rounded at the top, its words in the colour's -on. No line anywhere (K352's line and K353's
-     switch are gone). Paper prints none. */
+     with it, 6px in from the column's edges as a rest band is, its words in the colour's -on. The
+     fill has as much of itself under the name as over it, rounded at all four corners (K364): it
+     stops 22px above the day names' rule, the line the button keeps free for "rest" (52px less its
+     4px padding and the name's 22px line). On a rest day "rest" fills that line and the fill runs
+     to the rule. No line anywhere (K352's line and K353's switch are gone). Paper prints none. */
   [data-today-border="orange"] { --today-line: var(--today-orange); --today-on: var(--today-orange-on); }
   [data-today-border="pale-red"] { --today-line: var(--today-pale-red); --today-on: var(--today-pale-red-on); }
   [data-today-border="ink"] { --today-line: var(--today-ink); --today-on: var(--today-ink-on); }
   [data-today-border="violet"] { --today-line: var(--today-violet); --today-on: var(--today-violet-on); }
   [data-today-border="sand"] { --today-line: var(--today-sand); --today-on: var(--today-sand-on); }
   [data-today-border] .d.tb { position: relative; }
-  [data-today-border] thead th.d.tb::before { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; right: 6px;
-    background: var(--today-line); border-radius: 14px 14px 0 0; pointer-events: none; }
+  [data-today-border] thead th.d.tb::before { content: ""; position: absolute; top: 0; bottom: 22px; left: 6px; right: 6px;
+    background: var(--today-line); border-radius: 14px; pointer-events: none; }
+  [data-today-border] thead th.d.tb.rest::before { bottom: 0; }
   [data-today-border] thead th.d.tb .day-btn { position: relative; z-index: 1; }
   [data-today-border] thead th.d.tb :is(.label, .rest-word) { color: var(--today-on); }
 

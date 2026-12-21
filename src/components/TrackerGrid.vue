@@ -689,7 +689,8 @@ watch(
   hairline rules between rows, an ink rule under the header, no boxes and no
   card around it. Today has no band (K36): only its name for a screen reader says it, unless
   Settings › Labs › Today's highlight has a colour (K363). Then main.css fills today's day name
-  with it, from the root's `data-today-border`, and draws no line anywhere. Today's heading and its
+  with it, from the root's `data-today-border`, even round the name and rounded at every corner
+  (K364), and draws no line anywhere. Today's heading and its
   copy over a sideways grid carry `data-today` for it (the sliding copies clone the grid).
 
   On screen the table is a CSS grid (its row groups and body rows `display: contents`, so the
@@ -784,6 +785,7 @@ watch(
             <span
               v-if="restDays?.[i]"
               class="font-serif text-[15px] leading-[18px] text-rest italic"
+              data-slot="rest-word"
               >rest</span
             >
           </div>
