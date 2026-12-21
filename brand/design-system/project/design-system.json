@@ -308,7 +308,7 @@
   },
   "blobs": {},
   "createdOnFiles": {
-    "at": "2026-10-24T16:03:37Z",
+    "at": "2026-12-21T15:27:58Z",
     "v": 1
   },
   "docs": {
@@ -327,7 +327,7 @@
     "by": "John Mathews",
     "at": "2026-12-20T23:51:29Z",
     "via": "Claude Code",
-    "note": "K358-K363: on a phone, the tracker's name takes the room its ends leave, the bar stays away after a press until the keyboard brings it, the group actions on one line in Edit plan and the grip level with its name (Header, Menu, RowGrip); Add tracker's icon is layers-plus (BarAction); Today's highlight fills today's day name with the colour and draws no line, the Fill switch gone (WeekGrid, RadioCard and its today swatch, SettingsPage, DayMark, today-* tokens)."
+    "note": "K364: today's highlight fills today's day name with as much of itself under the name as over it, rounded at every corner, on a laptop and a phone (WeekGrid)."
   },
   "layout": "files",
   "libraries": [],
