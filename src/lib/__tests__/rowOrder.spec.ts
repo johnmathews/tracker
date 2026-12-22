@@ -428,6 +428,13 @@ describe('a row slid to the right (K378)', () => {
     })
   })
 
+  it('leaves an item just past the end of its own group out of it: no tag that does nothing', () => {
+    const out = { kind: 'leave', id: 'pu', to: 1 } as const
+    const keys = blocksOf(plan()).map((b) => b.key)
+    const own = { ...out, to: keys.indexOf('g:push ups') + 1 }
+    expect(groupDrop(plan(), own)).toEqual(own)
+  })
+
   it('leaves a group, an item inside its group, and a lone row as they are', () => {
     const group = { kind: 'block', key: 'g:push ups', to: 0 } as const
     expect(groupDrop(plan(), group)).toEqual(group)

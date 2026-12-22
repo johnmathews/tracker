@@ -648,6 +648,64 @@ function snapOn(): void {
   document.documentElement.style.removeProperty('scroll-snap-type')
 }
 
+/**
+ * A row carried by its grip (K276, rowArrange) scrolls the page itself, near the window's edges.
+ * Until it is let go the browser's snap is off and the screens are neither placed nor copied
+ * afresh: each would move the page under the finger.
+ */
+let carrying = false
+/** Places the page as at rest (useScreenSprint's own), while the screens are on. */
+let placeAtRest: (() => void) | null = null
+
+/** A row is picked up: the page is the carry's to scroll. */
+export function carryStarts(): void {
+  stopSprint()
+  carrying = true
+  snapOff()
+}
+
+/**
+ * How far a carried row may scroll the page, as scroll positions: its own tracker's top to its foot,
+ * so the page never runs on to another tracker under it. Null outside the week's screens.
+ */
+export function carryBounds(el: Element): Reach | null {
+  const screen = el.closest('[data-planner-screen]')
+  if (!screen) return null
+  const box = screen.getBoundingClientRect()
+  const rest = box.top + window.scrollY - bandHeight()
+  return { rest, foot: Math.max(rest, box.bottom + window.scrollY - window.innerHeight) }
+}
+
+/**
+ * The row is let go, the rows drawn in their new order. On a touch screen the page may only rest at
+ * a snap position, and left to itself the browser takes the nearest, which can put the row out of
+ * sight: the page goes to the nearest one that shows `row`, and is placed there as at rest.
+ */
+export function carryEnds(row: Element | null): void {
+  carrying = false
+  const screen = row?.closest('[data-planner-screen]')
+  const rested = () => placeAtRest?.()
+  if (!row || !screen || !touchSnaps()) {
+    snapOn()
+    rested()
+    return
+  }
+  const y = window.scrollY
+  const box = screen.getBoundingClientRect()
+  const own = row.getBoundingClientRect()
+  const top = snapShowing(
+    { top: box.top + y, bottom: box.bottom + y },
+    { top: own.top + y, bottom: own.bottom + y },
+    y,
+    headOver(row),
+  )
+  if (Math.abs(top - y) >= 1) sprintTo(top, rested)
+  else {
+    snapOn()
+    rested()
+  }
+}
+
 let frame = 0
 /** The end of the sprint running now, if one is. */
 let landing: (() => void) | null = null
@@ -793,6 +851,20 @@ function snapsOn(screen: Span, band: number, height: number): number[] {
 }
 
 /**
+ * The snap position on `screen` nearest `top` that shows `at` whole below the band and `head`, else
+ * the nearest of them all; in page coordinates.
+ */
+function snapShowing(screen: Span, at: Span, top: number, head: number): number {
+  const band = bandHeight()
+  const height = window.innerHeight
+  const shows = (p: number) => at.top - p >= band + head - 0.5 && at.bottom - p <= height + 0.5
+  const snaps = snapsOn(screen, band, height)
+  const showing = snaps.filter(shows)
+  const list = showing.length ? showing : snaps
+  return list.reduce((a, b) => (Math.abs(b - top) < Math.abs(a - top) ? b : a), list[0]!)
+}
+
+/**
  * Keep `el`, just focused by the keyboard, in sight on its screen (WCAG 2.4.11; K111, K344). The
  * browser scrolls a focused element only when it is outside the window, so one under the band or
  * under its grid's stuck day names stays hidden, and one it scrolls in from outside comes to the
@@ -820,14 +892,7 @@ export function keepInView(el: HTMLElement): void {
   const span = { top: box.top + y, bottom: box.bottom + y }
   const at = { top: own.top + y - RING, bottom: own.bottom + y + RING }
   let top = restOn(span, at, band, height, head)
-  if (touchSnaps()) {
-    const shows = (p: number) => at.top - p >= band + head - 0.5 && at.bottom - p <= height + 0.5
-    const snaps = snapsOn(span, band, height)
-    const near = (list: number[]) =>
-      list.reduce((a, b) => (Math.abs(b - top) < Math.abs(a - top) ? b : a), list[0]!)
-    const showing = snaps.filter(shows)
-    top = near(showing.length ? showing : snaps)
-  }
+  if (touchSnaps()) top = snapShowing(span, at, top, head)
   restingOn = screen
   window.scrollTo({ top, behavior: 'auto' })
 }
@@ -1427,6 +1492,8 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   let ends: { copy: HTMLElement; of: HTMLElement }[] = []
   /** The page is moving on a touch screen: copies and stops wait for it to rest. */
   let touchMoving = false
+  /** The finger down is on a row's grip (K276): the carry's, not the screens'. */
+  let onGrip = false
   /** Whether the page scrolled since the last finger came down, tracked or not. */
   let scrolledThisTouch = false
   /**
@@ -1548,14 +1615,15 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   function refresh(): void {
     cancelAnimationFrame(refreshFrame)
     refreshFrame = requestAnimationFrame(() => {
-      if (!touchMoving && !finger && !sprinting() && gliding === null && !pulled.length) place()
+      if (carrying || touchMoving || finger || sprinting()) return
+      if (gliding === null && !pulled.length) place()
     })
   }
 
   /** The page came to rest on a touch screen (`scrollend`, or REST_MS without a scroll). */
   function rest(): void {
     clearTimeout(restTimer)
-    if (finger || sprinting() || pulled.length) return
+    if (carrying || finger || sprinting() || pulled.length) return
     if (gliding !== null) {
       if (Math.abs(window.scrollY - gliding) > 1) return // a turn still on its way
       endGlide()
@@ -2128,7 +2196,10 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     unguard()
     // A finger on a row's grip carries the row (K276), and the page scrolls under it by script:
     // never a turn of the screens, nor a pull.
-    if (event.target instanceof Element && event.target.closest('[data-slot="row-grip"]')) {
+    onGrip =
+      event.target instanceof Element && event.target.closest('[data-slot="row-grip"]') !== null
+    if (onGrip) {
+      if (gliding !== null) endGlide()
       points = []
       touchEnd = 0
       held = false
@@ -2212,6 +2283,11 @@ export function useScreenSprint(enabled: Ref<boolean>) {
    * Anything else is a scroll like any other.
    */
   function onTouchEnd(event: TouchEvent): void {
+    // The carry has placed the page itself (carryEnds).
+    if (onGrip) {
+      onGrip = false
+      return
+    }
     finger = false
     const wasHeld = held
     held = false
@@ -2295,6 +2371,11 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     sizes?.observe(document.body)
     refresh()
+    placeAtRest = () => {
+      if (!enabled.value || !touchSnaps()) return
+      touchMoving = false
+      rest()
+    }
     window.addEventListener('scrollend', onScrollEnd, { passive: true })
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
@@ -2316,6 +2397,8 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     cancelAnimationFrame(refreshFrame)
     observer.disconnect()
     sizes?.disconnect()
+    placeAtRest = null
+    carrying = false
     for (const end of ends) end.copy.remove()
     ends = []
     window.removeEventListener('scrollend', onScrollEnd)

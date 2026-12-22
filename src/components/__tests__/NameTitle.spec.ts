@@ -551,6 +551,25 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     },
   )
 
+  it.each(['e', 'd', '?'])(
+    '%s over the sidebar gives the focus back where the keyboard had it (K376)',
+    async (k) => {
+      await mountApp()
+      const box = wrapper.get<HTMLElement>('[data-slot="day-mark-button"]').element
+      box.focus()
+      await key('m')
+      expect(document.activeElement).toBe(sidebar())
+      await key(k)
+      expect(sidebar()).toBeNull()
+      // D and ? open a dialog, which has the focus until it closes.
+      const dialog = document.querySelector('[role="alertdialog"], [role="dialog"]')
+      expect(dialog?.contains(document.activeElement) ?? false).toBe(k !== 'e')
+      if (dialog) await key('Escape', document.activeElement!)
+      // A question waits a task before it gives the focus back.
+      await vi.waitFor(() => expect(document.activeElement).toBe(box))
+    },
+  )
+
   it('only closes on Escape in Edit plan, which stays on (K376)', async () => {
     await mountApp()
     await editPlan()

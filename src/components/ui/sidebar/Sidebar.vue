@@ -41,7 +41,8 @@ function onOpenAutoFocus(event: Event): void {
 
 /** A toggle key closes it, unless it is typed into a field or held with Ctrl, ⌘ or Alt. */
 function onKeydown(event: KeyboardEvent): void {
-  if (!props.toggleKeys.includes(event.key.toLowerCase())) return
+  // Already closed and sliding out: the key is the page's again.
+  if (!open.value || !props.toggleKeys.includes(event.key.toLowerCase())) return
   if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
   const target = event.target
   if (target instanceof HTMLElement && target.closest('input, textarea, select') !== null) return

@@ -394,7 +394,8 @@ export function resolveDrop(rows: readonly Placed[], key: string, centre: number
 /**
  * The drop a row slid to the right makes (K378): onto the block just above the place `move` gives
  * it, or the one below at the top of the plan, so it groups with that item or joins that group. A
- * group never groups, nor does an item still inside its own group: their `move` stands.
+ * group never groups, nor does an item still inside its own group, nor one just past its end, which
+ * goes back in by moving up: their `move` stands.
  */
 export function groupDrop<T extends Arranged>(items: readonly T[], move: Drop): Drop {
   if (move.kind !== 'leave' && move.kind !== 'block') return move
@@ -403,7 +404,10 @@ export function groupDrop<T extends Arranged>(items: readonly T[], move: Drop): 
   const at = blocks.findIndex((b) => b.key === key)
   if (blocks[at]?.kind !== 'item') return move
   const target = blocks[at - 1] ?? blocks[at + 1]
-  return target ? { kind: 'onto', id: key.slice(2), target: target.key } : move
+  const id = key.slice(2)
+  const own = groupOf(items, id)
+  if (!target || (own !== undefined && target.key === groupRow(own))) return move
+  return { kind: 'onto', id, target: target.key }
 }
 
 /**

@@ -3,7 +3,7 @@ Every keyboard shortcut of the app in one small dialog, which the ? key opens an
 ## Use
 
 - **John's pick (2026-12-22, mockup `261222-margins-keys-dialogs`, 3 A, K383).** The ConfirmDialog's frame: the title "Keyboard shortcuts" and × over a 1px `line`, then the list. At most max(640px, 820u) wide, on the `scrim` at 40%.
-- **Two columns,** 48u apart, and one under 640px. A group never breaks across them. The body scrolls inside when a window is too short.
+- **Two columns,** 48u apart, and one under 640px. A group never breaks across them. The body scrolls inside when a window is too short. It takes focus on Tab, so the arrow keys scroll it.
 - **The groups,** each a heading in `label` type and `ink-secondary`: This tracker (add an activity, Edit plan, Ask, delete the tracker), The week (the weeks, a day's mark, full screen), Go to (Menu, New tracker, Programmes library, Settings) and Anywhere (back, forward, close, this list).
 - **A shortcut:** its name at the left, its keys at the right, max(36px, 36u) tall over a 1px `line`, at the pages' label size, max(16px, 19u).
 - **A key:** a cap with its letter in 600 `ink`, on `tile` with a 1px `control-border` and `radius-sm`, at 0.88 of the text. Two keys for one job have "or" between them.

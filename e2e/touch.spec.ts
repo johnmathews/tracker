@@ -39,6 +39,76 @@ async function swipe(
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
+// John's iPhone, 2026-12-22: a row held at the window's edge scrolled the page on into the next
+// tracker, and the page was placed again under the finger.
+test.describe('a row carried to the window’s edge scrolls its own tracker only (K387)', () => {
+  /** The page's place, the exercises' screen and what the browser may rest on. */
+  const seen = (page: Page) =>
+    page.evaluate(() => {
+      const bar = document.querySelector('[data-slot="bar"]')!.getBoundingClientRect()
+      const screen = document
+        .querySelector('[data-planner-screen][data-tracker="exercise"]')!
+        .getBoundingClientRect()
+      return {
+        top: Math.round(screen.top - bar.bottom),
+        foot: Math.round(screen.bottom - window.innerHeight),
+        names: [
+          ...document.querySelectorAll(
+            '[data-planner-screen][data-tracker="exercise"] [data-testid="item-name"]',
+          ),
+        ].map((n) => n.textContent!.trim()),
+        snap: document.documentElement.style.scrollSnapType,
+      }
+    })
+
+  for (const [name, edge] of [
+    ['Push-ups', 'foot'],
+    ['Exercise 3', 'top'],
+  ] as const)
+    test(`to its ${edge}`, async ({ page }) => {
+      await openApp(page, { moreExercises: 3 })
+      await page.keyboard.press('e')
+      await page.getByTestId('bar-done').waitFor()
+      await settle(page)
+      const grip = page
+        .locator('[data-planner-screen]')
+        .getByRole('button', { name: `Move ${name}`, exact: true })
+      if (edge === 'top') {
+        await grip.focus()
+        await expect.poll(async () => (await seen(page)).foot).toBeLessThanOrEqual(1)
+        await settle(page)
+      }
+      const box = (await grip.boundingBox())!
+      const cdp = await page.context().newCDPSession(page)
+      const x = box.x + box.width / 2
+      const from = box.y + box.height / 2
+      const to = edge === 'foot' ? 838 : 160
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y: from }],
+      })
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: from + ((to - from) * i) / 10 }],
+        })
+        await page.waitForTimeout(16)
+      }
+      // Held there, the page comes to the tracker's edge and stays.
+      await expect.poll(async () => Math.abs((await seen(page))[edge])).toBeLessThanOrEqual(1)
+      await page.waitForTimeout(500)
+      const held = await seen(page)
+      expect(Math.abs(held[edge])).toBeLessThanOrEqual(1)
+      expect(held.snap).toBe('none')
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect.poll(async () => (await seen(page)).snap).toBe('')
+      await settle(page)
+      const after = await seen(page)
+      expect(Math.abs(after[edge])).toBeLessThanOrEqual(1)
+      expect(after.names.at(edge === 'foot' ? -1 : 0)).toBe(name)
+    })
+})
+
 // An iPad held upright folds the week too, but keeps it: the phone has a strip of days instead
 // (K252, rolling-days.spec.ts).
 test.describe('on an iPad held upright', () => {
@@ -123,7 +193,7 @@ test('along the top edge only the week band is pinned, Menu inside it, so iOS Sa
   })
 })
 
-test('a tap on the band’s Menu opens the sidebar, a tap on its Edit plan opens Edit plan, and Done at the bar’s end closes it; a held finger opens nothing (K369, K371)', async ({
+test('a tap on the band’s Menu opens the sidebar, a tap on its Edit plan opens Edit plan, and Save at the bar’s end closes it; a held finger opens nothing (K369, K371)', async ({
   page,
 }) => {
   await openApp(page)
@@ -185,7 +255,7 @@ test('a tap on the band’s Menu opens the sidebar, a tap on its Edit plan opens
       return { x: r.x, y: r.y, width: r.width, height: r.height }
     }),
   )
-  // The folded bar's line: Menu at its left, Done at its right, the name centred between them
+  // The folded bar's line: Menu at its left, Save at its right, the name centred between them
   // (K370), all level.
   expect(m!.x).toBeLessThan(16)
   expect(d!.x + d!.width).toBeGreaterThan(390 - 16)

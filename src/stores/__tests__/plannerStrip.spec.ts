@@ -85,6 +85,22 @@ describe('the strip of days on a phone (K252)', () => {
     expect(p.days[0]!.key).toBe(mondayBack(STRIP_WEEKS + STRIP_MORE - 1))
   })
 
+  it('takes its rows from the weeks of the days on show, once it rests (K386)', () => {
+    const p = phone('week')
+    expect(p.weeks).toHaveLength(STRIP_WEEKS)
+    expect(p.rowWeeks).toEqual(['2026-12-07'])
+    // Under the finger the rows stay; at rest across two weeks, both have theirs.
+    p.setStripLive('2026-12-10')
+    expect(p.rowWeeks).toEqual(['2026-12-07'])
+    p.setStripRest('2026-12-10')
+    expect(p.rowWeeks).toEqual(['2026-11-30', '2026-12-07'])
+    p.setStripRest('2026-12-06')
+    expect(p.rowWeeks).toEqual(['2026-11-30'])
+    // A laptop's window shows every day it holds.
+    p.stripScreen = false
+    expect(p.rowWeeks).toEqual(p.weeks)
+  })
+
   it('follows today across midnight', () => {
     const p = phone('last7')
     vi.setSystemTime(new Date(2026, 11, 10, 0, 1))

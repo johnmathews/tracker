@@ -7,7 +7,7 @@ import { closeSidebarForKey, sidebarOpen } from '@/composables/sidebar'
  * repeating, a key mid-composition, one a handler already took, and any key while a dialog, a
  * menu or a popover is open, which has its own keys (Esc closes it, and only it: Edit's menu in
  * Edit plan, K369). `overSidebar` leaves the open sidebar out: a page's shortcut works from inside
- * it (K376).
+ * it (K376), and a sidebar on its way out (its slide) holds no key back.
  */
 export function ownedElsewhere(event: KeyboardEvent, overSidebar = false): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing) return true
@@ -18,7 +18,10 @@ export function ownedElsewhere(event: KeyboardEvent, overSidebar = false): boole
     (target.isContentEditable || target.closest('input, textarea, select') !== null)
   )
     return true
-  const dialog = overSidebar ? '[role="dialog"]:not([data-slot="sidebar"])' : '[role="dialog"]'
+  const sidebar = overSidebar
+    ? '[data-slot="sidebar"]'
+    : '[data-slot="sidebar"][data-state="closed"]'
+  const dialog = `[role="dialog"]:not(${sidebar})`
   return (
     document.querySelector(
       `${dialog}, [role="alertdialog"], [role="menu"], [data-slot="popover-content"]`,

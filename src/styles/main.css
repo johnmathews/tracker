@@ -1308,7 +1308,7 @@ table[data-slide-copy] > tbody > tr > th {
    44px controls it replaces. The plan's rows of boxes are 8px apart, so their strips meet and never
    overlap (PlanFields.vue). Applied to the plan's boxes and In kg's box, Measure's, Sides' and
    Weight's segments (34px inside their 1px outline, so 5px each way), and the modal's text buttons:
-   Options in the head, Add another and Delete in the foot. A box's number sits above its
+   Options, Add another, Remove and Save in the foot. A box's number sits above its
    strip, and a press on the strip or the unit puts the cursor in it (PlanFields.vue). The laptop's
    modal keeps 36px with no strips (a pointer). The narrow plan's rows themselves (K348) are
    PlanFields'. ==== */
@@ -1343,7 +1343,7 @@ table[data-slide-copy] > tbody > tr > th {
   }
 }
 /* ==== End of W5. ==== */
-/* The head's Options and Group, and the foot's Add another and Delete (K332), at the
+/* The head's Group, and the foot's Options, Add another, Remove and Save (K385), at the
    page's sizes (K330). */
 [data-slot='page-dialog'][data-compact]
   :is([data-slot='page-dialog-head'], [data-slot='page-dialog-foot'])
@@ -1523,7 +1523,7 @@ table[data-slide-copy] > tbody > tr > th {
 /* The name centred in the band (K350, as amended): the ends share the room equally, the start
    never narrower than Menu (--band-start-w, measured), the end, which holds nothing since the
    sidebar (K368), never narrower than the start (--band-side), so the name is centred on the page
-   while it fits (K365). Edit plan's line centres it in the gap between Menu and Done instead
+   while it fits (K365). Edit plan's line centres it in the gap between Menu and Save instead
    (K370, AppNavbar). */
 [data-slot='week-band'][data-name-title] {
   --band-side: var(--band-end-w, var(--band-start-w, 0px));

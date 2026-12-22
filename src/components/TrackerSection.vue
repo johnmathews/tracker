@@ -73,8 +73,8 @@ const dayTarget = computed({
  * own week, so a press on last Saturday marks last week.
  */
 
-/** The grid's rows: every item the days' weeks plan (K244), the latest week's first. */
-const items = computed(() => trackers.windowItems(id.value, planner.weeks))
+/** The grid's rows: every item the weeks on show plan (K244, K386), the latest week's first. */
+const items = computed(() => trackers.windowItems(id.value, planner.rowWeeks))
 
 /**
  * The days whose marked items reach the daily target (K30, K57): their names turn green,

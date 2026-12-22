@@ -17,7 +17,7 @@ import {
   type Placed,
   type Row,
 } from '@/lib/rowOrder'
-import { headOver } from '@/composables/screenSprint'
+import { carryBounds, carryEnds, carryStarts, headOver } from '@/composables/screenSprint'
 import {
   EASE,
   GRIP,
@@ -194,7 +194,6 @@ export function useRowArrange(o: RowArrangeOptions) {
     let started = false
     let drop: Drop = NO_DROP
     const root = document.documentElement
-    let snap = ''
 
     const update = (): void => {
       const dy = lastY - y0 + (window.scrollY - scroll0)
@@ -205,8 +204,7 @@ export function useRowArrange(o: RowArrangeOptions) {
         dragging.value = true
         lifted.value = keys
         // The browser's snap would pull the page back under the edge scroll (K98, K99).
-        snap = root.style.scrollSnapType
-        root.style.scrollSnapType = 'none'
+        carryStarts()
         const t = table.getBoundingClientRect()
         const boxes = unit.map((r) => boxOf(rowsIn(table).find((x) => x.dataset.rowKey === r.key)!))
         const left = Math.min(...boxes.map((b) => b.left))
@@ -255,13 +253,23 @@ export function useRowArrange(o: RowArrangeOptions) {
     }
 
     // Near the window's top (under the bar and the stuck day names, K344) or its foot, the page
-    // scrolls under the row.
+    // scrolls under the row: only once the pointer has gone that way, so sliding a row right to
+    // group it (K378) never does, and never past the row's own tracker.
     const barHeight = parseFloat(getComputedStyle(root).getPropertyValue('--bar-height')) || 0
     const over = barHeight + headOver(grip)
     const edge = (): void => {
       if (!started) return
       const step = edgeStep(lastY, over, window.innerHeight)
-      if (step) window.scrollBy(0, step)
+      if (step && Math.sign(step) * (lastY - y0) >= START_PX) {
+        const y = window.scrollY
+        const reach = carryBounds(table)
+        const to = !reach
+          ? y + step
+          : step < 0
+            ? Math.max(y + step, Math.min(y, reach.rest))
+            : Math.min(y + step, Math.max(y, reach.foot))
+        if (to !== y) window.scrollBy(0, to - y)
+      }
       update()
     }
 
@@ -273,7 +281,6 @@ export function useRowArrange(o: RowArrangeOptions) {
     const end = (cancel: boolean): void => {
       stop = null
       if (!started) return
-      root.style.scrollSnapType = snap
       const landed = cornersOf(table)
       const name = rowName(items, key)
       let next: Arranged[] | null = null
@@ -294,9 +301,10 @@ export function useRowArrange(o: RowArrangeOptions) {
       onto.value = null
       lift.value = null
       dragging.value = false
-      if (motion()) {
-        void nextTick(() => slide(table, landed, SETTLE_MS, keys))
-      }
+      void nextTick(() => {
+        if (motion()) slide(table, landed, SETTLE_MS, keys)
+        carryEnds(rowsIn(table).find((tr) => tr.dataset.rowKey === key)?.cells[0] ?? null)
+      })
     }
     stop = followPress(ev, grip, { move: onMove, frame: edge, end })
   }

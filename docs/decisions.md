@@ -1942,3 +1942,11 @@ How K381 to K385 are built (2026-12-22):
 - **Delete tracker's name.** The item has no `aria-label` now. With the D at its end, the label
   didn't hold all the item shows, which axe reports; the tracker's name is in its words, for a
   screen reader only.
+
+**Two faults on John's iPhone, the same day.** John arranged a plan on the live site and sent two
+screenshots: the name of one tracker over another's rows, and an activity with no boxes.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K386 | On a phone the grid's rows are the activities planned in the weeks on show, taken again each time the strip of days rests. An activity that only an earlier week has comes in when the strip gets there. Amends K244 for the strip (K252); a laptop's window shows all its days, so nothing changes there | The strip holds four weeks and shows one. A "Sideways Pushups" John had only in the week of 7 December stood at the foot of this week with no boxes, beside this week's own |
+| K387 | A row carried to the window's edge scrolls the page only to its own tracker's edge, and only once it has gone that way, so sliding right to group never scrolls. The page isn't placed again until the row is let go; on a touch screen it then goes to the nearest place it may rest that shows the row. Amends K276 | The page ran on into the next tracker, was placed again under the finger, and could rest across two trackers. In Safari's engine one drag to the top moved the page through three trackers and lost the move |

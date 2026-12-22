@@ -539,8 +539,13 @@ function onNameEscape(): void {
   titleField.value?.blur()
 }
 
+/** A press on Save is on its way to its click: the name field's blur comes in between. */
+let pressingSave = false
+
 /** A click away saves (a new item's adds it); from an empty name, it puts the old name back. */
 function onNameBlur(): void {
+  // A press on Save took the focus: Save says that a name is missing (finish).
+  if (pressingSave) return
   if (isNew.value) {
     add()
     return
@@ -582,6 +587,7 @@ async function remove(ev: MouseEvent): Promise<void> {
  * error, says so and keeps the page open, focus on it.
  */
 async function finish(): Promise<void> {
+  pressingSave = false
   if (isNew.value ? add() : saveName()) flush()
   else nameError.value = 'Enter a name.'
   const wrong =
@@ -1371,7 +1377,12 @@ const filled = computed(() =>
               ><Trash2 :stroke-width="1.5" />Remove</Button
             >
           </Tooltip>
-          <Button variant="save" data-testid="item-save-button" @click="finish"
+          <Button
+            variant="save"
+            data-testid="item-save-button"
+            @pointerdown="pressingSave = true"
+            @pointercancel="pressingSave = false"
+            @click="finish"
             ><Check :stroke-width="2.25" />Save</Button
           >
         </template>

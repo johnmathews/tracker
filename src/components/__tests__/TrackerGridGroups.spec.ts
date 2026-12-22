@@ -267,6 +267,25 @@ describe('making a group in Edit plan (K280)', () => {
     }
   })
 
+  it('scrolls the page near its foot only once the row goes that way, not as it slides right (K387)', async () => {
+    let tick: FrameRequestCallback = () => {}
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => ((tick = f), 1))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    const by = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    vi.stubGlobal('innerHeight', 380)
+    mountGrid({ arrange: true })
+    pointer('pointerdown', 350, grip('Deep Squats').element)
+    pointer('pointermove', 350, window, 40)
+    tick(0)
+    expect(by).not.toHaveBeenCalled()
+    pointer('pointermove', 356, window, 40)
+    tick(16)
+    expect(by).toHaveBeenCalledWith(0, 8)
+    pointer('pointercancel', 356)
+    by.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
   it('has no tag, and no slide, for a group’s heading', async () => {
     mountGrid({ arrange: true })
     pointer('pointerdown', 250, grip('Push Ups').element)

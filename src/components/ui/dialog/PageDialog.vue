@@ -44,7 +44,7 @@ const props = withDefaults(
     split?: boolean
     /**
      * A foot under the body for the content's actions (New tracker's Cancel and Add tracker; the
-     * activity modal's Add another and Delete, K332). It shows only while something is in it.
+     * activity modal's Options, Add another, Remove and Save, K385). It shows only while something is in it.
      * Compact, its padding mirrors the head's (K332).
      */
     foot?: boolean

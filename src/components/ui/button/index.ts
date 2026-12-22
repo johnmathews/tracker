@@ -6,7 +6,7 @@ export { default as Button } from './Button.vue'
 /**
  * The text button (brand/design-system/project/components/Button). Primary is ink with on-ink
  * text (K8), secondary is outlined with the control border, quiet has no border; those two take a
- * tile on hover. Danger is the one red button, the activity modal's Delete (K333): error-ink words
+ * tile on hover. Danger is the one red button, the activity modal's Remove (K333, K384): error-ink words
  * on the pale `danger-fill`, deepening to `danger-fill-hover` under the pointer. Save is its green
  * twin (K377): save-ink words on `save-fill`, for the activity modal's Save and Edit plan's. md is
  * 44px; sm is 36px from 640px up and 44px below, so every target on a phone stays 44px. Focus is the global solid 2px outline (main.css). Busy keeps full colour

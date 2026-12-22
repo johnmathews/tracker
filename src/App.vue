@@ -50,7 +50,7 @@ import { useShortcuts } from '@/composables/shortcuts'
 import { shortcutList } from '@/lib/shortcutList'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
-import { sidebarToggle } from '@/composables/sidebar'
+import { sidebarOpen, sidebarReturn, sidebarToggle } from '@/composables/sidebar'
 import { isDark } from '@/lib/theme'
 import { playEditBarMotion } from '@/lib/editBarMotion'
 import { forgetViewRows, rememberViewRows } from '@/lib/viewRows'
@@ -512,7 +512,9 @@ watchEffect(() => {
   page.value = 'planner'
 })
 watchEffect(() => {
-  if (!newSection.value || !sync.loaded || trackers.has(newSection.value)) return
+  if (!newSection.value || !sync.loaded) return
+  // Nor on a programme's: its plan comes from its programme.
+  if (trackers.has(newSection.value) && !trackers.isProgramme(newSection.value)) return
   dropSheet()
 })
 /** Drop the token from the address bar and history, where a used or dead one has no place. */
@@ -653,6 +655,15 @@ function signedInHere(): boolean {
 }
 // ? lists every shortcut (K383), on every page too.
 const shortcutsOpen = ref(false)
+/** Pressed with the sidebar open: focus goes back where the sidebar would have put it (K376). */
+let shortcutsReturn: HTMLElement | null = null
+function onShortcutsClosed(event: Event): void {
+  const to = shortcutsReturn
+  shortcutsReturn = null
+  if (!to?.isConnected) return
+  event.preventDefault()
+  to.focus({ preventScroll: true })
+}
 const shortcuts = computed(() =>
   shortcutList({ ask: session.ask === true, fullscreen: document.fullscreenEnabled === true }),
 )
@@ -663,6 +674,7 @@ useShortcuts(() =>
         h: () => history.back(),
         l: () => history.forward(),
         '?': () => {
+          shortcutsReturn = sidebarOpen.value ? sidebarReturn() : null
           shortcutsOpen.value = true
         },
       }
@@ -734,7 +746,10 @@ watchEffect(() => {
 // (null for a moment between) is never missed.
 watch(
   () => session.user,
-  () => dismissConfirm(),
+  () => {
+    dismissConfirm()
+    shortcutsOpen.value = false
+  },
   { flush: 'sync' },
 )
 
@@ -942,7 +957,7 @@ onBeforeUnmount(() => {
          (K319, K322, K339; mockups 261217-modals-and-fields, 261218-settings-profile-modals): a
          PageDialog over the page they opened from, the week, Edit plan or Ask, dimmed behind it, as
          tall as its content. An activity's is the compact one, in the account's section look (K326,
-         K330), with its foot for Add another and Delete (K332). Settings is the wide one at the
+         K330), with its foot for Options, Add another, Remove and Save (K385). Settings is the wide one at the
          full height, its tabs down the left (split); Profile the narrow one. Escape, × and a press
          on the scrim close it, back through history to that page. The new item page's title
          ("New exercise") is for screen readers only, so its Name starts the head (K367). The activity page for an item
@@ -983,7 +998,11 @@ onBeforeUnmount(() => {
     <!-- Outside the pages: keeping stops sync for its request, and the page shows "Loading"
          meanwhile, so a dialog inside it would go with it. -->
     <KeepAccountDialog v-model:open="keeping" />
-    <ShortcutsDialog v-model:open="shortcutsOpen" :groups="shortcuts" />
+    <ShortcutsDialog
+      v-model:open="shortcutsOpen"
+      :groups="shortcuts"
+      @close-auto-focus="onShortcutsClosed"
+    />
   </template>
   <SignupForm v-else-if="session.status === 'signed-out' && signup" @leave="closeSignup" />
   <ForgotForm v-else-if="session.status === 'signed-out' && forgot" @leave="closeForgot" />

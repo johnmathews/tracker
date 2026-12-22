@@ -399,6 +399,19 @@ export const usePlannerStore = defineStore('planner', () => {
   })
   /** The weeks the columns fall in, earliest first: one, or two or three for a window. */
   const weeks = computed(() => [...new Set(days.value.map((d) => d.week))])
+  /**
+   * The weeks whose plans give the grid its rows (K244, K386), earliest first: those of the days on
+   * show. A phone's strip holds weeks more than it shows, and an activity only one of those plans
+   * would be a row with no box in sight; its row comes once the strip rests on a week that has it.
+   */
+  const rowWeeks = computed(() => {
+    if (!strip.value) return weeks.value
+    const keys = days.value.map((d) => d.key)
+    const at = stripLast.value === null ? -1 : keys.indexOf(stripLast.value)
+    const end = at < 0 ? keys.length : at + 1
+    const shown = days.value.slice(Math.max(0, end - stripShown.value), end)
+    return [...new Set(shown.map((d) => d.week))]
+  })
 
   /** Where the strip stood when Edit plan opened from it: the week, and the last day on show. */
   let editFrom: { offset: number; last: string | null } | null = null
@@ -765,6 +778,7 @@ export const usePlannerStore = defineStore('planner', () => {
     windowLength,
     rolling,
     weeks,
+    rowWeeks,
     nowLabel,
     shift,
     dates,

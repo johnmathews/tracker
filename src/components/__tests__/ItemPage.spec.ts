@@ -1751,6 +1751,19 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257,
     expect(stored().name).toBe('Kettlebell swings')
   })
 
+  it('says so when the press on Save takes the focus from the empty name first', async () => {
+    mountPage()
+    await typeName('')
+    // A browser's order: the press, the field's blur, then the click.
+    await section('save-button').trigger('pointerdown')
+    await nameField().trigger('blur')
+    await section('save-button').trigger('click')
+    await flushPromises()
+    expect(wrapper!.emitted('close')).toBeUndefined()
+    expect(wrapper!.text()).toContain('Enter a name.')
+    expect(stored().name).toBe('Kettlebell swings')
+  })
+
   it('has no field and only Options in the foot for an item not in the week, and only Done while arranging', async () => {
     mountPage('diet', 'nuts') // in an older week's plan only
     expect(wrapper!.get('h1').text()).toBe('Nuts')

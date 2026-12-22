@@ -222,6 +222,26 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
       .locator('[data-planner-screen] table[role="grid"]')
       .evaluateAll((els) => els.map((el) => Math.round(el.scrollLeft)))
 
+  test('an activity only an earlier week has is a row in that week, and not in this one (K386)', async ({
+    page,
+  }) => {
+    await openApp(page, {
+      seed: (s) => {
+        const plans = s.exercise.plans as Record<string, { id: string; name: string }[]>
+        const now = plans['2026-10-19']!
+        plans['2026-10-12'] = [
+          ...now,
+          { id: 'old', name: 'Sideways push-ups', reps: 10, target: 3 } as (typeof now)[number],
+        ]
+      },
+    })
+    const old = strength(page).getByTestId('item-name').filter({ hasText: 'Sideways push-ups' })
+    await expect(page.getByTestId('week-label')).toHaveText('19–25 October')
+    await expect(old).toHaveCount(0)
+    await drag(page, 40, 370)
+    await expect(old).toHaveCount(1)
+  })
+
   test('Mon–Sun runs back weeks a day at a time, to this Sunday, and the title follows', async ({
     page,
   }) => {

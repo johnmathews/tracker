@@ -27,6 +27,10 @@ defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{
+  /** It has closed and would move focus back: `event.preventDefault()` to put it elsewhere. */
+  closeAutoFocus: [event: Event]
+}>()
 const id = useId()
 
 /** Focus goes to the panel itself, as the sidebar's does (K376): no ring on × until Tab. */
@@ -69,6 +73,7 @@ function onKeydown(event: KeyboardEvent): void {
           )
         "
         @open-auto-focus="onOpenAutoFocus"
+        @close-auto-focus="emit('closeAutoFocus', $event)"
         @keydown="onKeydown"
       >
         <div :class="FRAME_HEAD">
@@ -81,6 +86,9 @@ function onKeydown(event: KeyboardEvent): void {
         </div>
         <div
           :class="FRAME_BODY"
+          tabindex="0"
+          role="group"
+          aria-label="Shortcuts"
           class="gap-x-[max(32px,calc(var(--u)*48))] text-(length:--set-label) leading-snug sm:columns-2"
         >
           <section

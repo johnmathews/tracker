@@ -50,11 +50,20 @@ export function openSidebarByKey(): boolean {
   return true
 }
 
-/** Closes it for a page's shortcut (K376), which says where focus goes, if anywhere. */
+/**
+ * Closes it for a page's shortcut (K376). Focus goes where a close by hand puts it, unless the
+ * shortcut put it somewhere itself (a dialog, a page).
+ */
 export function closeSidebarForKey(): void {
-  sidebarByKeyboard.value = false
-  before = null
   sidebarOpen.value = false
+}
+
+/**
+ * Where focus goes back to from the open sidebar: Menu if the keyboard pressed it, else where it
+ * was before M or Q, null for nowhere. A dialog a shortcut opens from inside gives it back there.
+ */
+export function sidebarReturn(): HTMLElement | null {
+  return sidebarByKeyboard.value ? sidebarToggle() : before
 }
 
 /** Focus back to where it was as M or Q opened the sidebar, if it was anywhere. */

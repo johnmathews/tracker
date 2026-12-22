@@ -79,3 +79,38 @@ What the checks found:
 John tried round two and said to push. It went to `main` as one commit (f63a885) at 13:42 CET, on
 top of the change that splits the browser tests in four. CI passed, the Docker workflow published
 both images at 13:50 CET, and the design system artifact was updated with the changed cards.
+
+## 7. Two faults from John's iPhone, and the wrap-up
+
+John arranged a plan on the live site and sent two screenshots. A reload hid the first fault, and
+John's recording after it showed Edit plan working.
+
+- **One tracker's name over another's rows (K387).** Confirmed, in WebKit and in Chromium's touch
+  input: a row held near the window's edge scrolled the page past its own tracker. The page was also
+  placed again under the finger. One drag to the top moved through three trackers and lost the move.
+  The page now stops at the tracker's own edge, and is placed again only when the row is let go.
+- **An activity with no boxes, at the foot (K386).** Confirmed from the data: two activities had
+  almost the same name. The one without boxes was planned only in the week of 7 December. A phone
+  holds four weeks of days and shows one, and it listed the activities of all four. It now lists
+  those of the weeks on show.
+
+The new browser tests for both fail on the version that was live and pass on this one.
+
+The code review of the day's earlier work found nothing high. Fixed from it:
+
+- Save with an empty name says a name is missing. It used to close and keep the old name.
+- A shortcut pressed over the sidebar gives the keyboard's focus back where it was.
+- Shortcuts work while the sidebar is still sliding out.
+- The address for a new item in a programme's tracker opens the week.
+- The shortcuts list closes on sign-out, and the arrow keys can scroll it.
+- A row just under its own group no longer offers to join it.
+
+The documentation check found cards and pages that still said "Done" and "Delete", or drew the old
+sidebar. They are corrected.
+
+### 7.1 What is deliberately not done
+
+- The keyboard's hidden button on the week band still says "Done" in Edit plan. John has not been
+  asked.
+- The short screen's media query stays repeated in five files.
+- The New tracker card's preview still draws the old bar of buttons.

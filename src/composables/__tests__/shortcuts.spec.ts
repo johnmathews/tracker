@@ -64,6 +64,20 @@ describe('a shortcut after a pointer press (K283)', () => {
 })
 
 describe('a shortcut while an overlay is open (K91)', () => {
+  it('runs while a closed sidebar is still sliding out', () => {
+    const { run } = mountPage()
+    const sidebar = document.createElement('div')
+    sidebar.setAttribute('role', 'dialog')
+    sidebar.dataset.slot = 'sidebar'
+    sidebar.dataset.state = 'open'
+    document.body.append(sidebar)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', cancelable: true }))
+    expect(run).not.toHaveBeenCalled()
+    sidebar.dataset.state = 'closed'
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', cancelable: true }))
+    expect(run).toHaveBeenCalledOnce()
+  })
+
   for (const role of ['dialog', 'alertdialog', 'menu'])
     it(`leaves the key to an open ${role}: Esc closes it, and only it (K369)`, () => {
       const { run } = mountPage()

@@ -24,6 +24,7 @@ import {
   focusSidebarToggle,
   sidebarByKeyboard,
   sidebarOpen,
+  sidebarReturn,
   sidebarToggle,
 } from '@/composables/sidebar'
 import { useMediaQuery } from '@/composables/useMediaQuery'
@@ -60,8 +61,9 @@ const progress = computed(() => {
 })
 
 /**
- * Where focus goes as the sidebar closes. Closed by Close, Escape or the scrim, back to Menu if
- * the keyboard pressed it, or where it was before M or Q (K376). Closed by an item, where that item puts it: Edit plan or Save by the
+ * Where focus goes as the sidebar closes. Closed by Close, Escape, the scrim or a page's shortcut,
+ * back to Menu if the keyboard pressed it, or where it was before M or Q (K376), unless a dialog
+ * the shortcut opened has it by then. Closed by an item, where that item puts it: Edit plan or Save by the
  * keyboard to the Menu in sight (the band's or the line's, which swap); a page, or a press,
  * nowhere from here.
  */
@@ -70,8 +72,14 @@ function onCloseAutoFocus(event: Event): void {
   event.preventDefault()
   const item = picked
   picked = null
-  if (item ? item.toToggle && item.keyboard : sidebarByKeyboard.value) focusSidebarToggle()
-  else if (!item) focusBeforeSidebar()
+  if (item) {
+    if (item.toToggle && item.keyboard) focusSidebarToggle()
+    return
+  }
+  const at = document.activeElement
+  if (at && at !== document.body && !at.closest('[data-slot="sidebar"]')) return
+  if (sidebarByKeyboard.value) focusSidebarToggle()
+  else focusBeforeSidebar()
 }
 function pick(ev: MouseEvent, toToggle = false): void {
   picked = { keyboard: ev.detail === 0, toToggle }
@@ -129,7 +137,7 @@ useShortcuts(() => ({
     if (inView) show(inView)
     if (!here.value) return false
     dropPointerFocus()
-    const focused = sidebarOpen.value ? null : document.activeElement
+    const focused = sidebarOpen.value ? sidebarReturn() : document.activeElement
     const from = focused instanceof HTMLElement && focused !== document.body ? focused : null
     void deleteHere(from, from !== null)
     return true

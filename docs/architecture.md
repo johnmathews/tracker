@@ -187,7 +187,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       the gap, which slides there from the band's (nameSlide, K370), and the
 │                       green Save at the end (K371, K377); out of sight on the week, and on a short
 │                       screen, ‹ the week › as the page's title (K81), by its dates or its
-│                       number (K131); the week's keys E, Esc, F, M and Q, P, S and A (A adds to the
+│                       number (K131); the week's keys E, Esc, F, M and Q, P, S, C, T and A (A adds to the
 │                       tracker on show, K346), ← and → (useShortcuts, K91, K109, K133, K178,
 │                       K346, K372), and a sideways swipe for the week on a touch screen other than a phone's strip of days or on a trackpad (useWeekSwipe, K231, K252, K272); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until Edit plan, where it is sticky
@@ -227,7 +227,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   sections beside ×; then the sections in two columns (K327): the week's
 │   │                   plan (or the latest, read-only), Notes, Details and Recent weeks, as the
 │   │                   type's arrangement shows them (K66, K104), in the account's look (K326),
-│   │                   Recent weeks hidden while it has no marks; Add another and Delete
+│   │                   Recent weeks hidden while it has no marks; Options, Add another, Remove and Save
 │   │                   teleported to the dialog's foot (K332). It provides LABEL_COLUMN, so its fields
 │   │                   sit beside their labels (K321)
 │   ├── PlanFields.vue  the plan's controls: the numbers as a table (K328), then an exercise's
@@ -409,7 +409,8 @@ the 7 or 14 days ending on today plus 7 × `weekOffset`. Each day carries its ow
 columns fall in. The data stays keyed by week: `TrackerSection` passes each column's `week` and
 `index` to the trackers store's reads and writes (`markOf`, `countOf`, `restDays`, `dayCounts`,
 `toggle`, `toggleRest`, each with an optional `week` that defaults to `weekKey`), so a press on last
-Saturday saves to last week. `windowItems` gives a window's rows (every item its weeks plan, K244)
+Saturday saves to last week. `windowItems` gives a window's rows (every item its weeks plan, K244; on a phone's strip only the
+weeks of the days on show at rest, `rowWeeks`, K386)
 and `plannedIn` whether a day's week plans an item; a day that doesn't has no box. `weekKey` is the
 week holding the last column, which Edit plan, the item pages and a programme's week link use. A
 rolling `label` is "Last 7 days" on the window ending today, else the window's dates (K246), and
@@ -1015,9 +1016,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   week shows is a screen (K123), the page sprints between them, and the navbar keeps out of sight until it is
   wanted (K24, K25; §6.6). Edit plan has a sticky navbar (K27) and is one tracker per screen under
   it too (K99), full width at the week's sizes, its rows and boxes the size the view gives them (K281). Settings has no navbar (K52) and is full
-  width in rows like the week (K51), and an item's page follows it, rows and all (K64, K65). The navbar keeps the week controls with View current week after them (K130), then three
-  groups (K351): Add tracker (Edit plan only, K124) and Delete tracker; Programmes (K160) and Ask;
-  Settings, Print…, Full screen and Profile (K106). Below 640px wide Print and Full screen are left out (K160).
+  width in rows like the week (K51), and an item's page follows it, rows and all (K64, K65). The navbar keeps the week controls with View current week after them (K130), and
+  everything else is in the sidebar (K369, K375).
 - **Light and dark themes.** The handoff is dark-only. Settings offers System (the default, which
   follows `prefers-color-scheme` live), Light and Dark. `App.vue` toggles a `dark` class on
   `<html>`; `public/theme-init.js` applies the saved choice before first paint so a dark preference
@@ -1140,7 +1140,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   error keeps the page open, focus on it. Remove asks through `useConfirm` ("Remove <name>?", `removes`, K384),
   notes the week, and removes the item and leaves for the week (`leaveForWeek`) only when that
   week still shows. PageDialog's foot hides while empty, so an item not in the week and a programme's
-  activity show none; a new item's holds Save alone.
+  activity show Options alone; a new item's holds Options and Save.
 
   **A new item** (K104, K259, K260), at `#/new/<section>`, is the same `ItemPage.vue` with no
   `itemId`: what the week's + and Edit plan's Add open. The head is the dialog's (×
@@ -1175,7 +1175,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   history and the browser's Back agrees. Opened from an address, closing replaces the entry with
   the page under it. Either way focus returns to that item's name in its row. The new item page's
   `#/new/<section>` (`newItemHref`, `parseNewHash`) works the same way: the dialog's ×, Escape, a
-  press on the scrim and an item page's Delete all leave through `closeSheet` and `leaveForWeek`
+  press on the scrim and an item page's Remove all leave through `closeSheet` and `leaveForWeek`
   (`src/lib/routes.ts`), and back on the week focus goes to Menu, the band naming that tracker and
   the page resting on its screen (App's `menuFor`, K302, K373), or on a short screen to the
   tracker's line's Menu (K374). Signing out on the page drops the hash, as on Settings.
@@ -1821,8 +1821,11 @@ Edit plan's rows move up and down the week's plan by their grips (K276). Three f
   grip measures every row (the union of its drawn cells, since a `<tr>` is `display: contents` on
   screen; a cell with an empty box, an open group's on a phone, is left out). After 4px the row lifts. Each move resolves the drop again, and the other rows slide by
   `--row-dy` (the carried row by `--row-dx` too, up to `GROUP_PX`, 36px), a translate on their cells (main.css, `table[data-arranging]`). Near the window's top
-  (under `--bar-height`) or its foot the page scrolls 8px a frame. Scroll snapping is off while a
-  row is carried. Escape or `pointercancel` puts the row back. Let go, the grid emits `arrange`
+  (under `--bar-height`) or its foot the page scrolls 8px a frame, once the pointer has gone that
+  way, and never past the row's own tracker (`carryBounds`, K387). While a row is carried
+  (`carryStarts`, `carryEnds` in `screenSprint.ts`) scroll snapping is off and the screens are
+  neither placed nor copied; let go on a touch screen, the page goes to the nearest place it may
+  rest that shows the row. Escape or `pointercancel` puts the row back. Let go, the grid emits `arrange`
   with the new plan, if it changed, and the carried rows settle with the Web Animations API. The
   keys work on a copy (`preview`) until Space puts the row down. Every step is announced through
   the grid's `announce` event, which TrackerSection says in a polite live region. `cancel()` puts
