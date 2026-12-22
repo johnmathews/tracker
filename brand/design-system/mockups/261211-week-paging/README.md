@@ -8,8 +8,8 @@ for the view as an Artifact he can comment on, element by element.
 
 The trackpad swipe is a gesture, not a look (as K231): it is on the page to try, with no options.
 The grid, the marks, rest days, the band and the 7-day step stay as they are. A live prototype:
-`proto.js` and `proto.css` draw the band and John's Strength & Mobility grid, from his screenshot of
-2026-12-11, into each frame; `try.html` is the same at full size.
+`proto.js` and `proto.css` draw the band and a made-up Strength & Mobility grid
+into each frame; `try.html` is the same at full size.
 
 **Status:** decided (2026-12-11)
 

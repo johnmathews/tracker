@@ -12,10 +12,10 @@
 ;(() => {
   const DAYS = ['Mon 30', 'Tue 1', 'Wed 2', 'Thu 3', 'Fri 4', 'Sat 5', 'Sun 6']
   const ROWS = [
-    ['Push Ups', '2 × 10', ['on', 'on', 'part', '', '', '', '']],
-    ['Back extensions', '3 × 120 s', ['on', 'on', '', '', '', '', '']],
-    ['Hangs', '2 × 30 s', ['on', 'on', '', '', '', '', '']],
-    ['Deep Squats', '1 × 120 s', ['', '', 'on', '', '', '', '']],
+    ['Pull Ups', '2 × 8', ['on', '', 'part', '', '', '', '']],
+    ['Side leg raises', '3 × 90 s', ['', 'on', 'on', '', '', '', '']],
+    ['L-sits', '2 × 20 s', ['on', 'on', '', '', '', '', '']],
+    ['Wall Squats', '1 × 60 s', ['', '', 'on', '', '', '', '']],
   ]
   const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
   const chev = (l) => icon(`<path d="${l ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'}"/>`)

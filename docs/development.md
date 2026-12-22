@@ -456,14 +456,14 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   the arrangement, its `left` with it, reaches the mocked server's settings, every exercise's page follows, a food's
   page doesn't, and a reload reads it back. Folded, each section's controls sit on its heading's
   line. The mock keeps `PUT /api/settings` and returns it from `GET /api/state`, as the API does.
-- `week-sizing.spec.ts`: every row one height (K340, K341), with John's ten Strength & Mobility
-  rows from `e2e/tenRows.ts` (mockup `261218-week-rows`), three of them with notes. At each screen
+- `week-sizing.spec.ts`: every row one height (K340, K341), with ten made-up Strength & Mobility
+  rows from `e2e/tenRows.ts`, three of them with notes. At each screen
   size every row is two lines tall, the note's line blank in a row without one, and a day's box is
   the row less 8px, from 44px to 86% of the day's width or 144px, its square the box less 12px. At
   3840×2160 the rows grow past the type's cap and leave at most a row under the grid.
 - `name-line.spec.ts`: a row's name line (K342, K343), with the same ten rows: the chips sit on
-  the name's baseline with no fill and the count is their size; the name column fits "Club swings
-  3 × 12 each side 5 kg" whole, and a tracker of short names keeps the 344u floor; the count's
+  the name's baseline with no fill and the count is their size; the name column fits "Rope swings
+  3 × 15 each side 6 kg" whole, and a tracker of short names keeps the 344u floor; the count's
   contrast on green and yellow paper is measured in both themes, since axe skips the boxes.
 - `sticky-days.spec.ts`: the day names stay (K344). After a long list scrolls, they stand at the
   band's foot, and in Edit plan at the bar's foot; a box reached by the keyboard never rests under

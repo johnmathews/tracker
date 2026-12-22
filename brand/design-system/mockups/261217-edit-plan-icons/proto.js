@@ -69,9 +69,9 @@
     { name: 'Park run', chips: ['Run'], sets: 3, n: [0, 3, 0, 0] },
   ]
   const MORE = [
-    { name: 'Back extensions', chips: ['3 × 2 min'], note: 'Slow on the way down.', sets: 3, n: [3, 0, 3, 2] },
-    { name: 'Hangs', chips: ['2 × 30 s'], sets: 2, n: [2, 0, 0, 2] },
-    { name: 'Forward fold', chips: ['2 min'], sets: 1, n: [0, 1, 0, 0] },
+    { name: 'Side leg raises', chips: ['3 × 90 s'], note: 'Slow on the way down.', sets: 3, n: [0, 3, 2, 3] },
+    { name: 'L-sits', chips: ['2 × 20 s'], sets: 2, n: [0, 2, 1, 0] },
+    { name: 'Seated twist', chips: ['2 min'], sets: 1, n: [0, 1, 0, 0] },
   ]
   const NEW = { name: 'Hip thrusts', chips: ['1 × 1'], sets: 1, n: [], fresh: true }
   const tilt = (r, d) => ((r * 37 + d * 17 + 5) % 15) - 7

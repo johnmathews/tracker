@@ -102,7 +102,7 @@ page.
 
 ### 7. A long list on a laptop (left open from round 1)
 
-Measured on the page at 1280 × 800 with nine exercises (a note under Back extensions):
+Measured on the page at 1280 × 800 with nine exercises (a note under Side leg raises):
 
 - **A.** No change: every row the tallest row’s height (79px here; about 73–77px in the app), a name 8px above and below.
   Six of nine rows fit whole. (Recommended: a laptop has room to scroll, and even rows read as a

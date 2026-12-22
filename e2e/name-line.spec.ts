@@ -1,7 +1,7 @@
-// A week row's name line and its numbers (K342, K343; mockup 261218-week-rows). With John's ten
+// A week row's name line and its numbers (K342, K343; mockup 261218-week-rows). With ten
 // Strength & Mobility rows: the chips sit on the name's baseline with no fill, the count in a box
 // is the chips' size, and the name column is the widest name line, from 344u to 40% of the grid,
-// so "Club swings 3 × 12 each side 5 kg" shows whole. The count keeps its paper on either pen, so
+// so "Rope swings 3 × 15 each side 6 kg" shows whole. The count keeps its paper on either pen, so
 // its contrast is the card's (K23, K202): axe skips the boxes, so it is measured here.
 import { expect, test, type Page } from '@playwright/test'
 import { THEMES } from './support'
@@ -81,7 +81,7 @@ for (const { width, height } of [
         for (const fill of line.chipFills) expect(fill, line.name).toBe('rgba(0, 0, 0, 0)')
       }
       const { chip, counts: all } = await counts(page)
-      // Every counted day in John's week: 19 boxes.
+      // Every counted day in the made-up week: 19 boxes.
       expect(all).toHaveLength(19)
       for (const c of all) {
         expect(c.size).toBe(chip)
@@ -95,7 +95,7 @@ for (const { width, height } of [
 
 /**
  * The name column and the grid's width; the widest name line as its words need it (the name's
- * words, its chips, the gaps between them and the cell's padding after them); and Club swings'
+ * words, its chips, the gaps between them and the cell's padding after them); and Rope swings'
  * name: its words' width and its box's.
  */
 function column(page: Page) {
@@ -120,7 +120,7 @@ function column(page: Page) {
       )
     })
     const link = [...grid.querySelectorAll<HTMLElement>('[data-testid="item-name"]')].find(
-      (a) => a.textContent!.trim() === 'Club swings',
+      (a) => a.textContent!.trim() === 'Rope swings',
     )!
     return {
       col: grid.querySelector('th[role="rowheader"]')!.getBoundingClientRect().width,
@@ -141,23 +141,23 @@ for (const { width, height } of [
   test.describe(`${width}×${height}`, () => {
     test.use({ viewport: { width, height } })
 
-    test('the name column fits Club swings 3 × 12 each side 5 kg, whole (K343)', async ({
+    test('the name column fits Rope swings 3 × 15 each side 6 kg, whole (K343)', async ({
       page,
     }) => {
       await openTenRows(page)
-      const club = page.locator(`${SCREEN} [data-slot="name-line"]`, { hasText: 'Club swings' })
-      await expect(club.getByTestId('item-detail')).toHaveText(['3 × 12 each side', '5 kg'])
+      const row = page.locator(`${SCREEN} [data-slot="name-line"]`, { hasText: 'Rope swings' })
+      await expect(row.getByTestId('item-detail')).toHaveText(['3 × 15 each side', '6 kg'])
       const c = await column(page)
       const u = Math.min(1.6, Math.max(0.75, Math.min(width / 1280, height / 800)))
       // clamp(344u, the widest name line, 40% of the grid).
       const rule = Math.max(344 * u, Math.min(c.widest, c.grid * 0.4))
       expect(c.col, `widest line ${c.widest.toFixed(1)}px`).toBeCloseTo(rule, 0)
       // The name isn't cut: no ellipsis, its words no wider than its box.
-      expect(c.scroll, `Club swings: ${c.scroll} of ${c.client}px`).toBeLessThanOrEqual(c.client)
+      expect(c.scroll, `Rope swings: ${c.scroll} of ${c.client}px`).toBeLessThanOrEqual(c.client)
       expect(c.text).toBeLessThanOrEqual(c.box + 0.5)
       test.info().annotations.push({
         type: 'measure',
-        description: `column ${c.col.toFixed(1)}px (widest line ${c.widest.toFixed(1)}, 344u ${(344 * u).toFixed(1)}, 40% ${(c.grid * 0.4).toFixed(1)}); Club swings ${c.text.toFixed(1)} in ${c.box.toFixed(1)}px`,
+        description: `column ${c.col.toFixed(1)}px (widest line ${c.widest.toFixed(1)}, 344u ${(344 * u).toFixed(1)}, 40% ${(c.grid * 0.4).toFixed(1)}); Rope swings ${c.text.toFixed(1)} in ${c.box.toFixed(1)}px`,
       })
     })
   })

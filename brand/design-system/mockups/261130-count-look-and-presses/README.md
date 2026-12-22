@@ -11,7 +11,7 @@ the fill drawing and the week grid stay as they are.
 
 ## Options
 
-Each option shows John's Strength week (Back extensions 3 × 2 min, Push Ups 2 × 10, Hangs 2 × 30 s)
+Each option shows a made-up Strength week (Side leg raises 3 × 90 s, Pull Ups 2 × 8, L-sits 2 × 20 s)
 and a Plank row without sets, in light and dark.
 
 ### 1. The number's colour

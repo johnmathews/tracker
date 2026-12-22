@@ -228,11 +228,11 @@
   for (const card of document.querySelectorAll('.fx-card')) {
     const btn = card.querySelector('.mark')
     const kind = card.dataset.fx
-    const row = { name: 'Push Ups', sets: 2 }
+    const row = { name: 'Pull Ups', sets: 2 }
     const day = { count: Number(card.dataset.start || 1) }
     const draw = () => {
       btn.innerHTML = svg(look(row, day), `gallery|${kind}`)
-      btn.setAttribute('aria-label', `${NAMES[kind] || kind}: Push Ups, ${words(row, day)}. Press to add a set.`)
+      btn.setAttribute('aria-label', `${NAMES[kind] || kind}: Pull Ups, ${words(row, day)}. Press to add a set.`)
     }
     draw()
     btn.addEventListener('click', () => {
@@ -244,9 +244,9 @@
 
   // ---------- 2. The week, with the real presses ----------
   const ROWS = [
-    { name: 'Back extensions', chip: '3 × 2 min', sets: 3, counts: [3, 4, 2, 3, 0, 1, 0] },
-    { name: 'Push Ups', chip: '2 × 10', sets: 2, counts: [2, 2, 3, 1, 2, 0, 0] },
-    { name: 'Hangs', chip: '2 × 30 s', sets: 2, counts: [2, 0, 2, 2, 1, 2, 0] },
+    { name: 'Side leg raises', chip: '3 × 90 s', sets: 3, counts: [3, 4, 2, 3, 0, 1, 0] },
+    { name: 'Pull Ups', chip: '2 × 8', sets: 2, counts: [2, 2, 3, 1, 2, 0, 0] },
+    { name: 'L-sits', chip: '2 × 20 s', sets: 2, counts: [2, 0, 2, 2, 1, 2, 0] },
     { name: 'Plank', chip: '45 s', sets: 0, steps: [1, 2, 0, 4, 1, 0, 0] },
   ]
   let picked = 'random'

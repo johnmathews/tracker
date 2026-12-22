@@ -5,7 +5,7 @@
 // its arrow buttons is hidden on the week (Header card).
 //
 // Proto.draw(el, { slide: 'a' | 'b' | 'c', still: 'a' | 'b' | 'c', playAnyway: bool })
-// Today is Friday 11 December 2026. The window on John's account, from his screenshot of that day.
+// Today is Friday 11 December 2026. The rows, notes and counts are made up.
 ;(() => {
   const TODAY = new Date(2026, 11, 11)
   const N = 14
@@ -14,23 +14,23 @@
   const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
   // Name, chip, note, sets, first week in the plan (the Monday), a run.
   const ROWS = [
-    { name: 'Back extensions', chip: '3 × 2 min', note: '15x head on the chair', sets: 3, from: '2026-11-02' },
-    { name: 'Push Ups', chip: '2 × 12', sets: 2, from: '2026-11-02' },
-    { name: 'Hangs', chip: '2 × 45 s', sets: 2, from: '2026-11-02' },
-    { name: 'Deep Squats', chip: '2 × 2 min', sets: 2, from: '2026-11-30' },
-    { name: 'Bear Crawls', chip: '2 × 10', note: 'In each direction', sets: 2, from: '2026-12-07' },
-    { name: 'Crab Diagonals', chip: '3 × 12', note: 'Opposite hand and foot touches.', sets: 3, from: '2026-12-07' },
+    { name: 'Side leg raises', chip: '3 × 90 s', note: 'Two seconds at the top', sets: 3, from: '2026-11-02' },
+    { name: 'Pull Ups', chip: '2 × 8', sets: 2, from: '2026-11-02' },
+    { name: 'Plank', chip: '2 × 30 s', sets: 2, from: '2026-11-02' },
+    { name: 'Wall Squats', chip: '2 × 60 s', sets: 2, from: '2026-11-30' },
+    { name: 'Lunge Walks', chip: '2 × 20', note: 'Long, steady steps', sets: 2, from: '2026-12-07' },
+    { name: 'Dead Bug Holds', chip: '3 × 14', note: 'Keep the lower back on the mat.', sets: 3, from: '2026-12-07' },
     { name: 'Run', chip: 'Run', sets: 1, from: '2026-12-07', run: true },
   ]
-  // The screenshot's counts, 28 Nov to 11 Dec ('-' an empty box).
+  // The counts, 28 Nov to 11 Dec ('-' an empty box).
   const SEEN = [
-    '--3332---3-32-',
-    '--2222---232--',
-    '--2222---2--2-',
-    '--11211--2112-',
-    '---------3----',
-    '-----------1--',
-    '----------00--',
+    '--323----33-2-',
+    '--212----2-22-',
+    '--22-2----2-2-',
+    '--2-21---12-2-',
+    '----------2-1-',
+    '---------3--2-',
+    '---------0--0-',
   ]
   const SEEN_FROM = new Date(2026, 10, 28)
   const REST = new Set(['2026-12-04', '2026-12-05', '2026-11-20', '2026-11-21', '2026-11-13', '2026-11-14'])
@@ -46,7 +46,7 @@
   }
   const mondayOf = (d) => add(d, -((d.getDay() + 6) % 7))
   const inPlan = (r, d) => key(mondayOf(d)) >= ROWS[r].from
-  // A day's count: the screenshot's where it has one, else a plausible one, the same every time.
+  // A day's count: the one above where there is one, else a plausible one, the same every time.
   const count = (r, d) => {
     if (d > TODAY) return null
     const i = Math.round((d - SEEN_FROM) / 86400000)

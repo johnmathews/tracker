@@ -17,9 +17,9 @@ follow the day, and the name, group and measure stay weekly; a counted day is re
 day's own sets; the week's goal is the sum of each day's goal over 7, rounded up; plain trackers
 get the Work chart.
 
-The data is John's Strength & Mobility tracker, today Wednesday 16 December 2026. Push Ups is
+The data is a made-up Strength & Mobility tracker, today Wednesday 16 December 2026. Pull Ups is
 2 × 12, three times a week, with 2 sets counted on Monday and Tuesday, changed to 15 reps from
-Wednesday. It is drawn on its own, not in a group. Deep Squats going from 2 to 3 sets on
+Wednesday. It is drawn on its own, not in a group. Wall Squats going from 2 to 3 sets on
 Wednesday, Times a week going from 3 to 5, this week's other marks and the eight weeks of work are
 made up.
 
@@ -74,7 +74,7 @@ Reps shows 15, the plan in force today. The goal example: 3 → 5 from Wednesday
 
 ### 4. The Work chart on a plain tracker (open)
 
-Push Ups' total reps, eight weeks, a column per week labelled by its Monday ("14 Dec") in place of
+Pull Ups' total reps, eight weeks, a column per week labelled by its Monday ("14 Dec") in place of
 "Wk N", thinned to stay apart, this week's always shown. No weeks to come. This week's 85 reps
 planned assumes the server plans a changed week day by day (Mon and Tue at 24 a session, the rest
 at 30, three times); W7 decides.

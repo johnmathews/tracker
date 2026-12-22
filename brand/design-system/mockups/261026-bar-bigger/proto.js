@@ -17,7 +17,7 @@
   const WEEK = '26 Oct – 1 Nov'
   const g = 'great', p = 'partial', x = 'missed', _ = null
   const EXERCISES = [
-    { name: 'Push-ups', chips: ['1 × 12'], marks: [_, g, _, _, _, _, _], note: 'Elbows close to the sides' },
+    { name: 'Push-ups', chips: ['1 × 12'], marks: [_, g, _, _, _, _, _], note: 'Lower for three seconds' },
     { name: 'Pull-ups', chips: ['3 reps a set'], marks: [_, _, _, _, _, _, _] },
     { name: 'Squats', chips: ['15 reps a set'], marks: [_, _, p, _, _, _, _] },
     { name: 'Back extensions', chips: ['12 reps a set'], marks: [_, x, _, _, _, _, _] },

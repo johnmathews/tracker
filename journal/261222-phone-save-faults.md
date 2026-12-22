@@ -95,3 +95,9 @@ when an empty tracker has no Add row, and K130, K244, K276 and K386 name the dec
 The same check led to a fault that is older than this work (JOH-61). On a phone, the sidebar and the A
 key still offer an add on a deleted tracker. The exercise is saved to the current week and never shows.
 It is confirmed in a throwaway test and not fixed here.
+
+## 11. Example rows
+
+`e2e/tenRows.ts` and eleven mockups have new example rows. The test names are about as wide as the old
+ones, since the tests measure widths. The mockups' decisions and measurements are unchanged. The
+claude.ai pages of the five removed mockups are deleted.

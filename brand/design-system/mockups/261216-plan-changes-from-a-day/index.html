@@ -9,9 +9,9 @@
   at real size) from a description in its data-cfg; proto.css holds the screens' styles, from the
   cards' preview.html, and every proposed value as a --candidate-* property.
 
-  Data: today is Wednesday 16 December 2026. John's Strength & Mobility tracker. Push Ups is
+  Data: today is Wednesday 16 December 2026. A made-up Strength & Mobility tracker. Pull Ups is
   2 × 12, three times a week, 2 sets counted on Monday and Tuesday, changed to 15 reps from today.
-  Deep Squats going from 2 to 3 sets on Wednesday, Times a week going from 3 to 5, this week's other
+  Wall Squats going from 2 to 3 sets on Wednesday, Times a week going from 3 to 5, this week's other
   marks and the eight weeks of work are made up.
 -->
 <style>
@@ -57,7 +57,7 @@
   <header class="mockup-head">
     <p class="caption mockup-meta">Mockup · 2026-12-16 · Tracker · Round 1</p>
     <h1 class="title-1">Plan changes that count from a day</h1>
-    <p class="body">Today you changed Push Ups from 12 to 15 reps. Monday and Tuesday keep 12, and the week, Recent weeks, Ask and the charts read each day’s own plan. Four questions decide how that looks on a phone. Each has a recommended option.</p>
+    <p class="body">Today you changed Pull Ups from 12 to 15 reps. Monday and Tuesday keep 12, and the week, Recent weeks, Ask and the charts read each day’s own plan. Four questions decide how that looks on a phone. Each has a recommended option.</p>
     <p class="body"><strong>Decided already</strong>, from your answers:</p>
     <ul class="same body">
       <li>A change counts from today. You can pick an earlier day this week.</li>
@@ -68,7 +68,7 @@
       <li>Plain trackers get the Work chart.</li>
     </ul>
     <p class="body"><strong>Stays as it is:</strong> the week’s rows, chips and boxes, the counted-set box (K198), the activity page’s layout and its plain fields (K259 to K269), and programme trackers.</p>
-    <p class="caption mockup-meta">Your Strength &amp; Mobility tracker. Push Ups is 2 × 12, three times a week, with 2 sets counted on Monday and Tuesday, changed to 15 reps from today, Wednesday 16 December. It is shown on its own, not in a group. Deep Squats going from 2 to 3 sets, Times a week going from 3 to 5, this week’s other marks and the eight weeks of work are made up. Each phone is 390 × 844, at real size where the page has room for it.</p>
+    <p class="caption mockup-meta">A made-up Strength &amp; Mobility tracker. Pull Ups is 2 × 12, three times a week, with 2 sets counted on Monday and Tuesday, changed to 15 reps from today, Wednesday 16 December. It is shown on its own, not in a group. Wall Squats going from 2 to 3 sets, Times a week going from 3 to 5, this week’s other marks and the eight weeks of work are made up. Each phone is 390 × 844, at real size where the page has room for it.</p>
   </header>
 
   <nav class="qs caption" aria-label="Questions"><a href="#q1">1. Where a change counts from</a><a href="#q2">2. A changed week in the week view</a><a href="#q3">3. The change on the activity page</a><a href="#q4">4. The Work chart on a plain tracker</a><a href="#contrast">Contrast</a></nav>
@@ -130,12 +130,12 @@
   <!-- ============================== 2 ============================== -->
   <section class="question" id="q2" aria-labelledby="q2-h">
     <h2 class="title-1" id="q2-h">2. A changed week in the week view</h2>
-    <p class="body">Push Ups went from 12 to 15 reps on Wednesday. Deep Squats went from 2 to 3 sets on Wednesday (made up), to show the counting: the same 2 sets are green on Monday, 2 of 2, and yellow on Wednesday, 2 of 3. The boxes are the same in every option.</p>
-    <p class="body">A screen reader hears each day’s plan in its box’s name: “Push Ups, Tuesday 15 December, 2 of 2 sets of 12 reps” and “Push Ups, Wednesday 16 December, today, 2 of 2 sets of 15 reps”; “Deep Squats, Monday 14 December, 2 of 2 sets” and “Deep Squats, Wednesday 16 December, today, 2 of 3 sets”.</p>
+    <p class="body">Pull Ups went from 12 to 15 reps on Wednesday. Wall Squats went from 2 to 3 sets on Wednesday (made up), to show the counting: the same 2 sets are green on Monday, 2 of 2, and yellow on Wednesday, 2 of 3. The boxes are the same in every option.</p>
+    <p class="body">A screen reader hears each day’s plan in its box’s name: “Pull Ups, Tuesday 15 December, 2 of 2 sets of 12 reps” and “Pull Ups, Wednesday 16 December, today, 2 of 2 sets of 15 reps”; “Wall Squats, Monday 14 December, 2 of 2 sets” and “Wall Squats, Wednesday 16 December, today, 2 of 3 sets”.</p>
 
     <section class="option" id="o2-a" data-recommended aria-labelledby="o2-a-h">
       <div class="option-head"><h3 class="title-2" id="o2-a-h">A. The chip says the change</h3><span class="label option-tag">Option A</span></div>
-      <p class="body">“2 × 12 → 15 from Wed”: the old number in the chip’s grey, the arrow, the new number in ink at 600, as a programme’s split week says “35 → 32.5 kg” and “from Wed”. The arrow sits at the number that changed, so Deep Squats reads “2 → 3 × 2 min from Wed”. Next week the chip is “2 × 15” again.</p>
+      <p class="body">“2 × 12 → 15 from Wed”: the old number in the chip’s grey, the arrow, the new number in ink at 600, as a programme’s split week says “35 → 32.5 kg” and “from Wed”. The arrow sits at the number that changed, so Wall Squats reads “2 → 3 × 2 min from Wed”. Next week the chip is “2 × 15” again.</p>
       <p class="body">Recommended: it says the old value, the new one and the day where you already read the plan, and the row keeps its height.</p>
       <div class="panes two">
         <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage"><figure class="ph"><div class="device" data-cfg='{"kind":"week","q2":"a"}'></div></figure></div></div>
@@ -218,7 +218,7 @@
   <!-- ============================== 4 ============================== -->
   <section class="question" id="q4" aria-labelledby="q4-h">
     <h2 class="title-1" id="q4-h">4. The Work chart on a plain tracker</h2>
-    <p class="body">Push Ups’ work is its total reps: sets × reps on each day marked, week by week, for the last eight weeks. A column is outlined at the work planned and filled with green to the work done, as on a programme (K180).</p>
+    <p class="body">Pull Ups’ work is its total reps: sets × reps on each day marked, week by week, for the last eight weeks. A column is outlined at the work planned and filled with green to the work done, as on a programme (K180).</p>
     <p class="body">A plain tracker has no week numbers, so each column is labelled by its Monday, “14 Dec”, where a programme says “Wk 4”. The labels thin out to stay apart, and this week’s always shows. This week plans 85 reps: Monday and Tuesday at 24 a session, the days from Wednesday at 30, three times a week. A plain tracker plans one week at a time, so no weeks to come are drawn.</p>
 
     <section class="option" id="o4-a" data-recommended aria-labelledby="o4-a-h">

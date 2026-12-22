@@ -47,9 +47,9 @@
     { name: 'Park run', chip: 'Run', sets: 3, n: [0, 3, 0, 0] },
   ]
   const MORE = [
-    { name: 'Back extensions', chip: '3 × 2 min', sets: 3, n: [3, 0, 3, 2] },
-    { name: 'Hangs', chip: '2 × 30 s', sets: 2, n: [2, 0, 0, 2] },
-    { name: 'Forward fold', chip: '2 min', sets: 1, n: [0, 1, 0, 0] },
+    { name: 'Side leg raises', chip: '3 × 90 s', sets: 3, n: [0, 3, 2, 3] },
+    { name: 'L-sits', chip: '2 × 20 s', sets: 2, n: [0, 2, 1, 0] },
+    { name: 'Seated twist', chip: '2 min', sets: 1, n: [0, 1, 0, 0] },
   ]
   const tilt = (r, d) => ((r * 37 + d * 17 + 5) % 15) - 7
 

@@ -9,7 +9,7 @@
 //   'week'  the week view (PlannerScreen and WeekGrid, folded); q2: 'a' | 'b' | 'c'
 //   'total' a tracker's Work page (option 4C)
 //
-// Today is Wednesday 16 December 2026. The tracker is John's Strength & Mobility; Push Ups is
+// Today is Wednesday 16 December 2026. The tracker is a made-up Strength & Mobility; Pull Ups is
 // 2 × 12, changed to 15 reps from today. Nothing here is the app's code.
 ;(() => {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -32,23 +32,23 @@
   // The week view: Strength & Mobility, Mon 14 to Sun 20 December, today Wednesday.
   // sets: each day's own sets (D6); n: the sets counted each day.
   const ROWS = [
-    { name: 'Back extensions', chip: '3 × 2 min', sets: [3, 3, 3, 3, 3, 3, 3], n: [3, 0, 3, 0, 0, 0, 0] },
+    { name: 'Side leg raises', chip: '3 × 2 min', sets: [3, 3, 3, 3, 3, 3, 3], n: [0, 3, 2, 0, 0, 0, 0] },
     {
-      name: 'Push Ups', sets: [2, 2, 2, 2, 2, 2, 2], n: [2, 2, 2, 0, 0, 0, 0], from: 2,
+      name: 'Pull Ups', sets: [2, 2, 2, 2, 2, 2, 2], n: [2, 2, 2, 0, 0, 0, 0], from: 2,
       unit: 'reps', vals: [12, 12, 15, 15, 15, 15, 15],
       chipA: '2 × <span class="old">12</span> → <span class="new">15</span> from Wed',
       chipNow: '2 × 15', stretch: ['2 × 12', '2 × 15'],
       said: '2 × 12 reps, then 15 reps from Wednesday',
     },
     {
-      name: 'Deep Squats', sets: [2, 2, 3, 3, 3, 3, 3], n: [2, 0, 2, 0, 0, 0, 0], from: 2,
+      name: 'Wall Squats', sets: [2, 2, 3, 3, 3, 3, 3], n: [2, 0, 2, 0, 0, 0, 0], from: 2,
       unit: 'sets', vals: [2, 2, 3, 3, 3, 3, 3],
       chipA: '<span class="old">2</span> → <span class="new">3</span> × 2 min from Wed',
       chipNow: '3 × 2 min', stretch: ['2 × 2 min', '3 × 2 min'],
       said: '2 sets of 2 minutes, then 3 sets from Wednesday',
     },
-    { name: 'Bear Crawls', chip: '2 × 10', sets: [2, 2, 2, 2, 2, 2, 2], n: [0, 2, 0, 0, 0, 0, 0] },
-    { name: 'Club swings', chip: '3 × 10', sets: [3, 3, 3, 3, 3, 3, 3], n: [0, 3, 0, 0, 0, 0, 0] },
+    { name: 'Lunge Walks', chip: '2 × 10', sets: [2, 2, 2, 2, 2, 2, 2], n: [0, 2, 0, 0, 0, 0, 0] },
+    { name: 'Wrist curls', chip: '3 × 10', sets: [3, 3, 3, 3, 3, 3, 3], n: [0, 3, 0, 0, 0, 0, 0] },
   ]
   const tilt = (r, d) => ((r * 37 + d * 17 + 5) % 15) - 7
 
@@ -201,7 +201,7 @@
     return `<div class="scroller"><div class="page">
       <div class="topline"><a href="#" class="back">${I.left}Back to the week</a><span class="btn quiet">${I.list}Arrange sections</span></div>
       <p class="type">Exercise</p>
-      <h1 class="name-h">Push Ups</h1>
+      <h1 class="name-h">Pull Ups</h1>
       <p class="lede">${weekline}</p>
       <div class="gfield"><div class="field"><span class="label">Group</span><span class="val empty">Add to a group</span></div><p class="hint">Activities with the same group fold together under its name in the week.</p></div>
       <section class="psec" data-plan><h2>${heading}</h2><div class="content">${fields}${changeShown(o)}${control}${work}</div></section>
@@ -229,9 +229,9 @@
         <p class="wline">This week: <b>128 reps</b> of 257 reps planned.</p>
         <ul class="legend"><li><span class="sw planned" aria-hidden="true"></span>Planned</li><li><span class="sw done" aria-hidden="true"></span>Done</li></ul>
         <div class="chart" data-series="total" data-h="300"></div>
-        <p class="leftout">Back extensions, Deep Squats and Hangs count time, and Run counts days of recovery, so they are not in the total.</p>
+        <p class="leftout">Side leg raises, Wall Squats and Plank count time, and Run counts days of recovery, so they are not in the total.</p>
         <h2 class="acts-h">By activity</h2>
-        <ul class="multi"><li class="work"><h3>Push Ups, total reps</h3><p class="wline">This week: <b>78 reps</b> of 85 reps planned.</p><div class="chart" data-series="push" data-h="200"></div></li></ul>
+        <ul class="multi"><li class="work"><h3>Pull Ups, total reps</h3><p class="wline">This week: <b>78 reps</b> of 85 reps planned.</p><div class="chart" data-series="push" data-h="200"></div></li></ul>
       </div>
     </div></div>`
   }
@@ -240,10 +240,10 @@
   // The Work chart (WorkChart card), labelled by each week's Monday in place of "Wk N".
   const MONDAYS = [[26, 'Oct'], [2, 'Nov'], [9, 'Nov'], [16, 'Nov'], [23, 'Nov'], [30, 'Nov'], [7, 'Dec'], [14, 'Dec']]
   const SERIES = {
-    // Push Ups: 2 × 10 three times a week to 16 Nov, 2 × 12 from 23 Nov, 15 reps from Wed 16 Dec.
+    // Pull Ups: 2 × 10 three times a week to 16 Nov, 2 × 12 from 23 Nov, 15 reps from Wed 16 Dec.
     // This week plans Mon and Tue at 24 reps a session and the other days at 30, three times.
-    push: { unit: 'reps', label: 'Push Ups: total reps planned and done, week by week', planned: [60, 60, 60, 60, 72, 72, 72, 85], done: [60, 40, 60, 60, 72, 72, 72, 78] },
-    // Push Ups with Bear Crawls, Crab Diagonals and Club swings, added on 7 December.
+    push: { unit: 'reps', label: 'Pull Ups: total reps planned and done, week by week', planned: [60, 60, 60, 60, 72, 72, 72, 85], done: [60, 40, 60, 60, 72, 72, 72, 78] },
+    // Pull Ups with Lunge Walks, Dead Bugs and Wrist curls, added on 7 December.
     total: { unit: 'reps', label: 'Strength & Mobility: total reps planned and done, week by week', planned: [60, 60, 60, 60, 72, 72, 244, 257], done: [60, 40, 60, 60, 72, 72, 220, 128] },
   }
   const fmt = (v) => Math.round(v).toLocaleString('en-GB')

@@ -151,7 +151,7 @@
       const cls = (i) => `${i === 0 ? ' today' : ''}${i === 0 && rest ? ' rest-day rest-col' : ''}`
       const head = days.map((d, i) => `<div class="hd day${cls(i)}"><span class="nm">${d}</span>${i === 0 && rest ? '<span class="rw">rest</span>' : ''}</div>`).join('')
       const row = (n, m) => `<div class="rowname">${n} <span>${m}</span></div>` + days.map((_, i) => `<div class="cell${i === 0 && rest ? ' rest-col' : ''}"><div class="box"></div></div>`).join('')
-      return `<div class="lap"><div class="hd"></div>${head}${row('Forward fold', '2 × 3 min')}${row('Push Ups', '2 × 15')}</div>`
+      return `<div class="lap"><div class="hd"></div>${head}${row('Seated twist', '2 × 2 min')}${row('Pull Ups', '3 × 10')}</div>`
     }
     const ph = (rest) => {
       const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']

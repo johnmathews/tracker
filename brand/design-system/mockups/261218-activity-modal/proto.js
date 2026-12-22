@@ -55,7 +55,7 @@
   /* ---- The two activities. ---- */
   const ACT = {
     back: { key: 'back', kind: 'Exercise', name: 'Back extensions', amount: 'Seconds', sets: '3', reps: '120', times: '3',
-      measure: 1, notes: '15x head on the chair', equipment: 'A chair', works: 'Lower back, glutes', link: '' },
+      measure: 1, notes: 'Two seconds at the top', equipment: 'A chair', works: 'Lower back, glutes', link: '' },
     added: { key: 'added', kind: 'Exercise', name: 'Kettlebell halos', amount: 'Reps', sets: '1', reps: '1', times: '3',
       measure: 0, notes: '', equipment: '', works: '', link: '' },
     new: { key: 'new', kind: 'New exercise', name: '', amount: 'Reps', sets: '1', reps: '1', times: '3',
@@ -68,7 +68,7 @@
   function rows(o) {
     return [
       { key: 'squats', name: 'Squats', chips: ['3 × 15', '16 kg'], sets: 3, n: [3, 3, 0, 3, 0] },
-      { key: 'back', name: 'Back extensions', chips: ['3 × 2 min'], sets: 3, n: [3, 0, 3, 0, 0], note: ACT.back.notes },
+      { key: 'back', name: 'Back extensions', chips: ['3 × 2 min'], sets: 3, n: [3, 2, 0, 3, 0], note: ACT.back.notes },
       { key: 'plank', name: 'Plank', chips: ['3 × 45 s'], sets: 3, n: [3, 2, 0, 3, 0], note: 'Elbows under the shoulders.' },
       { key: 'lunges', name: 'Walking lunges', chips: ['3 × 20 steps'], sets: 3, n: [0, 3, 0, 0, 3] },
       { key: 'added', name: o.name || ACT.added.name, chips: ['1 × 1'], sets: 1, n: [], fresh: o.act === 'added' && o.modal },

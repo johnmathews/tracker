@@ -150,7 +150,7 @@ test.describe('Edit plan, 1440×900', () => {
     await toScreenFoot(page, 'exercise')
     const line = await stickLine(page)
     const n = await names(page, 'exercise')
-    const grip = (await page.getByRole('button', { name: 'Move Club swings' }).boundingBox())!
+    const grip = (await page.getByRole('button', { name: 'Move Rope swings' }).boundingBox())!
     const before = await page.evaluate(() => scrollY)
     await page.mouse.move(grip.x + 22, grip.y + 22)
     await page.mouse.down()

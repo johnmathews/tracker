@@ -1,5 +1,5 @@
 // Every row of a tracker is one height, and its boxes fill the row (K340, K341; mockup
-// 261218-week-rows). With John's ten Strength & Mobility rows, three of them with notes, each row
+// 261218-week-rows). With ten made-up Strength & Mobility rows, three of them with notes, each row
 // at every screen size is the same height, two lines tall: the name line, then the note's line,
 // blank in a row without one. A day's box is the row less 8px, from 44px to 86% of the day's
 // width or 144px, and its drawn square is the box less 12px, never under three quarters of it.
