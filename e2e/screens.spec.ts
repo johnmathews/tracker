@@ -278,7 +278,7 @@ test('a fling sprints to Cardio while it is still moving, not after (K45)', asyn
   ).toBeLessThan(endedAt)
 })
 
-test('Menu at the band’s left opens the sidebar, whose Edit plan opens Edit plan, Menu staying put; Done at the bar’s end closes it; a hold or a double-click opens nothing (K369, K371)', async ({
+test('Menu at the band’s left opens the sidebar, whose Edit plan opens Edit plan, Menu staying put; Save at the bar’s end closes it; a hold or a double-click opens nothing (K369, K371)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -334,7 +334,7 @@ test('Menu at the band’s left opens the sidebar, whose Edit plan opens Edit pl
   await expect(menu).toHaveCSS('color', colours.secondary)
 
   // A press opens the sidebar; its Edit plan: Edit plan, the bar sticky, its Menu where the
-  // band's was and Done at its end.
+  // band's was and Save at its end.
   await menu.click()
   await sidebarSettled(page)
   await sidebar.getByTestId('sidebar-edit-plan').click()
@@ -376,13 +376,13 @@ test('Menu at the band’s left opens the sidebar, whose Edit plan opens Edit pl
   await page.waitForTimeout(300)
   await expect(editing).toHaveCount(1)
 
-  // Done: back to the week.
+  // Save: back to the week.
   await done.click()
   await expect(editing).toHaveCount(0)
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
 
   // By keyboard, focus follows Menu between the band and the bar: Edit plan picked by a key puts
-  // it on Edit plan's Menu (K369), and Done by a key on the week's (K371).
+  // it on Edit plan's Menu (K369), and Save by a key on the week's (K371).
   await menu.focus()
   await page.keyboard.press('Enter')
   await sidebarSettled(page)

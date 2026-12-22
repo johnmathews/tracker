@@ -1,7 +1,7 @@
 // The week's icons since the sidebar (K368, K369, K373; once W2 and W7's gear, + and Work, K293–
 // K306): the week band holds Menu alone at its start, on a laptop a 30px icon in a 48px target, on
 // a phone 26px in 44px, level with the tracker on show's name; Edit plan's bar puts its Menu where
-// the band's stood, drawn as the band's, with Done at its end, and is the band's height, so the
+// the band's stood, drawn as the band's, with Save at its end, and is the band's height, so the
 // grid stays put as Edit plan opens and closes. Every icon is an icon alone with its name in a
 // Tooltip, or, with Settings › Labs' Names under the icons on, shows its name under it (K336).
 // The sidebar's Add and Progress follow the tracker on show; a food tracker has no Progress. Back
@@ -114,7 +114,7 @@ for (const { name, viewport, touch } of [
       await expectTooltips(page, band(page), [['Menu', 'Menu']])
     })
 
-    test('Edit plan’s bar: Menu where the band’s was, drawn as the band’s, and Done at the week’s size, each named in a Tooltip; on the week the bar’s arrows too (K336, K369, K371)', async ({
+    test('Edit plan’s bar: Menu where the band’s was, drawn as the band’s, and Save at the week’s size, each named in a Tooltip; on the week the bar’s arrows too (K336, K369, K371)', async ({
       page,
     }) => {
       await openApp(page)
@@ -356,7 +356,7 @@ test.describe('a laptop, 1280×800, with a mouse', () => {
       expect(edit.head, `${id}: the bar the band’s height`).toBeCloseTo(view.head, 0)
       expect(edit.title, `${id}: the title where it was`).toBeCloseTo(view.title, 0)
       expect(edit.days, `${id}: the days’ row where it was`).toBeCloseTo(view.days, 0)
-      // Out by Done, pressed where it is (K371).
+      // Out by Save, pressed where it is (K371).
       const d = (await page.getByTestId('bar-done').boundingBox())!
       await page.mouse.click(d.x + d.width / 2, d.y + d.height / 2)
       await page.locator('html.planner-screens').waitFor()

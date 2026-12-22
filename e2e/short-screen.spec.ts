@@ -4,7 +4,7 @@
 // which keeps the view's rows to the pixel, hiding what the view hides (an item's chips and its
 // note), keeps the bar out of sight, and makes each tracker's line Menu, the name as its field, the
 // daily target, the week (a button that brings the bar down, 2A, the bar fitting the window's
-// width) and the green Done. 760px or wider the line is above the grid too, with five rows under
+// width) and the green Save. 760px or wider the line is above the grid too, with five rows under
 // it.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { leaveSettings, openApp, rowPitch, rowsOnScreen, settle, sidebarSettled } from './support'
@@ -164,12 +164,12 @@ for (const { name, viewport } of [
         expect(await barInView(page), `${id}: the bar back`).toBe(false)
         await expect(page.locator('html.edit-screens')).toHaveCount(1)
       }
-      // Food's Done leaves Edit plan.
+      // Food's Save leaves Edit plan.
       await screenOf(page, 'diet').getByTestId('line-done-diet').tap()
       await expect(page.locator('html.planner-screens')).toHaveCount(1)
     })
 
-    test('Edit plan’s title line: Menu, the name as its field, the daily target, the week and Done; the line’s sidebar adds and deletes (K284, K374)', async ({
+    test('Edit plan’s title line: Menu, the name as its field, the daily target, the week and Save; the line’s sidebar adds and deletes (K284, K374)', async ({
       page,
     }) => {
       await openApp(page)
@@ -183,7 +183,7 @@ for (const { name, viewport } of [
         await expect(page.getByTestId(gone)).toHaveCount(0)
       await expect(title.getByRole('textbox', { name: 'Tracker name, Strength' })).toBeVisible()
       await expect(target).toBeVisible()
-      // Left to right on one line: Menu, the name, the daily target, the week, Done.
+      // Left to right on one line: Menu, the name, the daily target, the week, Save.
       const line = (await title.boundingBox())!
       let end = -Infinity
       for (const [what, at] of [

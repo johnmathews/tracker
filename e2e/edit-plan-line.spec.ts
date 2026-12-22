@@ -1,6 +1,6 @@
 // Edit plan's line since the sidebar became everyone's header (K369–K373): Menu, the tracker on
 // show's name as its field (TitleField card, K257, K262; centred in the gap, K370) and the green
-// Done (K371). The tracker's own actions are the sidebar's first group, headed by the tracker on
+// Save (K371). The tracker's own actions are the sidebar's first group, headed by the tracker on
 // show's name and following it as the screens move: Add (K368), Edit plan's Finish editing, and
 // Delete tracker (named "Delete tracker Strength", asked first, K122). A screen's title line has
 // gone off a short screen (K350, K373), so it holds no + or bin. The name field renames the tracker:
@@ -235,7 +235,7 @@ test.describe('a laptop, 1280×800: Edit plan’s name renames the tracker (Titl
   })
 })
 
-// Edit plan's line on a laptop: Menu, the name and Done, and "View current week" after the name on
+// Edit plan's line on a laptop: Menu, the name and Save, and "View current week" after the name on
 // another week (K370, K371). Each stays whole in the window, on one line the band's height, with
 // Ask on (which no longer adds to the line) and with Names under the icons too, every name uncut.
 for (const named of [false, true])
@@ -245,7 +245,7 @@ for (const named of [false, true])
     { width: 1024, height: 768, week: 'this' },
     { width: 1440, height: 900, week: 'another' },
   ]) {
-    test(`at ${width}×${height} with Ask on, on ${week} week, ${named ? 'with names' : 'icons only'}, Edit plan's line keeps Menu, the name and Done whole in the window on one line (K370, K371)`, async ({
+    test(`at ${width}×${height} with Ask on, on ${week} week, ${named ? 'with names' : 'icons only'}, Edit plan's line keeps Menu, the name and Save whole in the window on one line (K370, K371)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height })

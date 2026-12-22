@@ -1425,8 +1425,8 @@
             ? `<button class="icon-btn" type="button" data-action="fullscreen" aria-label="Full screen">${icon(ICONS.fullscreen)}</button>`
             : ''
 
-        // ---- The Sidebar (its card, K369, K373): the tracker's group under its name, Trackers,
-        // and the person's at the foot with no heading on screen. P is Programmes library's key.
+        // ---- The Sidebar (its card, K369, K373): the tracker's group under its name,
+        // Manage trackers, and the person's at the foot with no heading on screen (K375). P is Programmes library's key.
         function sidebar(state) {
           const at = state.sideFor
           const it = (paths, words, key = '', attrs = '') =>
@@ -1434,10 +1434,10 @@
           const edit = state.edit
             ? it(CHECK, 'Finish editing', 'E', ' aria-keyshortcuts="E" data-edit')
             : it(PENCIL, 'Edit plan', 'E', ' aria-keyshortcuts="E" data-edit')
-          const g1 = `<div><p class="hdg" id="sg-${at}">${TITLES[at]}</p><ul aria-labelledby="sg-${at}">${it(PLUS, ADD_WORDS[at], 'A', ' aria-keyshortcuts="A"')}${edit}${it(BIN, 'Delete tracker', '', ` aria-label="Delete tracker, ${TITLES[at]}"`)}</ul></div>`
-          const g2 = `<div><p class="hdg" id="sg-trackers">Trackers</p><ul aria-labelledby="sg-trackers">${it(LAYERS, 'New tracker')}${it(LIBRARY, 'Programmes library', 'P', ' aria-keyshortcuts="P"')}</ul></div>`
           const progress = at === 'food' ? '' : it(UP, 'Progress', '', ` aria-label="Progress of ${TITLES[at]}"`)
-          const g3 = `<ul aria-label="You">${it(CHAT, 'Ask')}${progress}${it(SLIDERS, 'Settings', 'S', ' aria-keyshortcuts="S"')}${it(PRINTER, 'Print…')}${it(USER, 'Profile', 'demo@example.com')}</ul>`
+          const g1 = `<div><p class="hdg" id="sg-${at}">${TITLES[at]}</p><ul aria-labelledby="sg-${at}">${it(PLUS, ADD_WORDS[at], 'A', ' aria-keyshortcuts="A"')}${edit}${it(CHAT, 'Ask', 'C', ' aria-keyshortcuts="C"')}${progress}</ul></div>`
+          const g2 = `<div><p class="hdg" id="sg-trackers">Manage trackers</p><ul aria-labelledby="sg-trackers">${it(LAYERS, 'New tracker', 'T', ' aria-keyshortcuts="T"')}${it(LIBRARY, 'Programmes library', 'P', ' aria-keyshortcuts="P"')}${it(BIN, 'Delete tracker', 'D', ` aria-label="Delete tracker, ${TITLES[at]}" aria-keyshortcuts="D"`)}</ul></div>`
+          const g3 = `<ul aria-label="You">${it(PRINTER, 'Print…')}${it(SLIDERS, 'Settings', 'S', ' aria-keyshortcuts="S"')}${it(USER, 'Profile', 'demo@example.com')}</ul>`
           return `<div class="scrim" data-close></div><div class="side" role="dialog" aria-modal="true" aria-label="Menu"><div class="s-head"><button type="button" class="ico" aria-label="Close the menu" data-close>${svg(X)}</button></div><div class="s-cols"><div class="s-body">${g1}${g2}</div><div class="s-foot">${g3}</div></div></div>`
         }
 

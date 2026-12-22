@@ -198,7 +198,7 @@ async function confirmDelete(): Promise<void> {
 /**
  * Where focus goes once the question closes: Cancel goes back to the bin that asked (via its
  * `data-history-delete`); a delete moves on to the next conversation's bin, else to New
- * conversation. Cancel on Delete all goes back to that button, the one that asked.
+ * conversation. Cancel on Remove all goes back to that button, the one that asked.
  */
 function deleteFocus(): HTMLElement | null {
   const target = deleting.value!

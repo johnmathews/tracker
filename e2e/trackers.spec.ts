@@ -7,7 +7,7 @@ import { openApp, pickInSidebar, settle } from './support'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
-/** Edit plan, by its key (K91): the bar is sticky and in view, with Menu and Done. */
+/** Edit plan, by its key (K91): the bar is sticky and in view, with Menu and Save. */
 async function editPlan(page: Page): Promise<void> {
   await page.keyboard.press('e')
   await page.getByTestId('bar-done').waitFor()

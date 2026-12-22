@@ -217,7 +217,7 @@ that adds a set may play the press animation picked for the account on its box, 
 Plain, calm and brief, in the second person. Small numbers in running sentences are words ("Two of
 three. One to go."), and figures stay figures in data ("10 of 12 this week"). No exclamation marks,
 no hype, no guilt: facts, then the next step. A confirmation names the thing and uses the verb
-("Delete Push-ups?", Delete), never OK or Yes. `voice.md` in the system has the rules and examples,
+("Remove Push-ups?", Remove), never OK or Yes. `voice.md` in the system has the rules and examples,
 and its corrected copy is the source for screen strings. Its "Signing in and creating an account" section
 sets the account screens' words: every account is an email, the sign-in field is "Email", a failed
 sign-in names both and blames neither, creating an account asks for an email and a password (twice) under

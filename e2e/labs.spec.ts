@@ -45,7 +45,7 @@ test('Labs saves the picked Activity sections look, and it is still there after 
 
 // Names under the icons (K336): a switch in Labs, saved with the account, so a second device on
 // the same account shows every name in the band and the bar once it reads the account again: Menu
-// on the week, the sidebar's Close, Menu and Done in Edit plan (K369, K371, K373).
+// on the week, the sidebar's Close, Menu and Save in Edit plan (K369, K371, K373).
 test('Names under the icons, turned on, shows every name in the band and the bar on a second device (K336)', async ({
   page,
   browser,

@@ -62,7 +62,7 @@
   - a click on a tracker's title puts the cursor in it: Enter or a click away saves the name, and
     Escape puts the old one back;
   - a tracker with no rows shows an **Add exercise** (or Add cardio, food or mobility) row under its day names that opens the new item page;
-  - the week's **+** (or the **A** key, on the tracker on screen; none on a programme tracker)
+  - **Add exercise** in the sidebar (or the **A** key, on the tracker on screen; none on a programme tracker)
     opens a new item page for that tracker in a modal over the dimmed week (on a phone, the whole
     screen): a name, then this week's plan, notes and details, in two columns on a laptop. Sets,
     reps and times a week sit in a small table. An exercise starts at one set of one rep, and
@@ -127,7 +127,8 @@
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
   plan, **F** is full screen, **M** or **Q** the sidebar, **P** Programmes and **S** Settings. **A** adds to the tracker on
-  show, on the week and in Edit plan. On every page, **H** or **B** goes
+  show, on the week and in Edit plan. **C** opens Ask, **T** a new tracker, and **D** removes the
+  tracker on show. On every page, **?** lists the shortcuts, **H** or **B** goes
   back and **L** forward, as the browser's buttons do. They do nothing while you type in a field or
   a dialog is open. With the sidebar open they still work: it closes first.
 - **Esc goes back** from every page the week opens: Settings, Profile, Ask, Programmes, a
@@ -173,7 +174,7 @@
   weight, and the days a plan changed during the week. Each account may ask 30 questions in
   any 24 hours by default; a chip under the box says how many are left. **History**, a panel down the left
   (a drawer on a phone), keeps every conversation on the server, synced across devices and in the
-  export: pick one to carry on, start a **New conversation**, or delete one or all. A **View**
+  export: pick one to carry on, start a **New conversation**, or remove one or all. A **View**
   switch shows the conversation as a **Document** (each question beside its answer; the default)
   or a **Conversation** (your questions in tiles on the right), and each device keeps its choice.
   Ask shows in

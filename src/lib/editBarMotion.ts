@@ -54,7 +54,7 @@ export function playEditBarMotion({
 }: EditBarMotion): void {
   if (typeof bar.animate !== 'function') return
   // A bar holding keyboard focus is already in view, floated by it (Header card, K359), and stays
-  // there when Edit plan closes from its Done button: only the page moves. On a short screen it
+  // there when Edit plan closes from its Save button: only the page moves. On a short screen it
   // stays out of sight (K284).
   const barMoves = !barStays && !bar.matches(':has(:focus-visible)')
   // The bar's own transition (its out-of-sight slide, Header card) starts on the same switch and,

@@ -3,9 +3,9 @@
 // the tracker on show's name, centred; there is no week line, and "View current week" follows the
 // name; the screen's title line goes. Menu starts the band and nothing ends it. Menu opens the
 // sidebar with Add, Edit plan and every action; in Edit plan the bar holds Menu, the name as its
-// field, centred in the gap, and the green Done. The name slides between its two places; the bar
+// field, centred in the gap, and the green Save. The name slides between its two places; the bar
 // and the page don't move. A long name drops to the section title's size, then is cut. A phone on
-// its side keeps each title line, Menu alone at its start and Done at its end in Edit plan, and
+// its side keeps each title line, Menu alone at its start and Save at its end in Edit plan, and
 // its sidebar is a column per group (K374, mockup 261222-landscape-sidebar). Measured in a real
 // layout.
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -79,7 +79,7 @@ function sizeOf(page: Page, prop: string): Promise<number> {
   }, prop)
 }
 
-/** Presses the bar's Done, as a pointer does, and waits for the week. */
+/** Presses the bar's Save, as a pointer does, and waits for the week. */
 async function leaveEditPlan(page: Page): Promise<void> {
   const box = (await bar(page).getByTestId('bar-done').boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
@@ -87,7 +87,7 @@ async function leaveEditPlan(page: Page): Promise<void> {
   await settle(page)
 }
 
-/** The middle of the gap between Edit plan's Menu and Done, where its name is centred (K370). */
+/** The middle of the gap between Edit plan's Menu and Save, where its name is centred (K370). */
 async function gapCentre(page: Page): Promise<number> {
   const menu = (await bar(page).getByTestId('bar-sidebar-toggle').boundingBox())!
   const done = (await bar(page).getByTestId('bar-done').boundingBox())!
@@ -147,7 +147,7 @@ for (const { width, height } of [
       await expect(bandName(page)).toHaveText('Cardio')
     })
 
-    test('Menu opens the sidebar; its Edit plan: Menu stays put, Done at the end, the name in the gap, nothing moves', async ({
+    test('Menu opens the sidebar; its Edit plan: Menu stays put, Save at the end, the name in the gap, nothing moves', async ({
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -225,7 +225,7 @@ for (const { width, height } of [
         expect(gaps[1]).toBeLessThanOrEqual(56)
       }
       // The press on Edit plan, and in the same frame the bar and the page: neither moves. Menu
-      // and Done are near the same width, so the name stays near the page's middle.
+      // and Save are near the same width, so the name stays near the page's middle.
       const playing = await page.evaluate(async () => {
         document.querySelector<HTMLElement>('[data-testid="sidebar-edit-plan"]')!.click()
         await new Promise((resolve) => requestAnimationFrame(resolve))
@@ -250,7 +250,7 @@ for (const { width, height } of [
         description: `${width}×${height}: ${JSON.stringify({ before, after })}`,
       })
       expect(after.menu).toEqual(before.menu)
-      // Done at the end, its right edge on the margin less 10px, Save's pale green (K371, K377).
+      // Save at the end, its right edge as far in as Menu's left, in its pale green (K371, K377, K381).
       expect(width - (after.done.x + after.done.width)).toBeCloseTo(after.menu.x, 0)
       const green = await bar(page)
         .getByTestId('bar-done')
@@ -264,7 +264,7 @@ for (const { width, height } of [
         })
       expect(green, 'Save is the pale green').toBe(true)
       expect(after.name.size).toBe(before.name.size)
-      // Centred on the page on the week (K365), in the gap between Menu and Done in Edit plan.
+      // Centred on the page on the week (K365), in the gap between Menu and Save in Edit plan.
       expect(Math.abs(before.name.centre - width / 2), 'centred on the week').toBeLessThanOrEqual(1)
       const gap = await gapCentre(page)
       expect(Math.abs(after.name.centre - gap), 'centred in the gap').toBeLessThanOrEqual(1)
@@ -280,7 +280,7 @@ for (const { width, height } of [
       // No groups: the sidebar holds them.
       await expect(bar(page).locator('[data-slot="bar-action"]')).toHaveCount(0)
       await expect(page.locator('[data-testid^="work-link-"]:visible')).toHaveCount(0)
-      // And back, by Done: the band as it was.
+      // And back, by Save: the band as it was.
       await leaveEditPlan(page)
       await page.waitForTimeout(300)
       expect(await boxOf(page.getByTestId('band-sidebar-toggle'))).toEqual(before.menu)
@@ -333,7 +333,7 @@ for (const { width, height } of [
       expect(await nameLook(bandName(page))).toEqual(week)
     })
 
-    test('by the keyboard: Menu opens the sidebar and Escape goes back to it; M and Q open and close it, focus back where it was; Edit plan’s tab order is Menu, the name, Done; Done takes focus to the week’s Menu', async ({
+    test('by the keyboard: Menu opens the sidebar and Escape goes back to it; M and Q open and close it, focus back where it was; Edit plan’s tab order is Menu, the name, Save; Save takes focus to the week’s Menu', async ({
       page,
     }) => {
       await openApp(page, { ask: true, seed: seed() })
@@ -371,7 +371,7 @@ for (const { width, height } of [
         await page.keyboard.press('Tab')
         await expect(page.getByTestId(next), next).toBeFocused()
       }
-      // Done by the keyboard: the week, focus on the band's Menu.
+      // Save by the keyboard: the week, focus on the band's Menu.
       await page.keyboard.press('Enter')
       await page.locator('html.planner-screens').waitFor()
       await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
@@ -577,7 +577,7 @@ test.describe('a phone upright, 390×844', () => {
       type: 'measured',
       description: `390×844 name centre ${before.name.centre} (band centre 195), Edit plan ${edit.centre} (gap centre ${await gapCentre(page)})`,
     })
-    // Whole, centred in the gap between Menu and Done (K370), on the band's line: no other row.
+    // Whole, centred in the gap between Menu and Save (K370), on the band's line: no other row.
     expect(edit.cut).toBe(false)
     expect(Math.abs(edit.centre - (await gapCentre(page)))).toBeLessThanOrEqual(1)
     expect(Math.abs((await middle(bar(page).getByTestId('bar-done'))) - line)).toBeLessThanOrEqual(
@@ -633,7 +633,7 @@ test.describe('a phone upright, 390×844', () => {
 test.describe('a short screen, 844×390', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
 
-  test('keeps each title line: Menu alone, the name and the week; in Edit plan the week, then Done (K374)', async ({
+  test('keeps each title line: Menu alone, the name and the week; in Edit plan the week, then Save (K374)', async ({
     page,
   }) => {
     await openApp(page, { seed: seed() })
@@ -655,7 +655,7 @@ test.describe('a short screen, 844×390', () => {
     await expect(done).toBeVisible()
     expect(await hitAtCentre(done)).toBe(true)
     const [p, d] = [(await pull.boundingBox())!, (await done.boundingBox())!]
-    // Done after the week, at the line's end, level with it; whole in the window.
+    // Save after the week, at the line's end, level with it; whole in the window.
     expect(d.x).toBeGreaterThanOrEqual(p.x + p.width - 0.5)
     expect(Math.abs(d.y + d.height / 2 - (p.y + p.height / 2))).toBeLessThan(1)
     expect(d.x + d.width).toBeLessThanOrEqual(844)
@@ -819,7 +819,7 @@ for (const { name, viewport, touch } of [
     })
   })
 
-// On a phone Menu at the band's start, and Done at its end in Edit plan, stay whole and pressable
+// On a phone Menu at the band's start, and Save at its end in Edit plan, stay whole and pressable
 // however long the name: the name gives way first, to the section title's size, then cut. On the
 // week and in Edit plan; on its side the title line has its own (K284).
 const PHONE_NAMES = ['Beginner 5x5', 'Beginner 5x5 strength and conditioning']
@@ -898,7 +898,7 @@ for (const { width, height } of [
 test.describe('a phone on its side, 844×390, a long name', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
 
-  test('the title line’s Menu, and in Edit plan its week and Done, stay whole and pressable (K374)', async ({
+  test('the title line’s Menu, and in Edit plan its week and Save, stay whole and pressable (K374)', async ({
     page,
   }) => {
     await openApp(page, { seed: seed(PHONE_NAMES[1]) })

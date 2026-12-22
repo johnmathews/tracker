@@ -58,21 +58,21 @@ const VARIANTS: readonly {
         }}</Button>
       </StateExample>
     </ExampleGroup>
-    <!-- Danger: the one red button, the activity modal's Delete (K333). -->
-    <ExampleGroup title="Danger: the activity modal’s Delete only">
+    <!-- Danger: the one red button, the activity modal's Remove (K333, K384). -->
+    <ExampleGroup title="Danger: the activity modal’s Remove, and a question that removes">
       <StateExample state="Default">
         <Button id="sg-button-danger-default" variant="danger"
-          ><Trash2 :stroke-width="1.5" />Delete</Button
+          ><Trash2 :stroke-width="1.5" />Remove</Button
         >
       </StateExample>
       <StateExample state="Focus (Tab to it)">
         <Button id="sg-button-danger-focus" variant="danger"
-          ><Trash2 :stroke-width="1.5" />Delete</Button
+          ><Trash2 :stroke-width="1.5" />Remove</Button
         >
       </StateExample>
       <StateExample state="Small">
         <Button id="sg-button-danger-sm" variant="danger" size="sm"
-          ><Trash2 :stroke-width="1.5" />Delete</Button
+          ><Trash2 :stroke-width="1.5" />Remove</Button
         >
       </StateExample>
     </ExampleGroup>

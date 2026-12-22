@@ -198,7 +198,7 @@ test.describe('no sideways scroll at 375px', () => {
     await expectNoSidewaysScroll(page)
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0)
-    // Edit plan's line: Menu, the name, Done, left to right on one line, none over another.
+    // Edit plan's line: Menu, the name, Save, left to right on one line, none over another.
     await callUpBar(page)
     const line = await boxesOf(
       '[data-testid="bar-sidebar-toggle"], [data-slot="bar"] [data-slot="title-field"], [data-testid="bar-done"]',

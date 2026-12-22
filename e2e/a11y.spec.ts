@@ -118,8 +118,8 @@ test.describe('the app passes axe', () => {
     }
   }
 
-  // The sidebar (K369), open over the week, and Edit plan's green Done (K371): on a laptop and a
-  // phone; and a phone on its side, its sidebar a column per group and Done on each line (K374).
+  // The sidebar (K369), open over the week, and Edit plan's green Save (K371): on a laptop and a
+  // phone; and a phone on its side, its sidebar a column per group and Save on each line (K374).
   for (const theme of THEMES) {
     for (const [width, height] of [
       [1280, 900],
@@ -133,7 +133,7 @@ test.describe('the app passes axe', () => {
         await expectNoAxeViolations(page)
       })
     }
-    test(`Edit plan’s Done, desktop, ${theme}`, async ({ page }) => {
+    test(`Edit plan’s Save, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
