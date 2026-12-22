@@ -1,13 +1,13 @@
-// John's Strength & Mobility tracker, week 51, as the mockup 261218-week-rows draws it: ten rows,
+// John's Strength & Mobility tracker, week 51, as the mockup 261218-week-rows drew it: ten rows,
 // three of them with notes, and the counts he had. week-sizing and name-line open it.
 import type { Page } from '@playwright/test'
 import { openApp, type Theme } from './support'
 
 const MONDAY = '2026-10-19'
 
-/** John's ten rows (the mockup's), with the notes and counts he had in week 51. */
+/** The mockup's ten rows, one of them renamed, with their notes and counts. */
 const ROWS = [
-  { id: 'sp', name: 'sideways pushups', sets: 1, reps: 1, target: 3 },
+  { id: 'sp', name: 'kneeling pushups', sets: 1, reps: 1, target: 3 },
   { id: 'ff', name: 'Forward fold', sets: 2, reps: 0, duration: 180, target: 3 },
   { id: 'bx', name: 'Back extensions', sets: 3, reps: 0, duration: 120, target: 3 },
   { id: 'pp', name: 'Push Ups', sets: 2, reps: 15, target: 3 },

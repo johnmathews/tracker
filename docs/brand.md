@@ -358,3 +358,7 @@ starts one, `mockup.py build` and `render_mockup.mjs` render it at desktop and p
 themes, and the build is published as a private artifact that John picks from and comments on.
 The first one, `261025-pen-partial-yellow`, records the choice of yellow (K18), and
 `261025-full-screen-week` the full-screen planner (K24–K26).
+
+Five decided mockups were removed on 2026-12-22: `261214-activity-groups`,
+`261218-week-rows`, `261219-box-cap`, `261219-edge-push` and `261219-name-title`. The decisions,
+cards and code comments still name them, and the decisions hold what was picked.

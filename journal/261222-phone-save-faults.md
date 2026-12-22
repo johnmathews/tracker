@@ -79,3 +79,8 @@ was updated with the two changed cards (Header, WeekGrid).
 
 A second review ran before the push. It found no fault in the code, and one browser test that would
 have passed with the old rule for "View current week". That test now fails on the old rule.
+
+## 9. Five mockups removed
+
+John asked for five decided mockups to be removed. `docs/brand.md` §11 lists them. A row in
+`e2e/tenRows.ts` has a new name, as long as the old one, since the tests that use it measure widths.
