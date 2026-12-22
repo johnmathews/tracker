@@ -42,7 +42,7 @@ jobs:
       - name: App icon is current
         run: python3 scripts/app_icon.py --check
 
-  # The browser checks (e2e/): axe in both themes and every ink, no sideways scroll at 375px, the
+  # The browser checks (e2e/): axe in both themes, no sideways scroll at 375px, the
   # focus ring, and focus clear of the sticky name column, against a build with /api mocked.
   e2e:
     runs-on: ubuntu-latest

@@ -35,7 +35,7 @@
 | --------------------------------- | --------------------------------------------------------------------------- |
 | `npm run dev`                     | Vite dev server with Vue devtools                                           |
 | `npm run build`                   | `type-check` and `build-only` in parallel; either failing fails it          |
-| `npm run build-only`              | `vite build` into `dist/` without type-checking (CI runs it last)           |
+| `npm run build-only`              | `vite build` into `dist/` without type-checking                             |
 | `npm run preview`                 | serve `dist/`                                                               |
 | `npm test`                        | run the Vitest suite once, on five workers (CI: Vitest's default)           |
 | `npm run test:watch`              | Vitest in watch mode                                                        |
@@ -154,8 +154,8 @@ GitHub runs the whole suite on every push to `main`. Run it all locally only for
 reaches every screen, such as `e2e/support.ts`, `playwright.config.ts`, the tokens or a dependency
 upgrade.
 
-`/api` is mocked with `page.route` and the
-clock is fixed to Wednesday 21 October 2026, so every run sees the same week. The mock
+`/api` is mocked with `page.route` and the clock
+is fixed to Wednesday 21 October 2026, so every run sees the same week. The mock
 (`e2e/support.ts`) answers `GET /api/state` with details by item and week (`detailsByWeek`, K194) and keeps the tracker, plan,
 mark and details writes, so a later read returns what the app wrote. `labsOn(picks)` is a `seed`
 for `openApp` that saves Today's highlight on the account (the `HeaderLabs` type: `todayBorder`,
@@ -1320,7 +1320,8 @@ listed in [api.md](api.md) §10):
 
 `vitest.config.ts` sets coverage thresholds (90% lines, functions, statements and branches, since
 2026-12-11; they were 100, 100, 99 and 98), so `npm run test:coverage` and CI fail when coverage drops below them. Coverage covers
-`src/` except `src/main.ts`, the tests themselves and the development-only `src/styleguide/`. The
+`src/` except `src/main.ts`, the tests themselves and `src/styleguide/`, which never ships and which the
+browser suite covers. The
 copied shadcn-vue source in `src/components/ui/` counts like any other code.
 
 Every test that depends on the date pins the clock with `vi.useFakeTimers({ toFake: ['Date'] })`

@@ -16,7 +16,7 @@ export default mergeConfig(
       coverage: {
         provider: 'v8',
         include: ['src/**/*.{ts,vue}'],
-        // The style guide is development-only; W13's browser suite covers it.
+        // The style guide never ships, and the browser suite covers it.
         exclude: ['src/main.ts', 'src/**/__tests__/**', 'src/styleguide/**'],
         reporter: ['text', 'html'],
         // CI fails if coverage drops below these. 90% since 2026-12-11: at 100% a test file that a

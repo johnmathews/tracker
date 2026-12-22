@@ -21,8 +21,8 @@ export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
-    // The e2e suite (playwright.config.ts) sets PLAYWRIGHT: the DevTools overlay is UI the app
-    // doesn't have, and axe and the 375px check would measure it.
+    // The dev server only: no build has the DevTools overlay, the browser suite's included.
+    // PLAYWRIGHT=1 turns it off there too, to try the app on a phone, which it slows.
     process.env.PLAYWRIGHT ? null : vueDevTools(),
     // The page title is the app's one name (src/lib/app.ts), written into index.html.
     {

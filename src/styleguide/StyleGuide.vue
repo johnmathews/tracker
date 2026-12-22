@@ -8,9 +8,9 @@ import { applyLook, lookSearch, readLook, type Look } from './look'
 
 /**
  * The living style guide (brand spec K2): every component rendered by its real source, in either
- * theme. Development builds only: src/main.ts mounts it at /styleguide instead of
- * the app. W13's browser checks (axe, 375px, the focus ring) run against it. Components are added
- * in sections.ts.
+ * theme. Never in production: src/main.ts mounts it at /styleguide instead of the app in development
+ * and in the browser suite's build, whose checks (axe, 375px, the focus ring) run against it.
+ * Components are added in sections.ts.
  */
 const root = document.documentElement
 const look = ref<Look>(readLook(location.search, root.classList.contains('dark')))
