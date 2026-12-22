@@ -102,10 +102,11 @@ labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `sr
 (`animationPen`) and Random's shuffled deck (`shuffledDeck`, `nextPressAnimation`, and `resetRandomDeck` for tests; K204, K208). `src/lib/editBarMotion.ts` (`playEditBarMotion`, K210) eases the bar and the page in and out as Edit plan opens and closes; App.vue plays it once the new layout is in, and `useScreenSprint` waits for it (`pageEasing`). The planner's screens
 (§6.6) use `src/lib/screens.ts` (a section's screen classes), `useScreenSprint`
 (`src/composables/screenSprint.ts`, never resting across two screens), `useBarEscape`
-(`src/composables/barReveal.ts`, Escape out of the floating navbar, with the bar's id, `barDown`
-and `focusEditToggle`), `useTrackerLinks` (`src/composables/trackerLinks.ts`, a tracker's Work and
-Add by the week, K296), `useTrackerOnShow` (`src/composables/trackerOnShow.ts`, the tracker on show
-that the band's icons and Edit plan's bar act on, K316), `fitBandName`
+(`src/composables/barReveal.ts`, Escape out of the floating navbar, with the bar's id and
+`barDown`), `useTrackerLinks` (`src/composables/trackerLinks.ts`, a tracker's Work and Add, which
+the sidebar, Edit plan's line and an empty tracker show, K296, K373), `useTrackerOnShow`
+(`src/composables/trackerOnShow.ts`, the tracker on show that the sidebar and Edit plan's bar act
+on, K316), `fitBandName`
 (`src/composables/barReveal.ts`, the band's name sized to fit its room, K350),
 `useKeyboardViewport` (`src/composables/useKeyboardViewport.ts`, the part of the screen a dialog
 sits in with the keyboard up, K355), `useDeleteTracker`
@@ -627,7 +628,7 @@ email), `demo` (it makes demo accounts, so the sign-in form shows Try the demo) 
 three-state: `null` until the API has said, then `true` or `false`. It loads
 after every sign-in, including a remembered user's (F9), and again when the browser comes back
 online; a failed read leaves `ask` as it was, and `askOff()` sets it false when the API answers
-503 `ask-off`. The bar's Ask button and the `#/ask` page show only while it is `true`.
+503 `ask-off`. The sidebar's Ask and the `#/ask` page show only while it is `true`.
 
 For a visitor demo the store keeps `guestUntil` (when the server deletes the account, in epoch
 seconds, from `guest.until` in `/auth/me`; remembered with the user in `tracker-session-v1`, so a
@@ -1027,9 +1028,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   `#/settings`) so it has room to grow. App reads the hash (as it does for invite and reset links).
   On a laptop it opens as a PageDialog over the week, its tabs upright down the left (K339): focus
   goes to the open tab, and Esc, × or the browser's Back closes it with focus back where it was, or
-  on the bar's Settings. Folded (under 760px wide, or upright under 1000px) it stays a page in place of the week, without
-  the Header (K52): arriving moves focus to the page's heading, and coming back puts it on the
-  Settings button. It is in tabs (K119), one per section: Appearance, Daily goal, Your data,
+  on Menu. Folded (under 760px wide, or upright under 1000px) it stays a page in place of the week, without
+  the Header (K52): arriving moves focus to the page's heading, and coming back puts it on Menu. It is in tabs (K119), one per section: Appearance, Daily goal, Your data,
   Connections and Labs, on
   Reka UI's Tabs with automatic activation, and only the open tab's section renders. Each tab has
   an address: `#/settings` and `#/settings/appearance` open Appearance, and
@@ -1701,14 +1701,15 @@ K284), where each tracker's title is a line above its grid whether the week fold
   reads the shared `currentTracker` ref (§6.6), and calls `followCurrent` on every scroll and
   resize, on mount, and again once the screens are drawn when a tracker is added or deleted; App calls
   their exposed `show(id)` where it has just rested the page on a tracker, so focus coming back
-  finds that tracker's icon: the band's Add or Work, or after the new tracker page Add tracker in Edit plan's bar (K318). The bar's
-  Delete tracker asks with `useDeleteTracker` (`src/composables/deleteTracker.ts`, K122), then
-  rests the page on the tracker that takes the screen, which the bar names, and focus stays on
-  Delete tracker; with none left it goes to Add tracker. A short screen's More menu asks the same. A Tab
+  finds Menu with the band naming that tracker, or on a short screen that tracker's own Menu
+  (`menuFor`, K373, K374). The sidebar's Delete tracker asks with `useDeleteTracker`
+  (`src/composables/deleteTracker.ts`, K122), then rests the page on the tracker that takes the
+  screen, the next or else the one before, and focus goes to Menu (`sidebarToggle()` in
+  `src/composables/sidebar.ts`, which skips a touch screen's inert copies). A Tab
   into the band can make Chrome scroll the pinned band's control into view where the band would
   be in the flow, so `WeekHeader` notes the scroll as Tab goes down and puts the page back on
-  `focusin`. Folded, the band's title sits in a three-column grid (`--band-ends-start` 78px,
-  `--band-ends-end` 34px, K304) and `fitTitle` sets a week too long for it a size smaller (K300). After
+  `focusin`. The band's name sits in three columns from Menu's edge, and `fitBandName` sets a name
+  too long for its room a size smaller, then cuts it (K350, K365). After
   a week change `App.vue` rests the tracker that was on show under the band again
   (`trackerInView`, `restOnTracker`, K234). Edit plan's bar is sticky, so the page sits below it
   and it covers nothing. The only floating bar left is `has-[:focus-visible]`, which slides the

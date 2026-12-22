@@ -14,9 +14,9 @@ import { TRACKER_TYPES } from '@/lib/trackerTypes'
 export type WorkLink = { href: string; label: string; name: string }
 
 /**
- * A tracker's Work and Add by the week (W2, mockup 261217-week-header-icons, 1A): the band's
- * icons for the tracker on show (WeekHeader), and on a short screen, which has no band, each
- * tracker's title line's (TrackerSection). One source, so both say the same.
+ * A tracker's Work and Add (W2, mockup 261217-week-header-icons, 1A): the sidebar's Add exercise
+ * and Progress for the tracker on show (AppSidebar, K373), Edit plan's line (AppNavbar) and an
+ * empty tracker's own Add (TrackerSection). One source, so all three say the same.
  *
  * - `work`: a plain tracker's Work page, "Work for Strength" (K289); a programme tracker's
  *   overview, named for its week, "Week 4 of 8. Open the programme" (K146); none for a food

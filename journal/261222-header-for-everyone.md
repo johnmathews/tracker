@@ -51,3 +51,29 @@ in landscape. He picked:
   whose subject survived reach it through the sidebar now (`sidebarKit.ts` in unit tests,
   `openSidebar`, `pickInSidebar` and `menuBox` in `e2e/support.ts`); tests of removed controls
   were deleted.
+
+## 4. Shipped
+
+- 567c74b reached main at about 02:24 CET. CI (check, api, e2e) passed at 02:45 CET and the Docker
+  workflow published both images at 02:46 CET (confirmed). At 09:45 CET the live site's bundle held
+  the new Settings hint and no `nameTitle` (confirmed: the new build is live).
+- The design-system artifact got the 27 changed cards and the new Sidebar card. The cards agent had
+  left a placeholder `lastChange.at` of 12:00Z; both stamps were set to the update time, 01:25:32Z,
+  in 50d2a00.
+
+## 5. Wrap-up
+
+- A freshness pass found the old band and bar still described in `docs/architecture.md` (the
+  band's Add and Work, the bar's Ask, Settings and Delete tracker, a short screen's More menu,
+  `focusEditToggle`, `fitTitle`) and `docs/brand.md` (the edit toggle, the gear). They describe the
+  sidebar and Menu now.
+- `--band-ends-start` and `--band-ends-end` lost their last reader with the old band's grid; both
+  are gone from `main.css`. Two comments (`trackerLinks.ts`, `App.vue`) named the old buttons.
+
+## 6. What is deliberately not done
+
+- The decision rows before K373 keep their wording; amend notes point at K373 and K374.
+- The API still accepts and stores `nameTitle` (docs/api.md), though the app no longer sends it;
+  the API was left unchanged.
+- The artifact keeps an old `project/manifest.json` that nothing links to; deleting it was not part
+  of this change.

@@ -155,11 +155,6 @@
   --this-week-gap: max(4px, calc(var(--u) * 12));
   /* Folded, the space between the band's title and the button under it. */
   --this-week-under: 4px;
-  /* Folded, the room the band's title leaves at each end of its line (W2, W7): the edit toggle's
-     and Add's 78px past the margin at the start, Work's 34px at the end. The icons sit 9px in
-     from their targets' edges, so a title up to them still keeps clear of them. */
-  --band-ends-start: 78px;
-  --band-ends-end: 34px;
   /* Folded, the band's "View current week" is a link under the title (K235): 15px on a 24px line,
      so the band grows 28px on another week. */
   --band-link-h: 24px;

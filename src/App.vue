@@ -397,7 +397,7 @@ function addAnother(): void {
 watch(newSection, (now, before) => {
   if (before) leftNew = before
 })
-/** The tracker the new tracker page just added, so the week can put focus on its Add button. */
+/** The tracker the new tracker page just added, so focus comes back to Menu naming it (K322). */
 let addedTracker: string | null = null
 function onTrackerAdded(id: string): void {
   addedTracker = id
