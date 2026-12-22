@@ -70,3 +70,12 @@ The test replays the recorded swipe; without the fix it glides to the tracker be
 
 John then repeated the swipe on the iPhone with the recorder on. The page went to 0 as the finger lifted
 on five swipes, and was put back each time before a frame was drawn. It stayed on the last tracker.
+
+## 8. Shipped
+
+John said to push. K389 and K390 went to `main` at 21:26 CET (dccc429). CI passed, the Docker workflow
+published both images, and the live site had the new version at 21:35 CET. The design system artifact
+was updated with the two changed cards (Header, WeekGrid).
+
+A second review ran before the push. It found no fault in the code, and one browser test that would
+have passed with the old rule for "View current week". That test now fails on the old rule.
