@@ -302,8 +302,12 @@ export function useRowArrange(o: RowArrangeOptions) {
       lift.value = null
       dragging.value = false
       void nextTick(() => {
+        const row = rowsIn(table).find((tr) => tr.dataset.rowKey === key)?.cells[0] ?? null
+        // Where the row stands, read before its slide: a sliding row's box is still where the
+        // finger let go (K389).
+        const stands = row?.getBoundingClientRect() ?? null
         if (motion()) slide(table, landed, SETTLE_MS, keys)
-        carryEnds(rowsIn(table).find((tr) => tr.dataset.rowKey === key)?.cells[0] ?? null)
+        carryEnds(row, stands)
       })
     }
     stop = followPress(ev, grip, { move: onMove, frame: edge, end })

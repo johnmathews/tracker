@@ -11,7 +11,7 @@ import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
 import { isRecovery, metDays as daysMet } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
-import { MAX_TRACKER_NAME, type TrackerInfo } from '@/lib/trackers'
+import { MAX_TRACKER_NAME, showsIn, type TrackerInfo } from '@/lib/trackers'
 import { TRACKER_TYPES, changedDetails, type ChipText, type Item } from '@/lib/trackerTypes'
 import { planChanges } from '@/lib/plans'
 import { durationText } from '@/lib/words'
@@ -73,8 +73,16 @@ const dayTarget = computed({
  * own week, so a press on last Saturday marks last week.
  */
 
-/** The grid's rows: every item the weeks on show plan (K244, K386), the latest week's first. */
-const items = computed(() => trackers.windowItems(id.value, planner.rowWeeks))
+/** Whether the tracker shows in a week on show. A phone's strip holds others (K252). */
+const inSight = computed(() => planner.rowWeeks.some((w) => showsIn(props.tracker, w)))
+/**
+ * The weeks the rows read: those on show (K386). A tracker in none of them, deleted or not yet
+ * made, keeps the rows of the weeks the strip holds, with no box on show, so it never looks empty
+ * (K389).
+ */
+const rowWeeks = computed(() => (inSight.value ? planner.rowWeeks : planner.weeks))
+/** The grid's rows: every item those weeks plan (K244, K386), the latest week's first. */
+const items = computed(() => trackers.windowItems(id.value, rowWeeks.value))
 
 /**
  * The days whose marked items reach the daily target (K30, K57): their names turn green,
@@ -139,10 +147,10 @@ const weekChanges = computed(
     ),
 )
 
-/** The week whose plan a row's chips read: the latest on show that plans the item. */
+/** The week whose plan a row's chips read: the latest of the rows' weeks that plans the item. */
 function rowWeek(item: Tracked): string {
-  const weeks = [...planner.weeks].reverse()
-  return weeks.find((w) => trackers.plannedIn(id.value, item.id, w)) ?? planner.weekKey
+  const weeks = [...rowWeeks.value].reverse()
+  return weeks.find((w) => trackers.plannedIn(id.value, item.id, w)) ?? weeks[0]!
 }
 
 /**
@@ -634,7 +642,7 @@ function onNameBlur(): void {
         :arrange="arrangeable"
         :groups="groupable"
         :add="
-          links.addWords.value
+          inSight && links.addWords.value
             ? { text: links.addWords.value, label: links.addLabel.value! }
             : undefined
         "

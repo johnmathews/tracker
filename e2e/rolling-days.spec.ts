@@ -231,16 +231,75 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
         const now = plans['2026-10-19']!
         plans['2026-10-12'] = [
           ...now,
-          { id: 'old', name: 'Sideways push-ups', reps: 10, target: 3 } as (typeof now)[number],
+          { id: 'old', name: 'Wall sits', reps: 10, target: 3 } as (typeof now)[number],
         ]
       },
     })
-    const old = strength(page).getByTestId('item-name').filter({ hasText: 'Sideways push-ups' })
+    const old = strength(page).getByTestId('item-name').filter({ hasText: 'Wall sits' })
     await expect(page.getByTestId('week-label')).toHaveText('19–25 October')
     await expect(old).toHaveCount(0)
     await drag(page, 40, 370)
     await expect(old).toHaveCount(1)
   })
+
+  /** Strength with `now` exercises this week and `before` last week. */
+  const openWith = (page: Page, now: number, before: number) => {
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `r${i}`,
+        name: `Exercise ${i + 1}`,
+        reps: 10,
+        target: 2,
+      }))
+    return openApp(page, {
+      seed: (s) => {
+        const plans = s.exercise.plans as Record<string, ReturnType<typeof rows>>
+        plans['2026-10-19'] = rows(now)
+        plans['2026-10-12'] = rows(before)
+      },
+    })
+  }
+  /** How far a tracker's top is under the band, and its foot under the window's. */
+  const stands = (page: Page, id: string) =>
+    page.locator(`section[data-tracker="${id}"][data-planner-screen]`).evaluate((el) => {
+      const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return { top: box.top - band.bottom, foot: box.bottom - window.innerHeight }
+    })
+  /** Rests the page on a tracker's top or its foot. */
+  async function restAt(page: Page, id: string, edge: 'top' | 'foot'): Promise<void> {
+    const by = (await stands(page, id))[edge]
+    await page.evaluate((by) => window.scrollTo(0, window.scrollY + by), by)
+    await expect.poll(async () => Math.abs((await stands(page, id))[edge])).toBeLessThanOrEqual(1)
+    await settle(page)
+  }
+
+  test('the tracker being read stays put as one above it loses rows (K389)', async ({ page }) => {
+    await openWith(page, 14, 3)
+    await restAt(page, 'cardio', 'top')
+    await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
+    await expect(strength(page).getByTestId('item-name')).toHaveCount(3)
+    await settle(page)
+    expect(Math.abs((await stands(page, 'cardio')).top)).toBeLessThanOrEqual(1)
+    await expect(page.getByTestId('band-name')).toHaveText('Cardio')
+  })
+
+  for (const before of [3, 11])
+    test(`read at its foot, a tracker of 14 rows stays on show in a week with ${before} (K389)`, async ({
+      page,
+    }) => {
+      await openWith(page, 14, before)
+      await restAt(page, 'exercise', 'foot')
+      await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
+      await expect(page.getByTestId('week-label')).toHaveText('12–18 October')
+      await expect(strength(page).getByTestId('item-name')).toHaveCount(before)
+      await settle(page)
+      await expect(page.getByTestId('band-name')).toHaveText('Strength')
+      // Inside its own screen, with none of the next tracker's in the window.
+      const at = await stands(page, 'exercise')
+      expect(at.top).toBeLessThanOrEqual(1)
+      expect(at.foot).toBeGreaterThanOrEqual(-1)
+    })
 
   test('Mon–Sun runs back weeks a day at a time, to this Sunday, and the title follows', async ({
     page,
@@ -272,8 +331,25 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
     expect(Math.abs(left / col - Math.round(left / col))).toBeLessThan(0.05)
     // Every tracker's days rest on the same day.
     expect(new Set(await lefts(page)).size).toBe(1)
-    // No week moved: the page is where it was, and the strip has no week swipe.
-    await expect(page.getByTestId('this-week-button')).toBeVisible()
+  })
+
+  test('View current week shows once no day of this week is on show (K390)', async ({ page }) => {
+    await openApp(page)
+    const label = page.getByTestId('week-label')
+    const link = page.getByTestId('band-this-week-button')
+    await expect(label).toHaveText('19–25 October')
+    await expect(link).toHaveCount(0)
+    // Swiped back five or six days, today (Wednesday 21st) is off the screen, and Monday is not.
+    await drag(page, 40, 305)
+    await expect(label).toHaveText(/^1[34]–(19|20) October$/)
+    await expect(link).toHaveCount(0)
+    // A week further back, none are.
+    await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
+    await expect(link).toHaveText('View current week')
+    // The bar the arrow is in still covers the band here, so its own link is pressed.
+    await pressInBar(page, page.getByTestId('this-week-button'))
+    await expect(label).toHaveText('19–25 October')
+    await expect(link).toHaveCount(0)
   })
 
   test('the arrows scroll 7 days, View today goes back, and earlier weeks load', async ({

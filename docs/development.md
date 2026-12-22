@@ -234,7 +234,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   240ms, and not under reduced motion. By the keyboard, Menu opens the sidebar with focus on
   the panel and no ring, Close the first Tab stop, and Escape gives it back; M and Q open and close
   it with focus back where it was, no ring on the page, and A closes it and opens the new item page
-  (K376); the name's tails are inside its box in both modes; Edit plan puts focus on the line's Menu,
+  (K376); focus goes back where it was when a key acts while the sidebar slides out (K389); the name's tails are inside its box in both modes; Edit plan puts focus on the line's Menu,
   where the item reads Finish editing, the tab order is Menu, the name, Save, and Save puts focus
   on the band's Menu. With Names under the icons, "Strength & Mobility" is centred on the week and
   in the gap (K365, K370); a long name on another week overlaps nothing in either mode, with or
@@ -530,7 +530,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   Edge push (K345): touches from John's iPhone (`phone-touches.json`) replayed at their own pace as
   touch events: a pull past an edge moves on smoothly, a quick pull moves on short of 0.32 of the
   window, a tap's finger shifting a few pixels is no pull, and a move on carries on from where it
-  was when the phone draws a frame late. The day names (K344): no row shows between the band and
+  was when the phone draws a frame late; a row the browser takes back mid-carry rests
+  the page where the row stands again (K389). The day names (K344): no row shows between the band and
   the names while a pull moves the screens, springs back or moves on; the names stand at the
   band's foot in the frame a scroll lands; the grid's own names lie over their copy while the days
   move sideways, and the copy over them once they rest. Only the tracker the band names shows in
@@ -559,7 +560,9 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   days slide and the names hold still when the window moves, and fade in with nothing sliding under
   reduced motion (K249, K250). At 390 wide a phone's strip of days (K252): Mon–Sun runs back a day
   at a time to this Sunday with the title following; the arrows scroll 7 days, View today goes
-  back, and earlier weeks load; Edit plan opens on the week on show and the strip comes back to it.
+  back, and earlier weeks load; View current week shows once no day of this week is on show (K390);
+  the page stays on the tracker being read as rows go, above it or in it (K389); Edit plan opens on
+  the week on show and the strip comes back to it.
   On its side at 750×340, Last 14 days fits every day at 18px type and Last 7 days keeps a seventh
   each, and each tracker's name heads its screen after the edit toggle, no handle pinned (K251,
   K295); on paper, Last 14 days prints all fourteen days across landscape A4 (K247).
@@ -795,7 +798,8 @@ listed in [api.md](api.md) §10):
   afresh; `turnTarget`, and a slow drag past a fifth of the window turning to the next stop or
   back, never past the edges of the screen it began on, with snapping off while it would, a shorter drag or a fling left to the browser, a still
   finger counting as slow, a touch stopping the glide, snapping back on when it lands or after
-  `GLIDE_MS`, and a jump when motion is reduced; `restOn` (a screen's top, its foot or the
+  `GLIDE_MS`, and a jump when motion is reduced; the page put back when the
+  browser moves it as the snap points return after a sideways swipe (`unguard`); `restOn` (a screen's top, its foot or the
   element in the middle, never across two) and `focusOnScreen` resting the page before focusing
   with `preventScroll`; `screenInView` and `restOnScreen`; `tallAbove`, and a touch from a screen's
   top freeing a tall screen above until the page rests, and the sprint waiting while the page
@@ -941,7 +945,7 @@ listed in [api.md](api.md) §10):
 - `src/stores/__tests__/plannerStrip.spec.ts`: the strip of days on a phone (K252): on only on a
   phone and out of Edit plan, its days back from today (Mon–Sun: this Sunday), more weeks loading
   once per ask with the last day kept, midnight, its title, the arrows, Edit plan from it and back,
-  signing out, and the weeks it spans.
+  signing out, the weeks it spans, and when View current week and View today show (K390).
 - `src/lib/__tests__/rowOrder.spec.ts`: a tracker's rows with its groups (K276 to K282): a
   group's name (trimmed, 1 to 40, one group whatever its case), blocks and rows, joining a group at
   its top in its spelling, grouping by a drop, renaming (merging into a group of that name), and
@@ -1246,7 +1250,8 @@ listed in [api.md](api.md) §10):
   "Name" in it (K258), no line under the name (K324), every row with Recent weeks empty and no
   Delete, Notes with "Add notes" (K262), one set of one rep three times a week and Bodyweight, the
   type's arrangement with the plan always shown, another week's heading; Enter or a click
-  away from a name adding the item with the plan, notes and details typed before it, the page
+  away from a name adding the item with the plan, notes and details typed before it, a press on Save
+  that ends in no click too (K389), the page
   becoming the item's at its address, each field then saving as it is left; nothing added without
   a name or on Escape; a number with an error going in as the kind's start and kept to fix, notes
   or a detail too long kept unsaved; a timed, each-side, steps, run, mobility, cardio and food item.
@@ -1300,7 +1305,9 @@ listed in [api.md](api.md) §10):
   tracker, nothing under the last row on a press there, and no Work link left on the title line
   (K289, K369, K373); the sidebar's Delete tracker, named for the tracker on show, last in
   Manage trackers and following it to the next screen, the bar and the title line
-  holding none, and only New tracker while no tracker is on show (K316, K369); Delete tracker
+  holding none, and only New tracker while no tracker is on show (K316, K369); on a phone's strip, a
+  tracker in none of the weeks on show keeping its rows with no Add, and a row's words read from
+  those weeks (K389); Delete tracker
   (K122: asking first, Cancel keeping it with focus on Menu, gone from this week and the weeks
   after, the week before keeping it with its marks, the page resting on the tracker before when
   the last goes, focus on Menu each time, and nothing ended when the week changes while it asks);

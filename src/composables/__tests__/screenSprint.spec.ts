@@ -27,6 +27,7 @@ import {
   currentTracker,
   followCurrent,
   forgetCurrent,
+  holdTracker,
   showTracker,
   rubberBand,
   MomentumWatch,
@@ -1009,6 +1010,33 @@ describe('useScreenSprint', () => {
       scrollToY(600)
       vi.advanceTimersByTime(REST_MS + SPRINT_MS + 50)
       expect(scrollTo).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('holds the page on the tracker being read once its rows get fewer, but not while it moves (K389)', () => {
+      touchScreen()
+      const wrapper = holder()
+      const [ex, food] = document.querySelectorAll<HTMLElement>('[data-planner-screen]')
+      ex!.dataset.tracker = 'exercise'
+      food!.dataset.tracker = 'diet'
+      // Exercises still fills the window: the page stays.
+      scrollToY(450)
+      holdTracker('exercise')
+      expect(scrollTo).not.toHaveBeenCalled()
+      // Its foot is now 500px up the window: the page goes to its last stop. Not under a finger.
+      scrollToY(1000)
+      window.dispatchEvent(new Event('touchstart'))
+      holdTracker('exercise')
+      expect(scrollTo).not.toHaveBeenCalled()
+      window.dispatchEvent(new Event('touchend'))
+      holdTracker('exercise')
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'auto' })
+      // On its way to Food, a slide goes on, and Food stays the current tracker.
+      scrollTo.mockClear()
+      sprintTo(1300)
+      holdTracker('exercise')
+      expect(scrollTo).not.toHaveBeenCalled()
+      expect(currentTracker.value).toBe('diet')
       wrapper.unmount()
     })
 
@@ -2165,6 +2193,31 @@ describe('useScreenSprint', () => {
       finger('touchmove', 600, 230) // sideways
       finger('touchend', 600, 230)
       expect(all().map((el) => el.style.scrollSnapAlign)).toEqual(['', '', '', ''])
+    })
+
+    it('stays on its tracker when the browser moves the page as the snap points come back', () => {
+      // John's iPhone, 2026-12-22: after a sideways swipe on the last tracker, the page went from
+      // 2623 to 0 as the other trackers' snap points were put back, and glided to the one before.
+      let y = 2100 // Food's top
+      let held = false
+      Object.defineProperty(window, 'scrollY', {
+        configurable: true,
+        get: () => {
+          const now = all().some((el) => el.style.scrollSnapAlign === 'none')
+          if (held && !now) y = 0 // the layout that brings the points back
+          held = now
+          return y
+        },
+      })
+      scrollTo.mockImplementation((o: ScrollToOptions) => void (y = o.top!))
+      finger('touchstart', 300, 32)
+      finger('touchmove', 303, 62)
+      expect(all().map((el) => el.style.scrollSnapAlign)).toEqual(['none', 'none', '', 'none'])
+      expect(window.scrollY).toBe(2100)
+      finger('touchend', 303, 189)
+      arrive()
+      expect(scrollTo.mock.calls.map(([o]) => o)).toEqual([{ top: 2100, behavior: 'instant' }])
+      expect(window.scrollY).toBe(2100)
     })
 
     it('decides on the first move alone, and leaves a sideways swipe to the week (K231)', () => {

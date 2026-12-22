@@ -486,9 +486,19 @@ function guard(keep: HTMLElement): void {
     }
   }
 }
+/**
+ * Put the snap points back, with the page where it was. WebKit on an iPhone can move the page as
+ * they come back: on John's it went from the last tracker's top to the top of the page, and the
+ * script, finding it there, glided on to another tracker (2026-12-22). So the page is laid out at
+ * once, and put back if that moved it.
+ */
 function unguard(): void {
+  if (!guarded.length) return
+  const y = window.scrollY
   for (const el of guarded) setStyle(el, 'scroll-snap-align', '')
   guarded = []
+  document.documentElement.getBoundingClientRect() // lays the page out
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' })
 }
 
 /**
@@ -656,6 +666,8 @@ function snapOn(): void {
 let carrying = false
 /** Places the page as at rest (useScreenSprint's own), while the screens are on. */
 let placeAtRest: (() => void) | null = null
+/** Whether a finger, a sprint, a glide or a pull is moving the page now (useScreenSprint's own). */
+let pageMoving: (() => boolean) | null = null
 
 /** A row is picked up: the page is the carry's to scroll. */
 export function carryStarts(): void {
@@ -679,20 +691,20 @@ export function carryBounds(el: Element): Reach | null {
 /**
  * The row is let go, the rows drawn in their new order. On a touch screen the page may only rest at
  * a snap position, and left to itself the browser takes the nearest, which can put the row out of
- * sight: the page goes to the nearest one that shows `row`, and is placed there as at rest.
+ * sight: the page goes to the nearest one that shows `row`, and is placed there as at rest. `own` is
+ * the row's box where it stands, since the row itself may be sliding there.
  */
-export function carryEnds(row: Element | null): void {
+export function carryEnds(row: Element | null, own: DOMRect | null): void {
   carrying = false
   const screen = row?.closest('[data-planner-screen]')
   const rested = () => placeAtRest?.()
-  if (!row || !screen || !touchSnaps()) {
+  if (!row || !own || !screen || !touchSnaps()) {
     snapOn()
     rested()
     return
   }
   const y = window.scrollY
   const box = screen.getBoundingClientRect()
-  const own = row.getBoundingClientRect()
   const top = snapShowing(
     { top: box.top + y, bottom: box.bottom + y },
     { top: own.top + y, bottom: own.bottom + y },
@@ -1194,6 +1206,31 @@ export function restOnTracker(id: string): void {
       (s) => s.dataset.tracker === id,
     ) ?? screenInView()
   if (screen) restOnScreen(screen)
+}
+
+/**
+ * Keep the page on tracker `id` as the screens' rows change under it (K389): a phone's strip rests
+ * on other weeks, and a tall screen read at its foot can become too short to reach the window,
+ * where the browser's snap goes on to the next tracker. The page goes to the nearest place it may
+ * rest on the tracker's own screen; it stays where it is while that screen still fills the window,
+ * and while the page is on its way somewhere, by a finger or by itself.
+ */
+export function holdTracker(id: string): void {
+  if (pageMoving?.()) return
+  const screen = [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')].find(
+    (s) => s.dataset.tracker === id,
+  )
+  if (!screen) return
+  const band = bandHeight()
+  const height = window.innerHeight
+  const box = screen.getBoundingClientRect()
+  if (box.top <= band + 1 && box.bottom >= height - 1) return
+  const y = window.scrollY
+  const snaps = snapsOn({ top: box.top + y, bottom: box.bottom + y }, band, height)
+  const top = snaps.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a))
+  restingOn = screen
+  window.scrollTo({ top, behavior: 'auto' })
+  setCurrent(id, true)
 }
 
 /**
@@ -2376,6 +2413,7 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       touchMoving = false
       rest()
     }
+    pageMoving = () => carrying || finger || sprinting() || gliding !== null || pulled.length > 0
     window.addEventListener('scrollend', onScrollEnd, { passive: true })
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
@@ -2398,6 +2436,7 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     observer.disconnect()
     sizes?.disconnect()
     placeAtRest = null
+    pageMoving = null
     carrying = false
     for (const end of ends) end.copy.remove()
     ends = []

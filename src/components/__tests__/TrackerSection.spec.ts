@@ -1336,6 +1336,86 @@ describe('a rolling window (K243, K244)', () => {
   })
 })
 
+describe('a phone’s strip of days, whose rows are the weeks on show’s (K252, K386, K389)', () => {
+  const LAST = '2026-10-12'
+  // jsdom scrolls nothing, and has no scrollTo.
+  beforeEach(() => {
+    Element.prototype.scrollTo = (() => {}) as Element['scrollTo']
+  })
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollTo
+  })
+  /** The app on a phone in Mon–Sun: the strip holds four weeks, this one on show. */
+  async function onPhone(state: CachedState): Promise<ReturnType<typeof usePlannerStore>> {
+    mountApp(state)
+    const planner = usePlannerStore()
+    planner.stripScreen = true
+    await settle()
+    return planner
+  }
+  const emptyAdd = (id: string) => grid(id).find('[data-testid="empty-add"]').exists()
+
+  it('keeps a deleted tracker’s rows, with no box this week and no Add', async () => {
+    const state = withFour()
+    state.sections.xup!.plans = { [LAST]: state.sections.xup!.plans[WEEK]! }
+    state.trackers.find((t) => t.id === 'xup')!.endWeek = WEEK
+    const planner = await onPhone(state)
+    expect(planner.rowWeeks).toEqual([WEEK])
+    expect(emptyAdd('xup')).toBe(false)
+    expect(names('xup')).toEqual(['Dips'])
+    // Its boxes are in the weeks it had, none in this one.
+    expect(
+      cells('xup', 'Dips').some((c) => / 1[2-8] October/.test(c.attributes('aria-label')!)),
+    ).toBe(true)
+    expect(
+      cells('xup', 'Dips').some((c) => /(19|2\d) October/.test(c.attributes('aria-label')!)),
+    ).toBe(false)
+  })
+
+  it('keeps the rows of a tracker made this week as the strip goes back before it', async () => {
+    const state = withFour()
+    state.trackers.find((t) => t.id === 'xup')!.startWeek = WEEK
+    const planner = await onPhone(state)
+    expect(names('xup')).toEqual(['Dips'])
+    planner.setStripRest('2026-10-18')
+    await settle()
+    expect(planner.rowWeeks).toEqual([LAST])
+    expect(names('xup')).toEqual(['Dips'])
+  })
+
+  it('offers no Add on a tracker with nothing in it, but in a week it has', async () => {
+    const state = withFour()
+    state.trackers.find((t) => t.id === 'xup')!.startWeek = WEEK
+    state.sections.xup!.plans = {}
+    const planner = await onPhone(state)
+    expect(emptyAdd('xup')).toBe(true)
+    planner.setStripRest('2026-10-18')
+    await settle()
+    expect(emptyAdd('xup')).toBe(false)
+  })
+
+  it('reads a row’s plan and its change from the weeks on show, not a later one', async () => {
+    const state = emptyState()
+    // 2 × 10 last week; this week 2 × 12, then 2 × 15 from Wednesday.
+    const pushUps = (reps: number) => ({ id: 'pu', name: 'Push Ups', sets: 2, reps, target: 3 })
+    state.sections.exercise.plans = { [LAST]: [pushUps(10)], [WEEK]: [pushUps(15)] }
+    state.sections.exercise.days = {
+      [WEEK]: { '0': { pu: { reps: 12 } }, '1': { pu: { reps: 12 } } },
+    }
+    const planner = await onPhone(state)
+    const chips = () =>
+      grid('exercise')
+        .findAll('[data-slot="chip"]')
+        .map((c) => c.text())
+        .join(' ')
+    expect(chips()).toContain('from Wed')
+    planner.setStripRest('2026-10-18')
+    await settle()
+    expect(chips()).not.toContain('from Wed')
+    expect(chips()).toContain('2 × 10')
+  })
+})
+
 describe('moving rows in Edit plan (K276)', () => {
   it('gives each row a grip there and nowhere else, and saves a move as the week’s plan', async () => {
     mountApp(withCardio())

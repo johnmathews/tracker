@@ -41,6 +41,7 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import {
   focusOnScreen,
   restOnScreen,
+  holdTracker,
   restOnTracker,
   screenInView,
   trackerInView,
@@ -50,7 +51,7 @@ import { useShortcuts } from '@/composables/shortcuts'
 import { shortcutList } from '@/lib/shortcutList'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
-import { sidebarOpen, sidebarReturn, sidebarToggle } from '@/composables/sidebar'
+import { sidebarHasFocus, sidebarReturn, sidebarToggle } from '@/composables/sidebar'
 import { isDark } from '@/lib/theme'
 import { playEditBarMotion } from '@/lib/editBarMotion'
 import { forgetViewRows, rememberViewRows } from '@/lib/viewRows'
@@ -647,6 +648,23 @@ watch(
   },
   { flush: 'post' },
 )
+// The same as a phone's strip rests on other weeks, whose rows can make a screen shorter (K389).
+let trackerRead: string | null = null
+const stripRows = () => (store.strip ? store.rowWeeks.join() : null)
+watch(
+  stripRows,
+  (now, before) => {
+    trackerRead = screens.value && now && before ? trackerInView() : null
+  },
+  { flush: 'sync' },
+)
+watch(
+  stripRows,
+  () => {
+    if (trackerRead) holdTracker(trackerRead)
+  },
+  { flush: 'post' },
+)
 
 // Back and forward through the app's pages, signed in, on every page (K105): H or B goes back, L
 // forward, as the browser's own buttons do. F stays Full screen on the week (K91).
@@ -674,7 +692,7 @@ useShortcuts(() =>
         h: () => history.back(),
         l: () => history.forward(),
         '?': () => {
-          shortcutsReturn = sidebarOpen.value ? sidebarReturn() : null
+          shortcutsReturn = sidebarHasFocus() ? sidebarReturn() : null
           shortcutsOpen.value = true
         },
       }

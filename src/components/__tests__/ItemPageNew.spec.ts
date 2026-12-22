@@ -135,6 +135,64 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(wrapper!.emitted('close')).toHaveLength(1)
   })
 
+  /** A press on Save that takes focus from the name, as a browser's does, down only. */
+  async function pressSave(button = 0): Promise<HTMLElement> {
+    const save = wrapper!.get<HTMLElement>('[data-testid="item-save-button"]').element
+    save.getBoundingClientRect = () => new DOMRect(100, 100, 80, 44)
+    save.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button, clientX: 140, clientY: 120 }),
+    )
+    nameField().element.blur()
+    await nextTick()
+    return save
+  }
+  const letGo = async (type: 'pointerup' | 'pointercancel', clientY: number) => {
+    window.dispatchEvent(new PointerEvent(type, { clientX: 140, clientY }))
+    await flushPromises()
+  }
+
+  it.each([
+    ['slides off it', () => letGo('pointerup', 400)],
+    ['the browser takes back', () => letGo('pointercancel', 120)],
+  ])('adds the name typed when a press on Save %s (K389)', async (_how, end) => {
+    mountPage()
+    await typeName('Lunges')
+    await pressSave()
+    expect(trackerView('exercise').items.some((it) => it.name === 'Lunges')).toBe(false)
+    await end()
+    expect(trackerView('exercise').items.filter((it) => it.name === 'Lunges')).toHaveLength(1)
+    expect(wrapper!.emitted('close')).toBeUndefined()
+  })
+
+  it('adds the name typed when a right-click on Save takes the focus (K389)', async () => {
+    mountPage()
+    await typeName('Lunges')
+    await pressSave(2)
+    expect(trackerView('exercise').items.filter((it) => it.name === 'Lunges')).toHaveLength(1)
+  })
+
+  it('adds the name at the next press or key when no click follows a press on Save (K389)', async () => {
+    mountPage()
+    await typeName('Lunges')
+    await pressSave()
+    await letGo('pointerup', 120)
+    // A click may still come: on a touch screen the focus moves only after the finger lifts.
+    expect(trackerView('exercise').items.some((it) => it.name === 'Lunges')).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }))
+    await flushPromises()
+    expect(trackerView('exercise').items.filter((it) => it.name === 'Lunges')).toHaveLength(1)
+  })
+
+  it('says “Enter a name.” when a whole press on Save takes the focus from an empty one', async () => {
+    mountPage()
+    const save = await pressSave()
+    await letGo('pointerup', 120)
+    save.click()
+    await flushPromises()
+    expect(wrapper!.text()).toContain('Enter a name.')
+    expect(wrapper!.emitted('close')).toBeUndefined()
+  })
+
   it('stays open on Save with a field that can’t be saved, focus on it (K377)', async () => {
     mountPage()
     await typeName('Dips')

@@ -45,6 +45,11 @@ export const SIDEBAR_KEYS = ['m', 'q'] as const
 export function openSidebarByKey(): boolean {
   if (document.querySelector('[data-slot="sidebar-toggle"]') === null) return false
   const focused = document.activeElement
+  // Still sliding out, with the focus in it: it comes back, and the place to go back to stays.
+  if (inSidebar(focused)) {
+    sidebarOpen.value = true
+    return true
+  }
   openSidebar(false)
   before = focused instanceof HTMLElement && focused !== document.body ? focused : null
   return true
@@ -58,9 +63,20 @@ export function closeSidebarForKey(): void {
   sidebarOpen.value = false
 }
 
+/** Whether `el` is in the sidebar, which keeps the focus while it slides out. */
+function inSidebar(el: Element | null): boolean {
+  return !!el?.closest('[data-slot="sidebar"]')
+}
+
+/** Whether the sidebar has the focus: open, or closed and still sliding out (K389). */
+export function sidebarHasFocus(): boolean {
+  return sidebarOpen.value || inSidebar(document.activeElement)
+}
+
 /**
- * Where focus goes back to from the open sidebar: Menu if the keyboard pressed it, else where it
- * was before M or Q, null for nowhere. A dialog a shortcut opens from inside gives it back there.
+ * Where focus goes back to from the sidebar, open or sliding out (`sidebarHasFocus`): Menu if the
+ * keyboard pressed it, else where it was before M or Q, null for nowhere. A dialog a shortcut
+ * opens from inside gives it back there.
  */
 export function sidebarReturn(): HTMLElement | null {
   return sidebarByKeyboard.value ? sidebarToggle() : before

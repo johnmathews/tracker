@@ -107,6 +107,40 @@ test.describe('a row carried to the window’s edge scrolls its own tracker only
       expect(Math.abs(after[edge])).toBeLessThanOrEqual(1)
       expect(after.names.at(edge === 'foot' ? -1 : 0)).toBe(name)
     })
+
+  test('a carry the browser takes back rests the page where the row stands again (K389)', async ({
+    page,
+  }) => {
+    await openApp(page, { moreExercises: 12 })
+    await page.keyboard.press('e')
+    await page.getByTestId('bar-done').waitFor()
+    await settle(page)
+    const grip = page
+      .locator('[data-planner-screen]')
+      .getByRole('button', { name: 'Move Push-ups', exact: true })
+    const box = (await grip.boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    const x = box.x + box.width / 2
+    const from = box.y + box.height / 2
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y: from }],
+    })
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y: from + ((838 - from) * i) / 10 }],
+      })
+      await page.waitForTimeout(16)
+    }
+    await expect.poll(async () => Math.abs((await seen(page)).foot)).toBeLessThanOrEqual(1)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect.poll(async () => (await seen(page)).snap).toBe('')
+    await settle(page)
+    expect((await seen(page)).names[0]).toBe('Push-ups')
+    await expect(grip).toBeInViewport({ ratio: 0.9 })
+    expect(Math.abs((await seen(page)).top)).toBeLessThanOrEqual(1)
+  })
 })
 
 // An iPad held upright folds the week too, but keeps it: the phone has a strip of days instead

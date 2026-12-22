@@ -539,13 +539,64 @@ function onNameEscape(): void {
   titleField.value?.blur()
 }
 
-/** A press on Save is on its way to its click: the name field's blur comes in between. */
+/**
+ * A press on Save is on its way to its click, and the name field's blur comes in between: the blur
+ * waits (`leftName`), so Save can say that a name is missing (`finish`). A press that ends in no
+ * click (let go off Save, taken back by the browser) does what the blur put off, so a slip of the
+ * finger loses no name (K389).
+ */
 let pressingSave = false
+let leftName = false
+/** Stops listening for the end of the press on Save. */
+let savePress: AbortController | null = null
+
+function onSavePress(ev: PointerEvent): void {
+  // Only the primary button clicks: a right-click leaves the name as any press away does.
+  if (ev.button !== 0) return
+  const save = ev.currentTarget as HTMLElement
+  pressingSave = true
+  savePress?.abort()
+  savePress = new AbortController()
+  const { signal } = savePress
+  const onUp = (up: PointerEvent): void => {
+    if (up.pointerId !== ev.pointerId) return
+    const box = save.getBoundingClientRect()
+    const onSave =
+      up.clientX >= box.left &&
+      up.clientX <= box.right &&
+      up.clientY >= box.top &&
+      up.clientY <= box.bottom
+    if (!onSave) endSavePress()
+  }
+  const onCancel = (gone: PointerEvent): void => {
+    if (gone.pointerId === ev.pointerId) endSavePress()
+  }
+  window.addEventListener('pointerup', onUp, { capture: true, signal })
+  window.addEventListener('pointercancel', onCancel, { capture: true, signal })
+  // Let go on Save, the click is still to come, on a touch screen with the blur just before it. If
+  // none does, the next press or key ends the wait.
+  window.addEventListener('pointerdown', endSavePress, { capture: true, signal })
+  window.addEventListener('keydown', endSavePress, { capture: true, signal })
+}
+
+/** The press on Save is over: a blur that waited for it is done now, unless Save does its work. */
+function endSavePress(): void {
+  const left = leftName
+  dropSavePress()
+  if (left) leaveName()
+}
+function dropSavePress(): void {
+  savePress?.abort()
+  savePress = null
+  pressingSave = leftName = false
+}
 
 /** A click away saves (a new item's adds it); from an empty name, it puts the old name back. */
 function onNameBlur(): void {
-  // A press on Save took the focus: Save says that a name is missing (finish).
-  if (pressingSave) return
+  if (pressingSave) leftName = true
+  else leaveName()
+}
+function leaveName(): void {
   if (isNew.value) {
     add()
     return
@@ -587,7 +638,7 @@ async function remove(ev: MouseEvent): Promise<void> {
  * error, says so and keeps the page open, focus on it.
  */
 async function finish(): Promise<void> {
-  pressingSave = false
+  dropSavePress()
   if (isNew.value ? add() : saveName()) flush()
   else nameError.value = 'Enter a name.'
   const wrong =
@@ -819,6 +870,9 @@ const onHidden = () => {
 document.addEventListener('visibilitychange', onHidden)
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onHidden)
+  // A new item isn't added on the way out: adding it moves the address to its own page.
+  if (isNew.value) dropSavePress()
+  else endSavePress()
   flush()
 })
 
@@ -1380,8 +1434,7 @@ const filled = computed(() =>
           <Button
             variant="save"
             data-testid="item-save-button"
-            @pointerdown="pressingSave = true"
-            @pointercancel="pressingSave = false"
+            @pointerdown="onSavePress"
             @click="finish"
             ><Check :stroke-width="2.25" />Save</Button
           >

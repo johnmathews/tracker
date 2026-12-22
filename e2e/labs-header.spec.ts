@@ -546,6 +546,38 @@ for (const { width, height } of [
   })
 }
 
+for (const [name, press, close] of [
+  ['M opens it again', 'm', 'm'],
+  ['? lists the shortcuts', '?', 'Escape'],
+  ['D asks to delete', 'd', 'Escape'],
+] as const)
+  test(`focus goes back where it was when, as the sidebar slides out, ${name} (K389)`, async ({
+    page,
+  }) => {
+    await openApp(page, { ask: true, seed: seed() })
+    const box = page.locator('[data-planner-screen] [data-slot="day-mark-button"]').first()
+    await box.focus()
+    await page.keyboard.press('m')
+    await expect(sidebar(page)).toBeFocused()
+    await sidebarSettled(page)
+    // Pressed in the page, at once: closed, and still sliding out as the next key comes.
+    await page.evaluate(async (next) => {
+      const key = (k: string) =>
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+        )
+      key('m')
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      key(next)
+    }, press)
+    const opened = page.locator('[role="dialog"][data-state="open"], [role="alertdialog"]')
+    await expect(opened).toHaveCount(1)
+    await settle(page)
+    await page.keyboard.press(close)
+    await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0)
+    await expect(box).toBeFocused()
+  })
+
 test.describe('a phone upright, 390×844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 

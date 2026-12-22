@@ -24,6 +24,7 @@ import {
   focusSidebarToggle,
   sidebarByKeyboard,
   sidebarOpen,
+  sidebarHasFocus,
   sidebarReturn,
   sidebarToggle,
 } from '@/composables/sidebar'
@@ -137,7 +138,7 @@ useShortcuts(() => ({
     if (inView) show(inView)
     if (!here.value) return false
     dropPointerFocus()
-    const focused = sidebarOpen.value ? sidebarReturn() : document.activeElement
+    const focused = sidebarHasFocus() ? sidebarReturn() : document.activeElement
     const from = focused instanceof HTMLElement && focused !== document.body ? focused : null
     void deleteHere(from, from !== null)
     return true

@@ -146,6 +146,28 @@ describe('the strip’s title (K252)', () => {
     expect(p.barLabel).toBe('Week 49')
   })
 
+  it('offers View current week only once no day of this week is on show (K390)', () => {
+    // Sunday 13 December, the week's last day.
+    vi.setSystemTime(new Date(2026, 11, 13, 15, 26))
+    const p = phone('week')
+    // Sun 6 to Sat 12: today is off the screen, six days of its week are not.
+    p.setStripLive('2026-12-12')
+    expect(p.otherWeek).toBe(false)
+    // Tue 1 to Mon 7: Monday is the last of them.
+    p.setStripLive('2026-12-07')
+    expect(p.otherWeek).toBe(false)
+    p.setStripLive('2026-12-06')
+    expect(p.otherWeek).toBe(true)
+  })
+
+  it('offers View today in Last 7 days as soon as today is off the strip, whatever the week', () => {
+    const p = phone('last7')
+    // Wed 2 to Tue 8: Monday and Tuesday of this week are still on show.
+    p.setStripLive('2026-12-08')
+    expect(p.otherWeek).toBe(true)
+    expect(p.nowLabel).toBe('View today')
+  })
+
   it('keeps the live title and the resting day apart, and a resting day sets both', () => {
     const p = phone('last7')
     p.setStripLive('2026-12-05')

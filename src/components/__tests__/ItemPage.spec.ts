@@ -1872,6 +1872,30 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257,
     expect(document.activeElement).toBe(nameField().element)
   })
 
+  it('keeps a new name when a press on Save slides off it, or the page closes before a click (K389)', async () => {
+    const pressSave = async () => {
+      const save = wrapper!.get<HTMLElement>('[data-testid="item-save-button"]').element
+      save.getBoundingClientRect = () => new DOMRect(100, 100, 80, 44)
+      const at = { bubbles: true, clientX: 140, clientY: 120 }
+      save.dispatchEvent(new PointerEvent('pointerdown', at))
+      await away()
+    }
+    mountPage()
+    await typeName('Swings')
+    await pressSave()
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 140, clientY: 400 }))
+    await flushPromises()
+    expect(stored().name).toBe('Swings')
+    // The next name saves on leaving the field too.
+    await typeName('Big swings')
+    await away()
+    expect(stored().name).toBe('Big swings')
+    await typeName('Bigger swings')
+    await pressSave()
+    wrapper!.unmount()
+    expect(stored().name).toBe('Bigger swings')
+  })
+
   it('renames a cardio item and a food the same way', async () => {
     mountPage('cardio', 'ru')
     await typeName('Jogging')

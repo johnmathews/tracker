@@ -396,7 +396,8 @@ The stores start empty (showing the defaults) and never write the user's data th
 store fills them with `adopt` and saves their changes (§7).
 
 **Derived:** `monday`, `weekKey`, `currentWeekKey`, `otherWeek` (another week is on screen, so
-"View current week" shows; K130), `dates` (the week's dates, with the year when it isn't this one),
+"View current week" shows; K130; on a phone's strip in Mon–Sun, no day of this week is on show, K390;
+in Last 7 and Last 14 days, today is off screen, and it reads "View today", K246), `dates` (the week's dates, with the year when it isn't this one),
 `label` (the band's and print's title: `dates`, or "Week 46" by `weekTitle`; K131), `barLabel`
 (the same without a year), `rolling`, `weeks`, `nowLabel` and `days` (`name` "Thu", `date` "22",
 `full` "Thursday 22 October" for the DayMarks' names, `key`, `week` and `index`, `isToday`, and
@@ -410,7 +411,8 @@ columns fall in. The data stays keyed by week: `TrackerSection` passes each colu
 `index` to the trackers store's reads and writes (`markOf`, `countOf`, `restDays`, `dayCounts`,
 `toggle`, `toggleRest`, each with an optional `week` that defaults to `weekKey`), so a press on last
 Saturday saves to last week. `windowItems` gives a window's rows (every item its weeks plan, K244; on a phone's strip only the
-weeks of the days on show at rest, `rowWeeks`, K386)
+weeks of the days on show at rest, `rowWeeks`, K386; a tracker in none of those keeps the rows of
+every week the strip holds, and no Add, K389)
 and `plannedIn` whether a day's week plans an item; a day that doesn't has no box. `weekKey` is the
 week holding the last column, which Edit plan, the item pages and a programme's week link use. A
 rolling `label` is "Last 7 days" on the window ending today, else the window's dates (K246), and
@@ -1137,7 +1139,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   arrangement and hidden while arranging: Add another on an item just added there, then Remove,
   the danger Button (K333, K384) with its tooltip, then Save (K377). Options starts it (K385). Save (`finish()`) adds a new item or
   saves the name, flushes the notes and details, and emits `close`; a missing name or a field with an
-  error keeps the page open, focus on it. Remove asks through `useConfirm` ("Remove <name>?", `removes`, K384),
+  error keeps the page open, focus on it. While Save is pressed the name's blur waits for its click
+  (`onSavePress`), so Save can say a name is missing; a press that ends in no click does what the blur
+  put off (K389). A new item whose page goes away in the middle of a press is not added. Remove asks through `useConfirm` ("Remove <name>?", `removes`, K384),
   notes the week, and removes the item and leaves for the week (`leaveForWeek`) only when that
   week still shows. PageDialog's foot hides while empty, so an item not in the week and a programme's
   activity show Options alone; a new item's holds Options and Save.
@@ -1543,7 +1547,8 @@ the next snap point the way it went, and snapping comes back on when it rests th
 `GLIDE_MS`. A faster finger turns snapping back on, so a fling stays iOS's own. A `touchcancel` counts as a lift.
 A finger moves on by edge push too (K345). While the page rests on a screen, `guard()` sets the
 other screens' snap points aside, so a swipe or a fling that scrolls a tracker comes back to its
-edge and never leaves it; `unguard()` restores them. At an edge, the first `touchmove` that goes
+edge and never leaves it; `unguard()` restores them, and keeps the page where it was: WebKit on an
+iPhone can move the page to its top as they come back. At an edge, the first `touchmove` that goes
 `TAP_SLOP_PX` (8px) is cancelled, since iOS lets a page cancel only a touch's first move and a
 tap's finger shifts a few pixels, and the script takes the touch: snapping goes off, and the
 screens and the copies beyond each end follow the finger by a transform damped by `rubberBand`
@@ -1715,7 +1720,10 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `focusin`. The band's name sits in three columns from Menu's edge, and `fitBandName` sets a name
   too long for its room a size smaller, then cuts it (K350, K365). After
   a week change `App.vue` rests the tracker that was on show under the band again
-  (`trackerInView`, `restOnTracker`, K234). Edit plan's bar is sticky, so the page sits below it
+  (`trackerInView`, `restOnTracker`, K234). When a phone's strip rests on other weeks and the rows
+  leave that tracker's screen too short to fill the window, `holdTracker` moves the page to the
+  nearest place it may rest on the same tracker, unless a finger, a sprint, a glide or a pull is
+  moving the page (K389). Edit plan's bar is sticky, so the page sits below it
   and it covers nothing. The only floating bar left is `has-[:focus-visible]`, which slides the
   fixed bar over the screens for the keyboard and not for focus a press left in it (K359); Escape
   takes focus out of it (`useBarEscape`).
@@ -1825,7 +1833,7 @@ Edit plan's rows move up and down the week's plan by their grips (K276). Three f
   way, and never past the row's own tracker (`carryBounds`, K387). While a row is carried
   (`carryStarts`, `carryEnds` in `screenSprint.ts`) scroll snapping is off and the screens are
   neither placed nor copied; let go on a touch screen, the page goes to the nearest place it may
-  rest that shows the row. Escape or `pointercancel` puts the row back. Let go, the grid emits `arrange`
+  rest that shows the row, measured before its slide starts, where it stands. Escape or `pointercancel` puts the row back. Let go, the grid emits `arrange`
   with the new plan, if it changed, and the carried rows settle with the Web Animations API. The
   keys work on a copy (`preview`) until Space puts the row down. Every step is announced through
   the grid's `announce` event, which TrackerSection says in a polite live region. `cancel()` puts

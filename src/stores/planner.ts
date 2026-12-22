@@ -301,14 +301,15 @@ export const usePlannerStore = defineStore('planner', () => {
   )
   const weekKey = computed(() => dateKey(monday.value))
   /**
-   * Whether another week than this one is on screen: "View current week" shows (K130). In a
-   * rolling window, any window but the one ending today: "View today" (K246).
+   * Whether another week than this one is on screen: "View current week" shows (K130), on a phone's
+   * strip once no day of this week is on show (K390). In a rolling window, any window but the one
+   * ending today: "View today" (K246).
    */
   const otherWeek = computed(() => {
     if (strip.value) {
       if (rolling.value) return !onShow.value.atEnd
-      const today = dateKey(now.value)
-      return !(dateKey(onShow.value.first) <= today && today <= dateKey(onShow.value.last))
+      // Mon–Sun's strip ends on this Sunday, so its last day on show tells (K390).
+      return dateKey(onShow.value.last) < currentWeekKey.value
     }
     return rolling.value ? weekOffset.value !== 0 : weekKey.value !== currentWeekKey.value
   })
