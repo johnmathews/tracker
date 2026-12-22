@@ -16,16 +16,20 @@ import {
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
-import { NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
+import { ASK_HREF, NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar'
 import {
+  SIDEBAR_KEYS,
+  focusBeforeSidebar,
   focusSidebarToggle,
   sidebarByKeyboard,
   sidebarOpen,
   sidebarToggle,
 } from '@/composables/sidebar'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useDeleteTracker } from '@/composables/deleteTracker'
-import { restOnTracker } from '@/composables/screenSprint'
+import { restOnTracker, screenInView } from '@/composables/screenSprint'
+import { dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
 
@@ -57,16 +61,17 @@ const progress = computed(() => {
 
 /**
  * Where focus goes as the sidebar closes. Closed by Close, Escape or the scrim, back to Menu if
- * the keyboard opened it. Closed by an item, where that item puts it: Edit plan or Done by the
+ * the keyboard pressed it, or where it was before M or Q (K376). Closed by an item, where that item puts it: Edit plan or Save by the
  * keyboard to the Menu in sight (the band's or the line's, which swap); a page, or a press,
  * nowhere from here.
  */
 let picked: { keyboard: boolean; toToggle: boolean } | null = null
 function onCloseAutoFocus(event: Event): void {
   event.preventDefault()
-  const back = picked ? picked.toToggle && picked.keyboard : sidebarByKeyboard.value
+  const item = picked
   picked = null
-  if (back) focusSidebarToggle()
+  if (item ? item.toToggle && item.keyboard : sidebarByKeyboard.value) focusSidebarToggle()
+  else if (!item) focusBeforeSidebar()
 }
 function pick(ev: MouseEvent, toToggle = false): void {
   picked = { keyboard: ev.detail === 0, toToggle }
@@ -90,45 +95,67 @@ function print(ev: MouseEvent): void {
 }
 
 /**
- * Delete tracker for the tracker on show, asked first (K122). Once it has gone the page rests on
- * the tracker that takes its screen, the next or else the one before, and focus goes to Menu.
+ * Delete tracker for the tracker on show, asked first (K122). Focus goes back to `from` when it is
+ * kept. Once it has gone the page rests on the tracker that takes its screen, the next or else the
+ * one before, and focus goes to Menu.
  */
-async function deleteHere(ev: MouseEvent): Promise<void> {
-  const tracker = here.value
-  pick(ev)
-  const button = sidebarToggle()
-  if (!tracker || !button) return
+async function deleteHere(from: HTMLElement | null, focusAfter: boolean): Promise<void> {
+  const tracker = here.value!
   const ids = trackers.shown.map((t) => t.id)
   const at = ids.indexOf(tracker.id)
   const near = ids[at + 1] ?? ids[at - 1] ?? null
-  await deleteTracker(tracker, button, () => {
+  await deleteTracker(tracker, from, () => {
     if (near !== null && trackers.shown.some((t) => t.id === near)) {
       restOnTracker(near)
       show(near)
     }
-    return sidebarToggle()
+    return focusAfter ? sidebarToggle() : null
   })
 }
+function deleteByItem(ev: MouseEvent): void {
+  pick(ev)
+  void deleteHere(sidebarToggle(), true)
+}
+
+/**
+ * D (K383): the same question, for the tracker on show; on a short screen, the one in the window
+ * (K284). Focus goes back to where the keyboard had it, and nowhere if it was nowhere, so no ring
+ * comes up on Menu (K376).
+ */
+const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+useShortcuts(() => ({
+  d: () => {
+    const inView = short.value ? screenInView()?.dataset.tracker : undefined
+    if (inView) show(inView)
+    if (!here.value) return false
+    dropPointerFocus()
+    const focused = sidebarOpen.value ? null : document.activeElement
+    const from = focused instanceof HTMLElement && focused !== document.body ? focused : null
+    void deleteHere(from, from !== null)
+    return true
+  },
+}))
 </script>
 
 <!--
   The sidebar (K369, mockup 261221-sidebar): Menu at the week band's start, or Edit plan's line's,
-  opens it over the week. Three groups by what they act on (John, 2026-12-21): the tracker on show,
-  under its name (Add exercise, Edit plan or Finish editing, Delete tracker); every tracker,
-  "Trackers" (New tracker, Programmes library); and the person, pinned to the foot with no heading
-  on screen ("You" for a screen reader, K372): Ask, Progress, Settings, Print…, Profile, last.
+  opens it over the week. Three groups (John, 2026-12-22, K375): the tracker on show, under its
+  name (Add exercise, Edit plan or Finish editing, Ask, Progress); "Manage trackers" (New tracker,
+  Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
+  no heading on screen ("You" for a screen reader, K372): Print…, Settings, Profile, last.
   Picking an item closes it. Ask shows only once the API answers questions; Add exercise only for a
   tracker that takes one (not a programme's); Progress only for a tracker with a Work page, and
   Programme for a programme's. Full screen has no item: F still works. The keys stay, each shown
-  at its item's end: A, E, P on Programmes library (K178; Print… has none, ⌘P is the browser's)
-  and S; M opens and closes the sidebar (K372). On a short screen each tracker's line has its own
-  Menu, which opens the sidebar for that tracker (K374).
+  at its item's end: A, E, C on Ask, T on New tracker, D on Delete tracker (K383), P on Programmes
+  library (K178) and S; Print… has none, ⌘P is the browser's. Each works with the sidebar open,
+  which closes first; M or Q opens and closes it (K372, K376), and ? lists them all (K383). On a
+  short screen each tracker's line has its own Menu, which opens the sidebar for that tracker (K374).
 -->
 <template>
   <Sidebar
     v-model:open="sidebarOpen"
     :named="store.iconNames"
-    toggle-key="m"
+    :toggle-keys="SIDEBAR_KEYS"
     @close-auto-focus="onCloseAutoFocus"
   >
     <SidebarGroup v-if="here" :label="here.name">
@@ -140,42 +167,58 @@ async function deleteHere(ev: MouseEvent): Promise<void> {
         >{{ store.configMode ? 'Finish editing' : 'Edit plan' }}</SidebarItem
       >
       <SidebarItem
-        :aria-label="`Delete tracker, ${here.name}`"
-        :data-testid="`sidebar-delete-${here.id}`"
-        @select="deleteHere"
-        ><template #icon><Trash2 /></template>Delete tracker</SidebarItem
+        v-if="session.ask === true"
+        :href="ASK_HREF"
+        keys="C"
+        data-testid="sidebar-ask"
+        @select="pick"
+        ><template #icon><MessageCircle /></template>Ask</SidebarItem
+      >
+      <SidebarItem
+        v-if="progress"
+        :href="progress.href"
+        :aria-label="progress.label"
+        data-testid="sidebar-progress"
+        @select="pick"
+        ><template #icon><TrendingUp /></template>{{ progress.name }}</SidebarItem
       >
     </SidebarGroup>
-    <SidebarGroup label="Trackers">
-      <SidebarItem :href="NEW_TRACKER_HREF" data-testid="sidebar-new-tracker" @select="pick"
+    <SidebarGroup label="Manage trackers">
+      <SidebarItem
+        :href="NEW_TRACKER_HREF"
+        keys="T"
+        data-testid="sidebar-new-tracker"
+        @select="pick"
         ><template #icon><LayersPlus /></template>New tracker</SidebarItem
       >
       <SidebarItem :href="PROGRAMMES_HREF" keys="P" data-testid="sidebar-programmes" @select="pick"
         ><template #icon><LibraryBig /></template>Programmes library</SidebarItem
       >
+      <SidebarItem
+        v-if="here"
+        keys="D"
+        :data-testid="`sidebar-delete-${here.id}`"
+        @select="deleteByItem"
+        ><template #icon><Trash2 /></template>Delete tracker
+        <span class="sr-only">{{ here.name }}</span></SidebarItem
+      >
     </SidebarGroup>
     <template #foot>
       <SidebarGroup label="You" label-hidden>
+        <!-- With no tracker on show there is no group for it above. -->
         <SidebarItem
-          v-if="session.ask === true"
-          href="#/ask"
+          v-if="!here && session.ask === true"
+          :href="ASK_HREF"
+          keys="C"
           data-testid="sidebar-ask"
           @select="pick"
           ><template #icon><MessageCircle /></template>Ask</SidebarItem
         >
-        <SidebarItem
-          v-if="progress"
-          :href="progress.href"
-          :aria-label="progress.label"
-          data-testid="sidebar-progress"
-          @select="pick"
-          ><template #icon><TrendingUp /></template>{{ progress.name }}</SidebarItem
+        <SidebarItem data-testid="sidebar-print" @select="print"
+          ><template #icon><Printer /></template>Print…</SidebarItem
         >
         <SidebarItem :href="settingsHref()" keys="S" data-testid="sidebar-settings" @select="pick"
           ><template #icon><SlidersHorizontal /></template>Settings</SidebarItem
-        >
-        <SidebarItem data-testid="sidebar-print" @select="print"
-          ><template #icon><Printer /></template>Print…</SidebarItem
         >
         <SidebarItem
           href="#/profile"

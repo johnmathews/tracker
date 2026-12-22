@@ -210,7 +210,7 @@ const modalTitle = computed(() => {
      a time, a new item's included (K259), in each of the three looks (K326); Open in the modal
      shows it in the compact PageDialog, the name and Group in its head (K330). Under it, the plan on
      a narrow page (K348): its numbers as rows, in a tile at a phone modal's width. Notes, details, the plan, the name (K257), Remove (K120)
-     and Arrange sections (K66) work, in this page's store only; naming the new item adds it there
+     and Options (K66) work, in this page's store only; naming the new item adds it there
      too. -->
 <template>
   <ExampleGroup>

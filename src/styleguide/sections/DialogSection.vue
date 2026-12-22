@@ -109,9 +109,9 @@ const narrowOpen = ref(false)
       960u wide and the window’s height, over the scrim; on a phone, the whole screen. A new item’s
       title, “New exercise”, is for a screen reader only (titleHidden, K367).
     </p>
-    <PageDialog v-model:open="pageOpen" title="New exercise" kicker title-hidden>
-      <template #actions>
-        <Button variant="quiet"><List :stroke-width="1.5" />Arrange sections</Button>
+    <PageDialog v-model:open="pageOpen" title="New exercise" kicker title-hidden foot>
+      <template #foot>
+        <Button variant="quiet" class="mr-auto -ml-3"><List :stroke-width="1.5" />Options</Button>
       </template>
       <h2 class="title-1 mb-4 text-(length:--fs-title) leading-tight">{{ pageName }}</h2>
       <TextField id="sg-page-dialog-name" v-model="pageName" label="Name" />

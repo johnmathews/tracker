@@ -57,14 +57,14 @@ test.describe('a laptop, 1280×800', () => {
     const scrim = page.locator('[data-slot="page-dialog-scrim"]')
     await expect(scrim).toHaveCSS('opacity', '0.4')
     expect((await scrim.boundingBox())!).toEqual({ x: 0, y: 0, width: 1280, height: 800 })
-    // No "Back to the week" link: × closes it, with Arrange sections beside it.
+    // No "Back to the week" link: × closes it; Options starts the foot (K385).
     await expect(sheet(page).getByTestId('back-to-week')).toHaveCount(0)
     const close = sheet(page).getByRole('button', { name: 'Close', exact: true })
-    const arrange = sheet(page).getByRole('button', { name: 'Arrange sections' })
+    const arrange = sheet(page).getByRole('button', { name: 'Options' })
     const c = (await close.boundingBox())!
     const r = (await arrange.boundingBox())!
-    expect(r.x + r.width).toBeLessThanOrEqual(c.x + 0.5)
-    expect(Math.abs(r.y + r.height / 2 - (c.y + c.height / 2))).toBeLessThan(2)
+    expect(r.y).toBeGreaterThan(c.y + c.height)
+    expect(box.y + box.height - (r.y + r.height)).toBeLessThan(20)
     expect(c.y).toBeLessThan(box.y + 40)
     // The cursor is in the new item's name.
     await expect(nameField(page)).toBeFocused()

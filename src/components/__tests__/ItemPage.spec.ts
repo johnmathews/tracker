@@ -170,13 +170,13 @@ describe('the head', () => {
     const notesHead = section('notes').element.firstElementChild!
     expect(notesHead.getAttribute('data-slot')).toBe('item-section-head')
     expect(notesHead.firstElementChild!.tagName).toBe('H2')
-    // The foot (K332): Delete after the columns, no heading of its own; in the app, the modal's foot.
+    // The foot (K332, K377): Options, Remove and Save after the columns, no heading of its own; in the app, the modal's foot.
     const remove = section('foot')
     expect(remove.find('h2').exists()).toBe(false)
     expect(remove.element.previousElementSibling).toBe(
       page().get('[data-slot="item-columns"]').element,
     )
-    expect(remove.findAll('button').map((b) => b.text())).toEqual(['Delete'])
+    expect(remove.findAll('button').map((b) => b.text())).toEqual(['Options', 'Remove', 'Save'])
     // On paper: the head, Notes and Details; the plan and Recent weeks stay off it.
     expect(section('plan').attributes('data-noprint')).toBeDefined()
     expect(section('weeks').attributes('data-noprint')).toBeDefined()
@@ -240,7 +240,7 @@ describe('the head', () => {
     expect(page().get('[data-slot="item-columns"]').classes()).not.toContain('grid-cols-2')
   })
 
-  it('keeps Delete in the foot when the plan is hidden (K332)', () => {
+  it('keeps Remove in the foot when the plan is hidden (K332)', () => {
     usePlannerStore().setArrangement('strength', {
       order: ['plan', 'notes', 'details', 'history'],
       hidden: ['plan'],
@@ -1313,7 +1313,7 @@ describe('recent weeks', () => {
         .map((c) => c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid'))),
     ).toEqual([['item-plan'], ['item-notes', 'item-details']])
     expect(usePlannerStore().arrangementFor('strength').hidden).toEqual([])
-    // Arrange sections still lists it, shown.
+    // Options still lists it, shown.
     await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
     expect(wrapper!.find('[data-testid="item-weeks"]').exists()).toBe(true)
     await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
@@ -1363,16 +1363,15 @@ describe('arranging the sections by their tiles (K66, K334)', () => {
       .findAll<HTMLButtonElement>('[role="switch"]')
       .find((s) => s.text() === `Show ${heading}`)!
 
-  it('has Arrange sections at the right of the head’s first line, a quiet Button', () => {
+  it('has Options at the foot’s start, a quiet Button (K385)', () => {
     mountPage()
-    expect(arrange().text()).toBe('Arrange sections')
+    expect(arrange().text()).toBe('Options')
     expect(arrange().attributes('data-variant')).toBe('quiet')
     expect(arrange().find('svg').exists()).toBe(true)
-    expect(arrange().attributes('data-noprint')).toBeDefined()
-    // Outside a sheet (the style guide), it heads the page at the right; in one, it goes to the
-    // sheet's head beside × (W8, App.spec).
-    expect(arrange().element.parentElement).toBe(page().element)
-    expect(arrange().classes()).toContain('self-end')
+    const foot = page().get('[data-testid="item-foot"]')
+    expect(foot.attributes('data-noprint')).toBeDefined()
+    expect(foot.findAll('button')[0]!.element).toBe(arrange().element)
+    expect(arrange().classes()).toContain('mr-auto')
   })
 
   it('shows only the shown sections, each column in the type’s order, on every page of the type', () => {
@@ -1451,7 +1450,7 @@ describe('arranging the sections by their tiles (K66, K334)', () => {
     expect(page().find('[data-slot="item-arrange-list"]').exists()).toBe(false)
     expect(page().find('[data-testid="item-notes-shown"]').exists()).toBe(false)
     await arrange().trigger('click')
-    expect(arrange().text()).toBe('Arrange sections')
+    expect(arrange().text()).toBe('Options')
     expect(document.activeElement).toBe(arrange().element)
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Recent weeks'])
     expect(page().find('[data-slot="row-grip"]').exists()).toBe(false)
@@ -1622,7 +1621,7 @@ describe('arranging the sections by their tiles (K66, K334)', () => {
     await sw.trigger('keydown', { key: 'a' })
     expect(arrange().text()).toBe('Done')
     await sw.trigger('keydown', { key: 'Escape' })
-    expect(arrange().text()).toBe('Arrange sections')
+    expect(arrange().text()).toBe('Options')
     expect(document.activeElement).toBe(arrange().element)
     // The sections' Show switches go; Notes' Show in the week (K335) is back on its heading line.
     expect(
@@ -1641,17 +1640,17 @@ describe('arranging the sections by their tiles (K66, K334)', () => {
     }
     expect(wrapper!.find('[data-testid="item-all-hidden"]').exists()).toBe(false)
     await arrange().trigger('click')
-    // Only the foot's Delete is left: it isn't one of the sections a type arranges (K332).
+    // Only the foot is left: it isn't one of the sections a type arranges (K332).
     expect(page().findAll('section')).toHaveLength(0)
     expect(page().find('[data-slot="item-column"]').exists()).toBe(false)
     expect(section('foot').find('[data-testid="item-remove-button"]').exists()).toBe(true)
     expect(wrapper!.get('[data-testid="item-all-hidden"]').text()).toBe(
-      'Every section is hidden. Arrange sections to show one.',
+      'Every section is hidden. Press Options to show one.',
     )
   })
 })
 
-describe('the name as its field, and Delete, the same in both modes (K120, K257, K332)', () => {
+describe('the name as its field, and Remove, the same in both modes (K120, K257, K332)', () => {
   let host: VueWrapper | undefined
   beforeEach(() => {
     host = mount(ConfirmHost, { attachTo: document.body })
@@ -1688,7 +1687,7 @@ describe('the name as its field, and Delete, the same in both modes (K120, K257,
   }
 
   for (const configMode of [false, true]) {
-    it(`shows the name as its own field in the title, nothing beside it and Delete in the foot, Edit plan ${configMode ? 'on' : 'off'} (K257, K261, K332)`, () => {
+    it(`shows the name as its own field in the title, nothing beside it and Remove in the foot, Edit plan ${configMode ? 'on' : 'off'} (K257, K261, K332)`, () => {
       usePlannerStore().setConfigMode(configMode)
       mountPage()
       const h1 = wrapper!.get('h1')
@@ -1701,21 +1700,21 @@ describe('the name as its field, and Delete, the same in both modes (K120, K257,
       expect(wrapper!.find('[data-testid="item-rename"]').exists()).toBe(false)
       expect(wrapper!.find('[data-testid="item-rename-done"]').exists()).toBe(false)
       expect(h1.element.nextElementSibling).toBeNull()
-      expect(nameField().attributes('data-placeholder')).toBe('Name')
+      expect(nameField().attributes('data-placeholder')).toBe('Activity name')
       expect(section('foot').find('p, h2').exists()).toBe(false)
-      // Only Delete: Add another is for an item just added here (K332).
+      // Options, Remove and Save: Add another is for an item just added here (K332).
       expect(
         section('foot')
           .findAll('button')
           .map((b) => b.text()),
-      ).toEqual(['Delete'])
+      ).toEqual(['Options', 'Remove', 'Save'])
     })
   }
 
-  it('ends the page with Delete, the red danger Button with its trash can and tooltip (K332, K333)', () => {
+  it('ends the page with Remove, the red danger Button with its trash can and tooltip (K332, K333)', () => {
     mountPage()
     const button = section('remove-button')
-    expect(button.text()).toBe('Delete')
+    expect(button.text()).toBe('Remove')
     expect(button.attributes('data-variant')).toBe('danger')
     expect(button.classes()).toEqual(expect.arrayContaining(['bg-danger-fill', 'text-error-ink']))
     expect(button.find('svg.lucide-trash-2, svg.lucide-trash2-icon').exists()).toBe(true)
@@ -1729,15 +1728,43 @@ describe('the name as its field, and Delete, the same in both modes (K120, K257,
     expect(section('foot').element.closest('[data-slot="item-column"]')).toBeNull()
   })
 
-  it('has no field and no foot for an item not in the week, nor a foot while arranging', async () => {
+  it('has Save at the foot’s end: it saves what the fields hold and closes (K377)', async () => {
+    mountPage()
+    const button = section('save-button')
+    expect(section('foot').findAll('button').at(-1)!.element).toBe(button.element)
+    expect(button.attributes('data-variant')).toBe('save')
+    expect(button.classes()).toEqual(expect.arrayContaining(['bg-save-fill', 'text-save-ink']))
+    await typeName('Swings')
+    await button.trigger('click')
+    await flushPromises()
+    expect(stored().name).toBe('Swings')
+    expect(wrapper!.emitted('close')).toHaveLength(1)
+  })
+
+  it('says an empty name needs one, and stays open, on Save', async () => {
+    mountPage()
+    await typeName('')
+    await section('save-button').trigger('click')
+    await flushPromises()
+    expect(wrapper!.emitted('close')).toBeUndefined()
+    expect(wrapper!.text()).toContain('Enter a name.')
+    expect(stored().name).toBe('Kettlebell swings')
+  })
+
+  it('has no field and only Options in the foot for an item not in the week, and only Done while arranging', async () => {
     mountPage('diet', 'nuts') // in an older week's plan only
     expect(wrapper!.get('h1').text()).toBe('Nuts')
     expect(wrapper!.find('[data-testid="item-name-field"]').exists()).toBe(false)
-    expect(wrapper!.find('[data-testid="item-foot"]').exists()).toBe(false)
+    const foot = () =>
+      wrapper!
+        .get('[data-testid="item-foot"]')
+        .findAll('button')
+        .map((b) => b.text())
+    expect(foot()).toEqual(['Options'])
     wrapper!.unmount()
     mountPage()
     await wrapper!.get('[data-testid="item-arrange"]').trigger('click')
-    expect(wrapper!.find('[data-testid="item-foot"]').exists()).toBe(false)
+    expect(foot()).toEqual(['Done'])
   })
 
   it('saves on Enter, not as you type, and leaves the field', async () => {
@@ -1883,23 +1910,23 @@ describe('the name as its field, and Delete, the same in both modes (K120, K257,
     expect(wrapper!.get('h1').text()).toBe('Kettlebell swings')
   })
 
-  it('asks before Delete outside Edit plan; Cancel keeps the item, Delete takes it off (K332)', async () => {
+  it('asks before Remove outside Edit plan; Cancel keeps the item, Remove takes it off (K332)', async () => {
     history.replaceState(null, '', '/#/item/exercise/ks')
     mountPage()
     await section('remove-button').trigger('click')
     await flushPromises()
     const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]')!
-    expect(dialog.querySelector('h2')!.textContent).toBe('Delete Kettlebell swings?')
+    expect(dialog.querySelector('h2')!.textContent).toBe('Remove Kettlebell swings?')
     expect(dialog.querySelector('p')!.textContent).toBe(
       'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
     )
-    // The question's own Delete stays the ink button (K332); only the modal's is red (K333).
-    const yes = [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Delete')!
-    expect(yes.getAttribute('data-variant')).toBe('primary')
+    // The question's own Remove is the modal's red button too (K384).
+    const yes = [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Remove')!
+    expect(yes.getAttribute('data-variant')).toBe('danger')
     await answer('Cancel')
     expect(trackerView('exercise').items.map((e) => e.id)).toEqual(['ks', 'pu'])
     await section('remove-button').trigger('click')
-    await answer('Delete')
+    await answer('Remove')
     expect(trackerView('exercise').items.map((e) => e.id)).toEqual(['pu'])
     expect(location.hash).toBe('#/')
   })
@@ -1908,13 +1935,13 @@ describe('the name as its field, and Delete, the same in both modes (K120, K257,
     usePlannerStore().setConfigMode(true)
     mountPage('cardio', 'ru')
     await section('remove-button').trigger('click')
-    await answer('Delete')
+    await answer('Remove')
     expect(trackerView('cardio').items).toEqual([])
     expect(trackerView('cardio').plans['2026-10-12']).toHaveLength(2)
     wrapper!.unmount()
     mountPage('diet', 'fish')
     await section('remove-button').trigger('click')
-    await answer('Delete')
+    await answer('Remove')
     expect(trackerView('diet').items).toEqual([])
   })
 
@@ -1923,7 +1950,7 @@ describe('the name as its field, and Delete, the same in both modes (K120, K257,
     await section('remove-button').trigger('click')
     await flushPromises()
     usePlannerStore().weekOffset = -1
-    await answer('Delete')
+    await answer('Remove')
     expect(trackerView('exercise').plans['2026-10-19']!.map((e) => e.id)).toEqual(['ks', 'pu'])
   })
 })

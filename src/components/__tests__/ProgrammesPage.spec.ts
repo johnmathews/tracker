@@ -364,11 +364,11 @@ describe('the library’s other actions', () => {
     await byTestId('library-delete').trigger('click')
     await settle()
     const dialog = new DOMWrapper(document.querySelector<HTMLElement>('[role="alertdialog"]')!)
-    expect(dialog.text()).toContain('Delete Beginner 5×5?')
+    expect(dialog.text()).toContain('Remove Beginner 5×5?')
     expect(dialog.text()).toContain('Runs started from it keep their own copy.')
     await dialog
       .findAll('button')
-      .find((b) => b.text() === 'Delete')!
+      .find((b) => b.text() === 'Remove')!
       .trigger('click')
     await settle()
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
@@ -392,7 +392,7 @@ describe('the library’s other actions', () => {
     dialog = new DOMWrapper(document.querySelector<HTMLElement>('[role="alertdialog"]')!)
     await dialog
       .findAll('button')
-      .find((b) => b.text() === 'Delete')!
+      .find((b) => b.text() === 'Remove')!
       .trigger('click')
     await settle()
     expect(byTestId('programmes-library').text()).toContain('Can’t reach the server')

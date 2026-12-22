@@ -94,7 +94,7 @@ describe('a group’s lines (K340)', () => {
 })
 
 describe('the name column (K343)', () => {
-  it('is the widest name line, from 320u to 40% of the grid', () => {
+  it('is the widest name line, from 344u to 40% of the grid', () => {
     mountGrid()
     expect(wrapper!.get('table').classes()).toContain(
       'screen:grid-cols-[var(--grid-name-track)_repeat(var(--days),minmax(0,1fr))]',
@@ -199,17 +199,38 @@ describe('making a group in Edit plan (K280)', () => {
     wrapper!
       .findAll('[data-slot="row-grip"]')
       .find((g) => g.attributes('aria-label') === `Move ${name}`)!
-  const pointer = (type: string, clientY: number, target: EventTarget = window) =>
-    target.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true, cancelable: true }))
+  const pointer = (type: string, clientY: number, target: EventTarget = window, clientX = 0) =>
+    target.dispatchEvent(
+      new MouseEvent(type, { clientX, clientY, bubbles: true, cancelable: true }),
+    )
 
-  it('groups a row let go over another row’s middle, named after it, with a tag that says so', async () => {
+  it('groups a row slid right with the one above its place, named after it, with a tag that says so (K378)', async () => {
     mountGrid({ arrange: true })
     // Rows: Back extensions 100–200, Push Ups (folded) 200–300, Deep Squats 300–400.
     pointer('pointerdown', 350, grip('Deep Squats').element)
-    pointer('pointermove', 150)
+    // Up to under Back extensions, past Push Ups' middle: a move, and the tag says how to group.
+    pointer('pointermove', 260)
+    pointer('pointermove', 240)
     await nextTick()
-    expect(wrapper!.get('[data-slot="row-onto-tag"]').text()).toBe('Group with Back extensions')
-    pointer('pointerup', 150)
+    const tag = () => wrapper!.get('[data-slot="row-onto-tag"]').text()
+    expect(tag()).toBe('Slide right to group')
+    expect(wrapper!.find('[data-onto]').exists()).toBe(false)
+    pointer('pointermove', 240, window, 35)
+    await nextTick()
+    expect(tag()).toBe('Slide right to group')
+    pointer('pointermove', 240, window, 36)
+    await nextTick()
+    expect(tag()).toBe('Group with Back extensions')
+    expect(wrapper!.get('[data-onto]').attributes('data-row-key')).toBe('i:be')
+    // The row follows, no further than that; back to the left, it is a move again.
+    pointer('pointermove', 240, window, 90)
+    await nextTick()
+    expect(wrapper!.get('[data-lifted]').attributes('style')).toContain('--row-dx: 36px')
+    pointer('pointermove', 240, window, 10)
+    await nextTick()
+    expect(tag()).toBe('Slide right to group')
+    pointer('pointermove', 240, window, 40)
+    pointer('pointerup', 240)
     await nextTick()
     const saved = wrapper!.emitted('arrange')![0]![0] as { id: string; group?: string }[]
     expect(saved.map((it) => [it.id, it.group])).toEqual([
@@ -221,16 +242,39 @@ describe('making a group in Edit plan (K280)', () => {
     expect(wrapper!.emitted('announce')!.at(-1)![0]).toBe('Deep Squats is in Back extensions now.')
   })
 
-  it('adds a row let go over a group to its top', async () => {
+  it('adds a row slid right under a group to its top', async () => {
     mountGrid({ arrange: true })
     pointer('pointerdown', 150, grip('Back extensions').element)
-    pointer('pointermove', 250)
+    pointer('pointermove', 250, window, 40)
     await nextTick()
     expect(wrapper!.get('[data-slot="row-onto-tag"]').text()).toBe('Add to Push Ups')
     pointer('pointerup', 250)
     const saved = wrapper!.emitted('arrange')![0]![0] as { id: string; group?: string }[]
     expect(saved.map((it) => it.id)).toEqual(['be', 'pu', 'sw', 'ds'])
     expect(saved[0]!.group).toBe('Push Ups')
+  })
+
+  it('only moves a row dragged straight, wherever it is let go (K378)', async () => {
+    for (const y of [110, 150, 190, 210, 250, 290]) {
+      mountGrid({ arrange: true })
+      pointer('pointerdown', 350, grip('Deep Squats').element)
+      pointer('pointermove', y)
+      pointer('pointerup', y)
+      await nextTick()
+      const saved = wrapper!.emitted('arrange')![0]![0] as { id: string; group?: string }[]
+      expect(saved.find((it) => it.id === 'ds')!.group, `${y}`).toBeUndefined()
+      wrapper!.unmount()
+    }
+  })
+
+  it('has no tag, and no slide, for a group’s heading', async () => {
+    mountGrid({ arrange: true })
+    pointer('pointerdown', 250, grip('Push Ups').element)
+    pointer('pointermove', 150, window, 60)
+    await nextTick()
+    expect(wrapper!.find('[data-slot="row-onto-tag"]').exists()).toBe(false)
+    expect(wrapper!.get('[data-lifted]').attributes('style')).not.toContain('--row-dx')
+    pointer('pointercancel', 150)
   })
 
   it('moves a folded group whole, by its heading’s grip and the keys', async () => {
@@ -252,7 +296,7 @@ describe('making a group in Edit plan (K280)', () => {
   it('opens the name of a group a drop just made, selected (K282)', async () => {
     mountGrid({ arrange: true })
     pointer('pointerdown', 350, grip('Deep Squats').element)
-    pointer('pointermove', 150)
+    pointer('pointermove', 150, window, 40)
     await nextTick()
     pointer('pointerup', 150)
     const saved = wrapper!.emitted('arrange')![0]![0] as typeof ITEMS

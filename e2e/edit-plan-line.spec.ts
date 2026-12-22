@@ -2,7 +2,7 @@
 // show's name as its field (TitleField card, K257, K262; centred in the gap, K370) and the green
 // Done (K371). The tracker's own actions are the sidebar's first group, headed by the tracker on
 // show's name and following it as the screens move: Add (K368), Edit plan's Finish editing, and
-// Delete tracker (named "Delete tracker, Strength", asked first, K122). A screen's title line has
+// Delete tracker (named "Delete tracker Strength", asked first, K122). A screen's title line has
 // gone off a short screen (K350, K373), so it holds no + or bin. The name field renames the tracker:
 // a press puts the cursor in it, Enter or a press away saves, Escape puts the old name back.
 // Measured in a real layout.
@@ -51,13 +51,16 @@ for (const { name, viewport, touch } of [
       ] as const) {
         if (id !== 'exercise') await goTo(page, id)
         await openSidebar(page)
-        // Headed by the tracker's name: Add, Finish editing (in Edit plan, K372), Delete tracker.
+        // Headed by the tracker's name: Add, Finish editing (in Edit plan, K372), and Progress where
+        // the tracker has a Work page, which Food hasn't (K375).
         const group = sidebar(page).getByRole('list', { name: tracker, exact: true })
-        await expect(group.getByRole('listitem')).toHaveCount(3)
+        await expect(group.getByRole('listitem')).toHaveCount(id === 'diet' ? 2 : 3)
         await expect(group.getByTestId('sidebar-add')).toHaveText(`${add}A`)
         await expect(group.getByTestId('sidebar-edit-plan')).toHaveText('Finish editingE')
-        await expect(group.getByTestId(`sidebar-delete-${id}`)).toHaveAccessibleName(
-          `Delete tracker, ${tracker}`,
+        // Delete tracker is in Manage trackers, named for the tracker on show (K375).
+        const manage = sidebar(page).getByRole('list', { name: 'Manage trackers', exact: true })
+        await expect(manage.getByTestId(`sidebar-delete-${id}`)).toHaveAccessibleName(
+          `Delete tracker ${tracker}`,
         )
         await page.keyboard.press('Escape')
         await expect(sidebar(page)).toHaveCount(0)
@@ -77,7 +80,7 @@ for (const { name, viewport, touch } of [
       await callUpBar(page)
       await pickInSidebar(page, 'sidebar-delete-exercise')
       const dialog = page.getByRole('alertdialog')
-      await expect(dialog).toContainText('Delete Strength?')
+      await expect(dialog).toContainText('Remove Strength?')
       await dialog.getByRole('button', { name: 'Cancel' }).click()
       await expect(dialog).toHaveCount(0)
       await expect(titleOf(page, 'exercise')).toHaveText('Strength')
@@ -89,14 +92,16 @@ for (const { name, viewport, touch } of [
     }) => {
       await openApp(page)
       await callUpBar(page)
-      // M opens the sidebar as Menu pressed by a key does (K372).
+      await page
+        .getByTestId('bar-sidebar-toggle')
+        .evaluate((el) => el.focus({ preventScroll: true }))
       await page.keyboard.press('m')
       await expect(sidebar(page)).toBeVisible()
       const bin = sidebar(page).getByTestId('sidebar-delete-exercise')
       await bin.focus()
       await page.keyboard.press('Enter')
       const dialog = page.getByRole('alertdialog')
-      await expect(dialog).toContainText('Delete Strength?')
+      await expect(dialog).toContainText('Remove Strength?')
       await expect(sidebar(page)).toHaveCount(0)
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
@@ -112,7 +117,7 @@ for (const { name, viewport, touch } of [
       await callUpBar(page)
       await goTo(page, 'cardio')
       await pickInSidebar(page, 'sidebar-delete-cardio')
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
       await expect(screenOf(page, 'cardio')).toHaveCount(0)
       await settle(page)
       await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
@@ -267,11 +272,11 @@ for (const named of [false, true])
       }
       // One line: every part centred on the same line, within a pixel.
       for (const top of tops) expect(Math.abs(top - tops[0]!)).toBeLessThanOrEqual(1)
-      // Icons only, Menu's and Done's names are for a screen reader and the Tooltip; with names,
+      // Icons only, Menu's and Save's names are for a screen reader and the Tooltip; with names,
       // each shows whole under its icon.
       for (const [id, text] of [
         ['bar-sidebar-toggle', 'Menu'],
-        ['bar-done', 'Done'],
+        ['bar-done', 'Save'],
       ] as const) {
         const look = await page.getByTestId(id).evaluate((el) => {
           const r = el.getBoundingClientRect()
@@ -285,7 +290,9 @@ for (const named of [false, true])
         })
         expect(look.iconInside, `${text}'s icon`).toBe(true)
         if (named) expect([look.text, look.cut], `${text}'s name`).toEqual([text, false])
-        else expect(look.text, `${text}'s name`).toBe('')
+        // A laptop's Save always has its word (K377).
+        else
+          expect(look.text, `${text}'s name`).toBe(id === 'bar-done' && width > 1000 ? 'Save' : '')
       }
       await expectNoSidewaysScroll(page)
     })

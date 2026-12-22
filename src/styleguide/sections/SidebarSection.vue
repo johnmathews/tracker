@@ -52,7 +52,7 @@ const open = ref(false)
       </p>
     </StateExample>
   </div>
-  <Sidebar v-model:open="open" named toggle-key="m">
+  <Sidebar v-model:open="open" named :toggle-keys="['m', 'q']">
     <SidebarGroup label="Strength & Mobility">
       <SidebarItem keys="A" @select="open = false"
         ><template #icon><Plus /></template>Add exercise</SidebarItem

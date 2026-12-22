@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watch } from 'vue'
-import { CircleAlert } from '@lucide/vue'
+import { CircleAlert, Trash2, X } from '@lucide/vue'
 import {
   AlertDialogCancel,
   AlertDialogContent,
@@ -11,7 +11,17 @@ import {
   AlertDialogTitle,
 } from 'reka-ui'
 import { Button } from '@/components/ui/button'
-import { dialogPanelVariants, scrimVariants } from '@/components/ui/dialog'
+import {
+  FRAMED,
+  FRAME_BODY,
+  FRAME_CLOSE,
+  FRAME_FOOT,
+  FRAME_HEAD,
+  dialogPanelVariants,
+  scrimVariants,
+} from '@/components/ui/dialog'
+import { IconButton } from '@/components/ui/icon-button'
+import { cn } from '@/lib/utils'
 
 const props = withDefaults(
   defineProps<{
@@ -19,8 +29,13 @@ const props = withDefaults(
     title: string
     /** The facts, briefly, then what stays. */
     message: string
-    /** The verb from the title; the primary (ink) button, never red. */
+    /** The verb from the title: the primary (ink) button, or with `removes` the pale red one. */
     confirmLabel: string
+    /**
+     * The verb takes something away ("Remove"): the danger Button with its bin, as the activity
+     * modal's Remove (K384). Signing out, leaving or copying stays ink.
+     */
+    removes?: boolean
     cancelLabel?: string
     /** The confirmed action is running: the verb keeps its label and gets aria-busy. */
     busy?: boolean
@@ -33,13 +48,13 @@ const props = withDefaults(
      */
     returnFocus?: () => HTMLElement | null
   }>(),
-  { cancelLabel: 'Cancel', busy: false, error: undefined, returnFocus: undefined },
+  { cancelLabel: 'Cancel', removes: false, busy: false, error: undefined, returnFocus: undefined },
 )
 
 const emit = defineEmits<{
   /** The verb was pressed. The owner closes the dialog (at once, or when the work is done). */
   confirm: []
-  /** Cancel or Escape; the dialog closes itself. */
+  /** Cancel, × or Escape; the dialog closes itself. */
   cancel: []
 }>()
 
@@ -55,7 +70,7 @@ watch(
   { immediate: true },
 )
 
-// With no trigger, Reka only ever asks to close: from Cancel or Escape.
+// With no trigger, Reka only ever asks to close: from Cancel or Escape. × does the same.
 function onDismiss(): void {
   open.value = false
   emit('cancel')
@@ -69,6 +84,10 @@ function onCloseAutoFocus(event: Event): void {
 }
 </script>
 
+<!--
+  The ConfirmDialog (brand/design-system/project/components/ConfirmDialog), in the activity modal's
+  frame (K384): the question and × over a line, the facts, then Cancel and the verb under a line.
+-->
 <template>
   <AlertDialogRoot :open="open" @update:open="onDismiss">
     <AlertDialogPortal>
@@ -76,28 +95,36 @@ function onCloseAutoFocus(event: Event): void {
       <AlertDialogContent
         data-slot="confirm-dialog"
         aria-modal="true"
-        :class="dialogPanelVariants({ size: 'sm' })"
+        :class="cn(dialogPanelVariants({ size: 'sm' }), FRAMED)"
         @close-auto-focus="onCloseAutoFocus"
       >
-        <AlertDialogTitle as="h2" class="title-2 text-(length:--set-h2) leading-tight text-ink">{{
-          title
-        }}</AlertDialogTitle>
-        <AlertDialogDescription
-          class="body mt-[max(8px,calc(var(--u)*16))] text-(length:--set-text) leading-normal whitespace-pre-line text-ink"
-          data-slot="confirm-message"
-          >{{ message }}</AlertDialogDescription
-        >
-        <p v-if="error" role="alert" class="caption mt-4 flex items-start gap-1 text-error-ink">
-          <CircleAlert :size="16" :stroke-width="1.5" class="mt-0.5 shrink-0" />
-          <span>{{ error }}</span>
-        </p>
-        <div class="mt-[max(24px,calc(var(--u)*28))] flex flex-wrap justify-end gap-3">
+        <div data-slot="confirm-head" :class="FRAME_HEAD">
+          <AlertDialogTitle
+            as="h2"
+            class="title-2 min-w-0 text-(length:--set-h2) leading-tight break-words text-ink"
+            >{{ title }}</AlertDialogTitle
+          >
+          <!-- Not Reka's Cancel, which would take the first focus from the Cancel button. -->
+          <IconButton label="Close" :class="FRAME_CLOSE" @click="onDismiss"><X /></IconButton>
+        </div>
+        <div :class="FRAME_BODY">
+          <AlertDialogDescription
+            class="body text-(length:--set-text) leading-normal whitespace-pre-line text-ink"
+            data-slot="confirm-message"
+            >{{ message }}</AlertDialogDescription
+          >
+          <p v-if="error" role="alert" class="caption mt-4 flex items-start gap-1 text-error-ink">
+            <CircleAlert :size="16" :stroke-width="1.5" class="mt-0.5 shrink-0" />
+            <span>{{ error }}</span>
+          </p>
+        </div>
+        <div data-slot="confirm-foot" :class="FRAME_FOOT">
           <AlertDialogCancel as-child>
             <Button variant="secondary">{{ cancelLabel }}</Button>
           </AlertDialogCancel>
-          <Button variant="primary" :busy="busy" @click="emit('confirm')">{{
-            confirmLabel
-          }}</Button>
+          <Button :variant="removes ? 'danger' : 'primary'" :busy="busy" @click="emit('confirm')"
+            ><Trash2 v-if="removes" :stroke-width="1.5" />{{ confirmLabel }}</Button
+          >
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>

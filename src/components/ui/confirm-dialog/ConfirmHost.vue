@@ -14,6 +14,7 @@ watch(request, (asked) => {
       title: asked.title,
       message: asked.message,
       confirmLabel: asked.confirmLabel,
+      removes: asked.removes,
       cancelLabel: asked.cancelLabel,
       returnFocus: asked.returnFocus,
     }
@@ -27,6 +28,7 @@ watch(request, (asked) => {
     :title="words.title"
     :message="words.message"
     :confirm-label="words.confirmLabel"
+    :removes="words.removes"
     :cancel-label="words.cancelLabel"
     :return-focus="words.returnFocus"
     @confirm="answer(true)"

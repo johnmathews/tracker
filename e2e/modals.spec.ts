@@ -67,18 +67,20 @@ for (const [width, height] of [
       // The scrim dims the week behind: the system's, 40%.
       const scrim = page.locator('[data-slot="page-dialog-scrim"]')
       await expect(scrim).toHaveCSS('opacity', '0.4')
-      // The kind heads it at the left, the name under it; Arrange sections and × at the right, on
-      // one line; a line under the head.
+      // The kind heads it at the left, the name under it; × at the right, a line under
+      // the head. Options is at the foot's start (K385).
       const head = modal(page).locator('[data-slot="page-dialog-head"]')
       const kind = await box(head.locator('[data-slot="page-dialog-title"]'))
       const name = await box(head.getByRole('heading', { level: 1, name: 'Push-ups' }))
       const close = await box(modal(page).getByRole('button', { name: 'Close', exact: true }))
-      const arrange = await box(modal(page).getByRole('button', { name: 'Arrange sections' }))
+      const arrange = await box(modal(page).getByRole('button', { name: 'Options' }))
       expect(kind.x).toBeLessThan(m.x + 48 * u)
       expect(Math.abs(name.x - kind.x)).toBeLessThan(2)
       expect(name.y).toBeGreaterThan(kind.y + kind.height - 1)
-      expect(Math.abs(midY(arrange) - midY(close))).toBeLessThan(3)
-      expect(arrange.x + arrange.width).toBeLessThanOrEqual(close.x + 0.5)
+      expect(close.x + close.width).toBeLessThanOrEqual(m.x + m.width)
+      const save = await box(modal(page).getByTestId('item-save-button'))
+      expect(Math.abs(midY(arrange) - midY(save))).toBeLessThan(1)
+      expect(arrange.x).toBeLessThan(m.x + 48 * u)
       await expect(head).toHaveCSS('border-bottom-width', '1px')
       await expect(modal(page).getByRole('heading', { level: 1, name: 'Push-ups' })).toBeFocused()
     })
@@ -137,7 +139,7 @@ for (const [width, height] of [
       }
     })
 
-    test('two columns: the plan and its Work at the left; Notes, Details and Recent weeks at the right; Delete in the foot', async ({
+    test('two columns: the plan and its Work at the left; Notes, Details and Recent weeks at the right; Remove in the foot', async ({
       page,
     }) => {
       await openApp(page)
@@ -150,10 +152,12 @@ for (const [width, height] of [
       expect(Math.abs(work.x - table.x)).toBeLessThan(2)
       expect(work.y).toBeGreaterThan(table.y + table.height)
       const p = await box(plan)
-      // Delete at the foot's right end, under the body (K332).
+      // Remove then Save at the foot's right end, under the body (K332, K377).
       const remove = await box(modal(page).getByTestId('item-remove-button'))
       const body = await box(modal(page).locator('[data-slot="page-dialog-body"]'))
-      expect(m.x + m.width - (remove.x + remove.width)).toBeLessThan(20)
+      const save = await box(modal(page).getByTestId('item-save-button'))
+      expect(save.x).toBeGreaterThan(remove.x + remove.width)
+      expect(m.x + m.width - (save.x + save.width)).toBeLessThan(20)
       expect(remove.y).toBeGreaterThanOrEqual(body.y + body.height - 1)
       const notes = await box(modal(page).getByTestId('item-notes'))
       const details = await box(modal(page).getByTestId('item-details'))

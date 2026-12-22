@@ -10,7 +10,7 @@ import { currentTracker } from '@/composables/screenSprint'
 export const sidebarOpen = ref(false)
 
 /**
- * It was opened by the keyboard (Enter or Space on Menu): focus then goes back to Menu as it
+ * Menu was pressed by the keyboard (Enter or Space): focus then goes back to Menu as it
  * closes. Opened by a press, it goes nowhere, as the band's controls don't take a press's focus
  * (K100).
  */
@@ -19,6 +19,9 @@ export const sidebarByKeyboard = ref(false)
 /** The Menu that opened it, if one did: focus goes back to it (a short screen has one a line). */
 let opener: HTMLElement | null = null
 
+/** Where focus was as M or Q opened it (K376), to go back there as it closes; null for nowhere. */
+let before: HTMLElement | null = null
+
 /**
  * Opens the sidebar; `keyboard` from the press that did it (a click's `detail` is 0 by key), and
  * `from` the Menu pressed.
@@ -26,18 +29,38 @@ let opener: HTMLElement | null = null
 export function openSidebar(keyboard: boolean, from: HTMLElement | null = null): void {
   sidebarByKeyboard.value = keyboard
   opener = from
+  before = null
   sidebarOpen.value = true
 }
 
+/** The keys that open the sidebar, and close it from inside: M for Menu, Q for the left hand. */
+export const SIDEBAR_KEYS = ['m', 'q'] as const
+
 /**
- * M (K372): opens the sidebar wherever there is a Menu toggle, as Menu pressed by a key does, so
- * focus goes back to Menu as it closes. M inside the sidebar closes it (Sidebar's `toggleKey`).
- * Without a Menu (Settings, Profile, a page with no week) it does nothing.
+ * M or Q (K372, K376): opens the sidebar wherever there is a Menu toggle. Focus goes back to where
+ * it was as it closes, not to Menu, so no focus ring comes up on a page that had none. The same
+ * key inside the sidebar closes it (Sidebar's `toggleKeys`). Without a Menu (Settings, Profile, a
+ * page with no week) it does nothing.
  */
 export function openSidebarByKey(): boolean {
   if (document.querySelector('[data-slot="sidebar-toggle"]') === null) return false
-  openSidebar(true)
+  const focused = document.activeElement
+  openSidebar(false)
+  before = focused instanceof HTMLElement && focused !== document.body ? focused : null
   return true
+}
+
+/** Closes it for a page's shortcut (K376), which says where focus goes, if anywhere. */
+export function closeSidebarForKey(): void {
+  sidebarByKeyboard.value = false
+  before = null
+  sidebarOpen.value = false
+}
+
+/** Focus back to where it was as M or Q opened the sidebar, if it was anywhere. */
+export function focusBeforeSidebar(): void {
+  if (before?.isConnected) before.focus({ preventScroll: true })
+  before = null
 }
 
 /**

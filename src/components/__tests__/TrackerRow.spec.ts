@@ -67,7 +67,7 @@ describe('TrackerRow’s name line (K342, K343)', () => {
   it('measures its name line for the column, never its note’s, and holds the column’s floor', () => {
     mountRow('A note far longer than any name line ever is, which never widens the column')
     const th = document.querySelector<HTMLElement>('th[role="rowheader"]')!
-    // The floor, 320u, on the cell: the grid's fit-content track is at least that.
+    // The floor, 344u, on the cell: the grid's fit-content track is at least that.
     expect(th.className).toContain('screen:min-w-(--grid-name-w)')
     expect(th.className).toContain('folded:min-w-0')
     // The note's line takes no width in the measure.

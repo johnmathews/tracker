@@ -748,7 +748,7 @@ test.describe('a laptop, 1280×800', () => {
     // Delete tracker is in the sidebar (K369).
     await page.getByTestId('bar-sidebar-toggle').click()
     await page.getByTestId('sidebar-delete-exercise').click()
-    const ask = page.getByRole('alertdialog', { name: 'Delete Strength?' })
+    const ask = page.getByRole('alertdialog', { name: 'Remove Strength?' })
     await ask.waitFor()
     await settle(page)
     const before = await page.evaluate(() => ({

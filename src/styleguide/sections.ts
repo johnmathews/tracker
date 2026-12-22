@@ -51,6 +51,7 @@ import QuotaChipSection from './sections/QuotaChipSection.vue'
 import SidePanelSection from './sections/SidePanelSection.vue'
 import SidebarSection from './sections/SidebarSection.vue'
 import HistoryListSection from './sections/HistoryListSection.vue'
+import ShortcutsDialogSection from './sections/ShortcutsDialogSection.vue'
 
 /**
  * One section of the style guide. StyleGuide.vue renders each as
@@ -247,6 +248,12 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       "A small modal question before something that can't be undone: what will happen, then two buttons.",
     component: ConfirmDialogSection,
+  },
+  {
+    id: 'sg-shortcuts-dialog',
+    title: 'ShortcutsDialog',
+    summary: 'Every keyboard shortcut in one small dialog, which ? opens and closes.',
+    component: ShortcutsDialogSection,
   },
   {
     id: 'sg-change-sheet',

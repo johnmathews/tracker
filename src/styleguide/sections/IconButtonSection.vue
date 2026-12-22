@@ -107,7 +107,7 @@ import StateExample from '../parts/StateExample.vue'
         </IconButton>
       </StateExample>
     </ExampleGroup>
-    <!-- Named (K336): with Settings › Labs' Names under the icons on, Menu, Done and the
+    <!-- Named (K336): with Settings › Labs' Names under the icons on, Menu, Save and the
          Sidebar's Close show their words under the icon, as a BarAction's tile. -->
     <ExampleGroup title="Named, the week's size (Names under the icons)">
       <IconButton
@@ -156,23 +156,25 @@ import StateExample from '../parts/StateExample.vue'
         </IconButton>
       </StateExample>
     </ExampleGroup>
-    <ExampleGroup title="Done (K371, K374): the end of Edit plan's line, the pen's green">
+    <ExampleGroup
+      title="Save (K371, K374, K377): the end of Edit plan's line on a phone, a pale green"
+    >
       <StateExample state="At the week's size">
         <IconButton
           id="sg-icon-button-done"
-          variant="done"
+          variant="save"
           size="week"
-          label="Done, leave Edit plan"
+          label="Save, leave Edit plan"
           ><Check
         /></IconButton>
       </StateExample>
       <StateExample state="Named (Names under the icons)">
         <IconButton
           id="sg-icon-button-done-named"
-          variant="done"
+          variant="save"
           size="week"
-          name="Done"
-          label="Done, leave Edit plan"
+          name="Save"
+          label="Save, leave Edit plan"
           ><Check
         /></IconButton>
       </StateExample>

@@ -371,7 +371,7 @@ describe('changing an activity from its page (spec §7.3)', () => {
 describe('arranging a programme item’s page (K66)', () => {
   it('calls the row Programme there too', async () => {
     await openItem()
-    // Arrange sections is in the modal's head, beside × (K319).
+    // Options is in the modal's head, beside × (K319).
     await click(inDoc('item-arrange'))
     await settle()
     const headings = page()

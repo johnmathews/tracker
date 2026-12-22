@@ -15,28 +15,36 @@
   .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: .4; }
   .stage .confirm { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); }
 
-  .confirm { width: min(600px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); padding: 32px; }
+  .confirm { width: min(600px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 10px 24px; border-bottom: 1px solid var(--line); }
+  .x { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); cursor: pointer; }
+  .x:hover { background: var(--tile); color: var(--ink); }
+  .x svg { width: 24px; height: 24px; }
   /* At u = 1 (a 1280×800 screen), K55: in the app the sizes follow the screen. */
   .confirm h2 { margin: 0; font-size: 27px; line-height: 34px; }
   .confirm p { font-size: 19px; line-height: 28px; }
-  .confirm p { margin: var(--space-2) 0 0; }
-  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-6); }
-  .btn { height: 60px; padding: 0 22px; border-radius: var(--radius-md); font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
+  .confirm p { margin: 0; padding: 20px 24px; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding: 10px 14px 10px 24px; border-top: 1px solid var(--line); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px; border-radius: var(--radius-md); font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
   .btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--control-border); }
   .btn.secondary:hover { background: var(--tile); }
   .btn.primary { background: var(--ink); color: var(--on-ink); border: 1px solid var(--ink); }
-  .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .btn.danger { background: var(--danger-fill); color: var(--error-ink); border: 0; }
+  .btn.danger:hover { background: var(--danger-fill-hover); }
+  .btn.danger svg { width: 22px; height: 22px; }
+  .btn:focus-visible, .x:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   @media (prefers-reduced-motion: no-preference) { .btn { transition: background-color 120ms; } }
   @media (max-width: 639px) {
     body { padding: var(--space-4); }
     .stage { padding: var(--space-4); min-height: 320px; }
-    .confirm { padding: var(--space-4); }
+    .head, .actions { padding-left: 16px; }
+    .confirm p { padding: 16px; }
     .stage .confirm { top: var(--space-6); }
   }
 </style>
 </head>
 <body>
-<p class="case label">Deleting an exercise (its modal's Delete)</p>
+<p class="case label">Removing an exercise (its modal's Remove): the red verb with its bin (K384)</p>
 <div class="stage">
   <div class="behind" aria-hidden="true" inert>
     <p>Push-ups</p>
@@ -46,18 +54,18 @@
   </div>
   <div class="scrim" aria-hidden="true"></div>
   <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="c1-t" aria-describedby="c1-d">
-    <h2 class="title-2" id="c1-t">Delete Push-ups?</h2>
+    <div class="head"><h2 class="title-2" id="c1-t">Remove Push-ups?</h2><button type="button" class="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <p id="c1-d">It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.</p>
     <div class="actions">
       <button type="button" class="btn secondary">Cancel</button>
-      <button type="button" class="btn primary">Delete</button>
+      <button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>Remove</button>
     </div>
   </div>
 </div>
 
-<p class="case label">Signing out with changes not yet synced</p>
+<p class="case label">Signing out with changes not yet synced: the ink verb</p>
 <div class="confirm" role="alertdialog" aria-labelledby="c3-t" aria-describedby="c3-d">
-  <h2 class="title-2" id="c3-t">Sign out now?</h2>
+  <div class="head"><h2 class="title-2" id="c3-t">Sign out now?</h2><button type="button" class="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
   <p id="c3-d">Two changes on this device haven't reached the server yet. Signing out now loses them.</p>
   <div class="actions">
     <button type="button" class="btn secondary">Cancel</button>

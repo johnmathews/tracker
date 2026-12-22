@@ -210,12 +210,13 @@ test.describe('the app passes axe', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
-      // Icons only (K336): Done's Tooltip open, in place in the bar (K371).
-      await keyboardFocus(page, page.getByTestId('bar-done'))
-      await expect(page.getByRole('tooltip')).toHaveText('Done')
+      // Icons only (K336): Menu's Tooltip open, in place in the bar, and the green Save (K377).
+      await expect(page.getByTestId('bar-done')).toHaveText('Save')
+      await keyboardFocus(page, page.getByTestId('bar-sidebar-toggle'))
+      await expect(page.getByRole('tooltip')).toHaveText('Menu')
       await settle(page)
       await expectNoAxeViolations(page)
-      // Names under the icons on: the band's Menu, then Edit plan's Menu and Done (K369, K371),
+      // Names under the icons on: the band's Menu, then Edit plan's Menu and Save (K369, K371),
       // their names in ink-secondary.
       const named = await context.newPage()
       await named.setViewportSize({ width: 1280, height: 900 })
@@ -224,7 +225,7 @@ test.describe('the app passes axe', () => {
       await expectNoAxeViolations(named)
       await callUpBar(named)
       await expect(named.getByTestId('bar-sidebar-toggle')).toHaveText('Menu')
-      await expect(named.getByTestId('bar-done')).toHaveText('Done')
+      await expect(named.getByTestId('bar-done')).toHaveText('Save')
       await expectNoAxeViolations(named)
     })
 
@@ -247,7 +248,7 @@ test.describe('the app passes axe', () => {
     test(`the Ask page, its delete question open, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openAsk(page, theme)
-      await page.getByRole('button', { name: 'Delete all conversations' }).click()
+      await page.getByRole('button', { name: 'Remove all conversations' }).click()
       await page.getByRole('alertdialog').waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
@@ -278,7 +279,7 @@ test.describe('the app passes axe', () => {
       await expectNoAxeViolations(page)
     })
 
-    test(`a cardio item’s page, its name field and Delete, then renaming in Edit plan (K90, K120, K257, K332), ${theme}`, async ({
+    test(`a cardio item’s page, its name field and Remove, then renaming in Edit plan (K90, K120, K257, K332), ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
@@ -388,7 +389,7 @@ test.describe('the app passes axe', () => {
       await openApp(page, { theme })
       // The sidebar's Delete tracker, for the tracker on show (K369).
       await pickInSidebar(page, 'sidebar-delete-exercise')
-      await page.getByRole('alertdialog', { name: 'Delete Strength?' }).waitFor()
+      await page.getByRole('alertdialog', { name: 'Remove Strength?' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
     })
@@ -408,7 +409,8 @@ test.describe('the app passes axe', () => {
     test(`an item’s page, folded, 390px, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await openApp(page, { theme })
-      await page.getByTestId('diet-grid').getByRole('link', { name: 'Vegetables' }).click()
+      // By its address: a click on the Food screen can land while the page still glides to it.
+      await page.evaluate(() => (location.hash = '#/item/diet/veg'))
       await page.getByRole('heading', { level: 1, name: 'Vegetables' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
@@ -423,7 +425,7 @@ test.describe('the app passes axe', () => {
         await openApp(page, { theme })
         await page.getByTestId('exercise-grid').getByRole('link', { name: 'Push-ups' }).click()
         await page.getByRole('heading', { level: 1, name: 'Push-ups' }).waitFor()
-        await page.getByRole('button', { name: 'Arrange sections' }).click()
+        await page.getByRole('button', { name: 'Options' }).click()
         // One section hidden and the first section's Move up at an end, so both looks are checked.
         await page.getByRole('switch', { name: 'Show Details' }).click()
         await settle(page)

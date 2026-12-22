@@ -427,7 +427,7 @@ describe('Names under the icons in Settings › Labs (K336)', () => {
     expect(names().attributes('aria-checked')).toBe('false')
     const hint = document.getElementById(names().attributes('aria-describedby')!)!
     expect(hint.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Shows each icon’s name under it: Menu, Close and Done. Off, an icon shows its name when you point at it.',
+      'Shows each icon’s name under it: Menu, Close and Save. Off, an icon shows its name when you point at it.',
     )
     // After Activity sections, in the page's order.
     const control = doc().get('[data-testid="section-look-control"]').element

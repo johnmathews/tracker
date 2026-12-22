@@ -130,6 +130,8 @@ for (const theme of THEMES) {
       ['/#/settings', 390, 844],
     ] as const) {
       await page.setViewportSize({ width, height })
+      // The app has to see the new width first: at a laptop's, Settings opens as a modal.
+      await settle(page)
       await page.goto(route)
       await page.getByRole('link', { name: 'Back to the week' }).focus()
       await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('Back to the week')

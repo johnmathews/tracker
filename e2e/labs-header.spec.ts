@@ -126,8 +126,10 @@ for (const { width, height } of [
       const menu = (await page.getByTestId('band-sidebar-toggle').boundingBox())!
       const u = Math.min(width / 1280, height / 800)
       expect(look.left).toBeGreaterThan(menu.x + menu.width)
-      // Menu on the margin less 10px, alone at the start; nothing at the end (K368).
-      expect(menu.x).toBeCloseTo(48 * u - 10, 0)
+      // Menu's icon on the margin, on the names' line, alone at the start; nothing at the end
+      // (K368, K381).
+      const icon = (await page.getByTestId('band-sidebar-toggle').locator('svg').boundingBox())!
+      expect(icon.x).toBeCloseTo(24 * u, 0)
       await expect(band(page).locator('[data-slot="band-start"] :is(a, button)')).toHaveCount(1)
       await expect(band(page).locator('[data-slot="band-end"]')).toHaveCount(0)
       await expect(page.locator('[data-testid^="work-link-"]:visible')).toHaveCount(0)
@@ -168,18 +170,18 @@ for (const { width, height } of [
       // The foot's group has no heading on screen (K372).
       await expect(sidebar(page).locator('[data-slot="sidebar-heading"]')).toHaveText([
         'Strength',
-        'Trackers',
+        'Manage trackers',
       ])
       await expect(sidebar(page).locator('[data-slot="sidebar-item"]')).toHaveText([
         /^Add exercise/,
         /^Edit plan/,
-        'Delete tracker',
-        'New tracker',
-        /^Programmes library/,
-        'Ask',
+        /^Ask/,
         'Progress',
-        /^Settings/,
+        /^New tracker/,
+        /^Programmes library/,
+        /^Delete tracker/,
         /^Print…/,
+        /^Settings/,
         /^Profile/,
       ])
       await expect(page.locator('[data-slot="sidebar-scrim"]')).toBeVisible()
@@ -188,7 +190,7 @@ for (const { width, height } of [
       expect(side.x).toBe(0)
       expect(side.y).toBe(0)
       expect(side.height).toBe(height)
-      expect(side.width).toBe(320)
+      expect(side.width).toBeCloseTo(Math.max(320, 340 * Math.min(width / 1280, height / 800)), 0)
       // You at the foot: Profile's bottom on the sidebar's, less its padding.
       const profile = (await page.getByTestId('sidebar-profile').boundingBox())!
       expect(side.y + side.height - (profile.y + profile.height)).toBeLessThanOrEqual(12)
@@ -204,18 +206,24 @@ for (const { width, height } of [
       )
       expect(icons[0]).toBe(icons[1])
       expect(icons[1]).toBe(icons[2])
-      // Clear of Close and of the group above: each heading 28px under what comes before it.
+      // Clear of Close and of the group above: the sidebar's space over each heading.
       const gaps = await page.evaluate(() => {
-        const close = document.querySelector('[data-testid="sidebar-close"]')!
-        const del = document.querySelector('[data-testid="sidebar-delete-exercise"]')!
+        // Close's line ends where the groups start; the button reaches 2px past it as it grows.
+        const body = document.querySelector('[data-slot="sidebar-body"]')!
+        const last = document.querySelector('[data-testid="sidebar-progress"]')!
         const [first, second] = document.querySelectorAll('[data-slot="sidebar-heading"]')
         return [
-          first!.getBoundingClientRect().top - close.getBoundingClientRect().bottom,
-          second!.getBoundingClientRect().top - del.getBoundingClientRect().bottom,
+          first!.getBoundingClientRect().top - body.getBoundingClientRect().top,
+          second!.getBoundingClientRect().top - last.getBoundingClientRect().bottom,
         ].map(Math.round)
       })
-      expect(gaps[0]).toBeGreaterThanOrEqual(28)
-      expect(gaps[1]).toBe(28)
+      // 40px and 56px (K375); a window too short for them takes from both, down to 16px.
+      if (height >= 800) expect(gaps).toEqual([40, 56])
+      else {
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(16)
+        expect(gaps[0]).toBeLessThanOrEqual(40)
+        expect(gaps[1]).toBeLessThanOrEqual(56)
+      }
       // The press on Edit plan, and in the same frame the bar and the page: neither moves. Menu
       // and Done are near the same width, so the name stays near the page's middle.
       const playing = await page.evaluate(async () => {
@@ -242,19 +250,19 @@ for (const { width, height } of [
         description: `${width}×${height}: ${JSON.stringify({ before, after })}`,
       })
       expect(after.menu).toEqual(before.menu)
-      // Done at the end, its right edge on the margin less 10px, the pen's green (K371).
+      // Done at the end, its right edge on the margin less 10px, Save's pale green (K371, K377).
       expect(width - (after.done.x + after.done.width)).toBeCloseTo(after.menu.x, 0)
       const green = await bar(page)
         .getByTestId('bar-done')
         .evaluate((el) => {
           const probe = document.createElement('span')
-          probe.style.color = 'var(--pen)'
+          probe.style.color = 'var(--save-fill)'
           document.body.append(probe)
-          const pen = getComputedStyle(probe).color
+          const fill = getComputedStyle(probe).color
           probe.remove()
-          return getComputedStyle(el).backgroundColor === pen
+          return getComputedStyle(el).backgroundColor === fill
         })
-      expect(green, 'Done is the pen’s green').toBe(true)
+      expect(green, 'Save is the pale green').toBe(true)
       expect(after.name.size).toBe(before.name.size)
       // Centred on the page on the week (K365), in the gap between Menu and Done in Edit plan.
       expect(Math.abs(before.name.centre - width / 2), 'centred on the week').toBeLessThanOrEqual(1)
@@ -325,22 +333,28 @@ for (const { width, height } of [
       expect(await nameLook(bandName(page))).toEqual(week)
     })
 
-    test('by the keyboard: Menu or M opens the sidebar and Escape or M goes back to it; Edit plan’s tab order is Menu, the name, Done; Done takes focus to the week’s Menu', async ({
+    test('by the keyboard: Menu opens the sidebar and Escape goes back to it; M and Q open and close it, focus back where it was; Edit plan’s tab order is Menu, the name, Done; Done takes focus to the week’s Menu', async ({
       page,
     }) => {
       await openApp(page, { ask: true, seed: seed() })
       await page.getByTestId('band-sidebar-toggle').focus()
       await page.keyboard.press('Enter')
       await expect(sidebar(page)).toBeVisible()
+      // The panel has the focus, with no ring; Tab's first stop is Close (K376).
+      await expect(sidebar(page)).toBeFocused()
+      expect(await sidebar(page).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
+      await page.keyboard.press('Tab')
       await expect(page.getByTestId('sidebar-close')).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(sidebar(page)).toHaveCount(0)
       await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
-      // M opens it and M closes it, focus back on Menu (K372).
-      await page.keyboard.press('m')
-      await expect(page.getByTestId('sidebar-close')).toBeFocused()
-      await page.keyboard.press('m')
-      await expect(sidebar(page)).toHaveCount(0)
+      // M or Q opens it and closes it, focus back on Menu, which had it (K372, K376).
+      for (const key of ['m', 'q']) {
+        await page.keyboard.press(key)
+        await expect(sidebar(page)).toBeFocused()
+        await page.keyboard.press(key)
+        await expect(sidebar(page)).toHaveCount(0)
+      }
       await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
       // Edit plan from the sidebar by the keyboard: focus on the line's Menu, where the band's stood.
       await page.keyboard.press('Enter')
@@ -361,6 +375,53 @@ for (const { width, height } of [
       await page.keyboard.press('Enter')
       await page.locator('html.planner-screens').waitFor()
       await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
+    })
+
+    test('M leaves no ring on the page, and A works with the sidebar open, which closes first (K376)', async ({
+      page,
+    }) => {
+      await openApp(page, { ask: true, seed: seed() })
+      await page.keyboard.press('m')
+      await expect(sidebar(page)).toBeFocused()
+      await page.keyboard.press('m')
+      await expect(sidebar(page)).toHaveCount(0)
+      await expect(page.locator(':focus-visible')).toHaveCount(0)
+      await page.keyboard.press('q')
+      await expect(sidebar(page)).toBeVisible()
+      await page.keyboard.press('a')
+      await expect(sidebar(page)).toHaveCount(0)
+      const modal = page.getByTestId('new-item-page')
+      await expect(modal).toBeVisible()
+      // Focus is the new item's name field's, not Menu's.
+      await expect(
+        modal.getByTestId('item-name-field').or(page.getByTestId('item-name-field')),
+      ).toBeFocused()
+    })
+
+    test('the name’s tails are in sight, on the week and in Edit plan', async ({ page }) => {
+      await openApp(page, { seed: seed() })
+      // The room under the baseline before the box clips, against the face's own descent.
+      const clear = (selector: string) =>
+        page
+          .locator(selector)
+          .first()
+          .evaluate((el) => {
+            const css = getComputedStyle(el)
+            const size = parseFloat(css.fontSize)
+            const ctx = document.createElement('canvas').getContext('2d')!
+            ctx.font = `${css.fontWeight} ${size}px ${css.fontFamily}`
+            const m = ctx.measureText('gy')
+            const line = parseFloat(css.lineHeight)
+            const below =
+              (line - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 +
+              m.fontBoundingBoxDescent +
+              parseFloat(css.paddingBottom)
+            return below - m.actualBoundingBoxDescent
+          })
+      expect(await clear('[data-testid="band-name"]')).toBeGreaterThan(0)
+      await page.keyboard.press('e')
+      await page.locator('html.edit-screens').waitFor()
+      expect(await clear('[data-slot="bar-name"] [data-slot="title-field"]')).toBeGreaterThan(0)
     })
 
     test('a long name slides from its place on the week to the gap’s middle, and back (K370)', async ({
@@ -488,7 +549,7 @@ for (const { width, height } of [
 test.describe('a phone upright, 390×844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('the band is one line: Menu and the name; Edit plan’s is Menu, the name and Done', async ({
+  test('the band is one line: Menu and the name; Edit plan’s is Menu, the name and Save', async ({
     page,
   }) => {
     await openApp(page, { ask: true, seed: seed() })
@@ -598,17 +659,17 @@ test.describe('a short screen, 844×390', () => {
     expect(d.x).toBeGreaterThanOrEqual(p.x + p.width - 0.5)
     expect(Math.abs(d.y + d.height / 2 - (p.y + p.height / 2))).toBeLessThan(1)
     expect(d.x + d.width).toBeLessThanOrEqual(844)
-    // The pen's green with the tick in on-ink.
+    // Save's pale green (K377).
     const fill = await done.evaluate((el) => getComputedStyle(el).backgroundColor)
-    const pen = await page.evaluate(() => {
+    const pale = await page.evaluate(() => {
       const probe = document.createElement('div')
-      probe.style.background = 'var(--pen)'
+      probe.style.background = 'var(--save-fill)'
       document.body.append(probe)
       const value = getComputedStyle(probe).backgroundColor
       probe.remove()
       return value
     })
-    expect(fill).toBe(pen)
+    expect(fill).toBe(pale)
     await done.click()
     await expect(page.locator('html.edit-screens')).toHaveCount(0)
   })
@@ -620,7 +681,7 @@ test.describe('a short screen, 844×390', () => {
     await screenOf(page, 'exercise').getByTestId('line-sidebar-toggle-exercise').click()
     await sidebarSettled(page)
     const side = await sidebar(page).boundingBox()
-    expect(side!.width).toBeCloseTo(660, 0)
+    expect(side!.width).toBeCloseTo(700, 0)
     expect(side!.height).toBeCloseTo(390, 0)
     // The tracker's group under its name, Trackers, then the person's, side by side.
     const groups = sidebar(page).locator('[data-slot="sidebar-group"]')
@@ -644,10 +705,10 @@ test.describe('a short screen, 844×390', () => {
       const name = (await one.textContent())!.trim()
       expect(box.height, name).toBeCloseTo(44, 0)
       expect(box.y + box.height, name).toBeLessThanOrEqual(390)
-      expect(box.x + box.width, name).toBeLessThanOrEqual(660)
+      expect(box.x + box.width, name).toBeLessThanOrEqual(700)
       expect(await hitAtCentre(one), name).toBe(true)
     }
-    // Close at the top left, on a 52px line, its X on the items' icons' line.
+    // Close at the top left, on the title line's height, its X on the items' icons' line.
     const close = sidebar(page).getByTestId('sidebar-close')
     const x = await close.locator('svg').boundingBox()
     const icon = await sidebar(page).getByTestId('sidebar-add').locator('svg').boundingBox()
@@ -794,7 +855,7 @@ for (const { width, height } of [
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
 
     for (const long of PHONE_NAMES)
-      test(`"${long}" leaves Menu and Done whole and pressable, on the week and in Edit plan`, async ({
+      test(`"${long}" leaves Menu and Save whole and pressable, on the week and in Edit plan`, async ({
         page,
       }) => {
         await openApp(page, { seed: seed(long) })
@@ -803,7 +864,7 @@ for (const { width, height } of [
           const where = edit ? bar(page) : band(page)
           const menu = where.getByTestId(edit ? 'bar-sidebar-toggle' : 'band-sidebar-toggle')
           const controls: [string, Locator][] = [['Menu', menu]]
-          if (edit) controls.push(['Done', bar(page).getByTestId('bar-done')])
+          if (edit) controls.push(['Save', bar(page).getByTestId('bar-done')])
           const name = edit ? barName(page) : bandName(page)
           await expect(name).toHaveText(long)
           const text = await textBox(name)

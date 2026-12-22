@@ -4,6 +4,7 @@ import {
   applyDrop,
   blocksOf,
   carriedRows,
+  groupDrop,
   groupOf,
   placeOf,
   resolveDrop,
@@ -36,6 +37,11 @@ export { GRIP }
 /** A group's name as its field in Edit plan (K282): a press there edits it, never carries a row. */
 export const GROUP_NAME = '[data-group-name]'
 
+/** How far to the right a carried row slides before letting go groups it (K378). */
+export const GROUP_PX = 36
+/** What a carried row's tag says until then. */
+export const GROUP_HINT = 'Slide right to group'
+
 /** The lifted row's box while a pointer carries it, in pixels from the table's top left. */
 export type Lift = {
   top: number
@@ -44,8 +50,12 @@ export type Lift = {
   height: number
   /** How far it has moved from where it was. */
   dy: number
-  /** "Group with Deep Squats" or "Add to Push Ups" while it is over another row's middle. */
+  /** How far it has slid to the right, up to `GROUP_PX` (K378). */
+  dx: number
+  /** "Group with Deep Squats" or "Add to Push Ups" once it groups; until then the hint. */
   tag: string | null
+  /** The tag says how to group, not what letting go does. */
+  hint: boolean
 }
 
 export interface RowArrangeOptions {
@@ -54,7 +64,7 @@ export interface RowArrangeOptions {
   items: () => readonly Arranged[]
   /** Whether a group is open (K279), by its key. */
   isOpen: (key: string) => boolean
-  /** Whether a row dropped onto another row's middle groups them (K280). */
+  /** Whether a row slid to the right groups with another (K280, K378). */
   grouping: () => boolean
   /** The device asks for reduced motion: nothing slides. */
   reduced: () => boolean
@@ -64,14 +74,19 @@ export interface RowArrangeOptions {
   announce: (text: string) => void
 }
 
-/** A row's box: its cells' union, since a row is `display: contents` on screen. */
+/**
+ * A row's box: its cells' union, since a row is `display: contents` on screen. A cell not drawn (an
+ * open group's days, folded) has an empty box at the window's corner, and is left out.
+ */
 function boxOf(tr: HTMLTableRowElement): {
   top: number
   left: number
   right: number
   bottom: number
 } {
-  const boxes = [...tr.cells].map((c) => c.getBoundingClientRect())
+  const boxes = [...tr.cells]
+    .map((c) => c.getBoundingClientRect())
+    .filter((b) => b.width || b.height)
   if (!boxes.length) return { top: 0, left: 0, right: 0, bottom: 0 }
   return {
     top: Math.min(...boxes.map((b) => b.top)),
@@ -99,9 +114,11 @@ function placed(table: HTMLTableElement): Placed[] {
   })
 }
 
-/** Each row's top on screen now, by key. */
-function topsOf(table: HTMLTableElement): Map<string, number> {
-  return new Map(rowsIn(table).map((tr) => [tr.dataset.rowKey!, boxOf(tr).top]))
+type Corner = { top: number; left: number }
+
+/** Each row's top left corner on screen now, by key. */
+function cornersOf(table: HTMLTableElement): Map<string, Corner> {
+  return new Map(rowsIn(table).map((tr) => [tr.dataset.rowKey!, boxOf(tr)]))
 }
 
 /**
@@ -110,7 +127,7 @@ function topsOf(table: HTMLTableElement): Map<string, number> {
  */
 function slide(
   table: HTMLTableElement,
-  before: Map<string, number>,
+  before: Map<string, Corner>,
   ms: number,
   only?: Set<string>,
 ): void {
@@ -118,18 +135,19 @@ function slide(
     const key = tr.dataset.rowKey!
     const was = before.get(key)
     if (was === undefined || (only && !only.has(key))) continue
-    const dy = was - boxOf(tr).top
-    if (Math.abs(dy) < 0.5) continue
-    for (const cell of tr.cells) slideFrom(cell, 0, dy, ms)
+    const now = boxOf(tr)
+    const [dx, dy] = [was.left - now.left, was.top - now.top]
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue
+    for (const cell of tr.cells) slideFrom(cell, dx, dy, ms)
   }
 }
 
 /**
  * Moving rows in Edit plan (K276, RowGrip card): a row's grip carries it under the pointer, with
  * the page scrolling near the window's edges, and the other rows opening a gap where it would land;
- * let go, the plan takes the new order. A group's heading carries the group. With `grouping`, a row
- * over another row's middle half groups with it (K280) and says so on a tag. Escape, or a cancelled
- * pointer, puts it back.
+ * let go, the plan takes the new order. A group's heading carries the group. Up and down only moves a
+ * row. With `grouping`, a row slid `GROUP_PX` to the right groups with the row above its gap (K280,
+ * K378); its tag says how, then what letting go does. Escape, or a cancelled pointer, puts it back.
  *
  * On the keyboard, Space (or Enter) on a grip picks the row up, ↑ and ↓ move it a place at a time
  * (the rows draw in `preview`'s order, unsaved), Space puts it down and saves, and Escape puts it
@@ -137,7 +155,7 @@ function slide(
  *
  * The grid draws the state: `preview` (the order while a key carries a row), `carried` (its key),
  * `offsets` (each row's shift while a pointer carries one, in pixels), `lifted` (the carried rows'
- * keys), `onto` (the row under it) and `lift` (its box and tag).
+ * keys), `onto` (the row or group it would group with) and `lift` (its box and tag).
  */
 export function useRowArrange(o: RowArrangeOptions) {
   const preview = ref<Arranged[] | null>(null)
@@ -168,8 +186,10 @@ export function useRowArrange(o: RowArrangeOptions) {
     const top = Math.min(...unit.map((r) => r.top))
     const height = Math.max(...unit.map((r) => r.top + r.height)) - top
     const items = o.items()
+    const x0 = ev.clientX
     const y0 = ev.clientY
     const scroll0 = window.scrollY
+    let lastX = x0
     let lastY = y0
     let started = false
     let drop: Drop = NO_DROP
@@ -178,7 +198,8 @@ export function useRowArrange(o: RowArrangeOptions) {
 
     const update = (): void => {
       const dy = lastY - y0 + (window.scrollY - scroll0)
-      if (!started && Math.abs(dy) < START_PX) return
+      const slid = lastX - x0
+      if (!started && Math.hypot(slid, dy) < START_PX) return
       if (!started) {
         started = true
         dragging.value = true
@@ -196,34 +217,41 @@ export function useRowArrange(o: RowArrangeOptions) {
           width: Math.max(...boxes.map((b) => b.right)) - left,
           height,
           dy: 0,
+          dx: 0,
           tag: null,
+          hint: false,
         }
       }
-      drop = resolveDrop(rows, key, top + height / 2 + dy, lastY + window.scrollY, o.grouping())
+      const move = resolveDrop(rows, key, top + height / 2 + dy)
+      // What sliding right would make of it: nothing for a group, or inside the row's own group.
+      const group = o.grouping() ? groupDrop(items, move) : move
+      const canGroup = group.kind === 'onto'
+      const grouped = canGroup && slid >= GROUP_PX
+      drop = grouped ? group : move
+      const dx = canGroup ? Math.max(0, Math.min(slid, GROUP_PX)) : 0
       const shifts: Record<string, number> = {}
       for (const k of keys) shifts[k] = dy
-      onto.value = null
-      let tag: string | null = null
+      onto.value = drop.kind === 'onto' ? drop.target : null
+      let tag: string | null = canGroup ? GROUP_HINT : null
       if (drop.kind === 'onto') {
-        onto.value = drop.target
         const name = rowName(items, drop.target)
         tag = drop.target.startsWith('g:') ? `Add to ${name}` : `Group with ${name}`
-      } else {
-        // Every other row to its place in the order the drop makes, stacked from the first row's top.
-        const next = rowsOf(blocksOf(applyDrop(items, drop)), o.isOpen).map(
-          (r: Row<Arranged>) => r.key,
-        )
-        const byKey = new Map(rows.map((r) => [r.key, r]))
-        let at = Math.min(...rows.map((r) => r.top))
-        for (const k of next) {
-          const r = byKey.get(k)
-          if (!r) continue
-          if (!keys.has(k)) shifts[k] = at - r.top
-          at += r.height
-        }
+      }
+      // Every other row to its place in the order the move makes, stacked from the first row's top:
+      // the gap stays open while the row slides right.
+      const next = rowsOf(blocksOf(applyDrop(items, move)), o.isOpen).map(
+        (r: Row<Arranged>) => r.key,
+      )
+      const byKey = new Map(rows.map((r) => [r.key, r]))
+      let at = Math.min(...rows.map((r) => r.top))
+      for (const k of next) {
+        const r = byKey.get(k)
+        if (!r) continue
+        if (!keys.has(k)) shifts[k] = at - r.top
+        at += r.height
       }
       offsets.value = shifts
-      lift.value = { ...lift.value!, dy, tag }
+      lift.value = { ...lift.value!, dy, dx, tag, hint: canGroup && !grouped }
     }
 
     // Near the window's top (under the bar and the stuck day names, K344) or its foot, the page
@@ -238,6 +266,7 @@ export function useRowArrange(o: RowArrangeOptions) {
     }
 
     const onMove = (e: PointerEvent): void => {
+      lastX = e.clientX
       lastY = e.clientY
       update()
     }
@@ -245,7 +274,7 @@ export function useRowArrange(o: RowArrangeOptions) {
       stop = null
       if (!started) return
       root.style.scrollSnapType = snap
-      const landed = topsOf(table)
+      const landed = cornersOf(table)
       const name = rowName(items, key)
       let next: Arranged[] | null = null
       if (!cancel && drop.kind !== 'none') {
@@ -265,7 +294,7 @@ export function useRowArrange(o: RowArrangeOptions) {
       onto.value = null
       lift.value = null
       dragging.value = false
-      if (motion() && drop.kind !== 'onto') {
+      if (motion()) {
         void nextTick(() => slide(table, landed, SETTLE_MS, keys))
       }
     }
@@ -301,14 +330,16 @@ export function useRowArrange(o: RowArrangeOptions) {
       width: Math.max(...boxes.map((b) => b.right)) - left,
       height: Math.max(...boxes.map((b) => b.bottom)) - top,
       dy: 0,
+      dx: 0,
       tag: null,
+      hint: false,
     }
   }
 
   /** Draws `next` (or the plan, for null), sliding each row, and the lift, from where it was. */
   async function redraw(next: Arranged[] | null, key: string): Promise<void> {
     const table = o.table.value
-    const before = table ? topsOf(table) : new Map<string, number>()
+    const before = table ? cornersOf(table) : new Map<string, Corner>()
     const was = lift.value?.top
     preview.value = next
     await nextTick()

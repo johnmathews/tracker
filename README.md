@@ -53,8 +53,8 @@
   week stays fixed at the top centre as the page's title, and the trackers move under it,
   one screen at a time, each a step smaller under the week.
   **Edit plan** in the sidebar (or **E**) turns on config mode, for changing the plan. Its line
-  keeps Menu at the start, the tracker's name in the middle and a green **Done** at the end;
-  Done, **Finish editing** in the sidebar, **E** or **Esc** goes back:
+  keeps Menu at the start, the tracker's name in the middle and a green **Save** at the end (a tick on a phone);
+  Save, **Finish editing** in the sidebar, **E** or **Esc** goes back:
   - while **Daily goal** is on, a counter after the title of each tracker with a daily target,
     reading "− 3 per day +", sets it (1–8): exercises a day, foods a day. Each tracker
     has its own, the same for every week. The week isn't shown over the trackers in config mode,
@@ -69,14 +69,16 @@
     takes sets, reps or a time in seconds (a plank), "Per set" or "Each side" and an optional
     weight in kg (e.g. squats with a 12 kg kettlebell); a mobility item takes the same without the
     weight; cardio takes minutes and a distance in km.
-    There is no Add button: the activity joins the week when you press Enter in its name or click
-    away from it, and everything after that saves as you leave each field. **Esc**, the **×**, a
+    The activity joins the week when you press Enter in its name or click away from it, and
+    everything after that saves as you leave each field. **Save**, in the modal's foot, adds it and
+    closes the modal in one press. **Esc**, the **×**, a
     click on the dimmed week and the browser's Back close the modal; a name never entered adds
     nothing. **Add another**, in the modal's foot, clears it for the next activity. A new activity goes to
     the top of the list;
-  - each row has a grip: drag it, or press Space, then ↑ or ↓, then Space, to move the row;
+  - each row has a grip at the left of its name: drag it up or down, or press Space, then ↑ or ↓, then Space, to move the row;
   - strength and mobility activities can share a **group**, such as Push Ups for its variations,
-    set in the activity page's Group field or by dropping one row onto the middle of another. A
+    set in the activity page's Group field, or by sliding a dragged row to the right: it groups
+    with the row above it. Dragging up and down never groups. A
     folded group is one row whose boxes add up the day's sets; a press opens it. In Edit plan a
     click on the group's name renames it;
   - **New tracker** in the sidebar opens a modal over the week on a laptop and a page on
@@ -84,14 +86,14 @@
     it (under it on a phone), the new one last, filling in as you type. **Esc** closes it;
   - pressing a name opens that item's page, where everything about it changes, in either mode:
     a click on its name renames it, its notes edit where they stand, formatted, with a bar for
-    selected words, and **Delete**, at the modal's bottom right, takes it off the week after a
+    selected words, and **Remove**, at the modal's bottom right, takes it off the week after a
     confirmation (its marks stay stored). A note is markdown and belongs to its week, as the plan does; it shows under the
     item's name, and pressing it opens the whole note with its links. New items start with a goal
     of 3.
 - **An item's own page.** Pressing an item's name, in either mode, opens its page in the same
   modal over the dimmed week, compact enough that a whole activity fits a laptop screen without
-  scrolling. Its head holds the kind, the name and the Group field, with **Arrange sections** and the
-  **×**. **Esc**, **×** or a click on the week close it, and focus goes back to the name; on a phone
+  scrolling. Its head holds the kind, the name and the Group field, with the
+  **×**. Its foot holds **Options**, **Remove** and **Save**. Changes save as you make them, so **Save**, **Esc**, **×** or a click on the week close it, and focus goes back to the name; on a phone
   it fills the screen. On a laptop its sections sit in two columns: the plan at the left, the rest at
   the right. Each section sits on a tile, under a divider or under a header band, as Settings › Labs
   picks. First comes
@@ -103,7 +105,7 @@
   link for cardio, and a serving and examples for a food. Last come its last eight weeks, with how many days were marked
   against the goal; every mark counts, missed included. Notes and details belong to weeks, as the plan does: an edit
   on this week carries on into the weeks after it, an edit on an earlier week changes only that
-  week, and a line under the name says so on an earlier week. **Arrange sections** chooses which of these every exercise page shows, in which column,
+  week, and a line under the name says so on an earlier week. **Options** chooses which of these every exercise page shows, in which column,
   and in what order, by dragging each section's tile by its grip (or Space, the arrow keys and Space), in two columns on a laptop and one on a phone, and the same for every cardio,
   food and mobility page; the choice is saved with your account. Closing the modal returns to the
   name you pressed.
@@ -115,17 +117,19 @@
   before keep what they had. Raise Push Ups from 3 × 12 to 15 reps on a Wednesday, and Monday and
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - **Menu** (three lines) at the left of the week's line opens the **sidebar** from the left, over
-  the week. It has three groups: the tracker on show's (Add exercise, Edit plan, Delete tracker),
-  **Trackers** (New tracker, Programmes library), and yours at its foot (Ask, Progress, Settings,
-  Print…, Profile). **M** opens and closes it. The week's line names the tracker on show, centred;
+  the week. It has three groups: the tracker on show's (Add exercise, Edit plan, Ask,
+  Progress), **Manage trackers** (New tracker, Programmes library, Delete tracker), and yours at its
+  foot (Print…, Settings, Profile). **M** or **Q** opens and closes it, and **?** lists every
+  keyboard shortcut: **C** for Ask, **T** for a new tracker, **D** to remove the tracker on show and
+  the rest. The week's line names the tracker on show, centred;
   `←` / `→` and a sideways swipe move between weeks for every tracker, and past weeks persist.
   From the keyboard, the second Tab stop is a hidden **Edit plan** (**Done** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
-  plan, **F** is full screen, **M** the sidebar, **P** Programmes and **S** Settings. **A** adds to the tracker on
+  plan, **F** is full screen, **M** or **Q** the sidebar, **P** Programmes and **S** Settings. **A** adds to the tracker on
   show, on the week and in Edit plan. On every page, **H** or **B** goes
   back and **L** forward, as the browser's buttons do. They do nothing while you type in a field or
-  a dialog is open.
+  a dialog is open. With the sidebar open they still work: it closes first.
 - **Esc goes back** from every page the week opens: Settings, Profile, Ask, Programmes, a
   programme's overview, the programme builder and a Work page. It does what the page's back arrow
   does, one page at a time, so an overview opened from Programmes goes back there first. An open
@@ -136,7 +140,7 @@
   page, or **Programme** a programme's overview. A food tracker has no Progress, and a programme
   tracker no Add. On a phone on its side, which has no room for the week's line, each tracker's
   title line has Menu at its start, then the name and the week; in Edit plan it ends with the
-  week, "Week 51 ⌄", which brings the week's arrows down, then the green Done. The sidebar there
+  week, "Week 51 ⌄", which brings the week's arrows down, then the green tick, Save. The sidebar there
   is wider, a column per group, so every item is in sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:
   every row is one height, two lines tall. Scrolling brings
   each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: four clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the

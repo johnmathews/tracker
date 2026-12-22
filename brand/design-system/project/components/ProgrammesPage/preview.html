@@ -509,7 +509,7 @@
       .tp > div > .im {
         margin-top: 8px;
       }
-      /* The admin's rows (K171, option 2B): the Shared chip on the name's line, More after Delete. */
+      /* The admin's rows (K171, option 2B): the Shared chip on the name's line, More after Remove. */
       .namel {
         display: flex;
         flex-wrap: wrap;
@@ -906,7 +906,7 @@
 
     <div class="gap"></div>
     <p class="variant label">
-      Library: three programmes, each with Preview and start, Edit, Duplicate and Delete. Edit
+      Library: three programmes, each with Preview and start, Edit, Duplicate and Remove. Edit
       opens the programme in the builder (the ProgrammeBuilder card). Press Preview and start
     </p>
     <div class="stage" data-page data-tab="library"></div>
@@ -1154,7 +1154,7 @@
               const open = s.open === p.id
               const actions = open
                 ? ''
-                : `<div class="acts pa own"><span class="pg"><button type="button" class="btn" data-start="${p.id}" aria-expanded="false" data-testid="library-start">${ic('play')}Preview and start</button><a class="btn quiet" href="#/programmes/${p.id}/edit" data-testid="library-edit">${ic('pencil')}Edit</a></span><span class="pg"><button type="button" class="btn quiet" data-testid="library-duplicate">${ic('copy')}Duplicate</button><button type="button" class="btn quiet" data-testid="library-delete">${ic('trash')}Delete</button>${s.admin ? more(p, p.id === 'c25') : ''}</span></div>`
+                : `<div class="acts pa own"><span class="pg"><button type="button" class="btn" data-start="${p.id}" aria-expanded="false" data-testid="library-start">${ic('play')}Preview and start</button><a class="btn quiet" href="#/programmes/${p.id}/edit" data-testid="library-edit">${ic('pencil')}Edit</a></span><span class="pg"><button type="button" class="btn quiet" data-testid="library-duplicate">${ic('copy')}Duplicate</button><button type="button" class="btn quiet" data-testid="library-delete">${ic('trash')}Remove</button>${s.admin ? more(p, p.id === 'c25') : ''}</span></div>`
               const name = `<h2 class="pn" id="${id}-${p.id}">${p.name}</h2>`
               const chip =
                 s.admin && SHARED_IDS.has(p.id)

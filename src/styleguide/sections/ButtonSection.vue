@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Trash2 } from '@lucide/vue'
+import { Check, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -73,6 +73,22 @@ const VARIANTS: readonly {
       <StateExample state="Small">
         <Button id="sg-button-danger-sm" variant="danger" size="sm"
           ><Trash2 :stroke-width="1.5" />Delete</Button
+        >
+      </StateExample>
+    </ExampleGroup>
+    <!-- Save: Delete's green twin, in the activity modal and at the end of Edit plan's line (K377). -->
+    <ExampleGroup title="Save: the activity modal’s and Edit plan’s only">
+      <StateExample state="Default">
+        <Button id="sg-button-save-default" variant="save"
+          ><Check :stroke-width="2.25" />Save</Button
+        >
+      </StateExample>
+      <StateExample state="Focus (Tab to it)">
+        <Button id="sg-button-save-focus" variant="save"><Check :stroke-width="2.25" />Save</Button>
+      </StateExample>
+      <StateExample state="Small">
+        <Button id="sg-button-save-sm" variant="save" size="sm"
+          ><Check :stroke-width="2.25" />Save</Button
         >
       </StateExample>
     </ExampleGroup>

@@ -113,6 +113,8 @@
   .page-foot .btn { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; gap: 8px; font-size: 16px; }
   .page-foot .btn svg { width: 20px; height: 20px; }
   .page-foot .danger { border-color: transparent; background: var(--danger-fill); color: var(--error-ink); }
+  .page-foot .save { border-color: transparent; background: var(--save-fill); color: var(--save-ink); }
+  .page-foot .save:hover { background: var(--save-fill-hover); }
   .page-foot .danger:hover { background: var(--danger-fill-hover); }
   @media (max-width: 999px) { .page-foot { padding: 10px 16px 14px; } .page-foot .btn { height: 44px; } .window { height: auto; display: block; } .window .behind { display: none; } .page { width: auto; max-height: none; margin: 16px; } .cols { grid-template-columns: 1fr; } .page-head .id { flex-direction: column; align-items: flex-start; gap: 4px; } }
   /* Wide (K339): Settings, 1120 wide and the window's height less 48 at each end. Under the head a
@@ -231,7 +233,6 @@
     <div class="page-head">
       <div class="id"><div><p class="kicker" id="pg-title">Exercise</p><h1>Squats</h1></div>
         <dl class="group"><dt>Group</dt><dd>Add to a group</dd></dl></div>
-      <button type="button" class="quiet">Arrange sections</button>
       <button type="button" class="icon-btn" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
       </button>
@@ -251,7 +252,7 @@
         </div>
       </div>
     </div>
-    <div class="page-foot"><button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
+    <div class="page-foot"><button type="button" class="quiet" style="margin-right:auto">Options</button><button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Remove</button><button type="button" class="btn save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
   </div>
 </div>
 <p class="label" style="margin: var(--space-8) 0 0">The Page size, wide (K339): Settings at 1280 × 800, over Edit plan, on Daily goal</p>

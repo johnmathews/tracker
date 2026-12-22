@@ -66,8 +66,6 @@ const props = withDefaults(
 )
 
 defineSlots<{
-  /** The content's own actions, in the head before ×: ItemPage's Arrange sections. */
-  actions?: () => unknown
   /** The body, which scrolls inside. */
   default?: () => unknown
   /** The foot's actions, at its right: secondary first, then the primary. */
@@ -87,12 +85,10 @@ const open = defineModel<boolean>('open', { default: false })
 const body = useTemplateRef<HTMLElement>('body')
 
 // The head's and the foot's places for the content's own controls, which it can teleport to.
-const actionsId = useId()
 const footId = useId()
 const nameId = useId()
 const besideId = useId()
 provide(PAGE_DIALOG, {
-  actions: `[id="${actionsId}"]`,
   get foot() {
     return props.foot ? `[id="${footId}"]` : null
   },
@@ -147,7 +143,7 @@ function onCloseAutoFocus(event: Event): void {
 
 <!--
   A page in a modal (brand/design-system/project/components/Dialog, Page): Reka UI's modal Dialog,
-  centred over the system's scrim, its head (the title, the content's actions, ×) and foot staying
+  centred over the system's scrim, its head (the title, ×) and foot staying
   put while the body scrolls. Compact (K330), the head has a line under it and room for the page's
   name under the title and its Group beside them. Split (K339), the body is the content's own two
   parts under a line, and its part scrolls instead. The page behind doesn't move while it is open: Reka locks the page's
@@ -211,7 +207,6 @@ function onCloseAutoFocus(event: Event): void {
             </div>
             <div v-if="compact" :id="besideId" class="contents" />
           </div>
-          <div :id="actionsId" class="contents print:hidden"><slot name="actions" /></div>
           <DialogClose as-child>
             <IconButton
               label="Close"
@@ -239,8 +234,7 @@ function onCloseAutoFocus(event: Event): void {
         >
           <slot />
         </div>
-        <!-- With nothing in it (the activity modal's, until a new item is added, or while
-             arranging), the foot doesn't show. -->
+        <!-- With nothing in it (a page dialog whose content has no actions), the foot doesn't show. -->
         <div
           v-if="foot"
           :id="footId"

@@ -24,7 +24,7 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  /** The item's Lucide icon, drawn at 22px and the system's 1.5 stroke, hidden from readers. */
+  /** The item's Lucide icon, drawn at `--side-icon` and the system's 1.5 stroke, hidden from readers. */
   icon?: () => unknown
   /** The item's name: a verb and its object, or a place ("Add exercise", "Settings"). */
   default: () => unknown
@@ -33,7 +33,8 @@ defineSlots<{
 setLucideProps({ strokeWidth: 1.5 })
 </script>
 
-<!-- One of the sidebar's items, in a list item: a link to a page, or a button for an action. -->
+<!-- One of the sidebar's items, in a list item: a link to a page, or a button for an action. A phone
+     on its side has no keyboard and narrow columns, so its items leave their keys out. -->
 <template>
   <li class="contents">
     <component
@@ -47,13 +48,18 @@ setLucideProps({ strokeWidth: 1.5 })
       @click="emit('select', $event)"
     >
       <slot name="icon" />
-      <span class="min-w-0 truncate"><slot /></span>
-      <kbd v-if="keys" aria-hidden="true" class="caption ml-auto text-ink-secondary">{{
-        keys
-      }}</kbd>
-      <span v-else-if="detail" class="caption ml-auto min-w-0 truncate text-ink-secondary">{{
-        detail
-      }}</span>
+      <span :class="detail ? 'flex-none' : 'min-w-0 truncate'"><slot /></span>
+      <kbd
+        v-if="keys"
+        aria-hidden="true"
+        class="caption ml-auto text-(length:--set-caption) text-ink-secondary short:pointer-coarse:hidden"
+        >{{ keys }}</kbd
+      >
+      <span
+        v-else-if="detail"
+        class="caption ml-auto min-w-0 truncate text-(length:--set-caption) text-ink-secondary"
+        >{{ detail }}</span
+      >
     </component>
   </li>
 </template>

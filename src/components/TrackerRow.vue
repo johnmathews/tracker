@@ -221,10 +221,10 @@ const off = (i: number): boolean => props.planned?.[i] === false
     <th
       scope="row"
       role="rowheader"
-      class="pt-(--grid-name-y) pr-1.5 pb-[calc(var(--grid-name-y)-1px)] pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:min-w-(--grid-name-w) screen:items-center screen:pr-[calc(var(--u)*12)] screen:pl-0 short:py-0"
+      class="pt-(--grid-name-y) pr-1.5 pb-[calc(var(--grid-name-y)-1px)] pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:min-w-(--grid-name-w) screen:items-center screen:pr-[calc(var(--grip-w)+var(--u)*6)] screen:pl-0 short:py-0"
       :class="[
         CELL.rule,
-        grip && 'relative',
+        grip && 'relative screen:pr-[calc(var(--u)*6)]',
         'folded:col-[1/-1] folded:row-(--line-row) folded:min-w-0 folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
       ]"
     >
@@ -235,7 +235,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
            overlaps. Unfolded it isn't sticky, and the panel's own z-50 does that. -->
       <div
         class="flex min-h-11 min-w-0 items-center gap-2 screen:grow folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))] folded:has-[[data-slot=popover-content]]:z-5"
-        :class="grip && 'folded:w-full'"
+        :class="grip && 'screen:pl-(--grip-w) folded:w-full'"
       >
         <!-- The row's lines (K340): as tall as the grid's lines (`--row-lines`), so every row is one
              height. A row without a note centres its name line in them (K354), level with the
@@ -326,17 +326,18 @@ const off = (i: number): boolean => props.planned?.[i] === false
             ></div>
           </Popover>
         </div>
-        <!-- The grip (K276): in a laptop's left margin, clear of the name, so nothing moves; on a
-             phone at the end of the name's line, level with the name: at the top beside a note,
-             in the middle where a row without one centres its name (K354, K361). -->
+        <!-- The grip (K276): in front of the name, its dots on the page's margin and the name in by
+             --grip-w (K379, K381). The room comes from the space after the name, so no day moves.
+             On a phone it is level with the name: at the top beside a note, in the middle where a
+             row without one centres its name (K354, K361). A member's is in with its name. -->
         <RowGrip
           v-if="grip"
           :row="grip.row"
           :label="`Move ${item.name}`"
           :help="grip.help"
           :carried="grip.carried"
-          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-12px] folded:mr-[-10px] folded:ml-auto"
-          :class="note ? 'folded:self-start' : 'folded:self-center'"
+          class="absolute top-1/2 left-(--grip-x) -mt-[calc(var(--grip-box)/2)] in-data-member:left-[calc(var(--grip-x)+var(--u)*28)] print:hidden folded:in-data-member:left-[calc(var(--grip-x)+16px)]"
+          :class="note && 'folded:top-[calc(var(--row-name-lh)/2)]'"
         />
       </div>
     </th>

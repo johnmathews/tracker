@@ -49,7 +49,7 @@ test('a new tracker shows last, with its name, and its title renames it (K124, W
   await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId(`sidebar-delete-${id}`)).toHaveAccessibleName(
-    'Delete tracker, Upper body',
+    'Delete tracker Upper body',
   )
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0)
@@ -77,6 +77,25 @@ test('a new tracker shows last, with its name, and its title renames it (K124, W
   await expect(heading).toHaveText('Push day')
   await expect(page.locator('html.edit-screens')).toHaveCount(1)
   await expect(page.getByTestId('bar-done')).toBeVisible()
+})
+
+test('typing a tracker’s name leaves the page on that tracker', async ({ page }) => {
+  await openApp(page)
+  await editPlan(page)
+  const id = await addTracker(page, 'Upper body')
+  await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
+  await settle(page)
+  const top = await page.evaluate(() => scrollY)
+  expect(top).toBeGreaterThan(0)
+  const box = (await page.getByTestId(`name-field-${id}`).boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' and arms')
+  // Longer than the page waits before it settles on a tracker.
+  await page.waitForTimeout(600)
+  expect(await page.evaluate(() => scrollY)).toBe(top)
+  await page.keyboard.press('Enter')
+  await expect(page.locator(`#tracker-${id}-heading`)).toHaveText('Upper body and arms')
 })
 
 test('Cancel adds nothing, and the name is asked for', async ({ page }) => {
@@ -154,9 +173,9 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
   }
   const screens = await page.locator('[data-planner-screen]').count()
   await pickInSidebar(page, `sidebar-delete-${id}`)
-  const dialog = page.getByRole('alertdialog', { name: 'Delete Mobility?' })
+  const dialog = page.getByRole('alertdialog', { name: 'Remove Mobility?' })
   await expect(dialog).toContainText('Earlier weeks keep it.')
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page.locator('[data-planner-screen]')).toHaveCount(screens - 1)
   await expect(page.locator(`[data-tracker="${id}"]`)).toHaveCount(0)
   await page.keyboard.press('ArrowRight')

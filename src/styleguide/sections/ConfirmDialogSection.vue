@@ -17,6 +17,7 @@ const CASES: readonly { id: string; state: string; trigger: string; ask: Confirm
       message:
         'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
       confirmLabel: 'Remove',
+      removes: true,
     },
   },
   {

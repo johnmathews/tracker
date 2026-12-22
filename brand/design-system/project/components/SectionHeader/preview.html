@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=1000 subtitle="The tracker’s name as a title, for a screen reader only off a short screen (K373); in Edit plan the title as its field and the daily target after it; on a phone on its side, one line: Menu, the title and the page’s title, or in Edit plan Menu, the field, the daily target, the week’s button and the green Done (K374)" -->
+<!-- @dsCard group="Planner" height=1000 subtitle="The tracker’s name as a title, for a screen reader only off a short screen (K373); in Edit plan the title as its field and the daily target after it; on a phone on its side, one line: Menu, the title and the page’s title, or in Edit plan Menu, the field, the daily target, the week’s button and the green Save (K374)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -39,20 +39,20 @@
 
   /* A phone on its side (K285, K298, K374): one line above the grid, Menu alone at its start, the
      title cut before anything else gives way, then the page's title in the section title's type;
-     in Edit plan the title as its field, the daily target, the week a button, and the green Done.
+     in Edit plan the title as its field, the daily target, the week a button, and the green Save.
      Drawn at 667px wide, an iPhone SE's page. */
   .phone { width: min(100%, 667px); padding: 8px 14px 12px; border: 1px dashed var(--line); position: relative; }
   .phone .short { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 12px; }
   .phone .short .titleline { flex-wrap: nowrap; min-width: 0; gap: 4px; }
   /* Menu (IconButton, the week's size, a phone's 26px in 44px, K305): in ink-secondary, ink and the
-     tile on hover. Done (K371): a filled pen square, the tick in on-ink at 2.25. 44px targets
+     tile on hover. Save (K371): the save Button's pale green, the tick in save-ink at 2.25. 44px targets
      reaching past the line. */
   .toggle, .done { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -10px 0; padding: 0;
     border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); cursor: pointer; }
   .toggle svg, .done svg { width: 26px; height: 26px; }
   .toggle:hover { color: var(--ink); background: var(--tile); }
-  .done { order: 2; background: var(--pen); color: var(--on-ink); }
-  .done:hover { background: color-mix(in oklab, var(--pen) 88%, var(--ink)); }
+  .done { order: 2; background: var(--save-fill); color: var(--save-ink); }
+  .done:hover { background: var(--save-fill-hover); color: var(--save-ink); }
   /* Edit plan's week (K295): a button in the page title's type, its chevron in ink-secondary. */
   .week-pull { order: 1; display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; margin: -10px 0 -10px auto; padding: 0 8px; border: 0; border-radius: var(--radius-md);
     background: transparent; color: var(--ink); font: 600 21.6px/1.25 var(--font-serif); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -98,12 +98,12 @@
     <p class="page" aria-hidden="true">Week 52</p>
   </header>
 </div>
-<p class="variant caption">In Edit plan on a phone on its side (K295, K374): Menu, the title as its field, the daily target after it, the week a button that brings the bar down, and the green Done</p>
+<p class="variant caption">In Edit plan on a phone on its side (K295, K374): Menu, the title as its field, the daily target after it, the week a button that brings the bar down, and the green Save</p>
 <div class="phone">
   <header class="short">
     <div class="titleline"><button type="button" class="toggle" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button><h2 class="heading" id="pe"><span class="title-field" role="textbox" contenteditable="true" aria-label="Tracker name, Strength">Strength</span></h2><div class="target" role="group" aria-label="Exercises a day"><div class="stepper"><button type="button" aria-label="Fewer exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output aria-live="polite" class="with-suffix">3</output><span class="suffix" aria-hidden="true">per day</span><button type="button" aria-label="More exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div></div>
     <button type="button" class="week-pull" aria-label="Week 52: week and actions" aria-expanded="false">Week 52<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-    <button type="button" class="done" aria-label="Done, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+    <button type="button" class="done" aria-label="Save, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
   </header>
 </div>
 <p class="variant caption">On paper: the section’s name in title-1, the week in the page’s heading above</p>

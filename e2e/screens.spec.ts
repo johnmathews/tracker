@@ -701,7 +701,7 @@ test('Edit plan’s screens and bar hold no + or bin: the sidebar has Add and De
   const sidebar = page.locator('[data-slot="sidebar"]')
   await expect(sidebar.getByTestId('sidebar-add')).toHaveText('Add exerciseA')
   await expect(sidebar.getByTestId('sidebar-delete-exercise')).toHaveAccessibleName(
-    'Delete tracker, Strength',
+    'Delete tracker Strength',
   )
 })
 

@@ -208,9 +208,10 @@ async function duplicate(p: ProgrammeSummary): Promise<void> {
 async function remove(p: ProgrammeSummary): Promise<void> {
   libraryNote.value = null
   const yes = await confirm({
-    title: `Delete ${p.name}?`,
+    title: `Remove ${p.name}?`,
     message: 'It leaves the library. Runs started from it keep their own copy.',
-    confirmLabel: 'Delete',
+    confirmLabel: 'Remove',
+    removes: true,
   })
   if (!yes) return
   const res = await store.remove(p.id)
@@ -612,7 +613,7 @@ const TWO =
                   :disabled="store.offline"
                   data-testid="library-delete"
                   @click="remove(p)"
-                  ><Trash2 :stroke-width="1.5" />Delete</Button
+                  ><Trash2 :stroke-width="1.5" />Remove</Button
                 >
                 <Menu v-if="session.isAdmin">
                   <template #trigger>

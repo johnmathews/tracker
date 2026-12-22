@@ -367,20 +367,28 @@ const liftStyle = computed(() => {
         left: `${l.left}px`,
         width: `${l.width}px`,
         height: `${l.height}px`,
-        translate: `0 ${l.dy}px`,
+        translate: `${l.dx}px ${l.dy}px`,
       }
     : {}
 })
+/** Its tag's box: it moves up and down with the row, and keeps its place across (K378). */
+const tagStyle = computed(() => ({
+  ...liftStyle.value,
+  translate: `0 ${arranger.lift.value?.dy ?? 0}px`,
+}))
 /** A row's place while a pointer carries one: its shift, and whether it is the carried row. */
-function dragAttrs(key: string): Record<string, unknown> {
+function dragAttrs(key: string, group: string | null): Record<string, unknown> {
   const dy = arranger.offsets.value[key]
   const lifted = arranger.lifted.value.has(key) || arranger.carried.value === key
+  const dx = lifted ? arranger.lift.value?.dx : 0
+  const onto = arranger.onto.value
   return {
     'data-lifted': lifted ? '' : undefined,
-    'data-over': lifted && arranger.onto.value ? '' : undefined,
-    'data-onto': arranger.onto.value === key ? '' : undefined,
-    'data-shift': dy ? '' : undefined,
-    style: dy ? { '--row-dy': `${dy}px` } : undefined,
+    // A group it would join shows whole, its open items too.
+    'data-onto': !lifted && onto && (onto === key || onto === group) ? '' : undefined,
+    'data-shift': dy || dx ? '' : undefined,
+    style:
+      dy || dx ? { '--row-dy': `${dy ?? 0}px`, '--row-dx': dx ? `${dx}px` : undefined } : undefined,
   }
 }
 
@@ -947,7 +955,7 @@ watch(
             :data-row-key="row.key"
             :data-row-kind="row.kind"
             :data-row-group="row.kind === 'member' ? row.group.key : undefined"
-            v-bind="dragAttrs(row.key)"
+            v-bind="dragAttrs(row.key, row.kind === 'member' ? row.group.key : null)"
             @toggle="(day: number, press: Press) => $emit('toggle', row.item.id, day, press)"
           />
           <GroupRow
@@ -969,7 +977,7 @@ watch(
             :data-row-key="row.key"
             data-row-kind="group"
             :data-row-group="row.key"
-            v-bind="dragAttrs(row.key)"
+            v-bind="dragAttrs(row.key, null)"
             @fold="openGroups.toggle(row.key)"
             @rename="(name: string, follow: string | null) => renameGroup(row.key, name, follow)"
             @named="focusHeading(row.key)"
@@ -1030,11 +1038,16 @@ watch(
             v-if="arranger.lift.value.tag"
             aria-hidden="true"
             data-slot="row-onto-tag"
-            class="pointer-events-none absolute z-3 flex items-center justify-end pr-2"
-            :style="liftStyle"
+            class="pointer-events-none absolute z-3 flex items-center justify-end p-px pr-2 folded:h-[calc(var(--grid-name-top)+var(--row-lines))]!"
+            :style="tagStyle"
           >
             <span
-              class="rounded-sm bg-ink px-3 py-1.5 text-[16px] leading-tight font-semibold whitespace-nowrap text-on-ink"
+              class="max-w-full truncate rounded-sm px-3 py-1.5 text-[16px] leading-tight font-semibold"
+              :class="
+                arranger.lift.value.hint
+                  ? 'flex items-center self-stretch bg-panel text-ink-secondary'
+                  : 'bg-ink text-on-ink'
+              "
               >{{ arranger.lift.value.tag }}</span
             >
           </div>

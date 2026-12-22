@@ -19,6 +19,7 @@
     "SearchField",
     "Dialog",
     "ConfirmDialog",
+    "ShortcutsDialog",
     "Popover",
     "Tooltip",
     "FromDay",
@@ -389,6 +390,16 @@
     [
       "error-ink",
       "danger-fill-hover",
+      4.5
+    ],
+    [
+      "save-ink",
+      "save-fill",
+      4.5
+    ],
+    [
+      "save-ink",
+      "save-fill-hover",
       4.5
     ],
     [

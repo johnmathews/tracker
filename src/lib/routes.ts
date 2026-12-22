@@ -53,7 +53,10 @@ export function parseNewHash(hash: string): string | null {
   return isTrackerId(section) ? section : null
 }
 
-/** The new tracker page's address (K124): Edit plan's Add tracker opens it. */
+/** Ask's address (K52): the sidebar's Ask and C open it. */
+export const ASK_HREF = '#/ask'
+
+/** The new tracker page's address (K124): the sidebar's New tracker and T open it. */
 export const NEW_TRACKER_HREF = '#/new-tracker'
 
 /** Whether the address is the new tracker page's. */

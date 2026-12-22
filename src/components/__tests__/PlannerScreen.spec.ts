@@ -9,6 +9,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { signedIn } from '@/lib/__tests__/signedIn'
 import { usePlannerStore } from '@/stores/planner'
+import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import { showScreen } from '@/lib/__tests__/showScreen'
 import { openSidebar, pickInSidebar, sidebarItem } from '@/lib/__tests__/sidebarKit'
@@ -321,7 +322,7 @@ describe('the planner’s screens (K24–K27)', () => {
       }
     })
 
-    it('Ask has no key, even while it is offered (K346)', async () => {
+    it('C opens Ask while it is offered, and does nothing while it isn’t (K383)', async () => {
       try {
         signedIn().ask = true
         const pinia = createPinia()
@@ -329,10 +330,14 @@ describe('the planner’s screens (K24–K27)', () => {
         wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
         await flushPromises()
         await openSidebar()
-        expect(sidebarItem('sidebar-ask')!.getAttribute('aria-keyshortcuts')).toBeNull()
+        expect(sidebarItem('sidebar-ask')!.getAttribute('aria-keyshortcuts')).toBe('C')
         await closeSidebar()
-        await press('a')
+        useSessionStore().ask = false
+        await press('c')
         expect(location.hash).not.toBe('#/ask')
+        useSessionStore().ask = true
+        await press('c')
+        expect(location.hash).toBe('#/ask')
       } finally {
         history.replaceState(null, '', location.pathname)
       }
@@ -582,7 +587,7 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(menu.attributes('data-testid')).toBe('band-sidebar-toggle')
     expect(menu.attributes('aria-haspopup')).toBe('dialog')
     expect(menu.attributes('aria-expanded')).toBe('false')
-    expect(menu.attributes('aria-keyshortcuts')).toBe('M')
+    expect(menu.attributes('aria-keyshortcuts')).toBe('M Q')
     // An IconButton at the week's size (W7), the icon in ink-secondary; shown on the planner's
     // screens, not on a short screen (no band there) or on paper.
     expect(menu.attributes('data-size')).toBe('week')
@@ -626,8 +631,8 @@ describe('the planner’s screens (K24–K27)', () => {
       Node.DOCUMENT_POSITION_FOLLOWING
     expect(follows(barMenu().element, field)).toBe(true)
     expect(follows(field, done.element)).toBe(true)
-    expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
-    expect(done.attributes('data-variant')).toBe('done')
+    expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+    expect(done.attributes('data-variant')).toBe('save')
     expect(done.attributes('aria-keyshortcuts')).toBe('E')
     // The sidebar's item now finishes it (K369).
     await openSidebar()
@@ -759,7 +764,7 @@ describe('the planner’s screens (K24–K27)', () => {
         expect(menu.attributes('data-testid')).toBe(
           `line-sidebar-toggle-${sections()[i]!.attributes('data-tracker')}`,
         )
-        expect(menu.attributes('aria-keyshortcuts')).toBe('M')
+        expect(menu.attributes('aria-keyshortcuts')).toBe('M Q')
         // Only on a short screen, where there is no band; before the title.
         expect([...menu.element.parentElement!.classList]).toEqual(
           expect.arrayContaining(['hidden', 'short:flex']),
@@ -804,8 +809,8 @@ describe('the planner’s screens (K24–K27)', () => {
         expect(week.find('svg').exists()).toBe(true)
       }
       for (const done of dones()) {
-        expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
-        expect(done.attributes('data-variant')).toBe('done')
+        expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+        expect(done.attributes('data-variant')).toBe('save')
       }
       // The last tracker's brings it down.
       await weeks()[2]!.trigger('click')

@@ -8,6 +8,8 @@ export interface ConfirmOptions {
   message: string
   /** The verb from the title: "Remove", "Replace", "Sign out". Never "OK" or "Yes". */
   confirmLabel: string
+  /** The verb takes something away: the pale red button with its bin (K384). */
+  removes?: boolean
   /** Defaults to "Cancel". */
   cancelLabel?: string
   /** Where focus goes on closing, when not the control that asked (ConfirmDialog). */

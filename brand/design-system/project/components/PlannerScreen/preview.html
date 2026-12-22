@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=2600 subtitle="A screen per tracker (Strength, Cardio, Food), the scroll sprinting, the band with Menu and the tracker's name (K350, K373), the Sidebar behind Menu (K369), Edit plan's bar with the name and Done (K370, K371); a desktop, a phone held upright and a phone on its side with each tracker's title line (K374); a programme tracker's screen with a locked day and a paused row, its lead in paused-ink (K146, K169)" -->
+<!-- @dsCard group="Planner" height=2600 subtitle="A screen per tracker (Strength, Cardio, Food), the scroll sprinting, the band with Menu and the tracker's name (K350, K373), the Sidebar behind Menu (K369), Edit plan's bar with the name and Save (K370, K371); a desktop, a phone held upright and a phone on its side with each tracker's title line (K374); a programme tracker's screen with a locked day and a paused row, its lead in paused-ink (K146, K169)" -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -146,10 +146,10 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      /* Menu and Done: IconButtons at the week's size (K305), 30u icons in 48u targets, never
+      /* Menu and Save: IconButtons at the week's size (K305), 30u icons in 48u targets, never
          under a phone's 26px in 44px, in ink-secondary (ink on hover), reaching past the line, so
          it keeps the title's height. Menu's left edge sits 10px past the margin, so the icon lines
-         up with the page. Done (K371) is a filled pen square, the tick in on-ink. */
+         up with the page. Save (K371) is the save Button's pale green, the tick in save-ink. */
       .fs .ico {
         display: inline-flex;
         flex: none;
@@ -174,12 +174,12 @@
         background: var(--tile);
       }
       .fs .ico.done {
-        background: var(--pen);
-        color: var(--on-ink);
+        background: var(--save-fill);
+        color: var(--save-ink);
       }
       .fs .ico.done:hover {
-        background: color-mix(in oklab, var(--pen) 88%, var(--ink));
-        color: var(--on-ink);
+        background: var(--save-fill-hover);
+        color: var(--save-ink);
       }
       .fs .ico.done svg {
         stroke-width: 2.25;
@@ -455,7 +455,7 @@
         top: var(--docked-bar, 57px);
       }
       /* Edit plan's bar takes the band's place (K370, K371): Menu, the name as its field centred
-         in the gap, and Done; each screen's line, standing in for the band, gives way. Out of
+         in the gap, and Save; each screen's line, standing in for the band, gives way. Out of
          sight, the bar is the week's arrows and the week, centred. */
       .fs .bar.arrows {
         justify-content: center;
@@ -972,7 +972,7 @@
         }
         /* One line above the grid, folded or not (K298): Menu alone, the title, and on the first
            tracker the week (K285, K374); in Edit plan the field, the daily target, the week's
-           button and Done. */
+           button and Save. */
         .fs .head {
           padding-bottom: 8px;
           margin-left: -10px;
@@ -1155,14 +1155,14 @@
     <p class="variant label">
       A 1280×800 desktop, at rest: Menu alone at the start of the band and the tracker on show's
       name centred (K350, K373). Press Menu for the Sidebar, and its Edit plan for Edit plan's bar:
-      Menu, the name as its field and the green Done, which goes back; scroll for Cardio, then
+      Menu, the name as its field and the green Save, which goes back; scroll for Cardio, then
       Food; press a box to mark it.
     </p>
     <div class="device" data-w="1280" data-h="800" data-input="mouse"></div>
     <div class="gap"></div>
     <p class="variant label">
       A 390×844 phone held upright, folded, in Edit plan: the bar in the band's place, Menu, the
-      name as its field and Done
+      name as its field and Save
     </p>
     <div class="device phone" data-w="390" data-h="844" data-input="touch" data-bar="docked"></div>
     <div class="gap"></div>
@@ -1170,7 +1170,7 @@
       An 800×380 phone on its side (K298, K374): no band, so each tracker keeps its title line:
       Menu alone, which opens the Sidebar for that tracker, 660px wide with a column per group, the
       title, and on the first tracker the week; in Edit plan Menu, the field, the daily target,
-      the week's button, which brings the bar down, and Done; no chips and no arrows
+      the week's button, which brings the bar down, and Save; no chips and no arrows
     </p>
     <div class="device" data-w="800" data-h="380" data-input="touch"></div>
     <div class="gap"></div>
@@ -1306,10 +1306,10 @@
         const ADD_WORDS = { exercises: 'Add exercise', cardio: 'Add cardio', food: 'Add food' }
         /** Menu (K369), opening the Sidebar for its line's tracker (K374). */
         const menuBtn = (section) =>
-          `<button type="button" class="ico" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M" data-menu="${section}">${svg(MENU)}</button>`
-        /** Done (K371): a filled pen square, the tick in on-ink; it leaves Edit plan. */
+          `<button type="button" class="ico" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q" data-menu="${section}">${svg(MENU)}</button>`
+        /** Save (K371): the save Button's pale green, the tick in save-ink; it leaves Edit plan. */
         const doneBtn = () =>
-          `<button type="button" class="ico done" aria-label="Done, leave Edit plan" aria-keyshortcuts="E" data-done>${svg(CHECK)}</button>`
+          `<button type="button" class="ico done" aria-label="Save, leave Edit plan" aria-keyshortcuts="E" data-done>${svg(CHECK)}</button>`
         /** The daily target, "3 per day" (Stepper card), for a kind that has one. */
         const target = (section) =>
           section === 'cardio'
@@ -1319,7 +1319,7 @@
          * A screen's heading line. Off a short screen it stands in for the band (K350, K373): Menu
          * alone, the name centred, nothing at its end. On a short screen it is the tracker's title
          * line (K374): Menu, the name, and on the first tracker the week; in Edit plan Menu, the
-         * name as its field, the daily target, the week's button and Done.
+         * name as its field, the daily target, the week's button and Save.
          */
         function head(state, section, name = TITLES[section]) {
           if (!state.short)
@@ -1442,7 +1442,7 @@
         }
 
         // ---- The bar (the Header card). In Edit plan, off a short screen, it takes the band's
-        // place: Menu, the name as its field, centred in the gap (K370), and Done (K371). Out of
+        // place: Menu, the name as its field, centred in the gap (K370), and Save (K371). Out of
         // sight, and brought down on a short screen, it is the week's arrows and the week.
         function bar(state) {
           if (state.edit && !state.short) {
@@ -1548,7 +1548,7 @@
           }
 
           // Edit plan, from the Sidebar: the bar docked above the page off a short screen (K80), and
-          // Done goes back (K371). Focus alone floats the bar over the screen.
+          // Save goes back (K371). Focus alone floats the bar over the screen.
           let hideTimer
           if (opts.bar === 'docked') requestAnimationFrame(() => dock(true))
           const show = () => {

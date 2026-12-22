@@ -2,10 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useId, watch } from 'vue'
 import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
+import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
+import { FOLDED } from '@/components/ui/side-panel'
 import { MAX_TRACKER_NAME } from '@/lib/trackers'
-import { PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
+import { ASK_HREF, NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
 import { Button } from '@/components/ui/button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { IconButton } from '@/components/ui/icon-button'
@@ -17,7 +19,7 @@ import { useFullscreen } from '@/composables/fullscreen'
 import { screenInView } from '@/composables/screenSprint'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
-import { useShortcuts } from '@/composables/shortcuts'
+import { dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
 import { useWeekSwipe } from '@/composables/weekSwipe'
 import { playNameSlide } from '@/lib/nameSlide'
 import SidebarToggle from '@/components/SidebarToggle.vue'
@@ -34,6 +36,7 @@ const props = defineProps<{
 }>()
 
 const store = usePlannerStore()
+const session = useSessionStore()
 const header = ref<HTMLElement | null>(null)
 /**
  * Names under the icons (Settings › Labs, K336): each action and the edit toggle show their names
@@ -93,7 +96,7 @@ function toggleEditPlan(): void {
 }
 
 /**
- * Done on the line (K371): Edit plan off. Focus, if it was on Done, goes to the band's Menu, which
+ * Save on the line (K371): Edit plan off. Focus, if it was on Save, goes to the band's Menu, which
  * the line's swaps for.
  */
 async function leaveByDone(ev: MouseEvent): Promise<void> {
@@ -124,7 +127,9 @@ const hereLinks = useTrackerLinks(() => here.value?.id ?? null)
 const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
 /** Elsewhere the bar is laid out as the week band's line, Menu at its start (K369). */
 const nameBand = computed(() => !short.value)
-/** Edit plan's line: Menu, the tracker on show's name as its field, and Done (K370, K371). */
+/** A phone, or a tablet held upright: Edit plan's Save is its tick alone (K377). */
+const folded = useMediaQuery(FOLDED)
+/** Edit plan's line: Menu, the tracker on show's name as its field, and Save (K370, K371). */
 const nameLine = computed(() => nameBand.value && store.configMode)
 
 /*
@@ -273,6 +278,18 @@ function openProgrammes(): void {
   location.hash = PROGRAMMES_HREF
 }
 
+/** Ask (K383), once the API answers questions; until then C does nothing. */
+function openAsk(): boolean {
+  if (session.ask !== true) return false
+  location.hash = ASK_HREF
+  return true
+}
+
+/** The new tracker page (K383), as the sidebar's New tracker. */
+function openNewTracker(): void {
+  location.hash = NEW_TRACKER_HREF
+}
+
 /** The skip link's address: the first tracker the week shows (K123). */
 const firstHeading = computed(() => {
   const first = trackers.shown[0]
@@ -283,7 +300,7 @@ const firstHeading = computed(() => {
  * A (K109, K346): opens the new item page for the tracker on show, on the week and in Edit plan,
  * as the sidebar's Add does. On a short screen, which has no band (K284), that is the screen
  * showing most of itself in the window. A programme tracker has no Add (spec §9.5), so nothing
- * opens. Ask has no key.
+ * opens.
  */
 function addHere(): boolean {
   const inView = short.value ? screenInView()?.dataset.tracker : undefined
@@ -308,15 +325,24 @@ function weekBy(move: () => void): () => boolean {
   }
 }
 
+/** M and Q (K376): the sidebar, with focus off what a press left it on, so it never comes back. */
+function openByKey(): boolean {
+  dropPointerFocus()
+  return openSidebarByKey()
+}
+
 // The week's keys (K91): E in and out of Edit plan, Esc out of full screen and then out of Edit
 // plan, F full screen, P Programmes (K178) and S Settings, as their buttons do. Print has no key
 // of its own: ⌘P or Ctrl+P is the browser's, and prints the same page. A adds to the tracker on
-// show, on the week and in Edit plan (K346); Ask has no key. ← and → go to the previous and the
-// next week (K133).
+// show, on the week and in Edit plan (K346). C opens Ask and T the new tracker page; D, the
+// sidebar's (AppSidebar), asks to remove the tracker on show, and ? lists them all (App; K383).
+// ← and → go to the previous and the next week (K133). M and Q open and close the sidebar; every
+// other key closes an open sidebar and does its work, but for Esc, which only closes it (K376).
 useShortcuts(() => ({
   arrowleft: weekBy(store.prevWeek),
   arrowright: weekBy(store.nextWeek),
   a: addHere,
+  c: openAsk,
   e: toggleEditPlan,
   escape: () => {
     if (fullscreen.active.value) void fullscreen.toggle()
@@ -325,9 +351,11 @@ useShortcuts(() => ({
     else return false
   },
   f: fullscreen.supported ? () => void fullscreen.toggle() : undefined,
-  m: openSidebarByKey,
+  m: openByKey,
+  q: openByKey,
   p: openProgrammes,
   s: openSettings,
+  t: openNewTracker,
 }))
 
 // On a touch screen, and with two fingers on a trackpad, a sideways swipe does what ← and → do
@@ -362,8 +390,8 @@ function skipToToday(): void {
   261219-name-title) with nothing in the week's place. In Edit plan it holds Menu at its start
   (SidebarToggle), where the band's stood, the tracker on show's name as its field (TitleField),
   which renames it, with "View current week" after it on another week, as on the band, and the
-  green Done at its end (K371), which leaves Edit plan. The name is centred in the gap between Menu
-  and Done, and slides there from the band's name as Edit plan opens, and back as it closes, 240ms
+  green Save at its end (K371), which leaves Edit plan. The name is centred in the gap between Menu
+  and Save, and slides there from the band's name as Edit plan opens, and back as it closes, 240ms
   (K370, nameSlide); the bar and the page themselves don't move (editBarMotion). There are no week
   arrows and no week label there: ← and → and the swipe still move the week. The Settings and Ask
   pages have no bar (K52). Every size is a `--bar-*` size from main.css.
@@ -375,7 +403,7 @@ function skipToToday(): void {
   With `overlay` (the planner's screens) the bar is fixed above the top edge (Header card, Out of
   sight), and Edit plan puts it in view, sticky, the page below it. On a short screen (a phone on
   its side, K284) there is no band: each tracker's title line has its own Menu and, in Edit plan,
-  its own Done (TrackerSection, K374). The bar stays out of sight there in Edit plan too, and each
+  its own Save (TrackerSection, K374). The bar stays out of sight there in Edit plan too, and each
   tracker's week, "Week 51 ⌄" on its line, brings it down over the screen (2A), 760px or wider
   too: the week's arrows and its label, centred, and nothing else. Keyboard focus inside the bar
   (`:focus-visible`) slides it down over the screen, so it stays reachable by Tab: it is moved out
@@ -432,15 +460,15 @@ function skipToToday(): void {
         :data-slot="nameBand ? 'bar-name-line' : undefined"
         :class="
           nameLine
-            ? 'grid min-h-[calc(var(--week-band)-1px)] grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-(--band-name-gap) gap-y-1.5 px-[calc(var(--screen-pad-x)-10px)] pt-(--screen-pad-top) pb-(--week-pad-bottom)'
+            ? 'grid min-h-[calc(var(--week-band)-1px)] grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-(--band-name-gap) gap-y-1.5 px-(--band-pad-x) pt-(--screen-pad-top) pb-(--week-pad-bottom)'
             : nameBand
-              ? 'flex min-h-[calc(var(--week-band)-1px)] items-start gap-x-(--band-name-gap) px-[calc(var(--screen-pad-x)-10px)] pt-(--screen-pad-top) pb-(--week-pad-bottom) folded:flex-wrap folded:gap-y-1.5'
+              ? 'flex min-h-[calc(var(--week-band)-1px)] items-start gap-x-(--band-name-gap) px-(--band-pad-x) pt-(--screen-pad-top) pb-(--week-pad-bottom) folded:flex-wrap folded:gap-y-1.5'
               : 'flex min-h-[calc(var(--week-band)-1px)] items-center justify-between gap-x-4 px-(--screen-pad-x) pt-[calc(var(--screen-pad-top)-var(--week-pad-bottom))] folded:h-auto folded:min-h-0 folded:flex-wrap folded:gap-x-(--bar-gap) folded:gap-y-1.5 folded:px-3 folded:pt-2 folded:pb-2.5 short:h-auto short:min-h-0 short:flex-wrap short:gap-x-(--bar-gap) short:gap-y-1.5 short:px-3 short:pt-2 short:pb-2.5'
         "
       >
         <!-- Tracker name as the title, in Edit plan (K350): Menu where the band's stood (K369),
              then the tracker on show's name as its field, which renames it, and "View current
-             week" after it on another week, centred in the gap (K370), then the green Done
+             week" after it on another week, centred in the gap (K370), then the green Save
              (K371). No week arrows: ← and → move the week. -->
         <template v-if="nameLine">
           <div
@@ -491,17 +519,31 @@ function skipToToday(): void {
               >{{ nameError }}</InlineMessage
             >
           </div>
-          <!-- Done (K371): leaves Edit plan in one press, the pen's green, a done day's. -->
+          <!-- Save (K371, K377): leaves Edit plan in one press, every change saved as it was made.
+               The activity modal's Save, a word where there is room, growing with the window as the
+               modal's does, and its tick on a phone. -->
           <div
             data-slot="bar-end"
             class="col-start-3 row-start-1 flex h-(--band-name-line) w-max items-center justify-self-end"
           >
-            <Tooltip text="Done" :disabled="named">
+            <Button
+              v-if="!folded && !short"
+              variant="save"
+              class="h-[max(46px,calc(var(--u)*41))] gap-2.5 px-[max(20px,calc(var(--u)*18))] text-[max(20px,calc(var(--u)*18))] [&_svg]:size-[max(22px,calc(var(--u)*20))]"
+              aria-label="Save, leave Edit plan"
+              aria-keyshortcuts="E"
+              data-slot="bar-done"
+              data-testid="bar-done"
+              @mousedown.prevent
+              @click="leaveByDone"
+              ><Check :stroke-width="2.25" />Save</Button
+            >
+            <Tooltip v-else text="Save" :disabled="named">
               <IconButton
-                label="Done, leave Edit plan"
-                variant="done"
+                label="Save, leave Edit plan"
+                variant="save"
                 size="week"
-                :name="named ? 'Done' : undefined"
+                :name="named ? 'Save' : undefined"
                 aria-keyshortcuts="E"
                 data-slot="bar-done"
                 data-testid="bar-done"

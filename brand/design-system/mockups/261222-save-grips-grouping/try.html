@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Try the grips, Save and the sidebar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .device .view { border: 0; border-radius: 0; }
+  .panel { position: fixed; right: 8px; bottom: 8px; z-index: 50; display: flex; flex-wrap: wrap; gap: 6px 12px; max-width: calc(100vw - 16px); padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); font: 400 14px/20px var(--font-sans); }
+  .panel select { font: 400 16px/22px var(--font-sans); }
+</style>
+<div id="win" class="device"></div>
+<div class="panel">
+  <label>Show <select id="view"><option value="edit">Edit plan</option><option value="side">Sidebar</option><option value="modal">Activity</option></select></label>
+  <label>Group <select id="group"><option value="slide">A, slide right</option><option value="hold">B, hold still</option><option value="today">As today</option></select></label>
+  <label>Grips <select id="grip"><option value="line">A, by the name</option><option value="margin">B, margin</option></select></label>
+  <label>Save <select id="save"><option value="pale">A, pale</option><option value="solid">B, solid</option></select></label>
+  <label>Space <select id="space"><option value="even">A, roomier</option><option value="open" selected>B, roomiest</option></select></label>
+  <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</div>
+<script src="proto.js"></script>
+<script>
+  const ids = ['view', 'group', 'grip', 'save', 'space']
+  const $ = (id) => document.getElementById(id)
+  function draw() {
+    document.documentElement.dataset.theme = $('theme').value
+    P.mount($('win'), { shape: innerWidth < 700 ? 'phone' : 'laptop', ...Object.fromEntries(ids.map((i) => [i, $(i).value])) })
+  }
+  for (const id of [...ids, 'theme']) $(id).addEventListener('change', draw)
+  addEventListener('DOMContentLoaded', draw)
+</script>

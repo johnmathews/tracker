@@ -41,6 +41,21 @@ export const dialogPanelVariants = cva(
   },
 )
 
+/**
+ * A small dialog in the activity modal's frame (K384, mockup 261222-margins-keys-dialogs, Q3 and
+ * Q4): the title and × over a line, the body, which scrolls when the window is short, and the
+ * buttons under a line. The ConfirmDialog and the ShortcutsDialog lay these inside a panel with no
+ * padding of its own (`FRAMED`).
+ */
+export const FRAMED = 'flex flex-col overflow-hidden p-0 sm:p-0'
+export const FRAME_HEAD =
+  'flex flex-none items-center justify-between gap-4 border-b border-line py-[max(10px,calc(var(--u)*12))] pr-[max(12px,calc(var(--u)*14))] pl-4 sm:pl-[max(24px,calc(var(--u)*24))]'
+export const FRAME_BODY =
+  'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-[max(16px,calc(var(--u)*20))] sm:px-[max(24px,calc(var(--u)*24))]'
+export const FRAME_FOOT =
+  'flex flex-none flex-wrap items-center justify-end gap-3 border-t border-line px-4 py-[max(10px,calc(var(--u)*12))] sm:pr-[max(14px,calc(var(--u)*14))]'
+export const FRAME_CLOSE = 'size-(--edit-ib) [&_svg]:size-(--edit-ib-icon)'
+
 export type DialogPanelVariants = VariantProps<typeof dialogPanelVariants>
 
 /**
@@ -97,14 +112,12 @@ export const pageDialogVariants = cva(
 export type PageDialogVariants = VariantProps<typeof pageDialogVariants>
 
 /**
- * Where a page dialog holds the content's own controls: `actions` in its head before ×, `foot` at
- * its foot; in a compact one (K330), `name` under its title and `beside` after them. Selectors, for
- * a `<Teleport defer>` in the content (ItemPage's Arrange sections, name and Group,
+ * Where a page dialog holds the content's own controls: `foot` at its foot; in a compact one (K330), `name` under its title and `beside` after them. Selectors, for
+ * a `<Teleport defer>` in the content (ItemPage's name, Group, Options, Remove and Save,
  * NewTrackerPage's Cancel and Add tracker), each null where the dialog has no such place. The
  * injection is null outside a page dialog.
  */
 export const PAGE_DIALOG: InjectionKey<{
-  actions: string
   foot: string | null
   name: string | null
   beside: string | null

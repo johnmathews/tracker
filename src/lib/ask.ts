@@ -14,7 +14,7 @@ export const ASK_COPY = {
   /** `done.saved` false: the account is at its quota (docs/api.md §3.2). */
   notSaved: 'Your account is full, so this answer wasn’t saved.',
   /** The conversation went (deleted in another tab or on another device) before it was used. */
-  gone: 'That conversation was deleted, so this is a new one.',
+  gone: 'That conversation was removed, so this is a new one.',
   openFailed: 'That conversation couldn’t be opened. Try again when you’re online.',
   /** The person pressed Stop. */
   stopped: 'You stopped this answer.',
@@ -31,8 +31,8 @@ export const ASK_COPY = {
   long: 'The answer ran long and was cut short. Ask a follow-up for the rest.',
   server: 'The server had a problem, so the question wasn’t asked. Try again in a while.',
   rejected: 'The server refused the question, so it wasn’t asked. Try asking it another way.',
-  deleteOffline: 'Can’t reach the server, so nothing was deleted. Try again when you’re online.',
-  deleteFailed: 'The server had a problem, so nothing was deleted. Try again in a while.',
+  deleteOffline: 'Can’t reach the server, so nothing was removed. Try again when you’re online.',
+  deleteFailed: 'The server had a problem, so nothing was removed. Try again in a while.',
 } as const
 
 /** "09:14", in the browser's time. */

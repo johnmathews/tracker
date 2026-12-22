@@ -1,0 +1,75 @@
+# 2026-12-22: Save, grips on the left, sliding right to group, and the sidebar's groups
+
+> Purpose: what changed after John's fourteen notes on the sidebar and Edit plan and six more after trying them (K375 to K385),
+> which options were picked, and what the drag's fault on a phone was.
+
+## 1. What John asked for
+
+Fourteen notes, most of them settled by their own words: a left-hand key for the sidebar, the cut
+tails of the title's g and y, no focus ring after M, the sidebar's items regrouped, "Options",
+"Activity name", and shortcuts that work with the sidebar open. Four needed a picture, in the mockup
+`261222-save-grips-grouping`. John picked A for each:
+
+- **Grouping:** slide a dragged row right to group it.
+- **A phone's grips:** in front of the name.
+- **Save:** a pale green, Delete's twin.
+- **The sidebar's space:** 40px under Close, 56px between groups.
+
+## 2. Decisions
+
+- **Save finishes and closes.** Every change still saves as it is made, so × and Escape keep it
+  too. John confirmed this before the mockup.
+- **Holding still to group was dropped.** Drawn, it still grouped by accident: a row lined up with
+  its new place sits exactly over the row it would group with. A sideways move can't happen by
+  going up and down.
+- **Q is the left-hand key.** The week's other keys were taken or sit on the right.
+- **Escape over the sidebar only closes it.** Every other shortcut closes it and then acts.
+
+## 3. Problems met
+
+- **Rows jumped beside an open group on a phone.** An open group's heading has a cell that isn't
+  drawn there, and its empty box sits at the window's corner. The drag took the row to start at the
+  top of the window. This was there before, and made grouping by accident more likely. Empty boxes
+  are left out now, and `e2e/groups.spec.ts` drags beside an open group.
+- **The grip's fill covered the name** once the grip moved in front of it, so a phone's has none.
+- **Two refs to one element.** A second `useTemplateRef('root')` in the activity page emptied the
+  first, and focus after a failed Save went nowhere.
+
+## 4. What is deliberately not done
+
+- A phone's Edit plan line keeps the tick alone: the word would take the name's room.
+- The sidebar's item stays "Finish editing", and Options reads "Done" while arranging.
+
+## 5. Round two: six notes after trying it
+
+John tried the first round and wrote six more notes. The mockup `261222-margins-keys-dialogs` drew
+four of them, and John picked A for each, with "Remove" in place of "Delete" in the modals.
+
+- **The margins are halved (K381).** Menu's icon stood 48px in at 1280 wide and 77px in on
+  John's 2576px screen, and Close's 20px in on both, because the page's margin grew with the window
+  and the sidebar's padding didn't. Both now come from one variable. The grips moved in front of the names on a laptop, since
+  half the margin no longer holds them.
+- **The sidebar's text was fixed at 16px (K382)** while the page grew by 1.6 on John's screen.
+- **C, T, D and ? (K383).** The list of shortcuts is its own component.
+- **Red Remove in the questions (K384),** in the activity modal's frame.
+- **Options in the foot (K385).**
+
+What the checks found:
+
+- With the grip's room inside the name cell, the longest names passed the column's least width, and
+  the 14-day view's boxes changed by 0.7px as Edit plan opened. The least is 344u now.
+- With a key at its end, "Delete tracker" had an `aria-label` that didn't hold everything the item
+  shows. The tracker's name moved into the item's words.
+- On a phone on its side, "Programmes library" and "Profile" were cut once every item had a key. The
+  keys are left out there.
+- Renaming a tracker in Edit plan moved the page to the tracker before it. It did so before this work
+  too, on every tracker but the first; a test that began to fail often showed it. The cursor sat in
+  the space the page keeps clear for the bar, so the browser scrolled to bring it out.
+
+- Two browser tests failed now and then because they acted before the app was ready. One clicked a
+  food while the page still glided to it. The other opened Settings in the moment the window
+  narrowed; it failed 10 times in 80 on `main` too. The first now opens the food by its address, and
+  the second waits for the new width.
+
+"Delete tracker" keeps its name in the sidebar, as John wrote it, while the question it opens says
+"Remove".

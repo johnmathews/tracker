@@ -354,47 +354,56 @@ function spans(rows: readonly Placed[]): { key: string; top: number; height: num
 }
 
 /**
- * Where a row let go lands (K276, K280). `rows` are the grid's rows where they stood when the drag
- * began; `centre` is the carried row's middle now, and `pointer` the pointer's, both on the same
- * axis. With `grouping`, an item over the middle half of another item's row, or of a group's (its
- * heading or one of its items), goes onto it; a group never does, nor an item onto its own group.
- * Otherwise a block lands among the blocks, by their middles, and an item of a group stays in it
- * while its middle is inside the group, and leaves it above the heading's middle or below the group.
+ * Where a row let go lands (K276, K378). `rows` are the grid's rows where they stood when the drag
+ * began, and `centre` is the carried row's middle now. A block lands among the blocks: it passes
+ * one as its leading edge reaches that one's middle, half a row's travel for rows of one height. An
+ * item of a group stays in it, placed the same way, until its top passes the heading's middle or
+ * its middle passes the group's end; then it leaves the group. Up and down never groups anything:
+ * `groupDrop` does, for a row slid to the right.
  */
-export function resolveDrop(
-  rows: readonly Placed[],
-  key: string,
-  centre: number,
-  pointer: number,
-  grouping: boolean,
-): Drop {
+export function resolveDrop(rows: readonly Placed[], key: string, centre: number): Drop {
   const row = rows.find((r) => r.key === key)
   if (!row) return NO_DROP
-  const carried = new Set(carriedRows(rows, key).map((r) => r.key))
-  const id = key.slice(2)
-  if (grouping && row.kind !== 'group') {
-    const under = rows.find(
-      (r) =>
-        !carried.has(r.key) &&
-        pointer > r.top + r.height * 0.25 &&
-        pointer < r.top + r.height * 0.75,
-    )
-    if (under && !(row.kind === 'member' && under.group === row.group)) {
-      return { kind: 'onto', id, target: under.kind === 'item' ? under.key : under.group! }
-    }
-  }
+  const carried = carriedRows(rows, key)
+  const half = carried.reduce((sum, r) => sum + r.height, 0) / 2
+  const [top, bottom] = [centre - half, centre + half]
+  /** How many of `list` the row at `at` has before it now. */
+  const before = (list: readonly { top: number; height: number }[], at: number): number =>
+    list.filter((r, i) => i !== at && mid(r) < (i < at ? top : bottom)).length
   const blocks = spans(rows)
   if (row.kind !== 'member') {
-    const to = blocks.filter((b) => !carried.has(b.key) && b.key !== key && mid(b) < centre).length
-    return { kind: 'block', key: row.kind === 'group' ? row.group! : key, to }
+    const own = row.kind === 'group' ? row.group! : key
+    const at = blocks.findIndex((b) => b.key === own)
+    return { kind: 'block', key: own, to: before(blocks, at) }
   }
+  const id = key.slice(2)
   const head = rows.find((r) => r.kind === 'group' && r.group === row.group)!
-  const span = blocks.find((b) => b.key === row.group)!
-  if (centre < mid(head) || centre > span.top + span.height) {
+  const at = blocks.findIndex((b) => b.key === row.group)
+  const span = blocks[at]!
+  if (top < mid(head)) {
+    return { kind: 'leave', id, to: blocks.filter((b, i) => i < at && mid(b) < top).length }
+  }
+  // Below the group the row beneath has moved up by this one's height already: its middle counts.
+  if (centre > span.top + span.height) {
     return { kind: 'leave', id, to: blocks.filter((b) => mid(b) < centre).length }
   }
-  const others = rows.filter((r) => r.kind === 'member' && r.group === row.group && r.key !== key)
-  return { kind: 'member', id, to: others.filter((r) => mid(r) < centre).length }
+  const members = rows.filter((r) => r.kind === 'member' && r.group === row.group)
+  return { kind: 'member', id, to: before(members, members.indexOf(row)) }
+}
+
+/**
+ * The drop a row slid to the right makes (K378): onto the block just above the place `move` gives
+ * it, or the one below at the top of the plan, so it groups with that item or joins that group. A
+ * group never groups, nor does an item still inside its own group: their `move` stands.
+ */
+export function groupDrop<T extends Arranged>(items: readonly T[], move: Drop): Drop {
+  if (move.kind !== 'leave' && move.kind !== 'block') return move
+  const key = move.kind === 'leave' ? itemRow(move.id) : move.key
+  const blocks = blocksOf(applyDrop(items, move))
+  const at = blocks.findIndex((b) => b.key === key)
+  if (blocks[at]?.kind !== 'item') return move
+  const target = blocks[at - 1] ?? blocks[at + 1]
+  return target ? { kind: 'onto', id: key.slice(2), target: target.key } : move
 }
 
 /**

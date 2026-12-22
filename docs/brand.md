@@ -248,9 +248,9 @@ showing gets a Tooltip (K312).
 
 The bar and the activity's page changed on 2026-12-18 (decisions §4.54). The bar's controls are
 icons only in both modes, each with a Tooltip that names it (K336); Settings › Labs has Names under
-the icons for the other way. Since K373 the bar holds Menu and, in Edit plan, Done; the sidebar's Settings keeps the sliders icon (K337). An activity's page ends in a foot: Add another on a just-added activity, and
-Delete at the right, the one red button, a `danger` Button with `error-ink` on a pale fill (K332,
-K333). Arrange sections puts a grip on each tile's heading line and the tiles move when dragged
+the icons for the other way. Since K373 the bar holds Menu and, in Edit plan, Save (K377); the sidebar's Settings keeps the sliders icon (K337). An activity's page ends in a foot: Options at its start (K385), Add another on a just-added activity, and
+Remove, the red button its question has too (K384), a `danger` Button with `error-ink` on a pale fill (K332,
+K333), and Save at the corner, its pale green twin (K377). Options puts a grip on each tile's heading line and the tiles move when dragged
 (K334); the Notes heading carries a Show in the week switch (K335). A tracker with no rows shows an
 Add row under its day names (K338). Settings and Profile open as dialogs on a laptop and stay
 pages folded (K339). Rows, boxes and sticky day names are K340 to K344, in the WeekGrid card.
@@ -276,8 +276,17 @@ the name is centred between Menu and Done, and slides there in 240ms (K370). Don
 `done` variant, a filled `pen` square with an `on-ink` tick (K371).
 On 2026-12-22 this header became everyone's: Labs lost its switch, and the old band and the bar's
 groups went (K373). A phone on its side keeps each tracker's title line, with Menu alone at its
-start and Done at its end in Edit plan, and the Sidebar there is 660px wide, a column per group
+start and Done at its end in Edit plan, and the Sidebar there is 700px wide (K382), a column per group
 (K374, mockup `261222-landscape-sidebar`).
+Later that day (K375 to K380, mockup `261222-save-grips-grouping`) Done became Save, the `save`
+Button in a pale green, and the activity modal got the same one. A dragged row groups only when it
+slides right. A phone's grips moved in front of the names. The Sidebar's groups are the tracker's,
+Manage trackers and the person's, further apart, and Q opens it as M does.
+A second round that day (K381 to K385, mockup `261222-margins-keys-dialogs`) halved the page's side
+margins, put Menu and the sidebar's Close in one place, and moved a laptop's grips in front of the
+names. The sidebar's text is the size of the pages' labels. A question that takes something away
+ends with the red Remove, in the activity modal's frame, and that modal's Options went to its foot.
+C, T and D joined the keys, and ? lists them all.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

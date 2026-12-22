@@ -75,7 +75,9 @@
   --u: clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 1.6px);
   --g: clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 2.4px);
   --n: clamp(1px, calc(100vw / 600), 1.4px);
-  --screen-pad-x: calc(var(--u) * 48);
+  /* The page's margin (K381, mockup 261222-margins-keys-dialogs, Q1 A): the week, the band and the
+     sidebar's items all start on it. */
+  --screen-pad-x: calc(var(--u) * 24);
   --screen-pad-top: calc(var(--u) * 28);
   --screen-pad-bottom: calc(var(--u) * 20);
   /* The week fixed above the planner's screens (K88): its line, the space above it and below it.
@@ -89,12 +91,14 @@
      meet it. */
   --edit-screen-top: var(--screen-gap-top);
   --edit-arrow-top: var(--screen-gap-top);
-  --grid-name-w: calc(var(--u) * 320);
-  /* The WeekGrid's name column (K343): clamp(320u, the tracker's widest name line, 40% of the
+  --grid-name-w: calc(var(--u) * 344);
+  /* The WeekGrid's name column (K343): clamp(344u, the tracker's widest name line, 40% of the
      grid's width). The track fits its cells' content up to 40%, and each name cell is at least
      --grid-name-w wide (TrackerRow, GroupRow), so the grid measures its own names: a name line is
-     the name, its chips, the gaps between them and the 12u after them (the cell's right padding);
-     the note's line takes no width in it. Past 40% a name is cut. */
+     the name, its chips, the gaps between them and the space after them (the cell's right padding,
+     a grip's room and 6u, which Edit plan moves in front of the name, so no day moves, K381);
+     the note's line takes no width in it. The least was 320u until the grip's room joined it, half
+     of what the narrower margins gave (K381). Past 40% a name is cut. */
   --grid-name-track: fit-content(40%);
   --grid-row-min: 76px;
   --grid-row-max: 76px;
@@ -130,6 +134,20 @@
      short screen exactly a phone's (below). An IconButton's `week` size reads them. */
   --week-ib: max(44px, calc(var(--u) * 48));
   --week-ib-icon: max(26px, calc(var(--u) * 30));
+  /* The band's own padding (K381): its icons' targets reach past them, so the icons themselves
+     stand on the page's margin. Close in the sidebar takes it too, so it stands where Menu does. */
+  --band-pad-x: calc(var(--screen-pad-x) - (var(--week-ib) - var(--week-ib-icon)) / 2);
+  /* The sidebar at the page's size (K382, Q2 A): its words the labels' size (--set-label), its
+     icons, rows and width in step. A phone's are 16px, 22px, 48px and 320px. */
+  --side-w: max(320px, calc(var(--u) * 340));
+  --side-row: max(48px, calc(var(--u) * 52));
+  --side-icon: max(22px, calc(var(--u) * 26));
+  /* A row's grip in Edit plan (K276, K379, K381): the target, its icon, how far left of the page's
+     margin the target starts, so the dots stand on it, and the room the name gives it. */
+  --grip-box: max(44px, calc(var(--u) * 40));
+  --grip-icon: max(24px, calc(var(--u) * 24));
+  --grip-x: calc((var(--grip-icon) - var(--grip-box)) / 2 - var(--grip-icon) * 0.29);
+  --grip-w: max(26px, calc(var(--u) * 30));
   /* The Header and its BarActions (K47): as big as the week below them, on the page's margins.
      Unfolded, the bar is the week band's height (--week-band), so the grid stays put as Edit plan
      opens (W7, Q2 A). Its actions are icons only, the week's icons in the week's targets (--bar-ib,
@@ -1233,7 +1251,7 @@ table[data-slide-copy] > tbody > tr > th {
  * labels, values, notes and lines, 18px headings, the name at 28px, 36px controls (folded too, each
  * with a 44px touch area for a thumb, K349; below), and a 112px label column with 12px to the value. Each grows with `u` from there, as
  * the rest of the app does. The modal's head takes them too, since on a laptop it holds the kind,
- * the name, Group and Arrange sections. Between a section's lines 6u, between sections 10u,
+ * the name, Group and Options. Between a section's lines 6u, between sections 10u,
  * between the two columns 16u.
  */
 [data-slot='item-page'],
@@ -1290,7 +1308,7 @@ table[data-slide-copy] > tbody > tr > th {
    44px controls it replaces. The plan's rows of boxes are 8px apart, so their strips meet and never
    overlap (PlanFields.vue). Applied to the plan's boxes and In kg's box, Measure's, Sides' and
    Weight's segments (34px inside their 1px outline, so 5px each way), and the modal's text buttons:
-   Arrange sections in the head, Add another and Delete in the foot. A box's number sits above its
+   Options in the head, Add another and Delete in the foot. A box's number sits above its
    strip, and a press on the strip or the unit puts the cursor in it (PlanFields.vue). The laptop's
    modal keeps 36px with no strips (a pointer). The narrow plan's rows themselves (K348) are
    PlanFields'. ==== */
@@ -1325,7 +1343,7 @@ table[data-slide-copy] > tbody > tr > th {
   }
 }
 /* ==== End of W5. ==== */
-/* The head's Arrange sections and Group, and the foot's Add another and Delete (K332), at the
+/* The head's Options and Group, and the foot's Add another and Delete (K332), at the
    page's sizes (K330). */
 [data-slot='page-dialog'][data-compact]
   :is([data-slot='page-dialog-head'], [data-slot='page-dialog-foot'])
@@ -1496,7 +1514,8 @@ table[data-slide-copy] > tbody > tr > th {
  * Tracker name as the title (K350): Edit plan's bar is the band's line, so the screen starts its
  * gap under it on a phone too, with no arrow back to make room for (--edit-screen-top). The
  * bar's name is its field, one line like the band's, cut with an ellipsis at the section title's
- * size (fitBandName); unlayered, so it wins over TitleField's wrapping utilities.
+ * size (fitBandName), its padding keeping the tails of g and y in sight, above as below so its
+ * middle stays the line's; unlayered, so it wins over TitleField's wrapping utilities.
  */
 :root.edit-screens:has([data-slot='bar'][data-name-title]) {
   --edit-screen-top: var(--screen-gap-top);
@@ -1511,6 +1530,8 @@ table[data-slide-copy] > tbody > tr > th {
 }
 [data-slot='bar-name'] [data-slot='title-field'] {
   display: block;
+  margin-block: -0.2em;
+  padding-block: 0.2em;
   overflow: hidden;
   overflow-wrap: normal;
   text-overflow: ellipsis;
@@ -1871,6 +1892,9 @@ table[data-slide-copy] > tbody > tr > th {
   /* The danger Button's fill and its hover (K333): the activity modal's Delete, and nothing else. */
   --color-danger-fill: var(--danger-fill);
   --color-danger-fill-hover: var(--danger-fill-hover);
+  --color-save-fill: var(--save-fill);
+  --color-save-fill-hover: var(--save-fill-hover);
+  --color-save-ink: var(--save-ink);
   --color-focus: var(--focus);
   --color-pen: var(--pen);
   --color-pen-partial: var(--pen-partial);
@@ -1964,6 +1988,15 @@ table[data-slide-copy] > tbody > tr > th {
     /* Edit plan's screens rest under the sticky bar, whose height AppNavbar measures (K99). */
     html.edit-screens {
       scroll-padding-top: var(--bar-height, 4.5rem);
+    }
+    /* The name's field is in that space itself, so while it has focus there is none to keep: typing
+       a tracker's name scrolled the page to bring the cursor out from under the bar, and the page
+       then ran on to the tracker before (K381). A touch screen keeps the space, since its snapping
+       rests the screens by it, and brings the page back itself. */
+    @media not all and (hover: none) and (pointer: coarse) {
+      html.edit-screens:has([data-slot='bar'] [role='textbox']:focus) {
+        scroll-padding-top: 0;
+      }
     }
   }
 
@@ -2116,8 +2149,9 @@ table[data-slide-copy] > tbody > tr > th {
  * Moving rows in Edit plan (K276, RowGrip card; src/composables/rowArrange.ts). A row is
  * `display: contents` on screen, so its cells move: each takes the row's shift (`--row-dy`) while a
  * pointer carries a row, and the other rows slide to open the gap where it would land, 160ms. The
- * carried row's cells take the panel over its lift (TrackerGrid's `row-lift`, the edge and shadow);
- * over another row's middle it lets that row show through, and that row takes a tile (K280).
+ * carried row's cells take the panel over its lift (TrackerGrid's `row-lift`, the edge and shadow),
+ * and follow it to the right (`--row-dx`); slid far enough to group, the row or group it would join
+ * takes a tile (K280, K378).
  * Nothing slides under reduced motion.
  */
 @media screen {
@@ -2125,7 +2159,7 @@ table[data-slide-copy] > tbody > tr > th {
     position: relative;
   }
   table[data-arranging] tr[data-shift] > * {
-    translate: 0 var(--row-dy, 0px);
+    translate: var(--row-dx, 0px) var(--row-dy, 0px);
   }
   table[data-dragging] tr[data-row-key]:not([data-lifted]) > * {
     transition: translate 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -2134,9 +2168,6 @@ table[data-slide-copy] > tbody > tr > th {
     position: relative;
     z-index: 2;
     background-color: var(--panel);
-  }
-  table[data-arranging] tr[data-lifted][data-over] > * {
-    opacity: 0.72;
   }
   table[data-arranging] tr[data-onto] > * {
     background-color: var(--tile);
@@ -2177,13 +2208,19 @@ table[data-slide-copy] > tbody > tr > th {
   }
 }
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
-  table[data-arranging] tr[data-onto] > th {
+  table[data-arranging] tr[data-onto] > th:first-child {
     box-shadow:
       inset 2px 2px var(--ink),
       inset -2px 0 var(--ink);
   }
   table[data-arranging] tr[data-onto] > td {
     box-shadow: inset 0 -2px var(--ink);
+  }
+  table[data-arranging] tr[data-onto] > td:nth-child(2) {
+    box-shadow: inset 2px -2px var(--ink);
+  }
+  table[data-arranging] tr[data-onto] > td:last-child {
+    box-shadow: inset -2px -2px var(--ink);
   }
   tr[data-member] > th {
     padding-left: 0;
@@ -2193,6 +2230,10 @@ table[data-slide-copy] > tbody > tr > th {
   }
   tr[data-member] > th > div {
     padding-left: 16px;
+  }
+  /* In Edit plan its name is past its grip (K379). */
+  tr[data-member] > th > div:has(> [data-slot='row-grip']) {
+    padding-left: calc(16px + var(--grip-w));
   }
   tr[data-member] > th > div::before {
     content: '';

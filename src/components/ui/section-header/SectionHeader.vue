@@ -33,7 +33,7 @@ defineProps<{
   folded or not) the line is one line above the grid: the `start` slot first (Menu, K374), the
   title, cut with an ellipsis if it must be, then the first tracker's page title (K285) or the
   `page` slot (in Edit plan the week, a button that brings the bar down, 2A), and last the `end`
-  slot (in Edit plan the green Done, K374), at the line's end. In Edit plan there the line keeps
+  slot (in Edit plan the green Save, K374), at the line's end. In Edit plan there the line keeps
   the view's height: the actions give way to compact controls in the title slot (K284).
 -->
 <template>
@@ -104,7 +104,7 @@ defineProps<{
     </div>
     <!-- The end of the line: the third column's end, at the end of the grid's width. Folded, the
          end of the title's line. On a short screen it follows the page's title, or ends the line
-         on its own where there is none: Edit plan's Done there (K374). -->
+         on its own where there is none: Edit plan's Save there (K374). -->
     <div
       v-if="$slots.end"
       data-slot="section-end"

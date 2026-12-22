@@ -69,7 +69,7 @@ test('Names under the icons, turned on, shows every name in the band and the bar
   const names = page.getByRole('switch', { name: 'Names under the icons' })
   await expect(names).toHaveAttribute('aria-checked', 'false')
   await expect(names).toHaveAccessibleDescription(
-    'Shows each icon’s name under it: Menu, Close and Done. Off, an icon shows its name when you point at it.',
+    'Shows each icon’s name under it: Menu, Close and Save. Off, an icon shows its name when you point at it.',
   )
   const saved = page.waitForResponse(
     (r) =>
@@ -95,11 +95,11 @@ test('Names under the icons, turned on, shows every name in the band and the bar
   await expect(second.getByTestId('sidebar-close')).toHaveText('Close')
   await second.keyboard.press('Escape')
   await expect(second.locator('[data-slot="sidebar"]')).toHaveCount(0)
-  // In Edit plan: Menu and Done with their names.
+  // In Edit plan: Menu and Save with their names.
   await callUpBar(second)
   await expect(bar.getByTestId('bar-sidebar-toggle')).toHaveText('Menu')
   const done = bar.getByTestId('bar-done')
-  await expect(done).toHaveText('Done')
+  await expect(done).toHaveText('Save')
   // A name on show needs no Tooltip.
   await keyboardFocus(second, done)
   await second.waitForTimeout(100)

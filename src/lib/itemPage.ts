@@ -9,7 +9,7 @@ export const FIELDS =
   'grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(var(--u)*300)),1fr))] items-start gap-x-[calc(var(--u)*28)] gap-y-[calc(var(--u)*24)] folded:grid-cols-1 folded:gap-5'
 /**
  * A section of the page, a row like Settings' (K51, K65): a line rule above it, its h2 in the
- * week's name column (320u), its content beside it, 32u above and below. Folded, the heading over
+ * week's name column (344u), its content beside it, 32u above and below. Folded, the heading over
  * its content; on paper the same, with no rule.
  */
 export const ROW =

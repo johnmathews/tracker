@@ -148,7 +148,7 @@ describe('The band names the tracker on show (K350, K373)', () => {
     useTrackersStore().setProgrammes(['exercise'])
     await flushPromises()
     const groups = await openSidebar('band')
-    expect(groups[0]).toEqual(['Strength', ['Edit plan', 'Delete tracker']])
+    expect(groups[0]).toEqual(['Strength', ['Edit plan']])
   })
 })
 
@@ -199,7 +199,7 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     // Menu alone at the line's start, for this tracker; no gear, +, Work or More.
     const menu = line().get('[data-testid="line-sidebar-toggle-cardio"]')
     expect(menu.attributes('data-place')).toBe('line')
-    expect(menu.attributes('aria-keyshortcuts')).toBe('M')
+    expect(menu.attributes('aria-keyshortcuts')).toBe('M Q')
     for (const gone of ['edit-toggle-cardio', 'line-add-cardio', 'line-work-cardio', 'more-cardio'])
       expect(has(gone)).toBe(false)
     // The bar, out of sight, holds the week and none of the actions.
@@ -211,8 +211,8 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     expect(has('name-field-cardio')).toBe(true)
     const pull = line().get('[data-testid="bar-pull-cardio"]')
     const done = line().get('[data-testid="line-done-cardio"]')
-    expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
-    expect(done.attributes('data-variant')).toBe('done')
+    expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+    expect(done.attributes('data-variant')).toBe('save')
     expect(done.attributes('aria-keyshortcuts')).toBe('E')
     expect(
       pull.element.compareDocumentPosition(done.element) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -233,7 +233,7 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     await mountApp()
     expect((await openSidebar('line-sidebar-toggle-cardio'))[0]![0]).toBe('Cardio')
     const side = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!
-    expect(side.className).toContain('short:w-[min(calc(100%-56px),660px)]')
+    expect(side.className).toContain('short:w-[min(calc(100%-56px),700px)]')
     expect(side.querySelector('[data-slot="sidebar-body"]')!.className).toContain(
       'short:grid-flow-col',
     )
@@ -254,11 +254,11 @@ describe('Edit plan’s bar is the band’s line (K350, K373)', () => {
     expect(bar().find('[data-testid="bar-done"]').exists()).toBe(false)
     expect(bar().find('[data-slot="title-field"]').exists()).toBe(false)
     await editPlan()
-    // Done at the end (K371): the pen's green, E's key, and nothing else there.
+    // Save at the end (K371): the save Button (K377), E's key, and nothing else there.
     const done = bar().get('[data-slot="bar-end"] [data-testid="bar-done"]')
-    expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
-    expect(done.attributes('data-variant')).toBe('done')
-    expect(done.classes()).toEqual(expect.arrayContaining(['bg-pen', 'text-on-ink']))
+    expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+    expect(done.attributes('data-variant')).toBe('save')
+    expect(done.classes()).toEqual(expect.arrayContaining(['bg-save-fill', 'text-save-ink']))
     expect(done.attributes('aria-keyshortcuts')).toBe('E')
     expect(bar().find('[data-slot="edit-toggle"]').exists()).toBe(false)
     // Menu at the start, and no + (Add exercise is in the sidebar).
@@ -423,18 +423,18 @@ describe('fitBandName (K350): a long name drops a size at a time to the section 
 })
 
 describe('The sidebar (K369, mockup 261221-sidebar)', () => {
-  it('opens from Menu with the tracker’s items under its name, Trackers, then You at the foot', async () => {
+  it('opens from Menu with the tracker’s items under its name, Manage trackers, then You at the foot', async () => {
     await mountApp(true)
     const menu = wrapper.get('[data-testid="band-sidebar-toggle"]')
     expect(menu.attributes('aria-label')).toBe('Menu')
     expect(menu.attributes('aria-expanded')).toBe('false')
     expect(await openSidebar('band')).toEqual([
-      ['Strength', ['Add exercise', 'Edit plan', 'Delete tracker']],
-      ['Trackers', ['New tracker', 'Programmes library']],
-      ['(You)', ['Ask', 'Progress', 'Settings', 'Print…', 'Profile']],
+      ['Strength', ['Add exercise', 'Edit plan', 'Ask', 'Progress']],
+      ['Manage trackers', ['New tracker', 'Programmes library', 'Delete tracker Strength']],
+      ['(You)', ['Print…', 'Settings', 'Profile']],
     ])
-    // M opens and closes it too (K372), as Menu shows.
-    expect(menu.attributes('aria-keyshortcuts')).toBe('M')
+    // M and Q open and close it too (K372, K376), as Menu says.
+    expect(menu.attributes('aria-keyshortcuts')).toBe('M Q')
     expect(menu.attributes('aria-expanded')).toBe('true')
     const side = document.querySelector('[data-slot="sidebar"]')!
     expect(side.getAttribute('role')).toBe('dialog')
@@ -457,10 +457,119 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     expect(item('sidebar-print').hasAttribute('aria-keyshortcuts')).toBe(false)
     expect(side.textContent).not.toContain('Full screen')
     expect(item('sidebar-profile').textContent).toContain(USER)
-    expect(item('sidebar-delete-exercise').getAttribute('aria-label')).toBe(
-      'Delete tracker, Strength',
-    )
+    // In its words, not an aria-label: with a key at its end, a label wouldn't hold all it shows.
+    expect(item('sidebar-delete-exercise').textContent).toMatch(/^Delete tracker\s+StrengthD$/)
     expect(item('sidebar-progress').getAttribute('aria-label')).toBe('Progress of Strength')
+  })
+
+  const sidebar = () => document.querySelector('[data-slot="sidebar"]')
+  const key = async (k: string, at: EventTarget = sidebar() ?? document.body) => {
+    at.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+    await flushPromises()
+  }
+
+  it.each(['m', 'q'])(
+    '%s puts focus in the panel, and back where it was as it closes (K376)',
+    async (k) => {
+      await mountApp()
+      // Nothing had focus: nothing has it after, so no ring comes up on Menu.
+      await key(k)
+      expect(document.activeElement).toBe(sidebar())
+      await key(k)
+      expect(sidebar()).toBeNull()
+      expect(document.activeElement).toBe(document.body)
+      // Something had it from the keyboard: it has it again.
+      const menu = wrapper.get<HTMLElement>('[data-testid="band-sidebar-toggle"]').element
+      menu.focus()
+      await key(k)
+      await key('Escape')
+      expect(sidebar()).toBeNull()
+      expect(document.activeElement).toBe(menu)
+    },
+  )
+
+  it('closes for a page’s shortcut, which then does its work (K376)', async () => {
+    await mountApp()
+    const planner = usePlannerStore()
+    for (const [k, done] of [
+      ['e', () => planner.configMode],
+      ['a', () => location.hash === '#/new/exercise'],
+      ['p', () => location.hash === '#/programmes'],
+      ['t', () => location.hash === '#/new-tracker'],
+      ['s', () => location.hash.startsWith('#/settings')],
+    ] as const) {
+      planner.setConfigMode(false)
+      location.hash = '#/'
+      await flushPromises()
+      await key('m')
+      expect(sidebar()).not.toBeNull()
+      await key(k)
+      expect(sidebar()).toBeNull()
+      expect(done()).toBe(true)
+    }
+  })
+
+  const asks = () => document.querySelector('[role="alertdialog"] h2')?.textContent
+  const list = () => document.querySelector<HTMLElement>('[data-testid="shortcuts-dialog"]')
+
+  it.each([false, true])(
+    'D asks to remove the tracker on show, with the sidebar open: %s (K383)',
+    async (over) => {
+      await mountApp()
+      showScreen('cardio')
+      await flushPromises()
+      if (over) await key('m')
+      await key('d')
+      expect(sidebar()).toBeNull()
+      expect(asks()).toBe('Remove Cardio?')
+      await key('Escape')
+      expect(asks()).toBeUndefined()
+      // Nothing had focus: nothing has it after, so no ring comes up on Menu.
+      expect(document.activeElement).toBe(document.body)
+    },
+  )
+
+  it.each([false, true])(
+    '? lists every shortcut and closes the list again, with the sidebar open: %s (K383)',
+    async (over) => {
+      await mountApp()
+      if (over) await key('m')
+      await key('?')
+      expect(sidebar()).toBeNull()
+      expect(document.activeElement).toBe(list())
+      expect([...list()!.querySelectorAll('h3')].map((h) => h.textContent!.trim())).toEqual([
+        'This tracker',
+        'The week',
+        'Go to',
+        'Anywhere',
+      ])
+      // A page's shortcut waits while the list is open.
+      await key('e', list()!)
+      expect(usePlannerStore().configMode).toBe(false)
+      await key('?', list()!)
+      expect(list()).toBeNull()
+    },
+  )
+
+  it('only closes on Escape in Edit plan, which stays on (K376)', async () => {
+    await mountApp()
+    await editPlan()
+    await key('m')
+    await key('Escape')
+    expect(sidebar()).toBeNull()
+    expect(usePlannerStore().configMode).toBe(true)
+  })
+
+  it('keeps Ask, at the foot, on a week with no tracker (K375)', async () => {
+    await mountApp(true)
+    const trackers = useTrackersStore()
+    for (const id of ['exercise', 'cardio', 'diet']) trackers.endTracker(id)
+    await flushPromises()
+    const groups = await openSidebar('band')
+    expect(groups).toEqual([
+      ['Manage trackers', ['New tracker', 'Programmes library']],
+      ['(You)', ['Ask', 'Print…', 'Settings', 'Profile']],
+    ])
   })
 
   it('opens by M and closes by M, but not while typing or with a modifier (K372)', async () => {

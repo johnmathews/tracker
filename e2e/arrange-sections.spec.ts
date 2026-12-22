@@ -180,7 +180,7 @@ test.describe('on a laptop', () => {
     await expect.poll(async () => (await columns(page))[1]).toEqual(['Details', 'Recent weeks'])
     // Escape again leaves arranging.
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('item-arrange')).toHaveText('Arrange sections')
+    await expect(page.getByTestId('item-arrange')).toHaveText('Options')
     await expectNotesLeftAfterReload(page)
   })
 })

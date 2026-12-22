@@ -5,23 +5,22 @@ import { mount } from '@vue/test-utils'
 import { PAGE_DIALOG, PageDialog, pageDialogVariants, scrimVariants } from '@/components/ui/dialog'
 import { FOLDED } from '@/components/ui/programme-grid'
 
-/** Content that teleports a button into the head and one into the foot, as ItemPage and
- * NewTrackerPage do. */
+/** Content that teleports a button into the foot, as ItemPage and NewTrackerPage do. */
 const Content = defineComponent({
   setup() {
     const slots = inject(PAGE_DIALOG, null)
     return () =>
       h('div', [
         h('label', ['Name', h('input', { id: 'name' })]),
-        slots &&
-          h(Teleport, { to: slots.actions, defer: true }, [
-            h('button', { id: 'arrange', type: 'button' }, 'Arrange sections'),
+        slots?.foot &&
+          h(Teleport, { to: slots.foot, defer: true }, [
+            h('button', { id: 'arrange', type: 'button' }, 'Options'),
           ]),
       ])
   },
 })
 
-/** A page with an opener and the page dialog: a field in its body, an action beside ×. */
+/** A page with an opener and the page dialog: a field in its body, and an action in its foot. */
 const Page = defineComponent({
   props: {
     prevent: { type: Boolean, default: false },
@@ -52,7 +51,6 @@ const Page = defineComponent({
             },
           },
           {
-            actions: () => h('button', { id: 'arrange', type: 'button' }, 'Arrange sections'),
             default: () => h('label', ['Name', h('input', { id: 'name' })]),
             ...(props.foot
               ? { foot: () => h('button', { id: 'add', type: 'button' }, 'Add tracker') }
@@ -96,14 +94,14 @@ describe('PageDialog (the Dialog card’s page size, K319)', () => {
     expect(el.hasAttribute('aria-describedby')).toBe(false)
   })
 
-  it('heads itself with the title, then the actions, then Close; the body after', async () => {
+  it('heads itself with the title, then Close; the body after', async () => {
     await open()
     const head = dialog()!.querySelector('[data-slot="page-dialog-head"]')!
     expect(head.querySelector('h2')?.textContent?.trim()).toBe('Exercise')
     const buttons = [...head.querySelectorAll('button')].map(
       (b) => b.getAttribute('aria-label') ?? b.textContent,
     )
-    expect(buttons).toEqual(['Arrange sections', 'Close'])
+    expect(buttons).toEqual(['Close'])
     expect(dialog()!.querySelector('[data-slot="page-dialog-body"] #name')).not.toBeNull()
     expect(dialog()!.querySelector('[data-slot="page-dialog-foot"]')).toBeNull()
   })
@@ -123,16 +121,21 @@ describe('PageDialog (the Dialog card’s page size, K319)', () => {
     expect(foot.querySelector('#add')).not.toBeNull()
   })
 
-  it('gives the content a place for its own actions in the head', async () => {
+  it('gives the content a place for its own actions in the foot (K385)', async () => {
     const Host = defineComponent({
       setup() {
-        return () => h(PageDialog, { title: 'Exercise', open: true }, { default: () => h(Content) })
+        return () =>
+          h(
+            PageDialog,
+            { title: 'Exercise', open: true, foot: true },
+            { default: () => h(Content) },
+          )
       },
     })
     mount(Host, { attachTo: document.body })
     await settle()
-    const head = dialog()!.querySelector('[data-slot="page-dialog-head"]')!
-    expect(head.querySelector('#arrange')).not.toBeNull()
+    const foot = dialog()!.querySelector('[data-slot="page-dialog-foot"]')!
+    expect(foot.querySelector('#arrange')).not.toBeNull()
   })
 
   it('dims the page behind with the system’s scrim', async () => {

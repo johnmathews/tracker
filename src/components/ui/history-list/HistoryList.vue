@@ -33,7 +33,7 @@ const groups = computed(() => groupHistory(props.items, props.now))
 <!--
   Past conversations in the SidePanel's body on the Ask page
   (brand/design-system/project/components/HistoryList), S1: New conversation, the groups (which
-  scroll on their own), and Delete all conversations above a hairline. The open one is on a tile,
+  scroll on their own), and Remove all conversations above a hairline. The open one is on a tile,
   bold; a bin shows on it, on hover and on focus, and always on a touch screen. The scroller keeps
   4px of room on every side, so a focus ring is never clipped.
 -->
@@ -76,7 +76,7 @@ const groups = computed(() => groupHistory(props.items, props.now))
               {{ item.title }}
             </button>
             <IconButton
-              :label="`Delete “${item.title}”`"
+              :label="`Remove “${item.title}”`"
               :data-history-delete="item.id"
               class="text-ink-secondary hover:not-disabled:bg-canvas hover:not-disabled:text-ink [&_svg]:size-4.5"
               :class="
@@ -102,7 +102,7 @@ const groups = computed(() => groupHistory(props.items, props.now))
         class="min-h-11 rounded-sm px-[calc(var(--u)*8)] text-(length:--set-caption) text-ink-secondary underline underline-offset-3 hover:text-ink"
         @click="emit('deleteAll')"
       >
-        Delete all conversations
+        Remove all conversations
       </button>
     </p>
     <p

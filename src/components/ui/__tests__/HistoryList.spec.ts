@@ -74,7 +74,7 @@ describe('HistoryList', () => {
     const item = list.findAll('li')[2]!
     expect(item.get('[data-slot="history-open"]').classes()).toContain('truncate')
     const bin = item.get('[data-slot="icon-button"]')
-    expect(bin.attributes('aria-label')).toBe('Delete “Why do my knees ache after squats?”')
+    expect(bin.attributes('aria-label')).toBe('Remove “Why do my knees ache after squats?”')
     expect(bin.attributes('data-history-delete')).toBe('c3')
     expect(bin.find('svg.lucide-trash-2').exists()).toBe(true)
   })
@@ -110,12 +110,12 @@ describe('HistoryList', () => {
     expect(list.findAll('li')[0]!.classes()).not.toContain('bg-tile')
   })
 
-  it('ends with Delete all conversations, an underlined text button above a hairline', () => {
+  it('ends with Remove all conversations, an underlined text button above a hairline', () => {
     const list = mount(HistoryList, { props: { items: ITEMS, now: NOW } })
     const foot = list.get('[data-slot="history-foot"]')
     expect(foot.classes()).toEqual(expect.arrayContaining(['border-t', 'border-line']))
     const button = foot.get('button')
-    expect(button.text()).toBe('Delete all conversations')
+    expect(button.text()).toBe('Remove all conversations')
     expect(button.attributes('type')).toBe('button')
     expect(button.classes()).toEqual(
       expect.arrayContaining(['text-ink-secondary', 'underline', 'hover:text-ink']),

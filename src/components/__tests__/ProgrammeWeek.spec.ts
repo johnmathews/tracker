@@ -359,8 +359,8 @@ describe('Edit plan on a programme tracker (spec §9.5)', () => {
     await flushPromises()
     await openSidebar()
     expect(sidebarItem('sidebar-add')).toBeNull()
-    expect(sidebarItem('sidebar-delete-t1')!.getAttribute('aria-label')).toBe(
-      `Delete tracker, ${screen('t1').get('h2').text()}`,
+    expect(sidebarItem('sidebar-delete-t1')!.querySelector('span')!.textContent!.trim()).toBe(
+      `Delete tracker ${screen('t1').get('h2').text()}`,
     )
     document.querySelector<HTMLElement>('[data-testid="sidebar-close"]')!.click()
     await flushPromises()

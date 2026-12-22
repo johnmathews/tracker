@@ -1,4 +1,4 @@
-<!-- @dsCard group="Basics" height=660 subtitle="Primary, secondary, quiet and danger; md 44px and sm 36px; every state" -->
+<!-- @dsCard group="Basics" height=790 subtitle="Primary, secondary, quiet, danger and save; md 44px and sm 36px; every state" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -24,6 +24,9 @@
   .quiet:hover, .quiet.is-hover { background: var(--tile); }
   .danger { background: var(--danger-fill); color: var(--error-ink); }
   .danger:hover, .danger.is-hover { background: var(--danger-fill-hover); }
+  .save { background: var(--save-fill); color: var(--save-ink); }
+  .save:hover, .save.is-hover { background: var(--save-fill-hover); }
+  .save svg { width: 20px; height: 20px; flex: none; }
   .danger svg { width: 20px; height: 20px; flex: none; }
   .btn[aria-busy="true"] { cursor: progress; }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -66,12 +69,21 @@
   </div>
 </section>
 <section aria-labelledby="h-danger">
-  <h2 class="label" id="h-danger">Danger: the activity modal's Delete only (K333)</h2>
+  <h2 class="label" id="h-danger">Danger: Remove, in the activity modal and in its question (K333, K384)</h2>
   <div class="row">
-    <div class="cell"><p class="caption state">Default</p><button class="btn danger" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
-    <div class="cell"><p class="caption state">Hover</p><button class="btn danger is-hover" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
-    <div class="cell"><p class="caption state">Focus</p><button class="btn danger is-focus" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
-    <div class="cell"><p class="caption state">Small</p><button class="btn danger sm" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button></div>
+    <div class="cell"><p class="caption state">Default</p><button class="btn danger" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Remove</button></div>
+    <div class="cell"><p class="caption state">Hover</p><button class="btn danger is-hover" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Remove</button></div>
+    <div class="cell"><p class="caption state">Focus</p><button class="btn danger is-focus" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Remove</button></div>
+    <div class="cell"><p class="caption state">Small</p><button class="btn danger sm" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Remove</button></div>
+  </div>
+</section>
+<section aria-labelledby="h-save">
+  <h2 class="label" id="h-save">Save: the activity modal's and Edit plan's only (K377)</h2>
+  <div class="row">
+    <div class="cell"><p class="caption state">Default</p><button class="btn save" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
+    <div class="cell"><p class="caption state">Hover</p><button class="btn save is-hover" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
+    <div class="cell"><p class="caption state">Focus</p><button class="btn save is-focus" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
+    <div class="cell"><p class="caption state">Small</p><button class="btn save sm" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
   </div>
 </section>
 <script></script>

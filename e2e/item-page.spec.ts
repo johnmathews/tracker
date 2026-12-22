@@ -44,7 +44,7 @@ test.describe('desktop', () => {
     await expect(head.getByRole('combobox', { name: 'Group' })).toBeVisible()
     // Layout A's order (K65): This week's plan, Notes, Details, Recent weeks, each heading over
     // its content, in two columns (K327): the plan with Work at the left, the rest at the right.
-    // Delete is in the foot, at the modal's bottom right (K332).
+    // Remove is in the foot, at the modal's bottom right (K332).
     const heads = page.getByRole('heading', { level: 2 })
     await expect(heads).toHaveText(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
     const boxes = await Promise.all((await heads.all()).map(async (h) => (await h.boundingBox())!))
@@ -60,7 +60,9 @@ test.describe('desktop', () => {
     expect(recent.y).toBeGreaterThan(details.y)
     const remove = (await page.getByTestId('item-remove-button').boundingBox())!
     const modal = (await page.getByRole('dialog').boundingBox())!
-    expect(modal.x + modal.width - (remove.x + remove.width)).toBeLessThan(20)
+    const save = (await page.getByTestId('item-save-button').boundingBox())!
+    expect(save.x).toBeGreaterThan(remove.x + remove.width)
+    expect(modal.x + modal.width - (save.x + save.width)).toBeLessThan(20)
     expect(remove.y).toBeGreaterThan(recent.y)
     await expect(page.getByTestId('item-plan-line')).toHaveCount(0)
     // The numbers' table under the plan's heading (K328).
@@ -235,7 +237,7 @@ test.describe('arranging the sections (K66)', () => {
   }) => {
     const server = await openApp(page)
     await nameOf(page, 'Push-ups').click()
-    const arrange = page.getByRole('button', { name: 'Arrange sections' })
+    const arrange = page.getByRole('button', { name: 'Options' })
     await arrange.focus()
     await page.keyboard.press('Enter')
     const done = page.getByRole('button', { name: 'Done' })
@@ -319,14 +321,15 @@ test.describe('phone, 390px', () => {
     await settle(page)
     const heads = await page.getByRole('heading', { level: 2 }).allTextContents()
     expect(heads).toEqual(['This week’s plan', 'Notes', 'Details', 'Recent weeks'])
-    // Delete in the foot, at the screen's bottom right while the sections scroll (K332).
+    // Remove and Save in the foot, at the screen's bottom right while the sections scroll (K332).
     const order = await page
       .locator('[data-slot="item-column"] > [data-testid]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
     expect(order.at(-1)).toBe('item-weeks')
     const del = (await page.getByTestId('item-remove-button').boundingBox())!
     expect(844 - (del.y + del.height)).toBeLessThan(20)
-    expect(390 - (del.x + del.width)).toBeLessThan(20)
+    const save = (await page.getByTestId('item-save-button').boundingBox())!
+    expect(390 - (save.x + save.width)).toBeLessThan(20)
     // Each heading over its content: the plan's rows (K348) start under its heading, not beside it.
     const plan = (await page
       .getByRole('heading', { level: 2, name: 'This week’s plan' })
@@ -344,7 +347,7 @@ test.describe('phone, 390px', () => {
   }) => {
     await openApp(page)
     await nameOf(page, 'Kettlebell halos').click()
-    await page.getByRole('button', { name: 'Arrange sections' }).click()
+    await page.getByRole('button', { name: 'Options' }).click()
     await settle(page)
     const head = (await page
       .getByRole('heading', { level: 2, name: 'Recent weeks' })

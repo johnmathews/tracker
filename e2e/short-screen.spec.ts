@@ -191,7 +191,7 @@ for (const { name, viewport } of [
         ['the name', title.getByRole('textbox')],
         ['the daily target', target],
         ['the week', strength(page).getByTestId('bar-pull-exercise')],
-        ['Done', strength(page).getByTestId('line-done-exercise')],
+        ['Save', strength(page).getByTestId('line-done-exercise')],
       ] as const) {
         const box = (await at.boundingBox())!
         expect(box.x, `${what} after what comes before it`).toBeGreaterThanOrEqual(end - 0.5)
@@ -202,7 +202,7 @@ for (const { name, viewport } of [
           Math.abs(box.y + box.height / 2 - (line.y + line.height / 2)),
           `${what} level with the title`,
         ).toBeLessThan(6)
-        if (what === 'Menu' || what === 'Done') {
+        if (what === 'Menu' || what === 'Save') {
           expect(box.width, `${what}: a 44px target`).toBeGreaterThanOrEqual(44)
           expect(box.height, `${what}: a 44px target`).toBeGreaterThanOrEqual(44)
         }
@@ -224,7 +224,7 @@ for (const { name, viewport } of [
       )
       await sidebar(page).getByTestId('sidebar-delete-exercise').tap()
       const dialog = page.getByRole('alertdialog')
-      await expect(dialog).toContainText('Delete Strength?')
+      await expect(dialog).toContainText('Remove Strength?')
       await dialog.getByRole('button', { name: 'Cancel' }).click()
       await expect(toggle(page)).toBeFocused()
       // Add opens the new item page.

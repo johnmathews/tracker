@@ -30,8 +30,11 @@ function alertDialog(): HTMLElement | null {
   return document.querySelector('[role="alertdialog"]')
 }
 
+/** The foot's: Cancel, then the verb. */
 function buttons(): HTMLButtonElement[] {
-  return [...alertDialog()!.querySelectorAll('button')]
+  return [
+    ...alertDialog()!.querySelectorAll<HTMLButtonElement>('[data-slot="confirm-foot"] button'),
+  ]
 }
 
 describe('ConfirmDialog', () => {
@@ -47,14 +50,34 @@ describe('ConfirmDialog', () => {
     expect(body.classList).toContain('body')
   })
 
-  it('puts secondary Cancel first and the ink verb last, with no close button and no red', async () => {
+  it('puts secondary Cancel first and the ink verb last, with nothing red', async () => {
     await mountOpen()
     expect(buttons().map((b) => b.textContent)).toEqual(['Cancel', 'Remove'])
     const [cancel, confirm] = buttons()
     expect(cancel!.dataset.variant).toBe('secondary')
     expect(confirm!.dataset.variant).toBe('primary')
-    expect(alertDialog()!.querySelector('[aria-label="Close"]')).toBeNull()
     expect(alertDialog()!.outerHTML).not.toMatch(/error-ink|destructive|red/)
+  })
+
+  it('draws a verb that takes something away as the red danger Button with its bin (K384)', async () => {
+    await mountOpen({ removes: true })
+    const [cancel, confirm] = buttons()
+    expect(cancel!.dataset.variant).toBe('secondary')
+    expect(confirm!.dataset.variant).toBe('danger')
+    expect(confirm!.textContent).toBe('Remove')
+    expect(confirm!.querySelector('svg')).not.toBeNull()
+  })
+
+  it('has × in its head, which cancels, and never the first focus (K384)', async () => {
+    const wrapper = await mountOpen()
+    const close = alertDialog()!.querySelector<HTMLElement>(
+      '[data-slot="confirm-head"] [aria-label="Close"]',
+    )!
+    expect(document.activeElement).not.toBe(close)
+    close.click()
+    await settle()
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    expect(alertDialog()).toBeNull()
   })
 
   it('takes a cancel label', async () => {

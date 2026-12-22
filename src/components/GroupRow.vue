@@ -165,10 +165,10 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
     <th
       scope="row"
       role="rowheader"
-      class="pt-(--grid-name-y) pr-1.5 pb-[calc(var(--grid-name-y)-1px)] pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:min-w-(--grid-name-w) screen:items-center screen:pr-[calc(var(--u)*12)] screen:pl-0 short:py-0"
+      class="pt-(--grid-name-y) pr-1.5 pb-[calc(var(--grid-name-y)-1px)] pl-1.5 text-left align-middle font-normal focus-visible:-outline-offset-2 screen:flex screen:min-w-(--grid-name-w) screen:items-center screen:pr-[calc(var(--grip-w)+var(--u)*6)] screen:pl-0 short:py-0"
       :class="[
         CELL.rule,
-        grip && 'relative',
+        grip && 'relative screen:pr-[calc(var(--u)*6)]',
         open && 'screen:py-1',
         'folded:col-[1/-1] folded:row-(--line-row) folded:min-w-0 folded:border-0 folded:pt-(--grid-name-top) folded:pr-0 folded:pb-0.5',
         open && 'folded:border-b folded:pb-2.5',
@@ -178,7 +178,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
            rows' (K343); the activities' names under it take none of it. -->
       <div
         class="flex min-h-11 min-w-0 items-center gap-2 screen:grow folded:sticky folded:left-0 folded:min-h-0 folded:max-w-[calc(100vw-2*var(--screen-pad-x))]"
-        :class="grip && 'folded:w-full'"
+        :class="grip && 'screen:pl-(--grip-w) folded:w-full'"
       >
         <!-- In Edit plan (K282): the name is its field, the chevron the button, which keeps its
              name, and the activities' names under them are the button's words, hidden here. -->
@@ -269,7 +269,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
           :label="`Move ${group.name}`"
           :help="grip.help"
           :carried="grip.carried"
-          class="absolute top-1/2 left-[max(calc(-1*var(--screen-pad-x)),calc(-44px-max(2px,(var(--screen-pad-x)-44px)/2)))] -mt-[22px] print:hidden folded:relative folded:top-auto folded:left-auto folded:my-[-12px] folded:mr-[-10px] folded:ml-auto folded:self-start"
+          class="absolute top-1/2 left-(--grip-x) -mt-[calc(var(--grip-box)/2)] print:hidden folded:top-[calc(var(--row-name-lh)/2)]"
         />
       </div>
     </th>

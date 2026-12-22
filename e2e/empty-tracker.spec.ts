@@ -127,7 +127,7 @@ for (const { name, width, height, touch } of SIZES) {
       // Left-aligned: the button's words start in the first 15% of the grid, where a name would.
       expect(addBox.x - gridBox.x).toBeLessThan(gridBox.width * 0.15)
 
-      // The name column: unfolded, the grid's least (320u) however long the button's words, so the
+      // The name column: unfolded, the grid's least (344u) however long the button's words, so the
       // days stand where a short list's do; folded there is none, only the seven days.
       const columns = await grid.evaluate((el) =>
         getComputedStyle(el).gridTemplateColumns.split(' '),

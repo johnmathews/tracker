@@ -69,7 +69,7 @@ test('a confirm takes the Esc first; the next Esc goes back', async ({ page }) =
   await openApp(page, { ask: true })
   await pickInSidebar(page, 'sidebar-ask')
   await page.getByRole('heading', { level: 1, name: 'Ask' }).waitFor()
-  await page.getByRole('button', { name: 'Delete all conversations' }).click()
+  await page.getByRole('button', { name: 'Remove all conversations' }).click()
   await expect(page.getByRole('alertdialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('alertdialog')).toHaveCount(0)

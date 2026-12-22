@@ -157,7 +157,7 @@ function target(testid: 'exercise-a-day' | 'diet-a-day'): string | undefined {
 }
 
 /**
- * Opens an item's page and presses its foot's Delete (K120, K332: the one way off the week), leaving the
+ * Opens an item's page and presses its foot's Remove (K120, K332: the one way off the week), leaving the
  * question open.
  */
 async function askRemove(section: string, id: string): Promise<void> {
@@ -402,7 +402,7 @@ describe('App', () => {
   it('removes an exercise from its page only after confirmation, outside Edit plan too (K120)', async () => {
     mountApp()
     await askRemove('exercise', 'sq')
-    expect(confirmation()!.get('h2').text()).toBe('Delete Squats?')
+    expect(confirmation()!.get('h2').text()).toBe('Remove Squats?')
     expect(confirmation()!.text()).toContain(
       'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
     )
@@ -412,7 +412,7 @@ describe('App', () => {
     expect(trackerView('exercise').items.map((e) => e.name)).toContain('Squats')
     await doc().get('[data-testid="item-remove-button"]').trigger('click')
     await settle()
-    await answer('Delete')
+    await answer('Remove')
     await settle()
     // Back on the week, without the row.
     expect(doc().find('[data-testid="item-page"]').exists()).toBe(false)
@@ -622,13 +622,14 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     expect(head.get('h1').text()).toBe('Squats')
     expect(head.find('[data-slot="group-field"][data-inline]').exists()).toBe(true)
     expect(document.activeElement).toBe(head.get('h1').element)
-    // Arrange sections in the dialog's head, beside ×.
+    // × alone in the dialog's head; Options starts its foot (K385).
     expect(
       sheet
         .get('[data-slot="page-dialog-head"]')
         .findAll('button')
         .map((b) => b.attributes('aria-label') ?? b.text()),
-    ).toEqual(['Arrange sections', 'Close'])
+    ).toEqual(['Close'])
+    expect(sheet.get('[data-slot="page-dialog-foot"] button').text()).toBe('Options')
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
     expect(document.documentElement.classList.contains('planner-screens')).toBe(true)
   })
@@ -1870,7 +1871,7 @@ describe('config mode and weekly plans', () => {
     bar.get('[data-testid="bar-sidebar-toggle"]')
     bar.get('[data-testid="name-field-exercise"]')
     expect(bar.get('[data-testid="bar-done"]').attributes('aria-label')).toBe(
-      'Done, leave Edit plan',
+      'Save, leave Edit plan',
     )
     expect(bar.find('[data-testid^="bar-delete-"]').exists()).toBe(false)
     expect(bar.find('[data-testid^="bar-add-"]').exists()).toBe(false)
@@ -1990,7 +1991,7 @@ describe('config mode and weekly plans', () => {
     vi.setSystemTime(new Date(2026, 9, 26, 0, 5))
     usePlannerStore().refreshNow()
     await flushPromises()
-    await answer('Delete')
+    await answer('Remove')
     // Neither the week it asked about nor the new one loses Squats.
     expect(usePlannerStore().weekKey).toBe('2026-10-26')
     expect(trackerView('exercise').items.map((e) => e.name)).toContain('Squats')
@@ -2030,13 +2031,18 @@ describe('config mode and weekly plans', () => {
     await typeTitle(add.get('[data-testid="item-name-field"]'), 'Goblet squats')
     await add.get('[data-testid="item-name-field"]').trigger('keydown', { key: 'Enter' })
     await settle()
-    // Added: the modal's foot holds Add another, then Delete, and Add another has focus.
+    // Added: the modal's foot holds Options, Add another, Remove, then Save, and Add another has focus.
     const foot = doc().get('[data-slot="page-dialog-foot"]')
-    expect(foot.findAll('button').map((b) => b.text())).toEqual(['Add another', 'Delete'])
+    expect(foot.findAll('button').map((b) => b.text())).toEqual([
+      'Options',
+      'Add another',
+      'Remove',
+      'Save',
+    ])
     expect(document.activeElement).toBe(foot.get('[data-testid="item-another"]').element)
     expect(location.hash).toMatch(/^#\/item\/exercise\//)
     // A second Enter presses it: a fresh new item page in the same modal, at the new item's
-    // address, its name empty and focused, and no foot until it has one.
+    // address, its name empty and focused, with no Remove until it has one.
     const before = doc().get('[data-testid="new-item-page"], [data-testid="item-page"]').element
     ;(document.activeElement as HTMLElement).click()
     await settle()
@@ -2047,8 +2053,13 @@ describe('config mode and weekly plans', () => {
     const name = doc().get('[data-slot="page-dialog"] [data-testid="item-name-field"]')
     expect(name.text()).toBe('')
     expect(document.activeElement).toBe(name.element)
-    expect(doc().find('[data-testid="item-foot"]').exists()).toBe(false)
-    expect(doc().get('[data-slot="page-dialog-foot"]').element.children).toHaveLength(0)
+    // Options and Save alone in the foot until the name adds it (K377, K385).
+    expect(
+      doc()
+        .get('[data-slot="page-dialog-foot"]')
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Options', 'Save'])
     await typeTitle(name, 'Lunges')
     await name.trigger('keydown', { key: 'Enter' })
     await settle()

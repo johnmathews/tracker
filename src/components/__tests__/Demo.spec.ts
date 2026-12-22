@@ -362,7 +362,10 @@ describe('signing out of the demo', () => {
     expect(question.get('[data-slot="confirm-message"]').text()).toBe(
       'This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead.',
     )
-    expect(question.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'End demo'])
+    expect(question.findAll('[data-slot="confirm-foot"] button').map((b) => b.text())).toEqual([
+      'Cancel',
+      'End demo',
+    ])
     await modalButton('alertdialog', 'Cancel').trigger('click')
     await settle()
     expect(modal('alertdialog')).toBeNull()

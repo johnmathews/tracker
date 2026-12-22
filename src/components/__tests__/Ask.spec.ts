@@ -531,19 +531,19 @@ describe('the history panel', () => {
     expect(wrapper.find('[data-testid="ask-empty"]').exists()).toBe(true)
   })
 
-  it('asks before deleting one; Cancel returns focus to its bin, Delete to the next one', async () => {
+  it('asks before deleting one; Cancel returns focus to its bin, Remove to the next one', async () => {
     await withHistory()
     const bin = () => wrapper.get<HTMLButtonElement>('[data-history-delete="today"]')
     bin().element.focus()
     await bin().trigger('click')
     await settle()
-    expect(confirmation()!.get('h2').text()).toBe('Delete “Is my diet good enough?”?')
+    expect(confirmation()!.get('h2').text()).toBe('Remove “Is my diet good enough?”?')
     await answer('Cancel')
     await new Promise((r) => setTimeout(r, 0))
     expect(document.activeElement).toBe(bin().element)
     await bin().trigger('click')
     await settle()
-    await answer('Delete')
+    await answer('Remove')
     await new Promise((r) => setTimeout(r, 0))
     expect(api.paths('DELETE')).toEqual(['DELETE /ask/conversations/today'])
     expect(items().map((i) => i.text())).toEqual([
@@ -554,7 +554,7 @@ describe('the history panel', () => {
     // The last one has none after it: focus goes to New conversation.
     await wrapper.get('[data-history-delete="old"]').trigger('click')
     await settle()
-    await answer('Delete')
+    await answer('Remove')
     await new Promise((r) => setTimeout(r, 0))
     expect(document.activeElement!.textContent).toContain('New conversation')
   })
@@ -564,7 +564,7 @@ describe('the history panel', () => {
     await wrapper.get('[data-history-delete="today"]').trigger('click')
     await settle()
     api.offline = true
-    await answer('Delete')
+    await answer('Remove')
     expect(confirmation()!.get('[role="alert"]').text()).toBe(ASK_COPY.deleteOffline)
     api.offline = false
     await answer('Cancel')
@@ -576,14 +576,14 @@ describe('the history panel', () => {
     all.element.focus()
     await all.trigger('click')
     await settle()
-    expect(confirmation()!.get('h2').text()).toBe('Delete all conversations?')
+    expect(confirmation()!.get('h2').text()).toBe('Remove all conversations?')
     // Cancel goes back to the button that asked.
     await answer('Cancel')
     await new Promise((r) => setTimeout(r, 0))
     expect(document.activeElement).toBe(all.element)
     await all.trigger('click')
     await settle()
-    await answer('Delete all')
+    await answer('Remove all')
     await new Promise((r) => setTimeout(r, 0))
     expect(api.paths('DELETE')).toEqual(['DELETE /ask/conversations'])
     expect(items()).toHaveLength(0)

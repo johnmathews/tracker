@@ -34,7 +34,7 @@ async function focusOn(page: Page, control: Locator): Promise<void> {
 
 /**
  * Each control, by its accessible name, has a Tooltip with its shown name on keyboard focus, its
- * bubble inside the window (K336). `[label, shown]`: "Done, leave Edit plan" shows "Done".
+ * bubble inside the window (K336). `[label, shown]`: "Save, leave Edit plan" shows "Save".
  */
 async function expectTooltips(
   page: Page,
@@ -79,7 +79,7 @@ async function goTo(page: Page, id: string): Promise<void> {
 async function sidebarByKeyboard(page: Page, testid: string): Promise<void> {
   await bandMenu(page).evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }))
   await page.keyboard.press('Enter')
-  await expect(page.getByTestId('sidebar-close')).toBeFocused()
+  await expect(page.locator('[data-slot="sidebar"]')).toBeFocused()
   await page.getByTestId(testid).focus()
 }
 
@@ -143,7 +143,10 @@ for (const { name, viewport, touch } of [
         ),
       )
       expect(sizes[0], 'Menu').toEqual([target, target, icon])
-      expect(sizes[1]!.slice(0, 2), 'Done').toEqual([target, target])
+      // Save (K377): its word beside the tick on a laptop, the tick alone in Menu's size on a phone.
+      const laptop = viewport.width > 1000
+      if (laptop) expect(sizes[1]![1], 'Save').toBe(46)
+      else expect(sizes[1]!.slice(0, 2), 'Save').toEqual([target, target])
       // Drawn as the band's. The pointer off it first: it is where the band's was pressed.
       await page.mouse.move(viewport.width / 2, viewport.height - 40)
       await expect(menu).toHaveCSS('color', look[0]!)
@@ -152,21 +155,22 @@ for (const { name, viewport, touch } of [
       const m = (await menu.boundingBox())!
       expect(Math.abs(m.x - before.x), 'x').toBeLessThan(1)
       expect(Math.abs(m.y - before.y), 'y').toBeLessThan(1)
-      // Done at the end, as far in from the right as Menu is from the left.
+      // Save at the end, as far in from the right as Menu is from the left.
       const d = (await done.boundingBox())!
       expect(Math.abs(viewport.width - (d.x + d.width) - m.x)).toBeLessThan(1)
       await expect(menu).toHaveText('')
-      await expect(done).toHaveText('')
+      await expect(done).toHaveText(laptop ? 'Save' : '')
       await expectTooltips(page, bar, [
         ['Menu', 'Menu'],
-        ['Done, leave Edit plan', 'Done'],
+        // The laptop's says its word already, so it has no Tooltip.
+        ...(laptop ? [] : [['Save, leave Edit plan', 'Save'] as const]),
       ])
       // No arrows and no actions: the sidebar holds them.
       await expect(bar.getByRole('button', { name: 'Next week' })).toHaveCount(0)
       await expect(bar.locator('[data-slot="bar-action"]')).toHaveCount(0)
     })
 
-    test('with Names under the icons, Menu and Done show their names, the arrows none (K336)', async ({
+    test('with Names under the icons, Menu and Save show their names, the arrows none (K336)', async ({
       page,
     }) => {
       await openApp(page, { seed: namesOn })
@@ -213,14 +217,15 @@ for (const { name, viewport, touch } of [
         await expect(page.getByRole('tooltip')).toHaveText(name)
       }
       await page.keyboard.press('Escape')
-      // In Edit plan, Menu is the band's width, and Done shows its name whole.
+      // In Edit plan, Menu is the band's width, and Save shows its name whole.
       await callUpBar(page)
       const bar = barOf(page)
       const barMenu = bar.getByTestId('bar-sidebar-toggle')
       await expect(barMenu).toHaveText('Menu')
       expect(Math.abs((await barMenu.boundingBox())!.width - m.width)).toBeLessThan(1)
       const done = bar.getByTestId('bar-done')
-      await expect(done).toHaveText('Done')
+      await expect(done).toHaveText('Save')
+      if (laptop) return
       const d = await named(done)
       expect({ size: d.size, uncut: d.uncut, inside: d.inside }).toEqual({
         size: text,
@@ -379,18 +384,18 @@ test.describe('a laptop, 1280×800, with a mouse', () => {
   })
 })
 
-// A adds to the tracker on show (K346, K109): the sidebar's Add carries A, Ask has none, and the
-// key opens the new item page for the tracker the screen shows.
+// A adds to the tracker on show (K346, K109): the sidebar's Add carries A, Ask C (K383), and
+// A opens the new item page for the tracker the screen shows.
 test.describe('the A key on a laptop, 1280×800', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('opens the new item page for the tracker on show, "New food" on Food, and Ask has no key (K346)', async ({
+  test('opens the new item page for the tracker on show, "New food" on Food; C opens Ask (K346, K383)', async ({
     page,
   }) => {
     await openApp(page, { ask: true })
     await openSidebar(page)
     await expect(page.getByTestId('sidebar-add')).toHaveAttribute('aria-keyshortcuts', 'A')
-    await expect(page.getByTestId('sidebar-ask')).not.toHaveAttribute('aria-keyshortcuts', /.*/)
+    await expect(page.getByTestId('sidebar-ask')).toHaveAttribute('aria-keyshortcuts', 'C')
     await page.keyboard.press('Escape')
     await expect(sidebar(page)).toHaveCount(0)
     await page.keyboard.press('a')

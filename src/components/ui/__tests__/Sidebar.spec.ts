@@ -1,12 +1,12 @@
 import { settle } from './setup'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, ref, type PropType } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar'
 
 /** The sidebar in small: a Menu that opens it, two groups and a foot, as AppSidebar lays them. */
 const Page = defineComponent({
-  props: { toggleKey: { type: String, default: undefined }, named: Boolean },
+  props: { toggleKeys: { type: Array as PropType<string[]>, default: undefined }, named: Boolean },
   emits: ['picked'],
   setup(props, { emit, expose }) {
     const open = ref(false)
@@ -19,7 +19,7 @@ const Page = defineComponent({
         {
           open: open.value,
           'onUpdate:open': (v: boolean) => (open.value = v),
-          toggleKey: props.toggleKey,
+          toggleKeys: props.toggleKeys,
           named: props.named,
         },
         {
@@ -76,7 +76,8 @@ describe('Sidebar (K369, K372, K374)', () => {
     expect(el.getAttribute('role')).toBe('dialog')
     const title = document.getElementById(el.getAttribute('aria-labelledby')!)
     expect(title?.textContent).toBe('Menu')
-    expect(el.contains(document.activeElement)).toBe(true)
+    // The panel has the focus, not Close, so no ring shows until Tab (K376).
+    expect(document.activeElement).toBe(el)
     const close = el.querySelector<HTMLElement>('[data-slot="sidebar-close"]')!
     expect(close.getAttribute('aria-label')).toBe('Close the menu')
     expect(document.querySelector('[data-slot="sidebar-scrim"]')).not.toBeNull()
@@ -138,8 +139,8 @@ describe('Sidebar (K369, K372, K374)', () => {
     expect(sidebar()).toBeNull()
   })
 
-  it('closes on its toggle key, but not with a modifier, repeating, or typed in a field (K372)', async () => {
-    await openPage({ toggleKey: 'm' })
+  it('closes on each of its toggle keys, but not with a modifier, repeating, or typed in a field (K372)', async () => {
+    await openPage({ toggleKeys: ['m', 'q'] })
     const press = (init: KeyboardEventInit, target: Element = sidebar()!) =>
       target.dispatchEvent(
         new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }),
@@ -152,6 +153,11 @@ describe('Sidebar (K369, K372, K374)', () => {
     await settle()
     expect(sidebar()).not.toBeNull()
     press({ key: 'M' })
+    await settle()
+    expect(sidebar()).toBeNull()
+    ;(document.getElementById('menu') as HTMLButtonElement).click()
+    await settle()
+    press({ key: 'q' })
     await settle()
     expect(sidebar()).toBeNull()
   })
@@ -171,7 +177,7 @@ describe('Sidebar (K369, K372, K374)', () => {
   it('is a column per group on a short screen: the body a grid of columns, the foot beside it (K374)', async () => {
     await openPage()
     const el = sidebar()!
-    expect(el.className).toContain('short:w-[min(calc(100%-56px),660px)]')
+    expect(el.className).toContain('short:w-[min(calc(100%-56px),700px)]')
     expect(el.querySelector('[data-slot="sidebar-body"]')!.className).toContain(
       'short:grid-flow-col',
     )

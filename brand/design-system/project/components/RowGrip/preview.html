@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=980 subtitle="A row's 44px grip in Edit plan: drag it, or Space, ↑ ↓, Space (K276); a tile's grip on an activity's page while it is arranged (K334)" -->
+<!-- @dsCard group="Planner" height=980 subtitle="A row's 44px grip in Edit plan: drag it, slide it right to group, or Space, ↑ ↓, Space (K276, K378); a tile's grip on an activity's page while it is arranged (K334)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -20,6 +20,10 @@
 
   /* A laptop's rows: the grip in the margin, left of the name. */
   .sheet { position: relative; max-width: 560px; padding-left: 52px; }
+  .sheet.slid { padding-right: 36px; }
+  /* At a phone's width the laptop's rows scroll inside their section. */
+  section:has(> .sheet) { overflow-x: auto; padding-bottom: 12px; }
+  .sheet { min-width: 500px; }
   .tr { position: relative; display: grid; grid-template-columns: 180px repeat(3, 1fr); align-items: center; min-height: 64px; border-bottom: 1px solid var(--line); background: var(--canvas); }
   .tr .grip { position: absolute; left: -48px; top: 50%; margin-top: -22px; }
   .name { font-weight: 600; font-size: 20px; line-height: 1.2; }
@@ -28,13 +32,14 @@
   .tr.lifted { z-index: 2; background: var(--panel); outline: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-overlay); transform: translateY(-18px); }
   .tr.gap { transform: translateY(46px); }
   .tr.onto { background: var(--tile); outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--radius-sm); }
-  .tr.over { opacity: .72; }
   .tag { position: absolute; right: var(--space-2); top: 50%; transform: translateY(-50%); padding: 6px 12px; border-radius: var(--radius-sm); background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 16px; line-height: 1.2; white-space: nowrap; }
 
-  /* A phone's row: the grip at the end of the name's line. */
+  /* A phone's row: the grip in front of the name, its dots on the edge line (K379). */
   .phone { max-width: 358px; border-bottom: 1px solid var(--line); padding: 10px 0 2px; }
   .nl { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; }
-  .nl .grip { margin: -10px -10px -10px auto; }
+  .nl { position: relative; padding-left: 26px; }
+  .nl .grip { position: absolute; left: -17px; top: 50%; margin-top: -22px; }
+  .nl .grip, .nl .grip:hover { background: transparent; }
   .boxes { display: grid; grid-template-columns: repeat(7, 1fr); height: 52px; align-items: center; }
   .boxes .box { width: 30px; height: 30px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -79,17 +84,17 @@
 </section>
 
 <section aria-labelledby="h-onto">
-  <h2 class="label" id="h-onto">Over another row’s middle: they group (K280)</h2>
-  <div class="sheet">
+  <h2 class="label" id="h-onto">Slid 36px right: it groups with the row above its gap (K280, K378)</h2>
+  <div class="sheet slid">
     <div class="tr onto"><button class="grip" type="button" aria-label="Move Deep Squats" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Deep Squats<span class="chip">2 × 2 min</span></span><span class="box"></span><span class="box"></span><span class="box"></span></div>
-    <div class="tr lifted over" style="transform: translateY(-40px)"><button class="grip is-hover" type="button" aria-label="Move Club swings" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Club swings</span><span class="box"></span><span class="box"></span><span class="box"></span><span class="tag" aria-hidden="true">Group with Deep Squats</span></div>
+    <div class="tr lifted" style="transform: translate(36px, 4px)"><button class="grip is-hover" type="button" aria-label="Move Club swings" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Club swings</span><span class="box"></span><span class="box"></span><span class="box"></span><span class="tag" aria-hidden="true">Group with Deep Squats</span></div>
   </div>
 </section>
 
 <section aria-labelledby="h-phone">
-  <h2 class="label" id="h-phone">A phone: at the end of the name’s line</h2>
+  <h2 class="label" id="h-phone">A phone: in front of the name (K379)</h2>
   <div class="phone">
-    <div class="nl"><span class="name">Push-ups<span class="chip">3 × 12</span></span><button class="grip" type="button" aria-label="Move Push-ups" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button></div>
+    <div class="nl"><button class="grip" type="button" aria-label="Move Push-ups" aria-describedby="help" aria-pressed="false"><svg aria-hidden="true"><use href="#grip"/></svg></button><span class="name">Push-ups<span class="chip">3 × 12</span></span></div>
     <div class="boxes"><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span></div>
   </div>
 </section>

@@ -92,7 +92,7 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('New exercise')
     // The modal's × is the way back (K319).
     expect(wrapper!.find('[data-testid="back-to-week"]').exists()).toBe(false)
-    // The item page's head: Arrange sections, no Cancel or Add (K259).
+    // The item page's head: Options, no Cancel or Add (K259).
     expect(wrapper!.find('[data-testid="item-arrange"]').exists()).toBe(true)
     expect(wrapper!.text()).not.toContain('Cancel')
     expect(wrapper!.find('form').exists()).toBe(false)
@@ -104,12 +104,46 @@ describe('the activity page for a new item (K104, K259)', () => {
     // Weight starts at Bodyweight, with no number to type (K268).
     expect(wrapper!.find('input[data-field="weight"]').exists()).toBe(false)
     // Every row, as the item's page has them, but Recent weeks, hidden while it has no marks
-    // (K332); the foot comes once it exists (K260).
+    // (K332); the foot holds Options and Save alone until it exists (K260, K377, K385).
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details'])
     expect(wrapper!.find('[data-testid="item-weeks"]').exists()).toBe(false)
-    expect(wrapper!.find('[data-testid="item-foot"]').exists()).toBe(false)
+    expect(
+      wrapper!
+        .get('[data-testid="item-foot"]')
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Options', 'Save'])
     // No line under the name until it is added (K324).
     expect(wrapper!.find('[data-testid="item-week-line"]').exists()).toBe(false)
+  })
+
+  it('adds the item and closes on Save; with no name it says so and stays (K377)', async () => {
+    mountPage()
+    const save = () => wrapper!.get<HTMLElement>('[data-testid="item-save-button"]')
+    expect(save().attributes('data-variant')).toBe('save')
+    save().element.focus()
+    await save().trigger('click')
+    await flushPromises()
+    expect(wrapper!.emitted('close')).toBeUndefined()
+    expect(wrapper!.text()).toContain('Enter a name.')
+    expect(document.activeElement).toBe(nameField().element)
+    await typeName('Dips')
+    await save().trigger('click')
+    await flushPromises()
+    expect(added().name).toBe('Dips')
+    expect(trackerView('exercise').items.filter((it) => it.name === 'Dips')).toHaveLength(1)
+    expect(wrapper!.emitted('close')).toHaveLength(1)
+  })
+
+  it('stays open on Save with a field that can’t be saved, focus on it (K377)', async () => {
+    mountPage()
+    await typeName('Dips')
+    const key = wrapper!.findAll('input[data-field]').at(-1)!
+    await key.setValue('x'.repeat(MAX_FIELD + 1))
+    await wrapper!.get('[data-testid="item-save-button"]').trigger('click')
+    await flushPromises()
+    expect(wrapper!.emitted('close')).toBeUndefined()
+    expect(document.activeElement!.getAttribute('aria-invalid')).toBe('true')
   })
 
   it('shows Notes as plain words with "Add notes", focus staying in Name (K254, K262)', async () => {
@@ -125,13 +159,13 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(document.activeElement).toBe(nameField().element)
   })
 
-  it('has the name where the title goes, empty with “Name” in it (K258)', () => {
+  it('has the name where the title goes, empty with “Activity name” in it (K258, K380)', () => {
     mountPage()
     expect(nameField().attributes()).toMatchObject({
       contenteditable: 'plaintext-only',
       role: 'textbox',
       'aria-label': 'Name',
-      'data-placeholder': 'Name',
+      'data-placeholder': 'Activity name',
       'data-empty': '',
     })
     expect(nameField().element.parentElement!.classList).toContain('title-1')
@@ -153,9 +187,14 @@ describe('the activity page for a new item (K104, K259)', () => {
     // Recent weeks and the Work chart stay hidden while they have no marks (K332).
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details'])
     expect(wrapper!.find('[data-testid="activity-work"]').exists()).toBe(false)
-    // The foot: Add another, then Delete (K332), and Enter moved focus to Add another.
+    // The foot: Options, Add another, Remove, then Save (K332, K377), and Enter moved focus to Add another.
     const foot = wrapper!.get('[data-testid="item-foot"]')
-    expect(foot.findAll('button').map((b) => b.text())).toEqual(['Add another', 'Delete'])
+    expect(foot.findAll('button').map((b) => b.text())).toEqual([
+      'Options',
+      'Add another',
+      'Remove',
+      'Save',
+    ])
     expect(document.activeElement).toBe(wrapper!.get('[data-testid="item-another"]').element)
   })
 
@@ -183,7 +222,7 @@ describe('the activity page for a new item (K104, K259)', () => {
         .get('[data-testid="item-foot"]')
         .findAll('button')
         .map((b) => b.text()),
-    ).toEqual(['Delete'])
+    ).toEqual(['Options', 'Remove', 'Save'])
   })
 
   it('adds the item on a click away from a name, trimmed', async () => {

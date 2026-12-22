@@ -47,6 +47,8 @@ import {
   useScreenSprint,
 } from '@/composables/screenSprint'
 import { useShortcuts } from '@/composables/shortcuts'
+import { shortcutList } from '@/lib/shortcutList'
+import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
 import { sidebarToggle } from '@/composables/sidebar'
 import { isDark } from '@/lib/theme'
@@ -649,9 +651,21 @@ watch(
 function signedInHere(): boolean {
   return session.status === 'signed-in' && !link.value && !confirmLink.value && !connectId.value
 }
+// ? lists every shortcut (K383), on every page too.
+const shortcutsOpen = ref(false)
+const shortcuts = computed(() =>
+  shortcutList({ ask: session.ask === true, fullscreen: document.fullscreenEnabled === true }),
+)
 useShortcuts(() =>
   signedInHere()
-    ? { b: () => history.back(), h: () => history.back(), l: () => history.forward() }
+    ? {
+        b: () => history.back(),
+        h: () => history.back(),
+        l: () => history.forward(),
+        '?': () => {
+          shortcutsOpen.value = true
+        },
+      }
     : {},
 )
 // Esc goes back, as each page's own Back does (K323): from Settings, Profile, Ask, Programmes, a
@@ -969,6 +983,7 @@ onBeforeUnmount(() => {
     <!-- Outside the pages: keeping stops sync for its request, and the page shows "Loading"
          meanwhile, so a dialog inside it would go with it. -->
     <KeepAccountDialog v-model:open="keeping" />
+    <ShortcutsDialog v-model:open="shortcutsOpen" :groups="shortcuts" />
   </template>
   <SignupForm v-else-if="session.status === 'signed-out' && signup" @leave="closeSignup" />
   <ForgotForm v-else-if="session.status === 'signed-out' && forgot" @leave="closeForgot" />

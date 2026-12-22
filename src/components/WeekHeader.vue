@@ -43,14 +43,14 @@ const bandName = computed(() => trackers.shown.find((t) => t.id === onShow.value
 const BAND =
   'pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:h-(--week-band) full:border-b full:border-transparent full:bg-canvas full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:data-under:border-line motion-safe:full:transition-colors short:sr-only'
 /**
- * The name's line (K350): from Menu's edge, on the margin less 10px, to the far margin, in three
+ * The name's line (K350): from Menu, its icon on the page's margin (K381), to the far margin, in three
  * columns. The two ends share the room the name leaves equally, so it is centred in the band, but
  * each is never narrower than Menu (--band-start-w, and --band-side for the empty end, K368). A
  * name too long for the room is cut (fitBandName). Edit plan's line centres it in the gap between
- * Menu and Done instead (K370, AppNavbar).
+ * Menu and Save instead (K370, AppNavbar).
  */
 const NAME_BAND =
-  'full:grid full:grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] full:items-start full:gap-x-(--band-name-gap) full:px-[calc(var(--screen-pad-x)-10px)]'
+  'full:grid full:grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)] full:items-start full:gap-x-(--band-name-gap) full:px-(--band-pad-x)'
 
 const nameEl = useTemplateRef<HTMLElement>('nameEl')
 /** The name at the title's size while it fits, else smaller, to the section title's (fitBandName). */
@@ -155,7 +155,7 @@ defineExpose({
   two centred together (K130), on a laptop too. The line is three columns: the ends share the
   room the name leaves, neither narrower than Menu (--band-side), so the name is centred on the
   page (K365). Edit plan's bar draws the same line with Menu, the name as its field, centred in
-  the gap, and Done (K370, K371); the name slides between the two places (AppNavbar). A long
+  the gap, and Save (K370, K371); the name slides between the two places (AppNavbar). A long
   name drops a size at a time to the section title's size (--fs-section), then is cut with an
   ellipsis (fitBandName), the whole name in its tooltip. Folded, the band keeps its height on
   another week. A short screen has no band (K284): each tracker's title line starts with its own
@@ -197,15 +197,16 @@ defineExpose({
           data-slot="band-title"
           class="col-start-2 row-start-1 flex h-(--band-name-line) min-w-0 items-center justify-center gap-x-(--band-name-link-gap)"
         >
-          <!-- The name in the week's type; cut with an ellipsis at the section title's size, the
-               whole name in its tooltip. The h2 of its screen names it for a screen reader. -->
+          <!-- The name in the week's type, its padding keeping the tails of g and y in sight,
+               above as below so its middle stays the line's; cut with an ellipsis at the section
+               title's size, the whole name in its tooltip. The h2 of its screen names it for a screen reader. -->
           <p
             ref="nameEl"
             aria-hidden="true"
             data-slot="band-name"
             data-testid="band-name"
             :title="bandName"
-            class="display min-w-0 truncate text-(length:--fs-title) leading-[1.1] text-ink"
+            class="display -my-[0.2em] min-w-0 truncate py-[0.2em] text-(length:--fs-title) leading-[1.1] text-ink"
           >
             {{ bandName }}
           </p>

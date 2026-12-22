@@ -518,6 +518,7 @@ async function confirmRemove(): Promise<void> {
       :title="removeTitle"
       :message="removeMessage"
       confirm-label="Remove"
+      removes
       :busy="removing"
       :error="removeError"
       :return-focus="afterRemoval"

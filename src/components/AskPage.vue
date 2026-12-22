@@ -164,16 +164,16 @@ const question = computed(() => {
   const target = deleting.value
   if (target === 'all') {
     return {
-      title: 'Delete all conversations?',
+      title: 'Remove all conversations?',
       message:
         'Every question and answer in your history goes, on every device. This can’t be undone.',
-      verb: 'Delete all',
+      verb: 'Remove all',
     }
   }
   return {
-    title: `Delete “${target?.title ?? ''}”?`,
+    title: `Remove “${target?.title ?? ''}”?`,
     message: 'Its questions and answers go, on every device. This can’t be undone.',
-    verb: 'Delete',
+    verb: 'Remove',
   }
 })
 
@@ -389,6 +389,7 @@ function deleteFocus(): HTMLElement | null {
       :title="question.title"
       :message="question.message"
       :confirm-label="question.verb"
+      removes
       :busy="deleteBusy"
       :error="deleteError"
       :return-focus="deleteFocus"

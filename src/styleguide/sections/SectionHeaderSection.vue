@@ -164,8 +164,8 @@ const perDay = ref(3)
         <template #end>
           <div class="-my-2.5 flex flex-none items-center">
             <IconButton
-              label="Done, leave Edit plan"
-              variant="done"
+              label="Save, leave Edit plan"
+              variant="save"
               size="week"
               aria-keyshortcuts="E"
               ><Check

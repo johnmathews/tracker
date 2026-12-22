@@ -1,5 +1,6 @@
 <!-- eslint-disable vue/multi-word-component-names -- shadcn-vue's name; it lives in components/ui/ -->
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { X } from '@lucide/vue'
 import {
   DialogClose,
@@ -19,19 +20,28 @@ const props = withDefaults(
     /** Close's name: under the X with Names under the icons on (K336), else its accessible name. */
     named?: boolean
     /**
-     * The key that opened it, lower case ("m", K372): pressed again inside, it closes it, as the
-     * page's shortcuts are off while a dialog is open (K91).
+     * The keys that open it, lower case ("m", K372; "q", K376): pressed inside, they close it.
      */
-    toggleKey?: string
+    toggleKeys?: readonly string[]
   }>(),
-  { label: 'Menu', named: false, toggleKey: undefined },
+  { label: 'Menu', named: false, toggleKeys: () => [] },
 )
 
 const open = defineModel<boolean>('open', { default: false })
 
-/** The toggle key closes it, unless it is typed into a field or held with Ctrl, ⌘ or Alt. */
+/**
+ * Focus goes to the panel itself as it opens, not to Close (K376): it is inside for a screen
+ * reader and for Tab, whose first stop is Close, and no ring comes up until Tab is pressed.
+ */
+const panel = useTemplateRef<{ $el: HTMLElement }>('panel')
+function onOpenAutoFocus(event: Event): void {
+  event.preventDefault()
+  panel.value?.$el.focus({ preventScroll: true })
+}
+
+/** A toggle key closes it, unless it is typed into a field or held with Ctrl, ⌘ or Alt. */
 function onKeydown(event: KeyboardEvent): void {
-  if (props.toggleKey === undefined || event.key.toLowerCase() !== props.toggleKey) return
+  if (!props.toggleKeys.includes(event.key.toLowerCase())) return
   if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
   const target = event.target
   if (target instanceof HTMLElement && target.closest('input, textarea, select') !== null) return
@@ -58,26 +68,31 @@ defineSlots<{
 <!--
   The sidebar (brand/design-system/project/components/Sidebar, K369, mockup 261221-sidebar): a
   modal drawer from the left on Reka's Dialog, as the SidePanel's folded drawer. Focus moves in,
-  stays, and goes back when it closes; Escape, the scrim, Close and the toggle key close it. Close
-  sits at the top left, level with Menu, its icon on the items' icons' line (K372). Groups run from
+  stays, and goes back when it closes; Escape, the scrim, Close and a toggle key close it. Close
+  stands exactly where Menu does, and the items' icons and the headings are on the page's margin
+  under it, in line with the week's names (K372, K381). Groups run from
   the top; the foot's group is pinned to the bottom over a line. On a short screen (a phone on
-  its side, K374) it is 660px wide and the groups stand side by side, a column each with a line
-  between, the foot's last; Close's line is 52px, and each item 44px.
+  its side, K374) it is 700px wide and the groups stand side by side, a column each with a line
+  between, the foot's last; Close's line is the title line's,
+  8px above and below, so Close stands where Menu does (K381), and each item 44px.
 -->
 <template>
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay data-slot="sidebar-scrim" :class="sidebarScrimVariants()" />
       <DialogContent
+        ref="panel"
         data-slot="sidebar"
+        tabindex="-1"
         :aria-describedby="undefined"
         :class="sidebarVariants()"
+        @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="emit('closeAutoFocus', $event)"
         @keydown="onKeydown"
       >
         <DialogTitle class="sr-only">{{ label }}</DialogTitle>
         <div
-          class="flex h-[calc(var(--screen-pad-top)+var(--band-name-line))] flex-none items-end pr-2 pl-[calc(20px-(var(--week-ib)-var(--week-ib-icon))/2)] short:h-13 short:items-center"
+          class="flex h-[calc(var(--screen-pad-top)+var(--band-name-line))] flex-none items-end pr-2 pl-(--band-pad-x) short:h-[calc(16px+var(--fs-section)*1.25)] short:items-center"
         >
           <div class="flex h-(--band-name-line) items-center">
             <DialogClose as-child>
@@ -95,17 +110,19 @@ defineSlots<{
         </div>
         <!-- On a short screen the body's groups and the foot stand side by side, a column each,
              a line between them (K374). -->
-        <div class="flex min-h-0 flex-1 flex-col short:flex-row short:gap-2 short:px-2 short:pb-2">
+        <div
+          class="flex min-h-0 flex-1 flex-col short:flex-row short:gap-2 short:px-[calc(var(--screen-pad-x)-12px)] short:pb-2"
+        >
           <div
             data-slot="sidebar-body"
-            class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-1 pb-2 short:grid short:flex-[2] short:auto-cols-fr short:grid-flow-col short:gap-2 short:p-0 short:[&>*+*]:border-l short:[&>*+*]:border-line short:[&>*+*]:pl-2"
+            class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-[calc(var(--screen-pad-x)-12px)] pb-2 short:grid short:flex-[2] short:auto-cols-fr short:grid-flow-col short:gap-2 short:p-0 short:[&>*+*]:border-l short:[&>*+*]:border-line short:[&>*+*]:pl-2"
           >
             <slot />
           </div>
           <div
             v-if="$slots.foot"
             data-slot="sidebar-foot"
-            class="flex-none border-t border-line px-2 pt-2 pb-2 short:min-h-0 short:flex-1 short:overflow-y-auto short:border-t-0 short:border-l short:p-0 short:pl-2"
+            class="flex-none border-t border-line px-[calc(var(--screen-pad-x)-12px)] pt-2 pb-2 short:min-h-0 short:flex-1 short:overflow-y-auto short:border-t-0 short:border-l short:p-0 short:pl-2"
           >
             <slot name="foot" />
           </div>

@@ -8,6 +8,7 @@ import {
   flatten,
   groupKey,
   groupNameFrom,
+  groupDrop,
   groupNames,
   groupOf,
   groupRow,
@@ -354,28 +355,29 @@ describe('where a row let go lands (K276, K280)', () => {
 
   it('lands a block among the blocks by their middles', () => {
     // Club swings (700–800) carried up to a middle of 160: after Back extensions.
-    expect(resolveDrop(rows(), 'i:cs', 160, 160, false)).toEqual({
+    expect(resolveDrop(rows(), 'i:cs', 160)).toEqual({
       kind: 'block',
       key: 'i:cs',
       to: 1,
     })
-    expect(resolveDrop(rows(), 'i:cs', 10, 10, false)).toEqual({
+    expect(resolveDrop(rows(), 'i:cs', 10)).toEqual({
       kind: 'block',
       key: 'i:cs',
       to: 0,
     })
-    // The open group carried down past Deep Squats' middle.
-    expect(resolveDrop(rows(), 'g:push ups', 700, 800, false)).toEqual({
+    // The open group, four rows tall, carried down past Hangs' middle: half a row's travel.
+    expect(resolveDrop(rows(), 'g:push ups', 349)).toMatchObject({ kind: 'block', to: 1 })
+    expect(resolveDrop(rows(), 'g:push ups', 351)).toEqual({
       kind: 'block',
       key: 'g:push ups',
-      to: 3,
+      to: 2,
     })
-    expect(resolveDrop(rows(), 'i:nope', 0, 0, false)).toEqual({ kind: 'none' })
+    expect(resolveDrop(rows(), 'i:nope', 0)).toEqual({ kind: 'none' })
   })
 
   it('keeps an item of a group in it while its middle is inside', () => {
-    expect(resolveDrop(rows(), 'i:li', 240, 240, true)).toEqual({ kind: 'member', id: 'li', to: 0 })
-    expect(resolveDrop(rows(), 'i:pu', 480, 495, false)).toEqual({
+    expect(resolveDrop(rows(), 'i:li', 240)).toEqual({ kind: 'member', id: 'li', to: 0 })
+    expect(resolveDrop(rows(), 'i:pu', 480)).toEqual({
       kind: 'member',
       id: 'pu',
       to: 2,
@@ -383,31 +385,55 @@ describe('where a row let go lands (K276, K280)', () => {
   })
 
   it('takes it out above the heading’s middle, or below the group', () => {
-    expect(resolveDrop(rows(), 'i:sw', 120, 120, false)).toEqual({ kind: 'leave', id: 'sw', to: 1 })
-    expect(resolveDrop(rows(), 'i:sw', 520, 520, false)).toEqual({ kind: 'leave', id: 'sw', to: 2 })
+    expect(resolveDrop(rows(), 'i:sw', 120)).toEqual({ kind: 'leave', id: 'sw', to: 1 })
+    expect(resolveDrop(rows(), 'i:sw', 520)).toEqual({ kind: 'leave', id: 'sw', to: 2 })
   })
 
-  it('goes onto another row’s middle half when grouping', () => {
-    expect(resolveDrop(rows(), 'i:cs', 650, 650, true)).toEqual({
+  it('passes a row after half a row’s travel, up or down (K378)', () => {
+    // Deep Squats rests at 650, Hangs above it at 550 and Crawls below at 750.
+    const to = (centre: number) => resolveDrop(rows(), 'i:ds', centre)
+    expect(to(650)).toMatchObject({ kind: 'block', to: 3 })
+    expect(to(601)).toMatchObject({ to: 3 })
+    expect(to(599)).toMatchObject({ to: 2 })
+    expect(to(699)).toMatchObject({ to: 3 })
+    expect(to(701)).toMatchObject({ to: 4 })
+  })
+
+  it('never groups by going up or down, wherever it stops (K378)', () => {
+    for (let centre = -50; centre <= 900; centre += 5)
+      expect(resolveDrop(rows(), 'i:cs', centre).kind).toBe('block')
+  })
+})
+
+describe('a row slid to the right (K378)', () => {
+  const onto = (key: string, to: number) => groupDrop(plan(), { kind: 'block', key, to })
+
+  it('groups with the block just above its place, or joins that group', () => {
+    const keys = blocksOf(plan()).map((b) => b.key)
+    const others = keys.filter((k) => k !== 'i:be')
+    others.forEach((above, i) =>
+      expect(onto('i:be', i + 1)).toEqual({ kind: 'onto', id: 'be', target: above }),
+    )
+  })
+
+  it('takes the one below at the top of the plan', () => {
+    expect(onto('i:be', 0)).toEqual({ kind: 'onto', id: 'be', target: 'g:push ups' })
+  })
+
+  it('groups an item that has left its group', () => {
+    expect(groupDrop(plan(), { kind: 'leave', id: 'sw', to: 1 })).toEqual({
       kind: 'onto',
-      id: 'cs',
-      target: 'i:ds',
+      id: 'sw',
+      target: 'i:be',
     })
-    expect(resolveDrop(rows(), 'i:cs', 550, 550, true)).toEqual({
-      kind: 'onto',
-      id: 'cs',
-      target: 'g:hangs',
-    })
-    expect(resolveDrop(rows(), 'i:be', 350, 350, true)).toEqual({
-      kind: 'onto',
-      id: 'be',
-      target: 'g:push ups',
-    })
-    // Not without grouping, nor a group, nor an item onto its own group.
-    expect(resolveDrop(rows(), 'i:cs', 650, 650, false).kind).toBe('block')
-    expect(resolveDrop(rows(), 'g:hangs', 650, 650, true).kind).toBe('block')
-    expect(resolveDrop(rows(), 'i:sw', 250, 250, true).kind).toBe('member')
-    // The quarter at each edge is a place between rows, not onto.
-    expect(resolveDrop(rows(), 'i:cs', 610, 610, true).kind).toBe('block')
+  })
+
+  it('leaves a group, an item inside its group, and a lone row as they are', () => {
+    const group = { kind: 'block', key: 'g:push ups', to: 0 } as const
+    expect(groupDrop(plan(), group)).toEqual(group)
+    const inside = { kind: 'member', id: 'sw', to: 0 } as const
+    expect(groupDrop(plan(), inside)).toEqual(inside)
+    const alone = { kind: 'block', key: 'i:be', to: 0 } as const
+    expect(groupDrop(plan().slice(0, 1), alone)).toEqual(alone)
   })
 })

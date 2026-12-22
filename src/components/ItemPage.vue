@@ -94,13 +94,9 @@ const emit = defineEmits<{
   another: []
 }>()
 
-/**
- * The PageDialog's head, when the page is in one (K319): Arrange sections goes there, beside its ×,
- * and the kind is its title. Elsewhere (the style guide) Arrange sections heads the page.
- */
+/** The PageDialog the page is in (K319), whose title is the kind; none in the style guide. */
 const dialog = inject(PAGE_DIALOG, null)
-const headActions = dialog?.actions ?? null
-/** The dialog's foot, for Add another and Delete (K332); elsewhere they end the page. */
+/** The dialog's foot, for Options, Remove and Save (K332, K385); elsewhere they end the page. */
 const footTarget = dialog?.foot ?? null
 /** Folded (a phone, an iPad held upright): one column, and the name leads the body (K327, K330). */
 const folded = useMediaQuery(FOLDED)
@@ -557,7 +553,7 @@ function onNameBlur(): void {
 const { confirm } = useConfirm()
 
 /**
- * Delete, the foot's (K332), asks first, then takes the item off the week the page shows and every
+ * Remove, the foot's (K332, K384), asks first, then takes the item off the week the page shows and every
  * week after it (K127), and goes back to the week. It is the one way an item comes off the week
  * (K120). The week is pinned when asking: past midnight on Sunday the question no longer applies,
  * and nothing is removed.
@@ -566,10 +562,11 @@ async function remove(ev: MouseEvent): Promise<void> {
   const button = ev.currentTarget as HTMLElement
   const week = planner.weekKey
   const yes = await confirm({
-    title: `Delete ${shown.value!.name}?`,
+    title: `Remove ${shown.value!.name}?`,
     message:
       'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
-    confirmLabel: 'Delete',
+    confirmLabel: 'Remove',
+    removes: true,
     returnFocus: () => (button.isConnected ? button : null),
   })
   if (!yes || planner.weekKey !== week || !inWeek.value) return
@@ -577,10 +574,32 @@ async function remove(ev: MouseEvent): Promise<void> {
   trackers.removeItem(props.section, itemId.value!)
 }
 
-/* ---- The foot: Add another and Delete (K332, K333). ---- */
+/* ---- The foot: Options, Add another, Remove and Save (K332, K333, K377, K385). ---- */
 
-/** Delete's tooltip (K332): how far it reaches, one sentence a line. */
-const DELETE_TIP =
+/**
+ * Save (K377): done here, so what the fields hold is saved and the page closes, as × does (each
+ * change is saved as it is made). A new item goes in first. A name missing, or a field with an
+ * error, says so and keeps the page open, focus on it.
+ */
+async function finish(): Promise<void> {
+  if (isNew.value ? add() : saveName()) flush()
+  else nameError.value = 'Enter a name.'
+  const wrong =
+    nameError.value ||
+    notesError.value ||
+    hasPlanErrors(planErrors) ||
+    Object.values(fieldErrors).some(Boolean)
+  if (!wrong) {
+    emit('close')
+    return
+  }
+  await nextTick()
+  if (nameError.value) titleField.value?.focus()
+  else root.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+}
+
+/** Remove's tooltip (K332): how far it reaches, one sentence a line. */
+const REMOVE_TIP =
   'Takes it off this week and the weeks after.\nEarlier weeks keep it, with its marks and notes.'
 const anotherButton = useTemplateRef<InstanceType<typeof Button>>('anotherButton')
 
@@ -867,7 +886,7 @@ watch([arranging, arrangement], () => tiles.cancel())
 /**
  * The page's columns (K327): on a laptop each column's sections in order; folded, one column in
  * the order. Outside arranging, the drawn sections, and a column with none left out. Arranging
- * (K334), every section, hidden ones too, and both columns, empty or not. Delete is in the foot
+ * (K334), every section, hidden ones too, and both columns, empty or not. Remove is in the foot
  * (K332).
  */
 const columns = computed<Column[]>(() => {
@@ -947,7 +966,7 @@ const filled = computed(() =>
   and Notes, Details and Recent weeks at the right by default (K327); folded one column. Each
   section is its heading over its content, set apart by the account's look (K326): tiles, dividers
   or header bands. Recent weeks hides while it has no marks (K332). The foot holds Add another, on an
-  item just added, and Delete (K332, K333). Each field's label sits in a label
+  item just added, Remove and Save (K332, K333, K377), and Options at its start (K385). Each field's label sits in a label
   column with its value beside it (K321); the plan's numbers are a table (K328), or rows when the
   page's content is under 440px wide (K348), which the page measures. Folded, the modal's controls
   are 36px with a 44px touch area (K349). Every typed field
@@ -966,21 +985,6 @@ const filled = computed(() =>
   >
     <!-- The page's content width, which the plan's layout follows (K348). -->
     <div ref="widthGauge" class="h-0" aria-hidden="true" data-slot="item-width-gauge" />
-    <!-- Arrange sections: in the dialog's head beside its × (Dialog card, Page; K319), else
-         heading the page. The dialog's × is the way back to the view it opened from. -->
-    <Teleport defer :to="headActions ?? 'body'" :disabled="!headActions">
-      <Button
-        ref="arrangeButton"
-        variant="quiet"
-        :class="[arranging && 'border-control-border', !headActions && 'self-end']"
-        data-noprint
-        data-testid="item-arrange"
-        @click="toggleArranging"
-      >
-        <template v-if="arranging"><Check :stroke-width="1.5" />Done</template>
-        <template v-else><List :stroke-width="1.5" />Arrange sections</template>
-      </Button>
-    </Teleport>
     <!-- The kind and the name: under the dialog's title in its head on a laptop (K330), else
          leading the page. -->
     <Teleport :defer="!!headName" :to="headName ?? 'body'" :disabled="!headName">
@@ -998,7 +1002,7 @@ const filled = computed(() =>
           {{ isNew ? `New ${type.itemLabel.toLowerCase()}` : type.itemLabel }}
         </p>
         <!-- The name is the title's own field (K257): a click puts the cursor in it. A new item's
-             is empty with "Name" in it (K258). Not in the week (or a programme's), the plain
+             is empty with "Activity name" in it (K258). Not in the week (or a programme's), the plain
              title. -->
         <h1
           ref="heading"
@@ -1009,7 +1013,7 @@ const filled = computed(() =>
             v-if="inWeek || isNew"
             ref="titleField"
             v-model="nameDraft"
-            placeholder="Name"
+            placeholder="Activity name"
             :error="!!nameError"
             :describedby="nameError ? `${ids.name}-error` : undefined"
             data-testid="item-name-field"
@@ -1070,7 +1074,7 @@ const filled = computed(() =>
       {{ said }}
     </p>
     <p v-if="!arranging && !visible.length" :class="LEDE" data-testid="item-all-hidden">
-      Every section is hidden. Arrange sections to show one.
+      Every section is hidden. Press Options to show one.
     </p>
     <!-- The sections in the page's columns (K327): two on a laptop, each its own stack; one
          folded. Arranging (K334), the same tiles, hidden ones too and faded, each heading line a
@@ -1324,37 +1328,53 @@ const filled = computed(() =>
         }"
       ></div>
     </div>
-    <!-- The foot (K332): Add another on an item just added here, then Delete, at the dialog foot's
-         right end (Dialog card, Page size); elsewhere (the style guide) ending the page. For an item
-         in the week, in Edit plan and outside it (K104, K120); not one of the sections a type
-         arranges, and gone while arranging. -->
+    <!-- The foot (K332), at the dialog's (Dialog card, Page size); elsewhere (the style guide) it
+         ends the page. Options at its start (K385), reading "Done" while arranging, alone there;
+         at its end, for an item in the week, in Edit plan and outside it (K104, K120), Add another
+         on one just added here, Remove, then Save at the corner (K377), and for a new one Save. -->
     <Teleport defer :to="footTarget ?? 'body'" :disabled="!footTarget">
       <div
-        v-if="inWeek && !arranging"
-        class="flex flex-wrap items-center justify-end gap-3"
+        class="flex w-full flex-wrap items-center justify-end gap-3"
         :class="!footTarget && 'mt-[max(18px,calc(var(--u)*18))]'"
         data-noprint
         data-slot="item-foot"
         data-testid="item-foot"
       >
         <Button
-          v-if="justAdded"
-          ref="anotherButton"
-          data-testid="item-another"
-          @click="emit('another')"
-          ><Plus :stroke-width="1.5" />Add another</Button
+          ref="arrangeButton"
+          variant="quiet"
+          class="mr-auto"
+          :class="arranging ? 'border-control-border' : '-ml-3'"
+          data-testid="item-arrange"
+          @click="toggleArranging"
         >
-        <!-- The one red button (K333). Its tooltip says how far it reaches, over it, on two lines;
-             a phone has no hover, and the question it asks says the same. -->
-        <Tooltip
-          :text="DELETE_TIP"
-          side="top"
-          class="max-w-[340px] text-left leading-[1.35] whitespace-pre-line"
-        >
-          <Button variant="danger" data-testid="item-remove-button" @click="remove"
-            ><Trash2 :stroke-width="1.5" />Delete</Button
+          <template v-if="arranging"><Check :stroke-width="1.5" />Done</template>
+          <template v-else><List :stroke-width="1.5" />Options</template>
+        </Button>
+        <template v-if="(inWeek || isNew) && !arranging">
+          <Button
+            v-if="justAdded"
+            ref="anotherButton"
+            data-testid="item-another"
+            @click="emit('another')"
+            ><Plus :stroke-width="1.5" />Add another</Button
           >
-        </Tooltip>
+          <!-- The one red button (K333). Its tooltip says how far it reaches, over it, on two lines;
+             a phone has no hover, and the question it asks says the same. -->
+          <Tooltip
+            v-if="inWeek"
+            :text="REMOVE_TIP"
+            side="top"
+            class="max-w-[340px] text-left leading-[1.35] whitespace-pre-line"
+          >
+            <Button variant="danger" data-testid="item-remove-button" @click="remove"
+              ><Trash2 :stroke-width="1.5" />Remove</Button
+            >
+          </Tooltip>
+          <Button variant="save" data-testid="item-save-button" @click="finish"
+            ><Check :stroke-width="2.25" />Save</Button
+          >
+        </template>
       </div>
     </Teleport>
   </div>

@@ -840,30 +840,26 @@ describe('TrackerSection: a short screen’s title renames the tracker in Edit p
 })
 
 describe('TrackerSection: the sidebar holds Delete tracker for the tracker on show, and the bar none (K316, K369)', () => {
-  it('names it for the tracker on show, after Add and Edit plan, and follows it to the next screen', async () => {
+  it('names it for the tracker on show, last in Manage trackers, and follows it to the next screen', async () => {
     await mountConfig(withFour())
     for (const [id, del] of [
-      ['exercise', 'Delete tracker, Strength'],
-      ['cardio', 'Delete tracker, Cardio'],
-      ['diet', 'Delete tracker, Food'],
-      ['xup', 'Delete tracker, Upper body'],
+      ['exercise', 'Delete tracker Strength'],
+      ['cardio', 'Delete tracker Cardio'],
+      ['diet', 'Delete tracker Food'],
+      ['xup', 'Delete tracker Upper body'],
     ]) {
       await onShow(id!)
       await openSidebar()
       const bin = sidebarItem(`sidebar-delete-${id}`)!
-      expect([bin.textContent!.trim(), bin.getAttribute('aria-label')]).toEqual([
-        'Delete tracker',
-        del,
-      ])
+      expect(bin.querySelector('span')!.textContent!.trim()).toBe(del)
       expect(
         document.querySelectorAll('[data-slot="sidebar"] [data-testid^="sidebar-delete-"]'),
       ).toHaveLength(1)
-      // Last in the tracker's group, after its Add and Edit plan.
+      // Last in Manage trackers, after New tracker and Programmes library (K375).
       const group = [...bin.closest('ul')!.querySelectorAll('[data-testid]')].map((el) =>
         el.getAttribute('data-testid'),
       )
-      expect(group.at(-1)).toBe(`sidebar-delete-${id}`)
-      expect(group).toContain('sidebar-edit-plan')
+      expect(group).toEqual(['sidebar-new-tracker', 'sidebar-programmes', `sidebar-delete-${id}`])
       sidebarOpen.value = false
       await flushPromises()
       // The bar holds no action, and the line neither Add nor Delete tracker.
@@ -893,13 +889,13 @@ describe('TrackerSection: Delete tracker (K122)', () => {
     await mountConfig(withCardio())
     await onShow('cardio')
     await openSidebar()
-    expect(sidebarItem('sidebar-delete-cardio')!.getAttribute('aria-label')).toBe(
-      'Delete tracker, Cardio',
+    expect(sidebarItem('sidebar-delete-cardio')!.querySelector('span')!.textContent!.trim()).toBe(
+      'Delete tracker Cardio',
     )
     sidebarOpen.value = false
     await flushPromises()
     await deleteFromSidebar('cardio')
-    expect(dialog()!.querySelector('h2')!.textContent).toBe('Delete Cardio?')
+    expect(dialog()!.querySelector('h2')!.textContent).toBe('Remove Cardio?')
     expect(dialog()!.textContent).toContain(
       'It comes off this week and the weeks after. Earlier weeks keep it.',
     )
@@ -923,7 +919,7 @@ describe('TrackerSection: Delete tracker (K122)', () => {
     await mountConfig(cache)
     await onShow('cardio')
     await deleteFromSidebar('cardio')
-    await answer('Delete')
+    await answer('Remove')
     expect(headings()).toEqual(['Strength', 'Food'])
     // The tracker that takes its screen is on show, the bar naming it, and focus is on Menu.
     expect(barName().get('[data-testid="name-field-diet"]').text()).toBe('Food')
@@ -946,12 +942,12 @@ describe('TrackerSection: Delete tracker (K122)', () => {
     await mountConfig(cache)
     await onShow('diet')
     await deleteFromSidebar('diet')
-    await answer('Delete')
+    await answer('Remove')
     expect(barName().get('[data-testid="name-field-exercise"]').text()).toBe('Strength')
     expect(document.activeElement).toBe(menu('bar').element)
     expect(has('to-diet')).toBe(false)
     await deleteFromSidebar('exercise')
-    await answer('Delete')
+    await answer('Remove')
     expect(headings()).toEqual([])
     expect(document.activeElement).toBe(menu('bar').element)
   })
@@ -961,7 +957,7 @@ describe('TrackerSection: Delete tracker (K122)', () => {
     await onShow('cardio')
     await deleteFromSidebar('cardio')
     usePlannerStore().prevWeek()
-    await answer('Delete')
+    await answer('Remove')
     expect(useTrackersStore().get('cardio')!.endWeek).toBeNull()
   })
 })
@@ -993,7 +989,7 @@ describe('New tracker, from the sidebar, a modal over Edit plan on a laptop (K12
       .findAll('[data-testid="new-tracker-list"] li')
       .map((li) => li.findAll('span').map((s) => s.text()))
 
-  it('is the sidebar’s Trackers group’s first item, on the week and in Edit plan, a link to #/new-tracker', async () => {
+  it('is the sidebar’s Manage trackers group’s first item, on the week and in Edit plan, a link to #/new-tracker', async () => {
     mountApp()
     await flushPromises()
     for (const edit of [false, true]) {
@@ -1002,10 +998,10 @@ describe('New tracker, from the sidebar, a modal over Edit plan on a laptop (K12
       const item = sidebarItem('sidebar-new-tracker')!
       expect(item.tagName).toBe('A')
       expect(item.getAttribute('href')).toBe('#/new-tracker')
-      expect(item.textContent!.trim()).toBe('New tracker')
+      expect(item.textContent!.trim()).toBe('New trackerT')
       const group = item.closest('ul')!
       expect(document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent).toBe(
-        'Trackers',
+        'Manage trackers',
       )
       expect(group.querySelector('[data-testid]')).toBe(item)
       sidebarOpen.value = false
@@ -1436,8 +1432,8 @@ describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
       expect(week.attributes('aria-label')).toBe(`${label}: week and actions`)
       expect(week.attributes('aria-expanded')).toBe('false')
       const done = byId(`line-done-${id}`)
-      expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
-      expect(done.attributes('data-variant')).toBe('done')
+      expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+      expect(done.attributes('data-variant')).toBe('save')
       expect(done.attributes('aria-keyshortcuts')).toBe('E')
       expect(week.element.compareDocumentPosition(done.element)).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1504,12 +1500,12 @@ describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
       await flushPromises()
     }
     await deleteCardio()
-    expect(dialog()!.querySelector('h2')!.textContent).toBe('Delete Cardio?')
+    expect(dialog()!.querySelector('h2')!.textContent).toBe('Remove Cardio?')
     await answer('Cancel')
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
     expect(document.activeElement).toBe(lineMenu('cardio').element)
     await deleteCardio()
-    await answer('Delete')
+    await answer('Remove')
     expect(headings()).toEqual(['Strength', 'Food'])
   })
 })

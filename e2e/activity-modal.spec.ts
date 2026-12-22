@@ -1,8 +1,8 @@
 // The compact activity modal (K326 to K331, mockup 261217-compact-activity-modal): a new exercise
 // and Squats with its Work and eight recent weeks fit a 1280 × 800 window with no scrolling; the
 // three section looks; contrast measured where axe can't (text on a tile, a met count in ink, and
-// Delete's error-ink on its pale red fill, K333); Arrange sections' tiles by keyboard (K334);
-// the foot's Add another and Delete (K332, mockup 261218-activity-modal), two activities added
+// Remove's error-ink on its pale red fill, K333); Options' tiles by keyboard (K334);
+// the foot's Add another and Remove (K332, mockup 261218-activity-modal), two activities added
 // from the keyboard alone; and the phone's sheet at 390 × 844. On a phone at 320, 375 and 390 the
 // plan's numbers are rows, each label beside a short box, for every kind, and nothing runs past
 // the plan's tile (K348); the controls are 36px with a 44px touch area (K349; mockup
@@ -209,8 +209,8 @@ test.describe('on a laptop, 1280 × 800', () => {
     // and sections still fit, and its body scrolls by no more than the foot.
     expect(item.foot).toBeGreaterThan(0)
     expect(item.need - item.foot).toBeLessThanOrEqual(item.avail)
-    // A new exercise has no foot until its name adds it, and no Recent weeks: it fits.
-    expect(fresh.foot).toBe(0)
+    // A new exercise has Save alone in its foot (K377), and no Recent weeks: it fits.
+    expect(fresh.foot).toBeGreaterThan(0)
     expect(fresh.need).toBeLessThanOrEqual(fresh.avail)
     expect(fresh.scrolls).toBe(false)
   })
@@ -238,7 +238,7 @@ test.describe('on a laptop, 1280 × 800', () => {
     })
   }
 
-  test('the head holds the kind, the name and Group; the plan is a table; Delete ends the foot at the bottom right', async ({
+  test('the head holds the kind, the name and Group; the plan is a table; Options starts the foot, Remove and Save end it', async ({
     page,
   }) => {
     await open(page, 'tiles')
@@ -259,15 +259,25 @@ test.describe('on a laptop, 1280 × 800', () => {
       const box = (await page.getByTestId(id).boundingBox())!
       expect(box.x).toBeGreaterThan(plan.x + plan.width)
     }
-    // Delete at the foot's right end, under the body, the modal's bottom right (K332).
+    // Save at the foot's right end, under the body, the modal's bottom right, Remove beside it
+    // (K332, K377).
     const modal = (await dialog(page).boundingBox())!
     const body = (await dialog(page).locator('[data-slot="page-dialog-body"]').boundingBox())!
     const del = (await page.getByTestId('item-remove-button').boundingBox())!
-    await expect(page.getByTestId('item-remove-button')).toHaveText('Delete')
+    await expect(page.getByTestId('item-remove-button')).toHaveText('Remove')
     expect(del.y).toBeGreaterThanOrEqual(body.y + body.height)
-    expect(modal.x + modal.width - (del.x + del.width)).toBeLessThan(20)
+    const save = (await page.getByTestId('item-save-button').boundingBox())!
+    expect(save.x - (del.x + del.width)).toBeCloseTo(12, 0)
+    expect([save.y, save.height]).toEqual([del.y, del.height])
+    expect(modal.x + modal.width - (save.x + save.width)).toBeLessThan(20)
     expect(modal.y + modal.height - (del.y + del.height)).toBeLessThan(20)
     expect(Math.round(del.height)).toBe(36)
+    // Options at the foot's other end, on their line, its icon on the head's text's line (K385).
+    const options = (await page.getByTestId('item-arrange').boundingBox())!
+    expect(Math.abs(options.y + options.height / 2 - (del.y + del.height / 2))).toBeLessThan(1)
+    const list = (await page.getByTestId('item-arrange').locator('svg').boundingBox())!
+    expect(Math.abs(list.x - kind.x)).toBeLessThan(4)
+    await expect(head.getByRole('button')).toHaveCount(1)
     await expect(page.getByTestId('item-another')).toHaveCount(0)
     // The numbers' table: headings over one row of boxes; a laptop never has the phone's rows.
     await expect(page.locator('[data-slot="plan-row"]')).toHaveCount(0)
@@ -470,7 +480,7 @@ test.describe('on a laptop, 1280 × 800', () => {
     await shot(page, 'laptop-dark-tiles-arrange')
     // Escape leaves arranging; the page shows the columns as arranged.
     await page.keyboard.press('Escape')
-    await expect(arrange).toHaveText('Arrange sections')
+    await expect(arrange).toHaveText('Options')
     await expect(arrange).toBeFocused()
     // The last key's slide ends first.
     await settle(page)
@@ -483,7 +493,7 @@ test.describe('on a laptop, 1280 × 800', () => {
   })
 })
 
-/** Delete's fill under its words: the danger Button's own background, opaque (K333). */
+/** Remove's fill under its words: the danger Button's own background, opaque (K333). */
 async function deleteColours(page: Page): Promise<{ ink: string; fill: string }> {
   return page.getByTestId('item-remove-button').evaluate((el) => {
     const cs = getComputedStyle(el)
@@ -491,7 +501,7 @@ async function deleteColours(page: Page): Promise<{ ink: string; fill: string }>
   })
 }
 
-test.describe('the foot: Add another and Delete (K332, K333)', () => {
+test.describe('the foot: Add another and Remove (K332, K333)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
   test('adds two activities with Enter, Enter, a name and Enter, no mouse; neither shows Recent weeks or Work', async ({
@@ -501,16 +511,16 @@ test.describe('the foot: Add another and Delete (K332, K333)', () => {
     await openNew(page)
     const name = () => dialog(page).getByRole('textbox', { name: 'Name', exact: true })
     await expect(name()).toBeFocused()
-    // No foot until the name adds it.
-    await expect(page.getByTestId('item-foot')).toHaveCount(0)
+    // Options and Save alone in the foot until the name adds it (K377, K385).
+    await expect(page.getByTestId('item-foot').getByRole('button')).toHaveText(['Options', 'Save'])
     await page.keyboard.type('Goblet squats')
     await page.keyboard.press('Enter')
     const another = page.getByTestId('item-another')
     await expect(another).toBeFocused()
     await expect(page).toHaveURL(/#\/item\/exercise\//)
-    // Add another, then Delete, at the foot's right end.
+    // Options, then Add another, Remove and Save at the foot's right end (K377, K385).
     const foot = dialog(page).locator('[data-slot="page-dialog-foot"]')
-    await expect(foot.getByRole('button')).toHaveText(['Add another', 'Delete'])
+    await expect(foot.getByRole('button')).toHaveText(['Options', 'Add another', 'Remove', 'Save'])
     // A new activity has no marks and no work: no Recent weeks, no Work (K332).
     await expect(page.getByTestId('item-weeks')).toHaveCount(0)
     await expect(page.getByTestId('activity-work')).toHaveCount(0)
@@ -519,7 +529,7 @@ test.describe('the foot: Add another and Delete (K332, K333)', () => {
     await expect(page.getByTestId('new-item-page')).toBeVisible()
     await expect(name()).toBeFocused()
     await expect(name()).toHaveText('')
-    await expect(page.getByTestId('item-foot')).toHaveCount(0)
+    await expect(page.getByTestId('item-foot').getByRole('button')).toHaveText(['Options', 'Save'])
     await page.keyboard.type('Walking lunges')
     await page.keyboard.press('Enter')
     await expect(another).toBeFocused()
@@ -534,7 +544,7 @@ test.describe('the foot: Add another and Delete (K332, K333)', () => {
   })
 
   for (const theme of THEMES) {
-    test(`Delete is pale red with error-ink words, measured in ${theme} (axe misses ink on a coloured fill)`, async ({
+    test(`Remove is pale red with error-ink words, measured in ${theme} (axe misses ink on a coloured fill)`, async ({
       page,
     }) => {
       await open(page, 'tiles', theme)
@@ -566,12 +576,12 @@ test.describe('the foot: Add another and Delete (K332, K333)', () => {
       console.log(
         `delete ${theme}: rest ${restRatio.toFixed(2)}:1, hover ${hoverRatio.toFixed(2)}:1`,
       )
-      // The question says Delete; its own Delete is the ink button (K332).
+      // The question's own Remove is the same red button (K384).
       await page.getByTestId('item-remove-button').click()
       const ask = page.getByRole('alertdialog')
-      await expect(ask.getByRole('heading')).toHaveText('Delete Squats?')
-      const yes = ask.getByRole('button', { name: 'Delete' })
-      await expect(yes).toHaveAttribute('data-variant', 'primary')
+      await expect(ask.getByRole('heading')).toHaveText('Remove Squats?')
+      const yes = ask.getByRole('button', { name: 'Remove' })
+      await expect(yes).toHaveAttribute('data-variant', 'danger')
       await expectNoAxeViolations(page)
       await ask.getByRole('button', { name: 'Cancel' }).click()
       await expect(ask).toHaveCount(0)
@@ -591,14 +601,14 @@ test.describe('on a phone, 390 × 844', () => {
     await expect(sheet).toHaveAttribute('data-section-look', 'tiles')
     const box = (await sheet.boundingBox())!
     expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 })
-    // The head keeps Arrange sections and ×; the kind and the name lead the body.
+    // The head keeps ×; the kind and the name lead the body.
     const head = sheet.locator('[data-slot="page-dialog-head"]')
     await expect(head.getByRole('heading', { level: 1 })).toHaveCount(0)
     const body = sheet.locator('[data-slot="page-dialog-body"]')
     await expect(body.getByRole('heading', { level: 1, name: 'Squats' })).toBeVisible()
     await expect(body.getByTestId('item-type')).toHaveText('Exercise')
     await expect(body.getByRole('combobox', { name: 'Group' })).toBeVisible()
-    // One column, in the order; Delete in the foot at the screen's bottom right, 36px with a 44px
+    // One column, in the order; Remove and Save in the foot at the screen's bottom right, 36px with a 44px
     // touch area (K332, K349).
     const order = await page
       .locator('[data-slot="item-column"] > [data-testid]')
@@ -606,7 +616,9 @@ test.describe('on a phone, 390 × 844', () => {
     expect(order).toEqual(['item-plan', 'item-notes', 'item-details', 'item-weeks'])
     const del = (await page.getByTestId('item-remove-button').boundingBox())!
     expect(Math.round(del.height)).toBe(36)
-    expect(390 - (del.x + del.width)).toBeLessThan(20)
+    const save = (await page.getByTestId('item-save-button').boundingBox())!
+    expect(save.x).toBeGreaterThan(del.x + del.width)
+    expect(390 - (save.x + save.width)).toBeLessThan(20)
     expect(844 - (del.y + del.height)).toBeLessThan(20)
     // Measure's label over its segments; Weight's box on In kg's line, 36px tall (K349).
     const measureLabel = (await page.getByText('Measure', { exact: true }).boundingBox())!
@@ -671,7 +683,7 @@ test.describe('on a phone, 390 × 844', () => {
     })
   })
 
-  test('with the keyboard up in Squats’ notes, the notes and the foot’s Delete show above it (K355)', async ({
+  test('with the keyboard up in Squats’ notes, the notes and the foot’s Remove show above it (K355)', async ({
     page,
   }) => {
     await fakeKeyboard(page)
@@ -689,7 +701,7 @@ test.describe('on a phone, 390 × 844', () => {
     expect(shows.bottom - (del.y + del.height)).toBeLessThan(20)
   })
 
-  test('every control is drawn 36px with a 44px touch area: the boxes, the choices, the kg box, Arrange sections and Delete (K349)', async ({
+  test('every control is drawn 36px with a 44px touch area: the boxes, the choices, the kg box, Options and Remove (K349)', async ({
     page,
   }) => {
     await open(page, 'tiles', 'light')
@@ -723,8 +735,8 @@ test.describe('on a phone, 390 × 844', () => {
         plan.getByRole('button', { name: 'In kg' }),
       ],
       ['kg', plan.locator('[data-slot="kg-field"]'), plan.locator('[data-slot="kg-field"]')],
-      ['Arrange sections', page.getByTestId('item-arrange'), page.getByTestId('item-arrange')],
-      ['Delete', page.getByTestId('item-remove-button'), page.getByTestId('item-remove-button')],
+      ['Options', page.getByTestId('item-arrange'), page.getByTestId('item-arrange')],
+      ['Remove', page.getByTestId('item-remove-button'), page.getByTestId('item-remove-button')],
     ]
     for (const [name, drawn, touched] of controls) {
       const outline = await touchArea(drawn)
@@ -839,3 +851,30 @@ for (const phone of PHONES) {
     })
   })
 }
+
+test('Save keeps what was typed and closes; a new activity goes into the week with one press (K377)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, 'tiles', 'light')
+  await openNew(page)
+  const save = page.getByTestId('item-save-button')
+  // The pale green twin of Remove.
+  await expect(save).toHaveCSS('background-color', 'rgb(225, 240, 229)')
+  await save.click()
+  await expect(dialog(page)).toContainText('Enter a name.')
+  await expect(dialog(page).getByRole('textbox', { name: 'Name', exact: true })).toBeFocused()
+  await page.keyboard.type('Goblet squats')
+  await save.click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(
+    page.getByTestId('item-name').filter({ hasText: 'Goblet squats' }).first(),
+  ).toBeVisible()
+  // An activity in the week: the note typed is saved by the same press.
+  await page.getByTestId('item-name').filter({ hasText: 'Goblet squats' }).first().click()
+  await dialog(page).locator('[data-slot="notes-editor-input"]').click()
+  await page.keyboard.type('Elbows in')
+  await save.click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.getByText('Elbows in').first()).toBeVisible()
+})

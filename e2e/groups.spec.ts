@@ -33,12 +33,11 @@ test.describe('on a laptop', () => {
     const s = (await openApp(page)) as unknown as Kept
     await page.keyboard.press('e')
     await settle(page)
-    // Pull-ups' grip, let go over the middle of Push-ups' row: "Group with Push-ups".
+    // Pull-ups' grip, slid right where it stands, under Push-ups: "Group with Push-ups" (K378).
     const grip = (await page.getByRole('button', { name: 'Move Pull-ups' }).boundingBox())!
-    const onto = (await page.getByRole('button', { name: 'Move Push-ups' }).boundingBox())!
     await page.mouse.move(grip.x + 22, grip.y + 22)
     await page.mouse.down()
-    await page.mouse.move(grip.x + 22, onto.y + 22, { steps: 10 })
+    await page.mouse.move(grip.x + 22 + 40, grip.y + 22, { steps: 10 })
     await expect(page.locator('[data-slot="row-onto-tag"]')).toHaveText('Group with Push-ups')
     await page.mouse.up()
     await expect
@@ -214,10 +213,9 @@ test.describe('renaming a group in Edit plan (K282), on a laptop', () => {
     await page.keyboard.press('e')
     await settle(page)
     const grip = (await page.getByRole('button', { name: 'Move Pull-ups' }).boundingBox())!
-    const onto = (await page.getByRole('button', { name: 'Move Push-ups' }).boundingBox())!
     await page.mouse.move(grip.x + 22, grip.y + 22)
     await page.mouse.down()
-    await page.mouse.move(grip.x + 22, onto.y + 22, { steps: 10 })
+    await page.mouse.move(grip.x + 22 + 40, grip.y + 22, { steps: 10 })
     await page.mouse.up()
     await expect(field(page)).toBeFocused()
     expect(await page.evaluate(() => window.getSelection()!.toString())).toBe('Push-ups')
@@ -284,5 +282,37 @@ test.describe('on a phone', () => {
     const member = strength(page).locator('tr[data-member] > th > div').first()
     expect(await member.evaluate((d) => getComputedStyle(d).paddingLeft)).toBe('16px')
     expect(await member.evaluate((d) => getComputedStyle(d, '::before').width)).toBe('3px')
+  })
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('a row dragged beside an open group leaves the rows it hasn’t passed where they are, and slides right to group (K378)', async ({
+    page,
+  }) => {
+    const s = (await openApp(page, { groups: { pl: 'Pulls', be: 'Pulls' } })) as unknown as Kept
+    await page.keyboard.press('e')
+    await settle(page)
+    await strength(page).getByTestId('group-toggle').click()
+    await settle(page)
+    const top = async (name: string) =>
+      (await strength(page).getByRole('button', { name }).boundingBox())!.y
+    const before = [await top('Move Push-ups'), await top('Move Squats')]
+    const grip = (await strength(page).getByRole('button', { name: 'Move Squats' }).boundingBox())!
+    await page.mouse.move(grip.x + 22, grip.y + 22)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 24, grip.y + 12, { steps: 5 })
+    const tag = strength(page).locator('[data-slot="row-onto-tag"]')
+    await expect(tag).toHaveText('Slide right to group')
+    await settle(page)
+    expect(await top('Move Push-ups')).toBeCloseTo(before[0]!, 0)
+    await page.mouse.move(grip.x + 70, grip.y + 12, { steps: 5 })
+    await expect(tag).toHaveText('Add to Pulls')
+    // The tag is whole in the window.
+    const box = (await tag.locator('span').boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    await page.mouse.up()
+    await expect.poll(() => plan(s).find(([id]) => id === 'sq')).toEqual(['sq', 'Pulls'])
   })
 })

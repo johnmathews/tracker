@@ -717,7 +717,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   :id="iconNamesHint"
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                 >
-                  Shows each icon’s name under it: Menu, Close and Done. Off, an icon shows its name
+                  Shows each icon’s name under it: Menu, Close and Save. Off, an icon shows its name
                   when you point at it.
                 </p>
               </div>

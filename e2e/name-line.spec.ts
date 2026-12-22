@@ -1,6 +1,6 @@
 // A week row's name line and its numbers (K342, K343; mockup 261218-week-rows). With John's ten
 // Strength & Mobility rows: the chips sit on the name's baseline with no fill, the count in a box
-// is the chips' size, and the name column is the widest name line, from 320u to 40% of the grid,
+// is the chips' size, and the name column is the widest name line, from 344u to 40% of the grid,
 // so "Club swings 3 × 12 each side 5 kg" shows whole. The count keeps its paper on either pen, so
 // its contrast is the card's (K23, K202): axe skips the boxes, so it is measured here.
 import { expect, test, type Page } from '@playwright/test'
@@ -149,26 +149,26 @@ for (const { width, height } of [
       await expect(club.getByTestId('item-detail')).toHaveText(['3 × 12 each side', '5 kg'])
       const c = await column(page)
       const u = Math.min(1.6, Math.max(0.75, Math.min(width / 1280, height / 800)))
-      // clamp(320u, the widest name line, 40% of the grid).
-      const rule = Math.max(320 * u, Math.min(c.widest, c.grid * 0.4))
+      // clamp(344u, the widest name line, 40% of the grid).
+      const rule = Math.max(344 * u, Math.min(c.widest, c.grid * 0.4))
       expect(c.col, `widest line ${c.widest.toFixed(1)}px`).toBeCloseTo(rule, 0)
       // The name isn't cut: no ellipsis, its words no wider than its box.
       expect(c.scroll, `Club swings: ${c.scroll} of ${c.client}px`).toBeLessThanOrEqual(c.client)
       expect(c.text).toBeLessThanOrEqual(c.box + 0.5)
       test.info().annotations.push({
         type: 'measure',
-        description: `column ${c.col.toFixed(1)}px (widest line ${c.widest.toFixed(1)}, 320u ${(320 * u).toFixed(1)}, 40% ${(c.grid * 0.4).toFixed(1)}); Club swings ${c.text.toFixed(1)} in ${c.box.toFixed(1)}px`,
+        description: `column ${c.col.toFixed(1)}px (widest line ${c.widest.toFixed(1)}, 344u ${(344 * u).toFixed(1)}, 40% ${(c.grid * 0.4).toFixed(1)}); Club swings ${c.text.toFixed(1)} in ${c.box.toFixed(1)}px`,
       })
     })
   })
 }
 
-test.describe('a short name keeps 320u (K343)', () => {
+test.describe('a short name keeps 344u (K343)', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('a tracker of short names keeps the floor', async ({ page }) => {
     await openTenRows(page)
-    // The cardio tracker's names are short: its column stays at 320u.
+    // The cardio tracker's names are short: its column stays at 344u.
     const cols = await page.evaluate(() =>
       [...document.querySelectorAll('[data-planner-screen] [role="grid"]')].map((g) => ({
         tracker: g.closest('[data-tracker]')!.getAttribute('data-tracker'),
@@ -178,8 +178,8 @@ test.describe('a short name keeps 320u (K343)', () => {
     const exercise = cols.find((c) => c.tracker === 'exercise')!
     const short = cols.filter((c) => c.tracker !== 'exercise')
     expect(short.length).toBeGreaterThan(0)
-    for (const c of short) expect(c.col, c.tracker!).toBeCloseTo(320 * 1.125, 0)
-    expect(exercise.col).toBeGreaterThan(320 * 1.125)
+    for (const c of short) expect(c.col, c.tracker!).toBeCloseTo(344 * 1.125, 0)
+    expect(exercise.col).toBeGreaterThan(344 * 1.125)
   })
 })
 

@@ -783,7 +783,7 @@ describe('signing out', () => {
     )
     expect(
       confirmation()!
-        .findAll('button')
+        .findAll('[data-slot="confirm-foot"] button')
         .map((b) => b.text()),
     ).toEqual(['Cancel', 'Sign out'])
     expect(confirmation()!.text()).not.toContain('demo')

@@ -288,16 +288,16 @@ function announce(text: string): void {
   void nextTick(() => (said.value = text))
 }
 
-/* ---- A short screen's line: Menu, Edit plan's week and Done (2A, K284, K374). ---- */
+/* ---- A short screen's line: Menu, Edit plan's week and Save (2A, K284, K374). ---- */
 
 /**
- * Done at the end of Edit plan's line (K374): Edit plan off. Focus, if it was on Done, goes to the
+ * Save at the end of Edit plan's line (K374): Edit plan off. Focus, if it was on Save, goes to the
  * line's Menu, which stays.
  */
 async function leaveByDone(ev: MouseEvent): Promise<void> {
   const done = ev.currentTarget as HTMLElement
   const focused = document.activeElement === done
-  // Found before Edit plan ends: the line's end, Done with it, goes then.
+  // Found before Edit plan ends: the line's end, Save with it, goes then.
   const menu = done.closest('header')?.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')
   planner.setConfigMode(false)
   if (!focused) return
@@ -435,7 +435,7 @@ function onNameBlur(): void {
   (K374, mockup 261222-landscape-sidebar): Menu alone at its start, which opens the sidebar for
   this tracker, the name, and the week. In Edit plan the title is its field (W7, Q3 A; TitleField
   card), the daily target follows it while Daily goal is on (K56, K63), and the line ends with
-  the week, a button that brings the bar down over the screen (2A), then the green Done (K371):
+  the week, a button that brings the bar down over the screen (2A), then the green Save (K371):
   on every tracker's line, so both are in reach from each screen; 760px or wider too. A screen
   whose list runs past the window at today's sizes carries `data-tight`, and its rows are a
   little shorter (3A, useTightList, main.css).
@@ -491,9 +491,12 @@ function onNameBlur(): void {
       >
         <!-- Menu alone on a short screen, which has no band (K374, mockup 261222-landscape-sidebar):
              it opens the sidebar for this tracker. A 44px target reaching past the line, so the
-             line stays the title's height. -->
+             line stays the title's height, its icon on the page's margin (K381). -->
         <template #start>
-          <div class="-my-2.5 hidden flex-none items-center short:flex" data-noprint>
+          <div
+            class="-my-2.5 -ml-[calc((var(--week-ib)-var(--week-ib-icon))/2)] hidden flex-none items-center short:flex"
+            data-noprint
+          >
             <SidebarToggle place="line" :named="false" :tracker="tracker.id" />
           </div>
         </template>
@@ -501,7 +504,7 @@ function onNameBlur(): void {
              puts the cursor in the name, Enter or a press away saves it, Escape puts the old name
              back. Inside the heading, so it still reads as the name. On a short screen it starts
              where the title does, clear of Menu before it, and keeps to one line, cut with an
-             ellipsis before the daily target, the week or Done gives way (K374). -->
+             ellipsis before the daily target, the week or Save gives way (K374). -->
         <template v-if="planner.configMode && !lineGoes" #name>
           <TitleField
             ref="titleField"
@@ -570,14 +573,17 @@ function onNameBlur(): void {
             >{{ nameError }}</InlineMessage
           >
         </template>
-        <!-- Edit plan's end on a short screen (K374): the green Done after the week, as Edit plan's
+        <!-- Edit plan's end on a short screen (K374): the green Save after the week, as Edit plan's
              line has it elsewhere (K371). It reaches past the line, so the line stays the title's
              height. -->
         <template v-if="planner.configMode" #end>
-          <div class="-my-2.5 hidden flex-none items-center short:flex" data-noprint>
+          <div
+            class="-my-2.5 -ml-[calc((var(--week-ib)-var(--week-ib-icon))/2)] hidden flex-none items-center short:flex"
+            data-noprint
+          >
             <IconButton
-              label="Done, leave Edit plan"
-              variant="done"
+              label="Save, leave Edit plan"
+              variant="save"
               size="week"
               aria-keyshortcuts="E"
               data-slot="line-done"

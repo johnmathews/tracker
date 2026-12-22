@@ -36,7 +36,7 @@ function onClick(ev: MouseEvent): void {
       size="week"
       :name="named ? 'Menu' : undefined"
       aria-haspopup="dialog"
-      aria-keyshortcuts="M"
+      aria-keyshortcuts="M Q"
       :aria-expanded="sidebarOpen ? 'true' : 'false'"
       class="text-ink-secondary hover:text-ink"
       data-slot="sidebar-toggle"

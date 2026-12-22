@@ -1,13 +1,15 @@
 import { onBeforeUnmount, onMounted } from 'vue'
+import { closeSidebarForKey, sidebarOpen } from '@/composables/sidebar'
 
 /**
  * Whether a key press belongs to something else, so a shortcut leaves it alone (K91): typing in a
  * field, a press with Ctrl, ⌘ or Alt (the browser's and the system's own shortcuts), a held key
  * repeating, a key mid-composition, one a handler already took, and any key while a dialog, a
  * menu or a popover is open, which has its own keys (Esc closes it, and only it: Edit's menu in
- * Edit plan, K369).
+ * Edit plan, K369). `overSidebar` leaves the open sidebar out: a page's shortcut works from inside
+ * it (K376).
  */
-export function ownedElsewhere(event: KeyboardEvent): boolean {
+export function ownedElsewhere(event: KeyboardEvent, overSidebar = false): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing) return true
   if (event.ctrlKey || event.metaKey || event.altKey) return true
   const target = event.target
@@ -16,9 +18,10 @@ export function ownedElsewhere(event: KeyboardEvent): boolean {
     (target.isContentEditable || target.closest('input, textarea, select') !== null)
   )
     return true
+  const dialog = overSidebar ? '[role="dialog"]:not([data-slot="sidebar"])' : '[role="dialog"]'
   return (
     document.querySelector(
-      '[role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="popover-content"]',
+      `${dialog}, [role="alertdialog"], [role="menu"], [data-slot="popover-content"]`,
     ) !== null
   )
 }
@@ -56,13 +59,16 @@ export function dropPointerFocus(): void {
  * Single-key shortcuts while the component is mounted (K91). `keys` maps a key, lower case as
  * `KeyboardEvent.key` gives it ("e", "escape"), to what it does; it is read on each press, so the
  * map can depend on state. A key with nothing mapped, or returning false, is left to the page. A
- * shortcut that runs takes focus off whatever a pointer press left it on (K283).
+ * shortcut that runs takes focus off whatever a pointer press left it on (K283). With the sidebar
+ * open a shortcut closes it and does its work (K376); Escape only closes it, as the sidebar's own.
  */
 export function useShortcuts(keys: () => Record<string, (() => boolean | void) | undefined>) {
   function onKeydown(event: KeyboardEvent): void {
-    if (ownedElsewhere(event)) return
+    const overSidebar = sidebarOpen.value && event.key !== 'Escape'
+    if (ownedElsewhere(event, overSidebar)) return
     const run = keys()[event.key.toLowerCase()]
     if (run && run() !== false) {
+      if (overSidebar) closeSidebarForKey()
       event.preventDefault()
       dropPointerFocus()
     }
