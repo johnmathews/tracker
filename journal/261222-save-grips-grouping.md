@@ -73,3 +73,9 @@ What the checks found:
 
 "Delete tracker" keeps its name in the sidebar, as John wrote it, while the question it opens says
 "Remove".
+
+## 6. Shipped
+
+John tried round two and said to push. It went to `main` as one commit (f63a885) at 13:42 CET, on
+top of the change that splits the browser tests in four. CI passed, the Docker workflow published
+both images at 13:50 CET, and the design system artifact was updated with the changed cards.

@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-22T01:25:32Z",
+    "at": "2026-12-22T12:42:57Z",
     "via": "Claude Code",
-    "note": "K373, K374: the header with Menu and the tracker's name is everyone's, and the old band and the bar's actions are gone (Header, Sidebar, BarAction unused); a phone on its side keeps each tracker's title line, and its Sidebar is 660px wide, a column per group (Sidebar, SectionHeader)."
+    "note": "K375 to K385: the page's side margin is 24u, and Menu and Close stand in one place; the Sidebar's groups, its larger text and its keys C, T and D (Sidebar); the new ShortcutsDialog; Save in Edit plan and the activity modal, with Options and Remove in its foot (Header, Dialog, ItemPage); the red Remove in the questions (ConfirmDialog); grips in front of the names at every width (RowGrip)."
   },
   "layout": "files",
   "libraries": [],
