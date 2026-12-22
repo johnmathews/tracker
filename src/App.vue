@@ -48,6 +48,7 @@ import {
 } from '@/composables/screenSprint'
 import { useShortcuts } from '@/composables/shortcuts'
 import { useEscapeBack } from '@/composables/escapeBack'
+import { sidebarToggle } from '@/composables/sidebar'
 import { isDark } from '@/lib/theme'
 import { playEditBarMotion } from '@/lib/editBarMotion'
 import { forgetViewRows, rememberViewRows } from '@/lib/viewRows'
@@ -343,57 +344,39 @@ function dropSheet(): void {
   newTracker.value = false
   pageSheet.value = null
 }
-// Back from Settings, Profile or Ask, focus returns to the bar button that opened it (Profile's is
-// the menu's trigger, K106); back from the new tracker page, to the new tracker's Add button, or to
-// Add tracker when none was added (K124); back from the Programmes page or an overview, to the
-// bar's Programmes, or from an overview the band's Work icon opened, to that icon (W5). The
+// Back from a page the sidebar opened (Settings, Profile, Ask, Programmes, an overview, a Work
+// page, the new tracker page), focus returns to Menu, which opened the sidebar (K369, K373): the
+// week band's, Edit plan's line's, or on a short screen the tracker's own line's (K374). The
 // PageDialog's own return is sheetClosed's.
-const OPENERS: Record<
-  'settings' | 'profile' | 'ask' | 'new-tracker' | 'programmes' | 'programme' | 'builder',
-  string
-> = {
-  settings: 'settings-button',
-  profile: 'profile-button',
-  ask: 'ask-button',
-  'new-tracker': 'add-tracker-button',
-  programmes: 'programmes-button',
-  programme: 'programmes-button',
-  builder: 'programmes-button',
-}
 /** A tracker's Add button on the week, found by its section's heading (TrackerSection). */
 function addButton(id: string): HTMLElement | null {
   return addIn(document.querySelector(`[aria-labelledby="tracker-${id}-heading"]`))
 }
 const weekHeader = useTemplateRef<InstanceType<typeof WeekHeader>>('weekHeader')
-/**
- * The band's Work or Add for tracker `id` (W2), focus's place back from its Work page (K291) or
- * the new item page (K104): the page rests on the tracker's screen and the band names it, so the
- * icon is that tracker's. None in Edit plan or on a short screen, which have no band's icons: the
- * title line's own then (TrackerSection).
- */
-async function bandIcon(id: string, which: 'work' | 'add'): Promise<HTMLElement | null> {
-  if (!screens.value || shortScreen.value || !weekHeader.value) return null
-  restOnTracker(id)
-  weekHeader.value.show(id)
-  await nextTick()
-  return document.querySelector<HTMLElement>(
-    `[data-slot="week-band"] [data-testid="${which === 'work' ? 'work-link' : 'band-add'}-${id}"]`,
-  )
-}
 const navbar = useTemplateRef<InstanceType<typeof AppNavbar>>('navbar')
 /**
- * Edit plan's bar, for tracker `id` the new tracker page just added (K124, K318): the page rests
- * on the tracker's screen and the bar names it, and focus goes to Add tracker, the bar's action
- * that opened the page. None outside Edit plan, or on a short screen, whose bar is out of sight:
- * the tracker's own line's + then (TrackerSection).
+ * Menu for tracker `id`, focus's place back from a page the sidebar opened: the page rests on the
+ * tracker's screen and the band, or Edit plan's line, names it, so Menu is that tracker's. On a
+ * short screen, the tracker's own line's Menu (TrackerSection, K374). With no tracker, the Menu in
+ * sight.
  */
-async function barFor(id: string): Promise<HTMLElement | null> {
-  if (!editScreens.value || shortScreen.value || !navbar.value) return null
-  restOnTracker(id)
-  navbar.value.show(id)
-  await nextTick()
+async function menuFor(id: string | null): Promise<HTMLElement | null> {
+  if (shortScreen.value) {
+    const line = id
+      ? document.querySelector<HTMLElement>(
+          `[aria-labelledby="tracker-${id}-heading"] [data-slot="sidebar-toggle"]`,
+        )
+      : null
+    return line ?? sidebarToggle()
+  }
+  if (id !== null && (screens.value || editScreens.value)) {
+    restOnTracker(id)
+    weekHeader.value?.show(id)
+    navbar.value?.show(id)
+    await nextTick()
+  }
   return document.querySelector<HTMLElement>(
-    `[data-slot="bar"] [data-testid="${OPENERS['new-tracker']}"]`,
+    `[data-slot="sidebar-toggle"][data-place="${store.configMode ? 'bar' : 'band'}"]`,
   )
 }
 /** The tracker the new item page last added to, so Back can put focus on its Add button. */
@@ -425,39 +408,20 @@ watch(shown, async (now, before) => {
   if (now !== 'planner' || before === 'planner') return
   await nextTick()
   let target: HTMLElement | null | undefined
-  if (before === 'work') {
-    // Back from a Work page, to the tracker's Work in the week (K291): the band's, or on a short
-    // screen its title line's.
-    if (leftWork !== null)
-      target =
-        (await bandIcon(leftWork, 'work')) ??
-        document.querySelector<HTMLElement>(
-          `[aria-labelledby="tracker-${leftWork}-heading"] [data-slot="line-work"]`,
-        )
-  } else if (before === 'programme' && programmeFromWeek && leftProgramme !== null) {
-    // Back from an overview the band's Work icon opened, to that icon (W5).
-    target =
-      (await bandIcon(leftProgramme, 'work')) ??
-      document.querySelector<HTMLElement>(
-        `[aria-labelledby="tracker-${leftProgramme}-heading"] [data-slot="line-work"]`,
-      ) ??
-      document.querySelector<HTMLElement>(`[data-testid="${OPENERS.programme}"]`)
+  if (before === 'work') target = await menuFor(leftWork)
+  else if (before === 'programme' && programmeFromWeek && leftProgramme !== null) {
+    target = await menuFor(leftProgramme)
     programmeFromWeek = false
   } else if (before === 'new-tracker' && addedTracker !== null) {
-    target = (await barFor(addedTracker)) ?? addButton(addedTracker)
+    target = await menuFor(addedTracker)
     addedTracker = null
-  } else target = document.querySelector<HTMLElement>(`[data-testid="${OPENERS[before]}"]`)
+  } else target = await menuFor(null)
   // The band and the bar are pinned: focus there scrolls nothing, the page already resting on the
   // tracker.
   if (target?.closest('[data-slot="week-band"], [data-slot="bar"]'))
     target.focus({ preventScroll: true })
   else if (target) focusOnScreen(target)
 })
-/** Edit plan's edit toggle in the bar, where the A key and the new item page leave focus (K318). None on a short screen, whose bar is out of sight. */
-function editToggle(): HTMLElement | null {
-  if (!editScreens.value || shortScreen.value) return null
-  return document.querySelector<HTMLElement>('[data-slot="edit-toggle"][data-place="bar"]')
-}
 /** What the dialog showed last, and what had focus as it opened (K319). */
 let lastSheet: Sheet | null = null
 let sheetOpener: HTMLElement | null = null
@@ -473,13 +437,13 @@ watch(sheetOpen, (open) => {
 })
 /**
  * The dialog closed (K319): focus goes back to what opened it, as it did from the pages it
- * replaces (K104, K302): from the new item page to the band's + for its tracker, in Edit plan to
- * the edit toggle in the bar (K318), and on a short screen to its line's +; from an item's page to
- * the item's name in its row; from New tracker to Add tracker, the bar naming the tracker it just
- * added (K322); from Settings or Profile (K339) to what had focus as it opened (the bar's Settings,
- * Ask's "Add your goals"), else the bar's Settings or Profile (the S key, Profile's menu, which goes
- * as the dialog opens). Opened over another page (an overview's activity), or with none of those on
- * the week, to what had focus as it opened. Nothing scrolls: the page behind stays where it was.
+ * replaces (K104, K302): from the new item page to an empty tracker's own Add, else to Menu, the
+ * band naming its tracker (on a short screen its line's Menu, K374); from an item's page to the
+ * item's name in its row; from New tracker to Menu, the band or Edit plan's line naming the
+ * tracker it just added (K322); from Settings or Profile (K339) to what had focus as it opened
+ * (Ask's "Add your goals"), else Menu (the S key, the sidebar, which goes as the dialog opens).
+ * Opened over another page (an overview's activity), or with none of those on the week, to what
+ * had focus as it opened. Nothing scrolls: the page behind stays where it was.
  */
 async function sheetClosed(event: Event): Promise<void> {
   event.preventDefault()
@@ -487,18 +451,16 @@ async function sheetClosed(event: Event): Promise<void> {
   let target: HTMLElement | null | undefined
   const opener = sheetOpener?.isConnected && sheetOpener !== document.body ? sheetOpener : null
   if (lastSheet === 'settings' || lastSheet === 'profile')
-    target = opener ?? document.querySelector<HTMLElement>(`[data-testid="${OPENERS[lastSheet]}"]`)
+    target = opener ?? (shown.value === 'planner' ? await menuFor(null) : null)
   else if (lastSheet === 'tracker' && addedTracker !== null) {
-    target = (await barFor(addedTracker)) ?? addButton(addedTracker)
+    target = (await menuFor(addedTracker)) ?? addButton(addedTracker)
     addedTracker = null
-  } else if (lastSheet === 'tracker')
-    target = document.querySelector<HTMLElement>(`[data-testid="${OPENERS['new-tracker']}"]`)
+  } else if (lastSheet === 'tracker') target = await menuFor(null)
   else if (shown.value === 'planner' && lastSheet === 'new' && leftNew !== null)
     // An empty tracker's own Add (K338) first, when it opened the page and is still there.
     target =
       (sheetOpener?.isConnected && sheetOpener.matches(EMPTY_ADD) ? sheetOpener : null) ??
-      (await bandIcon(leftNew, 'add')) ??
-      editToggle() ??
+      (await menuFor(leftNew)) ??
       addButton(leftNew)
   else if (shown.value === 'planner' && lastSheet === 'item' && leftItem) {
     const href = itemHref(leftItem.section, leftItem.id)
@@ -968,13 +930,15 @@ onBeforeUnmount(() => {
          tall as its content. An activity's is the compact one, in the account's section look (K326,
          K330), with its foot for Add another and Delete (K332). Settings is the wide one at the
          full height, its tabs down the left (split); Profile the narrow one. Escape, × and a press
-         on the scrim close it, back through history to that page. The activity page for an item
+         on the scrim close it, back through history to that page. The new item page's title
+         ("New exercise") is for screen readers only, so its Name starts the head (K367). The activity page for an item
          not yet added is added once it has a name (K259). Folded the dialog covers the screen, as
          a page. -->
     <PageDialog
       :open="sheetOpen"
       :title="sheetLabel"
       :kicker="activitySheet"
+      :title-hidden="sheet === 'new'"
       :width="sheet === 'settings' ? 'wide' : sheet === 'profile' ? 'narrow' : 'page'"
       :height="sheet === 'settings' ? 'full' : 'fit'"
       :split="sheet === 'settings'"

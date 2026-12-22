@@ -668,6 +668,45 @@
     border-radius: 0;
   }
 }
+/*
+ * The day names' rule over the first row (K366, mockup 261221-edit-menu, Q1 C). Unfolded, the
+ * rule sits as far above the first row's boxes as one box is from the next. A row line sits midway
+ * between two boxes, so the rule gains the same again: half the space between two boxes, the row
+ * less its box (DayMark: the button is the row less 8px, its drawn box 26.9/28.75 of that less
+ * 12px). Worked out from the row's height at its cap, `--grid-row-max`, about 12px on a laptop.
+ * TrackerGrid's header row takes it as its margin, and its max-height adds it. A rest day's band
+ * carries on through it, from the first row's day cell's ::before (a day cell has no words). Folded and on a short screen the first row
+ * starts with a name line, so nothing changes there.
+ */
+@media screen {
+  :root:is(.planner-screens, .edit-screens) [data-week-grid] {
+    --grid-rule-lift: calc((var(--grid-row-max) - (var(--grid-row-max) - 20px) * 0.9357) / 2);
+  }
+}
+@media screen and (orientation: landscape) and (width >= 760px), screen and (width >= 1000px) {
+  [role='grid'] tbody > tr:first-child > td[data-rest] {
+    position: relative;
+  }
+  [role='grid'] tbody > tr:first-child > td[data-rest]::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    inset-inline: var(--rest-inset);
+    height: var(--grid-rule-lift, 0px);
+    background: var(--rest-paint);
+    pointer-events: none;
+  }
+}
+@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+  :root:is(.planner-screens, .edit-screens) [data-week-grid] {
+    --grid-rule-lift: 0px;
+  }
+}
+@media screen and (orientation: landscape) and (height <= 540px) {
+  :root:is(.planner-screens, .edit-screens) [data-week-grid] {
+    --grid-rule-lift: 0px;
+  }
+}
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
   [role='grid'] th[data-rest] {
     background: none;
@@ -1467,17 +1506,13 @@ table[data-slide-copy] > tbody > tr > th {
 :root.edit-screens:has([data-slot='bar'][data-name-title]) {
   --edit-screen-top: var(--screen-gap-top);
 }
-/* The name centred in the band and in Edit plan's line (K350, as amended): the ends share the
-   room equally, the start never narrower than the toggle and + (--band-start-w, measured), the
-   end never narrower than what it holds (--band-side). A long name takes the narrower end's spare
-   room (K358). On the week the end holds Work alone, so the name is centred on the page (K365).
-   Edit plan's end holds the groups too (none folded, where they take a line of their own), so
-   where they leave no room to centre it the name steps over towards the start. */
+/* The name centred in the band (K350, as amended): the ends share the room equally, the start
+   never narrower than Menu (--band-start-w, measured), the end, which holds nothing since the
+   sidebar (K368), never narrower than the start (--band-side), so the name is centred on the page
+   while it fits (K365). Edit plan's line centres it in the gap between Menu and Done instead
+   (K370, AppNavbar). */
 [data-slot='week-band'][data-name-title] {
-  --band-side: var(--band-end-w, 0px);
-}
-[data-slot='bar-name-line'] {
-  --band-side: max(var(--band-end-w, 0px), var(--bar-groups-w, 0px));
+  --band-side: var(--band-end-w, var(--band-start-w, 0px));
 }
 [data-slot='bar-name'] [data-slot='title-field'] {
   display: block;
@@ -1875,6 +1910,28 @@ table[data-slide-copy] > tbody > tr > th {
     from {
       opacity: 0;
       transform: translateY(-8px);
+    }
+  }
+  /* The sidebar's slide and its scrim's fade (K369, mockup 261221-sidebar): in and out over
+     240ms, used only under motion-safe. */
+  @keyframes sidebar-in {
+    from {
+      translate: -100% 0;
+    }
+  }
+  @keyframes sidebar-out {
+    to {
+      translate: -100% 0;
+    }
+  }
+  @keyframes scrim-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes scrim-out {
+    to {
+      opacity: 0;
     }
   }
   --animate-pen-write: pen-write 1.2s ease-in-out infinite;

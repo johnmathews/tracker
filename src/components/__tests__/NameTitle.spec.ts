@@ -1,10 +1,13 @@
 /**
- * Settings › Labs › Tracker name as the title (K350, mockup 261219-name-title) and Edit plan's three
- * groups of actions (K351), mounted in the real app: the band names the tracker on show, centred,
- * with the week its h1 for a screen reader; the screen's title line goes; Edit plan's bar is the
- * band's line with the gear pressed, + and the name as its field, and the groups at its end; the
- * daily target in the grid's corner on a laptop; nothing slides. jsdom lays nothing out, so the
- * name's fitting (fitBandName) is checked on a stand-in element.
+ * The tracker's name as the title (K350, mockup 261219-name-title), everyone's header since K373,
+ * mounted in the real app: the band names the tracker on show, centred, with the week its h1 for a
+ * screen reader; Menu alone at its start (K368), which opens the sidebar with every action (K369);
+ * the screen's title line goes; Edit plan's bar is the band's line with Menu, the name as its
+ * field, centred in the gap, and the green Done (K370, K371); the daily target in the grid's
+ * corner on a laptop; the bar and the page don't move. A short screen (a phone on its side, K374,
+ * mockup 261222-landscape-sidebar) keeps each tracker's title line with Menu alone at its start,
+ * and Done at its end in Edit plan. jsdom lays nothing out, so the name's fitting (fitBandName)
+ * and its slide (nameSlide) are checked on stand-in elements.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -37,15 +40,14 @@ function screenIs(...matching: string[]): void {
   }))
 }
 
-/** Mounts the app signed in as alice, with Tracker name as the title `on`, and Ask with `ask`. */
-async function mountApp(on = true, ask = false): Promise<VueWrapper> {
+/** Mounts the app signed in as alice, with Ask answering when `ask`. */
+async function mountApp(ask = false): Promise<VueWrapper> {
   api = signedIn(emptyState())
   api.ask = ask
   api.stall('GET', '/state') // the cache is the account here
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
-  usePlannerStore().setNameTitle(on)
   await flushPromises()
   return wrapper
 }
@@ -58,14 +60,26 @@ async function editPlan(): Promise<void> {
 const band = () => wrapper.get('[data-slot="week-band"]')
 const bar = () => wrapper.get('[data-slot="bar"]')
 const has = (testid: string) => wrapper.find(`[data-testid="${testid}"]`).exists()
-/** The bar's groups, each as its actions' names, by the group's own name. */
-function groups(): [string, string[]][] {
-  return bar()
-    .findAll('[data-slot="bar-group"]')
-    .map((g) => [
-      g.attributes('data-group')!,
-      g.findAll('[data-slot="bar-action"]').map((a) => a.text()),
-    ])
+/** Opens the sidebar from the Menu at `place`, and gives its groups: each heading, then its items. */
+async function openSidebar(place: string): Promise<[string, string[]][]> {
+  // `band` or `bar`, or a short screen's line Menu by its whole test id.
+  const testid = place.includes('sidebar-toggle') ? place : `${place}-sidebar-toggle`
+  await wrapper.get(`[data-testid="${testid}"]`).trigger('click')
+  await flushPromises()
+  return [...document.querySelectorAll('[data-slot="sidebar"] [data-slot="sidebar-group"]')].map(
+    (g) => [
+      // A group with no heading on screen is named by its list alone (the foot's, K372).
+      g.querySelector('[data-slot="sidebar-heading"]')?.textContent?.trim() ??
+        `(${g.querySelector('ul')!.getAttribute('aria-label')})`,
+      [...g.querySelectorAll('[data-slot="sidebar-item"]')].map(
+        (i) => i.firstElementChild?.nextElementSibling?.textContent?.trim() ?? '',
+      ),
+    ],
+  )
+}
+/** The sidebar's item with this test id. */
+function item(testid: string): HTMLElement {
+  return document.querySelector<HTMLElement>(`[data-slot="sidebar"] [data-testid="${testid}"]`)!
 }
 
 beforeEach(() => {
@@ -82,8 +96,8 @@ afterEach(() => {
   history.replaceState(null, '', '/')
 })
 
-describe('Tracker name as the title: the band (K350)', () => {
-  it('names the tracker on show, after + in the markup, and keeps the week as its h1 for a screen reader', async () => {
+describe('The band names the tracker on show (K350, K373)', () => {
+  it('names the tracker on show, after Menu in the markup, and keeps the week as its h1 for a screen reader', async () => {
     await mountApp()
     expect(band().attributes('data-name-title')).toBeDefined()
     const name = wrapper.get('[data-testid="band-name"]')
@@ -94,10 +108,11 @@ describe('Tracker name as the title: the band (K350)', () => {
     expect(h1.attributes('data-slot')).toBe('week-band-title')
     expect(h1.classes()).toContain('sr-only')
     expect(h1.text()).toBe(usePlannerStore().label)
-    // The name comes after the toggle and +, in the markup as on screen.
+    // The name comes after Menu, alone at the start (K368), in the markup as on screen.
     const start = band().get('[data-slot="band-start"]').element
-    expect(start.querySelector('[data-testid="band-edit-toggle"]')).not.toBeNull()
-    expect(start.querySelector('[data-testid="band-add-exercise"]')).not.toBeNull()
+    expect(start.querySelector('[data-testid="band-edit-toggle"]')).toBeNull()
+    expect(start.querySelector('[data-testid="band-add-exercise"]')).toBeNull()
+    expect(start.querySelector('[data-testid="band-sidebar-toggle"]')).not.toBeNull()
     expect(start.compareDocumentPosition(name.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
@@ -106,12 +121,14 @@ describe('Tracker name as the title: the band (K350)', () => {
     expect(wrapper.get('[data-testid="band-name"]').text()).toBe('Cardio')
   })
 
-  it('centres the name between equal ends, Work at the right one, View current week after the name', async () => {
+  it('centres the name between equal ends, nothing at the right one, View current week after the name', async () => {
     await mountApp()
-    const end = band().get('[data-slot="band-end"]')
-    expect(end.find('[data-testid="work-link-exercise"]').exists()).toBe(true)
-    // Three columns, the ends sharing the room equally, never narrower than the band's own ends
-    // (--band-side, Work's room alone, K365), so the name is centred (K350 amended).
+    // Work and Edit went to the sidebar (K368, K369): the band's end holds nothing.
+    expect(band().find('[data-slot="band-end"]').exists()).toBe(false)
+    expect(has('work-link-exercise')).toBe(false)
+    expect(has('band-edit-toggle')).toBe(false)
+    // Three columns, the ends sharing the room equally, the empty end as wide as Menu's
+    // (--band-side), so the name is centred (K350 amended, K365).
     expect(band().classes()).toEqual(
       expect.arrayContaining([
         'full:grid',
@@ -126,26 +143,16 @@ describe('Tracker name as the title: the band (K350)', () => {
     expect(link.text()).toBe('View current week')
   })
 
-  for (const on of [true, false])
-    it(`has no + on a programme tracker, whose plan its programme writes (spec §9.5), switch ${on ? 'on' : 'off'}`, async () => {
-      await mountApp(on)
-      expect(has('band-add-exercise')).toBe(true)
-      useTrackersStore().setProgrammes(['exercise'])
-      await flushPromises()
-      expect(has('band-add-exercise')).toBe(false)
-      expect(has('band-edit-toggle')).toBe(true)
-    })
-
-  it('with the switch off, is today’s band: the week its title, centred', async () => {
-    await mountApp(false)
-    expect(band().attributes('data-name-title')).toBeUndefined()
-    expect(has('band-name')).toBe(false)
-    expect(band().get('h1').classes()).not.toContain('sr-only')
-    expect(band().classes()).toContain('full:justify-center')
+  it('has no Add exercise in the sidebar on a programme tracker (spec §9.5)', async () => {
+    await mountApp()
+    useTrackersStore().setProgrammes(['exercise'])
+    await flushPromises()
+    const groups = await openSidebar('band')
+    expect(groups[0]).toEqual(['Strength', ['Edit plan', 'Delete tracker']])
   })
 })
 
-describe('Tracker name as the title: the screen’s title line goes (K350)', () => {
+describe('The screen’s title line goes but on a short screen (K350, K374)', () => {
   it('keeps its h2 for a screen reader, with no title field, and no arrow back', async () => {
     await mountApp()
     const line = () => wrapper.get('section[data-tracker="cardio"] [data-slot="section-header"]')
@@ -182,40 +189,90 @@ describe('Tracker name as the title: the screen’s title line goes (K350)', () 
     )
   })
 
-  it('on a short screen keeps today’s line and bar (K284)', async () => {
+  it('on a short screen keeps each line: Menu alone, the name and the week; the bar has only the week (K374)', async () => {
+    screenIs(SHORT)
+    await mountApp(true)
+    expect(bar().attributes('data-name-title')).toBeUndefined()
+    const line = () => wrapper.get('section[data-tracker="cardio"] [data-slot="section-header"]')
+    expect(line().classes()).not.toContain('full:sr-only')
+    expect(has('back-to-exercise')).toBe(true)
+    // Menu alone at the line's start, for this tracker; no gear, +, Work or More.
+    const menu = line().get('[data-testid="line-sidebar-toggle-cardio"]')
+    expect(menu.attributes('data-place')).toBe('line')
+    expect(menu.attributes('aria-keyshortcuts')).toBe('M')
+    for (const gone of ['edit-toggle-cardio', 'line-add-cardio', 'line-work-cardio', 'more-cardio'])
+      expect(has(gone)).toBe(false)
+    // The bar, out of sight, holds the week and none of the actions.
+    expect(bar().find('[data-testid="week-label"]').exists()).toBe(true)
+    expect(bar().findAll('[data-slot="bar-action"]')).toHaveLength(0)
+    expect(bar().find('[data-slot="edit-toggle"]').exists()).toBe(false)
+    await editPlan()
+    // Edit plan: the name as its field, the week that brings the bar down, then the green Done.
+    expect(has('name-field-cardio')).toBe(true)
+    const pull = line().get('[data-testid="bar-pull-cardio"]')
+    const done = line().get('[data-testid="line-done-cardio"]')
+    expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
+    expect(done.attributes('data-variant')).toBe('done')
+    expect(done.attributes('aria-keyshortcuts')).toBe('E')
+    expect(
+      pull.element.compareDocumentPosition(done.element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(has('add-icon-cardio')).toBe(false)
+    expect(has('more-exercise')).toBe(false)
+    // The daily target stays on the line: More, which held it, has gone.
+    expect(
+      wrapper.find('section[data-tracker="exercise"] [data-testid="exercise-a-day"]').exists(),
+    ).toBe(true)
+    await done.trigger('click')
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(false)
+  })
+
+  it('on a short screen opens the sidebar for the line’s tracker, a column a group (K374)', async () => {
     screenIs(SHORT)
     await mountApp()
-    expect(bar().attributes('data-name-title')).toBeUndefined()
-    const line = wrapper.get('section[data-tracker="cardio"] [data-slot="section-header"]')
-    expect(line.classes()).not.toContain('full:sr-only')
-    expect(has('back-to-exercise')).toBe(true)
-    await editPlan()
-    expect(has('name-field-cardio')).toBe(true)
-    expect(bar().find('[data-testid="week-label"]').exists()).toBe(true)
+    expect((await openSidebar('line-sidebar-toggle-cardio'))[0]![0]).toBe('Cardio')
+    const side = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!
+    expect(side.className).toContain('short:w-[min(calc(100%-56px),660px)]')
+    expect(side.querySelector('[data-slot="sidebar-body"]')!.className).toContain(
+      'short:grid-flow-col',
+    )
+    expect(side.querySelector('[data-slot="sidebar-foot"]')!.className).toContain('short:border-l')
+    // Edit plan from the sidebar; another line's Menu then opens it for its own tracker.
+    item('sidebar-edit-plan').click()
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(true)
+    expect((await openSidebar('line-sidebar-toggle-exercise'))[0]![0]).toBe('Strength')
   })
 })
 
-describe('Tracker name as the title: Edit plan’s bar is the band’s line (K350)', () => {
-  it('starts with the gear pressed and + for the tracker on show, then the name as its field; no week arrows', async () => {
+describe('Edit plan’s bar is the band’s line (K350, K373)', () => {
+  it('starts with Menu, then the name as its field, then the green Done; no week arrows', async () => {
     await mountApp()
-    // On the week, out of sight, the bar holds no name and no gear: the band has them.
+    // On the week, out of sight, the bar holds no name and no Done: the band has the name.
     expect(bar().attributes('data-name-title')).toBeDefined()
-    expect(bar().find('[data-testid="bar-edit-toggle"]').exists()).toBe(false)
+    expect(bar().find('[data-testid="bar-done"]').exists()).toBe(false)
     expect(bar().find('[data-slot="title-field"]').exists()).toBe(false)
     await editPlan()
-    const toggle = bar().get('[data-testid="bar-edit-toggle"]')
-    expect(toggle.attributes('aria-pressed')).toBe('true')
-    const add = bar().get('[data-testid="bar-add-exercise"]')
-    expect(add.attributes('aria-label')).toBe('Add exercise to Strength')
-    expect(add.attributes('aria-keyshortcuts')).toBe('A')
-    expect(add.attributes('data-add')).toBeDefined()
-    // The band's three columns, so the field stands where the band's name does while Edit plan's
-    // groups leave room to centre it (K365).
+    // Done at the end (K371): the pen's green, E's key, and nothing else there.
+    const done = bar().get('[data-slot="bar-end"] [data-testid="bar-done"]')
+    expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
+    expect(done.attributes('data-variant')).toBe('done')
+    expect(done.classes()).toEqual(expect.arrayContaining(['bg-pen', 'text-on-ink']))
+    expect(done.attributes('aria-keyshortcuts')).toBe('E')
+    expect(bar().find('[data-slot="edit-toggle"]').exists()).toBe(false)
+    // Menu at the start, and no + (Add exercise is in the sidebar).
+    const menu = bar().get('[data-slot="bar-start"] [data-testid="bar-sidebar-toggle"]')
+    expect(menu.attributes('aria-haspopup')).toBe('dialog')
+    expect(bar().find('[data-testid="bar-add-exercise"]').exists()).toBe(false)
+    // Done leaves Edit plan.
+    await done.trigger('click')
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(false)
+    await editPlan()
+    // Three columns, the name centred in the gap between Menu and Done (K370).
     expect(bar().get('[data-slot="bar-name-line"]').classes()).toEqual(
-      expect.arrayContaining([
-        'grid',
-        'grid-cols-[minmax(var(--band-start-w,0px),1fr)_auto_minmax(var(--band-side),1fr)]',
-      ]),
+      expect.arrayContaining(['grid', 'grid-cols-[auto_minmax(0,1fr)_auto]']),
     )
     expect(bar().get('[data-slot="bar-name"]').classes()).toContain('justify-center')
     const field = bar().get('[data-testid="name-field-exercise"]')
@@ -225,13 +282,11 @@ describe('Tracker name as the title: Edit plan’s bar is the band’s line (K35
     expect(field.element.closest('[data-slot="bar-name"]')).not.toBeNull()
     expect(bar().find('[data-testid="week-label"]').exists()).toBe(false)
     expect(bar().find('button[aria-label="Previous week"]').exists()).toBe(false)
-    // Work shows on the week only.
     expect(bar().find('[data-testid^="work-link-"]').exists()).toBe(false)
-    // The field and + follow the tracker on show.
+    // The field follows the tracker on show.
     showScreen('cardio')
     await flushPromises()
     expect(bar().get('[data-testid="name-field-cardio"]').text()).toBe('Cardio')
-    expect(bar().find('[data-testid="bar-add-cardio"]').exists()).toBe(true)
     // View current week follows the name on another week, as on the band.
     usePlannerStore().prevWeek()
     await flushPromises()
@@ -278,19 +333,15 @@ describe('Tracker name as the title: Edit plan’s bar is the band’s line (K35
     expect(bar().get('[data-testid="name-field-cardio"]').text()).toBe('Cardio')
   })
 
-  it('lays out the tracker’s group on the week too, unseen and inert, so the groups keep their width', async () => {
-    await mountApp()
-    const tracker = bar().get('[data-slot="bar-group"][data-group="tracker"]')
-    expect(tracker.attributes('inert')).toBeDefined()
-    expect(tracker.attributes('aria-hidden')).toBe('true')
-    expect(tracker.classes()).toContain('invisible')
+  it('has none of the groups, on the week or in Edit plan: the sidebar holds them (K369, K373)', async () => {
+    await mountApp(true)
+    expect(bar().find('[data-slot="bar-actions"]').exists()).toBe(false)
     await editPlan()
-    const shown = bar().get('[data-slot="bar-group"][data-group="tracker"]')
-    expect(shown.attributes('inert')).toBeUndefined()
-    expect(shown.classes()).not.toContain('invisible')
+    expect(bar().find('[data-slot="bar-actions"]').exists()).toBe(false)
+    expect(bar().findAll('[data-slot="bar-action"]')).toHaveLength(0)
   })
 
-  it('plays no motion: the bar and the page stay where they are (K210 off under the switch)', () => {
+  it('plays no motion: the bar and the page stay where they are (K210 off since K350)', () => {
     const header = document.createElement('header')
     header.dataset.nameTitle = ''
     const cancel = vi.fn<() => void>()
@@ -310,40 +361,6 @@ describe('Tracker name as the title: Edit plan’s bar is the band’s line (K35
     expect(pageAnimate).not.toHaveBeenCalled()
     // The bar's own out-of-sight slide is stopped where it starts.
     expect(cancel).toHaveBeenCalled()
-  })
-})
-
-describe('Edit plan’s actions in three groups (K351)', () => {
-  for (const on of [false, true])
-    it(`are [Add tracker, Delete tracker] [Programmes, Ask] [Settings, Print…, Profile] with the switch ${on ? 'on' : 'off'}`, async () => {
-      await mountApp(on, true)
-      await editPlan()
-      expect(groups()).toEqual([
-        ['tracker', ['Add tracker', 'Delete tracker']],
-        ['pages', ['Programmes', 'Ask']],
-        ['page', ['Settings', 'Print…', 'Profile']],
-      ])
-      // The tab order is the markup's: the groups left to right.
-      const names = bar()
-        .findAll('[data-slot="bar-action"]')
-        .map((a) => a.text())
-      expect(names).toEqual([
-        'Add tracker',
-        'Delete tracker',
-        'Programmes',
-        'Ask',
-        'Settings',
-        'Print…',
-        'Profile',
-      ])
-    })
-
-  it('on the week, with the switch off, are [Programmes, Ask] [Settings, Print…, Profile]', async () => {
-    await mountApp(false, true)
-    expect(groups()).toEqual([
-      ['pages', ['Programmes', 'Ask']],
-      ['page', ['Settings', 'Print…', 'Profile']],
-    ])
   })
 })
 
@@ -402,5 +419,111 @@ describe('fitBandName (K350): a long name drops a size at a time to the section 
     el.style.fontSize = '40px'
     fitBandName(el)
     expect(el.style.fontSize).toBe('')
+  })
+})
+
+describe('The sidebar (K369, mockup 261221-sidebar)', () => {
+  it('opens from Menu with the tracker’s items under its name, Trackers, then You at the foot', async () => {
+    await mountApp(true)
+    const menu = wrapper.get('[data-testid="band-sidebar-toggle"]')
+    expect(menu.attributes('aria-label')).toBe('Menu')
+    expect(menu.attributes('aria-expanded')).toBe('false')
+    expect(await openSidebar('band')).toEqual([
+      ['Strength', ['Add exercise', 'Edit plan', 'Delete tracker']],
+      ['Trackers', ['New tracker', 'Programmes library']],
+      ['(You)', ['Ask', 'Progress', 'Settings', 'Print…', 'Profile']],
+    ])
+    // M opens and closes it too (K372), as Menu shows.
+    expect(menu.attributes('aria-keyshortcuts')).toBe('M')
+    expect(menu.attributes('aria-expanded')).toBe('true')
+    const side = document.querySelector('[data-slot="sidebar"]')!
+    expect(side.getAttribute('role')).toBe('dialog')
+    // You is pinned to the foot, over a line.
+    expect(side.querySelector('[data-slot="sidebar-foot"]')!.textContent).toContain('Profile')
+    expect(side.querySelector('[data-slot="sidebar-foot"]')!.textContent).not.toContain('Trackers')
+    // Each key at its item's end; no Full screen (F still works).
+    expect(item('sidebar-add').getAttribute('aria-keyshortcuts')).toBe('A')
+    // Its name is its words, the tracker named by its group's heading: a label of its own would
+    // leave the key it shows out of its name (axe's label-content-name-mismatch).
+    expect(item('sidebar-add').hasAttribute('aria-label')).toBe(false)
+    const list = item('sidebar-add').closest('ul')!
+    expect(document.getElementById(list.getAttribute('aria-labelledby')!)!.textContent).toBe(
+      'Strength',
+    )
+    expect(item('sidebar-edit-plan').getAttribute('aria-keyshortcuts')).toBe('E')
+    expect(item('sidebar-settings').getAttribute('aria-keyshortcuts')).toBe('S')
+    // P is Programmes' (K178): Print… has no key, ⌘P being the browser's.
+    expect(item('sidebar-programmes').getAttribute('aria-keyshortcuts')).toBe('P')
+    expect(item('sidebar-print').hasAttribute('aria-keyshortcuts')).toBe(false)
+    expect(side.textContent).not.toContain('Full screen')
+    expect(item('sidebar-profile').textContent).toContain(USER)
+    expect(item('sidebar-delete-exercise').getAttribute('aria-label')).toBe(
+      'Delete tracker, Strength',
+    )
+    expect(item('sidebar-progress').getAttribute('aria-label')).toBe('Progress of Strength')
+  })
+
+  it('opens by M and closes by M, but not while typing or with a modifier (K372)', async () => {
+    await mountApp()
+    const press = (init: KeyboardEventInit, at: EventTarget = document.body) =>
+      at.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+    press({ key: 'm', metaKey: true })
+    await flushPromises()
+    expect(document.querySelector('[data-slot="sidebar"]')).toBeNull()
+    press({ key: 'm' })
+    await flushPromises()
+    const side = document.querySelector('[data-slot="sidebar"]')!
+    expect(side).not.toBeNull()
+    press({ key: 'M', shiftKey: true }, item('sidebar-settings'))
+    await flushPromises()
+    expect(document.querySelector('[data-slot="sidebar"]')).toBeNull()
+  })
+
+  it('leaves out Ask while the API doesn’t answer, and Progress on a tracker without one', async () => {
+    await mountApp(false)
+    showScreen('diet')
+    await flushPromises()
+    const names = (await openSidebar('band')).flatMap(([, items]) => items)
+    expect(names).not.toContain('Ask')
+    expect(names).not.toContain('Progress')
+  })
+
+  it('opens Edit plan, closing; in Edit plan it reads Finish editing, which leaves it', async () => {
+    await mountApp()
+    await openSidebar('band')
+    item('sidebar-edit-plan').click()
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(true)
+    expect(document.querySelector('[data-slot="sidebar"]')).toBeNull()
+    const groups = await openSidebar('bar')
+    expect(groups[0]![1]).toContain('Finish editing')
+    item('sidebar-edit-plan').click()
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(false)
+  })
+
+  it('goes to each page its items name, and closes', async () => {
+    await mountApp(true)
+    for (const [testid, hash] of [
+      ['sidebar-profile', '#/profile'],
+      ['sidebar-ask', '#/ask'],
+      ['sidebar-settings', '#/settings'],
+      ['sidebar-programmes', '#/programmes'],
+      ['sidebar-new-tracker', '#/new-tracker'],
+      ['sidebar-progress', '#/work/exercise'],
+    ] as const) {
+      location.hash = '#/'
+      await flushPromises()
+      await openSidebar('band')
+      const el = item(testid)
+      expect(
+        el.getAttribute('href')!.startsWith(hash),
+        `${testid} → ${el.getAttribute('href')}`,
+      ).toBe(true)
+      el.click()
+      await flushPromises()
+      expect(location.hash.startsWith(hash), `${testid} → ${location.hash}`).toBe(true)
+      expect(document.querySelector('[data-slot="sidebar"]')).toBeNull()
+    }
   })
 })

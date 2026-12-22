@@ -3,11 +3,11 @@
 // through to its callback. The API is mocked here, on top of support.ts's.
 import { expect, test, type Page, type Route } from '@playwright/test'
 import {
-  callUpBar,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
   leaveSettings,
   openApp,
+  pickInSidebar,
   settle,
   type Theme,
   THEMES,
@@ -60,9 +60,8 @@ async function openConnections(page: Page, theme: Theme = 'light'): Promise<Toke
     }
     return route.fallback()
   })
-  await callUpBar(page)
-  await page.getByRole('button', { name: /Settings/ }).click()
-  // A dialog over Edit plan on a laptop, a page on a phone (K339).
+  // Settings is in the sidebar (K369): a dialog over the week on a laptop, a page on a phone (K339).
+  await pickInSidebar(page, 'sidebar-settings')
   await page.getByTestId('settings-page').waitFor()
   await page.getByRole('tab', { name: 'Connections' }).click()
   await expect(page).toHaveURL(/#\/settings\/connections$/)

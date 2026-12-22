@@ -16,6 +16,7 @@ import {
   keyboard,
   openApp,
   overflowInside,
+  pickInSidebar,
   settle,
   touchArea,
   type MockState,
@@ -121,8 +122,9 @@ async function openSquats(page: Page): Promise<void> {
   await settle(page)
 }
 
+/** A new exercise for Strength, from the sidebar's Add (K369), as the band's + opened it before. */
 async function openNew(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add exercise to Strength' }).first().click()
+  await pickInSidebar(page, 'sidebar-add')
   await expect(page.getByTestId('new-item-page')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   await settle(page)

@@ -161,13 +161,6 @@ export const usePlannerStore = defineStore('planner', () => {
   /** Whether `iconNames` is known, as `weekViewKnown`: off until then, and not sent. */
   const iconNamesKnown = ref(false)
   /**
-   * Tracker name as the title (Settings › Labs, K350): the week's band shows the tracker on show's
-   * name in place of the week, and Edit plan adds only the right-hand icons.
-   */
-  const nameTitle = ref(false)
-  /** Whether `nameTitle` is known, as `weekViewKnown`: off until then, and not sent. */
-  const nameTitleKnown = ref(false)
-  /**
    * Today's highlight (Settings › Labs, K363; the key is still `todayBorder`, K352): None, or
    * today's day name filled in a colour. The account's `todayFill` (K353) no longer draws anything,
    * so the app neither reads nor sends it, and the server keeps whatever it holds.
@@ -525,10 +518,6 @@ export const usePlannerStore = defineStore('planner', () => {
       iconNames.value = settings.iconNames
       iconNamesKnown.value = true
     }
-    if (settings?.nameTitle !== undefined) {
-      nameTitle.value = settings.nameTitle
-      nameTitleKnown.value = true
-    }
     if (settings?.todayBorder !== undefined) {
       todayBorder.value = settings.todayBorder
       todayBorderKnown.value = true
@@ -566,8 +555,6 @@ export const usePlannerStore = defineStore('planner', () => {
     sectionLookKnown.value = false
     iconNames.value = false
     iconNamesKnown.value = false
-    nameTitle.value = false
-    nameTitleKnown.value = false
     todayBorder.value = DEFAULT_TODAY_BORDER
     todayBorderKnown.value = false
     useDetailsStore().clear()
@@ -654,13 +641,6 @@ export const usePlannerStore = defineStore('planner', () => {
     iconNamesKnown.value = true
     settingsSaved.value = true
   }
-  /** Tracker name as the title, from Settings › Labs; it syncs. */
-  function setNameTitle(next: boolean): void {
-    if (nameTitleKnown.value && next === nameTitle.value) return
-    nameTitle.value = next
-    nameTitleKnown.value = true
-    settingsSaved.value = true
-  }
   /** Today's highlight, from Settings › Labs; it syncs. */
   function setTodayBorder(next: TodayBorder): void {
     if (todayBorderKnown.value && next === todayBorder.value) return
@@ -701,7 +681,6 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(shadeWeeksKnown.value ? { shadeWeeks: shadeWeeks.value } : {}),
       ...(sectionLookKnown.value ? { sectionLook: sectionLook.value } : {}),
       ...(iconNamesKnown.value ? { iconNames: iconNames.value } : {}),
-      ...(nameTitleKnown.value ? { nameTitle: nameTitle.value } : {}),
       ...(todayBorderKnown.value ? { todayBorder: todayBorder.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
@@ -779,9 +758,6 @@ export const usePlannerStore = defineStore('planner', () => {
     iconNames,
     iconNamesKnown,
     setIconNames,
-    nameTitle,
-    nameTitleKnown,
-    setNameTitle,
     todayBorder,
     todayBorderKnown,
     setTodayBorder,

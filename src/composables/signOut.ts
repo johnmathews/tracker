@@ -7,7 +7,7 @@ import { countOf } from '@/lib/words'
 export type SignOut = {
   /**
    * The ConfirmDialog's `open`: unsent changes, a visitor demo (always), or a sign-out that failed
-   * from the bar's menu.
+   * from the Profile page.
    */
   asking: Ref<boolean>
   busy: Ref<boolean>

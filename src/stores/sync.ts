@@ -733,7 +733,6 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.shadeWeeks !== ls.shadeWeeks ||
     bs.sectionLook !== ls.sectionLook ||
     bs.iconNames !== ls.iconNames ||
-    bs.nameTitle !== ls.nameTitle ||
     bs.todayBorder !== ls.todayBorder ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
@@ -991,15 +990,13 @@ export const useSyncStore = defineStore('sync', () => {
     return planner.iconNamesKnown ? { iconNames: planner.iconNames } : {}
   }
   /**
-   * The header experiment's Labs settings to send and compare, each once known: Tracker name as
-   * the title and Today's highlight. The account's `todayFill` (K353) draws nothing since K363, so
-   * it is neither sent nor compared; the server keeps it.
+   * The header experiment's Labs setting to send and compare, once known: Today's highlight. The
+   * account's `todayFill` (K353) draws nothing since K363, and its `nameTitle` (K350) since K373,
+   * when Tracker name as the title became the header for everyone: neither is sent nor compared,
+   * and the server keeps what it holds.
    */
-  function headerLabs(): Pick<KnownSettings, 'nameTitle' | 'todayBorder'> {
-    return {
-      ...(planner.nameTitleKnown ? { nameTitle: planner.nameTitle } : {}),
-      ...(planner.todayBorderKnown ? { todayBorder: planner.todayBorder } : {}),
-    }
+  function headerLabs(): Pick<KnownSettings, 'todayBorder'> {
+    return planner.todayBorderKnown ? { todayBorder: planner.todayBorder } : {}
   }
 
   /** The settings to cache, or null while the user has none of their own. */
@@ -1912,8 +1909,6 @@ export const useSyncStore = defineStore('sync', () => {
         planner.sectionLookKnown,
         planner.iconNames,
         planner.iconNamesKnown,
-        planner.nameTitle,
-        planner.nameTitleKnown,
         planner.todayBorder,
         planner.todayBorderKnown,
         planner.goals,

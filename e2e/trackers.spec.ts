@@ -1,21 +1,25 @@
-// The account's own trackers (K122, K123, K124): Add tracker in Edit plan's bar opens New tracker,
-// a modal on a laptop (K322); a new tracker shows last, with its name; its title renames it in Edit plan (W7);
-// Delete tracker takes
-// it off this week and every week after, and earlier weeks keep it with its marks.
+// The account's own trackers (K122, K123, K124): the sidebar's New tracker opens New tracker, a
+// modal on a laptop (K322, K369); a new tracker shows last, with its name; its title renames it in
+// Edit plan (W7); the sidebar's Delete tracker takes it off this week and every week after, and
+// earlier weeks keep it with its marks.
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, settle } from './support'
+import { openApp, pickInSidebar, settle } from './support'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
-/** Edit plan, by its key (K91): the bar is sticky and in view, with Add tracker. */
+/** Edit plan, by its key (K91): the bar is sticky and in view, with Menu and Done. */
 async function editPlan(page: Page): Promise<void> {
   await page.keyboard.press('e')
-  await page.getByTestId('add-tracker-button').waitFor()
+  await page.getByTestId('bar-done').waitFor()
+  await settle(page)
 }
 
-/** Adds a tracker from Edit plan's bar, and gives its id: the last screen's. */
+/** The week the page is on, as its h1 says it for a screen reader. */
+const week = (page: Page) => page.locator('h1[data-slot="week-band-title"]')
+
+/** Adds a tracker by the sidebar's New tracker (K369), and gives its id: the last screen's. */
 async function addTracker(page: Page, name: string, kind?: string): Promise<string> {
-  await page.getByTestId('add-tracker-button').click()
+  await pickInSidebar(page, 'sidebar-new-tracker')
   // On a laptop New tracker is a modal over Edit plan (K322).
   await page.getByRole('dialog', { name: 'New tracker' }).waitFor()
   await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused()
@@ -40,41 +44,52 @@ test('a new tracker shows last, with its name, and its title renames it (K124, W
   const heading = page.locator(`#tracker-${id}-heading`)
   await expect(heading).toHaveText('Upper body')
   await expect(screens.last()).toHaveAttribute('data-kind', 'strength')
-  // Back in Edit plan, on the new tracker's screen, with focus on Add tracker, and the bar's
-  // Delete tracker naming the new one (K316, K318).
-  await expect(page.getByTestId('add-tracker-button')).toBeFocused()
-  await expect(page.getByTestId(`bar-delete-${id}`)).toHaveAccessibleName(
+  // Back in Edit plan, on the new tracker's screen, with focus on Menu (K322, K373), and the
+  // sidebar's Delete tracker naming the new one (K316, K369).
+  await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId(`sidebar-delete-${id}`)).toHaveAccessibleName(
     'Delete tracker, Upper body',
   )
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0)
   // The tracker before it now has an arrow to it.
   await expect(page.getByTestId(`to-${id}`)).toHaveAccessibleName('Go to Upper body')
 
-  // The title is its field in Edit plan: a click, then Enter saves the new name.
+  // The name is its field in Edit plan's bar (K370): a click, then Enter saves the new name.
+  // Pressed where it is, as a pointer does: Playwright's own click scrolls the sticky bar's field
+  // into view first, which moves the page off the tracker.
   const field = page.getByTestId(`name-field-${id}`)
-  await field.click()
+  const press = async () => {
+    const box = (await field.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
+  await press()
   await expect(field).toBeFocused()
   await field.fill('Push day')
   await field.press('Enter')
   await expect(heading).toHaveText('Push day')
   await expect(field).not.toBeFocused()
   // Escape puts the old name back, and Edit plan stays on.
-  await field.click()
+  await press()
   await field.fill('Nope')
   await field.press('Escape')
   await expect(heading).toHaveText('Push day')
-  await expect(page.getByTestId('add-tracker-button')).toBeVisible()
+  await expect(page.locator('html.edit-screens')).toHaveCount(1)
+  await expect(page.getByTestId('bar-done')).toBeVisible()
 })
 
 test('Cancel adds nothing, and the name is asked for', async ({ page }) => {
   await openApp(page)
   await editPlan(page)
   const before = await page.locator('[data-planner-screen]').count()
-  await page.getByTestId('add-tracker-button').click()
+  await pickInSidebar(page, 'sidebar-new-tracker')
   await page.getByTestId('new-tracker-add').click()
   await expect(page.getByText('Enter a name.')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused()
   await page.getByTestId('new-tracker-cancel').click()
-  await expect(page.getByTestId('add-tracker-button')).toBeFocused()
+  // Focus back on Menu, whose sidebar opened it (K373).
+  await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
   await expect(page.locator('[data-planner-screen]')).toHaveCount(before)
 })
 
@@ -83,9 +98,10 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
 }) => {
   await openApp(page)
   await editPlan(page)
-  // Made in the week before, so that week still shows it once it is deleted from this one.
-  await page.getByRole('button', { name: 'Previous week' }).click()
-  await expect(page.getByTestId('week-label')).toContainText('12')
+  // Made in the week before, so that week still shows it once it is deleted from this one. Edit
+  // plan's bar has no arrows: ← and → move the week (K133, K370).
+  await page.keyboard.press('ArrowLeft')
+  await expect(week(page)).toContainText('12–18 October')
   const id = await addTracker(page, 'Mobility', 'Mobility')
   await expect(page.locator('[data-planner-screen]').last()).toHaveAttribute(
     'data-kind',
@@ -110,16 +126,16 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
 
   // Marked on the Monday of that week, out of Edit plan.
   await page.keyboard.press('e')
-  await expect(page.getByTestId('add-tracker-button')).toHaveCount(0)
+  await expect(page.locator('html.edit-screens')).toHaveCount(0)
   const monday = grid.locator('[data-slot="day-mark-button"]').first()
   await monday.click()
   await expect(monday).toHaveAttribute('aria-pressed', 'true')
 
   // This week carries its plan forward; Delete tracker takes it off this week.
   await editPlan(page)
-  // By its key (K133): Playwright's own click on the sticky bar's arrow scrolls the page first,
-  // off the tracker on show, whose Delete tracker the bar holds (K316).
+  // By its key (K133).
   await page.keyboard.press('ArrowRight')
+  await expect(week(page)).toContainText('19–25 October')
   await expect(page.getByTestId(`${id}-grid`).getByRole('link', { name: 'Hip hold' })).toBeVisible()
   // The new week leaves the page on Food, not on Mobility, the tracker on show before it: a
   // smooth scroll takes it there after K234's rest (App's code for it is unchanged by W11). It
@@ -131,25 +147,26 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
         setTimeout(() => done(scrollY === at), 500)
       }),
   )
-  if ((await page.getByTestId(`bar-delete-${id}`).count()) === 0) {
+  // The sidebar's Delete tracker is for the tracker on show, which the bar names (K369).
+  if ((await page.locator(`[data-slot="bar"] [data-testid="name-field-${id}"]`).count()) === 0) {
     await page.locator(`[data-testid="to-${id}"]:not([inert] *)`).click()
     await settle(page)
   }
   const screens = await page.locator('[data-planner-screen]').count()
-  // Pressed where it is, as a pointer does: Playwright's own click scrolls first.
-  const bin = (await page.getByTestId(`bar-delete-${id}`).boundingBox())!
-  await page.mouse.click(bin.x + bin.width / 2, bin.y + bin.height / 2)
+  await pickInSidebar(page, `sidebar-delete-${id}`)
   const dialog = page.getByRole('alertdialog', { name: 'Delete Mobility?' })
   await expect(dialog).toContainText('Earlier weeks keep it.')
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.locator('[data-planner-screen]')).toHaveCount(screens - 1)
   await expect(page.locator(`[data-tracker="${id}"]`)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Next week' }).click()
+  await page.keyboard.press('ArrowRight')
+  await expect(week(page)).toContainText('26 Oct')
   await expect(page.locator(`[data-tracker="${id}"]`)).toHaveCount(0)
 
   // The week before keeps it, with its mark.
-  await page.getByRole('button', { name: 'Previous week' }).click()
-  await page.getByRole('button', { name: 'Previous week' }).click()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(week(page)).toContainText('12–18 October')
   const kept = page.getByTestId(`${id}-grid`)
   await expect(kept.getByRole('link', { name: 'Hip hold' })).toBeVisible()
   await expect(kept.locator('[data-slot="day-mark-button"]').first()).toHaveAttribute(

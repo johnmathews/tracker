@@ -1,4 +1,4 @@
-<!-- @dsCard group="Basics" height=1400 subtitle="The app bar, full width and the week band's height (K306): in Edit plan the pressed edit toggle drawn as the band’s (K294, K315), the week as its title, View current week after it on another week (K130), then the actions as icons, each name in a Tooltip (K336): in three groups (K351), [Add tracker, the tracker on show’s Delete tracker (K316, K318)] [Programmes, Ask] [Settings, Print…, Full screen, Profile]; Names under the icons and Tracker name as the title (K350) from Settings › Labs; desktop and a 375px phone" -->
+<!-- @dsCard group="Basics" height=1500 subtitle="The header, the same for everyone since K373: on the week the band, Menu alone at its start (K368, K369) and the tracker on show’s name centred on the page (K350, K365); in Edit plan the bar in its place, Menu, the name as its field centred in the gap (K370) and the green Done (K371); out of sight, the week’s arrows alone; a phone on its side keeps each tracker’s title line, Menu, the name and the week, in Edit plan with the daily target, the week’s button and Done (K374); desktop, a 375px phone and 844 × 390" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,155 +7,197 @@
 <style>
   body { margin: 0; padding: var(--space-6) var(--space-4); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
   .state { margin: 0 0 var(--space-1); color: var(--ink-secondary); }
-  .frame { border: 1px solid var(--line); border-radius: var(--radius-md); margin-bottom: var(--space-6); }
+  .frame { border: 1px solid var(--line); border-radius: var(--radius-md); margin-bottom: var(--space-6); background: var(--canvas); }
   .frame:last-of-type { margin-bottom: 0; }
-  .frame.tips { padding-bottom: 44px; }
   .phone { max-width: 375px; }
-  /* The desktop bar is wider than a phone: on one, its specimen scrolls inside its frame. */
-  .frame.desktop { overflow-x: auto; }
-  .frame.desktop header { min-width: 1100px; }
+  /* The desktop and the short screen are wider than a phone: on one, the specimen scrolls inside its frame. */
+  .frame.desktop, .frame.short-frame { overflow-x: auto; }
+  .frame.desktop > * { min-width: 1100px; }
+  .frame.short-frame > * { min-width: 844px; }
+  .vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* At u = 1 (a 1280×800 screen); in the app every size follows the screen (README). One row: in
-     Edit plan the toggle, the week as the page's title (K81), the actions at the end. Full width,
-     on the page's own 48u margins, the week band's height, 85px with its rule (K306). */
-  header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); box-sizing: border-box;
-    min-height: 85px; padding: 16px 48px 0; background: var(--canvas); border-bottom: 1px solid var(--line); border-radius: var(--radius-md) var(--radius-md) 0 0; }
+  /* The band and Edit plan's bar, at u = 1 (a 1280×800 screen): one line, 28u above it and 12u
+     below, the name's line 44px (--band-name-line, the week's type at 1.1), the rule under it, 85px
+     in all (--week-band, K306). Three columns from Menu's edge, on the margin less 10px: the ends
+     share the room the name leaves, neither narrower than Menu, so the name is centred on the page
+     (K365); in Edit plan the name is centred in the gap between Menu and Done (K370). */
+  .band, .bar.name-line { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(48px, 1fr) auto minmax(48px, 1fr); align-items: start; column-gap: 14px;
+    min-height: 85px; padding: 28px 38px 12px; background: var(--canvas); border-bottom: 1px solid var(--line); border-radius: var(--radius-md) var(--radius-md) 0 0; }
+  .bar.name-line { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .b-start, .b-end { display: flex; align-items: center; height: 44px; }
+  .b-end { justify-content: flex-end; }
+  .b-title { display: flex; align-items: center; justify-content: center; gap: 16px; height: 44px; min-width: 0; }
+  .b-name, .name-field { margin: 0; min-width: 0; font: 600 40px/44px var(--font-serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The name as its field (TitleField): a text cursor and no fill; the focus ring by keyboard. */
+  .name-field { display: inline-block; padding: 0 4px; border-radius: var(--radius-sm); cursor: text; outline: none; }
+  .name-field.is-focus, .name-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  /* "View current week" on the band (K130): a quiet link, 17px in ink-secondary, underlined, a 44px target. */
+  .band-link { position: relative; flex: none; padding: 10px 0; border: 0; background: transparent; color: var(--ink-secondary); font: 400 17px/1.3 var(--font-sans);
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .band-link:hover { color: var(--ink); }
+
+  /* IconButton at the week's size (K305): 30px in 48px, ink-secondary, ink and the tile on hover,
+     reaching 2px past the 44px line. Done (K371): a filled pen square, the tick in on-ink at 2.25. */
+  .ib { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; flex: none; width: 48px; height: 48px; margin: -2px 0; padding: 0; border: 0;
+    border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); cursor: pointer; }
+  .ib svg { width: 30px; height: 30px; flex: none; }
+  .ib:hover { background: var(--tile); color: var(--ink); }
+  .ib:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ib.done { background: var(--pen); color: var(--on-ink); }
+  .ib.done:hover { background: color-mix(in oklab, var(--pen) 88%, var(--ink)); color: var(--on-ink); }
+  /* Names under the icons (K336): the icon over its 14px name, 4px by 6px of padding, at least 48px wide. */
+  .ib.named { width: auto; height: auto; min-width: 48px; min-height: 44px; gap: 2px; padding: 4px 6px; margin: -6px 0; }
+  .ib .name { font: 600 14px/1.3 var(--font-sans); white-space: nowrap; }
+
+  /* Out of sight on the week, the bar is the week's arrows and the week, centred (K81); the
+     keyboard floats it over the screen with the line and the overlay shadow. */
+  .bar.arrows { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 85px; padding: 16px 48px 0;
+    background: var(--canvas); border-bottom: 1px solid var(--line); border-radius: var(--radius-md) var(--radius-md) 0 0; }
+  .bar.floated { box-shadow: var(--shadow-overlay); }
   .week { display: flex; align-items: center; }
-  .week-label { min-width: 6.5em; padding-inline: var(--space-2); text-align: center; font: 600 40px/44px var(--font-serif); font-variant-numeric: tabular-nums; text-wrap: nowrap; }
+  .week-label { min-width: 6.5em; padding-inline: var(--space-2); text-align: center; font: 600 40px/44px var(--font-serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .arrow { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }
   .arrow svg { width: 30px; height: 30px; }
-  /* The actions in three groups (K351): 8px apart inside a group, --bar-group-gap (32u) between
-     groups; a group wraps whole. */
-  .end { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 32px; }
-  .bgrp { display: flex; align-items: center; gap: 8px; }
-  .end.named, .end.named .bgrp { align-items: stretch; }
-  /* "View current week" (K130): a secondary Button after the next-week arrow, while another week shows. */
+  .arrow:hover { background: var(--tile); }
+  .arrow:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  /* "View current week" (K130): a secondary Button after the next-week arrow. */
   .this-week { display: inline-flex; align-items: center; height: 48px; margin-left: 12px; padding: 0 18px; border: 1px solid var(--control-border); border-radius: var(--radius-md);
     background: transparent; color: var(--ink); font: 600 19px/1.2 var(--font-sans); white-space: nowrap; cursor: pointer; }
   .this-week:hover { background: var(--tile); }
-  .this-week:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
-  /* In Edit plan the edit toggle starts the bar, pressed (K294): an IconButton at the week's size
-     (K305), drawn as the band's, ink-secondary, ink and the tile on hover, no ink square (K315),
-     its left edge on the margin less 10px, where the week band's stood. */
-  .start { display: flex; align-items: center; gap: 8px; }
-  .toggle { display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; height: 48px; margin-left: -10px; padding: 0; border: 0;
-    border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); cursor: pointer; }
-  .toggle:hover { background: var(--tile); color: var(--ink); }
-  .toggle svg { width: 30px; height: 30px; flex: none; }
-  .toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
-  /* BarAction, drawn as its own card: icons only, the name visually hidden (K336). */
-  .bar-action { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; flex: none;
-    width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }
-  .bar-action svg { width: 30px; height: 30px; flex: none; }
-  .bar-action .name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-  /* Names under the icons (Settings › Labs): the icon over its 14px name, 4px by 6px of padding,
-     at least 48px wide; the toggle takes the same tile, in its ink-secondary. */
-  .bar-action.named, .toggle.named { width: auto; height: auto; min-width: 48px; min-height: 44px; gap: 2px; padding: 4px 6px; }
-  .bar-action.named .name, .toggle.named .name { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; font: 600 14px / 1.3 var(--font-sans); white-space: nowrap; }
-  .arrow:hover, .bar-action:hover, .bar-action.is-hover { background: var(--tile); }
-  /* The Tooltip (its card), 6px under the icon; at the bar's end it keeps inside the window. */
-  .anchor { position: relative; display: inline-flex; }
-  .tip { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; background: var(--ink); color: var(--on-ink);
-    font: 600 14px / 1.2 var(--font-sans); padding: 6px 10px; border-radius: var(--radius-sm); pointer-events: none; }
-  .tip.end { left: auto; right: 0; transform: none; }
   /* The keyboard's "Edit plan" (K82), shown only while it has focus, over the start of the bar. */
   .skip { position: absolute; top: 6px; left: 8px; z-index: 1; padding: 8px 12px; border-radius: var(--radius-md); background: var(--panel); color: var(--ink);
     font: 600 16px/22px var(--font-sans); text-decoration: underline; text-underline-offset: 4px; box-shadow: var(--shadow-overlay);
     outline: 2px solid var(--focus); outline-offset: 2px; border: 0; }
-  .arrow:focus-visible, .arrow.is-focus, .bar-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   @media (prefers-reduced-motion: no-preference) {
-    .arrow, .bar-action, .toggle { transition: background-color 120ms ease-out, color 120ms ease-out; }
+    .ib, .arrow, .band-link { transition: background-color 120ms ease-out, color 120ms ease-out; }
   }
 
-  /* Folded (a phone, an upright iPad): the week across the first row, centred, the actions
-     sharing the second. */
-  .phone header { min-height: 0; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 12px 10px; }
-  .phone .week { justify-content: center; flex-wrap: wrap; row-gap: 4px; }
-  .phone .this-week { height: 44px; margin-left: 4px; padding: 0 12px; font-size: 16px; }
-  .phone .week-label { font-size: 26px; line-height: 30px; }
-  /* Folded, the pressed toggle at the left end of the week's line, the week still centred. With
-     names on, its tile takes its own room at the line's start and the week centres in the rest. */
-  .phone .start { position: relative; justify-content: center; }
-  .phone .toggle { position: absolute; top: 50%; left: 0; margin-left: 0; transform: translateY(-50%); width: 44px; height: 44px; }
-  .phone .toggle svg { width: 26px; height: 26px; }
-  .phone .start.named { justify-content: flex-start; }
-  .phone .start.named .toggle { position: static; transform: none; width: auto; height: auto; padding: 3px 4px; gap: 1.5px; }
-  .phone .start.named .toggle .name { font-size: 16px; }
-  .phone .start.named .week { margin: 0 auto; }
-  .phone .start.named .week-label { min-width: 0; }
-  .phone .arrow { width: 48px; height: 48px; }
-  .phone .arrow svg { width: 26px; height: 26px; }
-  /* Folded, the groups share the line, spread to its ends, each icon beside the next (K351); named,
-     each at least its name's width, a group wraps whole (K317). */
-  .phone .end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
-  .phone .bgrp { gap: 6px; }
-  .phone .bar-action { width: 44px; min-width: 44px; height: 44px; }
-  .phone .bar-action.named { width: auto; }
-  .phone .bar-action svg { width: 26px; height: 26px; }
-  .phone .bar-action.named { height: auto; min-width: min-content; padding: 3px 4px; gap: 1.5px; }
-  /* Tracker name as the title (K350): the band's line, the gear pressed and + at its start, the tracker
-     on show's name as its field in the week's type, centred in the band as the week title is (John,
-     2026-12-20); the groups at the end. No week arrows. */
-  header.name-line { justify-content: flex-start; align-items: flex-start; gap: 14px; padding: 28px 38px 12px; }
-  header.name-line .start { gap: 0; }
-  header.name-line .start .toggle { margin-left: 0; }
-  .name-field { flex: 1 1 auto; min-width: 0; font: 600 40px/44px var(--font-serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-  header.name-line .end { margin-left: auto; flex-wrap: nowrap; }
-  .phone .bar-action.named .name { font-size: 16px; }
+  /* Folded (a phone): 34n above the line, 8px below, the name at 30n on a 33px line; Menu and Done
+     a phone's 26px in 44px, the line from the margin less 10px (6px), 4px between. */
+  .phone .band, .phone .bar.name-line { min-height: 76px; padding: 34px 6px 8px; column-gap: 4px; grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr); }
+  .phone .bar.name-line { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .phone .b-start, .phone .b-end, .phone .b-title { height: 33px; }
+  /* A long name drops a size at a time, to the section title's 24n (fitBandName): "Strength &
+     Mobility" shows whole at 24px in 375px. */
+  .phone .b-name, .phone .name-field { font-size: 24px; line-height: 33px; }
+  .phone .ib { width: 44px; height: 44px; margin: -5.5px 0; }
+  .phone .ib svg { width: 26px; height: 26px; }
+
+  /* A phone on its side (K374), 844 × 390: each tracker's title line, 56px, the title at the
+     section title's 26px; Menu and Done 26px in 44px, reaching past the line. */
+  .line { box-sizing: border-box; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 12px 0 6px; background: var(--canvas); border-radius: var(--radius-md); }
+  .line .ib { width: 44px; height: 44px; margin: -10px 0; }
+  .line .ib svg { width: 26px; height: 26px; }
+  .l-start { display: flex; flex: none; }
+  .l-title { margin: 0; min-width: 0; font: 600 26px/32px var(--font-serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+  .l-title .name-field { font: inherit; padding: 0; }
+  .l-page { margin: 0 4px 0 auto; flex: none; font: 600 26px/32px var(--font-serif); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Edit plan's week (K295): a button in the page title's type, its chevron in ink-secondary. */
+  .pull { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; margin: -10px 0 -10px auto; padding: 0 8px; border: 0; border-radius: var(--radius-md);
+    background: transparent; color: var(--ink); font: 600 26px/32px var(--font-serif); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .pull:hover { background: var(--tile); }
+  .pull svg { width: 20px; height: 20px; color: var(--ink-secondary); }
+  /* The daily target (Stepper card) at 44px, reading "3 per day", 8px after the name. */
+  .stepper { display: inline-flex; align-items: stretch; flex: none; height: 44px; margin: -10px 0 -10px 8px; border: 1px solid var(--control-border); border-radius: var(--radius-md); box-sizing: border-box; }
+  .stepper button { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); cursor: pointer; }
+  .stepper button:hover { background: var(--tile); }
+  .stepper button svg { width: 20px; height: 20px; }
+  .stepper output { display: flex; align-items: center; padding-left: 4px; font: 600 17px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+  .stepper .suffix { display: flex; align-items: center; padding: 0 8px 0 4px; font: 600 17px/1 var(--font-sans); white-space: nowrap; }
+  /* The bar brought down on a short screen: laid out folded, the arrows and the week centred. */
+  .bar.short-bar { min-height: 0; padding: 8px 12px 10px; }
+  .short-bar .week-label { font-size: 26px; line-height: 32px; }
+  .short-bar .arrow { width: 44px; height: 44px; }
+  .short-bar .arrow svg { width: 26px; height: 26px; }
+  @media (max-width: 639px) { body { padding: var(--space-4) var(--space-3); } }
 </style>
 </head>
 <body>
-<p class="caption state">Desktop, last week, floated over the week by the keyboard; the pointer on Settings, its Tooltip open</p>
-<div class="frame desktop tips">
-  <header>
-    <nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">12–18 October</span><button class="arrow" type="button" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="this-week" type="button">View current week</button></nav>
-    <div class="end"><span class="bgrp" data-group="pages"><button class="bar-action" type="button" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg><span class="name">Programmes</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span class="name">Ask</span></button></span><span class="bgrp" data-group="page"><span class="anchor"><button class="bar-action is-hover" type="button" aria-keyshortcuts="S" aria-describedby="h-tip-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="name">Settings</span></button><span class="tip" role="tooltip" id="h-tip-1">Settings</span></span><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg><span class="name">Print…</span></button><button class="bar-action" type="button" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="name">Full screen</span></button><button class="bar-action" type="button" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span class="name">Profile</span></button></span></div>
-  </header>
-</div>
-<p class="caption state">Desktop, this week, in Edit plan, icons only (K336): the edit toggle pressed at the start, drawn as on the week (K294, K315); the groups [Add tracker, Strength's Delete tracker (K316, K318)] [Programmes, Ask] [Settings, Print…, Full screen, Profile] (K351)</p>
+<p class="caption state">Desktop, the week (K350, K373): Menu alone at the band’s start, which opens the Sidebar (K369), the tracker on show’s name centred on the page in the week’s type, and nothing at its end; the week is the page’s h1, for a screen reader only</p>
 <div class="frame desktop">
-  <header>
-    <div class="start"><button class="toggle" type="button" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></button><nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">19–25 October</span><button class="arrow" type="button" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav></div>
-    <div class="end"><span class="bgrp" data-group="tracker"><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 .83.18 2 2 0 0 0 .83-.18l8.58-3.9a1 1 0 0 0 0-1.831z"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 .825.178"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l2.116-.962"/></svg><span class="name">Add tracker</span></button><button class="bar-action" type="button" aria-label="Delete tracker, Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="name">Delete tracker</span></button></span><span class="bgrp" data-group="pages"><button class="bar-action" type="button" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg><span class="name">Programmes</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span class="name">Ask</span></button></span><span class="bgrp" data-group="page"><button class="bar-action" type="button" aria-keyshortcuts="S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="name">Settings</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg><span class="name">Print…</span></button><button class="bar-action" type="button" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="name">Full screen</span></button><button class="bar-action" type="button" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span class="name">Profile</span></button></span></div>
-  </header>
+  <div class="band">
+    <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
+    <div class="b-title"><p class="b-name" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p></div>
+    <div class="b-end" aria-hidden="true"></div>
+  </div>
 </div>
-<p class="caption state">Desktop, Edit plan, Settings › Labs › Tracker name as the title on (K350): the band’s line stays, the gear pressed and + at its start, the tracker on show’s name as its field, centred, no week arrows; only the groups at the end appear (K351)</p>
+<p class="caption state">Desktop, another week: “View current week” follows the name as a quiet link, the two centred together (K130)</p>
 <div class="frame desktop">
-  <header class="name-line">
-    <div class="start"><button class="toggle" type="button" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></button><button class="toggle" type="button" aria-label="Add exercise to Strength &amp; Mobility" aria-keyshortcuts="A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</div>
-    <div class="end"><span class="bgrp" data-group="tracker"><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 .83.18 2 2 0 0 0 .83-.18l8.58-3.9a1 1 0 0 0 0-1.831z"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 .825.178"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l2.116-.962"/></svg><span class="name">Add tracker</span></button><button class="bar-action" type="button" aria-label="Delete tracker, Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="name">Delete tracker</span></button></span><span class="bgrp" data-group="pages"><button class="bar-action" type="button" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg><span class="name">Programmes</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span class="name">Ask</span></button></span><span class="bgrp" data-group="page"><button class="bar-action" type="button" aria-keyshortcuts="S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="name">Settings</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg><span class="name">Print…</span></button><button class="bar-action" type="button" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="name">Full screen</span></button><button class="bar-action" type="button" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span class="name">Profile</span></button></span></div>
-  </header>
+  <div class="band">
+    <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
+    <div class="b-title"><p class="b-name" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p><button class="band-link" type="button">View current week</button></div>
+    <div class="b-end" aria-hidden="true"></div>
+  </div>
 </div>
-<p class="caption state">Desktop, Edit plan, with Names under the icons on (Settings › Labs): the toggle and every action show their names; the arrows stay bare</p>
+<p class="caption state">Desktop, Edit plan: the bar in the band’s place, Menu where the band’s stood, the name as its field, centred in the gap (K370), and the green Done at the end (K371); no week arrows</p>
 <div class="frame desktop">
-  <header>
-    <div class="start"><button class="toggle named" type="button" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span class="name">Edit plan</span></button><nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">19–25 October</span><button class="arrow" type="button" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav></div>
-    <div class="end named"><span class="bgrp" data-group="tracker"><button class="bar-action named" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 .83.18 2 2 0 0 0 .83-.18l8.58-3.9a1 1 0 0 0 0-1.831z"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 .825.178"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l2.116-.962"/></svg><span class="name">Add tracker</span></button><button class="bar-action named" type="button" aria-label="Delete tracker, Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="name">Delete tracker</span></button></span><span class="bgrp" data-group="pages"><button class="bar-action named" type="button" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg><span class="name">Programmes</span></button><button class="bar-action named" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span class="name">Ask</span></button></span><span class="bgrp" data-group="page"><button class="bar-action named" type="button" aria-keyshortcuts="S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="name">Settings</span></button><button class="bar-action named" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg><span class="name">Print…</span></button><button class="bar-action named" type="button" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="name">Full screen</span></button><button class="bar-action named" type="button" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span class="name">Profile</span></button></span></div>
+  <header class="bar name-line">
+    <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
+    <div class="b-title"><span class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
+    <div class="b-end"><button class="ib done" type="button" aria-label="Done, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
   </header>
 </div>
-<p class="caption state">Desktop, this week, Tab pressed twice: the keyboard's "Edit plan" (K82)</p>
+<p class="caption state">Desktop, Edit plan, renaming by keyboard, with Names under the icons on (Settings › Labs): Menu and Done show their names (K336)</p>
 <div class="frame desktop">
-  <header>
-    <button class="skip" type="button">Edit plan</button>
-    <nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">19–25 October</span><button class="arrow" type="button" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav>
-    <div class="end"><span class="bgrp" data-group="pages"><button class="bar-action" type="button" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg><span class="name">Programmes</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span class="name">Ask</span></button></span><span class="bgrp" data-group="page"><button class="bar-action" type="button" aria-keyshortcuts="S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="name">Settings</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg><span class="name">Print…</span></button><button class="bar-action" type="button" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="name">Full screen</span></button><button class="bar-action" type="button" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span class="name">Profile</span></button></span></div>
+  <header class="bar name-line">
+    <div class="b-start"><button class="ib named" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg><span class="name">Menu</span></button></div>
+    <div class="b-title"><span class="name-field is-focus" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
+    <div class="b-end"><button class="ib done named" type="button" aria-label="Done, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="name">Done</span></button></div>
   </header>
 </div>
-<p class="caption state">Phone, 375px wide, last week, in Edit plan, icons only: the week across the top, the pressed toggle at its left end; the six actions keep one line, the groups spread to its ends (K336, K351)</p>
+<p class="caption state">Desktop, on the week, the bar out of sight and floated over the week by the keyboard: the week’s arrows and the week alone, centred; on another week, View current week after the arrow (K81, K130)</p>
+<div class="frame desktop">
+  <header class="bar arrows floated">
+    <nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">14–20 December</span><button class="arrow" type="button" aria-label="Next week" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="this-week" type="button">View current week</button></nav>
+  </header>
+</div>
+<p class="caption state">Desktop, Tab pressed twice: the keyboard’s “Edit plan” over the start of the bar (K82)</p>
+<div class="frame desktop">
+  <header class="bar arrows floated">
+    <button class="skip" type="button" aria-keyshortcuts="E">Edit plan</button>
+    <nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">21–27 December</span><button class="arrow" type="button" aria-label="Next week" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav>
+  </header>
+</div>
+<p class="caption state">Phone, 375px wide, the week: Menu, then the name, centred on the page; “Strength &amp; Mobility” drops to the section title’s size and shows whole</p>
 <div class="frame phone">
-  <header>
-    <div class="start"><button class="toggle" type="button" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></button><nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">12–18 October</span><button class="arrow" type="button" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="this-week" type="button">View current week</button></nav></div>
-    <div class="end"><span class="bgrp" data-group="tracker"><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 .83.18 2 2 0 0 0 .83-.18l8.58-3.9a1 1 0 0 0 0-1.831z"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 .825.178"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l2.116-.962"/></svg><span class="name">Add tracker</span></button><button class="bar-action" type="button" aria-label="Delete tracker, Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="name">Delete tracker</span></button></span><span class="bgrp" data-group="pages"><button class="bar-action" type="button" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg><span class="name">Programmes</span></button><button class="bar-action" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span class="name">Ask</span></button></span><span class="bgrp" data-group="page"><button class="bar-action" type="button" aria-keyshortcuts="S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="name">Settings</span></button><button class="bar-action" type="button" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span class="name">Profile</span></button></span></div>
-  </header>
+  <div class="band">
+    <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
+    <div class="b-title"><p class="b-name" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p></div>
+    <div class="b-end" aria-hidden="true"></div>
+  </div>
 </div>
-<p class="caption state">Phone, 375px wide, this week, in Edit plan, with Names under the icons: the toggle's name at the line's start, the week centred in the rest; the six actions wrap a group at a time onto two lines, no name cut (K317, K351)</p>
+<p class="caption state">Phone, 375px wide, Edit plan: Menu, the name as its field, Done</p>
 <div class="frame phone">
-  <header>
-    <div class="start named"><button class="toggle named" type="button" aria-label="Edit plan" aria-pressed="true" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span class="name">Edit plan</span></button><nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">Week 51</span><button class="arrow" type="button" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav></div>
-    <div class="end"><span class="bgrp" data-group="tracker"><button class="bar-action named" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 .83.18 2 2 0 0 0 .83-.18l8.58-3.9a1 1 0 0 0 0-1.831z"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 .825.178"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l2.116-.962"/></svg><span class="name">Add tracker</span></button><button class="bar-action named" type="button" aria-label="Delete tracker, Strength"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="name">Delete tracker</span></button></span><span class="bgrp" data-group="pages"><button class="bar-action named" type="button" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg><span class="name">Programmes</span></button><button class="bar-action named" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span class="name">Ask</span></button></span><span class="bgrp" data-group="page"><button class="bar-action named" type="button" aria-keyshortcuts="S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="name">Settings</span></button><button class="bar-action named" type="button" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span class="name">Profile</span></button></span></div>
+  <header class="bar name-line">
+    <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
+    <div class="b-title"><span class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
+    <div class="b-end"><button class="ib done" type="button" aria-label="Done, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
   </header>
 </div>
+<p class="caption state">A phone on its side, 844 × 390 (K374): no band, so each tracker keeps its title line. Menu alone at its start, which opens the Sidebar for this line’s tracker, the name, and on the first tracker the week (K285)</p>
+<div class="frame short-frame">
+  <header class="line">
+    <div class="l-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
+    <h2 class="l-title">Strength &amp; Mobility</h2>
+    <p class="l-page" aria-hidden="true">Week 52</p>
+  </header>
+</div>
+<p class="caption state">A phone on its side, Edit plan (K374): Menu, the name as its field, the daily target after it while Daily goal is on, “Week 52 ⌄”, which brings the bar down, and the green Done</p>
+<div class="frame short-frame">
+  <header class="line">
+    <div class="l-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
+    <h2 class="l-title"><span class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></h2>
+    <div class="stepper" role="group" aria-label="Exercises a day"><button type="button" aria-label="Fewer exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output aria-live="polite">3</output><span class="suffix" aria-hidden="true">per day</span><button type="button" aria-label="More exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+    <button class="pull" type="button" aria-label="Week 52: week and actions" aria-expanded="false">Week 52<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="ib done" type="button" aria-label="Done, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+  </header>
+</div>
+<p class="caption state">A phone on its side, Edit plan, the bar brought down over the screen by “Week 52 ⌄”: the week’s arrows and the week, centred, and nothing else (K295, K374)</p>
+<div class="frame short-frame">
+  <header class="bar arrows floated short-bar">
+    <nav class="week" aria-label="Week"><button class="arrow" type="button" aria-label="Previous week" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="week-label" aria-live="polite">Week 52</span><button class="arrow" type="button" aria-label="Next week" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav>
+  </header>
+</div>
+<script></script>
 </body>
 </html>

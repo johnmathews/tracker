@@ -1,22 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
-import {
-  ChevronDown,
-  ChevronUp,
-  Ellipsis,
-  Minus,
-  Plus,
-  Settings,
-  Trash2,
-  TrendingUp,
-} from '@lucide/vue'
+import { Check, ChevronDown, ChevronUp } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
 import { useProgrammesStore } from '@/stores/programmes'
 import { useSyncStore } from '@/stores/sync'
-import { useDeleteTracker } from '@/composables/deleteTracker'
-import { focusOnScreen, sprintToScreen } from '@/composables/screenSprint'
+import { sprintToScreen } from '@/composables/screenSprint'
 import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
 import { isRecovery, metDays as daysMet } from '@/lib/tracker'
@@ -26,7 +16,7 @@ import { TRACKER_TYPES, changedDetails, type ChipText, type Item } from '@/lib/t
 import { planChanges } from '@/lib/plans'
 import { durationText } from '@/lib/words'
 import type { Exercise } from '@/lib/storage'
-import { EMPTY_ADD, SCREEN, SCREEN_GRID, addIn } from '@/lib/screens'
+import { EMPTY_ADD, SCREEN, SCREEN_GRID } from '@/lib/screens'
 import { viewRowStyle } from '@/lib/viewRows'
 import { newItemHref } from '@/lib/routes'
 import { useTrackerLinks } from '@/composables/trackerLinks'
@@ -40,7 +30,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { TitleField } from '@/components/ui/title-field'
 import { Stepper } from '@/components/ui/stepper'
-import { Menu, MenuItem } from '@/components/ui/menu'
+import SidebarToggle from '@/components/SidebarToggle.vue'
 import TrackerGrid from '@/components/TrackerGrid.vue'
 import type { PausedLine } from '@/components/TrackerRow.vue'
 
@@ -243,9 +233,7 @@ const runWeek = computed(() => {
   return run && summary.value ? weekOf(run.grid, planner.weekKey) : null
 })
 /**
- * Work and Add at the end of the title line on a short screen, which has no band (W2): the band's
- * own for this tracker (useTrackerLinks), a programme's Work named for its week and opening its
- * overview, no Work for a food tracker and no Add for a programme.
+ * This tracker's Add (useTrackerLinks): the empty grid's worded Add, none for a programme.
  */
 const links = useTrackerLinks(() => id.value)
 /**
@@ -300,11 +288,21 @@ function announce(text: string): void {
   void nextTick(() => (said.value = text))
 }
 
-/* ---- A short screen's line: the edit toggle and Edit plan's week (1A, 2A, K284). ---- */
+/* ---- A short screen's line: Menu, Edit plan's week and Done (2A, K284, K374). ---- */
 
-/** The edit toggle at the start of the line: Edit plan on, or off from Edit plan. */
-function toggleEditPlan(): void {
-  planner.setConfigMode(!planner.configMode)
+/**
+ * Done at the end of Edit plan's line (K374): Edit plan off. Focus, if it was on Done, goes to the
+ * line's Menu, which stays.
+ */
+async function leaveByDone(ev: MouseEvent): Promise<void> {
+  const done = ev.currentTarget as HTMLElement
+  const focused = document.activeElement === done
+  // Found before Edit plan ends: the line's end, Done with it, goes then.
+  const menu = done.closest('header')?.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')
+  planner.setConfigMode(false)
+  if (!focused) return
+  await nextTick()
+  menu?.focus({ preventScroll: true })
 }
 /** Edit plan's week at the end of the line: brings the bar down over the screen, or puts it back. */
 function pullBar(): void {
@@ -325,26 +323,10 @@ function addFromEmpty(): void {
     ?.focus({ preventScroll: true })
   add()
 }
-/**
- * The More menu's daily target (K284): one more or one fewer a day, the menu kept open so its
- * header shows the new count.
- */
-function stepTarget(ev: Event, by: 1 | -1): void {
-  ev.preventDefault()
-  const next = dayTarget.value + by
-  if (next >= MIN_DAILY_PICK && next <= MAX_DAILY_PICK) dayTarget.value = next
-}
-/**
- * A stepping item's pointerup, marked handled: Reka presses an item again on a pointerup after a
- * select that kept the menu open, which would step twice.
- */
-function holdOpen(ev: PointerEvent): void {
-  ev.preventDefault()
-}
 /** The daily target shows: Daily goal on, and a kind with one (not cardio). */
 const targetShown = computed(() => planner.dailyGoal && dailyTarget.value !== null)
 
-/* ---- Tracker name as the title (Settings › Labs, K350, mockup 261219-name-title). ---- */
+/* ---- The tracker's name as the title (K350, mockup 261219-name-title; everyone's, K373). ---- */
 
 const folded = useMediaQuery(FOLDED)
 const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
@@ -352,7 +334,7 @@ const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
  * The band names the tracker on show, so the title line goes, but on a short screen, which has no
  * band and keeps its line (K284). Edit plan's bar has the name as its field (AppNavbar).
  */
-const lineGoes = computed(() => planner.nameTitle && !short.value)
+const lineGoes = computed(() => !short.value)
 /** Edit plan's daily target in the grid's empty corner: on a laptop, where the line has gone. */
 const targetInCorner = computed(
   () => lineGoes.value && planner.configMode && !folded.value && targetShown.value,
@@ -432,34 +414,6 @@ function onNameBlur(): void {
   nameDraft.value = nameFrom
   nameError.value = undefined
 }
-
-/* ---- Delete tracker from a short screen's More menu (K122, K284). ---- */
-
-const deleteTracker = useDeleteTracker()
-
-/**
- * Where focus goes once the tracker has gone from the week: the Add button of the tracker that
- * takes its screen, the next or else the one before, or the bar's Add tracker when none is left.
- */
-function focusAfterDelete(): HTMLElement | null {
-  const near = props.next ?? props.prev
-  const target = near
-    ? addIn(document.querySelector(`[aria-labelledby="${headingId(near)}"]`))
-    : document.querySelector<HTMLElement>('[data-testid="add-tracker-button"]')
-  if (target) focusOnScreen(target)
-  return target
-}
-
-/**
- * Delete tracker from the More menu (K284), asked first (useDeleteTracker): focus comes back to
- * More if it stays. Elsewhere Edit plan's bar has Delete tracker for the tracker on show (K316).
- */
-function removeFromMenu(): void {
-  const more = document.querySelector<HTMLElement>(
-    `[aria-labelledby="${headingId(props.tracker)}"] [data-slot="section-more"]`,
-  )
-  if (more) void deleteTracker(props.tracker, more, focusAfterDelete)
-}
 </script>
 
 <!--
@@ -468,25 +422,23 @@ function removeFromMenu(): void {
   words. The week shows one per tracker shown in it, in position order (App.vue). The first screen
   holds the slot's messages at its top, under the fixed week (K88); each screen after it is set
   apart as Cardio and Food were (56u on screen, a rule elsewhere) and starts a page of its own on
-  paper (K97). In Edit plan the title is its field, which renames the tracker (W7, Q3 A; TitleField
-  card), and the daily target follows it while Daily goal is on (K56, K63). Add (K113) and Delete
-  tracker (K122) are Edit plan's bar's, for the tracker on show (K316), not the line's.
-  The arrows go to the trackers before and after it (K42). On a short screen, which has no band,
-  the edit toggle starts the line (1A), pressed in Edit plan though drawn as in the view (K315),
-  with the tracker's Add beside it
-  outside Edit plan (W7, Q1 A); in Edit plan the line ends with the week, a button that brings the
-  bar down over the screen (K284): on every tracker's line, so the bar is in reach from each
-  screen; 760px or wider too, where the line is above the grid as on a narrower short screen.
-  Outside Edit plan the line ends with the tracker's Work (W2, W7), the band's icon, since a short
-  screen has no band. A screen whose list runs past the window at today's sizes carries
-  `data-tight`, and its rows are a little shorter (3A, useTightList, main.css).
+  paper (K97). The arrows go to the trackers before and after it (K42).
 
-  With Settings › Labs › Tracker name as the title on (K350, mockup 261219-name-title) the band
-  names the tracker on show, so the title line goes, but on a short screen, which has no band: its
-  h2 stays for a screen reader, and the grid starts under the band. The bar names the tracker as
-  its field in Edit plan (AppNavbar), so the line has none. The daily target moves into the
-  grid's empty corner on a laptop (TrackerGrid's `corner`); folded, it keeps a short line of its
-  own. The arrow back goes with the line: the screen's top is the day names.
+  The band names the tracker on show (K350, mockup 261219-name-title; everyone's since K373), so
+  the title line goes: its h2 stays for a screen reader, and the grid starts under the band. Edit
+  plan's bar names the tracker as its field (AppNavbar), so the line has none. The daily target
+  moves into the grid's empty corner on a laptop (TrackerGrid's `corner`); folded, it keeps a
+  short line of its own. The arrow back goes with the line: the screen's top is the day names. Add
+  and Delete tracker are the sidebar's, for the tracker on show (K369).
+
+  A short screen (a phone on its side, K284) has no band, so each screen keeps its title line
+  (K374, mockup 261222-landscape-sidebar): Menu alone at its start, which opens the sidebar for
+  this tracker, the name, and the week. In Edit plan the title is its field (W7, Q3 A; TitleField
+  card), the daily target follows it while Daily goal is on (K56, K63), and the line ends with
+  the week, a button that brings the bar down over the screen (2A), then the green Done (K371):
+  on every tracker's line, so both are in reach from each screen; 760px or wider too. A screen
+  whose list runs past the window at today's sizes carries `data-tight`, and its rows are a
+  little shorter (3A, useTightList, main.css).
 -->
 <template>
   <section
@@ -537,41 +489,19 @@ function removeFromMenu(): void {
         :page="first ? planner.barLabel : undefined"
         :class="lineClass"
       >
-        <!-- The edit toggle on a short screen (1A, 2A), pressed in Edit plan but drawn the same
-             (K315), then outside Edit plan the tracker's Add beside it (W7, Q1 A), as the band has
-             them: 44px targets reaching past the line, so the line stays the title's height. -->
+        <!-- Menu alone on a short screen, which has no band (K374, mockup 261222-landscape-sidebar):
+             it opens the sidebar for this tracker. A 44px target reaching past the line, so the
+             line stays the title's height. -->
         <template #start>
           <div class="-my-2.5 hidden flex-none items-center short:flex" data-noprint>
-            <IconButton
-              label="Edit plan"
-              size="week"
-              :aria-pressed="planner.configMode ? 'true' : 'false'"
-              aria-keyshortcuts="E"
-              class="text-ink-secondary hover:text-ink"
-              data-slot="edit-toggle"
-              data-place="line"
-              :data-testid="`edit-toggle-${tracker.id}`"
-              @click="toggleEditPlan"
-              ><Settings
-            /></IconButton>
-            <IconButton
-              v-if="!planner.configMode && links.addLabel.value"
-              :label="links.addLabel.value"
-              size="week"
-              class="text-ink-secondary hover:text-ink"
-              data-slot="line-add"
-              data-add
-              aria-keyshortcuts="A"
-              :data-testid="`line-add-${tracker.id}`"
-              @click="add"
-              ><Plus
-            /></IconButton>
+            <SidebarToggle place="line" :named="false" :tracker="tracker.id" />
           </div>
         </template>
         <!-- In Edit plan the title is its field (W7, Q3 A; TitleField card, K257, K262): a press
              puts the cursor in the name, Enter or a press away saves it, Escape puts the old name
              back. Inside the heading, so it still reads as the name. On a short screen it starts
-             where the title does, clear of the toggle before it. -->
+             where the title does, clear of Menu before it, and keeps to one line, cut with an
+             ellipsis before the daily target, the week or Done gives way (K374). -->
         <template v-if="planner.configMode && !lineGoes" #name>
           <TitleField
             ref="titleField"
@@ -579,7 +509,7 @@ function removeFromMenu(): void {
             :label="`Tracker name, ${tracker.name}`"
             :error="!!nameError"
             :describedby="nameError ? `${nameId}-error` : undefined"
-            class="short:ml-0"
+            class="short:ml-0 short:overflow-hidden short:align-top short:text-ellipsis short:whitespace-nowrap"
             :data-testid="`name-field-${tracker.id}`"
             @enter="onNameEnter"
             @escape="onNameEscape"
@@ -611,11 +541,11 @@ function removeFromMenu(): void {
           <!-- The daily target right after the title, clear of the title's focus ring (K56, K63;
                W7 moved it from the line's middle, K62, which the arrow back takes in Edit plan as
                in the view, so the days' row stays put): the Stepper alone, reading "− 3 per day +", its label, "Exercises a day", for
-               a screen reader. On a short screen More has it (K284). -->
+               a screen reader. A short screen has it here too, since More went with K374. -->
           <div
             v-if="targetShown && !targetInCorner"
             data-slot="day-target"
-            class="-my-[calc((44px-var(--fs-section)*1.25)/2)] ml-[max(8px,calc(var(--u)*12))] short:hidden"
+            class="-my-[calc((44px-var(--fs-section)*1.25)/2)] ml-[max(8px,calc(var(--u)*12))]"
             data-noprint
           >
             <Stepper
@@ -639,76 +569,21 @@ function removeFromMenu(): void {
             data-noprint
             >{{ nameError }}</InlineMessage
           >
-          <!-- On a short screen, Edit plan's title line is the view's (K284): Add as an icon after
-               the title, and the daily target and Delete tracker behind More, since the bar
-               there is out of sight until a week brings it down, and holds neither (K316). Each a
-               44px target that reaches past the line, so the line stays the title's height. -->
-          <div class="-my-2.5 hidden flex-none items-center edit:short:flex" data-noprint>
-            <IconButton
-              v-if="!summary"
-              :label="`${type.addLabel} to ${tracker.name}`"
-              :title="type.addLabel"
-              size="week"
-              class="text-ink-secondary hover:text-ink"
-              data-add
-              aria-keyshortcuts="A"
-              data-slot="section-add"
-              :data-testid="`add-icon-${tracker.id}`"
-              @click="add"
-              ><Plus
-            /></IconButton>
-            <Menu
-              align="start"
-              :header-caption="targetShown ? `${type.itemsLabel} a day` : undefined"
-              :header="targetShown ? `${dayTarget} per day` : undefined"
-            >
-              <template #trigger>
-                <IconButton
-                  :label="`More for ${tracker.name}`"
-                  title="More"
-                  size="week"
-                  class="text-ink-secondary hover:text-ink"
-                  data-slot="section-more"
-                  :data-testid="`more-${tracker.id}`"
-                  ><Ellipsis
-                /></IconButton>
-              </template>
-              <template v-if="targetShown">
-                <MenuItem
-                  :disabled="dayTarget >= MAX_DAILY_PICK"
-                  :data-testid="`more-a-day-${tracker.id}`"
-                  @pointerup="holdOpen"
-                  @select="stepTarget($event, 1)"
-                  ><template #icon><Plus /></template>One more a day</MenuItem
-                >
-                <MenuItem
-                  :disabled="dayTarget <= MIN_DAILY_PICK"
-                  :data-testid="`fewer-a-day-${tracker.id}`"
-                  @pointerup="holdOpen"
-                  @select="stepTarget($event, -1)"
-                  ><template #icon><Minus /></template>One fewer a day</MenuItem
-                >
-              </template>
-              <MenuItem :data-testid="`delete-menu-${tracker.id}`" @select="removeFromMenu"
-                ><template #icon><Trash2 /></template>Delete tracker</MenuItem
-              >
-            </Menu>
-          </div>
         </template>
-        <!-- The end of the line, outside Edit plan, on a short screen only, which has no band: the
-             tracker's Work (W2, W7), after the week. It reaches past the line, so the line stays
-             the title's height. In Edit plan the line ends with its title (or on a short screen
-             with its week): Add and Delete tracker are the bar's, for the tracker on show (K316). -->
-        <template v-if="!planner.configMode && links.work.value" #end>
-          <div class="-my-2.5 hidden flex-none items-center short:flex" data-slot="line-icons">
+        <!-- Edit plan's end on a short screen (K374): the green Done after the week, as Edit plan's
+             line has it elsewhere (K371). It reaches past the line, so the line stays the title's
+             height. -->
+        <template v-if="planner.configMode" #end>
+          <div class="-my-2.5 hidden flex-none items-center short:flex" data-noprint>
             <IconButton
-              :href="links.work.value.href"
-              :label="links.work.value.label"
+              label="Done, leave Edit plan"
+              variant="done"
               size="week"
-              class="text-ink-secondary hover:text-ink"
-              data-slot="line-work"
-              :data-testid="`line-work-${tracker.id}`"
-              ><TrendingUp
+              aria-keyshortcuts="E"
+              data-slot="line-done"
+              :data-testid="`line-done-${tracker.id}`"
+              @click="leaveByDone"
+              ><Check
             /></IconButton>
           </div>
         </template>
@@ -753,8 +628,8 @@ function removeFromMenu(): void {
         :arrange="arrangeable"
         :groups="groupable"
         :add="
-          links.addName.value
-            ? { text: links.addName.value, label: links.addLabel.value! }
+          links.addWords.value
+            ? { text: links.addWords.value, label: links.addLabel.value! }
             : undefined
         "
         :data-testid="`${tracker.id}-grid`"

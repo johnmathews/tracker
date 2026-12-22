@@ -4,6 +4,7 @@ import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-uti
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { USER, signedIn } from '@/lib/__tests__/signedIn'
+import { openSidebar, sidebarItem, sidebarToggle } from '@/lib/__tests__/sidebarKit'
 import { withProgrammes, type Call, type Route } from './programmesApi'
 import LIBRARY_JSON from '@/lib/__tests__/programmes/library.json'
 import START_JSON from '@/lib/__tests__/programmes/start-preview.json'
@@ -498,20 +499,21 @@ describe('the Programmes page offline (spec §11.2)', () => {
   })
 })
 
-describe('the bar’s way in', () => {
-  it('opens the Programmes page from the bar, and Back returns focus to it', async () => {
+describe('the sidebar’s way in', () => {
+  it('opens the Programmes page from the sidebar, and Back returns focus to Menu', async () => {
     await openPage()
     location.hash = '#/'
     await settle()
-    const button = wrapper.get('[data-testid="programmes-button"]')
-    expect(button.text()).toBe('Programmes')
-    await button.trigger('click')
+    await openSidebar()
+    const item = sidebarItem('sidebar-programmes')!
+    expect(item.textContent).toContain('Programmes library')
+    item.click()
     await settle()
     expect(location.hash).toBe('#/programmes')
     expect(wrapper.find('[data-testid="programmes-page"]').exists()).toBe(true)
     location.hash = '#/'
     await settle()
-    expect(document.activeElement).toBe(wrapper.get('[data-testid="programmes-button"]').element)
+    expect(document.activeElement).toBe(sidebarToggle())
   })
 })
 

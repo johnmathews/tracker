@@ -22,13 +22,15 @@ async function twoSets(page: Page, day: string): Promise<void> {
 }
 
 /**
- * The week after, in Edit plan: a phone's strip ends this Sunday, so the bar's arrow, which opens
- * Edit plan, is the way to a later week.
+ * The week after, in Edit plan: a phone's strip ends this Sunday (→ on the week moves the strip),
+ * so Edit plan is the way to a later week. Its bar has no arrows: → moves the week (K133, K370).
  */
 async function nextWeek(page: Page): Promise<void> {
   await callUpBar(page)
-  await page.getByRole('button', { name: 'Next week' }).click()
-  await expect(page.getByTestId('week-label')).toHaveText('26 Oct – 1 Nov')
+  // Focus in a grid keeps the arrows for itself.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('h1[data-slot="week-band-title"]')).toContainText('26 Oct')
   await settle(page)
 }
 

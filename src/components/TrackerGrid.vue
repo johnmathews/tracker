@@ -797,7 +797,7 @@ watch(
       v-bind="$attrs"
       role="grid"
       :aria-label="tableLabel"
-      class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-track)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:content-start full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] edit:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start folded:[grid-area:1/1]"
+      class="w-full table-fixed border-collapse tabular-nums screen:grid screen:grid-cols-[var(--grid-name-track)_repeat(var(--days),minmax(0,1fr))] screen:grid-rows-[auto_var(--row-tracks)] screen:content-start full:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h)_+_var(--grid-rule-lift,0px))] edit:max-h-[calc(var(--rows)*var(--grid-row-max)_+_var(--grid-head-h)_+_var(--grid-rule-lift,0px))] folded:max-h-none folded:grid-cols-[repeat(var(--days),minmax(0,1fr))] folded:grid-rows-none folded:content-start folded:[grid-area:1/1]"
       :class="
         strip
           ? 'folded:relative folded:snap-x folded:snap-mandatory folded:grid-cols-[repeat(var(--days),var(--strip-col))] folded:overflow-x-auto folded:overscroll-x-contain'
@@ -838,7 +838,7 @@ watch(
       <thead class="screen:contents">
         <tr
           role="row"
-          class="border-b border-ink screen:sticky screen:top-(--grid-stick) screen:z-4 screen:col-span-full screen:row-start-1 screen:grid screen:grid-cols-subgrid screen:border-b-0 screen:bg-canvas"
+          class="border-b border-ink screen:sticky screen:top-(--grid-stick) screen:z-4 screen:col-span-full screen:row-start-1 screen:mb-[var(--grid-rule-lift,0px)] screen:grid screen:grid-cols-subgrid screen:border-b-0 screen:bg-canvas"
           :class="sideways && 'folded:relative folded:top-0 folded:z-3'"
         >
           <!-- The corner keeps the column's name when the `corner` slot fills it (K350): what
@@ -849,7 +849,17 @@ watch(
             class="p-0 screen:flex screen:flex-col screen:justify-end screen:border-b screen:border-ink folded:hidden"
             :aria-label="$slots.corner ? label : undefined"
           >
-            <span class="sr-only" data-slot="grid-label">{{ label }}</span>
+            <!-- With the corner filled, a dialog over the week hides the page by aria-hidden
+                 (Reka, the aria-hidden package), which keeps every `[aria-live]` element shown:
+                 the daily target's announcement in the corner. It then hides the corner's
+                 children one by one, and the header stays with no name. `aria-live="off"`, a
+                 span's own default, keeps the name shown with it. -->
+            <span
+              class="sr-only"
+              data-slot="grid-label"
+              :aria-live="$slots.corner ? 'off' : undefined"
+              >{{ label }}</span
+            >
             <!-- What every grip's description says: its keys (K276). Hidden, it is still read. -->
             <span v-if="arrange" :id="helpId" hidden>{{ GRIP_HELP }}</span>
             <slot name="corner" />

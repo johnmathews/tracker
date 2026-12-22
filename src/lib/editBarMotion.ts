@@ -9,10 +9,9 @@
  * The bar is moved with `translate`, not `transform`: out of sight it is placed by Tailwind's
  * translate utility, which sets `translate`, and a transform would add to it rather than replace it.
  *
- * With Tracker name as the title on (K350, the bar's `data-name-title`), Edit plan's bar is the
- * week band's line in the band's place, so nothing plays: neither the bar nor the page moves, and
- * the bar's own out-of-sight slide is stopped where it would start. Folded, the page drops under
- * the groups' line at once.
+ * Off a short screen (the bar's `data-name-title`, K350, everyone's since K373), Edit plan's bar
+ * is the week band's line in the band's place, so nothing plays: neither the bar nor the page
+ * moves, and the bar's own out-of-sight slide is stopped where it would start.
  */
 
 export const EDIT_BAR_MOTION = {
@@ -63,7 +62,7 @@ export function playEditBarMotion({
   // can be cancelled.
   void getComputedStyle(bar).translate
   for (const a of bar.getAnimations?.() ?? []) a.cancel()
-  // Tracker name as the title (K350): the bar is the band's line in the band's place, so nothing
+  // Off a short screen (K350, K373): the bar is the band's line in the band's place, so nothing
   // moves, and the slide just stopped stays stopped.
   if (bar.matches('[data-name-title]')) return
   if (reduced) {

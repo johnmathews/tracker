@@ -1,17 +1,19 @@
-// Edit plan's title line, round 2 (W7, mockup 261217-edit-plan-icons, Q3 A), and round 3 (K316):
-// the line's bin moved up into Edit plan's bar, as "Delete tracker" (named "Delete tracker,
-// Strength", asked first) right after Add tracker, a BarAction for the tracker on show that
-// follows it as the screens move. The line's + went with it, and the bar has no Add of the
-// tracker's (K318): the week's + and the A key open the add page. The line keeps
-// the title, which is its own field (TitleField card, K257, K262): a press puts the cursor in it,
-// Enter or a press away saves, Escape puts the old name back. Measured in a real layout.
-import { expect, test, type Locator, type Page } from '@playwright/test'
+// Edit plan's line since the sidebar became everyone's header (K369–K373): Menu, the tracker on
+// show's name as its field (TitleField card, K257, K262; centred in the gap, K370) and the green
+// Done (K371). The tracker's own actions are the sidebar's first group, headed by the tracker on
+// show's name and following it as the screens move: Add (K368), Edit plan's Finish editing, and
+// Delete tracker (named "Delete tracker, Strength", asked first, K122). A screen's title line has
+// gone off a short screen (K350, K373), so it holds no + or bin. The name field renames the tracker:
+// a press puts the cursor in it, Enter or a press away saves, Escape puts the old name back.
+// Measured in a real layout.
+import { expect, test, type Page } from '@playwright/test'
 import {
   callUpBar,
   expectNoSidewaysScroll,
-  keyboardFocus,
   namesOn,
   openApp,
+  openSidebar,
+  pickInSidebar,
   settle,
 } from './support'
 
@@ -19,16 +21,9 @@ const screenOf = (page: Page, id: string) =>
   page.locator(`section[data-tracker="${id}"][data-planner-screen]:not([inert] *)`)
 const titleOf = (page: Page, id: string) => screenOf(page, id).locator('h2')
 const bar = (page: Page) => page.locator('[data-slot="bar"]')
-
-/**
- * Presses `target` in the sticky bar where it is, as a pointer does: Playwright's own click
- * scrolls first, which moves the page (on a touch screen, round to another tracker) and so the
- * tracker the bar's actions are for.
- */
-async function press(page: Page, target: Locator): Promise<void> {
-  const box = (await target.boundingBox())!
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-}
+const sidebar = (page: Page) => page.locator('[data-slot="sidebar"]')
+/** Edit plan's name, the field for Strength, the tracker on show (K370). */
+const field = (page: Page) => bar(page).getByTestId('name-field-exercise')
 
 /** Moves to tracker `id`'s screen by its arrow, as a person does, and waits for it to rest. */
 async function goTo(page: Page, id: string): Promise<void> {
@@ -44,103 +39,84 @@ for (const { name, viewport, touch } of [
   test.describe(name, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch })
 
-    test('the bar has Delete tracker after Add tracker, for the tracker on show, and no Add; the line has neither (K316, K318)', async ({
+    test('the sidebar’s first group is the tracker on show’s, followed as the screens move; the screens have no + or bin (K369)', async ({
       page,
     }) => {
       await openApp(page)
       await callUpBar(page)
-      const icon = viewport.width > 1000 ? 30 : 26
       for (const [id, tracker, add] of [
-        ['exercise', 'Strength', 'Add exercise to Strength'],
-        ['cardio', 'Cardio', 'Add cardio to Cardio'],
-        ['diet', 'Food', 'Add food to Food'],
+        ['exercise', 'Strength', 'Add exercise'],
+        ['cardio', 'Cardio', 'Add cardio'],
+        ['diet', 'Food', 'Add food'],
       ] as const) {
         if (id !== 'exercise') await goTo(page, id)
-        const bin = bar(page).getByRole('button', {
-          name: `Delete tracker, ${tracker}`,
-          exact: true,
-        })
-        await expect(bin).toBeVisible()
-        await expect(bin).toHaveText('Delete tracker')
-        await expect(bar(page).getByRole('button', { name: add, exact: true })).toHaveCount(0)
-        // Add tracker, then Delete tracker, their group, then Programmes, the next group's (K351);
-        // no Add of the tracker's.
-        const names = await bar(page)
-          .locator('[data-slot="bar-action"]:visible')
-          .evaluateAll((els) => els.map((el) => el.textContent!.trim()))
-        const at = names.indexOf('Add tracker')
-        expect(names.slice(at, at + 3), id).toEqual(['Add tracker', 'Delete tracker', 'Programmes'])
-        expect(
-          names.filter((n) => n.startsWith('Add ')),
-          id,
-        ).toEqual(['Add tracker'])
-        // Icons only (K336): the icon at the week's size, the name for a screen reader and the
-        // Tooltip.
-        const size = await bin.evaluate((el) => [
-          el.querySelector('svg')!.getBoundingClientRect().width,
-          el.querySelector('span')!.classList.contains('sr-only'),
-        ])
-        expect(size, id).toEqual([icon, true])
-        // The line has no + and no bin any more, worded or not.
-        const line = screenOf(page, id).locator('[data-slot="section-header"]')
-        await expect(line.getByRole('button', { name: add })).toHaveCount(0)
-        await expect(line.getByRole('button', { name: `Delete ${tracker}` })).toHaveCount(0)
-        await expect(line.getByRole('button', { name: /^Rename/ })).toHaveCount(0)
+        await openSidebar(page)
+        // Headed by the tracker's name: Add, Finish editing (in Edit plan, K372), Delete tracker.
+        const group = sidebar(page).getByRole('list', { name: tracker, exact: true })
+        await expect(group.getByRole('listitem')).toHaveCount(3)
+        await expect(group.getByTestId('sidebar-add')).toHaveText(`${add}A`)
+        await expect(group.getByTestId('sidebar-edit-plan')).toHaveText('Finish editingE')
+        await expect(group.getByTestId(`sidebar-delete-${id}`)).toHaveAccessibleName(
+          `Delete tracker, ${tracker}`,
+        )
+        await page.keyboard.press('Escape')
+        await expect(sidebar(page)).toHaveCount(0)
+        // The screen has no + and no bin, worded or not.
+        await expect(screenOf(page, id).getByRole('button', { name: /^Add / })).toHaveCount(0)
         await expect(
-          screenOf(page, id).getByRole('button', { name: 'Delete tracker' }),
+          screenOf(page, id).getByRole('button', { name: /^Delete (tracker|Strength)/ }),
         ).toHaveCount(0)
+        await expect(screenOf(page, id).getByRole('button', { name: /^Rename/ })).toHaveCount(0)
       }
     })
 
-    test('the bar’s Delete tracker asks first; Cancel keeps the tracker, focus back on it', async ({
+    test('the sidebar’s Delete tracker asks first; Cancel keeps the tracker, focus on Edit plan’s Menu', async ({
       page,
     }) => {
       await openApp(page)
       await callUpBar(page)
-      const bin = bar(page).getByRole('button', { name: 'Delete tracker, Strength' })
-      await press(page, bin)
+      await pickInSidebar(page, 'sidebar-delete-exercise')
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText('Delete Strength?')
       await dialog.getByRole('button', { name: 'Cancel' }).click()
       await expect(dialog).toHaveCount(0)
       await expect(titleOf(page, 'exercise')).toHaveText('Strength')
-      await expect(bin).toBeFocused()
+      await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
     })
 
-    test('a Tooltip on the bar’s Delete tracker leaves Escape to the dialog it opens (K336)', async ({
+    test('by the keyboard, Escape in Delete tracker’s question closes it and only it: Edit plan and the tracker stay (K336)', async ({
       page,
     }) => {
       await openApp(page)
       await callUpBar(page)
-      const bin = bar(page).getByRole('button', { name: 'Delete tracker, Strength' })
-      // Folded, focus scrolls the page and a Tooltip closes on a scroll under it: the page is
-      // kept still here to see the bubble.
-      await keyboardFocus(page, bin, true)
-      await expect(page.getByRole('tooltip')).toHaveText('Delete tracker')
+      // M opens the sidebar as Menu pressed by a key does (K372).
+      await page.keyboard.press('m')
+      await expect(sidebar(page)).toBeVisible()
+      const bin = sidebar(page).getByTestId('sidebar-delete-exercise')
+      await bin.focus()
       await page.keyboard.press('Enter')
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText('Delete Strength?')
-      await expect(page.getByRole('tooltip')).toHaveCount(0)
-      // Escape closes the dialog, and only the dialog: Edit plan stays, the tracker stays.
+      await expect(sidebar(page)).toHaveCount(0)
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await expect(page.locator('html.edit-screens')).toHaveCount(1)
       await expect(titleOf(page, 'exercise')).toHaveText('Strength')
-      await expect(bin).toBeFocused()
+      await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
     })
 
-    test('the bar’s Delete tracker ends the tracker on show; the page rests on the next, which the bar then names', async ({
+    test('the sidebar’s Delete tracker ends the tracker on show; the page rests on the next, which the line then names', async ({
       page,
     }) => {
       await openApp(page)
       await callUpBar(page)
       await goTo(page, 'cardio')
-      await press(page, bar(page).getByRole('button', { name: 'Delete tracker, Cardio' }))
+      await pickInSidebar(page, 'sidebar-delete-cardio')
       await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
       await expect(screenOf(page, 'cardio')).toHaveCount(0)
       await settle(page)
-      const next = bar(page).getByRole('button', { name: 'Delete tracker, Food' })
-      await expect(next).toBeFocused()
+      await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
+      await expect(bar(page).getByTestId('name-field-diet')).toHaveText('Food')
       // Food's screen rests just under the bar.
       const [barFoot, foodTop] = await page.evaluate(() => [
         document.querySelector('[data-slot="bar"]')!.getBoundingClientRect().bottom,
@@ -152,7 +128,7 @@ for (const { name, viewport, touch } of [
       expect(Math.abs(foodTop! - barFoot!)).toBeLessThanOrEqual(1)
     })
 
-    test('A opens the new item page for the tracker on show; closing it puts focus on the edit toggle (K318)', async ({
+    test('A opens the new item page for the tracker on show; closing it puts focus on Edit plan’s Menu (K318, K373)', async ({
       page,
     }) => {
       await openApp(page)
@@ -162,31 +138,31 @@ for (const { name, viewport, touch } of [
       await expect(page).toHaveURL(/#\/new\/cardio$/)
       await expect(page.getByRole('dialog').getByTestId('item-type')).toHaveText('New cardio')
       await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
-      await expect(bar(page).locator('[data-slot="edit-toggle"]')).toBeFocused()
+      await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
       await expect(page.locator('html.edit-screens')).toHaveCount(1)
     })
   })
 }
 
-test.describe('a laptop, 1280×800: the title renames the tracker (TitleField)', () => {
+test.describe('a laptop, 1280×800: Edit plan’s name renames the tracker (TitleField)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  const field = (page: Page) => titleOf(page, 'exercise').getByTestId('name-field-exercise')
-
-  test('outside Edit plan the title is plain text', async ({ page }) => {
+  test('outside Edit plan the name is plain text', async ({ page }) => {
     await openApp(page)
+    await expect(page.getByTestId('band-name')).toHaveText('Strength')
+    await expect(page.locator('[data-slot="week-band"]').getByRole('textbox')).toHaveCount(0)
     await expect(titleOf(page, 'exercise')).toHaveText('Strength')
     await expect(titleOf(page, 'exercise').getByRole('textbox')).toHaveCount(0)
   })
 
-  test('a press puts the cursor in the title, with no ring and no fill; Enter saves', async ({
+  test('a press puts the cursor in the name, with no ring and no fill; Enter saves', async ({
     page,
   }) => {
     await openApp(page)
     await callUpBar(page)
-    const before = (await titleOf(page, 'exercise').boundingBox())!
+    const before = (await field(page).boundingBox())!
     await expect(
-      titleOf(page, 'exercise').getByRole('textbox', { name: 'Tracker name, Strength' }),
+      bar(page).getByRole('textbox', { name: 'Tracker name, Strength', exact: true }),
     ).toHaveCSS('cursor', 'text')
     await field(page).click()
     await expect(field(page)).toBeFocused()
@@ -198,13 +174,11 @@ test.describe('a laptop, 1280×800: the title renames the tracker (TitleField)',
     await page.keyboard.press('Enter')
     await expect(field(page)).not.toBeFocused()
     await expect(titleOf(page, 'exercise')).toHaveText('Strength and core')
-    // Edit plan stays on, the line where it was.
+    // Edit plan stays on, the name on the line where it was.
     await expect(page.locator('html.edit-screens')).toHaveCount(1)
-    const after = (await titleOf(page, 'exercise').boundingBox())!
+    const after = (await field(page).boundingBox())!
     expect(after.y).toBeCloseTo(before.y, 0)
-    await expect(
-      bar(page).getByRole('button', { name: 'Delete tracker, Strength and core' }),
-    ).toBeVisible()
+    await expect(field(page)).toHaveAccessibleName('Tracker name, Strength and core')
   })
 
   test('Escape puts the old name back and keeps Edit plan on', async ({ page }) => {
@@ -213,20 +187,20 @@ test.describe('a laptop, 1280×800: the title renames the tracker (TitleField)',
     await field(page).click()
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.type('Legs')
-    await expect(titleOf(page, 'exercise')).toHaveText('Legs')
+    await expect(field(page)).toHaveText('Legs')
     await page.keyboard.press('Escape')
+    await expect(field(page)).toHaveText('Strength')
     await expect(titleOf(page, 'exercise')).toHaveText('Strength')
     await expect(field(page)).not.toBeFocused()
     await expect(page.locator('html.edit-screens')).toHaveCount(1)
   })
 
-  test('by keyboard: Tab reaches the title with the focus ring; typing renames, Enter saves', async ({
+  test('by keyboard: Tab from Menu reaches the name with the focus ring; typing renames, Enter saves', async ({
     page,
   }) => {
     await openApp(page)
     await callUpBar(page)
-    // From the bar's last action, Tab goes into the first screen, its title first.
-    await page.getByTestId('profile-button').focus()
+    await page.getByTestId('bar-sidebar-toggle').focus()
     await page.keyboard.press('Tab')
     await expect(field(page)).toBeFocused()
     await expect(field(page)).toHaveCSS('outline-style', 'solid')
@@ -246,20 +220,19 @@ test.describe('a laptop, 1280×800: the title renames the tracker (TitleField)',
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Enter')
     await expect(field(page)).toHaveAttribute('aria-invalid', 'true')
-    await expect(screenOf(page, 'exercise').getByText('Enter a name.')).toBeVisible()
+    await expect(bar(page).getByText('Enter a name.')).toBeVisible()
     await expect(field(page)).toBeFocused()
-    await page.getByTestId('week-label').click()
+    // A press on the page's margin, clear of every control.
+    await page.mouse.click(4, 600)
+    await expect(field(page)).toHaveText('Strength')
     await expect(titleOf(page, 'exercise')).toHaveText('Strength')
-    await expect(screenOf(page, 'exercise').getByText('Enter a name.')).toHaveCount(0)
+    await expect(bar(page).getByText('Enter a name.')).toHaveCount(0)
   })
 })
 
-// Edit plan's bar holds one more action than the week's, Delete tracker after Add tracker
-// (K316, K318). On a laptop they must all stay in
-// the window, whole, with Ask on and on another week too (View current week after the week),
-// never pushing Profile past the window's edge (K317). At 1280 × 800 on this week, with Ask, they
-// keep one row, so the bar stays the band's height (K306): icons only (K336), and with Names
-// under the icons too, every name uncut.
+// Edit plan's line on a laptop: Menu, the name and Done, and "View current week" after the name on
+// another week (K370, K371). Each stays whole in the window, on one line the band's height, with
+// Ask on (which no longer adds to the line) and with Names under the icons too, every name uncut.
 for (const named of [false, true])
   for (const { width, height, week } of [
     { width: 1280, height: 800, week: 'this' },
@@ -267,7 +240,7 @@ for (const named of [false, true])
     { width: 1024, height: 768, week: 'this' },
     { width: 1440, height: 900, week: 'another' },
   ]) {
-    test(`at ${width}×${height} with Ask on, on ${week} week, ${named ? 'with names' : 'icons only'}, Edit plan's bar keeps every action whole in the window (K317)`, async ({
+    test(`at ${width}×${height} with Ask on, on ${week} week, ${named ? 'with names' : 'icons only'}, Edit plan's line keeps Menu, the name and Done whole in the window on one line (K370, K371)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height })
@@ -275,103 +248,45 @@ for (const named of [false, true])
       await callUpBar(page)
       if (week === 'another') {
         await page.keyboard.press('ArrowLeft')
-        await expect(page.getByTestId('this-week-button')).toBeVisible()
+        await expect(bar(page).getByTestId('this-week-button')).toBeVisible()
         await settle(page)
       }
-      const actions = bar(page).locator('[data-slot="bar-action"]')
-      await expect(actions).toHaveCount(8)
-      for (const action of await actions.all()) {
-        const box = (await action.boundingBox())!
-        const name = (await action.textContent())!.trim()
-        expect(box.x, `${name}'s left`).toBeGreaterThanOrEqual(0)
-        expect(box.x + box.width, `${name}'s right`).toBeLessThanOrEqual(width)
-        const look = await action.evaluate((el) => {
+      const parts = [
+        page.getByTestId('bar-sidebar-toggle'),
+        field(page),
+        ...(week === 'another' ? [bar(page).getByTestId('this-week-button')] : []),
+        page.getByTestId('bar-done'),
+      ]
+      const tops: number[] = []
+      for (const part of parts) {
+        const box = (await part.boundingBox())!
+        const label = (await part.getAttribute('aria-label')) ?? (await part.textContent())
+        expect(box.x, `${label}'s left`).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${label}'s right`).toBeLessThanOrEqual(width)
+        tops.push(box.y + box.height / 2)
+      }
+      // One line: every part centred on the same line, within a pixel.
+      for (const top of tops) expect(Math.abs(top - tops[0]!)).toBeLessThanOrEqual(1)
+      // Icons only, Menu's and Done's names are for a screen reader and the Tooltip; with names,
+      // each shows whole under its icon.
+      for (const [id, text] of [
+        ['bar-sidebar-toggle', 'Menu'],
+        ['bar-done', 'Done'],
+      ] as const) {
+        const look = await page.getByTestId(id).evaluate((el) => {
           const r = el.getBoundingClientRect()
           const icon = el.querySelector('svg')!.getBoundingClientRect()
-          const span = el.querySelector('span')!
+          const span = [...el.querySelectorAll('span')].find((s) => s.textContent!.trim() !== '')
           return {
             iconInside: icon.left >= r.left - 0.5 && icon.right <= r.right + 0.5,
-            hidden: span.classList.contains('sr-only'),
-            cut: span.scrollWidth > span.clientWidth + 0.5,
+            text: el.textContent!.trim(),
+            cut: span ? span.scrollWidth > span.clientWidth + 0.5 : false,
           }
         })
-        expect(look.iconInside, `${name}'s icon`).toBe(true)
-        // Icons only, the name is for a screen reader and the Tooltip; with names, it shows whole.
-        if (named) expect([look.hidden, look.cut], `${name}'s name`).toEqual([false, false])
-        else expect(look.hidden, `${name}'s name`).toBe(true)
+        expect(look.iconInside, `${text}'s icon`).toBe(true)
+        if (named) expect([look.text, look.cut], `${text}'s name`).toEqual([text, false])
+        else expect(look.text, `${text}'s name`).toBe('')
       }
       await expectNoSidewaysScroll(page)
-      if (width === 1280 && week === 'this') {
-        const tops = await actions.evaluateAll((els) =>
-          els.map((el) => Math.round(el.getBoundingClientRect().top)),
-        )
-        expect(new Set(tops).size, 'one row').toBe(1)
-      }
     })
   }
-
-// The actions in three groups (K351, request point 6): [Add tracker, Delete tracker] [Programmes,
-// Ask] [Settings, Print…, Full screen, Profile], a gap between groups wider than the gap inside
-// one, on the week's bar floated by the keyboard and in Edit plan. The tab order is the groups'.
-test.describe('a laptop, 1280×800, with Ask on', () => {
-  test.use({ viewport: { width: 1280, height: 800 } })
-
-  /** The gaps between the visible actions, left to right, in px. */
-  async function gaps(page: Page): Promise<number[]> {
-    const boxes = await bar(page)
-      .locator('[data-slot="bar-action"]:visible')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))
-    return boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i]!.right))
-  }
-
-  test('the bar’s actions sit in three groups, Ask after Programmes, the tab stops the groups’ order (K336, K351)', async ({
-    page,
-  }) => {
-    await openApp(page, { ask: true })
-    const actions = bar(page).locator('[data-slot="bar-action"]')
-    // On the week, the bar the keyboard floats.
-    await expect(actions).toHaveText([
-      'Programmes',
-      'Ask',
-      'Settings',
-      'Print…',
-      'Full screen',
-      'Profile',
-    ])
-    await page.getByTestId('programmes-button').focus()
-    await page.keyboard.press('Tab')
-    await expect(page.getByTestId('ask-button')).toBeFocused()
-    await page.keyboard.press('Tab')
-    await expect(page.getByTestId('settings-button')).toBeFocused()
-    await page.keyboard.press('Tab')
-    await expect(bar(page).getByRole('button', { name: 'Print…' })).toBeFocused()
-    await page.keyboard.press('Escape')
-    // In Edit plan, the tracker's group first.
-    await callUpBar(page)
-    await expect(actions).toHaveText([
-      'Add tracker',
-      'Delete tracker',
-      'Programmes',
-      'Ask',
-      'Settings',
-      'Print…',
-      'Full screen',
-      'Profile',
-    ])
-    await expect(bar(page).locator('[data-slot="bar-group"]')).toHaveCount(3)
-    // 8u inside a group, 32u between groups: u is 1 at 1280×800.
-    expect(await gaps(page)).toEqual([8, 32, 8, 32, 8, 8, 8])
-    await page.getByTestId('add-tracker-button').focus()
-    for (const next of [
-      'bar-delete-exercise',
-      'programmes-button',
-      'ask-button',
-      'settings-button',
-    ]) {
-      await page.keyboard.press('Tab')
-      await expect(page.getByTestId(next)).toBeFocused()
-    }
-    await page.keyboard.press('Shift+Tab')
-    await expect(page.getByTestId('ask-button')).toBeFocused()
-  })
-})

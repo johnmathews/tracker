@@ -27,6 +27,11 @@ const props = withDefaults(
      * Otherwise the title is the dialog's heading, an h2.
      */
     kicker?: boolean
+    /**
+     * The title for screen readers only, on every screen: the new item page, whose Name field
+     * starts the head (K367). It still names the dialog.
+     */
+    titleHidden?: boolean
     /** `page` 960u wide, `wide` 1120u (Settings, K339), `narrow` 720u (Profile, K339). */
     width?: PageDialogVariants['width']
     /** `full` the window's height less the margins; `fit` as tall as its content, up to that. */
@@ -194,9 +199,11 @@ function onCloseAutoFocus(event: Event): void {
                 :as="kicker ? 'p' : 'h2'"
                 class="min-w-0"
                 :class="
-                  kicker
-                    ? 'label text-(length:--set-label) leading-snug text-ink-secondary folded:sr-only'
-                    : 'title-2 text-(length:--set-h2) leading-tight text-ink'
+                  titleHidden
+                    ? 'sr-only'
+                    : kicker
+                      ? 'label text-(length:--set-label) leading-snug text-ink-secondary folded:sr-only'
+                      : 'title-2 text-(length:--set-h2) leading-tight text-ink'
                 "
                 >{{ title }}</DialogTitle
               >

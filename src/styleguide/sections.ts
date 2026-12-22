@@ -49,6 +49,7 @@ import TranscriptSection from './sections/TranscriptSection.vue'
 import AnswerProgressSection from './sections/AnswerProgressSection.vue'
 import QuotaChipSection from './sections/QuotaChipSection.vue'
 import SidePanelSection from './sections/SidePanelSection.vue'
+import SidebarSection from './sections/SidebarSection.vue'
 import HistoryListSection from './sections/HistoryListSection.vue'
 
 /**
@@ -105,7 +106,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-bar-action',
     title: 'BarAction',
     summary:
-      'A tile in the Header for one of its actions: a Lucide icon with its name under it, as big as the week below it.',
+      'A tile for one of the Header’s actions: a Lucide icon with its name under it, as big as the week below it. Unused in the app since K373: the Sidebar holds the actions.',
     component: BarActionSection,
   },
   {
@@ -293,7 +294,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-section-header',
     title: 'SectionHeader',
     summary:
-      'The heading over a WeekGrid: the tracker’s name in serif, in Edit plan with its pen, Add and Delete tracker.',
+      'The heading over a WeekGrid: the tracker’s name in serif, in Edit plan its own field with the daily target after it; on a phone on its side, Menu, the name and the week (K374).',
     component: SectionHeaderSection,
   },
   {
@@ -421,6 +422,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'A full-height panel beside the page that hides to a strip of icons, and becomes a drawer over the page on a phone; the Ask page keeps its history in it.',
     component: SidePanelSection,
+  },
+  {
+    id: 'sg-sidebar',
+    title: 'Sidebar',
+    summary:
+      'The app’s actions in a drawer from the left over the week, opened by Menu for everyone: the tracker on show’s under its name, then every tracker’s, then the person’s at the foot (K369, K373); on a phone on its side, a column per group (K374).',
+    component: SidebarSection,
   },
   {
     id: 'sg-history-list',

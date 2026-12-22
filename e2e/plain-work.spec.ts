@@ -1,16 +1,18 @@
 // The Work chart on a plain tracker (K289, K291; mockup 261216-plan-changes-from-a-day, option 4C),
 // at phone width: Push Ups' page ends its plan with its chart, each week labelled by its Monday's
 // date, this week's planned and done as the server counts them (spec §7: 3 × 12 on Monday and
-// Tuesday, 3 × 15 from Wednesday, three times a week, plans 127 reps); and Work, the up-trend icon
-// at the week band's right end (W2, 1A), opens the tracker's Work page, its total in reps and the
-// sentence naming what it leaves out, then a chart per activity.
-import { expect, test } from '@playwright/test'
+// Tuesday, 3 × 15 from Wednesday, three times a week, plans 127 reps); and the sidebar's Progress,
+// the up-trend icon (K372, once Work at the week band's right end, W2), opens the tracker's Work
+// page, its total in reps and the sentence naming what it leaves out, then a chart per activity.
+import { expect, test, type Page } from '@playwright/test'
 import {
   PLAIN_PUSH_UPS as PUSH_UPS,
   expectNoSidewaysScroll,
+  menuBox,
   openApp,
   servePlainWork as serveWork,
   settle,
+  sidebarSettled,
 } from './support'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
@@ -51,24 +53,29 @@ test('Push Ups’ page ends its plan with its Work chart, labelled by date (K289
   await expectNoSidewaysScroll(page)
 })
 
-test('Work by the week opens the tracker’s Work page: the total, what it leaves out, then each activity (K289, W2)', async ({
+/**
+ * Opens the sidebar by a finger's tap on Menu where it is (Playwright's own tap scrolls first,
+ * through the band).
+ */
+async function tapMenu(page: Page): Promise<void> {
+  const box = await menuBox(page)
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  await sidebarSettled(page)
+}
+
+test('the sidebar’s Progress opens the tracker’s Work page: the total, what it leaves out, then each activity (K289, K372)', async ({
   page,
 }) => {
   await openApp(page, { exercises: [PUSH_UPS] })
   await serveWork(page)
-  // The band's up-trend icon, named for the tracker on show; the title line has no Work.
-  const link = page
-    .locator('[data-slot="week-band"]')
-    .getByRole('link', { name: 'Work for Strength' })
-  await expect(link).toHaveText('')
-  await expect(link).toHaveAttribute('data-testid', 'work-link-exercise')
+  // The sidebar's Progress, named for the tracker on show; the title line has no Work.
   await expect(
     page.locator('[data-slot="section-header"] a:visible', { hasText: 'Work' }),
   ).toHaveCount(0)
-  // Food has no amounts, so no Work.
-  await expect(page.getByTestId('work-link-diet')).toHaveCount(0)
-  await expect(page.getByTestId('line-work-diet')).toHaveCount(0)
-  // A finger's tap where it is (Playwright's own tap scrolls first, through the band).
+  await tapMenu(page)
+  const link = page.locator('[data-slot="sidebar"]').getByTestId('sidebar-progress')
+  await expect(link).toHaveAccessibleName('Progress of Strength')
+  await expect(link).toHaveAttribute('href', '#/work/exercise')
   const box = (await link.boundingBox())!
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page).toHaveURL(/#\/work\/exercise$/)
@@ -104,10 +111,19 @@ test('Work by the week opens the tracker’s Work page: the total, what it leave
     .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
   expect(new Set(lefts).size).toBe(1)
   await expectNoSidewaysScroll(page)
-  // Back to the week, focus on the icon that opened it.
+  // Back to the week, focus on Menu, whose sidebar opened it (K373).
   await view.getByTestId('back-to-week').click()
   await settle(page)
-  await expect(page.getByRole('link', { name: 'Work for Strength' })).toBeFocused()
+  await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
+  // Food has no amounts, so its sidebar has no Progress.
+  for (const id of ['cardio', 'diet']) {
+    await page.locator(`[data-testid="to-${id}"]:not([inert] *)`).click()
+    await settle(page)
+  }
+  await expect(page.getByTestId('band-name')).toHaveText('Food')
+  await tapMenu(page)
+  await expect(page.getByTestId('sidebar-add')).toBeVisible()
+  await expect(page.getByTestId('sidebar-progress')).toHaveCount(0)
 })
 
 test('offline, with nothing read yet, the activity’s page says it can’t load the chart', async ({

@@ -1,3 +1,4 @@
+import { openSidebar, pickInSidebar, sidebarItem } from '@/lib/__tests__/sidebarKit'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -98,11 +99,10 @@ async function answer(name: string): Promise<void> {
   await settle()
 }
 
-/** The Settings IconButton in the Header, and opening the popover from it. */
-function settingsButton() {
-  return wrapper.get('[data-testid="settings-button"]')
+/** The week band's Menu, which opens the sidebar and takes focus back from its pages (K369). */
+function bandMenu() {
+  return wrapper.get('[data-testid="band-sidebar-toggle"]')
 }
-/** Back from the Settings page to the week, as its link goes. */
 /**
  * The whole document: an item's page and the new item page are in the PageDialog (K319), which
  * Reka teleports to <body>, out of the wrapper.
@@ -117,6 +117,7 @@ async function closeSheet(): Promise<void> {
   await settle()
 }
 
+/** Back from the Settings page to the week, as its link goes. */
 async function backToWeek(): Promise<void> {
   location.hash = '#/'
   await settle()
@@ -128,7 +129,7 @@ async function backToWeek(): Promise<void> {
  */
 async function openSettings(tab?: SettingsTab): Promise<void> {
   if (location.hash.startsWith('#/settings')) await backToWeek()
-  await settingsButton().trigger('click')
+  await pickInSidebar('sidebar-settings')
   await settle()
   if (!tab) return
   await doc().get(`[data-testid="settings-tab-${tab}"]`).trigger('mousedown')
@@ -166,15 +167,10 @@ async function askRemove(section: string, id: string): Promise<void> {
   await settle()
 }
 
-/** Opens the new item page from a tracker's Add button, on its title line (K104, K113). */
-/** Edit plan's Add for `tracker`: its screen on show and the A key, as the bar has no Add (K318). */
+/** Add for `tracker`: its screen on show and the A key, as the sidebar's Add does (K318, K369). */
 async function openAdd(tracker = 'exercise') {
   showScreen(tracker)
   await flushPromises()
-  // jsdom lays nothing out: the bar's Delete tracker has a box, as it does on a laptop.
-  ;(
-    wrapper.get(`[data-slot="bar"] [data-testid="bar-delete-${tracker}"]`).element as HTMLElement
-  ).getClientRects = () => [{ width: 84, height: 60 }] as unknown as DOMRectList
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }))
   await settle()
   doc().get('[data-testid="new-item-page"]')
@@ -271,12 +267,16 @@ describe('App', () => {
 
   it('gives Edit plan rows no Stepper and no Edit button: the name opens the page (K104)', async () => {
     await mountConfig()
-    expect(wrapper.find('[data-testid="exercise-grid"] [role="spinbutton"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="diet-grid"] [role="spinbutton"]').exists()).toBe(false)
-    // (The edit toggle, "Edit plan", is no row's.)
     expect(
-      wrapper.find('button[aria-label^="Edit "]:not([data-slot="edit-toggle"])').exists(),
+      wrapper.find('[data-testid="exercise-grid"] [role="rowheader"] [role="spinbutton"]').exists(),
     ).toBe(false)
+    expect(
+      wrapper.find('[data-testid="diet-grid"] [role="rowheader"] [role="spinbutton"]').exists(),
+    ).toBe(false)
+    // The grid's one Stepper is the daily target, in its corner (K350).
+    expect(wrapper.findAll('[data-testid="exercise-grid"] [role="spinbutton"]')).toHaveLength(1)
+    wrapper.get('[data-testid="exercise-grid"] [data-testid="exercise-a-day"]')
+    expect(wrapper.find('button[aria-label^="Edit "]').exists()).toBe(false)
   })
 
   it('draws the marks in the set chosen in Settings, and the device remembers it', async () => {
@@ -420,13 +420,10 @@ describe('App', () => {
     expect(rowCells('Squats')).toHaveLength(0)
   })
 
-  it('prints via window.print', async () => {
+  it('prints via window.print from the sidebar’s Print…', async () => {
     mountApp()
     const print = vi.spyOn(window, 'print').mockImplementation(() => {})
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Print…')!
-      .trigger('click')
+    await pickInSidebar('sidebar-print')
     expect(print).toHaveBeenCalledOnce()
   })
 
@@ -911,7 +908,8 @@ describe('the Settings page', () => {
     await closeSheet()
     expect(doc().find(PANEL).exists()).toBe(false)
     expect(location.hash).toBe('')
-    expect(document.activeElement).toBe(settingsButton().element)
+    // The sidebar that opened it has gone, so focus goes to Menu.
+    expect(document.activeElement).toBe(bandMenu().element)
   })
 
   it('opens before the account has loaded, offline with nothing cached (F17)', async () => {
@@ -945,7 +943,7 @@ describe('the Settings page', () => {
     expect(wrapper.get(PANEL).get('a[href="#/"]').attributes('aria-label')).toBe('Back to the week')
     await backToWeek()
     expect(wrapper.find(PANEL).exists()).toBe(false)
-    expect(document.activeElement).toBe(settingsButton().element)
+    expect(document.activeElement).toBe(bandMenu().element)
   })
 
   it('opens straight from a #/settings address, over the week', async () => {
@@ -1036,14 +1034,14 @@ describe('the Settings page', () => {
     expect(shownTab()).toEqual(['Appearance', ['Appearance']])
   })
 
-  it('returns focus to the bar’s Settings button from any tab', async () => {
+  it('returns focus to Menu from any tab', async () => {
     mountApp()
     await openSettings('connections')
     expect(location.hash).toBe('#/settings/connections')
     await backToWeek()
     expect(doc().find(PANEL).exists()).toBe(false)
-    expect(document.activeElement).toBe(settingsButton().element)
-    // The bar opens Settings on its first tab again.
+    expect(document.activeElement).toBe(bandMenu().element)
+    // The sidebar opens Settings on its first tab again.
     await openSettings()
     expect(location.hash).toBe('#/settings')
     expect(shownTab()).toEqual(['Appearance', ['Appearance']])
@@ -1213,12 +1211,13 @@ describe('export and import', () => {
       return 'blob:x'
     })
     URL.revokeObjectURL = vi.fn<(url: string) => void>()
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     mountApp()
     await rowCells('Squats')[2]!.trigger('click')
     await rowCells('Squats')[3]!.trigger('click')
     await rowCells('Squats')[3]!.trigger('click')
     await openSettings('data')
+    // Once Settings is open: the sidebar's Settings is a link, which a press follows.
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await button('Export').trigger('click')
     // Export reads Ask's conversations from the server first.
     await flushPromises()
@@ -1252,7 +1251,6 @@ describe('export and import', () => {
       return 'blob:x'
     })
     URL.revokeObjectURL = vi.fn<(url: string) => void>()
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     mountApp()
     const arranged = { order: ['history', 'notes', 'details', 'plan'], hidden: ['details'] }
     usePlannerStore().setArrangement('strength', {
@@ -1260,6 +1258,7 @@ describe('export and import', () => {
       hidden: ['details'],
     })
     await openSettings('data')
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await button('Export').trigger('click')
     // Export reads the server's export for Ask's history first.
     await flushPromises()
@@ -1588,7 +1587,6 @@ describe('export and import with the sample data', () => {
       return 'blob:sample'
     })
     URL.revokeObjectURL = vi.fn<(url: string) => void>()
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     api.stall('GET', '/state') // show the cache, as the browser does before the server answers
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -1600,6 +1598,8 @@ describe('export and import with the sample data', () => {
         .map((n) => n.text()),
     ).toEqual(['Push-ups', 'Pull-ups', 'Squats', 'Kettlebell halos', 'Plank'])
     await openSettings('data')
+    // Once Settings is open: the sidebar's Settings is a link, which a press follows.
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await button('Export').trigger('click')
     await flushPromises()
     return JSON.parse(await blob!.text())
@@ -1857,24 +1857,41 @@ describe('config mode and weekly plans', () => {
     expect(rowCells('Squats')[0]!.attributes('aria-pressed')).toBe('true')
 
     await toggle.trigger('click')
-    // In Edit plan the same hidden button reads "Done"; no action in the bar does (K91).
+    // In Edit plan the same hidden button reads "Done" (K91).
     const done = wrapper.get('[data-testid="edit-plan-button"]')
     expect(done.text()).toBe('Done')
     expect(done.classes()).toContain('sr-only')
-    expect(wrapper.findAll('[data-slot="bar-action"]').map((b) => b.text())).not.toContain('Done')
     expect(wrapper.find('button[aria-label="Edit Squats"]').exists()).toBe(false)
     // No Remove on the rows either: an item comes off the week on its page (K120).
     expect(wrapper.find('button[aria-label^="Remove"]').exists()).toBe(false)
-    // The bar holds Delete tracker for the tracker on show and no Add (K318).
-    expect(wrapper.find('[data-testid="bar-delete-exercise"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="bar-add-exercise"]').exists()).toBe(false)
+    // The bar is one line: Menu, the tracker's name and the green Done, with no actions (K370,
+    // K371).
+    const bar = wrapper.get('[data-slot="bar"]')
+    bar.get('[data-testid="bar-sidebar-toggle"]')
+    bar.get('[data-testid="name-field-exercise"]')
+    expect(bar.get('[data-testid="bar-done"]').attributes('aria-label')).toBe(
+      'Done, leave Edit plan',
+    )
+    expect(bar.find('[data-testid^="bar-delete-"]').exists()).toBe(false)
+    expect(bar.find('[data-testid^="bar-add-"]').exists()).toBe(false)
+    // Delete tracker and Add are the sidebar's, for the tracker on show (K369).
+    await openSidebar()
+    expect(sidebarItem('sidebar-delete-exercise')).not.toBeNull()
+    expect(sidebarItem('sidebar-add')).not.toBeNull()
+    expect(sidebarItem('sidebar-edit-plan')!.textContent).toContain('Finish editing')
   })
 
-  it('fixes the week above the screens once, as the page’s h1, with a hairline under it once scrolled (K88)', async () => {
+  it('fixes the week band above the screens once, the week its h1 for a screen reader, with a hairline under it once scrolled (K88)', async () => {
     mountApp()
     const band = wrapper.get('[data-slot="week-band"]')
     expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['19–25 October'])
-    expect(band.get('h1').text()).toBe('19–25 October')
+    const title = band.get('h1')
+    expect(title.text()).toBe('19–25 October')
+    expect(title.attributes('data-slot')).toBe('week-band-title')
+    expect(title.classes()).toContain('sr-only')
+    // On screen the band names the tracker on show, after Menu (K350, K373).
+    band.get('[data-testid="band-sidebar-toggle"]')
+    expect(band.get('[data-testid="band-name"]').text()).toBe('Strength')
     // Before the screens, so it is not bound inside the first one.
     expect(band.element.nextElementSibling?.getAttribute('aria-labelledby')).toBe(
       'tracker-exercise-heading',
@@ -1884,7 +1901,6 @@ describe('config mode and weekly plans', () => {
         'full:sticky',
         'full:top-0',
         'full:bg-canvas',
-        'full:text-center',
         'full:h-(--week-band)',
         'full:data-under:border-line',
         'short:sr-only',
@@ -1901,28 +1917,21 @@ describe('config mode and weekly plans', () => {
     await vi.waitFor(() => expect(band.attributes('data-under')).toBeUndefined())
   })
 
-  it('sets the daily targets on the title lines, without the week beside them (K56)', async () => {
+  it('sets the daily targets in each grid’s corner on a laptop, without the week beside them (K56, K350)', async () => {
     mountApp()
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     expect(button('Copy plan to next week')).toBeUndefined()
+    // The title line is for a screen reader only, so the Stepper is in the grid's empty corner.
+    wrapper.get('[data-testid="exercise-grid"] [data-testid="exercise-a-day"]')
+    wrapper.get('[data-testid="diet-grid"] [data-testid="diet-a-day"]')
     const header = (id: string) => wrapper.get(`#${id}`).element.closest('header')!
-    expect(
-      header('tracker-exercise-heading').querySelector('[data-testid="exercise-a-day"]'),
-    ).not.toBeNull()
-    expect(
-      header('tracker-diet-heading').querySelector('[data-testid="diet-a-day"]'),
-    ).not.toBeNull()
+    expect(header('tracker-diet-heading').querySelector('[data-testid="diet-a-day"]')).toBeNull()
     expect([target('exercise-a-day'), target('diet-a-day')]).toEqual(['3', '2'])
-    // Centred on the title line (K62): the Stepper alone, reading "2 per day" (K63), its label
-    // kept for a screen reader. On screen the line is three columns like the Header's.
+    // The Stepper alone, reading "2 per day" (K63), its label kept for a screen reader.
     const foods = wrapper.get('[data-testid="diet-a-day"]')
     expect(foods.get('label').text()).toBe('Foods a day')
     expect(foods.get('label').classes()).toContain('sr-only')
     expect(foods.get('[data-slot="stepper-suffix"]').text()).toBe('per day')
-    expect(header('tracker-diet-heading').className).toContain(
-      'screen:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
-    )
-    expect(header('tracker-diet-heading').className).toContain('folded:flex')
   })
 
   it('keeps each daily target to 1–8 and saves it', async () => {
@@ -1989,7 +1998,7 @@ describe('config mode and weekly plans', () => {
     expect(trackerView('exercise').items.map((e) => e.name)).toContain('Squats')
   })
 
-  it('opens Add in the PageDialog over Edit plan, and comes back with focus on the edit toggle (K104, K319, K318)', async () => {
+  it('opens Add in the PageDialog over Edit plan, and comes back with focus on Menu (K104, K319, K318, K369)', async () => {
     await mountConfig()
     const add = await openAdd('diet')
     expect(location.hash).toBe('#/new/diet')
@@ -2000,9 +2009,9 @@ describe('config mode and weekly plans', () => {
     await typeTitle(add.get('[data-testid="item-name-field"]'), 'Beans')
     await submit(add)
     expect(location.hash).toBe('')
-    expect(document.activeElement).toBe(
-      wrapper.get('[data-slot="edit-toggle"][data-place="bar"]').element,
-    )
+    // Edit plan's line's Menu, the line naming the tracker added to.
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="bar-sidebar-toggle"]').element)
+    expect(wrapper.find('[data-testid="name-field-diet"]').exists()).toBe(true)
     // Signing out from the page lands on the sign-in screen, and the address forgets it.
     await openAdd()
     await useSessionStore().logout()
@@ -2049,9 +2058,7 @@ describe('config mode and weekly plans', () => {
     // Closing goes back to Edit plan, as from one new item.
     await closeSheet()
     expect(location.hash).toBe('')
-    expect(document.activeElement).toBe(
-      wrapper.get('[data-slot="edit-toggle"][data-place="bar"]').element,
-    )
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="bar-sidebar-toggle"]').element)
   })
 
   it('adds an exercise with sets from the new item page (K104)', async () => {

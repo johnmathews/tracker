@@ -3,8 +3,9 @@ import { onBeforeUnmount, onMounted } from 'vue'
 /**
  * Whether a key press belongs to something else, so a shortcut leaves it alone (K91): typing in a
  * field, a press with Ctrl, ⌘ or Alt (the browser's and the system's own shortcuts), a held key
- * repeating, a key mid-composition, one a handler already took, and any key while a dialog or a
- * popover is open, which has its own keys (Esc closes it).
+ * repeating, a key mid-composition, one a handler already took, and any key while a dialog, a
+ * menu or a popover is open, which has its own keys (Esc closes it, and only it: Edit's menu in
+ * Edit plan, K369).
  */
 export function ownedElsewhere(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing) return true
@@ -17,7 +18,7 @@ export function ownedElsewhere(event: KeyboardEvent): boolean {
     return true
   return (
     document.querySelector(
-      '[role="dialog"], [role="alertdialog"], [data-slot="popover-content"]',
+      '[role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="popover-content"]',
     ) !== null
   )
 }

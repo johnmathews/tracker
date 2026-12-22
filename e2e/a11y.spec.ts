@@ -14,7 +14,9 @@ import {
   expectNoSidewaysScroll,
   keyboardFocus,
   openApp,
+  openSidebar,
   openAsk,
+  pickInSidebar,
   openSignIn,
   openSignUp,
   openForgot,
@@ -24,6 +26,7 @@ import {
   servePlainWork,
   settle,
   namesOn,
+  sidebarSettled,
 } from './support'
 import { openEditWithDeadlift, openEditWithLegsRest, openNewWithActivity } from './builder-support'
 
@@ -115,6 +118,43 @@ test.describe('the app passes axe', () => {
     }
   }
 
+  // The sidebar (K369), open over the week, and Edit plan's green Done (K371): on a laptop and a
+  // phone; and a phone on its side, its sidebar a column per group and Done on each line (K374).
+  for (const theme of THEMES) {
+    for (const [width, height] of [
+      [1280, 900],
+      [390, 844],
+    ] as const) {
+      test(`the sidebar open, ${width}×${height}, ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openApp(page, { theme, ask: true })
+        await page.getByTestId('band-sidebar-toggle').click()
+        await sidebarSettled(page)
+        await expectNoAxeViolations(page)
+      })
+    }
+    test(`Edit plan’s Done, desktop, ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await openApp(page, { theme })
+      await callUpBar(page)
+      await expect(page.getByTestId('bar-done')).toBeVisible()
+      await expectNoAxeViolations(page)
+    })
+    test(`a phone on its side, the sidebar open, then Edit plan’s line, ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await openApp(page, { theme, ask: true })
+      await openSidebar(page)
+      await expectNoAxeViolations(page)
+      await page.keyboard.press('Escape')
+      await page.locator('[data-slot="sidebar"]').waitFor({ state: 'detached' })
+      await callUpBar(page)
+      await expect(page.locator('[data-slot="line-done"]:visible').first()).toBeVisible()
+      await expectNoAxeViolations(page)
+    })
+  }
+
   for (const theme of THEMES) {
     test(`week view, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
@@ -125,7 +165,7 @@ test.describe('the app passes axe', () => {
     test(`week view in Edit plan, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
-      // The edit toggle opens Edit plan (1A).
+      // The sidebar's Edit plan opens it (K369).
       await callUpBar(page)
       await expectNoAxeViolations(page)
     })
@@ -136,7 +176,8 @@ test.describe('the app passes axe', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
-      await page.getByRole('button', { name: 'Next week' }).click()
+      // Edit plan's line has no week arrows: → moves the week (K370).
+      await page.keyboard.press('ArrowRight')
       await expect(page.getByTestId('this-week-button')).toBeVisible()
       await expectNoAxeViolations(page)
       // Out of Edit plan: the band's own (K130).
@@ -148,8 +189,8 @@ test.describe('the app passes axe', () => {
     test(`the Settings dialog, every tab, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
-      await callUpBar(page)
-      await page.getByRole('button', { name: /Settings/ }).click()
+      // The sidebar's Settings (K369).
+      await pickInSidebar(page, 'sidebar-settings')
       await page.getByRole('dialog', { name: 'Settings' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
@@ -169,38 +210,29 @@ test.describe('the app passes axe', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)
-      // Icons only (K336): a Tooltip open, in place in the bar.
-      await keyboardFocus(page, page.getByTestId('programmes-button'))
-      await expect(page.getByRole('tooltip')).toHaveText('Programmes')
+      // Icons only (K336): Done's Tooltip open, in place in the bar (K371).
+      await keyboardFocus(page, page.getByTestId('bar-done'))
+      await expect(page.getByRole('tooltip')).toHaveText('Done')
       await settle(page)
       await expectNoAxeViolations(page)
-      // Names under the icons on, the band's too (the band's names in ink-secondary).
+      // Names under the icons on: the band's Menu, then Edit plan's Menu and Done (K369, K371),
+      // their names in ink-secondary.
       const named = await context.newPage()
       await named.setViewportSize({ width: 1280, height: 900 })
       await openApp(named, { theme, seed: namesOn })
-      await expect(named.getByTestId('band-edit-toggle')).toHaveText('Edit plan')
+      await expect(named.getByTestId('band-sidebar-toggle')).toHaveText('Menu')
       await expectNoAxeViolations(named)
       await callUpBar(named)
-      await expect(named.getByTestId('settings-button')).toHaveText('Settings')
+      await expect(named.getByTestId('bar-sidebar-toggle')).toHaveText('Menu')
+      await expect(named.getByTestId('bar-done')).toHaveText('Done')
       await expectNoAxeViolations(named)
-    })
-
-    test(`the profile menu, open, desktop, ${theme}`, async ({ page }) => {
-      await page.setViewportSize({ width: 1280, height: 900 })
-      await openApp(page, { theme })
-      await callUpBar(page)
-      await page.getByRole('button', { name: 'Profile' }).click()
-      await page.getByRole('menu').waitFor()
-      await settle(page)
-      await expectNoAxeViolations(page)
     })
 
     test(`the Profile dialog, desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
-      await callUpBar(page)
-      await page.getByRole('button', { name: 'Profile' }).click()
-      await page.getByRole('menuitem', { name: 'Profile' }).click()
+      // The sidebar's Profile, at its foot (K369).
+      await pickInSidebar(page, 'sidebar-profile')
       await page.getByRole('dialog', { name: 'Profile' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
@@ -329,9 +361,9 @@ test.describe('the app passes axe', () => {
       test(`New tracker (K124, K322), its name asked for, ${where}, ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width, height })
         await openApp(page, { theme })
-        await callUpBar(page)
-        await page.getByTestId('add-tracker-button').click()
-        // On a laptop a modal over Edit plan, folded a page (K322).
+        // The sidebar's New tracker (K369): on a laptop a modal over the week, folded a page
+        // (K322).
+        await pickInSidebar(page, 'sidebar-new-tracker')
         await (
           width > 1000
             ? page.getByRole('dialog', { name: 'New tracker' })
@@ -354,14 +386,16 @@ test.describe('the app passes axe', () => {
     test(`the Delete tracker dialog (K122), desktop, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
-      await callUpBar(page)
-      await page.getByTestId('bar-delete-exercise').click()
+      // The sidebar's Delete tracker, for the tracker on show (K369).
+      await pickInSidebar(page, 'sidebar-delete-exercise')
       await page.getByRole('alertdialog', { name: 'Delete Strength?' }).waitFor()
       await settle(page)
       await expectNoAxeViolations(page)
     })
 
-    test(`a tracker being renamed in Edit plan (K124, W7), desktop, ${theme}`, async ({ page }) => {
+    test(`a tracker being renamed in Edit plan’s line (K124, K370), desktop, ${theme}`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openApp(page, { theme })
       await callUpBar(page)

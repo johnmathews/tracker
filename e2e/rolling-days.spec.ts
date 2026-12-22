@@ -296,7 +296,8 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
     await pressInBar(page, page.getByRole('button', { name: 'Previous week' }))
     await expect(label).toHaveText('12–18 October')
     await page.keyboard.press('e')
-    await expect(label).toHaveText('12–18 October')
+    // Edit plan's bar holds the tracker's name, not the week (K370): the week is the h1.
+    await expect(bandTitle(page)).toHaveText('12–18 October')
     await expect(strength(page).locator('[data-testid="day-head"]')).toHaveCount(7)
     await page.keyboard.press('Escape')
     await expect(label).toHaveText('12–18 October')
@@ -361,9 +362,7 @@ test.describe('phone on its side, 750 × 340', () => {
     expect(await onShow(strength(page))).toBe(14)
   })
 
-  test("each tracker's name heads its screen, after the edit toggle (K251, 1A)", async ({
-    page,
-  }) => {
+  test("each tracker's name heads its screen, after Menu (K251, K374)", async ({ page }) => {
     await openApp(page)
     await pickView(page, 'Last 14 days')
     const screen = page.locator('section[data-tracker="exercise"][data-planner-screen]')
@@ -376,8 +375,8 @@ test.describe('phone on its side, 750 × 340', () => {
     expect(box.width).toBeGreaterThan(20)
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(340)
-    // The edit toggle starts the line, before the title; no handle is pinned at the top.
-    const toggle = (await screen.getByRole('button', { name: 'Edit plan' }).boundingBox())!
+    // Menu starts the line, before the title; no handle is pinned at the top.
+    const toggle = (await screen.getByTestId('line-sidebar-toggle-exercise').boundingBox())!
     expect(toggle.x + toggle.width).toBeLessThanOrEqual(box.x + 1)
     await expect(page.locator('[data-slot="bar-handle"]')).toHaveCount(0)
   })

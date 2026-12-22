@@ -4,7 +4,7 @@
 // button. The row spans the grid, so it never changes the name column, and folded it sits under
 // the day names inside the grid.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { callUpBar, openApp, settle } from './support'
+import { callUpBar, openApp, pickInSidebar, settle } from './support'
 
 /** Where the tests run: a laptop's week and Edit plan, a short screen, a phone and an iPad upright. */
 const SIZES = [
@@ -14,17 +14,11 @@ const SIZES = [
   { name: 'an iPad upright, 820×1180', width: 820, height: 1180, touch: true },
 ] as const
 
-/** Edit plan on, as a pointer does, where the bar is out of sight until it opens (callUpBar). */
-async function enterEditPlan(page: Page): Promise<void> {
-  if (page.viewportSize()!.height > 540) return callUpBar(page)
-  // A short screen has no band: the toggle is on each tracker's own line.
-  await page
-    .locator('section[data-tracker="exercise"]')
-    .getByRole('button', { name: 'Edit plan' })
-    .tap()
-  await expect(page.locator('html.edit-screens')).toHaveCount(1)
-  await settle(page)
-}
+/**
+ * Edit plan on, as a pointer does, by Menu and the sidebar's Edit plan (callUpBar): the band's
+ * Menu, or on a short screen, which has no band, the tracker's own line's (K374).
+ */
+const enterEditPlan = callUpBar
 
 /** Edit plan off, by its key (K91). */
 async function leaveEditPlan(page: Page): Promise<void> {
@@ -34,17 +28,11 @@ async function leaveEditPlan(page: Page): Promise<void> {
 }
 
 /**
- * Adds a tracker through Add tracker in Edit plan's bar, whichever way New tracker opens (a modal
- * on a laptop, a page folded), and gives its id: the last screen's. The bar may be out of sight on
- * a short screen, so the call goes through its key, which opens the same dialog.
+ * Adds a tracker through the sidebar's New tracker (K369), whichever way New tracker opens (a
+ * modal on a laptop, a page folded), and gives its id: the last screen's.
  */
 async function addTracker(page: Page, name: string, kind: string): Promise<string> {
-  const { height } = page.viewportSize()!
-  // A short screen's bar stays out of sight until a week's title brings it down (2A, K284). Not
-  // in a screen's inert copy beyond an end (K100), the first in the page on a touch screen.
-  if (height <= 540)
-    await page.locator('[data-slot="bar-pull"]:visible:not([inert] *)').first().tap()
-  await page.getByTestId('add-tracker-button').first().click()
+  await pickInSidebar(page, 'sidebar-new-tracker')
   // A modal on a laptop, a page folded (K322).
   await page
     .getByRole('dialog', { name: 'New tracker' })

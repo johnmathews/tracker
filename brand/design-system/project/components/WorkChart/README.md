@@ -30,7 +30,7 @@ A programme's or a plain tracker's work, week by week: a column per week outline
 
 ## A plain tracker's Work page (K289, K291)
 
-At `#/work/<tracker>`, reached from the Work icon (`trending-up`) alone at the week band's right end, or on a short screen at the end of the tracker's title line (PlannerScreen card, K296, K304); back on the week, focus is on that icon (K302). The item page's family (ItemPage card): the arrow back to the week (`arrow-left`, "Back to the week", an IconButton link at the week's size with a Tooltip; K311; Esc does the same, K323), "Work" in `label` `ink-secondary`, the tracker's name as the `<h1>`, and "The last eight weeks." in `body` `ink-secondary`.
+At `#/work/<tracker>`, reached from the Sidebar's **Progress** (`trending-up`, "Progress of Strength", K372; PlannerScreen card); back on the week, focus is on Menu (K302, K373). The item page's family (ItemPage card): the arrow back to the week (`arrow-left`, "Back to the week", an IconButton link at the week's size with a Tooltip; K311; Esc does the same, K323), "Work" in `label` `ink-secondary`, the tracker's name as the `<h1>`, and "The last eight weeks." in `body` `ink-secondary`.
 
 - **"The whole tracker, in reps"** (22u at 600; 20n folded), or "in kg" when any activity has a weight (spec §7). Its line: "This week: **128 reps** of 257 reps planned." Then the legend (Planned, Done), the chart (300px), and one sentence in `caption` `ink-secondary` naming what the total leaves out and why: "Back extensions and Plank count time, and Run counts days of recovery, so they are not in the total." Time and seconds "count time", steps "count steps", distance "counts distance", a run "counts days of recovery". A kg total says the programme's sentence: "Plank has no weight, so it is not in the total."
 - **"By activity",** after a 1px `line` rule, a chart per activity as on the Work tab: its title ("Push Ups, total reps"), its line, the 200px chart. Two to a row, one folded. Every chart lays out the same weeks, so they line up.
@@ -78,7 +78,7 @@ At `#/work/<tracker>`, reached from the Work icon (`trending-up`) alone at the w
 | The item page's section and line            | `activity-work`, `activity-work-line`                        |
 | A plain tracker's Work page, its total      | `tracker-work`, `work-total`, `work-total-line`, `work-left-out` |
 | Its sentence with no total                  | `work-no-total`                                              |
-| The week band's Work icon (PlannerScreen)   | `work-link-<tracker>`                                        |
+| The Sidebar's Progress (Sidebar)            | `sidebar-progress`                                           |
 
 ## You provide
 

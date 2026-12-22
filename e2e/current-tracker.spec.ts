@@ -6,7 +6,7 @@
 // names show, and the tracker the band names. The fixture's trackers are Strength (`exercise`),
 // Cardio and Food (`diet`).
 import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, nameTitleOn, openApp, settle } from './support'
+import { callUpBar, openApp, settle } from './support'
 
 /** How long a tracker takes to fade in (FADE_MS; out in 100ms, FADE_OUT_MS). */
 const FADE_MS = 150
@@ -337,7 +337,7 @@ test.describe('a phone held upright, 390×844', () => {
   test.slow() // every frame sampled, and WebKit's first load
 
   test.beforeEach(async ({ page }) => {
-    await openApp(page, { seed: nameTitleOn })
+    await openApp(page)
     await settle(page)
   })
 
@@ -577,7 +577,7 @@ test.describe('a laptop, 1280×800', () => {
   test.slow() // every frame sampled
 
   test.beforeEach(async ({ page }) => {
-    await openApp(page, { seed: nameTitleOn })
+    await openApp(page)
     await settle(page)
     await page.mouse.move(640, 400)
   })
@@ -745,7 +745,9 @@ test.describe('a laptop, 1280×800', () => {
     page,
   }) => {
     await callUpBar(page)
-    await page.getByTestId('bar-delete-exercise').click()
+    // Delete tracker is in the sidebar (K369).
+    await page.getByTestId('bar-sidebar-toggle').click()
+    await page.getByTestId('sidebar-delete-exercise').click()
     const ask = page.getByRole('alertdialog', { name: 'Delete Strength?' })
     await ask.waitFor()
     await settle(page)
@@ -765,7 +767,10 @@ test.describe('a laptop, 1280×800', () => {
     }))
     expect(after).toEqual(before)
     await expect(ask).toBeVisible()
+    // Escape closes the question only: Edit plan stays, Menu has focus back.
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('bar-delete-exercise')).toBeVisible()
+    await expect(ask).toHaveCount(0)
+    await expect(page.locator('html.edit-screens')).toHaveCount(1)
+    await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
   })
 })

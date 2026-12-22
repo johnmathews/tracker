@@ -87,15 +87,15 @@ describe('SectionHeader', () => {
     ).toBe(false)
   })
 
-  it('gives way to the title slot’s compact controls in Edit plan on a short screen (K284)', () => {
+  it('hides the actions in Edit plan on a short screen, and keeps the end for its Done (K284, K374)', () => {
     const wrapper = mount(SectionHeader, {
       props: { title: 'Strength', headingId: 'h' },
-      slots: { actions: '<div data-x="target" />', end: '<button>Add</button>' },
+      slots: { actions: '<div data-x="target" />', end: '<button>Done</button>' },
     })
     expect(wrapper.get('[data-x="target"]').element.parentElement!.className).toContain(
       'edit:short:hidden',
     )
-    expect(wrapper.get('[data-slot="section-end"]').classes()).toContain('edit:short:hidden')
+    expect(wrapper.get('[data-slot="section-end"]').classes()).not.toContain('edit:short:hidden')
     // At 760px or wider too, the line stays above the grid: nothing moves into its corner.
     expect(wrapper.html()).not.toContain('corner:')
   })

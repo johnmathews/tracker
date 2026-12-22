@@ -10,9 +10,8 @@ import type { TrackerInfo } from '@/lib/trackers'
  * notes. The week is pinned when asking: past midnight on Sunday the question no longer applies,
  * and nothing ends.
  *
- * Edit plan's bar (K316) and a short screen's More menu (K284) ask it. Focus goes back to `button`
- * if it is still there (the bar's Delete tracker, which then names the next tracker on show), else
- * to what `after` gives, once the tracker has gone from the week. True when the tracker ended.
+ * The sidebar's Delete tracker asks it (K369). Focus goes back to `button` if it is still there,
+ * else to what `after` gives, once the tracker has gone from the week. True when the tracker ended.
  */
 export function useDeleteTracker(): (
   tracker: TrackerInfo,

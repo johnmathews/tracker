@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit’s menu as a sidebar from the left</title>
+<meta name="claude:search" content="A design mockup for a weekly training tracker. It shows a header whose Menu button slides a sidebar of every action in from the left, live in light and dark. Readers press Menu to try it and pick an option per question.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .device { margin-bottom: var(--space-3, 12px); }
+  .pane .caption.pane-label { margin: var(--space-2, 8px) 0 var(--space-1, 4px); }
+  .decided { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-1, 4px); }
+  .switch { display: inline-flex; gap: var(--space-2, 8px); align-items: center; }
+  .q { color: var(--ink-secondary); }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-21 · Tracker · Round 3</p>
+    <h1 class="title-1">Edit’s menu as a sidebar from the left</h1>
+    <p class="body">John’s picks on round 2 are drawn in every window. Each window is live: press <strong>Menu</strong>, then <strong>Edit plan</strong>, then <strong>Done</strong>. <a href="try.html">Open one window at full size</a> to try it on a phone or a laptop.</p>
+    <p class="body"><strong>Decided</strong>:</p>
+    <ul class="decided body">
+      <li>The band holds Menu (three lines) at its left end and the tracker’s name in the middle. Work, the + and Edit’s gear leave the band.</li>
+      <li>The sidebar slides in from the left over the week, behind the scrim, on a laptop and a phone. It blocks the week while it is open, and closes as you pick an item, or with Close, Escape or a press outside it.</li>
+      <li>Three groups. <strong>Strength &amp; Mobility</strong> (this tracker): Add exercise, Edit plan and Delete tracker. <strong>Trackers</strong>: New tracker (was Add tracker) and Programmes library (was Programmes). <strong>You</strong>, at the foot: Ask, History (was Work), Settings, Print… and Profile, last.</li>
+      <li>Full screen leaves the menu. The F key still turns it on and off. Each item shows its key (A, E, S, P).</li>
+      <li>Edit plan keeps its name. It still moves and groups the rows, renames the tracker and its groups, and sets the daily target. In Edit plan the sidebar’s item reads Done.</li>
+      <li>In Edit plan a green Done sits at the band’s right end, so leaving takes one press (John: “a green tick, quite clear”). The green is the pen’s, the colour of a done day. The name stays centred in the gap (K370).</li>
+    </ul>
+    <p class="body q">Stays as it is: the rows, the boxes, today’s fill, short screens, and the bar with Settings › Labs › Tracker name as the title off.</p>
+    <label class="switch body"><input type="checkbox" id="motion"> Play the slides anyway (this browser asks for reduced motion)</label>
+  </header>
+
+  <section class="option" id="live" aria-labelledby="live-h">
+    <div class="option-head"><h2 class="title-2" id="live-h">The whole window</h2></div>
+    <p class="body">The laptop at 1440 × 900 and the phone at 390 × 844, with the recommended look for Done.</p>
+    <div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><p class="caption pane-label">Laptop, the week, the sidebar open</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;side&quot;: true}"></div><p class="caption pane-label">Laptop, Edit plan</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;edit&quot;: true}"></div><p class="caption pane-label">Phone, the sidebar open</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;side&quot;: true}"></div><p class="caption pane-label">Phone, Edit plan</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;edit&quot;: true}"></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><p class="caption pane-label">Laptop, the week, the sidebar open</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;side&quot;: true}"></div><p class="caption pane-label">Laptop, Edit plan</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;edit&quot;: true}"></div><p class="caption pane-label">Phone, the sidebar open</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;side&quot;: true}"></div><p class="caption pane-label">Phone, Edit plan</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;edit&quot;: true}"></div></div></div>
+  </section>
+  <section class="option" aria-labelledby="q1-h">
+    <div class="option-head"><h2 class="title-2" id="q1-h">The one call left: Done’s look</h2></div>
+    <p class="body">Both use the pen’s green and the same size as the band’s other buttons.</p>
+  </section>
+  <section class="option" id="qa" data-recommended aria-labelledby="qa-h">
+    <div class="option-head"><h3 class="title-2" id="qa-h">A. A green button</h3><span class="label option-tag">Done’s look</span></div>
+    <p class="body">The whole button filled green, the tick and “Done” in the page’s light ink. The clearest thing on the band.</p>
+    <div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><p class="caption pane-label">Laptop, the band’s right end</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;a&quot;, &quot;crop&quot;: [1100, 0, 340, 100]}"></div><p class="caption pane-label">Phone, the band</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;a&quot;, &quot;crop&quot;: [0, 0, 390, 90]}"></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><p class="caption pane-label">Laptop, the band’s right end</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;a&quot;, &quot;crop&quot;: [1100, 0, 340, 100]}"></div><p class="caption pane-label">Phone, the band</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;a&quot;, &quot;crop&quot;: [0, 0, 390, 90]}"></div></div></div>
+  </section>
+  <section class="option" id="qb" aria-labelledby="qb-h">
+    <div class="option-head"><h3 class="title-2" id="qb-h">B. A green tick</h3><span class="label option-tag">Done’s look</span></div>
+    <p class="body">A heavier tick in green over “Done” in ink, on the page like Menu. Quieter.</p>
+    <div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><p class="caption pane-label">Laptop, the band’s right end</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;b&quot;, &quot;crop&quot;: [1100, 0, 340, 100]}"></div><p class="caption pane-label">Phone, the band</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;b&quot;, &quot;crop&quot;: [0, 0, 390, 90]}"></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><p class="caption pane-label">Laptop, the band’s right end</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;laptop&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;b&quot;, &quot;crop&quot;: [1100, 0, 340, 100]}"></div><p class="caption pane-label">Phone, the band</p><div class="device" data-cfg="{&quot;shape&quot;: &quot;phone&quot;, &quot;edit&quot;: true, &quot;look&quot;: &quot;b&quot;, &quot;crop&quot;: [0, 0, 390, 90]}"></div></div></div>
+  </section>
+
+  <section class="option" aria-labelledby="m-h">
+    <div class="option-head"><h2 class="title-2" id="m-h">Contrast</h2></div>
+    <ul class="measures caption">
+      <li data-fg="var(--on-ink)" data-bg="var(--pen)" data-min="4.5">A: Done’s name on the green</li>
+      <li data-fg="var(--pen)" data-bg="var(--canvas)" data-min="3">B: the green tick on the page</li>
+      <li data-fg="var(--ink)" data-bg="var(--panel)" data-min="4.5">An item on the sidebar</li>
+      <li data-fg="var(--ink)" data-bg="var(--tile)" data-min="4.5">A highlighted item</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">A group’s heading, a key and the email</li>
+      <li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">Menu’s name on the page</li>
+    </ul>
+  </section>
+</main>
+<script src="proto.js"></script>
+<script>
+  const motion = document.getElementById('motion')
+  motion.addEventListener('change', () => { document.documentElement.dataset.motion = motion.checked ? 'force' : '' })
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>

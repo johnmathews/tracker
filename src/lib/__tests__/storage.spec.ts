@@ -420,7 +420,7 @@ describe('normalisePortableSettings, Names under the icons (K336)', () => {
   })
 })
 
-describe('normalisePortableSettings, the header experiment (K350, K352, K363)', () => {
+describe('normalisePortableSettings, the header experiment (K350, K352, K363, K373)', () => {
   const base = { accent: '#bf5af2', dailyPick: 4, foodPick: 5, goals: '', limits: '' }
 
   it('leaves out todayFill, which draws nothing since K363, whatever it holds', () => {
@@ -429,16 +429,9 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363)', 
     }
   })
 
-  it('keeps nameTitle only as a boolean, else leaves it out (read as off)', () => {
-    for (const key of ['nameTitle'] as const) {
-      expect(normalisePortableSettings({ ...base, [key]: true })).toEqual({ ...base, [key]: true })
-      expect(normalisePortableSettings({ ...base, [key]: false })).toEqual({
-        ...base,
-        [key]: false,
-      })
-      for (const other of [undefined, null, 'true', 'on', 1, 0, '', [], {}]) {
-        expect(normalisePortableSettings({ ...base, [key]: other })).toEqual(base)
-      }
+  it('leaves out nameTitle, everyone’s header since K373, whatever it holds', () => {
+    for (const value of [true, false, 'true', null]) {
+      expect(normalisePortableSettings({ ...base, nameTitle: value })).toEqual(base)
     }
   })
 

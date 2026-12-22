@@ -1,0 +1,49 @@
+/* A phone on its side, 844 × 390 (the short screen of K284), drawn at its real size in pixels and
+   scaled to the page by proto.js. Colours, fonts and radii are the system's tokens; the proposed
+   values are the --candidate-* properties. */
+:root, [data-theme], .fs {
+  /* The sidebar on a short screen: each group its own column (A), or one column that scrolls (B). */
+  --candidate-side-cols-w: 660px;
+  --candidate-side-col-w: 320px;
+  --candidate-item-h: 44px;
+}
+.device { position: relative; width: 100%; }
+.view { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; }
+.fs { position: absolute; left: 0; top: 0; width: 844px; height: 390px; overflow: hidden; transform-origin: 0 0;
+      background: var(--canvas); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.fs * { box-sizing: border-box; }
+.i { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+/* The screen's title line (K284): one per tracker, at the top of its screen. */
+.line { position: absolute; left: 0; right: 0; top: 0; height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; }
+.ib { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--ink-secondary); flex: none; }
+.ib.done { background: var(--pen); color: var(--on-ink); }
+.ib.done .i { stroke-width: 2.25; }
+.title { font: 600 26px/32px var(--font-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 0 6px; }
+.title.field { border-bottom: 1px dashed var(--control-border); }
+.week { margin-left: auto; font: 600 26px/32px var(--font-serif); white-space: nowrap; display: flex; align-items: center; gap: 4px; padding-right: 4px; }
+.week .i { width: 20px; height: 20px; color: var(--ink-secondary); }
+.days { position: absolute; left: 16px; right: 16px; top: 62px; display: grid; grid-template-columns: repeat(7, 1fr); font: 600 19px/24px var(--font-sans); text-align: center; }
+.rule { position: absolute; left: 16px; right: 16px; top: 104px; border-top: 1.5px solid var(--ink); }
+.rows { position: absolute; left: 16px; right: 16px; top: 106px; }
+.row { height: 74px; border-bottom: 1px solid var(--line); position: relative; }
+.row .nm { position: absolute; left: 0; top: 2px; font: 600 19px/24px var(--font-sans); }
+.row .bx { position: absolute; left: 0; right: 0; top: 30px; display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+.row .bx span { width: 36px; height: 36px; border: 2px solid var(--control-border); border-radius: 5px; }
+.row .bx span.on { background: var(--pen); border-color: var(--control-border); }
+/* The sidebar, over the screen behind the scrim. */
+.scrim { position: absolute; inset: 0; background: var(--scrim); opacity: .4; }
+.side { position: absolute; left: 0; top: 0; bottom: 0; background: var(--panel); border-right: 1px solid var(--line); box-shadow: var(--shadow-overlay); display: flex; flex-direction: column; }
+.side .head { height: 52px; flex: none; display: flex; align-items: center; padding-left: 11px; }
+.side .head .ib { color: var(--ink-secondary); }
+.cols { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 0 8px 8px; }
+.col { min-width: 0; }
+.col + .col { border-left: 1px solid var(--line); padding-left: 8px; }
+.scroll { flex: 1; min-height: 0; overflow: hidden; padding: 0 8px; position: relative; }
+.scroll::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(transparent, var(--panel)); }
+.hd { margin: 12px 12px 4px; font: 600 16px/22px var(--font-sans); color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col > .hd:first-child, .scroll > .hd:first-child { margin-top: 4px; }
+.it { display: flex; align-items: center; gap: 12px; height: var(--candidate-item-h); padding: 0 12px; border-radius: var(--radius-md); font: 600 16px/22px var(--font-sans); color: var(--ink); white-space: nowrap; }
+.it .i { width: 22px; height: 22px; }
+.it .k { margin-left: auto; font: 400 16px/22px var(--font-sans); color: var(--ink-secondary); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sep { border-top: 1px solid var(--line); margin: 6px 0; }
+.note { position: absolute; right: 10px; bottom: 8px; font: 400 14px/18px var(--font-sans); color: var(--ink-secondary); }

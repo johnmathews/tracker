@@ -925,13 +925,13 @@ export type PortableSettings = Pick<
    */
   iconNames?: boolean
   /**
-   * The header experiment (Labs), saved with the account, each on its own: Tracker name as the
-   * title (K350) and Today's highlight (K363, still `todayBorder`, K352). Each is left out where it
-   * isn't known (a cache, file or tab from before it): it then reads as off and None, and a body
-   * without it keeps the account's. The account's `todayFill` (K353) draws nothing since K363: the
-   * app reads it nowhere and never sends it, so the server keeps what it holds.
+   * The header experiment's one Labs setting left, saved with the account: Today's highlight
+   * (K363, still `todayBorder`, K352). Left out where it isn't known (a cache, file or tab from
+   * before it): it then reads as None, and a body without it keeps the account's. The account's
+   * `todayFill` (K353) draws nothing since K363, and its `nameTitle` (K350) nothing since K373,
+   * when Tracker name as the title became everyone's header: the app reads neither and never
+   * sends them, so the server keeps what it holds.
    */
-  nameTitle?: boolean
   todayBorder?: TodayBorder
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
@@ -953,9 +953,8 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
  * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
  * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
- * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, Names under the icons only when it is a boolean, Tracker name as the title only when
- * it is a boolean, Today's highlight only when it is one of TODAY_BORDERS (a `todayFill` is left
- * out, K363), My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
+ * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, Names under the icons only when it is a boolean, Today's highlight only when it is one of
+ * TODAY_BORDERS (a `todayFill` is left out, K363, and a `nameTitle`, K373), My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
  * them, and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
@@ -988,7 +987,6 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(typeof v.shadeWeeks === 'boolean' ? { shadeWeeks: v.shadeWeeks } : {}),
     ...(isSectionLook(v.sectionLook) ? { sectionLook: v.sectionLook } : {}),
     ...(typeof v.iconNames === 'boolean' ? { iconNames: v.iconNames } : {}),
-    ...(typeof v.nameTitle === 'boolean' ? { nameTitle: v.nameTitle } : {}),
     ...(isTodayBorder(v.todayBorder) ? { todayBorder: v.todayBorder } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),

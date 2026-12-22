@@ -23,8 +23,10 @@ export type WorkLink = { href: string; label: string; name: string }
  *   tracker, which has no amounts.
  * - `addLabel`: "Add exercise to Strength", Add opening the new item page (K104); none for a
  *   programme tracker, whose items change through its own controls (spec §9.5).
- * - `addName`: Add's short name, the kind's words, "Add exercise", which its Tooltip and Names
- *   under the icons show (K336); there whenever `addLabel` is, which starts with it.
+ * - `addName`: Add's short name, "Add" (K368), which its Tooltip and Names under the icons show
+ *   (K336); there whenever `addLabel` is, which starts with it.
+ * - `addWords`: the kind's words, "Add exercise", which start `addLabel` and an empty tracker's
+ *   Add says (K338).
  * - `work.name`: "Work", or "Programme" on a programme's tracker ("…Open the programme").
  *
  * `id` is the tracker's, or null for none (no tracker on show): then both are null.
@@ -33,6 +35,7 @@ export function useTrackerLinks(id: () => string | null): {
   work: ComputedRef<WorkLink | null>
   addLabel: ComputedRef<string | null>
   addName: ComputedRef<string | null>
+  addWords: ComputedRef<string | null>
   add: () => void
 } {
   const planner = usePlannerStore()
@@ -71,13 +74,15 @@ export function useTrackerLinks(id: () => string | null): {
     return { href: workHref(t.id), label: `Work for ${t.name}`, name: 'Work' }
   })
 
-  const addName = computed(() => {
+  /** The kind's words, "Add exercise": Add's accessible name starts with them (K368). */
+  const addWords = computed(() => {
     const t = tracker.value
     if (!t || summary.value || trackers.isProgramme(t.id)) return null
     return TRACKER_TYPES[t.kind].addLabel
   })
+  const addName = computed(() => (addWords.value === null ? null : 'Add'))
   const addLabel = computed(() =>
-    addName.value === null ? null : `${addName.value} to ${tracker.value!.name}`,
+    addWords.value === null ? null : `${addWords.value} to ${tracker.value!.name}`,
   )
 
   /** Add: the new item page for the tracker (K104), not a dialog. */
@@ -86,5 +91,5 @@ export function useTrackerLinks(id: () => string | null): {
     if (at !== null) location.hash = newItemHref(at)
   }
 
-  return { work, addLabel, addName, add }
+  return { work, addLabel, addName, addWords, add }
 }

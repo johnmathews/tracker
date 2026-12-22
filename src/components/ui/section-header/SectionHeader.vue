@@ -30,12 +30,11 @@ defineProps<{
   is title-1 at its own size. No figure: the sections' weekly figures were removed (K31). On paper
   the heading never ends a page without its grid (F20) and the hint stays off the sheet (F24). On
   the planner's screens the title grows with the screen. On a short screen (a phone on its side,
-  folded or not) the line is one line above the grid: the `start` slot first (the edit toggle and
-  Add, 1A, W7), the title, cut with an ellipsis if it must be, then the first tracker's page title
-  (K285) or the `page` slot (in Edit plan the week, a button that brings the bar down, 2A), and
-  last the `end` slot (outside Edit plan the tracker's Work, W2, W7), at the line's end. In Edit plan
-  there the line keeps the view's height: the actions and the end give way to compact controls in
-  the title slot (K284).
+  folded or not) the line is one line above the grid: the `start` slot first (Menu, K374), the
+  title, cut with an ellipsis if it must be, then the first tracker's page title (K285) or the
+  `page` slot (in Edit plan the week, a button that brings the bar down, 2A), and last the `end`
+  slot (in Edit plan the green Done, K374), at the line's end. In Edit plan there the line keeps
+  the view's height: the actions give way to compact controls in the title slot (K284).
 -->
 <template>
   <header
@@ -55,8 +54,8 @@ defineProps<{
     <!-- On a short screen the title gives way to the end of the line: it is cut, never the
          page's title or the week. -->
     <div class="flex min-w-0 flex-col gap-1">
-      <!-- The start (the edit toggle and Add on a short screen, 1A, W7), the title, and after it
-           the `title` slot (Edit plan's compact controls on a short screen, K284). -->
+      <!-- The start (Menu on a short screen, K374), the title, and after it the `title` slot
+           (Edit plan's daily target). -->
       <div
         class="flex min-w-0 flex-wrap items-center gap-x-[calc(var(--u)*14)] gap-y-2 short:flex-nowrap short:gap-x-1"
       >
@@ -103,13 +102,13 @@ defineProps<{
     <div v-if="$slots.actions" class="short:order-3 edit:short:hidden">
       <slot name="actions" />
     </div>
-    <!-- The end of the line (Edit plan's + and bin, K113, W7): the third column's end, at the end of the
-         grid's width. Folded, the end of the title's line. On a short screen it follows the page's
-         title, or ends the line on its own where there is none. -->
+    <!-- The end of the line: the third column's end, at the end of the grid's width. Folded, the
+         end of the title's line. On a short screen it follows the page's title, or ends the line
+         on its own where there is none: Edit plan's Done there (K374). -->
     <div
       v-if="$slots.end"
       data-slot="section-end"
-      class="screen:col-start-3 screen:justify-self-end folded:ml-auto short:order-3 edit:short:hidden"
+      class="screen:col-start-3 screen:justify-self-end folded:ml-auto short:order-3"
       :class="$slots.page || page ? 'short:ml-0' : 'short:ml-auto'"
       data-noprint
     >

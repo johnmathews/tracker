@@ -2,7 +2,7 @@
 // as usual, but the page never comes to rest showing part of two sections at once. There are
 // one per tracker; a new account's are Strength, Cardio and Food (K90, K123).
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, settle } from './support'
+import { openApp, openSidebar, settle, sidebarSettled } from './support'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 // Wheel clicks 700ms apart, each left to settle, and pushes of four clicks (K345).
@@ -278,17 +278,19 @@ test('a fling sprints to Cardio while it is still moving, not after (K45)', asyn
   ).toBeLessThan(endedAt)
 })
 
-test('the edit toggle at the band’s left opens Edit plan, pressed at the bar’s start (drawn as on the week, K315) it closes it; a hold or a double-click opens nothing (1A, 2A)', async ({
+test('Menu at the band’s left opens the sidebar, whose Edit plan opens Edit plan, Menu staying put; Done at the bar’s end closes it; a hold or a double-click opens nothing (K369, K371)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openApp(page)
   const band = page.locator('[data-slot="week-band"]')
   const bar = page.locator('[data-slot="bar"]')
-  const toggle = band.getByRole('button', { name: 'Edit plan' })
-  // The keyboard's hidden button reads "Done" only in Edit plan (K91).
-  const done = page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  const sidebar = page.locator('[data-slot="sidebar"]')
+  const menu = page.getByTestId('band-sidebar-toggle')
+  const barMenu = page.getByTestId('bar-sidebar-toggle')
+  const done = page.getByTestId('bar-done')
+  const editing = page.locator('html.edit-screens')
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('[data-slot="bar-handle"]')).toHaveCount(0)
 
   // Held a second in the margin, then double-clicked there: nothing opens.
@@ -298,13 +300,14 @@ test('the edit toggle at the band’s left opens Edit plan, pressed at the bar�
   await page.mouse.up()
   await page.mouse.dblclick(4, 400)
   await page.waitForTimeout(300)
-  await expect(done).toHaveCount(0)
+  await expect(sidebar).toHaveCount(0)
+  await expect(editing).toHaveCount(0)
   await expect(bar).not.toHaveClass(/sticky/)
 
   // A 48px target (the week's size on a laptop, W7) at the left end of the week's line, level
-  // with the title, which stays centred; the line keeps its height (--week-band).
-  const t = (await toggle.boundingBox())!
-  const title = (await band.locator('h1').boundingBox())!
+  // with the tracker's name, which stays centred (K365); the line keeps its height (--week-band).
+  const t = (await menu.boundingBox())!
+  const title = (await band.getByTestId('band-name').boundingBox())!
   expect(t.width).toBe(48)
   expect(t.height).toBe(48)
   expect(t.x).toBeLessThan(48)
@@ -324,34 +327,36 @@ test('the edit toggle at the band’s left opens Edit plan, pressed at the bar�
     const probe = document.createElement('div')
     document.body.append(probe)
     const of = (v: string) => ((probe.style.color = `var(${v})`), getComputedStyle(probe).color)
-    const c = { secondary: of('--ink-secondary'), ink: of('--ink'), onInk: of('--on-ink') }
+    const c = { secondary: of('--ink-secondary'), ink: of('--ink') }
     probe.remove()
     return c
   })
-  await expect(toggle).toHaveCSS('color', colours.secondary)
+  await expect(menu).toHaveCSS('color', colours.secondary)
 
-  // A press: Edit plan, the bar sticky, the toggle pressed at its start where the band's was.
-  await toggle.click()
-  await expect(done).toHaveCount(1)
+  // A press opens the sidebar; its Edit plan: Edit plan, the bar sticky, its Menu where the
+  // band's was and Done at its end.
+  await menu.click()
+  await sidebarSettled(page)
+  await sidebar.getByTestId('sidebar-edit-plan').click()
+  await expect(editing).toHaveCount(1)
+  await expect(sidebar).toHaveCount(0)
   await expect(bar).toHaveClass(/sticky/)
-  const pressed = bar.getByRole('button', { name: 'Edit plan', pressed: true })
-  await expect(pressed).toBeVisible()
-  const p = (await pressed.boundingBox())!
+  await expect(barMenu).toBeVisible()
+  const p = (await barMenu.boundingBox())!
   expect(p.width).toBe(48)
   expect(Math.abs(p.x - t.x)).toBeLessThan(2)
-  const week = (await bar.getByRole('button', { name: 'Previous week' }).boundingBox())!
-  expect(p.x + p.width).toBeLessThanOrEqual(week.x)
-  // Drawn as on the week (K315): no ink square, the icon in ink-secondary, though it says pressed.
-  // The pointer off it first: it is where the band's was pressed.
+  const d = (await done.boundingBox())!
+  expect(d.x).toBeGreaterThan(640)
+  expect(Math.abs(d.y + d.height / 2 - (p.y + p.height / 2))).toBeLessThan(1)
+  // The pointer off it, Menu is drawn as on the week: no tile, the icon in ink-secondary.
   await page.mouse.move(640, 700)
-  await expect(pressed).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  await expect(pressed).toHaveCSS('color', colours.secondary)
-  // Under the pointer it darkens to ink, with the band's tile, as the band's does: measured again
-  // once the bar has slid in.
+  await expect(barMenu).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(barMenu).toHaveCSS('color', colours.secondary)
+  // Under the pointer it darkens to ink, with the band's tile: measured once the bar has slid in.
   await settle(page)
-  const at = (await pressed.boundingBox())!
+  const at = (await barMenu.boundingBox())!
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
-  await expect(pressed).toHaveCSS('color', colours.ink)
+  await expect(barMenu).toHaveCSS('color', colours.ink)
   const tile = await page.evaluate(() => {
     const probe = document.createElement('div')
     probe.style.backgroundColor = 'var(--tile)'
@@ -360,7 +365,7 @@ test('the edit toggle at the band’s left opens Edit plan, pressed at the bar�
     probe.remove()
     return c
   })
-  await expect(pressed).toHaveCSS('background-color', tile)
+  await expect(barMenu).toHaveCSS('background-color', tile)
 
   // Held and double-clicked in Edit plan: it stays on.
   await page.mouse.move(4, 600)
@@ -369,21 +374,26 @@ test('the edit toggle at the band’s left opens Edit plan, pressed at the bar�
   await page.mouse.up()
   await page.mouse.dblclick(4, 600)
   await page.waitForTimeout(300)
-  await expect(done).toHaveCount(1)
+  await expect(editing).toHaveCount(1)
 
-  // Pressed again: back to the week.
-  await pressed.click()
-  await expect(done).toHaveCount(0)
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  // Done: back to the week.
+  await done.click()
+  await expect(editing).toHaveCount(0)
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
 
-  // By keyboard, focus follows the toggle between the band and the bar.
-  await toggle.focus()
+  // By keyboard, focus follows Menu between the band and the bar: Edit plan picked by a key puts
+  // it on Edit plan's Menu (K369), and Done by a key on the week's (K371).
+  await menu.focus()
   await page.keyboard.press('Enter')
-  await expect(done).toHaveCount(1)
-  await expect(pressed).toBeFocused()
+  await sidebarSettled(page)
+  await sidebar.getByTestId('sidebar-edit-plan').focus()
   await page.keyboard.press('Enter')
-  await expect(done).toHaveCount(0)
-  await expect(toggle).toBeFocused()
+  await expect(editing).toHaveCount(1)
+  await expect(barMenu).toBeFocused()
+  await done.focus()
+  await page.keyboard.press('Enter')
+  await expect(editing).toHaveCount(0)
+  await expect(menu).toBeFocused()
 })
 
 /** The page's scroll position, and its foot. */
@@ -669,26 +679,30 @@ test.describe('the box cap on a touch screen keeps 82g (K347)', () => {
   })
 })
 
-test('Edit plan’s title lines end with no + or bin: the bar has Delete tracker, for the tracker on show, and no Add (K316, K318)', async ({
+test('Edit plan’s screens and bar hold no + or bin: the sidebar has Add and Delete tracker, for the tracker on show (K369, K373)', async ({
   page,
 }) => {
   await openApp(page)
   await page.keyboard.press('e')
+  await expect(page.locator('html.edit-screens')).toHaveCount(1)
   const ids = await page
     .locator('[data-planner-screen]')
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-tracker')!))
   expect(ids.length).toBeGreaterThan(1)
   for (const id of ids) {
-    const line = page.locator(
-      `[aria-labelledby="tracker-${id}-heading"] [data-slot="section-header"]`,
-    )
-    await expect(line.getByTestId(`add-${id}`)).toHaveCount(0)
-    await expect(line.getByTestId(`delete-${id}`)).toHaveCount(0)
-    await expect(line.getByRole('button', { name: /^(Add .* to |Delete )/ })).toHaveCount(0)
+    const screen = page.locator(`[aria-labelledby="tracker-${id}-heading"]`)
+    await expect(screen.getByTestId(`add-${id}`)).toHaveCount(0)
+    await expect(screen.getByTestId(`delete-${id}`)).toHaveCount(0)
+    await expect(screen.getByRole('button', { name: /^(Add .* to |Delete )/ })).toHaveCount(0)
   }
   const bar = page.locator('[data-slot="bar"]')
-  await expect(bar.getByRole('button', { name: /^Add .* to / })).toHaveCount(0)
-  await expect(bar.getByRole('button', { name: 'Delete tracker, Strength' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: /^(Add|Delete) / })).toHaveCount(0)
+  await openSidebar(page)
+  const sidebar = page.locator('[data-slot="sidebar"]')
+  await expect(sidebar.getByTestId('sidebar-add')).toHaveText('Add exerciseA')
+  await expect(sidebar.getByTestId('sidebar-delete-exercise')).toHaveAccessibleName(
+    'Delete tracker, Strength',
+  )
 })
 
 test('Edit plan on and off keeps the tracker on show, its top under the bar or the week (K115)', async ({
@@ -748,7 +762,7 @@ test('Edit plan draws no line along the window’s top: the bar alone says it is
   expect(top).toEqual({ inBar: true, blue: 0 })
 })
 
-test('after Add, the page stays on the tracker it was adding to, focus on the edit toggle (K111, K318)', async ({
+test('after Add, the page stays on the tracker it was adding to, focus on Edit plan’s Menu (K111, K318, K373)', async ({
   page,
 }) => {
   // Five exercises at Edit plan's 100u rows already run past an 800px window, so the sixth makes
@@ -757,7 +771,7 @@ test('after Add, the page stays on the tracker it was adding to, focus on the ed
   await openApp(page)
   await page.keyboard.press('e')
   await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
-  const toggle = page.locator('[data-slot="bar"] [data-slot="edit-toggle"]')
+  const toggle = page.getByTestId('bar-sidebar-toggle')
   await page.keyboard.press('a')
   await page.getByLabel('Name', { exact: true }).fill('Lunges')
   await page.getByLabel('Name', { exact: true }).press('Enter')
@@ -790,7 +804,7 @@ test('Edit plan is one tracker per screen too, each resting under the sticky bar
   await openApp(page)
   await page.keyboard.press('e')
   await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
-  // Measure once the bar and the page have eased into place (K210).
+  // Measure once the bar stands in the band's place and the page is still (K350, K373).
   await page.waitForFunction(
     () =>
       document.querySelector('main')!.getAnimations().length === 0 &&
@@ -843,57 +857,62 @@ test('Edit plan is one tracker per screen too, each resting under the sticky bar
   expect(Math.abs(food.tops[2]! - food.bar)).toBeLessThanOrEqual(1)
 })
 
-test('Edit plan: the bar slides in over the band, the page staying put, and back out; a fade under reduced motion (K210, W7)', async ({
+test('Edit plan: the bar takes the band’s place in a frame, nothing sliding or fading, the page staying put, in and out, under reduced motion too (K210 as K350 amends it, K373)', async ({
   page,
 }) => {
   await openApp(page)
-  // Each frame after E: the bar's top, the first tracker's heading and the bar's opacity.
+  // Each frame after E: the bar's top, the first tracker's screen's top and the bar's opacity.
   const frames = () =>
     page.evaluate(async () => {
       const bar = document.querySelector<HTMLElement>('[data-slot="bar"]')!
-      const heading = () => document.querySelector('main h2')!.getBoundingClientRect().top
+      const screen = () =>
+        document.querySelector('[data-planner-screen]')!.getBoundingClientRect().top
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }))
-      const out: { bar: number; heading: number; opacity: number }[] = []
+      const out: { bar: number; screen: number; opacity: number }[] = []
       for (let i = 0; i < 30; i++) {
         await new Promise((r) => requestAnimationFrame(r))
         out.push({
           bar: Math.round(bar.getBoundingClientRect().top),
-          heading: Math.round(heading()),
+          screen: Math.round(screen()),
           opacity: Number(getComputedStyle(bar).opacity),
         })
       }
       return out
     })
-  const steps = (xs: number[]) => new Set(xs).size
+  /** How far a value moved over the frames. */
+  const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
   // Every motion done, the page's and the bar's, and the sprint's scroll with them.
-  const still = () =>
-    page.waitForFunction(
+  const still = async () => {
+    await page.waitForFunction(
       () =>
         document.querySelector('main')!.getAnimations().length === 0 &&
         document.querySelector('[data-slot="bar"]')!.getAnimations().length === 0,
     )
-
-  /** How far the heading moved over the frames. */
-  const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
+    await page.waitForTimeout(400)
+  }
+  const editing = page.locator('html.edit-screens')
+  const bar = page.locator('[data-slot="bar"]')
+  // Opening: the bar is the band's line in the band's place (K350), at the top from the first
+  // frame, wholly drawn; the page under it stays put.
   const opening = await frames()
-  // The bar slides in over several frames and comes to rest at the top; it is the band's height
-  // (W7, Q2 A), so the page under it stays put.
-  expect(steps(opening.map((f) => f.bar))).toBeGreaterThanOrEqual(4)
-  expect(opening.at(-1)!.bar).toBe(0)
-  expect(spread(opening.map((f) => f.heading))).toBeLessThanOrEqual(1)
+  await expect(editing).toHaveCount(1)
+  expect(opening.map((f) => f.bar)).toEqual(Array(30).fill(0))
+  expect(opening.map((f) => f.opacity)).toEqual(Array(30).fill(1))
+  expect(spread(opening.map((f) => f.screen))).toBeLessThanOrEqual(1)
   await still()
-  await page.waitForTimeout(400)
-
+  // Closing: the bar goes out of sight in a frame, the page staying put.
   const closing = await frames()
-  expect(steps(closing.map((f) => f.bar))).toBeGreaterThanOrEqual(4)
-  expect(spread(closing.map((f) => f.heading))).toBeLessThanOrEqual(1)
+  await expect(editing).toHaveCount(0)
+  expect(closing.at(-1)!.bar).toBeLessThan(0)
+  expect(closing.filter((f) => f.bar < 0)).toHaveLength(closing.length)
+  expect(spread(closing.map((f) => f.screen))).toBeLessThanOrEqual(1)
   await still()
-  await page.waitForTimeout(400)
-
+  // Under reduced motion the same: no fade, nothing moves.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const reduced = await frames()
-  // Nothing moves once the layout is in; the bar fades in instead.
-  expect(steps(reduced.map((f) => f.heading))).toBe(1)
-  expect(reduced[0]!.opacity).toBeLessThan(0.5)
-  expect(reduced.at(-1)!.opacity).toBe(1)
+  await expect(editing).toHaveCount(1)
+  expect(reduced.map((f) => f.opacity)).toEqual(Array(30).fill(1))
+  expect(reduced.map((f) => f.bar)).toEqual(Array(30).fill(0))
+  expect(spread(reduced.map((f) => f.screen))).toBeLessThanOrEqual(1)
+  await expect(bar).toHaveClass(/sticky/)
 })

@@ -1,16 +1,17 @@
 // Add and an activity's page in a modal (W8, K313; K319, mockup 261217-modals-and-fields, Q1 C):
 // the new item page (`#/new/<tracker>`) and an item's page (`#/item/<tracker>/<id>`) open in the
 // PageDialog over the dimmed week, 960px wide at 1280 × 800, as tall as its content up to the
-// window's height less 48px at each end (K330). Escape, × and a press on the scrim close it, and focus goes back to what opened it:
-// the band's +, Edit plan's edit toggle, or the activity's name. On a phone it covers the screen.
+// window's height less 48px at each end (K330). The sidebar's Add opens the new item page, as the A
+// key does (K369). Escape, × and a press on the scrim close it, and focus goes back to the Menu in
+// sight, the band's or Edit plan's (K373), or to the activity's name. On a phone it covers the
+// screen.
 // The address keeps working: a reload opens the week with the modal open, and the browser's Back
 // closes it. The week behind doesn't move while it is open. Measured in a real layout;
 // e2e/modals.spec.ts measures the layout inside.
 import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, openApp, settle } from './support'
+import { callUpBar, openApp, pickInSidebar, settle } from './support'
 
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
-const bandAdd = (page: Page) => band(page).getByTestId('band-add-exercise')
 const sheet = (page: Page) => page.getByRole('dialog')
 const grid = (page: Page) => page.getByTestId('exercise-grid')
 const nameOf = (page: Page, name: string) => grid(page).getByRole('link', { name, exact: true })
@@ -21,11 +22,10 @@ const behind = (page: Page, name: string) =>
     .filter({ hasText: new RegExp(`^${name}$`) })
 const nameField = (page: Page) => sheet(page).getByRole('textbox', { name: 'Name', exact: true })
 
-/** Presses the band's + by its place, as a pointer does (its press doesn't focus it, W1). */
-async function pressBandAdd(page: Page): Promise<void> {
-  const a = (await bandAdd(page).boundingBox())!
-  await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
-  await expect(page).toHaveURL(/#\/new\/exercise$/)
+/** Opens the new item page for the tracker on show by the sidebar's Add (K369). */
+async function pickAdd(page: Page, section = 'exercise'): Promise<void> {
+  await pickInSidebar(page, 'sidebar-add')
+  await expect(page).toHaveURL(new RegExp(`#/new/${section}$`))
   await expect(sheet(page)).toBeVisible()
   await settle(page)
 }
@@ -41,11 +41,11 @@ function focused(page: Page): Promise<string | null> {
 test.describe('a laptop, 1280×800', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('the band’s + opens a modal in the middle, 960px wide and as tall as its content, over the dimmed week', async ({
+  test('the sidebar’s Add opens a modal in the middle, 960px wide and as tall as its content, over the dimmed week', async ({
     page,
   }) => {
     await openApp(page)
-    await pressBandAdd(page)
+    await pickAdd(page)
     await expect(sheet(page)).toHaveAccessibleName('New exercise')
     const box = (await sheet(page).boundingBox())!
     // As tall as what it holds, up to the window's height less 48px at each end (K330).
@@ -53,7 +53,7 @@ test.describe('a laptop, 1280×800', () => {
     expect(box.height).toBeLessThanOrEqual(704)
     expect(Math.abs(box.y + box.height / 2 - 400)).toBeLessThan(1)
     // The week is still behind it, under the system's scrim at 40%.
-    await expect(band(page).locator('h1')).toBeVisible()
+    await expect(band(page).getByTestId('band-name')).toBeVisible()
     const scrim = page.locator('[data-slot="page-dialog-scrim"]')
     await expect(scrim).toHaveCSS('opacity', '0.4')
     expect((await scrim.boundingBox())!).toEqual({ x: 0, y: 0, width: 1280, height: 800 })
@@ -72,7 +72,7 @@ test.describe('a laptop, 1280×800', () => {
 
   test('the new row shows in the week behind as it is named', async ({ page }) => {
     await openApp(page)
-    await pressBandAdd(page)
+    await pickAdd(page)
     await page.keyboard.type('Hip thrusts')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/#\/item\/exercise\/[^/]+$/)
@@ -80,12 +80,12 @@ test.describe('a laptop, 1280×800', () => {
     await expect(behind(page, 'Hip thrusts')).toBeVisible()
   })
 
-  test('Escape closes it, focus back on the band’s +, and the week didn’t move', async ({
+  test('Escape closes it, focus back on the band’s Menu, and the week didn’t move', async ({
     page,
   }) => {
     await openApp(page)
     const y = await page.evaluate(() => scrollY)
-    await pressBandAdd(page)
+    await pickAdd(page)
     // A wheel over the week while it is open scrolls nothing.
     await page.mouse.move(300, 500)
     await page.mouse.wheel(0, 600)
@@ -95,24 +95,24 @@ test.describe('a laptop, 1280×800', () => {
     await expect(sheet(page)).toHaveCount(0)
     await expect(page).not.toHaveURL(/#\/new/)
     await settle(page)
-    expect(await focused(page)).toBe('band-add-exercise')
+    expect(await focused(page)).toBe('band-sidebar-toggle')
     expect(await page.evaluate(() => scrollY)).toBe(y)
   })
 
-  test('× closes it, focus back on the band’s +', async ({ page }) => {
+  test('× closes it, focus back on the band’s Menu', async ({ page }) => {
     await openApp(page)
-    await pressBandAdd(page)
+    await pickAdd(page)
     await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
     await expect(sheet(page)).toHaveCount(0)
     await settle(page)
-    expect(await focused(page)).toBe('band-add-exercise')
+    expect(await focused(page)).toBe('band-sidebar-toggle')
   })
 
   test('a press on the scrim closes it, and marks nothing under it', async ({ page }) => {
     await openApp(page)
     const marks = () => grid(page).locator('[aria-pressed="true"]').count()
     const before = await marks()
-    await pressBandAdd(page)
+    await pickAdd(page)
     // On a day's box outside the modal, under the scrim.
     const box = (await grid(page).locator('[aria-label^="Squats, Sunday"]').boundingBox())!
     expect(box.x).toBeGreaterThan(1120)
@@ -124,7 +124,7 @@ test.describe('a laptop, 1280×800', () => {
 
   test('focus stays inside while it is open', async ({ page }) => {
     await openApp(page)
-    await pressBandAdd(page)
+    await pickAdd(page)
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press('Tab')
       expect(
@@ -134,10 +134,12 @@ test.describe('a laptop, 1280×800', () => {
     }
   })
 
-  test('Edit plan’s A key: Escape returns focus to the edit toggle (K318)', async ({ page }) => {
+  test('Edit plan’s A key: Escape returns focus to Edit plan’s Menu (K318, K373)', async ({
+    page,
+  }) => {
     await openApp(page)
     await callUpBar(page)
-    const toggle = page.locator('[data-slot="bar"] [data-slot="edit-toggle"]')
+    const toggle = page.getByTestId('bar-sidebar-toggle')
     await page.keyboard.press('a')
     await expect(sheet(page)).toBeVisible()
     // Edit plan stays on behind it.
@@ -185,7 +187,7 @@ test.describe('a laptop, 1280×800', () => {
 
   test('the browser’s Back closes it', async ({ page }) => {
     await openApp(page)
-    await pressBandAdd(page)
+    await pickAdd(page)
     await page.goBack()
     await expect(sheet(page)).toHaveCount(0)
     await expect(page).not.toHaveURL(/#\/new/)
@@ -198,9 +200,7 @@ test.describe('a phone upright, 390×844', () => {
 
   test('the modal covers the screen, × at its top', async ({ page }) => {
     await openApp(page)
-    await bandAdd(page).tap()
-    await expect(sheet(page)).toBeVisible()
-    await settle(page)
+    await pickAdd(page)
     expect((await sheet(page).boundingBox())!).toEqual({ x: 0, y: 0, width: 390, height: 844 })
     const close = (await sheet(page)
       .getByRole('button', { name: 'Close', exact: true })
@@ -215,7 +215,7 @@ test.describe('a phone upright, 390×844', () => {
 test.describe('a phone upright, 390×844, on the second screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('the screens’ snap doesn’t move while the modal opens and closes; focus back on the band’s +', async ({
+  test('the screens’ snap doesn’t move while the modal opens and closes; focus back on the band’s Menu', async ({
     page,
   }) => {
     await openApp(page)
@@ -224,18 +224,15 @@ test.describe('a phone upright, 390×844, on the second screen', () => {
     await page.waitForTimeout(400)
     const y = await page.evaluate(() => scrollY)
     expect(y).toBeGreaterThan(0)
-    // Pressed by its place, as week-icons.spec does on a phone: a tap right after the arrow's
-    // scripted move turns the screens before the + is reached, with or without the modal.
-    const a = (await band(page).getByTestId('band-add-cardio').boundingBox())!
-    await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
-    await expect(sheet(page)).toBeVisible()
-    await settle(page)
+    // Menu pressed by its place (pickInSidebar), as week-icons.spec does on a phone: a tap right
+    // after the arrow's scripted move turns the screens before Menu is reached.
+    await pickAdd(page, 'cardio')
     expect(await page.evaluate(() => scrollY)).toBe(y)
     await sheet(page).getByRole('button', { name: 'Close', exact: true }).tap()
     await expect(sheet(page)).toHaveCount(0)
     await settle(page)
     await page.waitForTimeout(400)
     expect(await page.evaluate(() => scrollY)).toBe(y)
-    expect(await focused(page)).toBe('band-add-cardio')
+    expect(await focused(page)).toBe('band-sidebar-toggle')
   })
 })

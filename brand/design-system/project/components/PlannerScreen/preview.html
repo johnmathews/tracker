@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=2600 subtitle="A screen per tracker (Strength, Cardio, Food), the scroll sprinting, the bar out of sight: the edit toggle and Add, and Work, on the week's line (K293, K296, K304); a desktop, a phone held upright and a phone on its side; a programme tracker's screen with its Work icon, a locked day and a paused row, its lead in paused-ink (K146, K169)" -->
+<!-- @dsCard group="Planner" height=2600 subtitle="A screen per tracker (Strength, Cardio, Food), the scroll sprinting, the band with Menu and the tracker's name (K350, K373), the Sidebar behind Menu (K369), Edit plan's bar with the name and Done (K370, K371); a desktop, a phone held upright and a phone on its side with each tracker's title line (K374); a programme tracker's screen with a locked day and a paused row, its lead in paused-ink (K146, K169)" -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -121,8 +121,9 @@
         padding: calc(var(--u) * 28) var(--candidate-pad) calc(var(--u) * 20);
       }
 
-      /* The heading line, standing in for the week's line (the band): the edit toggle and Add at its
-         start, the section's name and week, then Work for the tracker alone at its end (K304). */
+      /* The heading line, standing in for the band (K350, K373): Menu alone at its start, which
+         opens the Sidebar, the tracker's name centred in the week's type, and nothing at its end,
+         as wide as Menu, so the name is centred on the screen. */
       .fs .head {
         display: flex;
         align-items: center;
@@ -130,16 +131,25 @@
         flex-wrap: nowrap;
         padding-bottom: calc(var(--u) * 20);
       }
+      .fs .head.band-line {
+        display: grid;
+        grid-template-columns:
+          minmax(max(44px, calc(var(--u) * 48)), 1fr) auto
+          minmax(max(44px, calc(var(--u) * 48)), 1fr);
+        gap: calc(var(--u) * 14);
+        margin-left: -10px;
+        margin-right: -10px;
+      }
       .fs .head h2 {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      /* The edit toggle, Add and Work: IconButtons at the week's size (K305), 30u icons in 48u
-         targets, never under a phone's 26px in 44px, in ink-secondary (ink on hover), reaching past
-         the line, so it keeps the title's height. The toggle's left edge and Work's right edge sit
-         10px past the margin, so the icons line up with the page. */
+      /* Menu and Done: IconButtons at the week's size (K305), 30u icons in 48u targets, never
+         under a phone's 26px in 44px, in ink-secondary (ink on hover), reaching past the line, so
+         it keeps the title's height. Menu's left edge sits 10px past the margin, so the icon lines
+         up with the page. Done (K371) is a filled pen square, the tick in on-ink. */
       .fs .ico {
         display: inline-flex;
         flex: none;
@@ -163,17 +173,29 @@
         color: var(--ink);
         background: var(--tile);
       }
+      .fs .ico.done {
+        background: var(--pen);
+        color: var(--on-ink);
+      }
+      .fs .ico.done:hover {
+        background: color-mix(in oklab, var(--pen) 88%, var(--ink));
+        color: var(--on-ink);
+      }
+      .fs .ico.done svg {
+        stroke-width: 2.25;
+      }
       .fs .head .lead-icons {
         display: flex;
         flex: none;
-        margin-left: -10px;
       }
-      .fs .head .icons {
-        display: flex;
-        flex: none;
-        margin: 0 -10px 0 auto;
+      .fs .head.band-line h2 {
+        text-align: center;
       }
-      /* Pressed, in Edit plan (K294), it is drawn as on the week: no ink square (K315). */
+      /* The name as its field (TitleField): a text cursor and no fill. */
+      .fs .field {
+        cursor: text;
+        border-radius: var(--radius-sm);
+      }
       .fs .head h2 {
         margin: 0;
         font: 600 var(--candidate-title) / 1.15 var(--font-serif);
@@ -422,7 +444,7 @@
         transform: none;
         visibility: visible;
       }
-      /* Edit plan, from the edit toggle (K80, K293): the bar sits above the page, which moves down
+      /* Edit plan, from the Sidebar (K80, K369): the bar sits above the page, which moves down
    under it, so it covers nothing. Edit plan's own rows are the app's; this shows where the bar goes. */
       .fs[data-bar='docked'] .bar {
         transform: none;
@@ -432,17 +454,32 @@
       .fs[data-bar='docked'] .scroller {
         top: var(--docked-bar, 57px);
       }
-      /* The bar starts with the toggle, pressed (K294); the line's own toggle and icons give way. */
-      .fs .bar .lead {
-        display: flex;
+      /* Edit plan's bar takes the band's place (K370, K371): Menu, the name as its field centred
+         in the gap, and Done; each screen's line, standing in for the band, gives way. Out of
+         sight, the bar is the week's arrows and the week, centred. */
+      .fs .bar.arrows {
+        justify-content: center;
+      }
+      .fs .bar.name-bar {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
         align-items: center;
-        gap: 8px;
+        gap: calc(var(--u) * 14);
+        padding-left: calc(var(--u) * 48 - 10px);
+        padding-right: calc(var(--u) * 48 - 10px);
       }
-      .fs .bar .lead .ico {
-        margin: 0 0 0 -10px;
+      .fs .bar.name-bar .ico {
+        margin: 0;
       }
-      .fs[data-bar='docked'] .head .lead-icons,
-      .fs[data-bar='docked'] .head .icons {
+      .fs .bar .b-name {
+        min-width: 0;
+        text-align: center;
+        font: 600 var(--candidate-title) / 1.1 var(--font-serif);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .fs[data-bar='docked'] .head.band-line {
         display: none;
       }
       /* No line along the screen's top in Edit plan (K314): the bar says it is on. */
@@ -645,6 +682,14 @@
       .fs[data-layout='narrow'] .bar .start {
         display: none;
       }
+      .fs[data-layout='narrow'] .bar.name-bar {
+        display: grid;
+        padding: 8px 6px;
+        gap: 4px;
+      }
+      .fs[data-layout='narrow'] .bar .b-name {
+        font-size: calc(var(--n) * 30);
+      }
       .fs[data-layout='narrow'] .bar .lead {
         position: relative;
         flex-basis: 100%;
@@ -810,6 +855,112 @@
         color: var(--ink-secondary);
       }
 
+      /* ---- The Sidebar (its card, K369): from the left over the screen, behind the scrim. ---- */
+      .fs .side-wrap {
+        display: none;
+      }
+      .fs[data-side='open'] .side-wrap {
+        display: block;
+      }
+      .fs .scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        background: var(--scrim);
+        opacity: 0.4;
+      }
+      .fs .side {
+        position: absolute;
+        inset: 0 auto 0 0;
+        z-index: 31;
+        width: min(calc(100% - 56px), 320px);
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+        border-right: 1px solid var(--line);
+        box-shadow: var(--shadow-overlay);
+      }
+      .fs .s-head {
+        flex: none;
+        display: flex;
+        align-items: flex-end;
+        height: max(66px, calc(var(--u) * 72));
+        padding: 0 8px 0 11px;
+      }
+      .fs .s-head .ico {
+        margin: 0;
+      }
+      .fs .s-cols {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .fs .s-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 4px 8px 8px;
+      }
+      .fs .s-foot {
+        flex: none;
+        border-top: 1px solid var(--line);
+        padding: 8px;
+      }
+      .fs .hdg {
+        margin: 28px 12px 4px;
+        font: 600 16px/22px var(--font-sans);
+        color: var(--ink-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .fs .side ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 2px;
+      }
+      .fs .item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 48px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: var(--radius-md);
+        background: transparent;
+        color: var(--ink);
+        font: 600 16px/22px var(--font-sans);
+        text-align: left;
+        cursor: pointer;
+      }
+      .fs .item svg {
+        width: 22px;
+        height: 22px;
+        flex: none;
+      }
+      .fs .item .w {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .fs .item .k {
+        margin-left: auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font: 400 16px/22px var(--font-sans);
+        color: var(--ink-secondary);
+      }
+      .fs .item:hover {
+        background: var(--tile);
+      }
+
       /* A short screen (a phone on its side): the chips, the hint lines and the way on drop out, so five rows fit. Last, so it wins. */
       @container fs (max-height: 540px) {
         .fs .screen {
@@ -819,9 +970,120 @@
         .fs .chips {
           display: none;
         }
-        /* One line above the grid, folded or not (K298): the toggle and Add, the title, Work (K304). */
+        /* One line above the grid, folded or not (K298): Menu alone, the title, and on the first
+           tracker the week (K285, K374); in Edit plan the field, the daily target, the week's
+           button and Done. */
         .fs .head {
           padding-bottom: 8px;
+          margin-left: -10px;
+          /* The line's 44px controls reach 10px past it: 4px more above keeps them on the screen. */
+          margin-top: 4px;
+        }
+        .fs .head .pg,
+        .fs .head .pull {
+          margin-left: auto;
+          font: 600 21.6px/1.25 var(--font-serif);
+          white-space: nowrap;
+        }
+        .fs .head .pull {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          min-height: 44px;
+          margin-top: -10px;
+          margin-bottom: -10px;
+          padding: 0 8px;
+          border: 0;
+          border-radius: var(--radius-md);
+          background: transparent;
+          color: var(--ink);
+          cursor: pointer;
+        }
+        .fs .head .pull:hover {
+          background: var(--tile);
+        }
+        .fs .head .pull svg {
+          width: 20px;
+          height: 20px;
+          color: var(--ink-secondary);
+        }
+        .fs .stp {
+          display: inline-flex;
+          flex: none;
+          align-items: stretch;
+          height: 44px;
+          margin: -10px 0 -10px 8px;
+          border: 1px solid var(--control-border);
+          border-radius: var(--radius-md);
+        }
+        .fs .stp button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 44px;
+          padding: 0;
+          border: 0;
+          background: transparent;
+          color: var(--ink);
+          cursor: pointer;
+        }
+        .fs .stp button svg {
+          width: 20px;
+          height: 20px;
+        }
+        .fs .stp output {
+          display: flex;
+          align-items: center;
+          padding: 0 4px;
+          font: 600 17px/1 var(--font-sans);
+          white-space: nowrap;
+        }
+        /* The bar brought down by the week: the arrows and the week, folded, centred. */
+        .fs .bar.arrows {
+          padding: 8px 12px 10px;
+        }
+        .fs .bar .week-label {
+          font-size: 21.6px;
+        }
+        /* The Sidebar on a short screen (K374): 660px, a column per group, a line between, 44px
+           items, Close on a 52px line, each heading 4px down its column. */
+        .fs .side {
+          width: min(calc(100% - 56px), 660px);
+        }
+        .fs .s-head {
+          height: 52px;
+          align-items: center;
+        }
+        .fs .s-cols {
+          flex-direction: row;
+          gap: 8px;
+          padding: 0 8px 8px;
+        }
+        .fs .s-body {
+          flex: 2;
+          display: grid;
+          grid-auto-flow: column;
+          grid-auto-columns: 1fr;
+          gap: 8px;
+          padding: 0;
+        }
+        .fs .s-body > * + * {
+          border-left: 1px solid var(--line);
+          padding-left: 8px;
+        }
+        .fs .s-foot {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          border-top: 0;
+          border-left: 1px solid var(--line);
+          padding: 0 0 0 8px;
+        }
+        .fs .hdg {
+          margin-top: 4px;
+        }
+        .fs .item {
+          min-height: 44px;
         }
         .fs .head h2 {
           font-size: 21.6px;
@@ -891,28 +1153,31 @@
   </head>
   <body>
     <p class="variant label">
-      A 1280×800 desktop, at rest: the edit toggle and Add at the start of the week's line, Work
-      alone at its end. Press the toggle for Edit plan and its bar, which starts with it pressed, and press
-      that to go back; scroll for Cardio, then Food; press a box to mark it.
+      A 1280×800 desktop, at rest: Menu alone at the start of the band and the tracker on show's
+      name centred (K350, K373). Press Menu for the Sidebar, and its Edit plan for Edit plan's bar:
+      Menu, the name as its field and the green Done, which goes back; scroll for Cardio, then
+      Food; press a box to mark it.
     </p>
     <div class="device" data-w="1280" data-h="800" data-input="mouse"></div>
     <div class="gap"></div>
     <p class="variant label">
-      A 390×844 phone held upright, folded, in Edit plan: the bar above the week, the pressed toggle
-      at the left end of its first line
+      A 390×844 phone held upright, folded, in Edit plan: the bar in the band's place, Menu, the
+      name as its field and Done
     </p>
     <div class="device phone" data-w="390" data-h="844" data-input="touch" data-bar="docked"></div>
     <div class="gap"></div>
     <p class="variant label">
-      An 800×380 phone on its side (K298): no band, so each tracker's title is a line above its
-      grid: the edit toggle and Add, the title, then Work; no chips and no arrows
+      An 800×380 phone on its side (K298, K374): no band, so each tracker keeps its title line:
+      Menu alone, which opens the Sidebar for that tracker, 660px wide with a column per group, the
+      title, and on the first tracker the week; in Edit plan Menu, the field, the daily target,
+      the week's button, which brings the bar down, and Done; no chips and no arrows
     </p>
     <div class="device" data-w="800" data-h="380" data-input="touch"></div>
     <div class="gap"></div>
     <p class="variant label">
       A programme tracker's screen (K146): Beginner 5×5 in the week of 14–20 December, today
-      Wednesday. Work at the end of the week's line, “Week 4 of 8. Open the programme”, opens the
-      programme, and there is no Add; Monday is locked,
+      Wednesday. The Sidebar's Programme, “Week 4 of 8. Open the programme”, opens the programme,
+      and there is no Add exercise; Monday is locked,
       since marks stay open for one day and Tuesday can still be marked; Deadlift is paused, “Paused
       until Mon 28 Dec.” in paused-ink at 600 and its reason in ink-secondary (K169). A 390×844
       phone, then a 1280×800 desktop; press a box
@@ -942,7 +1207,7 @@
       // into el: the bar, then Exercises, Cardio and Food, a screen each (K90). Options:
       //   option  'a' | 'b' | 'c'   how the bar and the titles behave (the mockup's question 1)
       //   phone   'p1' | 'p2'       a phone held upright: today, or the week narrow (question 2)
-      //   input   'mouse' | 'touch' the pointer; either way the edit toggle opens Edit plan (K293)
+      //   input   'mouse' | 'touch' the pointer; either way the Sidebar's Edit plan opens Edit plan (K369)
       //   start   'exercises' | 'cardio' | 'food'   bar  'shown'   for the stills on the mockup page
       // The week is John's own from his screenshots: 19–25 October, today Sunday, three a day.
       ;(() => {
@@ -1011,53 +1276,79 @@
         const TITLES = { exercises: 'Strength', cardio: 'Cardio', food: 'Food' }
         const ITEM = { exercises: 'Exercise', cardio: 'Cardio', food: 'Food' }
         const ORDER = ['exercises', 'cardio', 'food']
-        // Lucide's settings (the gear), trending-up and plus, as the app draws them.
-        const PEN =
-          '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>'
+        // Lucide's icons, as the app draws them: menu, check, chevron-down, plus, minus, trash-2,
+        // pencil, layers-plus, library-big, message-circle, trending-up, sliders-horizontal,
+        // printer, circle-user-round and x.
+        const MENU = '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>'
+        const CHECK = '<path d="M20 6 9 17l-5-5"/>'
+        const CHEV = '<path d="m6 9 6 6 6-6"/>'
         const UP = '<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>'
         const PLUS = '<path d="M5 12h14"/><path d="M12 5v14"/>'
+        const MINUS = '<path d="M5 12h14"/>'
         const BIN =
           '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
+        const PENCIL =
+          '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>'
+        const LAYERS =
+          '<path d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z"/><path d="m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845"/>'
+        const LIBRARY =
+          '<rect width="8" height="18" x="3" y="3" rx="1"/><path d="M7 3v18"/><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"/>'
+        const CHAT = '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'
+        const SLIDERS =
+          '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>'
+        const PRINTER =
+          '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>'
+        const USER =
+          '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>'
+        const X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
         const svg = (paths) =>
           `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
-        /** The edit toggle (K293), pressed in Edit plan's bar (K294). */
-        const toggle = (on) =>
-          `<button type="button" class="ico toggle" aria-label="Edit plan" aria-pressed="${on}" aria-keyshortcuts="E" data-toggle>${svg(PEN)}</button>`
         const ADD_WORDS = { exercises: 'Add exercise', cardio: 'Add cardio', food: 'Add food' }
-        /** The edit toggle and Add together at the line's start (K304). */
-        const lead = (section) =>
-          `<span class="lead-icons">${toggle(false)}<button type="button" class="ico" aria-label="${ADD_WORDS[section]} to ${TITLES[section]}">${svg(PLUS)}</button></span>`
-        /** Work alone at the line's end (K296, K304): a link to its Work page, none for Food. */
-        const icons = (section) =>
-          section === 'food'
+        /** Menu (K369), opening the Sidebar for its line's tracker (K374). */
+        const menuBtn = (section) =>
+          `<button type="button" class="ico" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M" data-menu="${section}">${svg(MENU)}</button>`
+        /** Done (K371): a filled pen square, the tick in on-ink; it leaves Edit plan. */
+        const doneBtn = () =>
+          `<button type="button" class="ico done" aria-label="Done, leave Edit plan" aria-keyshortcuts="E" data-done>${svg(CHECK)}</button>`
+        /** The daily target, "3 per day" (Stepper card), for a kind that has one. */
+        const target = (section) =>
+          section === 'cardio'
             ? ''
-            : `<span class="icons"><a class="ico" href="#" aria-label="Work for ${TITLES[section]}" data-testid="work-link-${section}">${svg(UP)}</a></span>`
+            : `<span class="stp" role="group" aria-label="${ITEM[section]} a day"><button type="button" aria-label="Fewer a day">${svg(MINUS)}</button><output>${PICK} per day</output><button type="button" aria-label="More a day">${svg(PLUS)}</button></span>`
+        /**
+         * A screen's heading line. Off a short screen it stands in for the band (K350, K373): Menu
+         * alone, the name centred, nothing at its end. On a short screen it is the tracker's title
+         * line (K374): Menu, the name, and on the first tracker the week; in Edit plan Menu, the
+         * name as its field, the daily target, the week's button and Done.
+         */
+        function head(state, section, name = TITLES[section]) {
+          if (!state.short)
+            return `<header class="head band-line"><span class="lead-icons">${menuBtn(section)}</span><h2>${name}</h2><span aria-hidden="true"></span></header>`
+          if (state.edit)
+            return `<header class="head">${menuBtn(section)}<h2><span class="field" role="textbox" tabindex="0" aria-label="Tracker name, ${name}">${name}</span></h2>${target(section)}<button type="button" class="pull" aria-label="${WEEK}: week and actions" aria-expanded="false" data-pull>${WEEK}${svg(CHEV)}</button>${doneBtn()}</header>`
+          const page = section === ORDER[0] ? `<span class="pg" aria-hidden="true">${WEEK}</span>` : ''
+          return `<header class="head">${menuBtn(section)}<h2>${name}</h2>${page}</header>`
+        }
         /** Round 3: a day whose marked exercises reach the daily pick. Only the Exercises screen shows it. */
         const dayMet = (rows, i, section) =>
           section === 'exercises' && rows.filter((r) => r.marks[i]).length >= PICK
         const metHead = (met) => (met ? ' met' : '')
         const METWORDS = '<span class="vh">, three picked</span>'
 
-        // The arrows between the screens (K42): no words, named for where they go. A screen has one
-        // back to the screen before it, on its title's line, and one on to the next, at its foot.
+        // The arrow between the screens (K42): no words, named for where it goes, at the foot of
+        // each screen but the last. There is no arrow back: the band names the tracker (K373).
         const cueFor = (state, section) => {
           if (state.option === 'b' || state.short) return ''
-          const at = ORDER.indexOf(section)
-          const before = ORDER[at - 1],
-            after = ORDER[at + 1]
-          const up = before
-            ? `<button type="button" class="cue cue-up" data-go="${before}" aria-label="Back to ${TITLES[before]}">${icon('m18 15-6-6-6 6')}</button>`
-            : ''
-          const down = after
+          const after = ORDER[ORDER.indexOf(section) + 1]
+          return after
             ? `<button type="button" class="cue" data-go="${after}" aria-label="Go to ${TITLES[after]}">${icon('m6 9 6 6 6-6')}</button>`
             : ''
-          return up + down
         }
 
         // ---- The week grid, wide: a desktop, an iPad, a phone on its side. ----
         function wideScreen(state, section, rows) {
-          // A short screen keeps the line above the grid too (K298): nothing in the corner.
-          const head = `<header class="head">${lead(section)}<h2>${TITLES[section]}<span class="wk">${WEEK}</span></h2>${icons(section)}</header>`
+          // A short screen keeps the line above the grid (K298, K374): nothing in the corner.
+          const line = head(state, section)
           let cells = `<div class="hd corner"><span class="vh">${ITEM[section]}</span></div>`
           DAYS.forEach(([short, , date], i) => {
             const met = dayMet(rows, i, section)
@@ -1075,7 +1366,7 @@
             })
           }
           const cue = cueFor(state, section)
-          return `<section class="screen" data-section="${section}" aria-label="${TITLES[section]}">${head}<div class="grid" style="--rows:${rows.length}">${cells}</div>${cue}</section>`
+          return `<section class="screen" data-section="${section}" aria-label="${TITLES[section]}">${line}<div class="grid" style="--rows:${rows.length}">${cells}</div>${cue}</section>`
         }
 
         // ---- P2: the week, narrow. ----
@@ -1097,7 +1388,7 @@
               cells += `<div class="d${i === TODAY ? ' today' : ''}${metHead(met)}${last}">${markButton(row, i, section)}</div>`
             })
           }
-          return `<section class="screen" data-section="${section}" aria-label="${TITLES[section]}"><header class="head">${lead(section)}<h2>${TITLES[section]}</h2>${icons(section)}</header><div class="ngrid" style="--t:${TODAY}">${cells}</div>${cueFor(state, section)}</section>`
+          return `<section class="screen" data-section="${section}" aria-label="${TITLES[section]}">${head(state, section)}<div class="ngrid" style="--t:${TODAY}">${cells}</div>${cueFor(state, section)}</section>`
         }
 
         // ---- P1: today, full screen. ----
@@ -1134,35 +1425,31 @@
             ? `<button class="icon-btn" type="button" data-action="fullscreen" aria-label="Full screen">${icon(ICONS.fullscreen)}</button>`
             : ''
 
-        // ---- The sidebar (round 4, N2): hidden, or expanded with an icon and a name per item. ----
-        function sidebar() {
-          const item = (label, d, action) =>
-            `<button class="item" type="button"${action ? ` data-action="${action}"` : ''}>${d.startsWith('<svg') ? d : icon(d)}<span>${label}</span></button>`
-          const week = `<nav class="week" aria-label="Week"><button class="icon-btn" type="button" aria-label="Previous week">${icon('m15 18-6-6 6-6')}</button><span class="week-label">${WEEK}</span><button class="icon-btn" type="button" aria-label="Next week">${icon('m9 18 6-6-6-6')}</button></nav>`
-          const sw = `<button class="switch" type="button" role="switch" aria-checked="false"><span>Edit plan</span><span class="track" aria-hidden="true"><span class="thumb"></span></span></button>`
-          return `<aside class="side" aria-label="Menu"><span class="brand">${ART.wordmark}</span>${week}${sw}<div class="items">${item('Settings', ART.gear)}${item('Print…', ICONS.print)}${canFullscreen() ? item('Full screen', ICONS.fullscreen, 'fullscreen') : ''}</div><div class="room" aria-hidden="true"></div><div class="items foot">${item('Log out', ICONS.logout)}</div></aside><div class="scrim" aria-hidden="true"></div>`
+        // ---- The Sidebar (its card, K369, K373): the tracker's group under its name, Trackers,
+        // and the person's at the foot with no heading on screen. P is Programmes library's key.
+        function sidebar(state) {
+          const at = state.sideFor
+          const it = (paths, words, key = '', attrs = '') =>
+            `<li><button type="button" class="item"${attrs}>${svg(paths)}<span class="w">${words}</span>${key ? `<span class="k" aria-hidden="true">${key}</span>` : ''}</button></li>`
+          const edit = state.edit
+            ? it(CHECK, 'Finish editing', 'E', ' aria-keyshortcuts="E" data-edit')
+            : it(PENCIL, 'Edit plan', 'E', ' aria-keyshortcuts="E" data-edit')
+          const g1 = `<div><p class="hdg" id="sg-${at}">${TITLES[at]}</p><ul aria-labelledby="sg-${at}">${it(PLUS, ADD_WORDS[at], 'A', ' aria-keyshortcuts="A"')}${edit}${it(BIN, 'Delete tracker', '', ` aria-label="Delete tracker, ${TITLES[at]}"`)}</ul></div>`
+          const g2 = `<div><p class="hdg" id="sg-trackers">Trackers</p><ul aria-labelledby="sg-trackers">${it(LAYERS, 'New tracker')}${it(LIBRARY, 'Programmes library', 'P', ' aria-keyshortcuts="P"')}</ul></div>`
+          const progress = at === 'food' ? '' : it(UP, 'Progress', '', ` aria-label="Progress of ${TITLES[at]}"`)
+          const g3 = `<ul aria-label="You">${it(CHAT, 'Ask')}${progress}${it(SLIDERS, 'Settings', 'S', ' aria-keyshortcuts="S"')}${it(PRINTER, 'Print…')}${it(USER, 'Profile', 'demo@example.com')}</ul>`
+          return `<div class="scrim" data-close></div><div class="side" role="dialog" aria-modal="true" aria-label="Menu"><div class="s-head"><button type="button" class="ico" aria-label="Close the menu" data-close>${svg(X)}</button></div><div class="s-cols"><div class="s-body">${g1}${g2}</div><div class="s-foot">${g3}</div></div></div>`
         }
 
-        // The bar as built (K47–K50): BarActions, a Lucide icon over its name, at the week's size.
-        const tile = (label, glyph, attrs = '') =>
-          `<button class="ba" type="button"${attrs}>${glyph}<span>${label}</span></button>`
+        // ---- The bar (the Header card). In Edit plan, off a short screen, it takes the band's
+        // place: Menu, the name as its field, centred in the gap (K370), and Done (K371). Out of
+        // sight, and brought down on a short screen, it is the week's arrows and the week.
         function bar(state) {
-          if (state.nav === 'side') return sidebar()
-          const week = `<nav class="week" aria-label="Week"><button class="icon-btn" type="button" aria-label="Previous week">${icon('m15 18-6-6 6-6')}</button><span class="week-label">${WEEK}</span><button class="icon-btn" type="button" aria-label="Next week">${icon('m9 18 6-6-6-6')}</button></nav>`
-          // No wordmark and no worded Edit plan or Done (K81, K91): in Edit plan the edit toggle,
-          // pressed, then the week (K294).
-          const lead = `<span class="lead">${toggle(true)}${week}</span>`
-          const gear = tile('Settings', ART.gear)
-          // Edit plan's Delete tracker, for the tracker on show (K316), after Add tracker; the bar
-          // has no Add (K318). syncDots names it for the screen showing most.
-          const here = `${tile('Add tracker', svg(PLUS))}${tile('Delete tracker', svg(BIN), ' data-here="delete" aria-label="Delete tracker, Strength"')}`
-          const full = canFullscreen()
-            ? tile('Full screen', icon(ICONS.fullscreen), ' data-action="fullscreen"')
-            : ''
-          if (state.layout === 'narrow') {
-            return `<header class="bar">${lead}<span class="end">${here}${gear}${full}</span></header>`
+          if (state.edit && !state.short) {
+            const at = state.el.querySelector('.scroller') ? onScreen(state.el.querySelector('.scroller')) : 'exercises'
+            return `<header class="bar name-bar"><span class="b-start">${menuBtn(at)}</span><span class="b-name"><span class="field" role="textbox" tabindex="0" aria-label="Tracker name, ${TITLES[at]}" data-here="name">${TITLES[at]}</span></span><span class="b-end">${doneBtn()}</span></header>`
           }
-          return `<header class="bar">${lead}<span class="end">${here}${gear}${tile('Print…', icon(ICONS.print))}${full}</span></header>`
+          return `<header class="bar arrows"><nav class="week" aria-label="Week"><button class="icon-btn" type="button" aria-label="Previous week">${icon('m15 18-6-6 6-6')}</button><span class="week-label">${WEEK}</span><button class="icon-btn" type="button" aria-label="Next week">${icon('m9 18 6-6-6-6')}</button></nav></header>`
         }
 
         function render(state) {
@@ -1172,8 +1459,9 @@
                 ? todayScreen
                 : narrowWeek
               : wideScreen
-          const dots = `<nav class="dots" aria-label="Screens">${ORDER.map((s) => `<button type="button" data-go="${s}" aria-label="${TITLES[s]}"><span></span></button>`).join('')}</nav>`
-          state.el.innerHTML = `${bar(state)}<div class="scroller">${ORDER.map((s) => screen(state, s, state.rows[s])).join('')}</div>${dots}`
+          // No dots between the screens: the band names the tracker on show (K373), and the arrow at
+          // each screen's foot goes to the next.
+          state.el.innerHTML = `${bar(state)}<div class="scroller">${ORDER.map((s) => screen(state, s, state.rows[s])).join('')}</div><div class="side-wrap"></div>`
           syncDots(state)
         }
 
@@ -1185,9 +1473,12 @@
           const sc = state.el.querySelector('.scroller')
           if (!sc) return
           const at = onScreen(sc)
-          state.el
-            .querySelector('[data-here="delete"]')
-            ?.setAttribute('aria-label', `Delete tracker, ${TITLES[at]}`)
+          // Edit plan's bar names the tracker on show (K115).
+          const field = state.el.querySelector('[data-here="name"]')
+          if (field && field.textContent !== TITLES[at]) {
+            field.textContent = TITLES[at]
+            field.setAttribute('aria-label', `Tracker name, ${TITLES[at]}`)
+          }
           state.el
             .querySelectorAll('.dots button')
             .forEach((b) => b.setAttribute('aria-current', String(b.dataset.go === at)))
@@ -1203,6 +1494,8 @@
             nav: opts.nav || 'bar',
             layout: '',
             short: false,
+            edit: opts.bar === 'docked',
+            sideFor: 'exercises',
           }
           state.rows = { exercises: clone(EXERCISES), cardio: clone(CARDIO), food: clone(FOODS) }
           el.classList.add('fs')
@@ -1212,7 +1505,7 @@
           el.dataset.input = opts.input || (matchMedia('(hover: none)').matches ? 'touch' : 'mouse')
           let pinned = opts.bar === 'shown'
           if (pinned) el.dataset.bar = 'shown'
-          // Edit plan (K80): the bar docked above the page, the edit toggle pressed at its start (K294).
+          // Edit plan (K80): the bar docked above the page, in the band's place (K370).
           const syncDock = () => {
             const docked = el.dataset.bar === 'docked'
             if (docked)
@@ -1239,7 +1532,8 @@
             state.short = short
             el.dataset.layout = layout
             render(state)
-            syncDock()
+            // A short screen keeps the bar out of sight in Edit plan (K284).
+            dock(state.edit && !state.short)
             if (was !== 'exercises') go(was, false)
           }
           const go = (section, smooth = true) => {
@@ -1253,8 +1547,8 @@
             })
           }
 
-          // The bar: the edit toggle opens Edit plan with the bar docked above the page (K80, K293),
-          // and the bar's, pressed, goes back (K294). Focus alone floats it over the screen.
+          // Edit plan, from the Sidebar: the bar docked above the page off a short screen (K80), and
+          // Done goes back (K371). Focus alone floats the bar over the screen.
           let hideTimer
           if (opts.bar === 'docked') requestAnimationFrame(() => dock(true))
           const show = () => {
@@ -1265,6 +1559,8 @@
             if (state.option === 'c' || pinned || el.dataset.bar === 'docked') return
             clearTimeout(hideTimer)
             hideTimer = setTimeout(() => {
+              // Edit plan may have docked the bar since (the Sidebar's Edit plan, K369).
+              if (el.dataset.bar === 'docked') return
               if (!el.querySelector('.bar, .side')?.matches(':focus-within')) delete el.dataset.bar
             }, ms)
           }
@@ -1287,6 +1583,10 @@
           })
           el.addEventListener('focusout', () => hideSoon(200))
           el.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && el.dataset.side === 'open') {
+              closeSide()
+              return
+            }
             if (e.key === 'Escape' && el.dataset.bar !== 'docked') {
               pinned = false
               delete el.dataset.bar
@@ -1294,7 +1594,7 @@
           })
           // No long press, double-click or handle opens Edit plan (K292).
           el.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('.bar, .side')) return
+            if (e.target.closest('.bar, .side, [data-pull]')) return
             if (
               el.dataset.input === 'touch' ||
               el.dataset.bar === 'shown' ||
@@ -1304,13 +1604,52 @@
               hideSoon(0)
             }
           })
+          // Edit plan on or off: the lines change, and off a short screen the bar docks (K370).
+          const setEdit = (on) => {
+            const sc = el.querySelector('.scroller'),
+              at = sc ? onScreen(sc) : 'exercises'
+            state.edit = on
+            render(state)
+            dock(on && !state.short)
+            go(at, false)
+          }
+          const closeSide = () => {
+            delete el.dataset.side
+            el.querySelectorAll('[data-menu]').forEach((b) => b.setAttribute('aria-expanded', 'false'))
+          }
           el.addEventListener('click', (e) => {
-            // The edit toggle: Edit plan on from the line, off from the bar (K293, K294).
-            if (e.target.closest('[data-toggle]')) {
-              dock(el.dataset.bar !== 'docked')
+            // Menu opens the Sidebar, for its line's tracker (K369, K374).
+            const menu = e.target.closest('[data-menu]')
+            if (menu) {
+              state.sideFor = menu.dataset.menu
+              el.querySelector('.side-wrap').innerHTML = sidebar(state)
+              el.dataset.side = 'open'
+              menu.setAttribute('aria-expanded', 'true')
+              el.querySelector('.side [data-close]')?.focus({ preventScroll: true })
               return
             }
-            // Work and Add go nowhere in the preview.
+            // Edit plan or Finish editing; any other item, Close or the scrim closes it.
+            if (e.target.closest('[data-edit]')) {
+              closeSide()
+              setEdit(!state.edit)
+              return
+            }
+            if (e.target.closest('[data-close], .side .item')) {
+              closeSide()
+              return
+            }
+            if (e.target.closest('[data-done]')) {
+              setEdit(false)
+              return
+            }
+            // Edit plan's week on a short screen brings the bar down, or puts it back (K295).
+            const pull = e.target.closest('[data-pull]')
+            if (pull) {
+              if (el.dataset.bar === 'shown') delete el.dataset.bar
+              else el.dataset.bar = 'shown'
+              pull.setAttribute('aria-expanded', String(el.dataset.bar === 'shown'))
+              return
+            }
             if (e.target.closest('a[href="#"]')) e.preventDefault()
             if (e.target.closest('[data-action="fullscreen"]')) {
               if (document.fullscreenElement) document.exitFullscreen?.()
@@ -1335,6 +1674,7 @@
             render(state)
             syncDock()
             el.querySelector('.scroller').scrollTop = top
+            syncDots(state)
             el.querySelector(
               `.mark[data-s="${btn.dataset.s}"][data-r="${btn.dataset.r}"][data-c="${c}"]`,
             )?.focus({ preventScroll: true })
@@ -1377,8 +1717,9 @@
           const rows = state.rows
           const met = (i) => rows.filter((r) => r.marks && r.marks[i]).length >= PPICK
           const narrow = state.layout === 'narrow'
-          // Work, named for the programme's week, opens its overview; there is no Add (K296).
-          const head = `<header class="head"><span class="lead-icons">${toggle(false)}</span><h2 id="prog-h">Beginner 5×5${narrow ? '' : '<span class="wk">14–20 December</span>'}</h2><span class="icons"><a class="ico" href="#" aria-label="Week 4 of 8. Open the programme">${svg(UP)}</a></span></header>`
+          // The band's line (K373): Menu and the name. The Sidebar's Programme, named for the
+          // programme's week, opens its overview; there is no Add exercise (K296).
+          const head = `<header class="head band-line"><span class="lead-icons"><button type="button" class="ico" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false">${svg(MENU)}</button></span><h2 id="prog-h">Beginner 5×5</h2><span aria-hidden="true"></span></header>`
           let cells = narrow ? '' : '<div class="hd corner"><span class="vh">Exercise</span></div>'
           PDAYS.forEach(([short, , date], i) => {
             const words = `${date} December${i === PTODAY ? ', today' : ''}${locked(i) ? ', locked' : ''}${met(i) ? ', two picked' : ''}`

@@ -1,7 +1,8 @@
 // One modal on a laptop (W13, mockup 261217-modals-and-fields, Q1 C amended, Q2 A and Q3 A): an
 // activity's page, a new activity and New tracker open as a centred modal over the dimmed view,
 // 960u wide and the window's height less 48u above and below (New tracker as tall as it needs).
-// Escape, × and Back close each one, back to the view it came from, with focus on what opened it.
+// Escape, × and Back close each one, back to the view it came from, with focus on what opened it:
+// an activity's name, or the Menu whose sidebar opened a new activity or New tracker (K369, K373).
 // The activity's sections flow into two columns, each label beside its value. A phone keeps its
 // full-screen page, with the label column; New tracker stays a page there, its list under the
 // form. Measured in a real layout.
@@ -12,6 +13,7 @@ import {
   expectNoAxeViolations,
   expectNoSidewaysScroll,
   openApp,
+  pickInSidebar,
   servePlainWork,
   settle,
 } from './support'
@@ -215,13 +217,11 @@ test.describe('a laptop, 1280×800, closing', () => {
     expect(await marks()).toBe(before)
   })
 
-  test('the new-activity modal: the band’s + opens it, the plan at the left beside Notes; Escape goes back to the +', async ({
+  test('the new-activity modal: the sidebar’s Add opens it, the plan at the left beside Notes; Escape goes back to Menu', async ({
     page,
   }) => {
     await openApp(page)
-    const add = page.locator('[data-slot="week-band"]').getByTestId('band-add-exercise')
-    const a = await box(add)
-    await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
+    await pickInSidebar(page, 'sidebar-add')
     await expect(page).toHaveURL(/#\/new\/exercise$/)
     await expect(modal(page)).toHaveAccessibleName('New exercise')
     await settle(page)
@@ -240,7 +240,7 @@ test.describe('a laptop, 1280×800, closing', () => {
     await page.keyboard.press('Escape')
     await expect(modal(page)).toHaveCount(0)
     await settle(page)
-    expect(await focused(page)).toBe('band-add-exercise')
+    expect(await focused(page)).toBe('band-sidebar-toggle')
   })
 
   test('New tracker is a modal over Edit plan: your trackers at its left, the new one filling in as it is named', async ({
@@ -248,7 +248,7 @@ test.describe('a laptop, 1280×800, closing', () => {
   }) => {
     await openApp(page)
     await callUpBar(page)
-    await page.getByTestId('add-tracker-button').click()
+    await pickInSidebar(page, 'sidebar-new-tracker')
     await expect(page).toHaveURL(/#\/new-tracker$/)
     await expect(modal(page)).toHaveAccessibleName('New tracker')
     await settle(page)
@@ -279,18 +279,19 @@ test.describe('a laptop, 1280×800, closing', () => {
     await expect(page).not.toHaveURL(/#\/new-tracker/)
     await expect(page.locator('html.edit-screens')).toHaveCount(1)
     await settle(page)
-    expect(await focused(page)).toBe('add-tracker-button')
+    expect(await focused(page)).toBe('bar-sidebar-toggle')
   })
 
   test('New tracker’s Add tracker adds it, and the modal goes', async ({ page }) => {
     await openApp(page)
-    await callUpBar(page)
-    await page.getByTestId('add-tracker-button').click()
+    await pickInSidebar(page, 'sidebar-new-tracker')
     await expect(modal(page)).toBeVisible()
     await page.keyboard.type('Climbing')
     await modal(page).getByTestId('new-tracker-add').click()
     await expect(modal(page)).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2, name: 'Climbing' })).toBeVisible()
+    // The week rests on it: the band names it, and its screen's heading is there.
+    await expect(page.getByTestId('band-name')).toHaveText('Climbing')
+    await expect(page.getByRole('heading', { level: 2, name: 'Climbing' })).toHaveCount(1)
   })
 })
 
@@ -360,8 +361,7 @@ test.describe('a phone upright, 390×844', () => {
 
   test('New tracker stays a page, the list under the form; Escape goes back', async ({ page }) => {
     await openApp(page)
-    await callUpBar(page)
-    await page.getByTestId('add-tracker-button').tap()
+    await pickInSidebar(page, 'sidebar-new-tracker')
     await expect(page).toHaveURL(/#\/new-tracker$/)
     await expect(page.getByTestId('new-tracker-page')).toBeVisible()
     await expect(modal(page)).toHaveCount(0)
@@ -397,8 +397,7 @@ test.describe('the modals pass axe', () => {
     test(`New tracker with a name typed, 1280×800, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 })
       await openApp(page, { theme })
-      await callUpBar(page)
-      await page.getByTestId('add-tracker-button').click()
+      await pickInSidebar(page, 'sidebar-new-tracker')
       await expect(modal(page)).toBeVisible()
       await page.keyboard.type('Climbing')
       await settle(page)

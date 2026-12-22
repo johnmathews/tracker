@@ -2,7 +2,7 @@
 // The fling test (K116, K118) was removed on 2026-12-10: it timed the browser's momentum frame by
 // frame, and slow machines failed it at random (JOH-32).
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
-import { nameTitleOn, openApp, settle } from './support'
+import { openApp, settle, sidebarSettled } from './support'
 import phone from '../src/composables/__tests__/fixtures/phone-touches.json' with { type: 'json' }
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -89,7 +89,7 @@ test.describe('on an iPad held upright', () => {
   })
 })
 
-test('along the top edge only the week band is pinned, the edit toggle inside it, so iOS Safari fills the status bar with its canvas (K233)', async ({
+test('along the top edge only the week band is pinned, Menu inside it, so iOS Safari fills the status bar with its canvas (K233, K369)', async ({
   page,
 }) => {
   await openApp(page)
@@ -104,8 +104,8 @@ test('along the top edge only the week band is pinned, the edit toggle inside it
       return null
     }
     const band = document.querySelector('[data-slot="week-band"]')!
-    const toggle = [...document.querySelectorAll('[data-slot="edit-toggle"]')].find(
-      (t) => getComputedStyle(t).display !== 'none',
+    const toggle = [...document.querySelectorAll('[data-slot="sidebar-toggle"]')].find(
+      (t) => t.getClientRects().length > 0,
     )!
     return {
       pinned: [5, 100, 195, 290, 385].map(pinned),
@@ -123,15 +123,16 @@ test('along the top edge only the week band is pinned, the edit toggle inside it
   })
 })
 
-test('a tap on the band’s edit toggle opens Edit plan, and its pressed twin at the bar’s start closes it; a held finger opens nothing (1A, 2A)', async ({
+test('a tap on the band’s Menu opens the sidebar, a tap on its Edit plan opens Edit plan, and Done at the bar’s end closes it; a held finger opens nothing (K369, K371)', async ({
   page,
 }) => {
   await openApp(page)
   const cdp = await page.context().newCDPSession(page)
   const band = page.locator('[data-slot="week-band"]')
   const bar = page.locator('[data-slot="bar"]')
-  const done = page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })
-  const toggle = band.getByRole('button', { name: 'Edit plan' })
+  const sidebar = page.locator('[data-slot="sidebar"]')
+  const editing = page.locator('html.edit-screens')
+  const menu = page.getByTestId('band-sidebar-toggle')
   /** A finger held a second at (x, y), then lifted. */
   const holdAt = async (x: number, y: number) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
@@ -139,20 +140,24 @@ test('a tap on the band’s edit toggle opens Edit plan, and its pressed twin at
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await page.waitForTimeout(300)
   }
+  /** A finger's tap where `box` is (Playwright's own tap scrolls first, onto the last tracker). */
+  const tapOn = (box: { x: number; y: number; width: number; height: number }) =>
+    page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
   // The margin and a row's name, held: nothing opens.
   await holdAt(6, 500)
-  await expect(done).toHaveCount(0)
+  await expect(sidebar).toHaveCount(0)
+  await expect(editing).toHaveCount(0)
   const name = (await page.getByTestId('item-name').first().boundingBox())!
   await holdAt(name.x + 4, name.y + name.height / 2)
-  await expect(done).toHaveCount(0)
-  // At the left end of the week's line, level with the title.
-  const t = (await toggle.boundingBox())!
-  const title = (await band.locator('h1').boundingBox())!
+  await expect(sidebar).toHaveCount(0)
+  await expect(editing).toHaveCount(0)
+  // At the left end of the week's line, level with the tracker's name.
+  const t = (await menu.boundingBox())!
+  const title = (await band.getByTestId('band-name').boundingBox())!
   expect(t.width).toBe(44)
   expect(t.x).toBeLessThan(16)
   expect(t.x + t.width).toBeLessThan(title.x)
   expect(Math.abs(t.y + t.height / 2 - (title.y + title.height / 2))).toBeLessThan(4)
-  // A finger's tap where it is (Playwright's own tap scrolls first, onto the last tracker).
   /**
    * The tracker on show: the screen across the window's upper quarter. A screen a little taller
    * than the window (two-line rows, K340) snaps with its top a pixel or two above the window's.
@@ -165,29 +170,35 @@ test('a tap on the band’s edit toggle opens Edit plan, and its pressed twin at
       }),
     )
   const before = await screen()
-  await page.touchscreen.tap(t.x + t.width / 2, t.y + t.height / 2)
-  await expect(done).toHaveCount(1)
+  await tapOn(t)
+  await sidebarSettled(page)
+  await tapOn((await sidebar.getByTestId('sidebar-edit-plan').boundingBox())!)
+  await expect(editing).toHaveCount(1)
+  await expect(sidebar).toHaveCount(0)
   await expect(bar).toHaveClass(/sticky/)
-  // The bar slides in (K210): measured at rest, both at once.
+  // Nothing slides since K350 (everyone's since K373); measured once the sidebar's close has
+  // settled, all at once.
   await settle(page)
-  await expect(bar.getByRole('button', { name: 'Edit plan', pressed: true })).toBeVisible()
-  const [p, label] = await page.evaluate(() =>
-    ['[data-slot="bar"] [data-slot="edit-toggle"]', '[data-testid="week-label"]'].map((q) => {
-      const r = document.querySelector(q)!.getBoundingClientRect()
+  const [m, field, d] = await page.evaluate(() =>
+    ['bar-sidebar-toggle', 'name-field-exercise', 'bar-done'].map((id) => {
+      const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
       return { x: r.x, y: r.y, width: r.width, height: r.height }
     }),
   )
-  // The folded bar's first line: the toggle at its left, the week centred.
-  expect(p!.x).toBeLessThan(16)
-  expect(Math.abs(p!.y + p!.height / 2 - (label!.y + label!.height / 2))).toBeLessThan(6)
-  expect(Math.abs(label!.x + label!.width / 2 - 195)).toBeLessThan(2)
+  // The folded bar's line: Menu at its left, Done at its right, the name centred between them
+  // (K370), all level.
+  expect(m!.x).toBeLessThan(16)
+  expect(d!.x + d!.width).toBeGreaterThan(390 - 16)
+  expect(Math.abs(m!.y + m!.height / 2 - (d!.y + d!.height / 2))).toBeLessThan(1)
+  expect(Math.abs(field!.y + field!.height / 2 - (m!.y + m!.height / 2))).toBeLessThan(6)
+  expect(Math.abs(field!.x + field!.width / 2 - 195)).toBeLessThan(2)
   // The tracker on show stays (K115).
   expect(await screen()).toBe(before)
   await holdAt(6, 600)
-  await expect(done).toHaveCount(1)
-  await page.touchscreen.tap(p!.x + p!.width / 2, p!.y + p!.height / 2)
-  await expect(done).toHaveCount(0)
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(editing).toHaveCount(1)
+  await tapOn(d!)
+  await expect(editing).toHaveCount(0)
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await settle(page)
   expect(await screen()).toBe(before)
 })
@@ -603,7 +614,7 @@ async function bandOverScreens(
   )
 }
 
-test.describe('the day names under the band, as John has the tracker’s name as the title', () => {
+test.describe('the day names under the band, which names the tracker on show (K373)', () => {
   /** Rest the page on Cardio, which fits the window, under the band. */
   async function onCardio(page: Page): Promise<void> {
     await page.evaluate(() => {
@@ -620,7 +631,7 @@ test.describe('the day names under the band, as John has the tracker’s name as
     page,
   }) => {
     test.slow() // three pulls, each watched until the page is still, and WebKit's first load
-    await openApp(page, { seed: nameTitleOn })
+    await openApp(page)
     await settle(page)
     await onCardio(page)
     // A short pull up the window springs back; Cardio's names have gone above the band's foot.
@@ -641,7 +652,7 @@ test.describe('the day names under the band, as John has the tracker’s name as
     // (John's recording, 2026-12-20: the grid's own names stood 14px up, cut by the band, for 16
     // frames as Safari's toolbar folded away). Neither rows nor the grid's own names cut by the
     // band show in them.
-    await openApp(page, { seed: nameTitleOn })
+    await openApp(page)
     await settle(page)
     await onCardio(page)
     const seen = await page.evaluate((probe) => {
@@ -662,7 +673,7 @@ test.describe('the day names under the band, as John has the tracker’s name as
   test('the grid’s own names lie over their copy while the days move sideways, from the finger’s first sideways move, and the copy over them again once they rest (K252, K344)', async ({
     page,
   }) => {
-    await openApp(page, { seed: nameTitleOn })
+    await openApp(page)
     await settle(page)
     await onCardio(page)
     const steps = await page.evaluate(async () => {
@@ -731,7 +742,7 @@ test.describe('the day names under the band, as John has the tracker’s name as
     page,
   }) => {
     test.slow() // three pulls, each watched until the page is still, and WebKit's first load
-    await openApp(page, { seed: nameTitleOn })
+    await openApp(page)
     await settle(page)
     // Down the window from Exercises' top: up round the wrap, the copy of the last tracker coming
     // down from above, onto the last tracker.

@@ -725,8 +725,10 @@ export class FakeApi {
       // As the API: the account's todayFill (K353) is kept, stored and returned, when a body
       // leaves it out, though the app reads it nowhere since K363 (normalisePortableSettings
       // drops it, so it is laid back on here).
-      const saved = a.settings as { todayFill?: unknown } | undefined
+      const saved = a.settings as { todayFill?: unknown; nameTitle?: unknown } | undefined
       const todayFill = typeof body.todayFill === 'boolean' ? body.todayFill : saved?.todayFill
+      // Its nameTitle (K350) the same way, since K373 when the app stopped sending it.
+      const nameTitle = typeof body.nameTitle === 'boolean' ? body.nameTitle : saved?.nameTitle
       a.settings = normalisePortableSettings({
         accent: String(body.accent),
         dailyPick: Number(body.dailyPick),
@@ -751,8 +753,7 @@ export class FakeApi {
         sectionLook: isSectionLook(body.sectionLook) ? body.sectionLook : a.settings?.sectionLook,
         // Names under the icons the same way, with no default: unknown stays unknown.
         iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
-        // The header experiment's two the same way, each on its own, with no default.
-        nameTitle: typeof body.nameTitle === 'boolean' ? body.nameTitle : a.settings?.nameTitle,
+        // Today's highlight the same way, with no default.
         todayBorder: isTodayBorder(body.todayBorder) ? body.todayBorder : a.settings?.todayBorder,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
@@ -765,6 +766,7 @@ export class FakeApi {
         itemSections: 'itemSections' in body ? body.itemSections : a.settings?.itemSections,
       })
       if (typeof todayFill === 'boolean') Object.assign(a.settings, { todayFill })
+      if (typeof nameTitle === 'boolean') Object.assign(a.settings, { nameTitle })
       // As the API: the `exercise` and `diet` trackers hold the daily targets in step (K123).
       for (const [id, target] of [
         ['exercise', a.settings.dailyPick],

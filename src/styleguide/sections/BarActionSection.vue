@@ -19,7 +19,8 @@ import StateExample from '../parts/StateExample.vue'
 const editing = ref(true)
 </script>
 
-<!-- The card's rows (components/BarAction/preview.html), in its names and icons: icons only, each
+<!-- Kept in the system, unused in the app since K373: the Sidebar holds the Header's actions.
+     The card's rows (components/BarAction/preview.html), in its names and icons: icons only, each
      name in a Tooltip (hover or Tab to one), and with Names under the icons (K336). -->
 <template>
   <div class="flex flex-col gap-8">
@@ -45,11 +46,11 @@ const editing = ref(true)
         /></BarAction>
       </StateExample>
     </ExampleGroup>
-    <!-- Edit plan's bar (K316, K336, K351): three groups, --bar-group-gap apart, the icons in each
+    <!-- Edit plan's bar until K373 (K316, K336, K351): three groups, --bar-group-gap apart, the icons in each
          --bar-gap apart: Add tracker (layers-plus, K362) and the tracker on show's Delete tracker, which asks first;
          Programmes and Ask; Settings, Print…, Full screen and Profile. One TooltipGroup, so
          moving along them shows each next name at once. -->
-    <ExampleGroup title="In Edit plan, for the tracker on show">
+    <ExampleGroup title="Edit plan’s bar as it was until K373, for the tracker on show">
       <TooltipGroup>
         <div class="flex flex-wrap gap-x-(--bar-group-gap) gap-y-1">
           <div data-slot="bar-group" class="flex gap-x-(--bar-gap)">

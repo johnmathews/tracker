@@ -62,3 +62,18 @@ describe('a shortcut after a pointer press (K283)', () => {
     expect(document.activeElement).toBe(button)
   })
 })
+
+describe('a shortcut while an overlay is open (K91)', () => {
+  for (const role of ['dialog', 'alertdialog', 'menu'])
+    it(`leaves the key to an open ${role}: Esc closes it, and only it (K369)`, () => {
+      const { run } = mountPage()
+      const overlay = document.createElement('div')
+      overlay.setAttribute('role', role)
+      document.body.append(overlay)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', cancelable: true }))
+      expect(run).not.toHaveBeenCalled()
+      overlay.remove()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', cancelable: true }))
+      expect(run).toHaveBeenCalledOnce()
+    })
+})

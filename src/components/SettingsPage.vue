@@ -249,16 +249,12 @@ const iconNames = computed({
 })
 const iconNamesHint = useId()
 /**
- * Labs › the header experiment (K350, K363): two settings of their own, each saved with the
- * account and synced like Names under the icons. Today's highlight lists None, then the five
- * colours, Orange first, each row ending in its swatch ("Sat" filled with the colour, as today's
- * name is). Fill today's name (K353) is gone: a colour always fills the name, and draws no line.
+ * Labs › Today's highlight (K363), saved with the account and synced like Names under the icons.
+ * It lists None, then the five colours, Orange first, each row ending in its swatch ("Sat" filled
+ * with the colour, as today's name is). Fill today's name (K353) is gone: a colour always fills
+ * the name, and draws no line. Tracker name as the title (K350) left Labs in K373: it is the
+ * header for everyone.
  */
-const nameTitle = computed({
-  get: () => store.nameTitle,
-  set: (on: boolean) => store.setNameTitle(on),
-})
-const nameTitleHint = useId()
 const TODAY_BORDER_NAMES: Record<TodayBorder, string> = {
   none: 'None',
   orange: 'Orange',
@@ -381,7 +377,7 @@ async function confirmImport(data: ExportData): Promise<void> {
   folded a page with no Header (K52): a link back to the week, the heading, then a tab per section
   (K119, the Tabs card):
   Appearance (Week title, Week view, Marks, Rest days and Rest day colour (K218), Press animation
-  (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection) and Labs (Activity sections, Names under the icons),
+  (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection) and Labs (Activity sections, Names under the icons, Today's highlight),
   each at #/settings/<tab>. My goals, Your limits and the account are on the Profile page (K106,
   K107). The daily targets are set in Edit plan (K56). Full width in rows like the week (K51): the
   open section's heading in the week's name column, its settings beside it, controls beside their
@@ -721,25 +717,8 @@ async function confirmImport(data: ExportData): Promise<void> {
                   :id="iconNamesHint"
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                 >
-                  Shows each icon’s name under it, in the bar and beside the week. Off, an icon
-                  shows its name when you point at it.
-                </p>
-              </div>
-              <div class="flex flex-col items-start gap-[calc(var(--u)*6)]">
-                <Switch
-                  v-model="nameTitle"
-                  label="Tracker name as the title"
-                  class="-ml-2"
-                  :aria-describedby="nameTitleHint"
-                  data-testid="name-title"
-                />
-                <p
-                  :id="nameTitleHint"
-                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-                  data-testid="name-title-hint"
-                >
-                  Shows the tracker’s name at the top in place of the week. Edit plan then adds only
-                  the icons on the right.
+                  Shows each icon’s name under it: Menu, Close and Done. Off, an icon shows its name
+                  when you point at it.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col gap-[calc(var(--u)*6)]">

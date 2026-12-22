@@ -14,8 +14,8 @@ The app's cases, rewritten in voice:
 | Where | Today (`window.confirm`) | ConfirmDialog |
 | --- | --- | --- |
 | `ItemPage.vue`, the modal's Delete (K120, K127, K332) | "Remove Push-ups?" | **Delete Push-ups?** It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes. · Cancel · Delete |
-| `ProfilePage.vue` and the profile Menu, Sign out | "2 changes haven't synced yet. Sign out anyway?" | **Sign out now?** Two changes on this device haven't reached the server yet. Signing out now loses them. · Cancel · Sign out |
-| `ProfilePage.vue` and the profile Menu, Sign out of a visitor demo (5A, `mockups/261205-visitor-demo`) | (new with the visitor demo) | **End the demo?** This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead. · Cancel · End demo |
+| `ProfilePage.vue`, Sign out | "2 changes haven't synced yet. Sign out anyway?" | **Sign out now?** Two changes on this device haven't reached the server yet. Signing out now loses them. · Cancel · Sign out |
+| `ProfilePage.vue`, Sign out of a visitor demo (5A, `mockups/261205-visitor-demo`) | (new with the visitor demo) | **End the demo?** This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead. · Cancel · End demo |
 
 A demo always asks before signing out, changes waiting or not, because signing out deletes it; a member is asked only when changes haven't reached the server. Deleting a food uses the first pattern ("Delete Fish?"). The removal touches only this week's plan and the weeks that follow it without a plan of their own; it never deletes the log.
 

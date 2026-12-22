@@ -640,10 +640,10 @@ with the account and left out until it is set, which the app reads as off, so th
 export carry it only once set. Only the app reads it. A body without `iconNames`, or with a value
 that isn't a boolean, keeps the saved one, unset included. A file without it leaves it unset, and
 an import applies a file's only where no settings are saved.
-`nameTitle`, `todayBorder` and `todayFill` are the Labs tab's header experiment, each a setting of
-its own. `nameTitle` is Tracker name as the title (K350): `true` shows the tracker on show's
-name at the top of the week in place of the week, and Edit plan then adds only the icons on the
-right. `todayBorder` is Today's highlight (K363; it was Today's border, K352, hence the key):
+`nameTitle`, `todayBorder` and `todayFill` were the Labs tab's header experiment, each a setting
+of its own. `nameTitle` was Tracker name as the title (K350), everyone's header since K373: the
+app neither reads nor sends it, and the API still validates, stores, returns and exports it, as
+`todayFill` below. `todayBorder` is Today's highlight (K363; it was Today's border, K352, hence the key):
 `"none"`, or today's day name filled in `"orange"`, `"pale-red"`, `"ink"`, `"violet"` or
 `"sand"`. `todayFill` was Fill today's name (K353), a switch the app no longer has: since K363 a
 colour always fills the name. The key is kept but unused: the API still validates, stores, returns

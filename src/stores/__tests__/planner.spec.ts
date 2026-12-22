@@ -289,33 +289,27 @@ describe('planner store', () => {
     expect([s.iconNames, s.iconNamesKnown]).toEqual([false, false])
   })
 
-  it('reads the header experiment as off until each of its settings is known, and never sends a stand-in', () => {
+  it('reads Today’s highlight as None until it is known, never sends a stand-in, and has no Tracker name as the title (K373)', () => {
     const s = usePlannerStore()
-    expect([s.nameTitle, s.nameTitleKnown]).toEqual([false, false])
     expect([s.todayBorder, s.todayBorderKnown]).toEqual(['none', false])
     s.adopt({ accent: '#30d158', goals: '', limits: '' })
     const sent = () => s.portableSettings() as Record<string, unknown>
-    for (const key of ['nameTitle', 'todayBorder']) expect(key in sent()).toBe(false)
-    // The same as the stand-in is still a pick once unknown: it becomes known and goes out, and
-    // each goes out on its own.
+    expect('todayBorder' in sent()).toBe(false)
+    // The same as the stand-in is still a pick once unknown: it becomes known and goes out.
     s.setTodayBorder('none')
     expect(sent()).toMatchObject({ todayBorder: 'none' })
-    expect('nameTitle' in sent()).toBe(false)
-    s.setNameTitle(false)
-    expect(sent()).toMatchObject({ nameTitle: false, todayBorder: 'none' })
-    s.setNameTitle(true)
     s.setTodayBorder('orange')
-    expect(s.savedSettings()).toMatchObject({ nameTitle: true, todayBorder: 'orange' })
-    // The account's todayFill (K353) draws nothing since K363: never sent.
-    expect('todayFill' in sent()).toBe(false)
-    // Settings without them (an older cache or tab) keep the picks; signing out forgets them.
-    s.adopt({ accent: '#30d158', goals: '', limits: '' })
-    expect([s.nameTitle, s.todayBorder]).toEqual([true, 'orange'])
-    expect(sent()).toMatchObject({ nameTitle: true, todayBorder: 'orange' })
-    s.adopt({ accent: '#30d158', goals: '', limits: '', nameTitle: false, todayBorder: 'ink' })
-    expect([s.nameTitle, s.todayBorder]).toEqual([false, 'ink'])
+    expect(s.savedSettings()).toMatchObject({ todayBorder: 'orange' })
+    // The account's todayFill (K353) and nameTitle (K350) draw nothing since K363 and K373: an
+    // account's own is never read back or sent.
+    s.adopt({ accent: '#30d158', goals: '', limits: '', nameTitle: true } as never)
+    for (const key of ['todayFill', 'nameTitle']) expect(key in sent()).toBe(false)
+    expect('nameTitle' in s).toBe(false)
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    expect(s.todayBorder).toBe('orange')
+    s.adopt({ accent: '#30d158', goals: '', limits: '', todayBorder: 'ink' })
+    expect(s.todayBorder).toBe('ink')
     s.clear()
-    expect([s.nameTitle, s.nameTitleKnown]).toEqual([false, false])
     expect([s.todayBorder, s.todayBorderKnown]).toEqual(['none', false])
   })
 

@@ -962,15 +962,14 @@ describe('sync', () => {
     })
   })
 
-  describe('The header experiment (K350, K363)', () => {
+  describe('The header experiment (K350, K363, K373)', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
-    const HEADER = { nameTitle: true, todayBorder: 'pale-red' } as const
+    const HEADER = { todayBorder: 'pale-red' } as const
     const PUT = (c: { method: string; path: string }) =>
       c.method === 'PUT' && c.path === '/settings'
 
-    it('sends the two in one settings write and caches them; another device then reads them', async () => {
+    it('sends Today’s highlight in one settings write and caches it; another device then reads it', async () => {
       const { sync, planner } = await start(emptyState())
-      planner.setNameTitle(true)
       planner.setTodayBorder('pale-red')
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
@@ -982,7 +981,6 @@ describe('sync', () => {
       localStorage.clear()
       setActivePinia(createPinia())
       const other = await start()
-      expect([other.planner.nameTitle, other.planner.nameTitleKnown]).toEqual([true, true])
       expect([other.planner.todayBorder, other.planner.todayBorderKnown]).toEqual([
         'pale-red',
         true,
@@ -990,18 +988,21 @@ describe('sync', () => {
       expect(api.calls.filter(PUT)).toHaveLength(1)
     })
 
-    it('neither caches nor sends an account’s todayFill (K363), which the server keeps', async () => {
-      // An account from before K363, its todayFill still stored (the app's type no longer has it).
-      const before = { ...PICKS, goals: '', limits: '', todayFill: true }
+    it('neither caches nor sends an account’s todayFill (K363) or nameTitle (K373), which the server keeps', async () => {
+      // An account from before K363 and K373, both still stored (the app's type has neither).
+      const before = { ...PICKS, goals: '', limits: '', todayFill: true, nameTitle: true }
       api.accounts.get(USER)!.settings = before as PortableSettings
       const { planner } = await start()
-      expect('todayFill' in (cached().settings as object)).toBe(false)
+      for (const key of ['todayFill', 'nameTitle'])
+        expect(key in (cached().settings as object)).toBe(false)
       planner.setTodayBorder('orange')
       await settle()
-      expect('todayFill' in (api.calls.find(PUT)!.body as object)).toBe(false)
+      for (const key of ['todayFill', 'nameTitle'])
+        expect(key in (api.calls.find(PUT)!.body as object)).toBe(false)
       expect(api.accounts.get(USER)!.settings).toMatchObject({
         todayBorder: 'orange',
         todayFill: true,
+        nameTitle: true,
       })
     })
 
@@ -1011,7 +1012,7 @@ describe('sync', () => {
       const old = emptyState()
       old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
       const { sync, planner } = await start(old)
-      expect([planner.nameTitle, planner.todayBorder]).toEqual([false, 'none'])
+      expect(planner.todayBorder).toBe('none')
       planner.setDailyGoal(false)
       await settle()
       expect(cached().settings).toEqual({ ...PICKS, dailyGoal: false, goals: '', limits: '' })
@@ -1020,7 +1021,7 @@ describe('sync', () => {
       const body = api.calls.find(PUT)!.body as object
       for (const key of Object.keys(HEADER)) expect(key in body).toBe(false)
       expect(api.accounts.get(USER)!.settings).toMatchObject(HEADER)
-      expect([planner.nameTitle, planner.todayBorder]).toEqual([true, 'pale-red'])
+      expect(planner.todayBorder).toBe('pale-red')
     })
   })
 
@@ -2229,18 +2230,14 @@ describe('diff', () => {
     expect(diff(on, structuredClone(on))).toEqual([])
   })
 
-  it('finds a changed header experiment setting, and a first pick of each', () => {
-    const picks = { nameTitle: true, todayBorder: 'orange' } as const
-    const firsts = { nameTitle: false, todayBorder: 'none' } as const
-    for (const key of ['nameTitle', 'todayBorder'] as const) {
-      const on = empty()
-      Object.assign(on.settings, { [key]: picks[key] })
-      expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
-      const base = empty()
-      Object.assign(base.settings, { [key]: firsts[key] })
-      expect(diff(base, on)).toEqual([{ kind: 'settings' }])
-      expect(diff(on, structuredClone(on))).toEqual([])
-    }
+  it('finds a changed Today’s highlight, and a first pick', () => {
+    const on = empty()
+    on.settings.todayBorder = 'orange'
+    expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.todayBorder = 'none'
+    expect(diff(base, on)).toEqual([{ kind: 'settings' }])
+    expect(diff(on, structuredClone(on))).toEqual([])
   })
 
   it('finds a changed Names under the icons, and a first pick', () => {

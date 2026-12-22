@@ -11,6 +11,7 @@ import { useTrackersStore } from '@/stores/trackers'
 import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { ANSWER, PASSWORD, sse, type FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
+import { openSidebar, pickInSidebar, sidebarItem, sidebarToggle } from '@/lib/__tests__/sidebarKit'
 
 const NOW = new Date(2026, 10, 1, 9, 0)
 const TODAY_S = Math.floor(NOW.getTime() / 1000)
@@ -43,16 +44,12 @@ async function mountApp({
   return wrapper
 }
 
-function askButton() {
-  return wrapper.find('[data-testid="ask-button"]')
-}
-
 function page() {
   return wrapper.find('[data-testid="ask-page"]')
 }
 
 async function openAsk(): Promise<void> {
-  await askButton().trigger('click')
+  await pickInSidebar('sidebar-ask')
   await settle()
 }
 
@@ -126,25 +123,31 @@ afterEach(() => {
   history.replaceState(null, '', '/')
 })
 
-describe('Ask in the bar', () => {
-  it('shows only once the API says Ask is on, after Programmes in their group, before Settings (K336, K351)', async () => {
+describe('Ask in the sidebar', () => {
+  it('shows only once the API says Ask is on, in the foot group before Progress and Settings (K336, K369)', async () => {
     await mountApp()
-    const actions = wrapper
-      .get('[data-slot="bar"]')
-      .findAll('[data-slot="bar-action"]')
-      .map((b) => b.text())
-    expect(actions.slice(0, 4)).toEqual(['Programmes', 'Ask', 'Settings', 'Print…'])
-    expect(askButton().find('svg').exists()).toBe(true)
+    await openSidebar()
+    const item = sidebarItem('sidebar-ask')!
+    expect(item.textContent).toContain('Ask')
+    expect(item.querySelector('svg')).not.toBeNull()
+    const foot = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="sidebar"] [data-testid^="sidebar-"]'),
+    ]
+      .map((el) => el.dataset.testid)
+      .filter((id) => id === 'sidebar-ask' || id === 'sidebar-settings')
+    expect(foot).toEqual(['sidebar-ask', 'sidebar-settings'])
   })
 
-  it('stays out of the bar while Ask is off', async () => {
+  it('stays out of the sidebar while Ask is off', async () => {
     await mountApp({ ask: false })
-    expect(askButton().exists()).toBe(false)
+    await openSidebar()
+    expect(sidebarItem('sidebar-settings')).not.toBeNull()
+    expect(sidebarItem('sidebar-ask')).toBeNull()
   })
 })
 
 describe('the Ask page', () => {
-  it('opens at #/ask with no bar, its heading focused, and goes back with focus on Ask', async () => {
+  it('opens at #/ask with no bar, its heading focused, and goes back with focus on Menu', async () => {
     await mountApp()
     await openAsk()
     expect(location.hash).toBe('#/ask')
@@ -160,7 +163,7 @@ describe('the Ask page', () => {
     )
     await backToWeek()
     expect(page().exists()).toBe(false)
-    expect(document.activeElement).toBe(askButton().element)
+    expect(document.activeElement).toBe(sidebarToggle())
   })
 
   it('falls back to the week at #/ask while Ask is off, and drops the address', async () => {
@@ -192,7 +195,8 @@ describe('the Ask page', () => {
     api.ask = false
     await ask('Am I doing enough?')
     expect(page().exists()).toBe(false)
-    expect(askButton().exists()).toBe(false)
+    await openSidebar()
+    expect(sidebarItem('sidebar-ask')).toBeNull()
     expect(location.hash).toBe('')
   })
 

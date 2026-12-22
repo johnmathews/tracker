@@ -2,7 +2,7 @@
 // a popover with working links. The note is the item's details' notes for the week on show
 // (D2). The popover opens in a real browser here; jsdom can't lay it out.
 import { expect, test, type Page } from '@playwright/test'
-import { THEMES, callUpBar, openApp, settle, type MockState } from './support'
+import { THEMES, openApp, settle, type MockState } from './support'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -119,6 +119,16 @@ function fromTheWeekBefore(s: MockState): void {
 const row = (page: Page, name: RegExp) =>
   page.getByTestId('exercise-grid').getByRole('row', { name })
 
+/**
+ * The week before or after, by its key (K133): out of whatever holds focus first, as a grid keeps
+ * the arrows for itself.
+ */
+async function moveWeek(page: Page, key: 'ArrowLeft' | 'ArrowRight'): Promise<void> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press(key)
+  await settle(page)
+}
+
 async function hidePushUpsNote(page: Page): Promise<void> {
   await row(page, /Push-ups/)
     .getByRole('link', { name: 'Push-ups', exact: true })
@@ -148,14 +158,12 @@ test('Show in the week hides a note from this week and the weeks after; earlier 
   await expect(pu().getByTestId('item-hidden-note')).toBeVisible()
   // Kettlebell halos still shows its note, so rows keep two lines.
   await expect(page.getByTestId('exercise-grid')).toHaveAttribute('data-two-lines', '')
-  await callUpBar(page)
-  await page.getByRole('button', { name: 'Next week' }).click()
+  // ← and → move the week (K133).
+  await moveWeek(page, 'ArrowRight')
   await expect(pu().getByTestId('item-note')).toHaveCount(0)
   await expect(pu().getByTestId('item-hidden-note')).toBeVisible()
-  await callUpBar(page)
-  await page.getByRole('button', { name: 'Previous week' }).click()
-  await callUpBar(page)
-  await page.getByRole('button', { name: 'Previous week' }).click()
+  await moveWeek(page, 'ArrowLeft')
+  await moveWeek(page, 'ArrowLeft')
   await expect(pu().getByTestId('item-note')).toHaveText('Slow on the way down. Form video')
   await expect(pu().getByTestId('item-hidden-note')).toHaveCount(0)
 })

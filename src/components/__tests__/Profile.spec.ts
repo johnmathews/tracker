@@ -8,6 +8,7 @@ import { useSyncStore } from '@/stores/sync'
 import type { PortableSettings } from '@/lib/storage'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
+import { openSidebar, pickInSidebar, sidebarItem } from '@/lib/__tests__/sidebarKit'
 
 /**
  * The whole document: Settings and Profile open in the PageDialog on a laptop (K339), which Reka
@@ -132,13 +133,13 @@ describe('the Profile page (K106)', () => {
     expect(limitsBox().attributes('maxlength')).toBe('1000')
   })
 
-  it('goes back to the week, with focus on the bar’s Profile button', async () => {
+  it('goes back to the week, with focus on Edit plan’s Menu', async () => {
     await openProfile()
     usePlannerStore().setConfigMode(true)
     location.hash = '#/'
     await settle()
     expect(doc().find('[data-testid="profile-page"]').exists()).toBe(false)
-    expect(document.activeElement).toBe(doc().get('[data-testid="profile-button"]').element)
+    expect(document.activeElement).toBe(doc().get('[data-testid="bar-sidebar-toggle"]').element)
   })
 })
 
@@ -328,7 +329,7 @@ describe('both notes on a new account', () => {
   })
 })
 
-describe('the Profile action and its menu (K106)', () => {
+describe('Profile in the sidebar, and Sign out on its page (K106, K369)', () => {
   /** The week, signed in as alice, with the bar in view (Edit plan, K80). */
   async function openWeek(): Promise<void> {
     history.replaceState(null, '', '/')
@@ -341,17 +342,15 @@ describe('the Profile action and its menu (K106)', () => {
     usePlannerStore().setConfigMode(true)
     await settle()
   }
-  function profileButton() {
-    return doc().get('[data-testid="profile-button"]')
+  /** The week's Profile page, reached from the sidebar. */
+  async function openProfileFromSidebar(): Promise<void> {
+    await openWeek()
+    await pickInSidebar('sidebar-profile')
+    await settle()
   }
-  /** The open menu; Reka renders it in a portal on document.body. */
-  function menu(): DOMWrapper<HTMLElement> | null {
-    const el = document.querySelector<HTMLElement>('[data-slot="menu"]')
-    return el ? new DOMWrapper(el) : null
-  }
-  function item(name: string): HTMLElement {
-    return [...document.querySelectorAll<HTMLElement>('[data-slot="menu-item"]')].find(
-      (el) => el.textContent?.trim() === name,
+  function signOutButton(): HTMLElement {
+    return [...page().element.querySelectorAll<HTMLElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Sign out',
     )!
   }
   function confirmation(): DOMWrapper<HTMLElement> | null {
@@ -362,53 +361,40 @@ describe('the Profile action and its menu (K106)', () => {
     return document.querySelector('h1')?.textContent?.trim() ?? ''
   }
 
-  it('ends the bar, named Profile, and opens a menu: who is signed in, Profile and Sign out', async () => {
+  it('ends the sidebar, named Profile with who is signed in, and opens the Profile page', async () => {
     await openWeek()
-    const actions = doc().findAll('[data-slot="bar-action"]')
-    expect(actions.at(-1)!.text()).toBe('Profile')
-    expect(profileButton().attributes('aria-haspopup')).toBe('menu')
-    expect(profileButton().attributes('aria-expanded')).toBe('false')
-    await profileButton().trigger('click')
-    await settle()
-    expect(profileButton().attributes('aria-expanded')).toBe('true')
-    expect(menu()!.get('[data-slot="menu-header"]').text()).toBe(`Signed in as${USER}`)
-    expect(
-      menu()!
-        .findAll('[data-slot="menu-item"]')
-        .map((i) => i.text()),
-    ).toEqual(['Profile', 'Sign out'])
-  })
-
-  it('goes to the Profile page from the menu', async () => {
-    await openWeek()
-    await profileButton().trigger('click')
-    await settle()
-    item('Profile').click()
+    await openSidebar()
+    const items = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="sidebar"] [data-testid^="sidebar-"]'),
+    ]
+    const profile = sidebarItem('sidebar-profile')!
+    expect(items.at(-1)).toBe(profile)
+    expect(profile.textContent).toContain('Profile')
+    expect(profile.textContent).toContain(USER)
+    // Sign out is on the page only, not in the sidebar.
+    expect(document.querySelector('[data-slot="sidebar"]')!.textContent).not.toContain('Sign out')
+    profile.click()
     await settle()
     expect(location.hash).toBe('#/profile')
     expect(doc().find('[data-testid="profile-page"]').exists()).toBe(true)
     expect(doc().get('[data-slot="page-dialog-title"]').text()).toBe('Profile')
   })
 
-  it('signs out from the menu, forgetting the data', async () => {
-    await openWeek()
-    await profileButton().trigger('click')
-    await settle()
-    item('Sign out').click()
+  it('signs out from the page, forgetting the data', async () => {
+    await openProfileFromSidebar()
+    signOutButton().click()
     await settle()
     expect(heading()).toBe('Sign in')
     expect(api.paths('/auth/logout')).toHaveLength(1)
   })
 
-  it('asks first when changes have not synced, and goes back to the button on Cancel', async () => {
-    await openWeek()
+  it('asks first when changes have not synced, and goes back to Sign out on Cancel', async () => {
+    await openProfileFromSidebar()
     api.offline = true
     usePlannerStore().setGoals('Unsent.')
     await settle()
     api.offline = false
-    await profileButton().trigger('click')
-    await settle()
-    item('Sign out').click()
+    signOutButton().click()
     await settle()
     expect(confirmation()!.get('h2').text()).toBe('Sign out now?')
     expect(confirmation()!.text()).toContain(
@@ -421,27 +407,20 @@ describe('the Profile action and its menu (K106)', () => {
     await settle()
     expect(confirmation()).toBeNull()
     expect(api.paths('/auth/logout')).toEqual([])
-    expect(document.activeElement).toBe(profileButton().element)
+    expect(document.activeElement).toBe(signOutButton())
   })
 
-  it('says why in a question it can try again from, when signing out fails offline', async () => {
-    await openWeek()
+  it('says why under the button, which can try again, when signing out fails offline', async () => {
+    await openProfileFromSidebar()
     api.offline = true
-    await profileButton().trigger('click')
+    signOutButton().click()
     await settle()
-    item('Sign out').click()
-    await settle()
-    expect(confirmation()!.text()).toContain(
-      'Signing out needs the server, to end the session there.',
-    )
-    expect(confirmation()!.get('[role="alert"]').text()).toBe(
+    expect(confirmation()).toBeNull()
+    expect(doc().get('[data-testid="sign-out-problem"]').text()).toBe(
       'Can’t reach the server. Check the connection and try again.',
     )
     api.offline = false
-    const again = [...confirmation()!.element.querySelectorAll('button')].find(
-      (b) => b.textContent?.trim() === 'Sign out',
-    )!
-    again.click()
+    signOutButton().click()
     await settle()
     expect(heading()).toBe('Sign in')
   })

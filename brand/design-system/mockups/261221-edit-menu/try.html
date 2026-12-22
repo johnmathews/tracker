@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Edit as a menu: try it</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!-- One window at full size, drawn by proto.js. The panel at the foot picks the screen, the theme
+     and each question's option. Press Edit, then Edit plan or Done. -->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .device .view { border: 0; border-radius: 0; }
+  .panel {
+    position: fixed; left: 8px; bottom: 8px; z-index: 50; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+    max-width: calc(100vw - 16px); padding: 8px 12px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); font: 400 14px/20px var(--font-sans);
+  }
+  .panel label { display: inline-flex; gap: 4px; align-items: center; }
+  .panel select { font: inherit; }
+  .panel button { font: inherit; }
+</style>
+<body>
+<div id="win" class="device"></div>
+<div class="panel" data-theme-keep>
+  <label>Screen <select id="shape"><option value="auto">This window</option><option value="laptop">Laptop</option><option value="phone">Phone</option></select></label>
+  <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>1. Rule <select id="lift"><option value="c">C, box to box</option><option value="b">B, +6px</option><option value="a">A, as it is</option></select></label>
+  <label>2. Lines <select id="seps"><option value="1">A, two lines</option><option value="0">B, none</option></select></label>
+  <label>3. Name <select id="centre"><option value="a">A, the page</option><option value="b">B, the gap</option></select></label>
+  <label><input type="checkbox" id="long"> Long name</label>
+  <label><input type="checkbox" id="labels" checked> Names under the icons</label>
+  <label><input type="checkbox" id="motion"> Play the slide anyway</label>
+  <button type="button" id="hide">Hide</button>
+</div>
+<script src="proto.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id)
+  function draw() {
+    document.documentElement.dataset.theme = $('theme').value
+    document.documentElement.dataset.motion = $('motion').checked ? 'force' : ''
+    const shape = $('shape').value === 'auto' ? (innerWidth < 700 ? 'phone' : 'laptop') : $('shape').value
+    EM.mount($('win'), { shape, lift: $('lift').value, seps: $('seps').value === '1', centre: $('centre').value, long: $('long').checked, labels: $('labels').checked })
+  }
+  for (const id of ['shape', 'theme', 'lift', 'seps', 'centre', 'long', 'labels', 'motion']) $(id).addEventListener('change', draw)
+  $('hide').addEventListener('click', () => { document.querySelector('.panel').hidden = true })
+  addEventListener('DOMContentLoaded', draw)
+</script>
+</body>

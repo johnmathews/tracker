@@ -1427,6 +1427,8 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   let ends: { copy: HTMLElement; of: HTMLElement }[] = []
   /** The page is moving on a touch screen: copies and stops wait for it to rest. */
   let touchMoving = false
+  /** Whether the page scrolled since the last finger came down, tracked or not. */
+  let scrolledThisTouch = false
   /**
    * The screens whose copies must be made afresh, or all of them (a screen added or taken away,
    * the screens' class on <html>, the screens turned on or off). A change inside a middle screen,
@@ -1771,6 +1773,7 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     if (touchSnaps()) {
       // The browser snaps; here the script only waits for rest, to step off a copy (K100).
       touchMoving = true
+      scrolledThisTouch = true
       if (edgeTouch) edgeTouch.scrolled = true
       clearTimeout(restTimer)
       if (!restsByItself()) restTimer = setTimeout(rest, REST_MS)
@@ -2116,6 +2119,7 @@ export function useScreenSprint(enabled: Ref<boolean>) {
   }
 
   function onTouchStart(event: TouchEvent): void {
+    scrolledThisTouch = false
     // A second finger on a pull (a pinch) springs it back. Otherwise a spring still running ends
     // at once, so the screens measure where they rest (K345).
     if (edgeTouch?.taken && (event.touches?.length ?? 0) > 1) springBack()
@@ -2252,8 +2256,10 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     }
     // A touch that scrolled nothing (a tap) is no move to wait for, where the browser says when a
     // move comes to rest (`scrollend`): none comes, and marked moving the page would never be
-    // placed again until the next scroll (refresh).
-    if (!(touch && !touch.scrolled && touchSnaps() && restsByItself())) onScroll()
+    // placed again until the next scroll (refresh). That holds for a tap with nothing tracked too,
+    // as one on the sidebar over the page (fingerDown's OVER_THE_PAGE, K374).
+    const scrolled = touch ? touch.scrolled : scrolledThisTouch
+    if (!(!scrolled && touchSnaps() && restsByItself())) onScroll()
     // A finger held while a sprint ran scrolled nothing, so no rest follows by itself: once the
     // sprint has landed, the page rests where it went, its stops laid (K101, K345).
     if (wasHeld && !sprinting() && enabled.value && touchSnaps()) rest()

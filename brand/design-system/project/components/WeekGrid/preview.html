@@ -23,6 +23,12 @@
   thead th.d { position: relative; padding: 0; text-align: center; vertical-align: bottom; }
   thead th.d .label { display: block; white-space: nowrap; }
 
+  /* K366: the rule sits as far above the first row's boxes as boxes sit apart, so the first row
+     starts half a box gap lower (in the app, --grid-rule-lift, 23.5px at 1440 × 900). The week's
+     grid here; a rest day's cell carries its band through the gap. */
+  table.lifted tbody tr:first-child > td { padding-top: 12px; }
+  table.lifted tbody tr:first-child > th[scope="row"] { padding-top: calc(var(--space-2) + 12px); }
+
   /* Rows: hairline rules between them. */
   tbody th, tbody td { border-bottom: 1px solid var(--line); }
   th[scope="row"] { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; vertical-align: middle; }
@@ -253,7 +259,7 @@
 <body>
 <p class="variant label">On screen, Band in Green. Today is Thursday, a rest day whose marks also meet the pick; Saturday is planned as one. Pull-ups' note is hidden from the week: its NoteMark follows the chip (K335, K340). Press a day to step its mark, a name to open its page, or a day's name to mark it as a rest day.</p>
 <div class="scroller" id="screen" data-rest-look="band" data-rest-colour="green">
-  <table class="grid" role="grid" aria-label="Exercises, week of 19 October">
+  <table class="grid lifted" role="grid" aria-label="Exercises, week of 19 October">
     <colgroup><col class="c-name"><col span="7"></colgroup>
     <thead>
       <tr role="row">

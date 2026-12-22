@@ -418,7 +418,7 @@ describe('Labs in Settings', () => {
 
 describe('Names under the icons in Settings › Labs (K336)', () => {
   const names = () => doc().get('[data-testid="icon-names"]')
-  const barActions = () => doc().findAll('[data-slot="bar"] [data-slot="bar-action"]')
+  const menu = () => doc().get('[data-testid="band-sidebar-toggle"]')
 
   it('is a switch under Activity sections, off by default, with what it does', async () => {
     await openSettings({ tab: 'labs' })
@@ -427,7 +427,7 @@ describe('Names under the icons in Settings › Labs (K336)', () => {
     expect(names().attributes('aria-checked')).toBe('false')
     const hint = document.getElementById(names().attributes('aria-describedby')!)!
     expect(hint.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Shows each icon’s name under it, in the bar and beside the week. Off, an icon shows its name when you point at it.',
+      'Shows each icon’s name under it: Menu, Close and Done. Off, an icon shows its name when you point at it.',
     )
     // After Activity sections, in the page's order.
     const control = doc().get('[data-testid="section-look-control"]').element
@@ -438,7 +438,7 @@ describe('Names under the icons in Settings › Labs (K336)', () => {
     expect(puts()).toEqual([])
   })
 
-  it('turned on, saves with the account, and the week’s bar and band show their names', async () => {
+  it('turned on, saves with the account, and the band’s Menu shows its name', async () => {
     await openSettings({ tab: 'labs' })
     await names().trigger('click')
     await settle()
@@ -455,32 +455,25 @@ describe('Names under the icons in Settings › Labs (K336)', () => {
     wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
     await settle()
     expect(usePlannerStore().iconNames).toBe(true)
-    expect(barActions().length).toBeGreaterThan(0)
-    for (const action of barActions()) {
-      expect(action.attributes('data-named')).toBe('true')
-      expect(action.get('span').classes()).not.toContain('sr-only')
-    }
-    const toggle = doc().get('[data-testid="band-edit-toggle"]')
-    expect(toggle.text()).toBe('Edit plan')
-    expect(toggle.attributes('aria-label')).toBe('Edit plan')
+    expect(menu().attributes('data-named')).toBe('true')
+    expect(menu().get('span').classes()).not.toContain('sr-only')
+    expect(menu().text()).toBe('Menu')
+    expect(menu().attributes('aria-label')).toBe('Menu')
   })
 
-  it('off, the bar’s actions are icons alone, each name for a screen reader', async () => {
+  it('off, the band’s Menu is an icon alone, its name for a screen reader', async () => {
     await openSettings({ tab: 'labs' })
     history.replaceState(null, '', '/#/')
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     await settle()
-    expect(barActions().length).toBeGreaterThan(0)
-    for (const action of barActions()) {
-      expect(action.attributes('data-named')).toBeUndefined()
-      expect(action.get('span').classes()).toContain('sr-only')
-    }
-    expect(doc().get('[data-testid="band-edit-toggle"]').text()).toBe('')
+    expect(menu().attributes('data-named')).toBeUndefined()
+    expect(menu().find('span').exists()).toBe(false)
+    expect(menu().text()).toBe('')
+    expect(menu().attributes('aria-label')).toBe('Menu')
   })
 })
 
-describe('The header experiment in Settings › Labs (K350, K363)', () => {
-  const nameTitle = () => doc().get('[data-testid="name-title"]')
+describe('Today’s highlight in Settings › Labs (K363)', () => {
   const highlight = () => doc().get('[data-testid="today-border-control"]')
   /** A row by its option's name: the swatch's "Sat" is hidden from screen readers. */
   const row = (name: string) =>
@@ -493,11 +486,6 @@ describe('The header experiment in Settings › Labs (K350, K363)', () => {
     document.documentElement.getAttribute('data-today-border'),
     document.documentElement.getAttribute('data-today-fill'),
   ]
-  const hintOf = (el: { attributes: (name: string) => string | undefined }) =>
-    document
-      .getElementById(el.attributes('aria-describedby')!)!
-      .textContent!.replace(/\s+/g, ' ')
-      .trim()
   const after = (a: Element, b: Element) =>
     !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
@@ -505,14 +493,8 @@ describe('The header experiment in Settings › Labs (K350, K363)', () => {
     document.documentElement.removeAttribute('data-today-border')
   })
 
-  it('adds two settings after Names under the icons, off and None, and no Fill today’s name', async () => {
+  it('adds Today’s highlight after Names under the icons, None, and no Fill today’s name', async () => {
     await openSettings({ tab: 'labs' })
-    expect(nameTitle().attributes('data-slot')).toBe('switch')
-    expect(nameTitle().text()).toBe('Tracker name as the title')
-    expect(nameTitle().attributes('aria-checked')).toBe('false')
-    expect(hintOf(nameTitle())).toBe(
-      'Shows the tracker’s name at the top in place of the week. Edit plan then adds only the icons on the right.',
-    )
     expect(highlight().get('[data-slot="radio-card-label"]').text()).toBe('Today’s highlight')
     expect(
       highlight()
@@ -542,44 +524,34 @@ describe('The header experiment in Settings › Labs (K350, K363)', () => {
     expect(doc().get('[data-testid="today-border-hint"]').text().replace(/\s+/g, ' ')).toBe(
       'Fills today’s day name with the colour. None keeps the week as it is.',
     )
-    // The switch is gone (K363), and nothing on the page names it.
+    // The switch is gone (K363), and nothing on the page names it, nor Tracker name as the title
+    // (K373): that header is everyone's.
     expect(doc().find('[data-testid="today-fill"]').exists()).toBe(false)
     expect(doc().text()).not.toContain('Fill today’s name')
     expect(doc().text()).not.toContain('Today’s border')
-    // In the page's order: Activity sections, Names under the icons, then the two.
+    expect(doc().find('[data-testid="name-title"]').exists()).toBe(false)
+    expect(doc().text()).not.toContain('Tracker name as the title')
+    // In the page's order: Activity sections, Names under the icons, then the highlight.
     const names = doc().get('[data-testid="icon-names"]').element
     expect(after(doc().get('[data-testid="section-look-control"]').element, names)).toBe(true)
-    expect(after(names, nameTitle().element)).toBe(true)
-    expect(after(nameTitle().element, highlight().element)).toBe(true)
-    const store = usePlannerStore()
-    expect([store.nameTitleKnown, store.todayBorderKnown]).toEqual([false, false])
+    expect(after(names, highlight().element)).toBe(true)
+    expect(usePlannerStore().todayBorderKnown).toBe(false)
     expect(puts()).toEqual([])
   })
 
-  it('each saves with the account on its own, under the todayBorder key, and a reload keeps both', async () => {
+  it('saves with the account under the todayBorder key, and a reload keeps it', async () => {
     await openSettings({ tab: 'labs' })
-    await nameTitle().trigger('click')
-    await settle()
-    expect(nameTitle().attributes('aria-checked')).toBe('true')
-    expect(puts()).toEqual([{ ...SENT, nameTitle: true, goals: 'Ten pull-ups by March.' }])
-    // Turning the title on leaves the highlight None: the two are independent.
-    expect(row('None').attributes('aria-checked')).toBe('true')
-
     await row('Orange').trigger('click')
     await settle()
     expect(row('Orange').attributes('aria-checked')).toBe('true')
     // The same key as ever (K352), and no todayFill: the app never sends it now.
     expect(puts().at(-1)).toEqual({
       ...SENT,
-      nameTitle: true,
       todayBorder: 'orange',
       goals: 'Ten pull-ups by March.',
     })
     expect(root()).toEqual(['orange', null])
-    expect(api.accounts.get(USER)!.settings).toMatchObject({
-      nameTitle: true,
-      todayBorder: 'orange',
-    })
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ todayBorder: 'orange' })
 
     // A reload with nothing cached on this device: the server's word only.
     wrapper.unmount()
@@ -588,7 +560,6 @@ describe('The header experiment in Settings › Labs (K350, K363)', () => {
     setActivePinia(pinia)
     wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
     await settle()
-    expect(nameTitle().attributes('aria-checked')).toBe('true')
     expect(row('Orange').attributes('aria-checked')).toBe('true')
   })
 
@@ -598,7 +569,6 @@ describe('The header experiment in Settings › Labs (K350, K363)', () => {
       ...PICKS,
       goals: '',
       limits: '',
-      nameTitle: false,
       todayBorder: 'ink',
       todayFill: false,
     } as PortableSettings
@@ -879,7 +849,7 @@ describe('Week title in Settings (K131, K132)', () => {
     expect(puts()).toEqual([])
   })
 
-  it('picked, saves with the account and titles the bar and the band by the number', async () => {
+  it('picked, saves with the account and titles the week’s h1 by the number', async () => {
     await openSettings({ tab: 'appearance' })
     await segment('Week number').trigger('click')
     await settle()
@@ -887,11 +857,10 @@ describe('Week title in Settings (K131, K132)', () => {
     expect(puts()).toEqual([{ ...SENT, weekTitle: 'number', goals: 'Ten pull-ups by March.' }])
     expect(api.accounts.get(USER)!.settings!.weekTitle).toBe('number')
     await toWeek()
-    // The number for the eye; a screen reader hears the dates after it.
+    // The h1 is for a screen reader only (K373): the number, then the dates.
     const h1 = band().get('h1')
+    expect(h1.classes()).toContain('sr-only')
     expect(h1.text()).toBe('Week 44, 26 Oct – 1 Nov')
-    expect(h1.get('.sr-only').text()).toBe(', 26 Oct – 1 Nov')
-    expect(doc().get('[data-testid="week-label"]').text()).toBe('Week 44, 26 Oct – 1 Nov')
     await doc().get('button[aria-label="Previous week"]').trigger('click')
     expect(h1.text()).toBe('Week 43, 19–25 October')
   })
@@ -909,13 +878,15 @@ describe('Week title in Settings (K131, K132)', () => {
     expect(puts().at(-1)).toEqual({ ...SENT, weekTitle: 'number', goals: 'Run 5 km.', limits: '' })
   })
 
-  it('puts "View current week" after the band’s title on another week, in the week view only (K130)', async () => {
+  it('puts "View current week" after the band’s name on another week, in the week view only (K130)', async () => {
     await openSettings({ tab: 'appearance' })
     await toWeek()
     expect(bandButton().exists()).toBe(false)
     await doc().get('button[aria-label="Next week"]').trigger('click')
     expect(bandButton().text()).toBe('View current week')
-    expect(band().element.lastElementChild).toBe(bandButton().element)
+    expect(band().get('[data-slot="band-title"]').element.lastElementChild).toBe(
+      bandButton().element,
+    )
     // Edit plan has the bar's own; the band there is for a screen reader only.
     usePlannerStore().setConfigMode(true)
     await settle()

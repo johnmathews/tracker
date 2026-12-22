@@ -1,0 +1,106 @@
+/* Edit as a menu: the week band (K350) with Add at its start, the name, then Work and Edit at its
+   end; Edit's menu; and the week under it (WeekGrid, TrackerRow, DayMark), on a laptop
+   (1440 × 900, unfolded) and a phone upright (390 × 844, folded). One frame (.fs) is one window at
+   its real size in pixels, measured from the app at that size on 2026-12-21; proto.js scales it
+   down to the page. Colours, fonts and radii are the system's tokens; the proposed values are the
+   --candidate-* properties. */
+
+/* The proposed values, declared on every themed subtree (and .fs), so a value that names a token
+   resolves in that subtree's theme. */
+:root, [data-theme], .fs {
+  /* Q1: how far the day names' rule rises over the first row, added to the 11.8px it has today.
+     A 0 (as built), B 6px, C 12.7px: the rule as far above the first box as each box is from the
+     next (24.5px at 1440). Set per window by proto.js. */
+  --candidate-rule-lift: 0px;
+  /* Q3: the name's slide as Edit plan opens and closes. */
+  --candidate-slide-ms: 240ms;
+  --candidate-slide-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.device { position: relative; width: 100%; }
+.view { position: relative; overflow: hidden; transform-origin: 0 0; border: 1px solid var(--line); border-radius: 6px; }
+.fs {
+  position: absolute; overflow: hidden; background: var(--canvas); color: var(--ink);
+  font-family: var(--font-sans); -webkit-font-smoothing: antialiased;
+}
+.fs * { box-sizing: border-box; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.i { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* ---- The band ---- */
+.band { position: absolute; inset: 0 0 auto 0; z-index: 3; background: var(--canvas); }
+.fs[data-edit] .band { border-bottom: 1px solid var(--line); }
+.band .end { position: absolute; display: flex; align-items: flex-start; }
+/* A BarAction at the week's size: the icon, and with Names under the icons on, its name under it. */
+.ba {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: var(--radius-md); color: var(--ink-secondary); cursor: pointer; position: relative;
+  user-select: none;
+}
+.ba:hover, .ba[aria-expanded="true"] { background: var(--tile); color: var(--ink); }
+.ba[aria-pressed="true"] { color: var(--ink); }
+.ba:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ba .nm { font-weight: 600; white-space: nowrap; color: inherit; }
+.ba .tip {
+  position: absolute; top: calc(100% + 6px); left: 50%; translate: -50% 0; padding: 4px 8px;
+  background: var(--ink); color: var(--on-ink); border-radius: var(--radius-sm); font: 600 14px/18px var(--font-sans);
+  white-space: nowrap; opacity: 0; pointer-events: none; z-index: 9;
+}
+.ba:hover .tip { opacity: 1; }
+.fs[data-labels] .ba .tip { display: none; }
+/* The name, centred where proto.js puts it; its left moves with the slide. */
+.title {
+  position: absolute; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--font-serif); font-weight: 600; color: var(--ink); text-align: center;
+  transition: left var(--candidate-slide-ms) var(--candidate-slide-ease), width var(--candidate-slide-ms) var(--candidate-slide-ease);
+}
+.fs[data-edit] .title { cursor: text; }
+.fs[data-edit] .title:hover { box-shadow: inset 0 -1px 0 var(--control-border); }
+/* Reduced motion: no slide, unless the page's "Play the slide anyway" is on. */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="force"]) .title { transition: none; }
+}
+html[data-motion="off"] .title { transition: none; }
+
+/* ---- Edit's menu (Menu card): panel, line border, radius-lg, the overlay shadow, space-2
+   padding, 288px wide, space-2 under its trigger with right edges aligned. ---- */
+.menu {
+  position: absolute; z-index: 8; width: 288px; padding: var(--space-2); background: var(--panel);
+  color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay); display: grid; gap: 2px;
+}
+.mi {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-3);
+  border-radius: var(--radius-md); font: 600 16px/22px var(--font-sans); cursor: pointer; color: var(--ink);
+}
+.mi svg { width: 22px; height: 22px; flex: none; }
+.mi:hover { background: var(--tile); }
+.mi kbd { margin-left: auto; font: 400 14px/18px var(--font-sans); color: var(--ink-secondary); }
+.msep { height: 1px; background: var(--line); margin: var(--space-1) var(--space-3); }
+.menu[data-seps="no"] .msep { display: none; }
+.menu[hidden] { display: none; }
+
+/* ---- The week ---- */
+.grid { position: absolute; left: 0; right: 0; }
+.hd { position: absolute; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--ink); }
+.hd.corner { justify-content: flex-start; }
+.dn { font-weight: 600; color: var(--ink); }
+.hd[data-today] .dn { background: var(--today-pale-red); color: var(--today-pale-red-on); border-radius: var(--radius-lg); }
+.row { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); }
+.row .nmc { position: absolute; display: flex; flex-direction: column; justify-content: center; }
+.row .l1 { display: flex; align-items: baseline; gap: 0.5em; white-space: nowrap; }
+.row .it { font-weight: 600; color: var(--ink); }
+.row .ch { color: var(--ink-secondary); }
+.row .note { font-family: var(--font-serif); font-style: italic; color: var(--ink-secondary); white-space: nowrap; }
+.row .grip { position: absolute; color: var(--ink-secondary); }
+.mk { position: absolute; }
+.mk svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.mk .bx { fill: none; stroke: var(--control-border); stroke-width: 1.75px; vector-effect: non-scaling-stroke; }
+.mk .pen { fill: none; stroke: var(--pen); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+/* Q1's measure: a bracket in the margin from the rule to the first box, and from the first box's
+   foot to the second's top, each with its height in px. */
+.gauge { position: absolute; z-index: 2; border-left: 2px solid var(--focus); width: 6px; pointer-events: none; }
+.gauge::before, .gauge::after { content: ""; position: absolute; left: -6px; width: 10px; border-top: 2px solid var(--focus); }
+.gauge::before { top: 0; } .gauge::after { bottom: 0; }
+.gauge span { position: absolute; left: 8px; top: 50%; translate: 0 -50%; font: 600 13px/16px var(--font-sans); color: var(--focus); white-space: nowrap; }
+.fs:not([data-gauge]) .gauge { display: none; }

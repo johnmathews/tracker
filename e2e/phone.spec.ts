@@ -11,7 +11,9 @@ import {
   openSignUp,
   openForgot,
   openConfirmed,
+  openSidebar,
   openStyleGuide,
+  pickInSidebar,
   settle,
 } from './support'
 import { openEditWithDeadlift, openEditWithLegsRest, openNewWithActivity } from './builder-support'
@@ -123,7 +125,7 @@ test.describe('no sideways scroll at 375px', () => {
 
   test('the app, the folded week in Edit plan', async ({ page }) => {
     await openApp(page)
-    // The edit toggle opens Edit plan (1A).
+    // The band's Menu opens the sidebar, whose Edit plan opens it (K369).
     await callUpBar(page)
     await expectNoSidewaysScroll(page)
   })
@@ -140,16 +142,14 @@ test.describe('no sideways scroll at 375px', () => {
 
   test('the Ask page, empty, with no goals yet', async ({ page }) => {
     await openApp(page, { ask: true })
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await pickInSidebar(page, 'sidebar-ask')
     await page.getByText('Your goals in Profile are empty').waitFor()
     await expectNoSidewaysScroll(page)
   })
 
   test('the Settings page, every tab', async ({ page }) => {
     await openApp(page)
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await pickInSidebar(page, 'sidebar-settings')
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
     // The five tabs wrap onto two lines rather than scroll sideways (K119, Labs by K325).
     const tabs = page.getByRole('tab')
@@ -165,64 +165,51 @@ test.describe('no sideways scroll at 375px', () => {
     }
   })
 
-  test('the folded bar with Ask on: no Full screen, and no action overlapping another (K160)', async ({
+  test('the sidebar with Ask on, and Edit plan’s line: every control whole in the screen, none over another (K369, K371)', async ({
     page,
   }) => {
     await openApp(page, { ask: true })
-    const actions = page.locator('[data-slot="bar"] [data-slot="bar-action"]:visible')
-    /**
-     * The actions' boxes: each inside the screen, its icon whole inside it, and none over the next
-     * on its line. Icons only (K336): each name is for a screen reader and the Tooltip.
-     */
-    async function expectApart(): Promise<number> {
-      const boxes = await actions.evaluateAll((els) =>
+    const width = page.viewportSize()!.width
+    /** Each box inside the screen's width, and none over the next. */
+    function expectApart(boxes: { left: number; right: number; top: number; bottom: number }[]) {
+      for (const [i, box] of boxes.entries()) {
+        expect(box.left, `${i + 1}'s left`).toBeGreaterThanOrEqual(0)
+        expect(box.right, `${i + 1}'s right`).toBeLessThanOrEqual(width)
+        const next = boxes[i + 1]
+        if (next)
+          expect(next.top, `${i + 2} under ${i + 1}`).toBeGreaterThanOrEqual(box.bottom - 0.5)
+      }
+    }
+    const boxesOf = (selector: string) =>
+      page.locator(selector).evaluateAll((els) =>
         els.map((el) => {
           const r = el.getBoundingClientRect()
-          const icon = el.querySelector('svg')!.getBoundingClientRect()
-          return {
-            left: r.left,
-            right: r.right,
-            top: r.top,
-            bottom: r.bottom,
-            iconInside:
-              icon.left >= r.left - 0.5 &&
-              icon.right <= r.right + 0.5 &&
-              icon.top >= r.top - 0.5 &&
-              icon.bottom <= r.bottom + 0.5,
-            nameHidden: el.querySelector('span')!.classList.contains('sr-only'),
-          }
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
         }),
       )
-      const width = page.viewportSize()!.width
-      for (const [i, box] of boxes.entries()) {
-        expect(box.left).toBeGreaterThanOrEqual(0)
-        expect(box.right).toBeLessThanOrEqual(width)
-        expect(box.iconInside, `action ${i + 1}'s icon`).toBe(true)
-        expect(box.nameHidden, `action ${i + 1}'s name`).toBe(true)
-        const next = boxes[i + 1]
-        if (next && next.top < box.bottom) expect(next.left).toBeGreaterThanOrEqual(box.right)
-      }
-      return new Set(boxes.map((b) => Math.round(b.top))).size
-    }
-    // On the week, focus floats the bar over the screen (K80).
-    await page.getByTestId('settings-button').focus()
-    await settle(page)
-    await expect(actions).toHaveText(['Programmes', 'Ask', 'Settings', 'Profile'])
-    await expect(page.getByTestId('fullscreen-button')).toBeHidden()
-    expect(await expectApart(), 'one line').toBe(1)
-    // Edit plan adds Add tracker (K124), and the tracker on show's Delete tracker (K316),
-    // and the six still keep one line, icons only (K336).
+    // The sidebar: its ten items, Ask among them, one under another inside the screen.
+    await openSidebar(page)
+    const side = (await page.locator('[data-slot="sidebar"]').boundingBox())!
+    expect(side.x).toBeGreaterThanOrEqual(0)
+    expect(side.x + side.width).toBeLessThanOrEqual(width)
+    await expect(page.locator('[data-slot="sidebar"] [data-slot="sidebar-item"]')).toHaveCount(10)
+    await expect(page.getByTestId('sidebar-ask')).toBeVisible()
+    expectApart(await boxesOf('[data-slot="sidebar"] [data-slot="sidebar-item"]'))
+    await expectNoSidewaysScroll(page)
     await page.keyboard.press('Escape')
+    await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0)
+    // Edit plan's line: Menu, the name, Done, left to right on one line, none over another.
     await callUpBar(page)
-    await expect(actions).toHaveText([
-      'Add tracker',
-      'Delete tracker',
-      'Programmes',
-      'Ask',
-      'Settings',
-      'Profile',
-    ])
-    expect(await expectApart(), 'one line').toBe(1)
+    const line = await boxesOf(
+      '[data-testid="bar-sidebar-toggle"], [data-slot="bar"] [data-slot="title-field"], [data-testid="bar-done"]',
+    )
+    expect(line).toHaveLength(3)
+    for (const [i, box] of line.entries()) {
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(width)
+      const next = line[i + 1]
+      if (next) expect(next.left).toBeGreaterThanOrEqual(box.right - 0.5)
+    }
     await expectNoSidewaysScroll(page)
   })
 
@@ -244,19 +231,9 @@ test.describe('no sideways scroll at 375px', () => {
     await expectNoSidewaysScroll(page)
   })
 
-  test('the profile menu and the Profile page', async ({ page }) => {
+  test('the Profile page, from the sidebar’s foot', async ({ page }) => {
     await openApp(page)
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Profile' }).click()
-    const menu = page.getByRole('menu')
-    await menu.waitFor()
-    // The menu stays inside the screen, 16px from its edges at most.
-    const box = (await menu.boundingBox())!
-    const width = page.viewportSize()!.width
-    expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(width)
-    await expectNoSidewaysScroll(page)
-    await page.getByRole('menuitem', { name: 'Profile' }).click()
+    await pickInSidebar(page, 'sidebar-profile')
     await page.getByRole('heading', { level: 1, name: 'Profile' }).waitFor()
     await expectNoSidewaysScroll(page)
   })

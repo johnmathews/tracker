@@ -25,7 +25,10 @@ export type Settings = {
   itemSections?: Record<string, { order: string[]; hidden: string[]; left?: string[] }>
   /** Settings › Labs › Names under the icons (K336); left out while the account has no pick. */
   iconNames?: boolean
-  /** Settings › Labs › Tracker name as the title (K350); left out while the account has no pick. */
+  /**
+   * The old Tracker name as the title (K350), everyone's header since K373. The API still stores
+   * it, so an account from before may hold it; the app reads it nowhere and never sends it.
+   */
   nameTitle?: boolean
   /**
    * Settings › Labs › Today's highlight (K363; the key is K352's); left out while the account has
@@ -44,21 +47,21 @@ export function namesOn(s: MockState): void {
   s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, iconNames: true }
 }
 
-/** The header experiment's Labs settings (K350, K363), and an old account's todayFill (K353). */
+/**
+ * The header experiment's Labs setting (Today's highlight, K363), and an old account's todayFill
+ * (K353) and nameTitle (K350), which the app no longer reads.
+ */
 export type HeaderLabs = Pick<Settings, 'nameTitle' | 'todayBorder' | 'todayFill'>
 
 /**
  * A `seed` for `openApp` that saves the header experiment's Labs settings on the account, on top
- * of any settings an earlier seed gave it: `labsOn({ nameTitle: true, todayBorder: 'orange' })`.
+ * of any settings an earlier seed gave it: `labsOn({ todayBorder: 'orange' })`.
  */
 export function labsOn(picks: HeaderLabs): (s: MockState) => void {
   return (s) => {
     s.settings = { ...(s.settings ?? { accent: '#30d158', dailyPick: 3, foodPick: 2 }), ...picks }
   }
 }
-
-/** The account's settings with Tracker name as the title on (K350), for `openApp`'s `seed`. */
-export const nameTitleOn = labsOn({ nameTitle: true })
 
 const G = 'great'
 const P = 'partial'
@@ -511,11 +514,12 @@ function cacheOf(s: MockState) {
 }
 
 /**
- * Calls up the bar from the planner's screens (Header card, Out of sight): a press on the edit
- * toggle on show, at the week band's left end (1A). It opens Edit plan, where the bar is sticky and
- * in view; its controls are out of view until then. The press is at the toggle's place, as a
- * pointer's: Playwright's own click scrolls first, and on a touch screen the band is the scroll's
- * top padding, so it would scroll the page round to the last tracker.
+ * Calls up the bar from the planner's screens (Header card, Out of sight): a press on Menu, at
+ * the week band's left end or on a short screen the line's on show (K374), then the sidebar's Edit
+ * plan (K369). It opens Edit plan, where the bar is sticky and in view (on a short screen it stays
+ * out of sight until a week brings it down). The press is at Menu's place, as a pointer's:
+ * Playwright's own click scrolls first, and on a touch screen the band is the scroll's top
+ * padding, so it would scroll the page round to the last tracker.
  */
 export async function callUpBar(page: Page): Promise<void> {
   // Already in Edit plan: the bar is in view.
@@ -529,26 +533,62 @@ export async function callUpBar(page: Page): Promise<void> {
   await page.waitForFunction(
     () => document.querySelector('[data-slot="bar"]')!.getBoundingClientRect().bottom <= 1,
   )
-  // Not in a screen's inert copy beyond an end (K100).
-  const toggle = page
-    .locator('[data-slot="edit-toggle"][aria-pressed="false"]:not([inert] *):visible')
-    .first()
-  const box = (await toggle.boundingBox())!
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  // Edit plan is on once the bar is sticky in the page.
-  await page.locator('[data-slot="bar"].sticky').waitFor()
+  await pickInSidebar(page, 'sidebar-edit-plan')
+  // Edit plan is on once the planner says so (the bar is sticky in the page, but a short screen's).
+  await page.locator('html.edit-screens').waitFor({ state: 'attached' })
   await settle(page)
 }
 
 /**
- * Opens the Ask page from the bar, with Ask on, and asks a question, so the page shows a whole
+ * The box of the Menu toggle in sight (K369): the week band's, Edit plan's line's, or on a short
+ * screen the line's of the screen in the window (K374). Never a screen's inert copy beyond an end
+ * (K100), nor a line out of the window.
+ */
+export async function menuBox(
+  page: Page,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await page.evaluate(() => {
+    const all = [...document.querySelectorAll<HTMLElement>('[data-slot="sidebar-toggle"]')]
+    const shown = all
+      .filter((el) => !el.closest('[inert]'))
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0)
+    const r = shown[0]
+    return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null
+  })
+  if (!box) throw new Error('No Menu in sight')
+  return box
+}
+
+/**
+ * Opens the sidebar by a press on the Menu in sight, as a pointer does (menuBox), and waits for it
+ * to settle (sidebarSettled).
+ */
+export async function openSidebar(page: Page): Promise<void> {
+  const box = await menuBox(page)
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await sidebarSettled(page)
+}
+
+/**
+ * Opens the sidebar and presses its item `testid` ("sidebar-settings", "sidebar-ask",
+ * "sidebar-edit-plan", "sidebar-delete-<id>", ...): every page and action the bar's buttons opened
+ * before K369 and K373. The sidebar closes.
+ */
+export async function pickInSidebar(page: Page, testid: string): Promise<void> {
+  await openSidebar(page)
+  await page.locator(`[data-slot="sidebar"] [data-testid="${testid}"]`).click()
+  await page.locator('[data-slot="sidebar"]').waitFor({ state: 'detached' })
+}
+
+/**
+ * Opens the Ask page from the sidebar, with Ask on, and asks a question, so the page shows a whole
  * answer in the conversation, the history beside it (or, folded, behind its toggle), the chip
  * and the note.
  */
 export async function openAsk(page: Page, theme: Theme = 'light'): Promise<void> {
   await openApp(page, { theme, ask: true })
-  await callUpBar(page)
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await pickInSidebar(page, 'sidebar-ask')
   await page.getByRole('heading', { level: 1, name: 'Ask' }).waitFor()
   await page.getByLabel('Your question').fill('Am I doing enough to meet my goals this month?')
   await page.getByRole('button', { name: 'Send' }).click()
@@ -1035,4 +1075,16 @@ export async function keyboard(
   )
   await settle(page)
   return { top, bottom: top + height }
+}
+
+/**
+ * Waits for the sidebar (K369) to be open and still: it slides in over 240ms, and a press or a tap
+ * by its box before then lands where the item is going to be, and Reka listens for a press
+ * outside it only once it has opened.
+ */
+export async function sidebarSettled(page: Page): Promise<void> {
+  const side = page.locator('[data-slot="sidebar"]')
+  await side.waitFor()
+  await side.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
 }

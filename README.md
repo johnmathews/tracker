@@ -11,9 +11,9 @@
 
 - **Trackers.** The week holds your trackers, one screen each. A new account has three:
   Strength, Cardio and Food. Each tracker has a name and a kind, set when it is made: Strength,
-  Cardio, Food or Mobility. The kind decides what an item records and how a day is marked. In
-  Edit plan, **Add tracker** in the bar makes another, which starts empty in the week on screen
-  and shows last. A click on a tracker's title renames it there. **Delete tracker** in the bar
+  Cardio, Food or Mobility. The kind decides what an item records and how a day is marked.
+  **New tracker** in the sidebar makes another, which starts empty in the week on screen and shows
+  last. In Edit plan a click on a tracker's name renames it. **Delete tracker** in the sidebar
   takes the tracker on screen off this week and every week after, after a confirmation; earlier
   weeks keep it, with its marks and notes. An
   account holds up to 100 trackers.
@@ -52,9 +52,9 @@
 - **Normal mode and config mode.** The app opens in normal mode, where you only mark cells. The
   week stays fixed at the top centre as the page's title, and the trackers move under it,
   one screen at a time, each a step smaller under the week.
-  The edit button (a gear) at the left end of the week's line turns on config mode,
-  **Edit plan**, for changing the plan, with the bar in view. In Edit plan the same button starts
-  the bar, looking just as it did; pressing it again, **E** or **Esc** goes back:
+  **Edit plan** in the sidebar (or **E**) turns on config mode, for changing the plan. Its line
+  keeps Menu at the start, the tracker's name in the middle and a green **Done** at the end;
+  Done, **Finish editing** in the sidebar, **E** or **Esc** goes back:
   - while **Daily goal** is on, a counter after the title of each tracker with a daily target,
     reading "− 3 per day +", sets it (1–8): exercises a day, foods a day. Each tracker
     has its own, the same for every week. The week isn't shown over the trackers in config mode,
@@ -79,7 +79,7 @@
     set in the activity page's Group field or by dropping one row onto the middle of another. A
     folded group is one row whose boxes add up the day's sets; a press opens it. In Edit plan a
     click on the group's name renames it;
-  - **Add tracker** in the bar opens New tracker, a modal over Edit plan on a laptop and a page on
+  - **New tracker** in the sidebar opens a modal over the week on a laptop and a page on
     a phone: a name, a kind with a line saying what it records, and your trackers listed beside
     it (under it on a phone), the new one last, filling in as you type. **Esc** closes it;
   - pressing a name opens that item's page, where everything about it changes, in either mode:
@@ -114,14 +114,15 @@
   a day: today by default, or an earlier day picked with **Change day** on the item's page. The days
   before keep what they had. Raise Push Ups from 3 × 12 to 15 reps on a Wednesday, and Monday and
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
-- The bar's controls are icons, each named in a tooltip; Names under the icons (Settings › Labs)
-  writes the names under them. They sit in three groups: Add tracker (a stack of layers with a +) and
-  Delete tracker in Edit plan; Programmes and Ask; Settings, Print…, Full screen and Profile. It starts with the week, as the page's title, and `‹` / `›` beside it move between weeks
-  for every tracker; past weeks persist. From the keyboard, the second Tab stop is a hidden **Edit
-  plan** (**Done** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
+- **Menu** (three lines) at the left of the week's line opens the **sidebar** from the left, over
+  the week. It has three groups: the tracker on show's (Add exercise, Edit plan, Delete tracker),
+  **Trackers** (New tracker, Programmes library), and yours at its foot (Ask, Progress, Settings,
+  Print…, Profile). **M** opens and closes it. The week's line names the tracker on show, centred;
+  `←` / `→` and a sideways swipe move between weeks for every tracker, and past weeks persist.
+  From the keyboard, the second Tab stop is a hidden **Edit plan** (**Done** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
-  plan, **F** is full screen, **P** Programmes and **S** Settings. **A** adds to the tracker on
+  plan, **F** is full screen, **M** the sidebar, **P** Programmes and **S** Settings. **A** adds to the tracker on
   show, on the week and in Edit plan. On every page, **H** or **B** goes
   back and **L** forward, as the browser's buttons do. They do nothing while you type in a field or
   a dialog is open.
@@ -129,15 +130,14 @@
   programme's overview, the programme builder and a Work page. It does what the page's back arrow
   does, one page at a time, so an overview opened from Programmes goes back there first. An open
   menu or question takes the Esc first. Esc in Ask's question box keeps the words for next time.
-- **One screen per tracker.** The week fills the screen, and the bar stays out of sight. The edit
-  button at the left end of the week's line opens Edit plan, with the bar above the page in the
-  band's place, so nothing below it moves. Beside it, **+** opens a new item page for the tracker
-  on screen; at the other end, **Work** (a line going up) opens its Work page, or a programme's
-  overview. A food tracker has no Work, and a programme tracker no +. On a phone on its side,
-  which has no room for the week's line, each tracker's title line starts with the edit button
-  and + and ends with Work; in Edit plan it ends with the week, "Week 51 ⌄", which brings the bar
-  down, and keeps + and **More** (the daily target and Delete tracker) on the line, since the bar
-  is out of sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:
+- **One screen per tracker.** The week fills the screen, and the bar stays out of sight. Edit plan
+  puts its line in the week's place, so nothing below it moves. The sidebar's **Add exercise**
+  opens a new item page for the tracker on screen, and **Progress** (a line going up) its Work
+  page, or **Programme** a programme's overview. A food tracker has no Progress, and a programme
+  tracker no Add. On a phone on its side, which has no room for the week's line, each tracker's
+  title line has Menu at its start, then the name and the week; in Edit plan it ends with the
+  week, "Week 51 ⌄", which brings the week's arrows down, then the green Done. The sidebar there
+  is wider, a column per group, so every item is in sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:
   every row is one height, two lines tall. Scrolling brings
   each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: four clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the
   foot of a screen leads to the next one, and an arrow at the top back to the one before. The
@@ -152,13 +152,12 @@
   Faces or Stamped faces), the theme (System, Light or Dark), the Week view and Shade even weeks. It has the **Daily goal** switch,
   which turns the daily targets and green days on or off on every device. It also holds export and
   import, and the Claude connections. **Labs** holds designs still being tried: Activity sections
-  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, Tracker name as the title puts the tracker's name at the top in place of the week, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
+  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`. Programmes, Ask, the new tracker page and the Work
   page start with an arrow back to the week, its name in a tooltip, and so do Settings and Profile
   on a phone; on a laptop their dialogs close with ×.
-- **Profile** is the last button in the bar. It opens a menu: who is signed in, **Profile** and
-  **Sign out**. The Profile page shows the account with Sign out, and two notes in your own words:
+- **Profile** is the last item in the sidebar, beside the email you signed in with. The Profile page shows the account with Sign out, and two notes in your own words:
   **Your goals** (what you are working towards) and **Your limits** (what you have to work around:
   injuries, equipment, time, food). On a laptop it opens as a small dialog. Each saves when you pause typing. Ask and your Claude
   connections read them.
@@ -174,7 +173,7 @@
   switch shows the conversation as a **Document** (each question beside its answer; the default)
   or a **Conversation** (your questions in tiles on the right), and each device keeps its choice.
   Ask shows in
-  the bar only where the API has an Anthropic key (`docs/api.md` §3.2). Answers come from an AI
+  the sidebar only where the API has an Anthropic key (`docs/api.md` §3.2). Answers come from an AI
   and can be wrong, and aren't medical advice.
 - **Try the demo.** A visitor can tap **Try the demo** on the sign-in screen and land in an
   account of their own, filled with three weeks of sample marks and a running programme, with no

@@ -1,14 +1,14 @@
 // The phone's band and bar, as John's iPhone showed them on 2026-12-20 (K358 to K361). Measured
 // in a real layout at 390×844 with touch.
-// - K358: the band's name takes the room each end leaves, so a long name moves towards the narrower end
-//   rather than being cut while room is spare (K350), with names under the icons too.
+// - K358: the band's name takes the room its ends leave (K350), with names under the icons too;
+//   the end is empty since the sidebar and as wide as Menu (K368).
 // - K359: the bar slides down over the week only for keyboard focus, so a press that leaves focus
 //   in it (Back from Settings, then out of Edit plan) doesn't leave it over the band.
-// - K360: folded, the week's bar lays out no hidden group, so with names its groups share a line
-//   inside the window.
+// - K360, as K369 and K373 have it: the bar lays out no groups at all, on the week or in Edit
+//   plan: the sidebar holds them, inside the window.
 // - K361: in Edit plan, a row's grip is level with its name, with a note or without (K354).
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { callUpBar, labsOn, namesOn, openApp, settle, type MockState } from './support'
+import { callUpBar, namesOn, openApp, settle, sidebarSettled, type MockState } from './support'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
@@ -19,7 +19,6 @@ const bandName = (page: Page) => page.getByTestId('band-name')
 function seed(name: string, named: boolean): (s: MockState) => void {
   return (s) => {
     if (named) namesOn(s)
-    labsOn({ nameTitle: true })(s)
     s.trackers[0]!.name = name
   }
 }
@@ -40,6 +39,12 @@ function words(el: Locator) {
   })
 }
 
+/** The band's empty end's left edge: as wide as Menu's start, mirrored (K368). */
+async function endX(page: Page): Promise<number> {
+  const start = (await band(page).locator('[data-slot="band-start"]').boundingBox())!
+  return 390 - (start.x + start.width)
+}
+
 /** Presses the centre of `el` as a finger does. */
 async function tap(page: Page, el: Locator): Promise<void> {
   const b = (await el.boundingBox())!
@@ -47,29 +52,31 @@ async function tap(page: Page, el: Locator): Promise<void> {
 }
 
 test.describe('K358: the band’s name takes the room its ends leave', () => {
-  test('icons only, "Strength & Mobility" shows whole, clear of + and Work', async ({ page }) => {
+  test('icons only, "Strength & Mobility" shows whole, clear of Menu and of the empty end', async ({
+    page,
+  }) => {
     await openApp(page, { seed: seed('Strength & Mobility', false) })
     const name = bandName(page)
     await expect(name).toHaveText('Strength & Mobility')
     const w = await words(name)
     expect(w.cut, `cut at ${w.width}px`).toBe(false)
-    const add = (await band(page).getByTestId('band-add-exercise').boundingBox())!
-    const work = (await band(page).getByTestId('work-link-exercise').boundingBox())!
-    expect(w.left).toBeGreaterThanOrEqual(add.x + add.width)
-    expect(w.right).toBeLessThanOrEqual(work.x)
+    const menu = (await band(page).getByTestId('band-sidebar-toggle').boundingBox())!
+    expect(w.left).toBeGreaterThanOrEqual(menu.x + menu.width)
+    expect(w.right).toBeLessThanOrEqual((await endX(page)) + 0.5)
   })
 
-  test('with names under the icons, the name has the room between + and Work', async ({ page }) => {
+  test('with names under the icons, the name has the room between Menu and the empty end', async ({
+    page,
+  }) => {
     await openApp(page, { seed: seed('Strength & Mobility', true) })
     const name = bandName(page)
-    const add = (await band(page).locator('[data-slot="band-start"]').boundingBox())!
-    const work = (await band(page).locator('[data-slot="band-end"]').boundingBox())!
-    const room = work.x - (add.x + add.width)
+    const start = (await band(page).locator('[data-slot="band-start"]').boundingBox())!
+    const end = await endX(page)
     const w = await words(name)
-    // Two gaps of 4px between the columns; the name's own box fills the rest.
-    expect(w.width, `room ${room}px`).toBeGreaterThanOrEqual(room - 8 - 1)
-    expect(w.left).toBeGreaterThanOrEqual(add.x + add.width)
-    expect(w.right).toBeLessThanOrEqual(work.x + 0.5)
+    // The name whole if it fits the room, else filling it.
+    if (w.cut) expect(w.width).toBeGreaterThanOrEqual(end - (start.x + start.width) - 8 - 1)
+    expect(w.left).toBeGreaterThanOrEqual(start.x + start.width)
+    expect(w.right).toBeLessThanOrEqual(end + 0.5)
   })
 })
 
@@ -77,56 +84,60 @@ test.describe('K359: a press leaves the bar out of sight on the week', () => {
   test('Edit plan, Settings, back, then out of Edit plan by a press: the band shows', async ({
     page,
   }) => {
-    await openApp(page, { seed: labsOn({ nameTitle: true }) })
+    await openApp(page)
     await callUpBar(page)
-    await tap(page, page.getByTestId('settings-button'))
+    await tap(page, bar(page).getByTestId('bar-sidebar-toggle'))
+    await sidebarSettled(page)
+    await tap(page, page.getByTestId('sidebar-settings'))
     await expect(page).toHaveURL(/#\/settings$/)
     await tap(page, page.getByRole('link', { name: 'Back to the week' }))
     await settle(page)
-    await expect(page.getByTestId('settings-button')).toBeFocused()
-    await tap(page, bar(page).getByTestId('bar-edit-toggle'))
+    await tap(page, bar(page).getByTestId('bar-done'))
     await page.locator('html.planner-screens').waitFor()
     await settle(page)
     const b = (await bar(page).boundingBox())!
     expect(b.y + b.height, 'the bar above the window').toBeLessThanOrEqual(0)
     // The band's controls take presses again.
-    const gear = page.getByTestId('band-edit-toggle')
-    const g = (await gear.boundingBox())!
+    const menu = page.getByTestId('band-sidebar-toggle')
+    const g = (await menu.boundingBox())!
     const hit = await page.evaluate(
       ([x, y]) =>
         document.elementFromPoint(x!, y!)?.closest('[data-testid]')?.getAttribute('data-testid'),
       [g.x + g.width / 2, g.y + g.height / 2],
     )
-    expect(hit).toBe('band-edit-toggle')
+    expect(hit).toBe('band-sidebar-toggle')
   })
 
   test('keyboard focus in the bar still brings it down', async ({ page }) => {
-    await openApp(page, { seed: labsOn({ nameTitle: true }) })
+    await openApp(page)
     await page.keyboard.press('Shift')
-    await page.getByTestId('settings-button').focus()
+    await page.getByTestId('skip-to-today').focus()
     await settle(page)
     expect((await bar(page).boundingBox())!.y).toBe(0)
   })
 })
 
-test.describe('K360: folded, the week’s bar holds only its own groups', () => {
+test.describe('K360, K369: the bar holds no groups, and the sidebar fits the window', () => {
   for (const ask of [false, true])
-    test(`with names under the icons${ask ? ' and Ask' : ''}, the groups share one line in the window`, async ({
+    test(`with names under the icons${ask ? ' and Ask' : ''}, on the week and in Edit plan`, async ({
       page,
     }) => {
       await openApp(page, { ask, seed: seed('Strength', true) })
-      await page.keyboard.press('Shift')
-      await page.getByTestId('settings-button').focus()
-      await settle(page)
-      const boxes = await bar(page)
-        .locator('[data-slot="bar-action"]:visible')
-        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
-      expect(boxes.length).toBe(ask ? 4 : 3)
-      expect(new Set(boxes.map((b) => Math.round(b.top))).size, 'one line').toBe(1)
-      for (const b of boxes) {
-        expect(b.left).toBeGreaterThanOrEqual(8)
-        expect(b.right).toBeLessThanOrEqual(390 - 8)
+      await expect(bar(page).locator('[data-slot="bar-action"]')).toHaveCount(0)
+      await tap(page, band(page).getByTestId('band-sidebar-toggle'))
+      await sidebarSettled(page)
+      const side = page.locator('[data-slot="sidebar"]')
+      await expect(side.locator('[data-slot="sidebar-item"]')).toHaveCount(ask ? 10 : 9)
+      const box = (await side.boundingBox())!
+      expect(box.x).toBe(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(390 - 56)
+      for (const item of await side.locator('[data-slot="sidebar-item"]').all()) {
+        const b = (await item.boundingBox())!
+        expect(b.y + b.height).toBeLessThanOrEqual(844)
       }
+      await tap(page, page.getByTestId('sidebar-edit-plan'))
+      await page.locator('[data-slot="bar"].sticky').waitFor()
+      await expect(bar(page).locator('[data-slot="bar-action"]')).toHaveCount(0)
     })
 })
 

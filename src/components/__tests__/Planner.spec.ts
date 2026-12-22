@@ -275,36 +275,19 @@ describe('the planner grids (W10)', () => {
         'Edit plan',
         'Previous week',
         'Next week',
-        // The pages' group, then the page's own (K351): the Programmes page (spec §9.1).
-        'Programmes',
-        'Settings',
-        'Print…',
-        // The last action (K106): it opens the profile menu.
-        'Profile',
-        // The edit toggle and the tracker on show's Add at the week band's left end, and its
-        // Work at the right end (1A, W2, W7).
-        'Edit plan',
-        'Add exercise to Strength',
-        'Work for Strength',
-        // Each title line's own toggle and Add, then Work after the title, shown on a short screen
-        // only (CSS, which jsdom lacks, hides them here); Food has no Work.
-        'Edit plan',
-        'Add exercise to Strength',
-        'Work for Strength',
+        // The band's Menu, then the first title line's own, shown on a short screen only (CSS,
+        // which jsdom lacks, hides it here): every action is in the sidebar (K369, K374).
+        'Menu',
+        'Menu',
         'Push-ups, Friday 23 October, today',
         // The PlannerScreen's arrows between the screens (K42).
         'Go to Cardio',
-        'Back to Strength',
-        'Edit plan',
-        'Add cardio to Cardio',
-        'Work for Cardio',
+        'Menu',
         // Cardio's grid, empty until something is planned (K90), has its Add row (K338): its one
         // stop, with the day names a press of Up away, where a rest day can still be marked (K223).
         'Add cardio to Cardio',
         'Go to Food',
-        'Back to Cardio',
-        'Edit plan',
-        'Add food to Food',
+        'Menu',
         'Vegetables, Friday 23 October, today',
       ])
     })
@@ -379,10 +362,16 @@ describe('the planner grids (W10)', () => {
 
     it('keeps one stop per grid in Edit plan; the name is its cell’s one control', async () => {
       await mountConfig()
-      // Each row's grip keeps its own place in the Tab order (K276).
+      // Each row's grip keeps its own place in the Tab order (K276), and the daily target in the
+      // grid's empty corner (K350) is a stepper of its own, not a cell.
       const grips = ex().findAll('[data-slot="row-grip"]')
       const inGrid = () =>
-        tabStops().filter((el) => ex().element.contains(el) && !grips.some((g) => g.element === el))
+        tabStops().filter(
+          (el) =>
+            ex().element.contains(el) &&
+            !el.closest('[data-slot="day-target"]') &&
+            !grips.some((g) => g.element === el),
+        )
       expect(inGrid()).toHaveLength(1)
       expect(tabStops().filter((el) => grips.some((g) => g.element === el))).toHaveLength(
         grips.length,

@@ -1,10 +1,11 @@
 // Settings and Profile as dialogs on a laptop (K339, mockup 261218-settings-profile-modals):
 // Settings is a wide dialog over the page it opened from, its tabs down the left and one height on
 // every tab; Profile a narrow one, as tall as its content. Esc, × and the browser's Back close
-// them, focus goes back to what opened them, and a reload of their address shows the week under
-// them. Settings opens before the account has loaded. Folded they stay pages.
+// them, focus goes back to what opened them (Menu, when the sidebar did: K369, K373), and a reload
+// of their address shows the week under them. Settings opens before the account has loaded.
+// Folded they stay pages.
 import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, keyboardFocus, openApp, settle } from './support'
+import { callUpBar, keyboardFocus, openApp, pickInSidebar, settle } from './support'
 
 /** The week is on screen again, at its own address. */
 async function expectWeek(page: Page): Promise<void> {
@@ -44,22 +45,22 @@ test.describe('a laptop, 1440×900', () => {
     await expect(box).toBeFocused()
   })
 
-  test('S with nothing focused: Esc puts focus on the bar’s Settings', async ({ page }) => {
+  test('S with nothing focused: Esc puts focus on Menu (K373)', async ({ page }) => {
     await openApp(page)
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('s')
     await page.getByRole('dialog', { name: 'Settings' }).waitFor()
     await page.keyboard.press('Escape')
     await expectWeek(page)
-    await expect(page.getByTestId('settings-button')).toBeFocused()
+    await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
   })
 
-  test('the browser’s Back closes it, and focus goes back to the bar’s Settings', async ({
+  test('the browser’s Back closes it over Edit plan, and focus goes back to Edit plan’s Menu', async ({
     page,
   }) => {
     await openApp(page)
     await callUpBar(page)
-    await page.getByTestId('settings-button').click()
+    await pickInSidebar(page, 'sidebar-settings')
     await page.getByRole('dialog', { name: 'Settings' }).waitFor()
     await page.getByRole('tab', { name: 'Labs' }).click()
     await expect(page).toHaveURL(/#\/settings\/labs$/)
@@ -67,7 +68,7 @@ test.describe('a laptop, 1440×900', () => {
     await expectWeek(page)
     // Edit plan stays, under the dialog and after it.
     await expect(page.locator('html.edit-screens')).toHaveCount(1)
-    await expect(page.getByTestId('settings-button')).toBeFocused()
+    await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
   })
 
   test('a reload of #/settings/labs shows the week under the dialog, on Labs', async ({ page }) => {
@@ -115,28 +116,28 @@ test.describe('a laptop, 1440×900', () => {
     expect(await part.evaluate((el) => el.scrollTop)).toBe(0)
   })
 
-  test('a Tooltip on the bar’s Settings leaves Escape to the dialog it opens', async ({ page }) => {
+  test('a Tooltip on Edit plan’s Menu leaves Escape to the Settings dialog S opens', async ({
+    page,
+  }) => {
     await openApp(page)
     await callUpBar(page)
-    const settings = page.getByTestId('settings-button')
-    await keyboardFocus(page, settings, true)
-    await expect(page.getByRole('tooltip')).toHaveText('Settings')
-    await page.keyboard.press('Enter')
+    const menu = page.getByTestId('bar-sidebar-toggle')
+    await keyboardFocus(page, menu, true)
+    await expect(page.getByRole('tooltip')).toHaveText('Menu')
+    await page.keyboard.press('s')
     await page.getByRole('dialog', { name: 'Settings' }).waitFor()
     await expect(page.getByRole('tooltip')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expectWeek(page)
     await expect(page.locator('html.edit-screens')).toHaveCount(1)
-    await expect(settings).toBeFocused()
+    await expect(menu).toBeFocused()
   })
 
   test('Profile is a narrow dialog as tall as its content, focus in Your goals', async ({
     page,
   }) => {
     await openApp(page)
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Profile' }).click()
-    await page.getByRole('menuitem', { name: 'Profile' }).click()
+    await pickInSidebar(page, 'sidebar-profile')
     const dialog = page.getByRole('dialog', { name: 'Profile' })
     await expect(dialog).toBeVisible()
     await settle(page)
@@ -148,7 +149,7 @@ test.describe('a laptop, 1440×900', () => {
     await expect(page.getByTestId('goals')).toBeFocused()
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expectWeek(page)
-    await expect(page.getByTestId('profile-button')).toBeFocused()
+    await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
   })
 
   test('Sign out’s question opens over Profile, and Esc closes the question first', async ({
@@ -160,9 +161,7 @@ test.describe('a laptop, 1440×900', () => {
       route.request().method() === 'GET' ? route.fallback() : route.abort(),
     )
     await page.locator('button[aria-label^="Push-ups,"]').first().click()
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Profile' }).click()
-    await page.getByRole('menuitem', { name: 'Profile' }).click()
+    await pickInSidebar(page, 'sidebar-profile')
     const profile = page.getByRole('dialog', { name: 'Profile' })
     await profile.getByRole('button', { name: 'Sign out' }).click()
     const question = page.getByRole('alertdialog', { name: 'Sign out now?' })
@@ -199,8 +198,7 @@ test.describe('a laptop, 1440×900', () => {
     page,
   }) => {
     await openApp(page, { ask: true })
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await pickInSidebar(page, 'sidebar-ask')
     const link = page.getByRole('link', { name: 'Add your goals' })
     await link.click()
     const profile = page.getByRole('dialog', { name: 'Profile' })

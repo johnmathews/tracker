@@ -4,13 +4,23 @@
 // 261129-week-notes); closing returns to the week with focus on the name; nothing scrolls sideways
 // on a phone.
 import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, expectNoSidewaysScroll, openApp, settle } from './support'
+import { expectNoSidewaysScroll, openApp, settle } from './support'
 
 const grid = (page: Page) => page.getByTestId('exercise-grid')
 /** Closes the PageDialog the page is in by its × (K319): the way back to the week. */
 const closeSheet = (page: Page) =>
   page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
 const nameOf = (page: Page, name: string) => grid(page).getByRole('link', { name, exact: true })
+
+/**
+ * The week before or after, by its key (K133): out of whatever holds focus first, as a grid keeps
+ * the arrows for itself.
+ */
+async function moveWeek(page: Page, key: 'ArrowLeft' | 'ArrowRight'): Promise<void> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press(key)
+  await settle(page)
+}
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
@@ -156,8 +166,8 @@ test.describe('desktop', () => {
 
   test('a note edited on last week stays there: this week keeps its own', async ({ page }) => {
     await openApp(page)
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Previous week' }).click()
+    // ← and → move the week (K133).
+    await moveWeek(page, 'ArrowLeft')
     await nameOf(page, 'Push-ups').click()
     await expect(page.getByTestId('item-week-line')).toHaveText(
       /^Notes and details for the week of .+\. An edit changes only that week\.$/,
@@ -169,8 +179,7 @@ test.describe('desktop', () => {
         .getByRole('row', { name: /Push-ups/ })
         .getByTestId('item-note')
     await expect(note()).toHaveText('Last week, on the knees.')
-    await callUpBar(page)
-    await page.getByRole('button', { name: 'Next week' }).click()
+    await moveWeek(page, 'ArrowRight')
     await expect(note()).toHaveText('Slow on the way down. Form video')
   })
 

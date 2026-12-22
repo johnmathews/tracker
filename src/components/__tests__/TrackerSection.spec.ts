@@ -1,7 +1,8 @@
 /**
  * One TrackerSection per tracker the week shows (K123): its heading, grid, daily target and Add
- * by kind; the arrows between trackers; Edit plan's title as its field (W7) and Delete tracker (K122); and the
- * new tracker page that Add tracker opens (K124).
+ * by kind; the arrows between trackers; a short screen's title line, with Menu, the title as its
+ * field in Edit plan (W7) and Done (K374); Delete tracker from the sidebar (K122, K369); and the
+ * new tracker page that the sidebar's New tracker opens (K124).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -17,6 +18,8 @@ import { MAX_TRACKERS, type Tracker } from '@/lib/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { showScreen } from '@/lib/__tests__/showScreen'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
+import { openSidebar, pickInSidebar, sidebarItem, sidebarToggle } from '@/lib/__tests__/sidebarKit'
+import { sidebarOpen } from '@/composables/sidebar'
 import { typeNotes, typeTitle } from '@/components/ui/__tests__/notesKit'
 import {
   USER,
@@ -28,6 +31,8 @@ import {
 
 // Friday 23 Oct 2026: the visible week is Mon 19 – Sun 25.
 const NOW = new Date(2026, 9, 23, 18, 0)
+/** A phone on its side (K284): no band, and each tracker keeps its title line (K374). */
+const SHORT = '(orientation: landscape) and (max-height: 540px)'
 const WEEK = '2026-10-19'
 /** An empty day in a week's log. */
 const _ = null
@@ -67,6 +72,16 @@ function withFour(): CachedState {
   return state
 }
 
+/** The media queries that match, for useMediaQuery (jsdom has no matchMedia of its own). */
+function screenIs(...matching: string[]): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: matching.includes(query),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+}
+
 /** Mount the app signed in as alice, with `cache` on the device as her account. */
 function mountApp(cache: SyncState = emptyState()): VueWrapper {
   api = signedIn(cache)
@@ -87,20 +102,30 @@ async function mountConfig(cache?: SyncState): Promise<VueWrapper> {
 
 const byId = (testid: string) => wrapper.get(`[data-testid="${testid}"]`)
 const has = (testid: string) => wrapper.find(`[data-testid="${testid}"]`).exists()
-/** Edit plan's bar's Delete tracker, for the tracker on show (K316). The bar holds no Add (K318). */
-const barDelete = () => wrapper.get('[data-slot="bar"] [data-testid^="bar-delete-"]')
-/** The edit toggle the bar shows in Edit plan, where focus returns to from the add page (K318). */
-const barToggle = () => wrapper.get('[data-slot="edit-toggle"][data-place="bar"]')
+/** Menu at the start of the band, or of Edit plan's bar in Edit plan (K369). */
+const menu = (place: 'band' | 'bar') => wrapper.get(`[data-testid="${place}-sidebar-toggle"]`)
+/** Edit plan's bar's name, the tracker on show's, as its field (K370). */
+const barName = () => wrapper.get('[data-slot="bar"] [data-slot="bar-name"]')
 /**
- * The A key in Edit plan, with tracker `id` on show and the bar laid out (jsdom lays nothing
- * out): it opens the new item page for that tracker, as the week's + does (K318).
+ * The A key, with tracker `id` on show: it opens the new item page for that tracker, as the
+ * sidebar's Add does (K346).
  */
 async function pressAdd(id: string): Promise<void> {
   await onShow(id)
-  ;(barDelete().element as HTMLElement).getClientRects = () =>
-    [{ width: 84, height: 60 }] as unknown as DOMRectList
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }))
   await flushPromises()
+}
+/**
+ * Lays Menu `el` out (jsdom lays nothing out), so the sidebar's Delete tracker finds it as the Menu
+ * in sight, where focus goes back to.
+ */
+function laidOut(el: Element): void {
+  ;(el as HTMLElement).getClientRects = () => [{ width: 44, height: 44 }] as unknown as DOMRectList
+}
+/** Opens the sidebar from the Menu in place and presses Delete tracker for tracker `id`. */
+async function deleteFromSidebar(id: string): Promise<void> {
+  laidOut(sidebarToggle())
+  await pickInSidebar(`sidebar-delete-${id}`)
 }
 /** Puts tracker `id`'s screen on show (showScreen) and lets the bar follow it. */
 async function onShow(id: string): Promise<void> {
@@ -125,12 +150,6 @@ function cells(id: string, name: string) {
 /** The screens' headings, in the week's order. */
 function headings(): string[] {
   return wrapper.findAll('section[data-planner-screen] h2').map((h) => h.text())
-}
-
-/** Focus by the keyboard (a Tab, then focus), so a Tooltip opens on it as in a browser (K336). */
-function keyboardFocus(el: Element): void {
-  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
-  ;(el as HTMLElement).focus()
 }
 
 /** Lets the hash change and the page it opens settle. */
@@ -407,16 +426,35 @@ describe('TrackerSection: the week (K123)', () => {
 })
 
 describe('TrackerSection: four trackers', () => {
-  it('goes from each tracker to the next and back, named for where the arrow goes (K42)', () => {
+  it('goes from each tracker to the next, named for where the arrow goes, and back with the line (K42)', () => {
     mountApp(withFour())
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food', 'Upper body'])
-    const screens = wrapper.findAll('section[data-planner-screen]')
-    const arrows = screens.map((s) =>
-      s
-        .findAll('button[aria-label^="Go to"], button[aria-label^="Back to"]')
-        .map((b) => [b.attributes('data-testid'), b.attributes('aria-label')]),
-    )
-    expect(arrows).toEqual([
+    const screens = () => wrapper.findAll('section[data-planner-screen]')
+    const arrows = () =>
+      screens().map((s) =>
+        s
+          .findAll('button[aria-label^="Go to"], button[aria-label^="Back to"]')
+          .map((b) => [b.attributes('data-testid'), b.attributes('aria-label')]),
+      )
+    // The arrow back goes with the title line (K350): the screen's top is the day names.
+    expect(arrows()).toEqual([
+      [['to-cardio', 'Go to Cardio']],
+      [['to-diet', 'Go to Food']],
+      [['to-xup', 'Go to Upper body']],
+      [],
+    ])
+    // Each tracker after the first starts a page of its own on paper (K97).
+    expect(screens().map((s) => s.classes().includes('print:break-before-page'))).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ])
+    // A short screen keeps the line, and the arrow back on it.
+    wrapper.unmount()
+    screenIs(SHORT)
+    mountApp(withFour())
+    expect(arrows()).toEqual([
       [['to-cardio', 'Go to Cardio']],
       [
         ['back-to-exercise', 'Back to Strength'],
@@ -427,13 +465,6 @@ describe('TrackerSection: four trackers', () => {
         ['to-xup', 'Go to Upper body'],
       ],
       [['back-to-diet', 'Back to Food']],
-    ])
-    // Each tracker after the first starts a page of its own on paper (K97).
-    expect(screens.map((s) => s.classes().includes('print:break-before-page'))).toEqual([
-      false,
-      true,
-      true,
-      true,
     ])
   })
 
@@ -459,8 +490,9 @@ describe('TrackerSection: four trackers', () => {
     expect(target.find('button[aria-label="More exercises a day"]').exists()).toBe(true)
     expect(byId('diet-a-day').find('button[aria-label="Fewer foods a day"]').exists()).toBe(true)
     // Cardio has none (K90).
-    const cardio = wrapper.get('#tracker-cardio-heading').element.closest('header')!
-    expect(cardio.querySelector('[data-slot="day-target"]')).toBeNull()
+    expect(wrapper.find('section[data-tracker="cardio"] [data-slot="day-target"]').exists()).toBe(
+      false,
+    )
     // Upper body's days turn green at 2 marked exercises (K30).
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     await cells('xup', 'Dips')[4]!.trigger('click')
@@ -474,7 +506,7 @@ describe('TrackerSection: four trackers', () => {
     expect(grid('xup').findAll('[data-testid="day-head"]')[4]!.attributes('data-met')).toBe('true')
   })
 
-  it('opens the new item page of the tracker on show with A, focus back on the edit toggle (K318)', async () => {
+  it('opens the new item page of the tracker on show with A, focus back on Edit plan’s Menu (K318, K369)', async () => {
     await mountConfig(withFour())
     await pressAdd('xup')
     await settle()
@@ -483,106 +515,56 @@ describe('TrackerSection: four trackers', () => {
     expect(page.get('[data-testid="item-type"]').text()).toBe('New exercise')
     await addNamed(page, 'Rows')
     expect(names('xup')).toEqual(['Rows', 'Dips'])
-    expect(document.activeElement).toBe(barToggle().element)
+    expect(document.activeElement).toBe(menu('bar').element)
+    expect(barName().get('[data-testid="name-field-xup"]').text()).toBe('Upper body')
   })
 })
 
 /** The week band, at the top of the planner's screens (K88). */
 const band = () => wrapper.get('[data-slot="week-band"]')
 
-describe('TrackerSection: Work and Add by the week (1A)', () => {
-  it('ends the band with Work and Add for the tracker on show, which follow it to the next screen', async () => {
+describe('TrackerSection: the sidebar’s Add and Progress, for the tracker on show (K369)', () => {
+  it('names the tracker on show’s Add and Progress, which follow it to the next screen', async () => {
     mountApp(withCardio())
     await flushPromises()
-    const work = () => band().get('[data-slot="band-work"]')
-    const add = () => band().get('[data-slot="band-add"]')
-    expect(work().element.tagName).toBe('A')
-    expect(work().attributes('href')).toBe('#/work/exercise')
-    expect(work().attributes('aria-label')).toBe('Work for Strength')
-    expect(work().attributes('data-testid')).toBe('work-link-exercise')
-    expect(add().attributes('aria-label')).toBe('Add exercise to Strength')
-    expect(add().attributes('data-add')).toBeDefined()
-    // The edit toggle, then Add beside it, at the band's left; Work after them, alone at its
-    // right (W7, Q1 A).
-    const toggle = band().get('[data-slot="edit-toggle"]')
-    expect(toggle.element.nextElementSibling).toBe(add().element)
-    // A gear (K337).
-    expect(toggle.find('svg.lucide-settings').exists()).toBe(true)
-    expect(add().element.compareDocumentPosition(work().element)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    )
-    expect(add().element.parentElement!.contains(work().element)).toBe(false)
-    for (const b of [toggle, add(), work()]) expect(b.attributes('data-size')).toBe('week')
-    showScreen('cardio')
+    await openSidebar()
+    expect(sidebarItem('sidebar-add')!.textContent).toContain('Add exercise')
+    const progress = () => sidebarItem('sidebar-progress')!
+    expect(progress().tagName).toBe('A')
+    expect(progress().getAttribute('href')).toBe('#/work/exercise')
+    expect(progress().getAttribute('aria-label')).toBe('Progress of Strength')
+    sidebarOpen.value = false
     await flushPromises()
-    expect(work().attributes('href')).toBe('#/work/cardio')
-    expect(work().attributes('aria-label')).toBe('Work for Cardio')
-    expect(add().attributes('aria-label')).toBe('Add cardio to Cardio')
-    await add().trigger('click')
+    await onShow('cardio')
+    await openSidebar()
+    expect(sidebarItem('sidebar-add')!.textContent).toContain('Add cardio')
+    expect(progress().getAttribute('href')).toBe('#/work/cardio')
+    expect(progress().getAttribute('aria-label')).toBe('Progress of Cardio')
+    sidebarItem('sidebar-add')!.click()
     await settle()
     expect(location.hash).toBe('#/new/cardio')
   })
 
-  it('names each in a Tooltip, and under its icon with Names under the icons on (K336)', async () => {
+  it('has Add and no Progress on a food tracker', async () => {
     mountApp(withCardio())
     await flushPromises()
-    const tip = () => document.querySelector('[data-slot="tooltip-content"]')
-    const toggle = () => band().get('[data-slot="edit-toggle"]')
-    const add = () => band().get('[data-slot="band-add"]')
-    const work = () => band().get('[data-slot="band-work"]')
-    keyboardFocus(add().element)
-    await settle()
-    expect(tip()?.textContent).toContain('Add exercise')
-    keyboardFocus(work().element)
-    await settle()
-    expect(tip()?.textContent).toContain('Work')
-    expect(tip()?.textContent).not.toContain('Strength')
-    expect([toggle(), add(), work()].map((b) => b.text())).toEqual(['', '', ''])
-
-    usePlannerStore().setIconNames(true)
-    await settle()
-    expect(tip()).toBeNull()
-    expect([toggle(), add(), work()].map((b) => b.text())).toEqual([
-      'Edit plan',
-      'Add exercise',
-      'Work',
-    ])
-    // The accessible names stay, each holding its shown words.
-    expect(add().attributes('aria-label')).toBe('Add exercise to Strength')
-    expect(work().attributes('aria-label')).toBe('Work for Strength')
-    showScreen('cardio')
-    await flushPromises()
-    expect(add().text()).toBe('Add cardio')
+    await onShow('diet')
+    await openSidebar()
+    expect(sidebarItem('sidebar-progress')).toBeNull()
+    expect(sidebarItem('sidebar-add')!.textContent).toContain('Add food')
   })
 
-  it('has Add and no Work on a food tracker', async () => {
-    mountApp(withCardio())
-    await flushPromises()
-    showScreen('diet')
-    await flushPromises()
-    expect(band().find('[data-slot="band-work"]').exists()).toBe(false)
-    expect(band().get('[data-slot="band-add"]').attributes('aria-label')).toBe('Add food to Food')
-  })
-
-  it('has neither in Edit plan, whose bar and title lines have their own', async () => {
-    await mountConfig(withCardio())
-    expect(band().find('[data-slot="band-work"]').exists()).toBe(false)
-    expect(band().find('[data-slot="band-add"]').exists()).toBe(false)
-  })
-
-  it('comes back from the new item page with focus on the band’s Add, the page on its tracker (K104)', async () => {
+  it('comes back from the new item page with focus on the band’s Menu, the page on its tracker (K104)', async () => {
     mountApp(withFour())
     await flushPromises()
-    showScreen('xup')
-    await flushPromises()
-    await band().get('[data-slot="band-add"]').trigger('click')
+    await onShow('xup')
+    await pickInSidebar('sidebar-add')
     await settle()
     expect(location.hash).toBe('#/new/xup')
     await addNamed(newItemPage(), 'Rows')
     expect(names('xup')).toEqual(['Rows', 'Dips'])
-    const add = band().get('[data-slot="band-add"]')
-    expect(add.attributes('aria-label')).toBe('Add exercise to Upper body')
-    expect(document.activeElement).toBe(add.element)
+    expect(band().get('[data-testid="band-name"]').text()).toBe('Upper body')
+    expect(document.activeElement).toBe(menu('band').element)
   })
 
   it('shows nothing under the last row on a press there (K236 retired)', async () => {
@@ -594,45 +576,7 @@ describe('TrackerSection: Work and Add by the week (1A)', () => {
     )
     await flushPromises()
     expect(wrapper.find('[data-slot="blank-space"]').exists()).toBe(false)
-    expect(section.querySelectorAll('[data-add]:not([data-slot="line-add"])')).toHaveLength(0)
-  })
-
-  it('starts each tracker’s title line on a short screen with the toggle and Add, and ends it with Work, not in Edit plan', async () => {
-    mountApp(withCardio())
-    await flushPromises()
-    const line = (id: string) =>
-      wrapper.get(`section[data-tracker="${id}"] [data-slot="section-header"]`)
-    for (const [id, name, adds] of [
-      ['exercise', 'Strength', 'Add exercise'],
-      ['cardio', 'Cardio', 'Add cardio'],
-    ] as const) {
-      const work = line(id).get(`[data-testid="line-work-${id}"]`)
-      const add = line(id).get(`[data-testid="line-add-${id}"]`)
-      expect(work.attributes('href')).toBe(`#/work/${id}`)
-      expect(work.attributes('aria-label')).toBe(`Work for ${name}`)
-      expect(add.attributes('aria-label')).toBe(`${adds} to ${name}`)
-      // Only on a short screen, which has no band: Add beside the toggle, before the title, and
-      // Work after the week (W7, Q1 A).
-      for (const icons of [work.element.parentElement!, add.element.parentElement!]) {
-        expect(icons.className).toContain('hidden')
-        expect(icons.className).toContain('short:flex')
-      }
-      expect(add.element.previousElementSibling!.getAttribute('data-slot')).toBe('edit-toggle')
-      const title = line(id).get('h2').element
-      expect(add.element.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-      expect(title.compareDocumentPosition(work.element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    }
-    // Food: Add only.
-    expect(line('diet').find('[data-testid="line-work-diet"]').exists()).toBe(false)
-    expect(line('diet').get('[data-testid="line-add-diet"]').attributes('aria-label')).toBe(
-      'Add food to Food',
-    )
-    await line('exercise').get('[data-testid="line-add-exercise"]').trigger('click')
-    expect(location.hash).toBe('#/new/exercise')
-    history.replaceState(null, '', '/')
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    expect(line('exercise').find('[data-testid="line-work-exercise"]').exists()).toBe(false)
-    expect(line('exercise').find('[data-testid="line-add-exercise"]').exists()).toBe(false)
+    expect(section.querySelectorAll('[data-add]')).toHaveLength(0)
   })
 })
 
@@ -764,10 +708,16 @@ describe('TrackerSection: adding items by kind', () => {
   })
 })
 
-describe('TrackerSection: the title renames the tracker in Edit plan (W7, Q3 A, TitleField)', () => {
+describe('TrackerSection: a short screen’s title renames the tracker in Edit plan (W7, Q3 A, TitleField)', () => {
+  // A short screen keeps each tracker's title line (K284, K374); elsewhere Edit plan's bar has the
+  // name as its field (AppNavbar).
+  beforeEach(() => screenIs(SHORT))
+
   /** Cardio's title as its field, in Edit plan. */
   function titleField() {
-    return wrapper.get<HTMLElement>('[data-testid="name-field-cardio"]')
+    return wrapper.get<HTMLElement>(
+      'section[data-tracker="cardio"] [data-testid="name-field-cardio"]',
+    )
   }
   /** Puts focus in the field, as a press on the title does. */
   async function startRename() {
@@ -780,11 +730,10 @@ describe('TrackerSection: the title renames the tracker in Edit plan (W7, Q3 A, 
   it('is plain text outside Edit plan; in Edit plan the title is its field, with no pen', async () => {
     mountApp()
     expect(has('name-field-cardio')).toBe(false)
-    expect(has('delete-cardio')).toBe(false)
-    expect(has('add-cardio')).toBe(false)
-    expect(wrapper.find('[data-testid^="bar-delete-"]').exists()).toBe(false)
     await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
     expect(has('rename-cardio')).toBe(false)
+    // The bar has no field of its own here: each line has its tracker's.
+    expect(wrapper.find('[data-slot="bar"] [data-slot="title-field"]').exists()).toBe(false)
     const field = titleField()
     expect(field.attributes('role')).toBe('textbox')
     expect(field.attributes('aria-label')).toBe('Tracker name, Cardio')
@@ -792,6 +741,16 @@ describe('TrackerSection: the title renames the tracker in Edit plan (W7, Q3 A, 
     // The field is inside the heading, so the heading still reads as the name.
     expect(field.element.closest('h2')!.id).toBe('tracker-cardio-heading')
     expect(field.text()).toBe('Cardio')
+  })
+
+  it('is left to Edit plan’s bar off a short screen, which names the tracker on show', async () => {
+    screenIs()
+    await mountConfig()
+    expect(wrapper.find('section[data-planner-screen] [data-slot="title-field"]').exists()).toBe(
+      false,
+    )
+    await onShow('cardio')
+    expect(barName().get('[data-testid="name-field-cardio"]').text()).toBe('Cardio')
   })
 
   it('Enter saves the trimmed name, syncs it, and leaves the field', async () => {
@@ -880,8 +839,8 @@ describe('TrackerSection: the title renames the tracker in Edit plan (W7, Q3 A, 
   })
 })
 
-describe('TrackerSection: Edit plan’s bar holds Delete tracker for the tracker on show, and no Add (K316, K318)', () => {
-  it('names it for the tracker on show, after Add tracker, and follows it to the next screen', async () => {
+describe('TrackerSection: the sidebar holds Delete tracker for the tracker on show, and the bar none (K316, K369)', () => {
+  it('names it for the tracker on show, after Add and Edit plan, and follows it to the next screen', async () => {
     await mountConfig(withFour())
     for (const [id, del] of [
       ['exercise', 'Delete tracker, Strength'],
@@ -890,52 +849,56 @@ describe('TrackerSection: Edit plan’s bar holds Delete tracker for the tracker
       ['xup', 'Delete tracker, Upper body'],
     ]) {
       await onShow(id!)
-      const bin = barDelete()
-      expect([bin.text(), bin.attributes('aria-label')]).toEqual(['Delete tracker', del])
-      expect(bin.attributes('data-testid')).toBe(`bar-delete-${id}`)
-      // The bar holds no Add: the week's + opens the add page, and so does the A key.
-      expect(wrapper.find('[data-slot="bar"] [data-testid^="bar-add-"]').exists()).toBe(false)
-      // A BarAction: an icon over the name.
-      expect(bin.element.closest('[data-slot="bar-action"]')).toBe(bin.element)
-      expect(bin.get('svg').attributes('aria-hidden')).toBe('true')
-      // The line has neither any more.
+      await openSidebar()
+      const bin = sidebarItem(`sidebar-delete-${id}`)!
+      expect([bin.textContent!.trim(), bin.getAttribute('aria-label')]).toEqual([
+        'Delete tracker',
+        del,
+      ])
+      expect(
+        document.querySelectorAll('[data-slot="sidebar"] [data-testid^="sidebar-delete-"]'),
+      ).toHaveLength(1)
+      // Last in the tracker's group, after its Add and Edit plan.
+      const group = [...bin.closest('ul')!.querySelectorAll('[data-testid]')].map((el) =>
+        el.getAttribute('data-testid'),
+      )
+      expect(group.at(-1)).toBe(`sidebar-delete-${id}`)
+      expect(group).toContain('sidebar-edit-plan')
+      sidebarOpen.value = false
+      await flushPromises()
+      // The bar holds no action, and the line neither Add nor Delete tracker.
+      expect(wrapper.findAll('[data-slot="bar"] [data-slot="bar-action"]')).toHaveLength(0)
       const line = wrapper.get(`section[data-tracker="${id}"] [data-slot="section-header"]`)
       expect(line.find(`[data-testid="add-${id}"]`).exists()).toBe(false)
       expect(line.find(`[data-testid="delete-${id}"]`).exists()).toBe(false)
     }
-    // Add tracker, then Delete tracker, their group, then Programmes, the next group's (K351).
-    const actions = wrapper.findAll('[data-slot="bar-action"]').map((b) => b.text())
-    const at = actions.indexOf('Add tracker')
-    expect(actions.slice(at, at + 3)).toEqual(['Add tracker', 'Delete tracker', 'Programmes'])
-    expect(actions.some((a) => a.startsWith('Add ') && a !== 'Add tracker')).toBe(false)
   })
 
-  it('leaves Delete tracker out of the bar on a short screen, whose lines keep + and More', async () => {
-    await mountConfig()
-    expect(barDelete().classes()).toContain('short:hidden')
-    expect(byId('add-icon-exercise').element.parentElement!.className).toContain('edit:short:flex')
-    expect(has('more-exercise')).toBe(true)
-  })
-
-  it('has neither while no tracker is on show', async () => {
+  it('has neither Add nor Delete tracker while no tracker is on show, only New tracker', async () => {
     const cache = emptyState()
     cache.trackers = []
     await mountConfig(cache)
     expect(headings()).toEqual([])
-    expect(wrapper.find('[data-testid^="bar-add-"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid^="bar-delete-"]').exists()).toBe(false)
-    expect(has('add-tracker-button')).toBe(true)
+    await openSidebar()
+    expect(sidebarItem('sidebar-add')).toBeNull()
+    expect(
+      document.querySelector('[data-slot="sidebar"] [data-testid^="sidebar-delete-"]'),
+    ).toBeNull()
+    expect(sidebarItem('sidebar-new-tracker')).not.toBeNull()
   })
 })
 
 describe('TrackerSection: Delete tracker (K122)', () => {
-  it('asks first in the ConfirmDialog, and Cancel keeps the tracker', async () => {
+  it('asks first in the ConfirmDialog, and Cancel keeps the tracker, focus on Menu', async () => {
     await mountConfig(withCardio())
     await onShow('cardio')
-    const button = byId('bar-delete-cardio')
-    expect(button.attributes('aria-label')).toBe('Delete tracker, Cardio')
-    await button.trigger('click')
+    await openSidebar()
+    expect(sidebarItem('sidebar-delete-cardio')!.getAttribute('aria-label')).toBe(
+      'Delete tracker, Cardio',
+    )
+    sidebarOpen.value = false
     await flushPromises()
+    await deleteFromSidebar('cardio')
     expect(dialog()!.querySelector('h2')!.textContent).toBe('Delete Cardio?')
     expect(dialog()!.textContent).toContain(
       'It comes off this week and the weeks after. Earlier weeks keep it.',
@@ -948,7 +911,7 @@ describe('TrackerSection: Delete tracker (K122)', () => {
     expect(dialog()).toBeNull()
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
     expect(useTrackersStore().get('cardio')!.endWeek).toBeNull()
-    expect(document.activeElement).toBe(byId('bar-delete-cardio').element)
+    expect(document.activeElement).toBe(menu('bar').element)
   })
 
   it('ends the tracker from the week on screen; earlier weeks keep it with its marks', async () => {
@@ -959,45 +922,44 @@ describe('TrackerSection: Delete tracker (K122)', () => {
     }
     await mountConfig(cache)
     await onShow('cardio')
-    await byId('bar-delete-cardio').trigger('click')
-    await flushPromises()
+    await deleteFromSidebar('cardio')
     await answer('Delete')
     expect(headings()).toEqual(['Strength', 'Food'])
-    // The tracker that takes its screen is on show, and focus stays on the bar's Delete tracker,
-    // which names it now.
-    expect(document.activeElement).toBe(byId('bar-delete-diet').element)
+    // The tracker that takes its screen is on show, the bar naming it, and focus is on Menu.
+    expect(barName().get('[data-testid="name-field-diet"]').text()).toBe('Food')
+    expect(document.activeElement).toBe(menu('bar').element)
     expect(byId('to-diet').attributes('aria-label')).toBe('Go to Food')
     expect(useTrackersStore().get('cardio')!.endWeek).toBe(WEEK)
     await flushPromises()
     expect(api.tracker(USER, 'cardio')!.endWeek).toBe(WEEK)
-    // The week before still shows Cardio, with its marks.
-    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+    // The week before still shows Cardio, with its marks. Edit plan's bar has no week arrows: ←
+    // moves the week.
+    usePlannerStore().prevWeek()
+    await settle()
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
     expect(cells('cardio', 'Cycling')[0]!.attributes('aria-pressed')).toBe('true')
   })
 
-  it('puts focus on the tracker before when the last goes, then on Add tracker', async () => {
+  it('rests on the tracker before when the last goes, focus on Menu each time', async () => {
     const cache = emptyState()
     cache.trackers = cache.trackers.filter((t) => t.id !== 'cardio')
     await mountConfig(cache)
     await onShow('diet')
-    await byId('bar-delete-diet').trigger('click')
-    await flushPromises()
+    await deleteFromSidebar('diet')
     await answer('Delete')
-    expect(document.activeElement).toBe(byId('bar-delete-exercise').element)
+    expect(barName().get('[data-testid="name-field-exercise"]').text()).toBe('Strength')
+    expect(document.activeElement).toBe(menu('bar').element)
     expect(has('to-diet')).toBe(false)
-    await byId('bar-delete-exercise').trigger('click')
-    await flushPromises()
+    await deleteFromSidebar('exercise')
     await answer('Delete')
     expect(headings()).toEqual([])
-    expect(document.activeElement).toBe(byId('add-tracker-button').element)
+    expect(document.activeElement).toBe(menu('bar').element)
   })
 
   it('ends nothing when the week changes while it asks', async () => {
     await mountConfig()
     await onShow('cardio')
-    await byId('bar-delete-cardio').trigger('click')
-    await flushPromises()
+    await deleteFromSidebar('cardio')
     usePlannerStore().prevWeek()
     await answer('Delete')
     expect(useTrackersStore().get('cardio')!.endWeek).toBeNull()
@@ -1015,13 +977,13 @@ describe('the skip link (F15)', () => {
   })
 })
 
-describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124, K322)', () => {
+describe('New tracker, from the sidebar, a modal over Edit plan on a laptop (K124, K322, K369)', () => {
   /** The whole document: Reka teleports the modal to <body>. */
   const doc = () => new DOMWrapper(document.body)
   const modal = () => doc().get('[role="dialog"]')
   const inModal = (testid: string) => modal().get(`[data-testid="${testid}"]`)
   async function openNewTracker() {
-    await byId('add-tracker-button').trigger('click')
+    await pickInSidebar('sidebar-new-tracker')
     await settle()
     return modal()
   }
@@ -1031,23 +993,35 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
       .findAll('[data-testid="new-tracker-list"] li')
       .map((li) => li.findAll('span').map((s) => s.text()))
 
-  it('is a bar action before the tracker on show’s Delete tracker, in Edit plan only', async () => {
+  it('is the sidebar’s Trackers group’s first item, on the week and in Edit plan, a link to #/new-tracker', async () => {
     mountApp()
+    await flushPromises()
+    for (const edit of [false, true]) {
+      if (edit) await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
+      await openSidebar()
+      const item = sidebarItem('sidebar-new-tracker')!
+      expect(item.tagName).toBe('A')
+      expect(item.getAttribute('href')).toBe('#/new-tracker')
+      expect(item.textContent!.trim()).toBe('New tracker')
+      const group = item.closest('ul')!
+      expect(document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent).toBe(
+        'Trackers',
+      )
+      expect(group.querySelector('[data-testid]')).toBe(item)
+      sidebarOpen.value = false
+      await flushPromises()
+    }
+    // The bar has no Add tracker of its own.
     expect(has('add-tracker-button')).toBe(false)
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    const actions = wrapper.findAll('[data-slot="bar-action"]').map((b) => b.text())
-    // Then Delete tracker (K316), then the next group's Programmes (K351); no Add of the
-    // tracker's (K318).
-    expect(actions.indexOf('Add tracker')).toBe(0)
-    expect(actions.indexOf('Programmes')).toBe(2)
   })
 
   it('draws Lucide’s layers-plus, a stack of screens with one more, not a bare + (K362)', async () => {
     mountApp()
-    await wrapper.get('[data-testid="edit-plan-button"]').trigger('click')
-    const add = byId('add-tracker-button')
-    expect(add.find('svg.lucide-layers-plus').exists()).toBe(true)
-    expect(add.find('svg.lucide-plus').exists()).toBe(false)
+    await flushPromises()
+    await openSidebar()
+    const add = sidebarItem('sidebar-new-tracker')!
+    expect(add.querySelector('svg.lucide-layers-plus')).not.toBeNull()
+    expect(add.querySelector('svg.lucide-plus')).toBeNull()
   })
 
   it('opens at #/new-tracker as a modal over Edit plan, headed New tracker, Cancel and Add tracker at its foot', async () => {
@@ -1121,7 +1095,7 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
     expect(name.attributes('aria-invalid')).toBeUndefined()
   })
 
-  it('adds the tracker last, from the week on screen, and comes back to Add tracker, the bar naming the new one (K318)', async () => {
+  it('adds the tracker last, from the week on screen, and comes back to Menu, the bar naming the new one (K318)', async () => {
     await mountConfig()
     usePlannerStore().prevWeek()
     const page = await openNewTracker()
@@ -1136,12 +1110,13 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food', 'Rides'])
     const added = useTrackersStore().ordered.at(-1)!
     expect(added).toMatchObject({ name: 'Rides', kind: 'cardio', startWeek: '2026-10-12' })
-    expect(document.activeElement).toBe(byId('add-tracker-button').element)
-    expect(byId(`bar-delete-${added.id}`).attributes('aria-label')).toBe('Delete tracker, Rides')
+    expect(document.activeElement).toBe(menu('bar').element)
+    expect(barName().get(`[data-testid="name-field-${added.id}"]`).text()).toBe('Rides')
     await flushPromises()
     expect(api.tracker(USER, added.id)!.name).toBe('Rides')
     // The week before it doesn't show it.
-    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+    usePlannerStore().prevWeek()
+    await settle()
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
   })
 
@@ -1157,7 +1132,7 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
     expect(useTrackersStore().list).toHaveLength(4)
   })
 
-  it('goes back on Cancel with focus on Add tracker, adding nothing', async () => {
+  it('goes back on Cancel with focus on Menu, adding nothing', async () => {
     await mountConfig()
     await openNewTracker()
     await inModal('new-tracker-name').setValue('Rides')
@@ -1166,10 +1141,10 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
     expect(doc().find('[role="dialog"]').exists()).toBe(false)
     expect(location.hash).toBe('')
     expect(useTrackersStore().list).toHaveLength(3)
-    expect(document.activeElement).toBe(byId('add-tracker-button').element)
+    expect(document.activeElement).toBe(menu('bar').element)
   })
 
-  it('goes back on Escape with focus on Add tracker, Edit plan still on (note 5)', async () => {
+  it('goes back on Escape with focus on Menu, Edit plan still on (note 5)', async () => {
     await mountConfig()
     await openNewTracker()
     document.activeElement!.dispatchEvent(
@@ -1178,7 +1153,7 @@ describe('Add tracker and New tracker, a modal over Edit plan on a laptop (K124,
     await settle()
     expect(doc().find('[role="dialog"]').exists()).toBe(false)
     expect(usePlannerStore().configMode).toBe(true)
-    expect(document.activeElement).toBe(byId('add-tracker-button').element)
+    expect(document.activeElement).toBe(menu('bar').element)
   })
 
   it('says so when the account holds the most trackers it can', async () => {
@@ -1398,104 +1373,168 @@ describe('moving rows in Edit plan (K276)', () => {
   })
 })
 
-describe('TrackerSection: Edit plan’s title line on a short screen (K284)', () => {
-  /** Opens a tracker's More menu, as Enter on its button does. */
-  async function openMore(id: string): Promise<void> {
-    await byId(`more-${id}`).trigger('keydown', { key: 'Enter' })
-    await flushPromises()
-  }
-  const menuText = () => document.querySelector('[role="menu"]')?.textContent ?? ''
+describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
+  beforeEach(() => screenIs(SHORT))
 
-  it('has Add as an icon on a short screen’s Edit plan line, named for its tracker, and A’s key', async () => {
-    await mountConfig()
-    const add = byId('add-icon-exercise')
-    expect(add.attributes('aria-label')).toBe('Add exercise to Strength')
-    expect(add.attributes('title')).toBe('Add exercise')
-    expect(add.attributes('aria-keyshortcuts')).toBe('A')
-    expect(add.attributes('data-add')).toBeDefined()
-    expect(add.element.parentElement!.className).toContain('edit:short:flex')
-    await add.trigger('click')
-    expect(location.hash).toBe('#/new/exercise')
+  const line = (id: string) =>
+    wrapper.get(`section[data-tracker="${id}"] [data-slot="section-header"]`)
+  const lineMenu = (id: string) => byId(`line-sidebar-toggle-${id}`)
+
+  it('starts each line with Menu, then the name, the first ending with the week; Menu opens the sidebar for its tracker', async () => {
+    mountApp(withCardio())
+    await flushPromises()
+    for (const [id, name] of [
+      ['exercise', 'Strength'],
+      ['cardio', 'Cardio'],
+      ['diet', 'Food'],
+    ] as const) {
+      // The line is everyone's here, not a screen reader's only.
+      expect(line(id).classes()).not.toContain('full:sr-only')
+      const toggle = lineMenu(id)
+      expect(toggle.attributes('aria-label')).toBe('Menu')
+      expect(toggle.attributes('data-place')).toBe('line')
+      expect(toggle.attributes('data-tracker')).toBe(id)
+      expect(toggle.attributes('aria-haspopup')).toBe('dialog')
+      // Only on a short screen, which has no band.
+      const box = toggle.element.closest('div.hidden')!
+      expect(box.className).toContain('short:flex')
+      const title = line(id).get('h2')
+      expect(title.text()).toBe(name)
+      expect(toggle.element.compareDocumentPosition(title.element)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      // Edit plan's week and Done are Edit plan's only.
+      expect(has(`bar-pull-${id}`)).toBe(false)
+      expect(has(`line-done-${id}`)).toBe(false)
+    }
+    // The first line ends with the page's title, the week, since the bar is out of sight (K285).
+    expect(line('exercise').get('[data-slot="section-page"]').text()).toBe(
+      usePlannerStore().barLabel,
+    )
+    expect(line('cardio').find('[data-slot="section-page"]').exists()).toBe(false)
+    // Cardio's Menu opens the sidebar for Cardio, whatever is on show.
+    await lineMenu('cardio').trigger('click')
+    await flushPromises()
+    const add = sidebarItem('sidebar-add')!
+    const group = add.closest('ul')!
+    expect(document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent).toBe(
+      'Cardio',
+    )
+    expect(add.textContent).toContain('Add cardio')
+    expect(sidebarItem('sidebar-delete-cardio')).not.toBeNull()
+    add.click()
+    await settle()
+    expect(location.hash).toBe('#/new/cardio')
   })
 
-  it('steps the daily target from More, kept open, and holds it between 1 and 8', async () => {
+  it('ends each line in Edit plan with its week, which brings the bar down, and the green Done', async () => {
+    await mountConfig(withCardio())
+    const label = usePlannerStore().barLabel
+    for (const id of ['exercise', 'cardio', 'diet']) {
+      const week = byId(`bar-pull-${id}`)
+      expect(week.text()).toBe(label)
+      expect(week.attributes('aria-label')).toBe(`${label}: week and actions`)
+      expect(week.attributes('aria-expanded')).toBe('false')
+      const done = byId(`line-done-${id}`)
+      expect(done.attributes('aria-label')).toBe('Done, leave Edit plan')
+      expect(done.attributes('data-variant')).toBe('done')
+      expect(done.attributes('aria-keyshortcuts')).toBe('E')
+      expect(week.element.compareDocumentPosition(done.element)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      // Menu stays at the line's start.
+      expect(has(`line-sidebar-toggle-${id}`)).toBe(true)
+    }
+    await byId('bar-pull-cardio').trigger('click')
+    expect(byId('bar-pull-cardio').attributes('aria-expanded')).toBe('true')
+    await byId('bar-pull-cardio').trigger('click')
+    expect(byId('bar-pull-cardio').attributes('aria-expanded')).toBe('false')
+    // Done leaves Edit plan, and the week and Done go with it.
+    await byId('line-done-cardio').trigger('click')
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(false)
+    expect(has('line-done-cardio')).toBe(false)
+    expect(has('bar-pull-cardio')).toBe(false)
+  })
+
+  it('puts focus on the line’s Menu when Done leaves Edit plan with focus on it', async () => {
+    await mountConfig(withCardio())
+    const done = byId('line-done-cardio')
+    ;(done.element as HTMLElement).focus()
+    await done.trigger('click')
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(false)
+    expect(document.activeElement).toBe(lineMenu('cardio').element)
+  })
+
+  it('steps the daily target right after the title, and holds it between 1 and 8', async () => {
     await mountConfig()
-    expect(byId('more-exercise').attributes('aria-label')).toBe('More for Strength')
-    await openMore('exercise')
-    expect(menuText()).toContain('Exercises a day')
-    expect(menuText()).toContain('3 per day')
-    const up = () => document.querySelector<HTMLElement>('[data-testid="more-a-day-exercise"]')!
-    const down = () => document.querySelector<HTMLElement>('[data-testid="fewer-a-day-exercise"]')!
-    up().click()
-    await flushPromises()
+    const target = line('exercise').get('[data-testid="exercise-a-day"]')
+    // On the line, not in the grid's corner.
+    expect(wrapper.find('[data-testid="exercise-grid"] th [data-slot="day-target"]').exists()).toBe(
+      false,
+    )
+    expect(
+      line('exercise').get('h2').element.compareDocumentPosition(target.element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const up = () => target.get('button[aria-label="More exercises a day"]')
+    const down = () => target.get('button[aria-label="Fewer exercises a day"]')
+    await up().trigger('click')
     expect(useTrackersStore().dailyTarget('exercise')).toBe(4)
-    expect(menuText()).toContain('4 per day')
-    // The pointerup after a press is marked handled, so Reka doesn't press the item again.
-    const lift = new MouseEvent('pointerup', { bubbles: true, cancelable: true })
-    up().dispatchEvent(lift)
-    expect(lift.defaultPrevented).toBe(true)
-    down().click()
-    await flushPromises()
-    expect(useTrackersStore().dailyTarget('exercise')).toBe(3)
-    for (let i = 0; i < 6; i++) {
-      down().click()
+    expect(target.get('[role="spinbutton"]').attributes('aria-valuenow')).toBe('4')
+    for (let i = 0; i < 6; i++) await down().trigger('click')
+    expect(useTrackersStore().dailyTarget('exercise')).toBe(1)
+    expect(down().attributes('aria-disabled')).toBe('true')
+  })
+
+  it('has no daily target on a kind without one', async () => {
+    await mountConfig(withCardio())
+    expect(has('cardio-a-day')).toBe(false)
+    expect(line('cardio').find('[data-slot="day-target"]').exists()).toBe(false)
+  })
+
+  it('deletes the tracker from the sidebar its line’s Menu opens, asking first, focus back on that Menu after Cancel', async () => {
+    await mountConfig(withCardio())
+    async function deleteCardio(): Promise<void> {
+      laidOut(lineMenu('cardio').element)
+      await lineMenu('cardio').trigger('click')
+      await flushPromises()
+      sidebarItem('sidebar-delete-cardio')!.click()
       await flushPromises()
     }
-    expect(useTrackersStore().dailyTarget('exercise')).toBe(1)
-    expect(down().hasAttribute('data-disabled')).toBe(true)
-  })
-
-  it('has no daily target in More for a kind without one, only Delete tracker', async () => {
-    await mountConfig(withCardio())
-    await openMore('cardio')
-    expect(menuText()).not.toContain('a day')
-    expect(document.querySelector('[data-testid="more-a-day-cardio"]')).toBeNull()
-    expect(menuText()).toContain('Delete tracker')
-  })
-
-  it('deletes the tracker from More, asking first, focus back on More after Cancel', async () => {
-    await mountConfig(withCardio())
-    await openMore('cardio')
-    document.querySelector<HTMLElement>('[data-testid="delete-menu-cardio"]')!.click()
-    await flushPromises()
+    await deleteCardio()
     expect(dialog()!.querySelector('h2')!.textContent).toBe('Delete Cardio?')
     await answer('Cancel')
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
-    expect(document.activeElement).toBe(byId('more-cardio').element)
-    await openMore('cardio')
-    document.querySelector<HTMLElement>('[data-testid="delete-menu-cardio"]')!.click()
-    await flushPromises()
+    expect(document.activeElement).toBe(lineMenu('cardio').element)
+    await deleteCardio()
     await answer('Delete')
     expect(headings()).toEqual(['Strength', 'Food'])
   })
 })
 
 describe('TrackerSection: a plain tracker’s Work page (K289, K291)', () => {
-  it('opens the Work page from the band’s Work, and comes back to it, the page on its tracker', async () => {
+  it('opens the Work page from the sidebar’s Progress, and comes back to Menu, the page on its tracker', async () => {
     mountApp(withCardio())
     await flushPromises()
-    showScreen('cardio')
-    await flushPromises()
-    const work = () => band().get('[data-slot="band-work"]')
-    expect(work().get('svg').attributes('aria-hidden')).toBe('true')
-    expect(work().text()).toBe('')
-    location.hash = work().attributes('href')!
+    await onShow('cardio')
+    await pickInSidebar('sidebar-progress')
     await settle()
+    expect(location.hash).toBe('#/work/cardio')
     const page = byId('tracker-work-page')
     expect(page.get('h1').text()).toBe('Cardio')
     await page.get('[data-testid="back-to-week"]').trigger('click')
     await settle()
-    expect(work().attributes('aria-label')).toBe('Work for Cardio')
-    expect(document.activeElement).toBe(work().element)
+    expect(band().get('[data-testid="band-name"]').text()).toBe('Cardio')
+    expect(document.activeElement).toBe(menu('band').element)
   })
 
   it('has no Work link left on the title line outside a short screen (K291 retired)', async () => {
     mountApp(withCardio())
     await flushPromises()
     const header = wrapper.get('section[data-tracker="exercise"] [data-slot="section-header"]')
-    expect(
-      header.find('a[aria-label="Work for Strength"]:not([data-slot="line-work"])').exists(),
-    ).toBe(false)
+    expect(header.find('a[aria-label="Work for Strength"]').exists()).toBe(false)
     expect(header.text()).not.toContain('Work')
   })
 

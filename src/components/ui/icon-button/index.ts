@@ -10,7 +10,7 @@ export { default as IconButton } from './IconButton.vue'
  * short screen (main.css's --week-ib and --week-ib-icon). An ink icon, tile on hover and while
  * what it opens is open (aria-expanded). A toggle (aria-pressed, the edit toggle) looks the same
  * pressed or not: its state is for a screen reader, and the page shows it (K315). Quiet has no
- * border; outlined draws the control border. Only `disabled` fades, to 40%.
+ * border; outlined draws the control border; done is filled with the pen's green (K371). Only `disabled` fades, to 40%.
  * With `href` it is a link in the same look (the week band's Work, W2). With `name` (Names under
  * the icons, K336) its words sit under the icon in BarAction's tile, and the size gives way to it.
  */
@@ -29,6 +29,9 @@ export const iconButtonVariants = cva(
       variant: {
         quiet: '',
         outlined: 'border-control-border',
+        // Done in Edit plan (K371, mockup 261221-sidebar): the pen's green, a done day's colour,
+        // the tick and its name in on-ink, darker by an eighth of ink on hover.
+        done: 'bg-pen text-on-ink hover:not-disabled:not-aria-disabled:bg-[color-mix(in_oklab,var(--pen)_88%,var(--ink))] [&_svg]:stroke-[2.25]',
       },
       size: {
         base: 'size-11',

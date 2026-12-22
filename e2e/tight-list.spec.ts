@@ -6,7 +6,7 @@
 // The mark is decided on the untightened list, so tightening never undoes it, and Edit plan keeps
 // the view's rows (K281).
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, rowPitch, rowsOnScreen, settle } from './support'
+import { callUpBar, openApp, rowPitch, rowsOnScreen, settle } from './support'
 
 const screen = (page: Page) => page.locator('section[data-tracker="exercise"][data-planner-screen]')
 const grid = (page: Page) => screen(page).getByRole('grid')
@@ -170,8 +170,8 @@ for (const viewport of [
       await openApp(page, { moreExercises: 4 })
       await expect(screen(page)).toHaveAttribute('data-tight', '')
       const view = await rowPitch(grid(page))
-      await screen(page).getByRole('button', { name: 'Edit plan' }).tap()
-      await settle(page)
+      // The line's Menu opens the sidebar, whose Edit plan opens it (K374).
+      await callUpBar(page)
       await expect(page.locator('html.edit-screens')).toHaveCount(1)
       const edit = await rowPitch(grid(page))
       expect(edit).toHaveLength(view.length)
@@ -241,7 +241,9 @@ test.describe('a laptop, 1280×800', () => {
       expect(r.box, `${r.name}: its box`).toBeCloseTo(r.h - 8, 0)
       expect(Math.abs(r.off!), `${r.name}: its box off centre`).toBeLessThanOrEqual(1)
     }
-    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(7)
+    // Eight whole rows of nine: since K373 the week shows no title line over the list (the band
+    // names the tracker), so the list starts just under the band.
+    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(8)
   })
 
   test('thirteen rows without a note tighten to the 48px floor, one line each', async ({
@@ -262,8 +264,8 @@ test.describe('a laptop, 1280×800', () => {
       // The row less 8px is under the box's 44px least.
       expect(r.box, r.name).toBeCloseTo(44, 0)
     }
-    // Eleven whole rows of thirteen at 48px.
-    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(11)
+    // Twelve whole rows of thirteen at 48px, the list starting just under the band (K373).
+    expect((await rowsOnScreen(page, 'exercise')).whole).toBe(12)
   })
 
   test('pin: six rows, whose last ends inside the window, carry no mark and keep today’s sizes', async ({
@@ -322,7 +324,9 @@ test.describe('a laptop, 1280×800', () => {
   test('a folded group’s names are its second line, and every row stays one height, folded or open', async ({
     page,
   }) => {
-    await openApp(page, { moreExercises: 4, groups: { pu: 'Upper body', pl: 'Upper body' } })
+    // Ten exercises, two of them in the group: nine rows, which run past the window. (Eight, with
+    // no title line over the list since K373, fit it.)
+    await openApp(page, { moreExercises: 5, groups: { pu: 'Upper body', pl: 'Upper body' } })
     await expect(screen(page)).toHaveAttribute('data-tight', '')
     const folded = await laptopRows(page)
     const group = folded.find((r) => r.name.startsWith('Upper body'))!

@@ -259,13 +259,25 @@ The week and the activity's page changed again on 2026-12-19 (decisions §4.55).
 trackers takes a fresh push from a tracker's edge (K345, the PlannerScreen card), and A adds to the
 tracker on show (K346). With a mouse or trackpad a few-row tracker's rows stop at 74g, never under
 a two-line row (K347). Folded, the activity modal's controls are 36px with a 44px touch area, and
-under 440px of content the plan's numbers are stacked rows (K348, K349). The bar's actions sit in
-three groups (K351). Settings › Labs holds the header experiment: Tracker name as the title, the
-name centred in the band (K350), and Today's highlight, today's day name filled in one of the
+under 440px of content the plan's numbers are stacked rows (K348, K349). The bar's actions sat in
+three groups (K351, gone with K373). Settings › Labs held the header experiment: Tracker name as
+the title, the name centred in the band (K350, everyone's since K373), and Today's highlight, today's day name filled in one of the
 `today-*` colours with no line anywhere (K363, which replaced K352's border and K353's switch),
 the fill even round the name and rounded at every corner (K364).
 A row without a note centres its name, and a run has no "Run" chip (K354). In Edit plan, Add
 tracker's icon is Lucide's `layers-plus` (K362).
+On 2026-12-21 (decisions §4.60, mockups `261221-edit-menu` and `261221-sidebar`) the rule under
+the day names moved up to sit as far above the first row's boxes as boxes sit apart (K366), and
+the new item page lost its "New exercise" kicker (K367). The band holds Menu alone at its start
+(K368), which opens the Sidebar from the left over the week:
+the tracker's actions, Trackers, and the person's at its foot; the bar has no groups (K369). M
+opens and closes it, and Close sits at its top left (K372). In Edit plan
+the name is centred between Menu and Done, and slides there in 240ms (K370). Done is IconButton's
+`done` variant, a filled `pen` square with an `on-ink` tick (K371).
+On 2026-12-22 this header became everyone's: Labs lost its switch, and the old band and the bar's
+groups went (K373). A phone on its side keeps each tracker's title line, with Menu alone at its
+start and Done at its end in Edit plan, and the Sidebar there is 660px wide, a column per group
+(K374, mockup `261222-landscape-sidebar`).
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

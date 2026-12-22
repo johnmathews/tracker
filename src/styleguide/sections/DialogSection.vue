@@ -106,9 +106,10 @@ const narrowOpen = ref(false)
     </Dialog>
     <Button id="sg-page-dialog-open" @click="pageOpen = true">New exercise, page size</Button>
     <p class="caption text-ink-secondary">
-      960u wide and the window’s height, over the scrim; on a phone, the whole screen.
+      960u wide and the window’s height, over the scrim; on a phone, the whole screen. A new item’s
+      title, “New exercise”, is for a screen reader only (titleHidden, K367).
     </p>
-    <PageDialog v-model:open="pageOpen" title="New exercise" kicker>
+    <PageDialog v-model:open="pageOpen" title="New exercise" kicker title-hidden>
       <template #actions>
         <Button variant="quiet"><List :stroke-width="1.5" />Arrange sections</Button>
       </template>
