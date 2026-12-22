@@ -84,3 +84,14 @@ have passed with the old rule for "View current week". That test now fails on th
 
 John asked for five decided mockups to be removed. `docs/brand.md` §11 lists them. A row in
 `e2e/tenRows.ts` has a new name, as long as the old one, since the tests that use it measure widths.
+
+## 10. What the wrap-up found
+
+A check of the docs against the shipped code found no wrong claim about the main fixes. It found two
+gaps in the cards: PlannerScreen still had the old rule for "View current week", and WeekGrid did not
+say that the page stays on the tracker being read. Both are filled. The README and WeekGrid now say
+when an empty tracker has no Add row, and K130, K244, K276 and K386 name the decisions that amend them.
+
+The same check led to a fault that is older than this work (JOH-61). On a phone, the sidebar and the A
+key still offer an add on a deleted tracker. The exercise is saved to the current week and never shows.
+It is confirmed in a throwaway test and not fixed here.

@@ -61,7 +61,7 @@
     since the bar shows it;
   - a click on a tracker's title puts the cursor in it: Enter or a click away saves the name, and
     Escape puts the old one back;
-  - a tracker with no rows shows an **Add exercise** (or Add cardio, food or mobility) row under its day names that opens the new item page;
+  - a tracker with no rows shows an **Add exercise** (or Add cardio, food or mobility) row under its day names that opens the new item page (on a phone, not in weeks before the tracker was made or after it was deleted);
   - **Add exercise** in the sidebar (or the **A** key, on the tracker on screen; none on a programme tracker)
     opens a new item page for that tracker in a modal over the dimmed week (on a phone, the whole
     screen): a name, then this week's plan, notes and details, in two columns on a laptop. Sets,
