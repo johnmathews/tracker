@@ -1786,7 +1786,8 @@ literal colours the system allows (`src/styles/__tests__/print.spec.ts` holds th
 
 `src/styleguide/` is the living style guide (K2): every primitive and planner component rendered by
 its real source, in each state. `src/main.ts` mounts it instead of the app at `/styleguide` when
-`import.meta.env.DEV` is true, so a production build drops it. The page's Theme menu sets the same
+`import.meta.env.DEV` is true or Vite's mode is `e2e` (the browser suite's build), so a production
+build drops it. The page's Theme menu sets the same
 `.dark` class the app does (`src/styleguide/look.ts`), and the address carries it
 (`/styleguide?theme=dark`), so a browser test can open either theme.
 Each section is one entry in `src/styleguide/sections.ts`. Coverage excludes the folder, and the

@@ -2317,13 +2317,18 @@ a UTF-8 byte-order mark, as the browser's `File.text()` does.
 ```sh
 cd api
 uv sync                                  # Python 3.13 and the dev tools
-uv run pytest                            # tests
-uv run coverage run -m pytest && uv run coverage report   # fails under 98%
+uv run pytest -n 4                       # every test, on four workers
+uv run pytest tests/test_mail.py         # one file: quicker without workers
+uv run pytest -n 4 --cov --cov-report= && uv run coverage report   # fails under 98%
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 PUBLIC_ORIGIN=http://localhost:5173 COOKIE_SECURE=false DATA_DIR=./.data \
   uv run uvicorn --factory tracker_api.app:create_app_from_env --port 8000
 ```
+
+`conftest.py` builds each MCP tool's schema once per run and shares it between the apps the tests
+create; the schemas were most of the cost of a test with a client. Tests run in any order across
+the workers, so none may rely on another's files or fixed ports.
 
 Tests sit in `api/tests/`:
 

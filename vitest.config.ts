@@ -7,6 +7,10 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
+      // Vitest's default is a worker for nearly every core. On a Mac that is also running other
+      // suites that took twice as long as five, and tests hit the 5s limit (journal
+      // 261222-faster-tests). CI's runner has four cores and nothing else to do.
+      maxWorkers: process.env.CI ? undefined : 5,
       exclude: [...configDefaults.exclude, 'e2e/**'],
       root: fileURLToPath(new URL('./', import.meta.url)),
       coverage: {

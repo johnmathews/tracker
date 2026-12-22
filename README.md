@@ -257,7 +257,7 @@ Day-to-day commands:
 ```bash
 npm test                   # Vitest suite (jsdom)
 npm run test:coverage      # suite + coverage report in coverage/
-npm run test:e2e           # Playwright browser checks: axe, phone width, focus
+npm run test:e2e           # Playwright browser checks: axe, phone width, focus (add a spec's path to run just it)
 npm run lint               # oxlint + ESLint
 npm run format             # Prettier
 npm run type-check         # vue-tsc

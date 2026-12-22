@@ -26,6 +26,9 @@ jobs:
       - run: npm run type-check
       - run: npm run test:coverage
       - run: npm run build-only
+      # The style guide is for development and the browser suite's build (src/main.ts).
+      - name: The style guide is not in the production build
+        run: test -d dist/assets && ! grep -rl 'sg-main' dist
       # The design system's own gate: token shape, every contrast pair in every theme, the
       # forbidden words, and every required component card (ubuntu-latest's python3; stdlib only).
       - name: Design-system gate
@@ -40,12 +43,17 @@ jobs:
         run: python3 scripts/app_icon.py --check
 
   # The browser checks (e2e/): axe in both themes and every ink, no sideways scroll at 375px, the
-  # focus ring, and focus clear of the sticky name column, against the dev server with /api mocked.
+  # focus ring, and focus clear of the sticky name column, against a build with /api mocked.
   e2e:
     runs-on: ubuntu-latest
-    # The suite runs 13 to 17 minutes on GitHub's runners (381 tests in December 2026); a slow
-    # runner or a retry or two must not cut it off.
-    timeout-minutes: 25
+    # A quarter of the suite on each of four runners. On one it took 20 to 25 minutes (584 tests,
+    # December 2026). When a shard nears 10 minutes, add another: change both lists below.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+        of: [4]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,11 +65,11 @@ jobs:
       - run: npm install -g npm@11
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ matrix.of }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
 
@@ -85,7 +93,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       # Runs the shared fixtures in ../fixtures/transfer/ too; fails under the floor in pyproject.toml.
-      - run: uv run coverage run -m pytest
+      # Four workers, one per core of the runner.
+      - run: uv run pytest -n 4 --cov --cov-report=
       - run: uv run coverage report
       - name: Audit dependencies
         run: |

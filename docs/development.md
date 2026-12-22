@@ -37,7 +37,7 @@
 | `npm run build`                   | `type-check` and `build-only` in parallel; either failing fails it          |
 | `npm run build-only`              | `vite build` into `dist/` without type-checking (CI runs it last)           |
 | `npm run preview`                 | serve `dist/`                                                               |
-| `npm test`                        | run the Vitest suite once                                                   |
+| `npm test`                        | run the Vitest suite once, on five workers (CI: Vitest's default)           |
 | `npm run test:watch`              | Vitest in watch mode                                                        |
 | `npm run test:coverage`           | suite plus v8 coverage (per-file text table, HTML in `coverage/`)           |
 | `npm run type-check`              | `vue-tsc --build` across the app, node and test configs                     |
@@ -45,7 +45,7 @@
 | `npm run lint-fix`                | both linters with `--fix`                                                   |
 | `npm run format` / `format:check` | Prettier over `src/`, `fixtures/`, `e2e/` and `playwright.config.ts`        |
 | `npm run tokens`                  | regenerate `src/styles/tokens.css` from the design system's tokens          |
-| `npm run test:e2e`                | the Playwright browser checks in `e2e/` against their own dev server (§3.3) |
+| `npm run test:e2e`                | the Playwright browser checks in `e2e/` against their own build (§3.3)      |
 
 The linters ignore `design_handoff_exercise_planner/`, which holds vendored prototype code, and
 build and coverage output. ESLint also ignores Playwright's `playwright-report/` and
@@ -90,6 +90,7 @@ build and coverage output. ESLint also ignores Playwright's `playwright-report/`
 and planner component, in each state, rendered by its real source. Its Theme menu switches the
 look, and the address keeps it (`/styleguide?theme=dark`), so a link or a browser test opens
 either theme. It needs no API and no sign-in, and the production build leaves it out.
+The browser suite's own build keeps it (§3.3).
 Add a section for each new component in `src/styleguide/sections/` and one entry in
 `src/styleguide/sections.ts`. A component that reads the stores, as ItemPage does, gets a Pinia of
 its own in its section (`ItemPageSection.vue` sets one up with the card's items), so edits there
@@ -140,11 +141,20 @@ icon and favicon with `python3 scripts/app_icon.py` and commit what it writes in
   disables `vue/multi-word-component-names` and says whose name it is.
 - **No `<style>` blocks** in components (`vue/no-restricted-block`): styling is utilities on roles.
 
-`npm run test:e2e` runs the Playwright suite in `e2e/` against its own dev server (port 5179, with
-`PLAYWRIGHT=1`, which turns the Vue DevTools overlay off). That server won't start while another
-Vite dev server for the same checkout runs, so stop the preview on 5173 first. Parallel Playwright
-runs in one worktree delete each other's trace files in `test-results/`: give a side run its own
-`--output <dir>` and `--trace=off`. `/api` is mocked with `page.route` and the
+`npm run test:e2e` builds the app into `node_modules/.e2e/` with Vite's `e2e` mode, which keeps the
+style guide in, and runs the Playwright suite in `e2e/` against `vite preview` of that build. An
+edit made during the run changes nothing under test. The port comes from the checkout's path
+(`playwright.config.ts`), so suites in two worktrees run side by side, each on its own code. A run
+never uses a server that is already up: a taken port stops it. A second run in the same checkout
+needs its own `E2E_PORT=<port>`, `--output <dir>` and `--trace=off`, since runs delete each other's
+trace files in `test-results/`.
+
+Locally, run the specs for the screens a change touches: `npm run test:e2e -- e2e/notes.spec.ts`.
+GitHub runs the whole suite on every push to `main`. Run it all locally only for a change that
+reaches every screen, such as `e2e/support.ts`, `playwright.config.ts`, the tokens or a dependency
+upgrade.
+
+`/api` is mocked with `page.route` and the
 clock is fixed to Wednesday 21 October 2026, so every run sees the same week. The mock
 (`e2e/support.ts`) answers `GET /api/state` with details by item and week (`detailsByWeek`, K194) and keeps the tracker, plan,
 mark and details writes, so a later read returns what the app wrote. `labsOn(picks)` is a `seed`
@@ -565,8 +575,10 @@ CI (`.github/workflows/ci.yml`) runs three jobs on every pull request and every 
 `check` runs lint, format, types, unit tests with coverage, the build, the design gate and
 "tokens.css is current" (`npm run tokens` followed by
 `git diff --exit-code src/styles/tokens.css`), and "App icon is current"
-(`python3 scripts/app_icon.py --check`). `e2e` installs Chromium and runs `npm run test:e2e`,
-keeping traces of a failure, within 25 minutes. `api` checks the Python service. One convention has no check yet: unit
+(`python3 scripts/app_icon.py --check`). `check` also fails if the style
+guide is in the production build. `e2e` runs `npm run test:e2e` as four shards, a quarter of the
+suite on each of four runners, keeping traces of a failure. Each shard has 15 minutes; when one
+nears 10, add a fifth in `ci.yml`. `api` checks the Python service. One convention has no check yet: unit
 tests should not query styling classes.
 
 ## 4. Tests

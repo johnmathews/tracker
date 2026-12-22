@@ -20,7 +20,9 @@ to try, before any commit or push.
 
 ## Shipping
 
-- **Lands by:** direct push (after every CI step passes locally, one push to `main`, no PR)
+- **Lands by:** direct push (one push to `main`, no PR, after every CI step passes locally except the
+  full e2e suite: run the e2e specs for the screens that changed, and GitHub runs them all.
+  [docs/development.md](docs/development.md) §3.3 says when to run the whole suite locally)
 - **Environments:**
   - production (https://tracker.itsa-pizza.com): CI passing on `main` runs the Docker workflow,
     which publishes `ghcr.io/johnmathews/tracker` and `tracker-api` as `latest`; What's Up Docker
