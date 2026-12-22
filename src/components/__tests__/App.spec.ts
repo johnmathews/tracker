@@ -1858,14 +1858,14 @@ describe('config mode and weekly plans', () => {
     expect(rowCells('Squats')[0]!.attributes('aria-pressed')).toBe('true')
 
     await toggle.trigger('click')
-    // In Edit plan the same hidden button reads "Done" (K91).
+    // In Edit plan the same hidden button reads "Save" (K91).
     const done = wrapper.get('[data-testid="edit-plan-button"]')
-    expect(done.text()).toBe('Done')
+    expect(done.text()).toBe('Save')
     expect(done.classes()).toContain('sr-only')
     expect(wrapper.find('button[aria-label="Edit Squats"]').exists()).toBe(false)
     // No Remove on the rows either: an item comes off the week on its page (K120).
     expect(wrapper.find('button[aria-label^="Remove"]').exists()).toBe(false)
-    // The bar is one line: Menu, the tracker's name and the green Done, with no actions (K370,
+    // The bar is one line: Menu, the tracker's name and the green Save, with no actions (K370,
     // K371).
     const bar = wrapper.get('[data-slot="bar"]')
     bar.get('[data-testid="bar-sidebar-toggle"]')

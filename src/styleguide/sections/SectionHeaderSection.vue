@@ -109,7 +109,7 @@ const perDay = ref(3)
          it while Daily goal is on, the week, a button that brings the bar down (K295), and the
          green Done; shown here as on such a screen. -->
     <StateExample
-      state="In Edit plan on a phone on its side: Menu, the field, the daily target, the week a button, Done"
+      state="In Edit plan on a phone on its side: Menu, the field, the daily target, the week a button, Save"
       class="w-full [&_[data-slot=section-end]]:ml-0 [&_[data-slot=section-header]]:flex [&_[data-slot=section-page]]:ml-auto [&_[data-slot=section-page]]:flex"
     >
       <SectionHeader

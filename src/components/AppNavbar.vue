@@ -396,7 +396,7 @@ function skipToToday(): void {
   arrows and no week label there: ← and → and the swipe still move the week. The Settings and Ask
   pages have no bar (K52). Every size is a `--bar-*` size from main.css.
 
-  "Skip to today" comes first in the tab order (F15), and "Edit plan" second, reading "Done" in
+  "Skip to today" comes first in the tab order (F15), and "Edit plan" second, reading "Save" in
   Edit plan (K82, K91): each hidden until it has focus, then shown over the start of the bar with
   the focus ring.
 
@@ -430,7 +430,7 @@ function skipToToday(): void {
     data-noprint
   >
     <!-- The first two Tab stops, out of sight until each has focus, then shown over the start
-         of the bar with the focus ring: "Skip to today" (F15), and "Edit plan", "Done" in Edit
+         of the bar with the focus ring: "Skip to today" (F15), and "Edit plan", "Save" in Edit
          plan (K82, K91), so the keyboard reaches Edit plan and leaves it from the bar. -->
     <div class="absolute top-1.5 left-2 z-30">
       <!-- not-sr-only zeroes the link's padding, so the span carries it. -->
@@ -448,7 +448,7 @@ function skipToToday(): void {
         data-testid="edit-plan-button"
         @click="toggleEditPlan"
       >
-        <span class="block px-3 py-2">{{ store.configMode ? 'Done' : 'Edit plan' }}</span>
+        <span class="block px-3 py-2">{{ store.configMode ? 'Save' : 'Edit plan' }}</span>
       </button>
     </div>
     <!-- Edit plan's line (K370, K371), or, out of sight on the week and on a short screen, the

@@ -6,7 +6,7 @@
  * field, centred in the gap, and the green Done (K370, K371); the daily target in the grid's
  * corner on a laptop; the bar and the page don't move. A short screen (a phone on its side, K374,
  * mockup 261222-landscape-sidebar) keeps each tracker's title line with Menu alone at its start,
- * and Done at its end in Edit plan. jsdom lays nothing out, so the name's fitting (fitBandName)
+ * and Save at its end in Edit plan. jsdom lays nothing out, so the name's fitting (fitBandName)
  * and its slide (nameSlide) are checked on stand-in elements.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -207,7 +207,7 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     expect(bar().findAll('[data-slot="bar-action"]')).toHaveLength(0)
     expect(bar().find('[data-slot="edit-toggle"]').exists()).toBe(false)
     await editPlan()
-    // Edit plan: the name as its field, the week that brings the bar down, then the green Done.
+    // Edit plan: the name as its field, the week that brings the bar down, then the green Save.
     expect(has('name-field-cardio')).toBe(true)
     const pull = line().get('[data-testid="bar-pull-cardio"]')
     const done = line().get('[data-testid="line-done-cardio"]')
@@ -249,7 +249,7 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
 describe('Edit plan’s bar is the band’s line (K350, K373)', () => {
   it('starts with Menu, then the name as its field, then the green Done; no week arrows', async () => {
     await mountApp()
-    // On the week, out of sight, the bar holds no name and no Done: the band has the name.
+    // On the week, out of sight, the bar holds no name and no Save: the band has the name.
     expect(bar().attributes('data-name-title')).toBeDefined()
     expect(bar().find('[data-testid="bar-done"]').exists()).toBe(false)
     expect(bar().find('[data-slot="title-field"]').exists()).toBe(false)
@@ -265,7 +265,7 @@ describe('Edit plan’s bar is the band’s line (K350, K373)', () => {
     const menu = bar().get('[data-slot="bar-start"] [data-testid="bar-sidebar-toggle"]')
     expect(menu.attributes('aria-haspopup')).toBe('dialog')
     expect(bar().find('[data-testid="bar-add-exercise"]').exists()).toBe(false)
-    // Done leaves Edit plan.
+    // Save leaves Edit plan.
     await done.trigger('click')
     await flushPromises()
     expect(usePlannerStore().configMode).toBe(false)

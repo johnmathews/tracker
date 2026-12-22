@@ -1265,7 +1265,7 @@ listed in [api.md](api.md) §10):
   (the way on at the screen's foot, no Add or Delete tracker at a title line's end or in the bar,
   K369), no top-edge strip,
   the bar led by the week in `title-1` with no wordmark and "View current week" after its next-week arrow (K130),
-  no action and no Done in the bar on the week, the keyboard's hidden "Edit plan" ("Done" in Edit
+  no action and no Save in the bar on the week, the keyboard's hidden "Edit plan" ("Save" in Edit
   plan) after "Skip to today", and Edit plan's own Save the bar's green one (K371, K377); the week's keys
   (E in and out, Esc out of full screen and then Edit plan, F, P opening Programmes and printing
   nothing (K178), S, the sidebar's items naming A, E, P and S, C opening Ask only while it is offered (K383), ← and → moving the week on the week

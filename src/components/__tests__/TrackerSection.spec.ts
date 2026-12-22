@@ -1,7 +1,7 @@
 /**
  * One TrackerSection per tracker the week shows (K123): its heading, grid, daily target and Add
  * by kind; the arrows between trackers; a short screen's title line, with Menu, the title as its
- * field in Edit plan (W7) and Done (K374); Delete tracker from the sidebar (K122, K369); and the
+ * field in Edit plan (W7) and Save (K374); Delete tracker from the sidebar (K122, K369); and the
  * new tracker page that the sidebar's New tracker opens (K124).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1399,7 +1399,7 @@ describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
       expect(toggle.element.compareDocumentPosition(title.element)).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       )
-      // Edit plan's week and Done are Edit plan's only.
+      // Edit plan's week and Save are Edit plan's only.
       expect(has(`bar-pull-${id}`)).toBe(false)
       expect(has(`line-done-${id}`)).toBe(false)
     }
@@ -1423,7 +1423,7 @@ describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
     expect(location.hash).toBe('#/new/cardio')
   })
 
-  it('ends each line in Edit plan with its week, which brings the bar down, and the green Done', async () => {
+  it('ends each line in Edit plan with its week, which brings the bar down, and the green Save', async () => {
     await mountConfig(withCardio())
     const label = usePlannerStore().barLabel
     for (const id of ['exercise', 'cardio', 'diet']) {
@@ -1445,7 +1445,7 @@ describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
     expect(byId('bar-pull-cardio').attributes('aria-expanded')).toBe('true')
     await byId('bar-pull-cardio').trigger('click')
     expect(byId('bar-pull-cardio').attributes('aria-expanded')).toBe('false')
-    // Done leaves Edit plan, and the week and Done go with it.
+    // Save leaves Edit plan, and the week and Save go with it.
     await byId('line-done-cardio').trigger('click')
     await flushPromises()
     expect(usePlannerStore().configMode).toBe(false)
@@ -1453,7 +1453,7 @@ describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
     expect(has('bar-pull-cardio')).toBe(false)
   })
 
-  it('puts focus on the line’s Menu when Done leaves Edit plan with focus on it', async () => {
+  it('puts focus on the line’s Menu when Save leaves Edit plan with focus on it', async () => {
     await mountConfig(withCardio())
     const done = byId('line-done-cardio')
     ;(done.element as HTMLElement).focus()

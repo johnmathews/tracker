@@ -260,7 +260,7 @@ test('a press on an exercise with 2 sets counts one, past the goal too; a long p
 
   // A long press takes one off, and opens no Edit plan.
   expect(await press('back')).toEqual({ mark: 'great-solid', done: true, sets: 2 })
-  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(0)
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Save' })).toHaveCount(0)
 
   // A triple press empties it.
   expect(await press('empty')).toEqual({ mark: null, done: false })
@@ -369,7 +369,7 @@ test('a day’s name marks a rest day by pointer and by keyboard, a hold opens n
   await page.mouse.down()
   await page.waitForTimeout(800)
   await page.mouse.up()
-  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(0)
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Save' })).toHaveCount(0)
 
   // Read back from the server after a reload, Monday is still a rest day.
   await page.reload()

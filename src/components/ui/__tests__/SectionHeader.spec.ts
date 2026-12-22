@@ -87,7 +87,7 @@ describe('SectionHeader', () => {
     ).toBe(false)
   })
 
-  it('hides the actions in Edit plan on a short screen, and keeps the end for its Done (K284, K374)', () => {
+  it('hides the actions in Edit plan on a short screen, and keeps the end for its Save (K284, K374)', () => {
     const wrapper = mount(SectionHeader, {
       props: { title: 'Strength', headingId: 'h' },
       slots: { actions: '<div data-x="target" />', end: '<button>Done</button>' },

@@ -61,7 +61,7 @@ test.describe('on a laptop', () => {
     await page.keyboard.press('Escape')
     await expect(said).toHaveText('Kettlebell halos put back.')
     expect((await names(page)).at(-1)).toBe('Kettlebell halos')
-    await expect(page.getByTestId('edit-plan-button')).toHaveText('Done')
+    await expect(page.getByTestId('edit-plan-button')).toHaveText('Save')
   })
 
   test('a drag by the grip moves a row', async ({ page }) => {

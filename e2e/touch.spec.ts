@@ -10,7 +10,7 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 test('Edit plan draws no line along the top on a phone either (K314)', async ({ page }) => {
   await openApp(page)
   await page.keyboard.press('e')
-  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Save' })).toHaveCount(1)
   await settle(page)
   await expect(page.locator('[data-slot="edit-frame"]')).toHaveCount(0)
 })

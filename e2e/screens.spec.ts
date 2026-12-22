@@ -741,7 +741,7 @@ test('Edit plan draws no line along the window’s top: the bar alone says it is
 }) => {
   await openApp(page)
   await page.keyboard.press('e')
-  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Save' })).toHaveCount(1)
   await settle(page)
   await expect(page.locator('[data-slot="edit-frame"]')).toHaveCount(0)
   // The window's top 8px is the bar's, in its own canvas, with no other colour over it.
@@ -770,7 +770,7 @@ test('after Add, the page stays on the tracker it was adding to, focus on Edit p
   // across two trackers and the sprint moved on to Cardio.
   await openApp(page)
   await page.keyboard.press('e')
-  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Save' })).toHaveCount(1)
   const toggle = page.getByTestId('bar-sidebar-toggle')
   await page.keyboard.press('a')
   await page.getByLabel('Name', { exact: true }).fill('Lunges')
@@ -803,7 +803,7 @@ test('Edit plan is one tracker per screen too, each resting under the sticky bar
 }) => {
   await openApp(page)
   await page.keyboard.press('e')
-  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Done' })).toHaveCount(1)
+  await expect(page.getByTestId('edit-plan-button').filter({ hasText: 'Save' })).toHaveCount(1)
   // Measure once the bar stands in the band's place and the page is still (K350, K373).
   await page.waitForFunction(
     () =>

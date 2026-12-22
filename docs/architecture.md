@@ -180,7 +180,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       sends email; and, where the API makes demo accounts, Try the demo under an
 │                       "or" rule (K217)
 │   (all five inside AuthCard.vue: a centred Panel with the BrandMark)
-├── AppNavbar.vue       the Header card: Skip to today and a hidden Edit plan ("Done" in Edit
+├── AppNavbar.vue       the Header card: Skip to today and a hidden Edit plan ("Save" in Edit
 │                       plan) for the keyboard; no actions of its own since K373 (AppSidebar
 │                       holds them); in Edit plan the band's line drawn again: Menu
 │                       (SidebarToggle), the tracker on show's name as a TitleField centred in
@@ -458,7 +458,7 @@ reader) read the days on show. On the strip `prevWeek`, `nextWeek` and `thisWeek
 `weekOffset`: they record `stripMove` (`by` 7, −7, or null for the end, and a count), and each
 grid scrolls there, smoothly unless reduced motion, adding to where a scroll still on its way is
 going. `setConfigMode` turns the last day the title names into `weekOffset` for Edit plan and,
-on Done, back into `stripLast`. AppNavbar's swipe does nothing on the strip.
+on Save, back into `stripLast`. AppNavbar's swipe does nothing on the strip.
 
 **Actions:** `setConfigMode`, `prevWeek`, `nextWeek`, `thisWeek` (each recording `shift`, or on a phone's strip `stripMove`), `loadEarlier`, `setStripLive`, `setStripRest`, `refreshNow`, `setGoals` and
 `setLimits` (normalised as the API stores them; the same text again changes nothing),
@@ -1219,7 +1219,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   sidebar's Edit plan, E, or the keyboard's hidden "Edit plan" button (K82, K91, K369) turns on
   config mode (Edit plan), where the bar is in view. The green Save at the end of its line (on a
   short screen, of each tracker's title line, K374), the sidebar's Finish editing, E, Esc or the
-  hidden button (reading "Done") turns Edit plan off (K371). No long press, double-click or
+  hidden button (reading "Save") turns Edit plan off (K371). No long press, double-click or
   handle opens it (K292). `useShortcuts`
   (`src/composables/shortcuts.ts`) carries the week's keys: E, Esc (full screen first, then Edit
   plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for the new item page of the tracker on show, as the week's + opens it, in

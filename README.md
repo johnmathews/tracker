@@ -123,7 +123,7 @@
   keyboard shortcut: **C** for Ask, **T** for a new tracker, **D** to remove the tracker on show and
   the rest. The week's line names the tracker on show, centred;
   `←` / `→` and a sideways swipe move between weeks for every tracker, and past weeks persist.
-  From the keyboard, the second Tab stop is a hidden **Edit plan** (**Done** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
+  From the keyboard, the second Tab stop is a hidden **Edit plan** (**Save** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
   plan, **F** is full screen, **M** or **Q** the sidebar, **P** Programmes and **S** Settings. **A** adds to the tracker on

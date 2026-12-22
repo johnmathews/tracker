@@ -108,9 +108,10 @@ The code review of the day's earlier work found nothing high. Fixed from it:
 The documentation check found cards and pages that still said "Done" and "Delete", or drew the old
 sidebar. They are corrected.
 
+The keyboard's hidden button on the week still said "Done" in Edit plan. John asked for "Save", as the
+visible one says (K388).
+
 ### 7.1 What is deliberately not done
 
-- The keyboard's hidden button on the week band still says "Done" in Edit plan. John has not been
-  asked.
 - The short screen's media query stays repeated in five files.
 - The New tracker card's preview still draws the old bar of buttons.

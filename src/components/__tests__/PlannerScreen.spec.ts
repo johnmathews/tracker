@@ -28,8 +28,8 @@ function mountApp(): VueWrapper {
 
 const bar = () => wrapper.get('[data-slot="bar"]')
 const finger = { pointerType: 'touch' }
-/** Edit plan is on: the bar ends with "Done" (K82), and is the sticky one in the page (K27). */
-const editing = () => wrapper.get('[data-testid="edit-plan-button"]').text() === 'Done'
+/** Edit plan is on: the bar ends with "Save" (K82), and is the sticky one in the page (K27). */
+const editing = () => wrapper.get('[data-testid="edit-plan-button"]').text() === 'Save'
 const screens = () => document.documentElement.classList.contains('planner-screens')
 const editScreens = () => document.documentElement.classList.contains('edit-screens')
 /** The first day cell of the week, a button that toggles its mark on click. */
@@ -217,7 +217,7 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(nav.element.lastElementChild!.textContent).toBe('View current week')
   })
 
-  it('has no Edit plan or Done action on the week: the keyboard’s hidden button goes in and out (K82, K91)', async () => {
+  it('has no Edit plan or Save action on the week: the keyboard’s hidden button goes in and out (K82, K91)', async () => {
     mountApp()
     expect(bar().find('[data-slot="bar-action"]').exists()).toBe(false)
     expect(bar().find('[data-testid="bar-done"]').exists()).toBe(false)
@@ -229,7 +229,7 @@ describe('the planner’s screens (K24–K27)', () => {
     expect(hidden.element.previousElementSibling?.getAttribute('data-testid')).toBe('skip-to-today')
     await hidden.trigger('click')
     expect(editing()).toBe(true)
-    // Edit plan's own Done is the bar's green one (K371).
+    // Edit plan's own Save is the bar's green one (K371).
     expect(bar().find('[data-testid="bar-done"]').exists()).toBe(true)
     await hidden.trigger('click')
     expect(editing()).toBe(false)
@@ -579,7 +579,7 @@ describe('the planner’s screens (K24–K27)', () => {
   /** A second: longer than any hold the app ever counted. */
   const SECOND = 1000
 
-  it('opens Edit plan from the sidebar Menu opens at the band’s left end, and closes it from the bar’s Done (K369, K371)', async () => {
+  it('opens Edit plan from the sidebar Menu opens at the band’s left end, and closes it from the bar’s Save (K369, K371)', async () => {
     mountApp()
     const menu = bandMenu()
     expect(menu.element.tagName).toBe('BUTTON')
@@ -795,7 +795,7 @@ describe('the planner’s screens (K24–K27)', () => {
       await flushPromises()
       expect(document.documentElement.style.getPropertyValue('--bar-height')).toBe('0px')
 
-      // Every tracker's line ends with the week, a button for the bar, then the green Done.
+      // Every tracker's line ends with the week, a button for the bar, then the green Save.
       const label = bar().get('[data-testid="week-label"]').text()
       const barId = bar().attributes('id')
       expect(barId).toBeTruthy()
@@ -836,7 +836,7 @@ describe('the planner’s screens (K24–K27)', () => {
       await flushPromises()
       expect(weeks()[1]!.attributes('aria-expanded')).toBe('false')
       expect(editing()).toBe(true)
-      // The line's Done leaves Edit plan.
+      // The line's Save leaves Edit plan.
       await dones()[0]!.trigger('click')
       expect(editing()).toBe(false)
       expect(weeks()).toHaveLength(0)
