@@ -115,3 +115,13 @@ visible one says (K388).
 
 - The short screen's media query stays repeated in five files.
 - The New tracker card's preview still draws the old bar of buttons.
+
+### 7.2 Shipped
+
+John said to push. K386 to K388 went to `main` at 14:53 CET (2be0f13). CI passed, the Docker workflow
+published both images, and the live site had the new version at 15:01 CET. The design system
+artifact was updated with the changed cards.
+
+Before the push the unit suite timed out in a few places, in different tests each run, while two
+other projects' suites were running on the Mac. The whole suite passed with a longer time limit, and
+in CI with the usual one.
