@@ -33,3 +33,13 @@ large window that proved too big.
 
 The migration ran on a copy of the local database, in
 `~/.local/share/tracker/desktop-text-size-preview`, so `api/.data` stayed at schema 31.
+
+## 4. Shipped
+
+John tried the build locally, chose the sizes and the sidebar's width, and said to ship it. K391 to
+K396 went to `main` at 12:10 CET (a8debc3). CI passed, the Docker workflow published both images, and
+the live site had the new version at 12:19 CET. The design system artifact was updated with the
+changed cards.
+
+`e2e/labs-header.spec.ts` still pinned the sidebar's old width and failed on the last local run. It now
+expects the width from K394.
