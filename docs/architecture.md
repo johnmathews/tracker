@@ -69,7 +69,8 @@ App checks the tracker against the loaded trackers once sync has loaded. `NEW_TR
 (`#/new-tracker`, K124) is New tracker's address: in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
-doesn't have. `PROFILE_HREF` and `isProfileHash` are Profile's address. On a laptop App opens
+doesn't have. `HOME_HREF` (`#/home`, K399) is Home's address: App writes the week's own in its place
+at once, and rests the week on the first tracker. `PROFILE_HREF` and `isProfileHash` are Profile's address. On a laptop App opens
 Settings and Profile in the PageDialog over the page they were opened from (K339), with the same
 `markPanelOver` and `panelOver` as an item's page. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
 `#/work/<tracker>` (K289, K291); App sends a food, programme or unknown tracker's address back to
@@ -188,7 +189,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       the gap, which slides there from the band's (nameSlide, K370), and the
 │                       green Save at the end (K371, K377); out of sight on the week, and on a short
 │                       screen, ‹ the week › as the page's title (K81), by its dates or its
-│                       number (K131); the week's keys E, Esc, F, M and Q, P, S, C, T and A (A adds to the
+│                       number (K131); the week's keys E, Esc, F and A (A adds to the
 │                       tracker on show, K346), ← and → (useShortcuts, K91, K109, K133, K178,
 │                       K346, K372), and a sideways swipe for the week on a touch screen other than a phone's strip of days or on a trackpad (useWeekSwipe, K231, K252, K272); full width, sized by main.css's --bar-* (K47, K49); on the
 │                       planner's screens out of sight until Edit plan, where it is sticky
@@ -243,13 +244,16 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       place of PlanFields
 ├── NewTrackerPage.vue  the NewTrackerPage card, at #/new-tracker (K124, K322): on a laptop in the
 │                       PageDialog, the trackers list at its left and Cancel and Add tracker in its
-│                       foot; folded a page, with the arrow back, Cancel and Add tracker at the
-│                       top and the list under the form; "New tracker" and the Name field; Kind, a
+│                       foot; folded a page under AppPageHead (K397), Cancel and Add tracker at
+│                       its end and the list under the form; "New tracker" and the Name field; Kind, a
 │                       SegmentedControl of the registry's kinds with the chosen kind's line;
 │                       the list's entries, each name over its kind and size, the new one last
 │                       on tile; Add tracker adds it last, from the week on screen (K125), and
-│                       goes back with focus on Add tracker, the bar showing the new tracker;
+│                       goes back to the week on the new tracker, with focus on Menu (K373);
 │                       Escape and Cancel too (K318, K322)
+├── AppPageHead.vue     every other page's top line (K397): ui/page-head's PageHead with Menu
+│                       (SidebarToggle) and the way back, named by the page's own tracker, else
+│                       `currentTracker`, else the first
 ├── ProgrammesPage.vue  the Programmes page, at #/programmes (§8, K147, K161): the Started,
 │                       Library and Add tabs; Preview and start opens in place in the library
 ├── ProgrammeBuilder.vue  the programme builder, at #/programmes/new and #/programmes/<id>/edit
@@ -1215,7 +1219,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   address under `trackerPanelOver` (`markPanelOver`), so a reload, Back and Forward put the dialog
   over the same page; an address from outside, with none noted, has the week under it. `closeSheet`
   goes back through history when the dialog was opened from the week (`cameFromWeek`), else
-  replaces the entry with `base`; a `closing` flag keeps it to one Back. An address naming no item
+  replaces the entry with `base`; a `closing` flag keeps it to one Back. Every entry the app has shown
+  carries `trackerSeen` (`markSeen`, `entrySeen`), and App marks how an entry was opened only while
+  it is new: Back and Forward onto an old one leave its marks as they are. An address naming no item
   (`dropSheet`) drops the dialog and keeps the page under it. Signing out forgets both.
 - **The name is a link.** In the week and in Edit plan, each row's name is an `<a href>` to its
   item's page (`data-slot="item-link"`). It looks as it always has, underlines under the pointer and
@@ -1407,6 +1413,7 @@ component's own.
 | Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`; a toggle's `aria-pressed` draws nothing of its own, K315; a link with `href`, K296; the `week` size, K305; `name`, its words under the icon as a BarAction's tile, K336), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119; `orientation="vertical"`, upright down the left, K339), BrandMark, BarAction (the Header's actions, K47: icons only with a Tooltip, or `named`, K336) |
 | Forms      | TextField, TextArea, SegmentedControl (TextField, SegmentedControl and GroupField beside their label under `LABEL_COLUMN`, K321), Switch, Checkbox (K191), Stepper, RadioCard, FromDay (`from-day`, the day a plan change counts from, K286) |
 | Overlays   | Dialog (and its Page size, PageDialog, `page-dialog`: a page in a modal 960u wide and the window's height, K319; wide for Settings and narrow for Profile, K339), ConfirmDialog with ConfirmHost, ShortcutsDialog (every keyboard shortcut, opened by ?, K383), Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106), Tooltip (`tooltip`, an icon's name in words, in place, K312; `disabled` while the control shows its name, and TooltipGroup, one timer for the bar's or the band's icons, K336) |
+| Pages      | PageHead (`page-head`, the top line of every page but the week: Menu, the way back by name, the title, K397), Sidebar (`sidebar`, K369; `current`, the page on screen, K398) |
 | Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), SectionHeader                                 |
 | Feedback   | InlineMessage, Banner, DemoNotice (`demo-notice`, the visitor demo's line, K217)                                                                                                                                                     |
 | Programmes | ProgrammeGrid (`programme-grid`, the plan's weeks, K142), ChangeSheet (`change-sheet`, the two-step change, K144), ProgrammeChart (`programme-chart`, an activity's step chart, K145), WorkChart (`work-chart`, work week by week, K180) |
@@ -1616,8 +1623,11 @@ K284), where each tracker's title is a line above its grid whether the week fold
   type class, so the class keeps the font and weight and the size follows the screen. The other
   families: `--bar-*` sizes the Header (K47, K306); `--week-ib` and
   `--week-ib-icon` the week's icons (IconButton's `week` size: the band's, the bar's, a title
-  line's and the pages' arrow back, 30u in 48u, never under 26px in 44px, a phone's exactly; K305);
-  `--set-*` the Settings and Ask
+  line's and the pages' Menu, 30u in 48u, never under 26px in 44px, a phone's exactly; K305);
+  `--page-title` is every page's title, the band's size (K397). On a laptop
+  `data-page-sizes="tracker"` gives Programmes, a programme and Work the week's text sizes and the
+  activity modal's controls (K402). `data-page-column` centres a page's column, `--page-col` wide,
+  under its full-width top line. `--set-*` sizes the Settings and Ask
   pages' and the dialogs' type and controls (K51, K55); `--edit-ib` and `--edit-ib-icon` the
   pages' IconButtons: a dialog's Close, arranging's moves (K54's row
   button; K104 dropped the edit button's `--grid-edit-w`, K120 the Remove column's
@@ -1745,7 +1755,7 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `bar-sidebar-toggle` and on a short screen `line-sidebar-toggle-<id>`; Save `bar-done` and on a
   short screen `line-done-<id>`, and Edit plan's week there `bar-pull-<id>`. The sidebar's items
   are `sidebar-add`, `sidebar-edit-plan`, `sidebar-delete-<id>`, `sidebar-new-tracker`,
-  `sidebar-programmes`, `sidebar-ask`, `sidebar-progress`, `sidebar-settings`, `sidebar-print`
+  `sidebar-programmes`, `sidebar-home` (every page but the week, K398), `sidebar-ask`, `sidebar-progress`, `sidebar-settings`, `sidebar-print`
   and `sidebar-profile` (K369). The new tracker page
   `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`.
 - **Settings, Profile and Ask** are pages of their own (`#/settings` with its tabs' `#/settings/<tab>`, `#/profile`, `#/ask`), outside the screens and with
@@ -2374,7 +2384,7 @@ back.
   `TrackerSection.vue` reads the run's week for each paused activity's sentence, which `TrackerRow.vue` shows in place
   of its boxes; `TrackerGrid.vue` puts a lock by a locked day's name, and `DayMark`'s `locked`
   keeps its box from pressing (K146). App.vue routes the two addresses (`src/lib/routes.ts`), and
-  the bar's Programmes action opens the page (K160).
+  the sidebar's Programmes library, or P, opens the page (K160, K373).
 - **A plain tracker's work** (K289, K291). `GET /api/trackers/{id}/work?weeks=8` (`trackerWork`
   in `src/lib/api.ts`) sends the same shape as a run's `work`, its weeks with no programme week;
   `total` is null when nothing in the tracker counts reps or kg. `src/stores/work.ts` reads it

@@ -117,24 +117,26 @@
   before keep what they had. Raise Push Ups from 3 × 12 to 15 reps on a Wednesday, and Monday and
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - **Menu** (three lines) at the left of the week's line opens the **sidebar** from the left, over
-  the week. It has three groups: the tracker on show's (Add exercise, Edit plan, Ask,
+  the page. On the week it has three groups: the tracker on show's (Add exercise, Edit plan, Ask,
   Progress), **Manage trackers** (New tracker, Programmes library, Delete tracker), and yours at its
-  foot (Print…, Settings, Profile). **M** or **Q** opens and closes it, and **?** lists every
+  foot (Print…, Settings, Profile). On every other page it starts with **Home** and Ask, and leaves
+  out what acts on a tracker. **M** or **Q** opens and closes it, and **?** lists every
   keyboard shortcut: **C** for Ask, **T** for a new tracker, **D** to remove the tracker on show and
   the rest. The week's line names the tracker on show, centred;
   `←` / `→` and a sideways swipe move between weeks for every tracker, and past weeks persist.
   From the keyboard, the second Tab stop is a hidden **Edit plan** (**Save** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
-  plan, **F** is full screen, **M** or **Q** the sidebar, **P** Programmes and **S** Settings. **A** adds to the tracker on
-  show, on the week and in Edit plan. **C** opens Ask, **T** a new tracker, and **D** removes the
-  tracker on show. On every page, **?** lists the shortcuts, **L** opens Settings on
-  Labs, and **H** or **B** goes back, as the browser's button does. **Q** or **X** closes the dialog
+  plan, **F** is full screen, **A** adds to the tracker on show, in Edit plan too, and **D** removes it.
+  On every page, **M** or **Q** opens the sidebar, **C** Ask, **T** a new tracker, **P** Programmes,
+  **S** Settings and **L** its Labs tab. **H** goes to your first tracker, and **B** goes back, as the
+  browser's button does. **?** lists the shortcuts, with the ones that need a tracker greyed on other
+  pages. **Q** or **X** closes the dialog
   that is open. The other keys do nothing while you type in a field or
   a dialog is open. With the sidebar open they still work: it closes first.
 - **Esc goes back** from every page the week opens: Settings, Profile, Ask, Programmes, a
-  programme's overview, the programme builder and a Work page. It does what the page's back arrow
-  does, one page at a time, so an overview opened from Programmes goes back there first. An open
+  programme's overview, the programme builder and a Work page. It does what the way back at the
+  top of the page does, one page at a time, so an overview opened from Programmes goes back there first. An open
   menu or question takes the Esc first. Esc in Ask's question box keeps the words for next time.
 - **One screen per tracker.** The week fills the screen, and the bar stays out of sight. Edit plan
   puts its line in the week's place, so nothing below it moves. The sidebar's **Add exercise**
@@ -161,9 +163,11 @@
   the size of each on a laptop or desktop, Activity sections
   picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
-  `#/settings/connections` and `#/settings/labs`. Programmes, Ask, the new tracker page and the Work
-  page start with an arrow back to the week, its name in a tooltip, and so do Settings and Profile
-  on a phone; on a laptop their dialogs close with ×.
+  `#/settings/connections` and `#/settings/labs`.
+- **The top of every other page** is the week's own line: Menu, an arrow with the name of the tracker
+  it goes back to, and the page's title in the middle. Ask, Programmes, a programme and the Work page
+  have it, and on a phone so do Settings, Profile and New tracker; on a laptop those three are dialogs
+  that close with ×.
 - **Profile** is the last item in the sidebar, beside the email you signed in with. The Profile page shows the account with Sign out, and two notes in your own words:
   **Your goals** (what you are working towards) and **Your limits** (what you have to work around:
   injuries, equipment, time, food). On a laptop it opens as a small dialog. Each saves when you pause typing. Ask and your Claude
@@ -176,9 +180,8 @@
   weight, and the days a plan changed during the week. Each account may ask 30 questions in
   any 24 hours by default; a chip under the box says how many are left. **History**, a panel down the left
   (a drawer on a phone), keeps every conversation on the server, synced across devices and in the
-  export: pick one to carry on, start a **New conversation**, or remove one or all. A **View**
-  switch shows the conversation as a **Document** (each question beside its answer; the default)
-  or a **Conversation** (your questions in tiles on the right), and each device keeps its choice.
+  export: pick one to carry on, start a **New conversation**, or remove one or all. Each
+  question sits beside its answer, in one centred column.
   Ask shows in
   the sidebar only where the API has an Anthropic key (`docs/api.md` §3.2). Answers come from an AI
   and can be wrong, and aren't medical advice.
