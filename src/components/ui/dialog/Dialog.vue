@@ -95,7 +95,10 @@ function onCloseAutoFocus(event: Event): void {
             title
           }}</DialogTitle>
           <DialogClose as-child>
-            <IconButton label="Close" class="-mr-2 size-(--edit-ib) [&_svg]:size-(--edit-ib-icon)"
+            <IconButton
+              label="Close"
+              data-dialog-close
+              class="-mr-2 size-(--edit-ib) [&_svg]:size-(--edit-ib-icon)"
               ><X
             /></IconButton>
           </DialogClose>

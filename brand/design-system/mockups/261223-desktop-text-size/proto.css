@@ -1,0 +1,59 @@
+/* The week and the sidebar at real size; proto.js scales them. `--u` is the app's own unit, set on
+   each window. Everything else is the system's tokens but the --candidate-*: the names' and the
+   sidebar's share of today's size, which proto.js sets. */
+.device { position: relative; width: 100%; min-width: 0; }
+.mockup-page, .option { grid-template-columns: minmax(0, 1fr); }
+.view { position: absolute; top: 0; left: 0; overflow: hidden; transform-origin: 0 0; border: 1px solid var(--line); border-radius: 6px; }
+.fs { position: absolute; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased;
+  --pad: calc(var(--u) * 24); --ib: max(44px, calc(var(--u) * 48)); --ic: max(26px, calc(var(--u) * 30));
+  /* Q1: the names, today max(20px, 27u), never under 16px. */
+  --name: max(16px, calc(max(20px, calc(var(--u) * 27)) * var(--candidate-names)));
+  /* Q2: the sets, reps and notes, today max(18px, 19u). */
+  --chip: max(18px, calc(var(--u) * 19));
+  /* Q1: the sidebar's words, keys and icons, today max(16px, 19u), max(16px, 16u) and max(22px, 26u). */
+  --st: max(14px, calc(max(16px, calc(var(--u) * 19)) * var(--candidate-side)));
+  --sc: max(14px, calc(max(16px, calc(var(--u) * 16)) * var(--candidate-side)));
+  --si: max(20px, calc(max(22px, calc(var(--u) * 26)) * var(--candidate-side)));
+  --sh: max(48px, calc(var(--u) * 52)); /* Q4: the sidebar's width, today max(320px, 340u): --candidate-width in u, --candidate-least in px. */
+  --sw: max(var(--candidate-least, 320px), calc(var(--u) * var(--candidate-width, 340)));
+  --day: max(20px, calc(var(--u) * 27)); --head: calc(var(--day) * 1.25 + 30px + var(--u) * 24);
+  --row: min(calc(var(--u) * 74), calc((var(--h) - var(--u) * 116 - var(--head)) / var(--rows))); }
+.fs[data-details="follow"] { --chip: max(16px, calc(max(18px, calc(var(--u) * 19)) * min(1, var(--candidate-names)))); }
+.fs * { box-sizing: border-box; } .fs p, .fs h3 { margin: 0; }
+.i { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.ib { position: absolute; z-index: 2; display: grid; place-items: center; width: var(--ib); height: var(--ib); top: calc(var(--u) * 26); border-radius: var(--radius-md); cursor: pointer; border: 0; padding: 0; background: none; color: var(--ink-secondary); }
+.ib:hover { background: var(--tile); } .ib > span { width: var(--ic); height: var(--ic); }
+.menu { left: calc(var(--pad) - (var(--ib) - var(--ic)) / 2); }
+.title { position: absolute; inset: calc(var(--u) * 28) 0 auto; text-align: center; font: 600 max(30px, calc(var(--u) * 40))/1.1 var(--font-serif); }
+.wk { position: absolute; left: var(--pad); right: var(--pad); top: calc(var(--u) * 96); }
+.wr { display: grid; grid-template-columns: calc(var(--u) * 344) repeat(7, 1fr); align-items: center; border-bottom: 1px solid var(--line); height: var(--row); }
+.wr.hd { height: var(--head); border-color: var(--ink); font-size: var(--day); font-weight: 600; } .wr > span { text-align: center; }
+.nm { min-width: 0; } .nm p { display: flex; align-items: baseline; gap: calc(var(--u) * 12); white-space: nowrap; font-size: var(--name); line-height: 1.2; }
+.nm b { font-weight: 600; } .nm i { font: 400 var(--chip)/1.2 var(--font-sans); color: var(--ink-secondary); }
+.nm em { display: block; font: italic 400 var(--chip)/1.35 var(--font-serif); color: var(--ink-secondary); white-space: nowrap; }
+.bx { display: inline-block; width: calc(var(--row) - 12px); height: calc(var(--row) - 12px); border: 2.5px solid var(--control-border); border-radius: 5px; vertical-align: middle; }
+.bx.on { background: var(--pen); }
+.scrim { position: absolute; inset: 0; z-index: 7; background: var(--scrim); opacity: 0.4; }
+.side { position: absolute; z-index: 8; inset: 0 auto 0 0; width: var(--sw); display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); box-shadow: var(--shadow-overlay); font: 600 var(--st)/1.375 var(--font-sans); }
+.side .ib { left: calc(var(--pad) - (var(--ib) - var(--ic)) / 2); }
+.sb { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--u) * 78) calc(var(--pad) - 12px) 8px; } .sf { border-top: 1px solid var(--line); padding: 8px calc(var(--pad) - 12px); }
+.sg { display: contents; } .sg::before { content: ""; flex: 0 1 40px; min-height: 16px; } .sg + .sg::before { flex-basis: 56px; } .cap { flex: none; padding: 0 12px 4px; color: var(--ink-secondary); }
+.it { flex: none; display: flex; align-items: center; gap: calc(var(--si) * 0.55); height: var(--sh); margin-bottom: 2px; padding: 0 12px; border-radius: var(--radius-md); white-space: nowrap; }
+.it:hover { background: var(--tile); } .it > span:first-child { width: var(--si); height: var(--si); flex: none; }
+.it > span + span { flex: none; } .it small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.it kbd, .it small { margin-left: auto; font: 400 var(--sc)/1.375 var(--font-sans); color: var(--ink-secondary); }
+
+/* The controls: the Stepper's and the SegmentedControl's cards. */
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-4) var(--space-8); }
+.controls.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--canvas); padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
+.field { display: grid; gap: 4px; justify-items: start; }
+.stepper { display: inline-flex; height: 44px; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+.stepper button { width: 43px; height: 42px; display: grid; place-items: center; border: 0; padding: 0; background: none; color: var(--ink); border-radius: var(--radius-md); cursor: pointer; }
+.stepper .i { width: 20px; height: 20px; } .stepper button:hover:not([data-limit]) { background: var(--tile); } .stepper [data-limit] .i { opacity: 0.4; }
+.value { width: 60px; text-align: center; font: 600 17px/42px var(--font-sans); font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+.seg button { height: 42px; padding: 0 16px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); cursor: pointer; }
+.seg button:hover { background: var(--tile); } .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.labs { display: grid; gap: var(--space-6); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-6); }
+.labs h3, .labs p { margin: 0; } .labs .hint { color: var(--ink-secondary); max-width: 60ch; }
+.one { grid-template-columns: minmax(0, 1fr) !important; }

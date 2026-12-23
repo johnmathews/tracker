@@ -103,6 +103,7 @@ from .validate import (
     is_rest_colour,
     is_rest_look,
     is_section_look,
+    is_text_size,
     is_today_border,
     is_week_title,
     is_week_view,
@@ -708,7 +709,8 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     row = conn.execute(
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
-        " icon_names, name_title, today_border, today_fill, item_sections"
+        " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
+        " item_sections"
         " FROM settings"
         " WHERE user_id = ?",
         (user_id,),
@@ -748,6 +750,11 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         settings["todayBorder"] = row["today_border"]
     if row["today_fill"] is not None:
         settings["todayFill"] = bool(row["today_fill"])
+    # The text sizes (K391): NULL, or a size this version doesn't take, is not set.
+    if is_text_size(row["name_size"]):
+        settings["nameSize"] = row["name_size"]
+    if is_text_size(row["sidebar_size"]):
+        settings["sidebarSize"] = row["sidebar_size"]
     # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
     if is_press_animation(row["press_animation"]):
         settings["pressAnimation"] = row["press_animation"]
@@ -1371,6 +1378,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # that isn't a boolean keeps the saved one as shadeWeeks does; unset reads as icons only.
     # A nameTitle or todayFill that isn't a boolean, or a todayBorder that isn't one of its
     # choices, keeps the saved one the same way, each on its own; unset reads as off, None and off.
+    # A nameSize or sidebarSize that isn't a whole percent in range keeps the saved one too.
     saved = load_settings(conn, user_id)
     if saved is not None:
         if "foodPick" not in raw:
@@ -1399,6 +1407,10 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "todayBorder": saved.get("todayBorder")}
         if not isinstance(raw.get("todayFill"), bool):
             raw = {**raw, "todayFill": saved.get("todayFill")}
+        if not is_text_size(raw.get("nameSize")):
+            raw = {**raw, "nameSize": saved.get("nameSize")}
+        if not is_text_size(raw.get("sidebarSize")):
+            raw = {**raw, "sidebarSize": saved.get("sidebarSize")}
         if "itemSections" not in raw:
             raw = {**raw, "itemSections": saved.get("itemSections", {})}
         if not isinstance(raw.get("goals"), str):
@@ -1416,8 +1428,9 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         "INSERT INTO settings"
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
-        " icon_names, name_title, today_border, today_fill, item_sections)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
+        " item_sections)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
@@ -1426,7 +1439,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " week_view = excluded.week_view, shade_weeks = excluded.shade_weeks,"
         " section_look = excluded.section_look, icon_names = excluded.icon_names,"
         " name_title = excluded.name_title, today_border = excluded.today_border,"
-        " today_fill = excluded.today_fill, item_sections = excluded.item_sections",
+        " today_fill = excluded.today_fill, name_size = excluded.name_size,"
+        " sidebar_size = excluded.sidebar_size, item_sections = excluded.item_sections",
         (
             user_id,
             settings["accent"],
@@ -1446,6 +1460,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             None if "nameTitle" not in settings else int(settings["nameTitle"]),
             settings.get("todayBorder"),
             None if "todayFill" not in settings else int(settings["todayFill"]),
+            settings.get("nameSize"),
+            settings.get("sidebarSize"),
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
         ),
     )

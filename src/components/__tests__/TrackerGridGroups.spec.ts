@@ -89,7 +89,7 @@ describe('a group’s lines (K340)', () => {
       .get('[data-slot="day-mark-count"]')
     expect(count.element.tagName).toBe('SPAN')
     expect(count.text()).toBe('5')
-    expect(count.classes()).toContain('text-(length:--fs-chip)')
+    expect(count.classes()).toContain('text-(length:--detail-text)')
   })
 })
 

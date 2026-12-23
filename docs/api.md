@@ -390,6 +390,10 @@ NULL is not set, as every saved settings row reads: off, None and off. The three
 version bump commit in one transaction, so a step cut short leaves none of them and the next start
 runs it again. It only adds columns, so rolling the code back leaves them unused.
 
+Version 32 adds the Labs tab's text sizes (K391): `settings.name_size` and `settings.sidebar_size`,
+nullable integers with no CHECK, for the same reason. NULL, or a size outside the range this version
+takes, reads as not set. It only adds columns, so rolling the code back leaves them unused.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -443,7 +447,7 @@ but the same `Content-Type` header.
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
-| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
+| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, nameSize, sidebarSize, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
 | `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes` and `runs` for a file with them |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
@@ -538,7 +542,7 @@ keys. Plan items differ by kind:
   weight is. Each is left out when not set, and an exercise's fields drop;
 - a food is `{id, name, target}`.
 
-`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, goals, limits, itemSections?}`, or null before any are saved.
+`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
@@ -653,6 +657,10 @@ and `"none"`, so the state and the export carry each only once set. Only the app
 body without one, or with a value that isn't a boolean (for `todayBorder`, one of its six), keeps
 the saved one, unset included, each on its own. A file without them leaves them unset, and an
 import applies a file's only where no settings are saved.
+`nameSize` and `sidebarSize` are the Labs tab's Activity names and Sidebar text (K391): whole numbers
+from 70 to 110, the percent of its old size each text has on a laptop or desktop. They are saved,
+left out, exported and imported as `iconNames` is, each on its own; left out, the app reads 90 and 75. A
+body with a value outside that range, or not a whole number, keeps the saved one.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
 `food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "notes", "details", "plan"], "hidden": ["details"], "left": ["plan", "history"]}}`.
 `left` (K327) lists the sections in the left column on a laptop. It keeps the known keys once each, in the default order, and is left out when it is the plan alone, so an absent `left` means the plan at the left and the rest at the right. A `left` that is not a list is ignored. An empty list is kept: every section at the right.
@@ -909,7 +917,7 @@ of the wrong type. A `planDays` that isn't an object reads as none, and a sectio
 has no `planDays` key.
 
 A settings `restLook`,
-`restColour`, `weekView` or `todayBorder` that isn't one of its choices, a `shadeWeeks`, `iconNames`, `nameTitle` or `todayFill` that isn't a boolean, or a `sectionLook` that isn't one of its three, is
+`restColour`, `weekView` or `todayBorder` that isn't one of its choices, a `shadeWeeks`, `iconNames`, `nameTitle` or `todayFill` that isn't a boolean, a `sectionLook` that isn't one of its three, or a `nameSize` or `sidebarSize` that isn't a whole number from 70 to 110, is
 left out, so the account's saved one stays.
 
 A file of version 6 or older holds one document per item. Reading it puts each document at one

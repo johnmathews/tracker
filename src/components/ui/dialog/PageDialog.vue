@@ -210,6 +210,7 @@ function onCloseAutoFocus(event: Event): void {
           <DialogClose as-child>
             <IconButton
               label="Close"
+              data-dialog-close
               size="week"
               :class="
                 compact &&

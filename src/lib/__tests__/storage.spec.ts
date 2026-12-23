@@ -7,6 +7,10 @@ import {
   MAX_LIMITS,
   SETTINGS_KEY,
   TODAY_BORDERS,
+  DEFAULT_NAME_SIZE,
+  DEFAULT_SIDEBAR_SIZE,
+  MAX_TEXT_SIZE,
+  MIN_TEXT_SIZE,
   DEFAULT_TODAY_BORDER,
   defaultCardio,
   defaultExercises,
@@ -432,6 +436,26 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
   it('leaves out nameTitle, everyone’s header since K373, whatever it holds', () => {
     for (const value of [true, false, 'true', null]) {
       expect(normalisePortableSettings({ ...base, nameTitle: value })).toEqual(base)
+    }
+  })
+
+  it('keeps each text size only as a whole percent from 70 to 110 (K391)', () => {
+    for (const key of ['nameSize', 'sidebarSize'] as const) {
+      for (const size of [
+        MIN_TEXT_SIZE,
+        85,
+        DEFAULT_NAME_SIZE,
+        DEFAULT_SIDEBAR_SIZE,
+        MAX_TEXT_SIZE,
+      ]) {
+        expect(normalisePortableSettings({ ...base, [key]: size })).toEqual({
+          ...base,
+          [key]: size,
+        })
+      }
+      for (const other of [undefined, null, 69, 111, 90.5, NaN, '90', true, '', [], {}]) {
+        expect(normalisePortableSettings({ ...base, [key]: other })).toEqual(base)
+      }
     }
   })
 

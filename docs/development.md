@@ -212,6 +212,10 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   shows nothing. The A key (K346): at 1280×800 the sidebar's Add carries A and Ask C, and A
   opens the new item page for the tracker on show, "New food" on Food, focus back on Menu; at
   844×390 it adds to the screen showing most.
+- `text-size.spec.ts`: the names' and the sidebar's text (K391, K392). At 1288 × 645 and 1850 × 1142
+  the names shrink with their details at 90% and 70%, never under 16px, while every box keeps its
+  size and its row. An account with no pick has 90% and 75%; Labs tunes each, and a reload keeps them. A
+  phone, upright and on its side, and a tablet keep their sizes.
 - `labs.spec.ts`: Settings › Labs. The Activity sections look saves and is still picked after a
   reload (K325). Names under the icons (K336), turned on, saves with the account, and a second
   device on the same account shows the names after a reload: Menu on the week, the sidebar's
@@ -400,10 +404,13 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   groups it (K378); the week outside Edit plan has no grips;
   and on a phone the grip is in front of the name, 44px, its dots on the page's edge line (K379).
 - `sidebar-keys.spec.ts`: at 1280×800, 1440×900 and 2576×1281 the sidebar's Close is where Menu
-  is, to the pixel, on the names' line, its items are the size of the pages' labels, and Edit plan
+  is, to the pixel, on the names' line, its items are 75% of the pages' labels (K391), its width is a
+  laptop's (K394), its email's line is as tall as its letters (K393), and Edit plan
   moves the names and no day (K381, K382); the same place on a phone. C opens Ask, T New tracker, D
   the question that removes the tracker on show, and ? the list of shortcuts, over the sidebar too,
-  in two columns, with axe in light and dark (K383, K384).
+  in two columns, with axe in light and dark (K383, K384). L opens Settings on Labs and goes to it
+  from another tab (K396). Q and X each close Settings, a question over an activity, the activity and
+  the list, one a press, and are letters in New tracker's name (K395).
 - `arrange-sections.spec.ts`: arranging an activity's page by its tiles (K334) at 1280×800: the
   tiles at full size with a grip and Show on each heading line, the content out of the Tab order,
   a hidden tile dashed; a mouse drag of Notes to the left column (the tile following the pointer,
@@ -968,7 +975,8 @@ listed in [api.md](api.md) §10):
   kept open under its new key (K282).
 - `src/composables/__tests__/shortcuts.spec.ts`: a shortcut key taking focus off what a mouse or
   finger press left it on, so no ring shows, while focus moved by Tab or the arrows keeps its
-  ring (K283); and no shortcut while a dialog, an alert or a menu is open (K91, K369).
+  ring (K283); no shortcut while a dialog, an alert or a menu is open (K91, K369); and which dialog
+  Q and X close, and when they don't (K395).
 - `src/composables/__tests__/escapeBack.spec.ts`: Esc as Back (K323): it presses the page's
   `data-page-back` and takes the key; from a field, which loses focus first; nothing while the
   page isn't one opened from the week, or with no Back; an Esc a handler took, an open dialog,
@@ -1278,7 +1286,7 @@ listed in [api.md](api.md) §10):
   with a modifier, repeating or under a dialog; K91; A opening the new item page of the tracker on
   show in both modes, "New food" on a food tracker, nothing on a programme tracker, and on a short
   screen adding to the screen showing most, K318,
-  K346), H and B back and L forward on every page (K105); Menu at the band's left end (key M, at
+  K346), H and B back (K105) and L Settings on Labs (K396) on every page; Menu at the band's left end (key M, at
   the week's size, in ink-secondary, before the name, on the screens only) opening the sidebar,
   whose Edit plan opens Edit plan with the bar's own Menu, the name as its field and the green Save
   (`save` variant, key E), the item then reading Finish editing, and Save closing it, focus moving

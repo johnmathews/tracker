@@ -192,7 +192,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
               ref="field"
               v-model="draft"
               :label="`Group name, ${group.name}`"
-              class="min-w-0 text-(length:--fs-name) leading-tight font-semibold screen:leading-[1.2]"
+              class="min-w-0 text-(length:--name-text) leading-tight font-semibold screen:leading-(--row-name-lh)"
               data-group-name
               data-testid="group-name-field"
               @enter="onEnter"
@@ -240,7 +240,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
         >
           <span class="flex max-w-full min-w-0 items-center gap-1.5 screen:h-(--row-name-lh)">
             <span
-              class="min-w-0 text-(length:--fs-name) leading-tight font-semibold break-words text-ink decoration-2 underline-offset-3 group-hover/g:underline screen:truncate screen:leading-[1.2]"
+              class="min-w-0 text-(length:--name-text) leading-tight font-semibold break-words text-ink decoration-2 underline-offset-3 group-hover/g:underline screen:truncate screen:leading-(--row-name-lh)"
               data-testid="group-name"
               >{{ group.name }}</span
             >

@@ -644,6 +644,15 @@ MIGRATIONS = [
     ALTER TABLE settings ADD COLUMN today_border TEXT;
     ALTER TABLE settings ADD COLUMN today_fill INTEGER CHECK (today_fill IN (0, 1));
     """,
+    # The text sizes, saved with the account (the Labs tab, K391): the activity names' and the
+    # sidebar's, each a share in percent of the size they had. NULL is not set, as every account
+    # already here reads: the app's own default. Neither has a CHECK, as `today_border` has none:
+    # another range needs no table rebuild, and a size outside this version's reads as not set.
+    # It only adds columns, so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN name_size INTEGER;
+    ALTER TABLE settings ADD COLUMN sidebar_size INTEGER;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

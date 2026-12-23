@@ -28,7 +28,7 @@ const props = withDefaults(
     /** A run's day (K240): the count drawn is its days of recovery, one less than it stores. */
     recovery?: boolean
     /**
-     * The count at the pill's size (K342): HTML text over the drawing at `--fs-chip`, in place of
+     * The count at the pill's size (K342): HTML text over the drawing at `--detail-text`, in place of
      * the drawing's own, which could only scale with the drawing. The parent is `relative`, with the
      * drawing centred in it (DayMark's button, a folded group's box).
      */
@@ -67,7 +67,7 @@ const look = computed(() =>
   count on it in the serif at 700, half the drawing's height, in paper (canvas) on either pen, as
   a stamped set draws its symbol (K202). Drawn small (Recent weeks), the count is three quarters
   of the drawing's height (K199). With `chipCount` (DayMark, a folded group's box) the count is a
-  span over the drawing at the pill's size, `--fs-chip` (K342), not part of the drawing. A run's
+  span over the drawing at the pill's size, `--detail-text` (K342), not part of the drawing. A run's
   day draws its days of recovery the same way, 0 to 3 (K240). With a `seed`, the marker drawing
   turns and tilts as that box's own (K203); the box, the count and a tick or face stay upright.
   The rest, being the drawing, scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
@@ -160,7 +160,7 @@ const look = computed(() =>
     v-if="counted && chipCount"
     data-slot="day-mark-count"
     aria-hidden="true"
-    class="pointer-events-none absolute inset-0 grid place-items-center font-serif text-(length:--fs-chip) leading-none font-bold text-canvas [font-variant-numeric:lining-nums]"
+    class="pointer-events-none absolute inset-0 grid place-items-center font-serif text-(length:--detail-text) leading-none font-bold text-canvas [font-variant-numeric:lining-nums]"
     >{{ shown }}</span
   >
 </template>

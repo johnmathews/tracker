@@ -29,6 +29,47 @@ export function ownedElsewhere(event: KeyboardEvent, overSidebar = false): boole
   )
 }
 
+/** The × of a dialog, which Q and X press (K395): one per dialog. */
+const DIALOG_CLOSE = '[data-dialog-close]'
+
+/**
+ * The open dialog a letter key may act on (K395): the one on top, which holds the focus and which
+ * nothing hides from a screen reader. None while a letter would be typed, while a menu or a popover
+ * is open over it, or with the sidebar open, which has keys of its own. A field that
+ * takes only a number has no use for a letter, so Labs' steppers don't hold the key back.
+ */
+export function dialogForKey(event: KeyboardEvent): HTMLElement | null {
+  if (event.defaultPrevented || event.repeat || event.isComposing) return null
+  if (event.ctrlKey || event.metaKey || event.altKey || sidebarOpen.value) return null
+  const target = event.target
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest('input, textarea, select') !== null) &&
+    target.getAttribute('role') !== 'spinbutton'
+  )
+    return null
+  if (document.querySelector('[role="menu"], [data-slot="popover-content"]')) return null
+  const open = [
+    ...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]'),
+  ].filter(
+    (d) =>
+      d.dataset.slot !== 'sidebar' &&
+      d.dataset.state !== 'closed' &&
+      d.closest('[aria-hidden="true"]') === null,
+  )
+  return open.find((d) => d.contains(document.activeElement)) ?? open.at(-1) ?? null
+}
+
+/** Q or X (K395): presses the dialog's own ×, after a number being typed has been taken. */
+export function closeDialog(dialog: HTMLElement): boolean {
+  const close = dialog.querySelector<HTMLElement>(DIALOG_CLOSE)
+  if (!close) return false
+  const focused = document.activeElement
+  if (focused instanceof HTMLInputElement) focused.blur()
+  close.click()
+  return true
+}
+
 /*
  * The focus a pointer left (K283). A press with the mouse or a finger focuses what it pressed (a
  * day's box, a group's heading) without the focus ring, but the next key pressed makes a browser

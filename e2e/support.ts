@@ -40,6 +40,9 @@ export type Settings = {
    * account from before may hold it; the app reads it nowhere and never sends it.
    */
   todayFill?: boolean
+  /** Settings › Labs › Activity names and Sidebar text (K391); left out while unpicked (90). */
+  nameSize?: number
+  sidebarSize?: number
 }
 
 /** The account's settings with Names under the icons on (K336), for `openApp`'s `seed`. */

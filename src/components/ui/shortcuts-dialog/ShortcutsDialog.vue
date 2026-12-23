@@ -81,7 +81,7 @@ function onKeydown(event: KeyboardEvent): void {
             >Keyboard shortcuts</DialogTitle
           >
           <DialogClose as-child>
-            <IconButton label="Close" :class="FRAME_CLOSE"><X /></IconButton>
+            <IconButton label="Close" data-dialog-close :class="FRAME_CLOSE"><X /></IconButton>
           </DialogClose>
         </div>
         <div

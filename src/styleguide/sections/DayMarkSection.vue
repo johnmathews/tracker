@@ -268,9 +268,9 @@ const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
       >
         <div class="flex items-center gap-[calc(var(--u)*12)]">
           <span class="flex items-baseline gap-[calc(var(--u)*12)] whitespace-nowrap">
-            <span class="text-(length:--fs-name) leading-[1.2] font-semibold">Club swings</span>
-            <Chip in-week class="text-(length:--fs-chip)">3 × 12 each side</Chip>
-            <Chip in-week class="text-(length:--fs-chip)">5 kg</Chip>
+            <span class="text-(length:--name-text) leading-[1.2] font-semibold">Club swings</span>
+            <Chip in-week class="text-(length:--detail-text)">3 × 12 each side</Chip>
+            <Chip in-week class="text-(length:--detail-text)">5 kg</Chip>
           </span>
           <DayMark
             id="sg-day-mark-count-size"

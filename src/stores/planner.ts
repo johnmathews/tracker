@@ -38,6 +38,9 @@ import {
   type WeekTitle,
   type SectionLook,
   type TodayBorder,
+  DEFAULT_NAME_SIZE,
+  DEFAULT_SIDEBAR_SIZE,
+  isTextSize,
   type WeekView,
   parsePressAnimation,
 } from '@/lib/storage'
@@ -168,6 +171,15 @@ export const usePlannerStore = defineStore('planner', () => {
   const todayBorder = ref<TodayBorder>(DEFAULT_TODAY_BORDER)
   /** Whether `todayBorder` is known, as `weekViewKnown`: None until then, and not sent. */
   const todayBorderKnown = ref(false)
+  /**
+   * The activity names' and the sidebar's text size on a laptop or desktop (Settings › Labs,
+   * K391), each a percent of the size it had: the default until the account's is known.
+   */
+  const nameSize = ref(DEFAULT_NAME_SIZE)
+  const sidebarSize = ref(DEFAULT_SIDEBAR_SIZE)
+  /** Whether each is known, as `weekViewKnown`: the default until then, and not sent. */
+  const nameSizeKnown = ref(false)
+  const sidebarSizeKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -536,6 +548,14 @@ export const usePlannerStore = defineStore('planner', () => {
       todayBorder.value = settings.todayBorder
       todayBorderKnown.value = true
     }
+    if (settings?.nameSize !== undefined) {
+      nameSize.value = settings.nameSize
+      nameSizeKnown.value = true
+    }
+    if (settings?.sidebarSize !== undefined) {
+      sidebarSize.value = settings.sidebarSize
+      sidebarSizeKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -571,6 +591,10 @@ export const usePlannerStore = defineStore('planner', () => {
     iconNamesKnown.value = false
     todayBorder.value = DEFAULT_TODAY_BORDER
     todayBorderKnown.value = false
+    nameSize.value = DEFAULT_NAME_SIZE
+    nameSizeKnown.value = false
+    sidebarSize.value = DEFAULT_SIDEBAR_SIZE
+    sidebarSizeKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -662,6 +686,20 @@ export const usePlannerStore = defineStore('planner', () => {
     todayBorderKnown.value = true
     settingsSaved.value = true
   }
+  /** The activity names' text size, from Settings › Labs (K391); it syncs. */
+  function setNameSize(next: number): void {
+    if (!isTextSize(next) || (nameSizeKnown.value && next === nameSize.value)) return
+    nameSize.value = next
+    nameSizeKnown.value = true
+    settingsSaved.value = true
+  }
+  /** The sidebar's text size, from Settings › Labs (K391); it syncs. */
+  function setSidebarSize(next: number): void {
+    if (!isTextSize(next) || (sidebarSizeKnown.value && next === sidebarSize.value)) return
+    sidebarSize.value = next
+    sidebarSizeKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -696,6 +734,8 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(sectionLookKnown.value ? { sectionLook: sectionLook.value } : {}),
       ...(iconNamesKnown.value ? { iconNames: iconNames.value } : {}),
       ...(todayBorderKnown.value ? { todayBorder: todayBorder.value } : {}),
+      ...(nameSizeKnown.value ? { nameSize: nameSize.value } : {}),
+      ...(sidebarSizeKnown.value ? { sidebarSize: sidebarSize.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -775,6 +815,12 @@ export const usePlannerStore = defineStore('planner', () => {
     todayBorder,
     todayBorderKnown,
     setTodayBorder,
+    nameSize,
+    nameSizeKnown,
+    setNameSize,
+    sidebarSize,
+    sidebarSizeKnown,
+    setSidebarSize,
     otherWeek,
     windowLength,
     rolling,

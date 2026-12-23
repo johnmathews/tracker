@@ -506,16 +506,13 @@ describe('the planner’s screens (K24–K27)', () => {
       }
     })
 
-    it('H and B go back and L goes forward, on every page (K105)', async () => {
+    it('H and B go back (K105) and L opens Labs (K396), on every page', async () => {
       const back = vi.spyOn(history, 'back').mockImplementation(() => {})
-      const forward = vi.spyOn(history, 'forward').mockImplementation(() => {})
       try {
         mountApp()
         await press('h')
         await press('B')
-        await press('l')
         expect(back).toHaveBeenCalledTimes(2)
-        expect(forward).toHaveBeenCalledOnce()
         // On Programmes too, a page where the week's own keys don't reach. (Settings is a dialog
         // on a laptop now, K339, whose keys are its own.)
         location.hash = '#/programmes'
@@ -523,6 +520,8 @@ describe('the planner’s screens (K24–K27)', () => {
         await flushPromises()
         expect((await press('b')).defaultPrevented).toBe(true)
         expect(back).toHaveBeenCalledTimes(3)
+        expect((await press('l')).defaultPrevented).toBe(true)
+        expect(location.hash).toBe('#/settings/labs')
         // Never while typing.
         const field = document.createElement('input')
         document.body.append(field)
@@ -532,7 +531,6 @@ describe('the planner’s screens (K24–K27)', () => {
       } finally {
         history.replaceState(null, '', location.pathname)
         back.mockRestore()
-        forward.mockRestore()
       }
     })
 

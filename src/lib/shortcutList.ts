@@ -13,7 +13,7 @@ export interface ShortcutGroup {
 /**
  * Every keyboard shortcut of the app, for the `?` list (K383, mockup 261222-margins-keys-dialogs,
  * Q3 A), read down the first column and then the second. The keys themselves are AppNavbar's,
- * AppSidebar's (D), App's (B, H, L, ?), useEscapeBack's and the DayMark's: a key added there goes
+ * AppSidebar's (D), App's (B, H, L, ?, and Q and X in a dialog), useEscapeBack's and the DayMark's: a key added there goes
  * in here too. `ask` and `fullscreen` leave out what this server or browser hasn't got.
  */
 export function shortcutList(has: { ask: boolean; fullscreen: boolean }): ShortcutGroup[] {
@@ -44,14 +44,15 @@ export function shortcutList(has: { ask: boolean; fullscreen: boolean }): Shortc
         { name: 'New tracker', keys: ['T'] },
         { name: 'Programmes library', keys: ['P'] },
         { name: 'Settings', keys: ['S'] },
+        { name: 'Labs, in Settings', keys: ['L'] },
       ],
     },
     {
       title: 'Anywhere',
       rows: [
         { name: 'Back', keys: ['B', 'H'] },
-        { name: 'Forward', keys: ['L'] },
         { name: 'Close, or go back', keys: ['Esc'] },
+        { name: 'Close what’s open', keys: ['Q', 'X'] },
         { name: 'Keyboard shortcuts', keys: ['?'] },
       ],
     },

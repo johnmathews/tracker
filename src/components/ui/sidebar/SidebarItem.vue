@@ -52,12 +52,12 @@ setLucideProps({ strokeWidth: 1.5 })
       <kbd
         v-if="keys"
         aria-hidden="true"
-        class="caption ml-auto text-(length:--set-caption) text-ink-secondary short:pointer-coarse:hidden"
+        class="caption ml-auto text-(length:--side-caption) leading-snug text-ink-secondary short:pointer-coarse:hidden"
         >{{ keys }}</kbd
       >
       <span
         v-else-if="detail"
-        class="caption ml-auto min-w-0 truncate text-(length:--set-caption) text-ink-secondary"
+        class="caption ml-auto min-w-0 truncate text-(length:--side-caption) leading-snug text-ink-secondary"
         >{{ detail }}</span
       >
     </component>

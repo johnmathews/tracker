@@ -313,6 +313,41 @@ describe('planner store', () => {
     expect([s.todayBorder, s.todayBorderKnown]).toEqual(['none', false])
   })
 
+  it('shows the text sizes at 90% and 75% until each is known, sends only a known one, and takes no size out of range (K391)', () => {
+    const s = usePlannerStore()
+    expect([s.nameSize, s.nameSizeKnown, s.sidebarSize, s.sidebarSizeKnown]).toEqual([
+      90,
+      false,
+      75,
+      false,
+    ])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    const sent = () => s.portableSettings() as Record<string, unknown>
+    // The default picked is still a pick: it becomes known and goes out, on its own.
+    s.setNameSize(90)
+    expect(sent()).toMatchObject({ nameSize: 90 })
+    expect('sidebarSize' in sent()).toBe(false)
+    s.setSidebarSize(80)
+    expect(s.savedSettings()).toMatchObject({ nameSize: 90, sidebarSize: 80 })
+    for (const other of [65, 115, 82.5, NaN]) {
+      s.setNameSize(other)
+      s.setSidebarSize(other)
+    }
+    expect([s.nameSize, s.sidebarSize]).toEqual([90, 80])
+    // Settings without them (an older cache or tab) keep the picks; signing out forgets them.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect([s.nameSize, s.sidebarSize]).toEqual([90, 80])
+    s.adopt({ accent: '#30d158', goals: '', limits: '', nameSize: 100, sidebarSize: 110 })
+    expect([s.nameSize, s.sidebarSize]).toEqual([100, 110])
+    s.clear()
+    expect([s.nameSize, s.nameSizeKnown, s.sidebarSize, s.sidebarSizeKnown]).toEqual([
+      90,
+      false,
+      75,
+      false,
+    ])
+  })
+
   it('shows tiles until the account’s section look is known, and never sends the stand-in', () => {
     const s = usePlannerStore()
     expect([s.sectionLook, s.sectionLookKnown]).toEqual(['tiles', false])

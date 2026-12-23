@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=250 subtitle="Minus, value, plus: 44px buttons and a tabular figure, with an optional suffix" -->
+<!-- @dsCard group="Forms" height=350 subtitle="Minus, value, plus: 44px buttons and a tabular figure, with an optional suffix" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -20,6 +20,7 @@
   .stepper button[aria-disabled="true"] svg { opacity: .4; }
   .value { display: flex; align-items: center; justify-content: center; min-width: 48px; padding: 0 var(--space-1); font: 600 17px/24px var(--font-sans); font-variant-numeric: tabular-nums; }
   .stepper.is-disabled { opacity: .4; }
+  .value.percent { min-width: 64px; }
   .value.has-suffix { min-width: 0; justify-content: flex-end; padding: 0; }
   .suffix { display: flex; align-items: center; padding: 0 var(--space-2) 0 var(--space-1); font: 600 17px/24px var(--font-sans); color: var(--ink); white-space: nowrap; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -65,6 +66,13 @@
         <button type="button" aria-label="Fewer exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
         <output class="value has-suffix" aria-live="polite">4</output><span class="suffix" aria-hidden="true">per day</span>
         <button type="button" aria-label="More exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div></div></div>
+  <div class="cell"><p class="caption state">A percentage (Labs, K391)</p>
+    <div class="field"><span class="label" id="s7">Activity names</span>
+      <div class="stepper" role="group" aria-labelledby="s7">
+        <button type="button" aria-label="Smaller activity names"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <output class="value percent" aria-live="polite">90%</output>
+        <button type="button" aria-label="Larger activity names"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
       </div></div></div>
   <div class="cell"><p class="caption state">Disabled</p>
     <div class="field"><span class="label" id="s5">Exercises a day</span>

@@ -105,7 +105,9 @@ function onCloseAutoFocus(event: Event): void {
             >{{ title }}</AlertDialogTitle
           >
           <!-- Not Reka's Cancel, which would take the first focus from the Cancel button. -->
-          <IconButton label="Close" :class="FRAME_CLOSE" @click="onDismiss"><X /></IconButton>
+          <IconButton label="Close" data-dialog-close :class="FRAME_CLOSE" @click="onDismiss"
+            ><X
+          /></IconButton>
         </div>
         <div :class="FRAME_BODY">
           <AlertDialogDescription

@@ -17,6 +17,7 @@ import {
   isRestLook,
   isWeekTitle,
   isSectionLook,
+  isTextSize,
   isTodayBorder,
   isWeekView,
   normalisePortableSettings,
@@ -755,6 +756,9 @@ export class FakeApi {
         iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
         // Today's highlight the same way, with no default.
         todayBorder: isTodayBorder(body.todayBorder) ? body.todayBorder : a.settings?.todayBorder,
+        // The text sizes the same way (K391), with no default.
+        nameSize: isTextSize(body.nameSize) ? body.nameSize : a.settings?.nameSize,
+        sidebarSize: isTextSize(body.sidebarSize) ? body.sidebarSize : a.settings?.sidebarSize,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

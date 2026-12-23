@@ -7,7 +7,7 @@ export { default as SidebarItem } from './SidebarItem.vue'
 /**
  * The sidebar (brand/design-system/project/components/Sidebar, K369): full height from the left,
  * over the page and the scrim, on `panel` with the line on its open edge and the overlay shadow,
- * `--side-w` wide (320px, growing with the window, K382) and never closer than 56px to the window's
+ * `--side-w` wide (320px, or 280px on a laptop, growing with the window; K382, K394) and never closer than 56px to the window's
  * far edge. On a short screen (a phone on its side, K374) it is 700px wide, a column per group, so
  * every item is in sight in 390px. It slides in and out over 240ms (main.css, `sidebar-in` and `sidebar-out`), at once under reduced motion,
  * and doesn't print.
@@ -30,13 +30,14 @@ export const sidebarScrimVariants = cva([
 /**
  * One item: the Menu card's (at least 48px, space-3 side padding, a 22px Lucide icon then its name
  * in label type, radius-md, the tile under the pointer), growing with the window to the size of the
- * pages' labels (`--side-row`, `--side-icon`, `--set-label`; K382), and at the end its key or a
+ * pages' labels, or a laptop's share of it (`--side-text`, `--side-icon`, `--side-row`; K382,
+ * K391), and at the end its key or a
  * detail in caption type, ink-secondary. Keyboard focus takes the global solid 2px ring, inset so
  * the body's edge keeps it.
  * On a short screen an item is 44px tall, the least a target may be (K374).
  */
 export const sidebarItemVariants = cva([
-  'flex min-h-(--side-row) w-full short:min-h-11 cursor-pointer items-center gap-[calc(var(--side-icon)*0.55)] rounded-md px-3 text-left label text-(length:--set-label) leading-snug text-ink no-underline select-none',
+  'flex min-h-(--side-row) w-full short:min-h-11 cursor-pointer items-center gap-[calc(var(--side-icon)*0.55)] rounded-md px-3 text-left label text-(length:--side-text) leading-snug text-ink no-underline select-none',
   'hover:bg-tile focus-visible:-outline-offset-2',
   'motion-safe:transition-[background-color] motion-safe:duration-120 motion-safe:ease-out',
   '[&_svg]:pointer-events-none [&_svg]:size-(--side-icon) [&_svg]:shrink-0',
@@ -56,5 +57,5 @@ export const sidebarSpaceVariants = cva([
  * On a short screen each heading tops its column, 4px down (K374).
  */
 export const sidebarHeadingVariants = cva([
-  'mx-3 mb-1 flex-none truncate label text-(length:--set-label) leading-snug text-ink-secondary short:mt-1',
+  'mx-3 mb-1 flex-none truncate label text-(length:--side-text) leading-snug text-ink-secondary short:mt-1',
 ])

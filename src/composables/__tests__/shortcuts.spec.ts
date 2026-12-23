@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { useShortcuts } from '@/composables/shortcuts'
+import { closeDialog, dialogForKey, useShortcuts } from '@/composables/shortcuts'
+import { sidebarOpen } from '@/composables/sidebar'
 
 /** The focus a pointer press left, and a shortcut after it (K283). */
 
@@ -90,4 +91,82 @@ describe('a shortcut while an overlay is open (K91)', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', cancelable: true }))
       expect(run).toHaveBeenCalledOnce()
     })
+})
+
+describe('the dialog a letter acts on (K395)', () => {
+  afterEach(() => {
+    sidebarOpen.value = false
+  })
+  function add(html: string): HTMLElement {
+    document.body.insertAdjacentHTML('beforeend', html)
+    return document.body.lastElementChild as HTMLElement
+  }
+  const DIALOG = '<div role="dialog"><button data-dialog-close>×</button><input /></div>'
+  /** What a key pressed on `target` finds. */
+  function found(target: EventTarget = document.body, init: KeyboardEventInit = {}) {
+    let dialog: HTMLElement | null = null
+    const listen = (e: KeyboardEvent) => (dialog = dialogForKey(e))
+    window.addEventListener('keydown', listen, { once: true })
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true, ...init }))
+    return dialog as HTMLElement | null
+  }
+
+  it('is the open one, and none with no dialog, a modifier or a held key', () => {
+    expect(found()).toBeNull()
+    const dialog = add(DIALOG)
+    expect(found()).toBe(dialog)
+    for (const init of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { repeat: true }])
+      expect(found(document.body, init)).toBeNull()
+    dialog.dataset.state = 'closed'
+    expect(found()).toBeNull()
+  })
+
+  it('is the one on top: the one with the focus, else one nothing hides', () => {
+    const top = add('<div role="alertdialog"><button data-dialog-close>×</button></div>')
+    const under = add(DIALOG)
+    top.querySelector('button')!.focus()
+    expect(found()).toBe(top)
+    top.querySelector('button')!.blur()
+    under.setAttribute('aria-hidden', 'true')
+    expect(found()).toBe(top)
+  })
+
+  it('is none while typing, but a number field takes no letters', () => {
+    const dialog = add(DIALOG)
+    const field = dialog.querySelector('input')!
+    expect(found(field)).toBeNull()
+    field.setAttribute('role', 'spinbutton')
+    expect(found(field)).toBe(dialog)
+  })
+
+  it('is none under an open menu or popover, or with the sidebar open', () => {
+    const dialog = add(DIALOG)
+    for (const html of [
+      '<div role="menu"></div>',
+      '<div role="dialog" data-slot="popover-content"></div>',
+    ]) {
+      const over = add(html)
+      expect(found()).toBeNull()
+      over.remove()
+    }
+    sidebarOpen.value = true
+    expect(found()).toBeNull()
+    sidebarOpen.value = false
+    expect(found()).toBe(dialog)
+    // The sidebar on its way out is not one.
+    dialog.dataset.slot = 'sidebar'
+    expect(found()).toBeNull()
+  })
+
+  it('closes by its own ×, once the number being typed is taken', () => {
+    const dialog = add(DIALOG)
+    const done: string[] = []
+    const field = dialog.querySelector('input')!
+    field.addEventListener('blur', () => done.push('blur'))
+    dialog.querySelector('button')!.addEventListener('click', () => done.push('close'))
+    field.focus()
+    expect(closeDialog(dialog)).toBe(true)
+    expect(done).toEqual(['blur', 'close'])
+    expect(closeDialog(add('<div role="dialog"></div>'))).toBe(false)
+  })
 })

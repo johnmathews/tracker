@@ -236,6 +236,7 @@ const TWO =
               <DialogClose as-child>
                 <IconButton
                   label="Close"
+                  data-dialog-close
                   class="-mr-2 size-(--edit-ib) [&_svg]:size-(--edit-ib-icon)"
                   data-testid="run-close"
                   ><X

@@ -169,7 +169,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       item page, the new tracker page, Ask, sign-up, reset or sign-in), the .dark class, clock
 │                       refresh, sync triggers (focus, visibility, online, minute tick,
 │                       storage), the planner-screens class (§6.6), the one ConfirmHost, and
-│                       H or B for back and L for forward on every page (K105), and Esc
+│                       on every page H or B for back (K105), L for Labs (K396), Q or X to
+│                       close the dialog on top (K395), and Esc
 │                       back from the pages opened from the week (useEscapeBack, K323)
 ├── ConfirmEmail.vue    a confirm-your-email link (#/confirm/<t>), signed in or out: confirms it
 ├── PasswordForm.vue    an invite or reset link (#/invite/<t>, #/reset/<t>): choose a password
@@ -385,6 +386,7 @@ the settings.
 | `shadeWeeks`, `shadeWeeksKnown` | the sync store: server and per-user cache | Shade even weeks (K301): `false` by default and until the account's is read; sent only once known |
 | `iconNames`, `iconNamesKnown` | the sync store: server and per-user cache | Names under the icons (Settings › Labs, K336): `false` by default and until the account's is read, so Menu, Close and Save are icons alone, each name in a Tooltip; sent only once known. WeekHeader and AppNavbar pass it to Menu and Save, and AppSidebar to Close (IconButton's `name`) |
 | `todayBorder`, `todayBorderKnown` | the sync store: server and per-user cache | Today's highlight (Settings › Labs, K363; the key is K352's Today's border): `'none'` by default and until the account's is read, or `orange`, `pale-red`, `ink`, `violet` or `sand`; sent only once known. App sets it on the root as `data-today-border` |
+| `nameSize`, `nameSizeKnown`, `sidebarSize`, `sidebarSizeKnown` | the sync store: server and per-user cache | The activity names' and the sidebar's text on a laptop or desktop (Settings › Labs, K391): a whole percent of the size each had, 70 to 110, `90` and `75` by default and until the account's is read; each sent only once known. App sets them on the root as `--name-share` and `--side-share`, and main.css reads them |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
@@ -938,7 +940,8 @@ also carry `sectionLook` (Labs), kept only when it is `tiles`, `dividers` or `ba
 it leaves it unset, which reads as tiles; and `iconNames` (Labs, K336), kept only when it is a
 boolean; a file without it leaves it unset, which reads as icons only. `todayBorder` (Today's
 highlight, K363) is kept only when it is `none` or one of the five colours; a file without it
-leaves it unset, which reads as None, and any other value is left out. A file's `todayFill` (K353)
+leaves it unset, which reads as None, and any other value is left out. `nameSize` and `sidebarSize`
+(K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75. A file's `todayFill` (K353)
 and `nameTitle` (K350) are always left out: since K363 and K373 the app reads them nowhere, and
 the server keeps the account's own.
 
@@ -1046,7 +1049,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds three controls, each with a hint under it and saved with the account like the others: Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Names under the icons (K336), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All three sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds four rows, each with a hint under it and saved with the account like the others: the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Names under the icons (K336), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1239,10 +1242,10 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   `overscroll-behavior-x: none` on the root while the week is mounted), so Back and Forward don't
   fire, and `SidewaysSwipe` moves one week a swipe once it has gone 40px, ignoring its momentum
   with screenSprint's `MomentumWatch` by speed alone (`clicks` false: a late step merged while
-  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H or B for back, L for forward (K105)
+  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H or B for back (K105), L for Settings on Labs (K396)
   and ? for the list of every shortcut (`ShortcutsDialog`, its content `shortcutList` in
   `src/lib/shortcutList.ts`, K383), signed in, on every page. `ownedElsewhere` leaves a key alone in a field,
-  with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. Esc goes
+  with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. In a dialog, App's Q and X press its × (`dialogForKey`, `closeDialog`, K395). Esc goes
   back from Settings and Profile folded, Ask, Programmes, an overview, the builder and a Work page (K323):
   `useEscapeBack` (`src/composables/escapeBack.ts`), on while one of them is on screen and no
   PageDialog is open, presses the page's own Back, the one control marked `data-page-back`. Esc

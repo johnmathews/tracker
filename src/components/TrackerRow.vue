@@ -257,7 +257,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
                    has, underlines under the pointer, and prints as plain text. -->
               <a
                 :href="href"
-                class="relative z-1 block min-w-0 rounded-[2px] text-(length:--fs-name) leading-tight font-semibold break-words text-ink no-underline decoration-2 underline-offset-3 hover:underline print:no-underline screen:truncate screen:leading-[1.2]"
+                class="relative z-1 block min-w-0 rounded-[2px] text-(length:--name-text) leading-tight font-semibold break-words text-ink no-underline decoration-2 underline-offset-3 hover:underline print:no-underline screen:truncate screen:leading-(--row-name-lh)"
                 data-slot="item-link"
                 data-testid="item-name"
                 >{{ item.name }}</a
@@ -269,7 +269,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
               :parts="typeof d === 'string' ? undefined : d.parts"
               :said="typeof d === 'string' ? undefined : d.said"
               in-week
-              class="flex-none text-(length:--fs-chip) short:hidden"
+              class="flex-none text-(length:--detail-text) short:hidden"
               data-testid="item-detail"
               >{{ d }}</Chip
             >
@@ -313,7 +313,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
               <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
               <button
                 type="button"
-                class="note-line block max-w-full min-w-0 cursor-pointer truncate text-left font-serif text-(length:--fs-chip) leading-snug text-ink-secondary italic hover:text-ink screen:h-(--row-note-lh) screen:leading-[1.35] screen:[contain:inline-size] short:hidden"
+                class="note-line block max-w-full min-w-0 cursor-pointer truncate text-left font-serif text-(length:--detail-text) leading-snug text-ink-secondary italic hover:text-ink screen:h-(--row-note-lh) screen:leading-(--row-note-lh) screen:[contain:inline-size] short:hidden"
                 data-testid="item-note"
                 v-html="noteLine"
               ></button>

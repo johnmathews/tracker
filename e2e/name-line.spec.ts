@@ -4,7 +4,7 @@
 // so "Rope swings 3 × 15 each side 6 kg" shows whole. The count keeps its paper on either pen, so
 // its contrast is the card's (K23, K202): axe skips the boxes, so it is measured here.
 import { expect, test, type Page } from '@playwright/test'
-import { THEMES } from './support'
+import { THEMES, settle } from './support'
 import { openTenRows } from './tenRows'
 
 const SCREEN = 'section[data-tracker="exercise"][data-planner-screen]'
@@ -168,6 +168,9 @@ test.describe('a short name keeps 344u (K343)', () => {
 
   test('a tracker of short names keeps the floor', async ({ page }) => {
     await openTenRows(page)
+    // The names at the size they had (K391): at a laptop's 90% the long ones fit the floor too.
+    await page.evaluate(() => document.documentElement.style.setProperty('--name-share', '1'))
+    await settle(page)
     // The cardio tracker's names are short: its column stays at 344u.
     const cols = await page.evaluate(() =>
       [...document.querySelectorAll('[data-planner-screen] [role="grid"]')].map((g) => ({

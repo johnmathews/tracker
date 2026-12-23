@@ -962,6 +962,42 @@ describe('sync', () => {
     })
   })
 
+  describe('Text sizes (K391)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+    const SIZES = { nameSize: 80, sidebarSize: 100 }
+
+    it('sends each size once picked and caches it; another device then reads both', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setNameSize(80)
+      await settle()
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, nameSize: 80, itemSections: {} })
+      planner.setSidebarSize(100)
+      await settle()
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, ...SIZES, itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, ...SIZES })
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect([other.planner.nameSize, other.planner.sidebarSize]).toEqual([80, 100])
+    })
+
+    it('never sends a size it has not read, when it starts from an older tab’s cache', async () => {
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: '', limits: '', ...SIZES }
+      api.offline = true
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      expect([planner.nameSize, planner.sidebarSize]).toEqual([90, 75])
+      planner.setDailyGoal(false)
+      await settle()
+      api.offline = false
+      await sync.refresh()
+      expect(api.accounts.get(USER)!.settings).toMatchObject(SIZES)
+      expect([planner.nameSize, planner.sidebarSize]).toEqual([80, 100])
+    })
+  })
+
   describe('The header experiment (K350, K363, K373)', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
     const HEADER = { todayBorder: 'pale-red' } as const
@@ -2238,6 +2274,18 @@ describe('diff', () => {
     base.settings.todayBorder = 'none'
     expect(diff(base, on)).toEqual([{ kind: 'settings' }])
     expect(diff(on, structuredClone(on))).toEqual([])
+  })
+
+  it('finds a changed text size, and a first pick (K391)', () => {
+    for (const key of ['nameSize', 'sidebarSize'] as const) {
+      const sized = empty()
+      sized.settings[key] = 80
+      expect(diff(empty(), sized)).toEqual([{ kind: 'settings' }])
+      const base = empty()
+      base.settings[key] = 90
+      expect(diff(base, sized)).toEqual([{ kind: 'settings' }])
+      expect(diff(sized, structuredClone(sized))).toEqual([])
+    }
   })
 
   it('finds a changed Names under the icons, and a first pick', () => {

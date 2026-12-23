@@ -55,11 +55,11 @@ describe('shortcutList (K383)', () => {
     expect(without).not.toContain('Full screen')
   })
 
-  it('gives no key two jobs', () => {
+  it('gives no key two jobs, but for Q, which opens the menu and closes what’s open (K395)', () => {
     const keys = shortcutList({ ask: true, fullscreen: true }).flatMap((g) =>
       g.rows.flatMap((r) => r.keys),
     )
-    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual(['Q'])
   })
 })
 

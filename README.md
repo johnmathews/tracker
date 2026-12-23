@@ -128,8 +128,9 @@
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
   plan, **F** is full screen, **M** or **Q** the sidebar, **P** Programmes and **S** Settings. **A** adds to the tracker on
   show, on the week and in Edit plan. **C** opens Ask, **T** a new tracker, and **D** removes the
-  tracker on show. On every page, **?** lists the shortcuts, **H** or **B** goes
-  back and **L** forward, as the browser's buttons do. They do nothing while you type in a field or
+  tracker on show. On every page, **?** lists the shortcuts, **L** opens Settings on
+  Labs, and **H** or **B** goes back, as the browser's button does. **Q** or **X** closes the dialog
+  that is open. The other keys do nothing while you type in a field or
   a dialog is open. With the sidebar open they still work: it closes first.
 - **Esc goes back** from every page the week opens: Settings, Profile, Ask, Programmes, a
   programme's overview, the programme builder and a Work page. It does what the page's back arrow
@@ -156,7 +157,8 @@
 - **Settings** opens as a dialog over the week on a laptop, with its tabs down the left, and as a page on a phone. It sets how marks are drawn (Squiggles, Filled in, Ticks, Stamped ticks,
   Faces or Stamped faces), the theme (System, Light or Dark), the Week view and Shade even weeks. It has the **Daily goal** switch,
   which turns the daily targets and green days on or off on every device. It also holds export and
-  import, and the Claude connections. **Labs** holds designs still being tried: Activity sections
+  import, and the Claude connections. **Labs** holds designs still being tried: Activity names and Sidebar text set
+  the size of each on a laptop or desktop, Activity sections
   picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`. Programmes, Ask, the new tracker page and the Work

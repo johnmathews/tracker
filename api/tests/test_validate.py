@@ -244,6 +244,21 @@ def test_header_labs_switches_are_kept_only_as_booleans() -> None:
         assert on is not None and on[key] is True, key
 
 
+@pytest.mark.parametrize("key", ["nameSize", "sidebarSize"])
+def test_a_text_size_is_kept_only_as_a_whole_percent_in_range(key: str) -> None:
+    """The text sizes (K391): a whole percent from 70 to 110. Anything else, or nothing, leaves
+    the key out (not known), which the app reads as its default. A file carries it through."""
+    for size in (70, 85, 90, 110):
+        assert normalise_portable({key: size}).get(key) == size
+    assert key not in normalise_portable({})
+    others: list[Any] = [None, 69, 111, 0, -90, 90.5, "90", True, False, "", [], {}]
+    for other in others:
+        assert key not in normalise_portable({key: other}), other
+    file = {"format": "tracker-export", "version": 7, "settings": {key: 80}}
+    sized = parse_export(json.dumps(file))["settings"]
+    assert sized is not None and sized.get(key) == 80
+
+
 def test_today_border_is_kept_only_as_one_of_its_choices() -> None:
     """Today's border (K352): None or one of the five colours, Orange first. Anything else, or
     nothing, leaves the key out (not known), which reads as None. A file carries it through."""

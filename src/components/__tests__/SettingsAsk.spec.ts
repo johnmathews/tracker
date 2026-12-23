@@ -589,6 +589,41 @@ describe('Today’s highlight in Settings › Labs (K363)', () => {
   })
 })
 
+describe('Text sizes in Labs (K391)', () => {
+  const size = (id: string) => doc().get(`[data-testid="${id}"]`)
+  const shown = (id: string) => (size(id).get('input').element as HTMLInputElement).value
+  const share = (name: string) => document.documentElement.style.getPropertyValue(name)
+
+  afterEach(() => {
+    for (const name of ['--name-share', '--side-share'])
+      document.documentElement.style.removeProperty(name)
+  })
+
+  it('shows them at 90% and 75% first in Labs, puts them on the page, and sends nothing until a press', async () => {
+    await openSettings({ tab: 'labs' })
+    expect([shown('name-size'), shown('sidebar-size')]).toEqual(['90%', '75%'])
+    expect([share('--name-share'), share('--side-share')]).toEqual(['0.9', '0.75'])
+    expect(doc().get('[data-testid="text-size-hint"]').text()).toBe(
+      'A share of the size they had: 100% is the old size. On a laptop or desktop only.',
+    )
+    expect(puts()).toEqual([])
+  })
+
+  it('takes steps of 5%, each text on its own, saved with the account and on the page at once', async () => {
+    await openSettings({ tab: 'labs' })
+    await size('name-size').get('button[aria-label="Smaller activity names"]').trigger('click')
+    await settle()
+    expect([shown('name-size'), shown('sidebar-size')]).toEqual(['85%', '75%'])
+    expect([share('--name-share'), share('--side-share')]).toEqual(['0.85', '0.75'])
+    expect(puts().at(-1)).toMatchObject({ nameSize: 85 })
+    expect(puts().at(-1)).not.toHaveProperty('sidebarSize')
+    await size('sidebar-size').get('button[aria-label="Larger sidebar text"]').trigger('click')
+    await settle()
+    expect(share('--side-share')).toBe('0.8')
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ nameSize: 85, sidebarSize: 80 })
+  })
+})
+
 describe('Press animation in Settings (K205, K206)', () => {
   const control = () => doc().get('[data-testid="press-animation-control"]')
   const row = (name: string) =>

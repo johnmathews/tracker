@@ -181,7 +181,7 @@ const BODY =
           <div :class="HEAD">
             <DialogTitle as="h2" :class="TITLE"><slot name="title">History</slot></DialogTitle>
             <DialogClose as-child>
-              <IconButton :label="hideLabel"><PanelLeft /></IconButton>
+              <IconButton :label="hideLabel" data-dialog-close><PanelLeft /></IconButton>
             </DialogClose>
           </div>
           <div :class="BODY">

@@ -267,6 +267,20 @@ export function isTodayBorder(v: unknown): v is TodayBorder {
 export const DEFAULT_TODAY_BORDER: TodayBorder = 'none'
 
 /**
+ * The activity names' and the sidebar's text size on a laptop or desktop (Settings › Labs, K391):
+ * a whole percent of the size the text had, changed in steps of 5. The range is the API's
+ * MIN_TEXT_SIZE and MAX_TEXT_SIZE.
+ */
+export const MIN_TEXT_SIZE = 70
+export const MAX_TEXT_SIZE = 110
+export const TEXT_SIZE_STEP = 5
+export const DEFAULT_NAME_SIZE = 90
+export const DEFAULT_SIDEBAR_SIZE = 75
+export function isTextSize(v: unknown): v is number {
+  return Number.isInteger(v) && (v as number) >= MIN_TEXT_SIZE && (v as number) <= MAX_TEXT_SIZE
+}
+
+/**
  * A rest day's colour (K218): one of the four measured pairs of ink and band (K225), each the
  * tokens `rest-<colour>` and `rest-band-<colour>`. Saved with the account; the API's REST_COLOURS.
  */
@@ -933,6 +947,14 @@ export type PortableSettings = Pick<
    * sends them, so the server keeps what it holds.
    */
   todayBorder?: TodayBorder
+  /**
+   * The activity names' and the sidebar's text size on a laptop or desktop (Labs, K391), saved with
+   * the account: a percent of the size each had. Left out where it isn't known (a cache, file or
+   * tab from before it): it then reads as DEFAULT_NAME_SIZE or DEFAULT_SIDEBAR_SIZE, and a
+   * body without it keeps the account's.
+   */
+  nameSize?: number
+  sidebarSize?: number
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -955,7 +977,7 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
  * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, Names under the icons only when it is a boolean, Today's highlight only when it is one of
  * TODAY_BORDERS (a `todayFill` is left out, K363, and a `nameTitle`, K373), My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
- * them, and the item pages' arrangement as
+ * them, the text sizes each only when `isTextSize` takes it (K391), and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
 export function normalisePortableSettings(v: Record<string, unknown>): PortableSettings {
@@ -988,6 +1010,8 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(isSectionLook(v.sectionLook) ? { sectionLook: v.sectionLook } : {}),
     ...(typeof v.iconNames === 'boolean' ? { iconNames: v.iconNames } : {}),
     ...(isTodayBorder(v.todayBorder) ? { todayBorder: v.todayBorder } : {}),
+    ...(isTextSize(v.nameSize) ? { nameSize: v.nameSize } : {}),
+    ...(isTextSize(v.sidebarSize) ? { sidebarSize: v.sidebarSize } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

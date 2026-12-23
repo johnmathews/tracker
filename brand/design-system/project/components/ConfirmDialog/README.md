@@ -5,7 +5,7 @@ A small modal question before something that can't be undone, in the activity mo
 - **The frame (K384, mockup `261222-margins-keys-dialogs`, 4 A):** the activity modal's, small: `panel`, 1px `line` border, `radius-lg`, `shadow-overlay`, on the `scrim` at 40%, at most max(400px, 600u) wide (K55). The question and × over a 1px `line`, the facts, then the buttons at the right end under another `line`. ShortcutsDialog has the same frame.
 - **Title** in `title-2` at max(22px, 27u): the question, naming the thing ("Remove Push-ups?").
 - **Body** in `body` at max(18px, 19u): the facts, briefly, then what stays. No "Are you sure", no warning icon, no capitals. A line break in the message is kept, so each sentence can sit on its own line (K129).
-- **Buttons:** secondary "Cancel", then the verb from the title. Never "OK" or "Yes". × and Escape cancel too.
+- **Buttons:** secondary "Cancel", then the verb from the title. Never "OK" or "Yes". ×, Escape, Q and X cancel too (K395).
 - **Taking something away is red (K384):** with `removes`, the verb is the danger Button with its bin, the same button as the activity modal's Remove. It says "Remove" everywhere: an activity, a tracker, a conversation, a programme. Signing out, leaving, copying and publishing keep the `ink` primary. This replaces K8's and K332's ink verb here.
 - Ask only when something is lost. Importing a file only adds plans and marks ("Existing plans and marks stay as they are"), so it confirms inline in Settings, not here.
 

@@ -122,6 +122,11 @@
   --fs-section: max(26px, calc(var(--u) * 32));
   --fs-name: max(20px, calc(var(--u) * 27));
   --fs-chip: max(18px, calc(var(--u) * 19));
+  /* The names' own text, and their sets, reps and notes with the count in a box (K391, K342): the
+     sizes above, but on a laptop or desktop the share picked in Labs (below). The row's lines keep
+     the sizes above, so no row or box changes size with the text. */
+  --name-text: var(--fs-name);
+  --detail-text: var(--fs-chip);
   --fs-day: max(20px, calc(var(--u) * 27));
   --fs-total: max(18px, calc(var(--u) * 24));
   --fs-figure: max(18px, calc(var(--u) * 26));
@@ -138,7 +143,10 @@
      stand on the page's margin. Close in the sidebar takes it too, so it stands where Menu does. */
   --band-pad-x: calc(var(--screen-pad-x) - (var(--week-ib) - var(--week-ib-icon)) / 2);
   /* The sidebar at the page's size (K382, Q2 A): its words the labels' size (--set-label), its
-     icons, rows and width in step. A phone's are 16px, 22px, 48px and 320px. */
+     icons, rows and width in step. A phone's are 16px, 22px, 48px and 320px. On a laptop or
+     desktop its words, keys and icons take the share picked in Labs (K391, below). */
+  --side-text: var(--set-label);
+  --side-caption: var(--set-caption);
   --side-w: max(320px, calc(var(--u) * 340));
   --side-row: max(48px, calc(var(--u) * 52));
   --side-icon: max(22px, calc(var(--u) * 26));
@@ -219,7 +227,7 @@
   /* A week row's lines (K340, WeekGrid card, Two lines a row): the name's line, then the note's,
      cut to one. A grid where any row shows a second line (`data-two-lines`, TrackerGrid) gives
      every row both, so every row is one height; else each row is its name's line alone. */
-  --row-name-lh: calc(var(--fs-name) * 1.2);
+  --row-name-lh: calc(max(var(--fs-name), var(--name-text)) * 1.2);
   --row-note-lh: calc(var(--fs-chip) * 1.35);
   /* Unfolded, the space above and below a row's lines: 12px in all, as R_min counts it, the 1px
      rule under the row taking a pixel of the space below. A tight list on a laptop takes 2px
@@ -227,6 +235,24 @@
   --grid-name-y: 6px;
   /* The least row before a row's lines count (K340): 56px, and 48px in a tight list (below). */
   --grid-row-floor: 56px;
+}
+
+/* A laptop or desktop's text sizes (K391, mockup 261223-desktop-text-size): the names and the
+   sidebar's words at the share of their size picked in Settings › Labs, 90% and 75% until one is,
+   which App.vue puts on <html>. The sets, reps and notes shrink with the names (K392) and never grow past
+   their size. Least sizes: a name and its details 16px, the sidebar's words 14px, its icons 20px.
+   The sidebar is narrower there too, whatever its text's size (K394).
+   A mouse or trackpad and an unfolded page only, so a phone, a tablet and paper keep theirs. */
+@media screen and (hover: hover) and (pointer: fine) and (width >= 760px) and (orientation: landscape),
+  screen and (hover: hover) and (pointer: fine) and (width >= 1000px) {
+  :root {
+    --name-text: max(16px, calc(var(--fs-name) * var(--name-share, 0.9)));
+    --detail-text: max(16px, calc(var(--fs-chip) * min(1, var(--name-share, 0.9))));
+    --side-text: max(14px, calc(var(--set-label) * var(--side-share, 0.75)));
+    --side-caption: max(14px, calc(var(--set-caption) * var(--side-share, 0.75)));
+    --side-icon: max(20px, calc(max(22px, var(--u) * 26) * var(--side-share, 0.75)));
+    --side-w: max(280px, calc(var(--u) * 300));
+  }
 }
 
 /* A week's lines, on its grid (TrackerGrid's `data-week-grid`): one line, or two where any row
@@ -1167,6 +1193,10 @@ table[data-slide-copy] > tbody > tr > th {
   width: calc(var(--set-control) * 1.1);
   height: var(--set-control);
   font-size: calc(var(--set-label) * 1.25);
+}
+/* A percentage (K391) needs room for "100%". */
+[data-slot='settings-page'] [data-slot='stepper'] > [data-percent] input {
+  width: calc(var(--set-control) * 1.5);
 }
 :is(
     [data-slot='settings-page'],

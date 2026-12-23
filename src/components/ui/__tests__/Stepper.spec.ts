@@ -53,6 +53,32 @@ describe('Stepper', () => {
     expect((spin.element as HTMLInputElement).value).toBe('3')
   })
 
+  it('reads a percentage as "90%", in the field, to a screen reader and as a step is announced (K391)', async () => {
+    const wrapper = mountStepper({ modelValue: 90, min: 70, max: 110, step: 5, percent: true })
+    const { group, lower, spin, live } = parts(wrapper)
+    const field = spin.element as HTMLInputElement
+    const value = () => (wrapper.props() as { modelValue?: number }).modelValue
+    expect(field.value).toBe('90%')
+    expect(spin.attributes()).toMatchObject({ 'aria-valuenow': '90', 'aria-valuetext': '90%' })
+    expect(group.attributes()).toHaveProperty('data-percent')
+    await lower.trigger('click')
+    await settle()
+    expect(value()).toBe(85)
+    expect(field.value).toBe('85%')
+    expect(live.text()).toBe('85%')
+    // Typed with or without the sign, it is the same number.
+    for (const [typed, number] of [
+      ['100', 100],
+      ['75%', 75],
+    ] as const) {
+      field.value = typed
+      await spin.trigger('input')
+      await spin.trigger('blur')
+      await settle()
+      expect(value()).toBe(number)
+    }
+  })
+
   it('names its buttons from lowerLabel and raiseLabel, never "minus" or "plus"', () => {
     const wrapper = mountStepper({ modelValue: 3 })
     const buttons = wrapper.findAll('button')

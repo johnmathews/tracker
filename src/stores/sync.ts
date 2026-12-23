@@ -734,6 +734,8 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.sectionLook !== ls.sectionLook ||
     bs.iconNames !== ls.iconNames ||
     bs.todayBorder !== ls.todayBorder ||
+    bs.nameSize !== ls.nameSize ||
+    bs.sidebarSize !== ls.sidebarSize ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
     // No key and `{}` are both every page as it comes (K66).
@@ -998,6 +1000,13 @@ export const useSyncStore = defineStore('sync', () => {
   function headerLabs(): Pick<KnownSettings, 'todayBorder'> {
     return planner.todayBorderKnown ? { todayBorder: planner.todayBorder } : {}
   }
+  /** The two text sizes to send and compare (K391), each once known, as `restPicks`. */
+  function textSizes(): Pick<KnownSettings, 'nameSize' | 'sidebarSize'> {
+    return {
+      ...(planner.nameSizeKnown ? { nameSize: planner.nameSize } : {}),
+      ...(planner.sidebarSizeKnown ? { sidebarSize: planner.sidebarSize } : {}),
+    }
+  }
 
   /** The settings to cache, or null while the user has none of their own. */
   function savedSettings(): KnownSettings | null {
@@ -1036,6 +1045,7 @@ export const useSyncStore = defineStore('sync', () => {
         ...sectionLook(),
         ...iconNames(),
         ...headerLabs(),
+        ...textSizes(),
         goals: planner.goals,
         limits: planner.limits,
         itemSections: planner.itemSections,
@@ -1376,6 +1386,7 @@ export const useSyncStore = defineStore('sync', () => {
       ...sectionLook(),
       ...iconNames(),
       ...headerLabs(),
+      ...textSizes(),
       ...(planner.goalsKnown ? { goals: planner.goals } : {}),
       ...(planner.limitsKnown ? { limits: planner.limits } : {}),
     })
@@ -1911,6 +1922,10 @@ export const useSyncStore = defineStore('sync', () => {
         planner.iconNamesKnown,
         planner.todayBorder,
         planner.todayBorderKnown,
+        planner.nameSize,
+        planner.nameSizeKnown,
+        planner.sidebarSize,
+        planner.sidebarSizeKnown,
         planner.goals,
         planner.limits,
         planner.itemSections,

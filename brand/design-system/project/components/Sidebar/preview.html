@@ -75,6 +75,12 @@
   .col > .heading:first-child { margin-top: 4px; }
   .short .item { min-height: 44px; }
   .short .item .words:has(+ .end) { flex: none; }
+  /* On a laptop (K391, K394), at u = 1: 300px wide, the words 75% of the labels, the icons 20px. */
+  .laptop .side { width: min(calc(100% - 56px), 300px); }
+  .laptop .item { gap: 11px; font-size: 14.25px; line-height: 20px; }
+  .laptop .item svg { width: 20px; height: 20px; }
+  .laptop .heading { font-size: 14.25px; line-height: 20px; }
+  .laptop .item .end { font-size: 14px; line-height: 20px; }
   @media (max-width: 639px) { body { padding: var(--space-4); } }
 </style>
 </head>
@@ -85,7 +91,7 @@
     <div class="grid" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 </div>
 <p class="variant label">Open on a laptop, over the week; Add exercise under the pointer</p>
-<div class="stage">
+<div class="stage laptop">
   <div class="band"><button class="icon week" type="button" aria-label="Menu" aria-haspopup="dialog" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button><p class="name">Strength</p><span class="icon week ghost"></span></div>
     <div class="grid" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
   <div class="scrim"></div>

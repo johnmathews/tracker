@@ -70,7 +70,7 @@ const CHANGED: { name: string; id: string; chips: ChipText[] }[] = [
           :key="row.name"
           class="flex items-baseline gap-x-[calc(var(--u)*12)] border-b border-line py-2 whitespace-nowrap"
         >
-          <span class="min-w-0 truncate text-(length:--fs-name) leading-[1.2] font-semibold">{{
+          <span class="min-w-0 truncate text-(length:--name-text) leading-[1.2] font-semibold">{{
             row.name
           }}</span>
           <Chip
@@ -78,7 +78,7 @@ const CHANGED: { name: string; id: string; chips: ChipText[] }[] = [
             :id="row.id ? `sg-chip-week-${row.id}` : undefined"
             :key="chip"
             in-week
-            class="flex-none text-(length:--fs-chip)"
+            class="flex-none text-(length:--detail-text)"
             >{{ chip }}</Chip
           >
         </li>

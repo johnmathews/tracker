@@ -13,6 +13,7 @@ const reps = ref(12)
 const atMin = ref(MIN)
 const atMax = ref(MAX)
 const perDay = ref(4)
+const size = ref(90)
 </script>
 
 <!-- The card's states (components/Stepper/preview.html). The ids go to the spinbutton. At a
@@ -74,6 +75,19 @@ const perDay = ref(4)
         :max="MAX"
         hide-label
         suffix="per day"
+      />
+    </StateExample>
+    <StateExample state="A percentage (Labs, K391)">
+      <Stepper
+        id="sg-stepper-percent"
+        v-model="size"
+        label="Activity names"
+        lower-label="Smaller activity names"
+        raise-label="Larger activity names"
+        :min="70"
+        :max="110"
+        :step="5"
+        percent
       />
     </StateExample>
     <StateExample state="Disabled">

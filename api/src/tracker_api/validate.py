@@ -332,6 +332,9 @@ SECTION_LOOKS: tuple[SectionLook, ...] = ("tiles", "dividers", "bands")
 #: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
 type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
 TODAY_BORDERS: tuple[TodayBorder, ...] = ("none", "orange", "pale-red", "ink", "violet", "sand")
+#: A text size (the Labs tab, K391): a whole percent of the size the text had, from 70 to 110.
+MIN_TEXT_SIZE = 70
+MAX_TEXT_SIZE = 110
 
 
 class Portable(TypedDict):
@@ -387,6 +390,11 @@ class Portable(TypedDict):
     #: Fill today's name (the Labs tab, K353): whether today's name is filled in the border's
     #: colour. Left out where it isn't known, which reads as off.
     todayFill: NotRequired[bool]
+    #: The activity names' and the sidebar's text on a laptop or desktop (the Labs tab, K391): each
+    #: a whole percent of the size it had, 70 to 110. Left out where it isn't known (a file or a
+    #: tab from before it, or an account that never set it): the app then uses its default, 90.
+    nameSize: NotRequired[int]
+    sidebarSize: NotRequired[int]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -1577,6 +1585,11 @@ def is_section_look(v: object) -> TypeIs[SectionLook]:
     return isinstance(v, str) and v in SECTION_LOOKS
 
 
+def is_text_size(v: object) -> TypeIs[int]:
+    """A whole percent from MIN_TEXT_SIZE to MAX_TEXT_SIZE; a boolean is not a number here."""
+    return isinstance(v, int) and not isinstance(v, bool) and MIN_TEXT_SIZE <= v <= MAX_TEXT_SIZE
+
+
 def is_today_border(v: object) -> TypeIs[TodayBorder]:
     return isinstance(v, str) and v in TODAY_BORDERS
 
@@ -1640,6 +1653,12 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     today_border = v.get("todayBorder")
     if is_today_border(today_border):
         out["todayBorder"] = today_border
+    # The text sizes the same way, each on its own.
+    name_size, sidebar_size = v.get("nameSize"), v.get("sidebarSize")
+    if is_text_size(name_size):
+        out["nameSize"] = name_size
+    if is_text_size(sidebar_size):
+        out["sidebarSize"] = sidebar_size
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections

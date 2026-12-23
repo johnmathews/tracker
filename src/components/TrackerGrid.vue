@@ -1005,7 +1005,7 @@ watch(
             >
               <Button
                 variant="quiet"
-                class="-ml-2.5 pr-3.5 pl-2.5 text-(length:--fs-name) leading-[1.2] text-ink-secondary hover:not-disabled:text-ink"
+                class="-ml-2.5 pr-3.5 pl-2.5 text-(length:--name-text) leading-[1.2] text-ink-secondary hover:not-disabled:text-ink"
                 data-slot="empty-add"
                 data-add
                 data-testid="empty-add"

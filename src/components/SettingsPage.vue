@@ -12,7 +12,10 @@ import {
   MARK_SETS,
   REST_COLOURS,
   REST_LOOKS,
+  MAX_TEXT_SIZE,
+  MIN_TEXT_SIZE,
   SECTION_LOOKS,
+  TEXT_SIZE_STEP,
   TODAY_BORDERS,
   WEEK_VIEWS,
   isMarkSet,
@@ -46,6 +49,7 @@ import { DayMarkDrawing } from '@/components/ui/day-mark'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { RadioCard, RadioCardSwatch, RadioCardTodaySwatch } from '@/components/ui/radio-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import ConnectionsSection from '@/components/ConnectionsSection.vue'
@@ -269,6 +273,18 @@ const todayBorder = computed({
   set: (value: string) => {
     if (isTodayBorder(value)) store.setTodayBorder(value)
   },
+})
+/**
+ * Activity names and Sidebar text (K391): each text's size on a laptop or desktop, a percent of the
+ * size it had, saved with the account and shown at once.
+ */
+const nameSize = computed({
+  get: () => store.nameSize,
+  set: (size: number) => store.setNameSize(size),
+})
+const sidebarSize = computed({
+  get: () => store.sidebarSize,
+  set: (size: number) => store.setSidebarSize(size),
 })
 /**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
@@ -687,10 +703,42 @@ async function confirmImport(data: ExportData): Promise<void> {
             <h2 :id="ids.labs" class="title-2 text-(length:--set-h2) leading-tight text-ink">
               Labs
             </h2>
-            <!-- Designs still being tried: the activity page's sections, in one of three looks, then
+            <!-- Designs still being tried: the text sizes on a laptop (K391), the activity page's sections, in one of three looks, then
                names under the bar's and the band's icons (K336), then the header experiment's two
                settings, each on its own (K350, K363). -->
             <div class="flex min-w-0 flex-col gap-(--set-gap)">
+              <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+                <div class="flex flex-wrap gap-x-8 gap-y-4">
+                  <Stepper
+                    v-model="nameSize"
+                    label="Activity names"
+                    lower-label="Smaller activity names"
+                    raise-label="Larger activity names"
+                    :min="MIN_TEXT_SIZE"
+                    :max="MAX_TEXT_SIZE"
+                    :step="TEXT_SIZE_STEP"
+                    percent
+                    data-testid="name-size"
+                  />
+                  <Stepper
+                    v-model="sidebarSize"
+                    label="Sidebar text"
+                    lower-label="Smaller sidebar text"
+                    raise-label="Larger sidebar text"
+                    :min="MIN_TEXT_SIZE"
+                    :max="MAX_TEXT_SIZE"
+                    :step="TEXT_SIZE_STEP"
+                    percent
+                    data-testid="sidebar-size"
+                  />
+                </div>
+                <p
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="text-size-hint"
+                >
+                  A share of the size they had: 100% is the old size. On a laptop or desktop only.
+                </p>
+              </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
                 <SegmentedControl
                   v-model="sectionLook"

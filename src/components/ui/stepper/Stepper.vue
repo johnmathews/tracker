@@ -27,6 +27,8 @@ const props = withDefaults(
      * only; a screen reader hears the label and the value, as without it.
      */
     suffix?: string
+    /** The value is a whole percent and reads "90%", on screen and to a screen reader (K391). */
+    percent?: boolean
     /** The spinbutton's id; one is generated when omitted. */
     id?: string
     /** Classes for the wrapper, for layout. */
@@ -37,6 +39,7 @@ const props = withDefaults(
     disabled: false,
     hideLabel: false,
     suffix: undefined,
+    percent: false,
     id: undefined,
     class: undefined,
   },
@@ -55,6 +58,9 @@ const atMax = computed(() => model.value >= props.max)
 // reader already speaks the new value, and a second announcement would repeat it.
 const announcement = ref('')
 
+/** "90%" for 90: Intl's percent unit, where its percent style would take 0.9. */
+const PERCENT: Intl.NumberFormatOptions = { style: 'unit', unit: 'percent' }
+
 function clamp(value: number): number {
   return Math.min(props.max, Math.max(props.min, value))
 }
@@ -63,7 +69,7 @@ function stepBy(direction: 1 | -1): void {
   const next = clamp(model.value + direction * props.step)
   if (next === model.value) return
   model.value = next
-  announcement.value = String(next)
+  announcement.value = props.percent ? `${next}%` : String(next)
 }
 
 // Reka reports an emptied or unparseable entry as NaN or undefined; the value never leaves the
@@ -95,6 +101,8 @@ function onValue(value: number | undefined): void {
       :aria-labelledby="labelId"
       :class="stepperVariants()"
       :data-suffix="suffix ? '' : undefined"
+      :data-percent="percent ? '' : undefined"
+      :format-options="percent ? PERCENT : undefined"
       @update:model-value="onValue"
     >
       <button
@@ -110,7 +118,8 @@ function onValue(value: number | undefined): void {
       </button>
       <NumberFieldInput
         :aria-labelledby="labelId"
-        :class="cn(stepperValueVariants(), suffix && 'w-8 px-0 text-right')"
+        :aria-valuetext="percent ? `${model}%` : undefined"
+        :class="cn(stepperValueVariants(), suffix && 'w-8 px-0 text-right', percent && 'w-16')"
       />
       <span
         v-if="suffix"

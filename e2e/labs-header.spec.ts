@@ -190,7 +190,7 @@ for (const { width, height } of [
       expect(side.x).toBe(0)
       expect(side.y).toBe(0)
       expect(side.height).toBe(height)
-      expect(side.width).toBeCloseTo(Math.max(320, 340 * Math.min(width / 1280, height / 800)), 0)
+      expect(side.width).toBeCloseTo(Math.max(280, 300 * Math.min(width / 1280, height / 800)), 0)
       // You at the foot: Profile's bottom on the sidebar's, less its padding.
       const profile = (await page.getByTestId('sidebar-profile').boundingBox())!
       expect(side.y + side.height - (profile.y + profile.height)).toBeLessThanOrEqual(12)

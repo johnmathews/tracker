@@ -128,7 +128,7 @@ const on = pressHandlers((press) => {
   solid with the symbol in paper. The ink runs a little past the box, and the box is drawn over it,
   as a pen line shows through marker, and each box turns and tilts its drawing by its `seed` (K203).
   A counted day (K198) is the solid fill in its pen in any set, with the count on it in paper at 700
-  (K202), at the pill's size (`--fs-chip`, K342) as text over the drawing; a run's day draws its days of recovery there, its count less one (K240). A press steps
+  (K202), at the pill's size (`--detail-text`, K342) as text over the drawing; a run's day draws its days of recovery there, its count less one (K240). A press steps
   the day on, a long press steps it back and a triple press empties it; on
   the keyboard Enter or Space, Backspace and Delete (K201). A press that adds plays the device's
   press animation over the box, in its pen (K204). The rest of the cell is quiet space, so the 2px focus

@@ -47,7 +47,7 @@ import {
   trackerInView,
   useScreenSprint,
 } from '@/composables/screenSprint'
-import { useShortcuts } from '@/composables/shortcuts'
+import { closeDialog, dialogForKey, useShortcuts } from '@/composables/shortcuts'
 import { shortcutList } from '@/lib/shortcutList'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
@@ -666,11 +666,14 @@ watch(
   { flush: 'post' },
 )
 
-// Back and forward through the app's pages, signed in, on every page (K105): H or B goes back, L
-// forward, as the browser's own buttons do. F stays Full screen on the week (K91).
+// Back through the app's pages, signed in, on every page (K105): H or B, as the browser's own
+// button does. L opens Settings on Labs (K396; it was Forward, K105). F stays Full screen on the
+// week (K91).
 function signedInHere(): boolean {
   return session.status === 'signed-in' && !link.value && !confirmLink.value && !connectId.value
 }
+/** Settings' Labs tab. */
+const LABS = '#/settings/labs'
 // ? lists every shortcut (K383), on every page too.
 const shortcutsOpen = ref(false)
 /** Pressed with the sidebar open: focus goes back where the sidebar would have put it (K376). */
@@ -690,7 +693,9 @@ useShortcuts(() =>
     ? {
         b: () => history.back(),
         h: () => history.back(),
-        l: () => history.forward(),
+        l: () => {
+          location.hash = LABS
+        },
         '?': () => {
           shortcutsReturn = sidebarHasFocus() ? sidebarReturn() : null
           shortcutsOpen.value = true
@@ -698,6 +703,27 @@ useShortcuts(() =>
       }
     : {},
 )
+// In a dialog (K395): Q and X press its ×, as Esc closes it; L goes to Labs in the Settings dialog
+// (K396). The page's own shortcuts leave every key alone while one is open (K91).
+function onDialogKey(event: KeyboardEvent): void {
+  const key = event.key.toLowerCase()
+  if (key !== 'q' && key !== 'x' && key !== 'l') return
+  const dialog = dialogForKey(event)
+  if (!dialog) return
+  if (key !== 'l') {
+    if (closeDialog(dialog)) event.preventDefault()
+    return
+  }
+  const labs = dialog.querySelector<HTMLElement>('[data-testid="settings-tab-labs"]')
+  if (!labs) return
+  event.preventDefault()
+  // As a press on the tab: its address takes the place of the open tab's (K119).
+  settingsTab.value = 'labs'
+  history.replaceState(history.state, '', LABS)
+  labs.focus()
+}
+onMounted(() => window.addEventListener('keydown', onDialogKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onDialogKey))
 // Esc goes back, as each page's own Back does (K323): from Settings, Profile, Ask, Programmes, a
 // programme's overview, the builder and a Work page, one step, with focus landing where that Back
 // leaves it. A nested page steps back one level, as its Back does: the builder and an overview
@@ -730,6 +756,12 @@ watchEffect(() => {
 // main.css fills today's day name with a colour, and draws nothing for None.
 watchEffect(() => {
   document.documentElement.setAttribute('data-today-border', store.todayBorder)
+})
+// Settings › Labs › Activity names and Sidebar text (K391) on <html>, each as a share of the size
+// the text had: main.css reads them on a laptop or desktop only.
+watchEffect(() => {
+  document.documentElement.style.setProperty('--name-share', String(store.nameSize / 100))
+  document.documentElement.style.setProperty('--side-share', String(store.sidebarSize / 100))
 })
 // How many days the view's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
 // width by it for the rows' tallest height and, in Edit plan, which shows the Mon–Sun week, for

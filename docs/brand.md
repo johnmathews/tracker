@@ -287,6 +287,9 @@ margins, put Menu and the sidebar's Close in one place, and moved a laptop's gri
 names. The sidebar's text is the size of the pages' labels. A question that takes something away
 ends with the red Remove, in the activity modal's frame, and that modal's Options went to its foot.
 C, T and D joined the keys, and ? lists them all.
+On 2026-12-23 (K391 to K396, mockup `261223-desktop-text-size`) the activity names went to 90% and the
+sidebar's text to 75% on a laptop or desktop, tuned in Settings › Labs, and the sidebar got narrower
+there. Q and X close a dialog, and L opens Labs.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

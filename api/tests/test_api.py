@@ -1534,6 +1534,39 @@ def test_header_labs_settings_export_and_import_into_unsaved_settings_only(
     assert {k: settings[k] for k in picks} == picks
 
 
+def test_settings_carry_the_text_sizes_and_keep_the_saved_ones(
+    client: TestClient, config: Config
+) -> None:
+    """The activity names' and the sidebar's text sizes (the Labs tab, K391) are saved with the
+    account, each on its own. Unset, a key is left out; a body without one, or with a size out of
+    range, keeps the saved one; the export carries them and an import applies them only where no
+    settings are saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    put = client.put("/api/settings", json={**old_tab, "nameSize": 60}).json()
+    assert not {"nameSize", "sidebarSize"} & set(put)
+    put = client.put("/api/settings", json={**old_tab, "nameSize": 85}).json()
+    assert put["nameSize"] == 85 and "sidebarSize" not in put
+    put = client.put("/api/settings", json={**old_tab, "sidebarSize": 100}).json()
+    assert (put["nameSize"], put["sidebarSize"]) == (85, 100)
+    others: list[Any] = [None, 65, 115, 90.5, "90", True]
+    for other in others:
+        body = {**old_tab, "nameSize": other, "sidebarSize": other}
+        put = client.put("/api/settings", json=body).json()
+        assert (put["nameSize"], put["sidebarSize"]) == (85, 100), other
+    state = client.get("/api/state").json()["settings"]
+    assert (state["nameSize"], state["sidebarSize"]) == (85, 100)
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        settings = bob.get("/api/state").json()["settings"]
+        assert (settings["nameSize"], settings["sidebarSize"]) == (85, 100)
+    file["settings"]["nameSize"] = 70
+    assert post_import(client, file).json()["settings"] is False
+    assert client.get("/api/state").json()["settings"]["nameSize"] == 85
+
+
 def test_settings_carry_the_week_view_mon_to_sun_by_default(
     client: TestClient, config: Config
 ) -> None:

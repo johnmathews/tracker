@@ -7,6 +7,8 @@ A small whole number changed one step at a time: a minus button, the value, and 
 - For small bounded counts: **Exercises a day** and **Foods a day** on Edit plan's title lines (1 to 8, K56), and **Times a week** in the exercise's and the food's dialogs (0 to 7). For numbers people type faster than they tap (weight, reps above 20), use a TextField with `inputmode`.
 - Never `pen` for the value; it is a setting, not a result.
 
+- **A percentage** (`percent`, K391): the value reads "90%", in the field and to a screen reader, in steps of 5. Its field is wide enough for "100%": 64px, or 1.5 of the control's height at the page's size. In Settings › Labs, Activity names and Sidebar text stand side by side, 32px apart, and wrap on a phone.
+
 ## States
 
 - Hover: `tile` fill on the button. Focus: a solid 2px `focus` outline at 2px offset.
@@ -17,4 +19,5 @@ A small whole number changed one step at a time: a minus button, the value, and 
 
 - `label` (required), the value (`v-model`), `min`, `max` and `step` (default 1).
 - `suffix` (optional): words after the value, inside the outline, in the value's type: "per day" reads "− 4 per day +" (K63). They are shown only (`aria-hidden`); the spinbutton's name and value stay as they are, so pair it with a label that says the whole thing ("Exercises a day"), hidden or not.
+- `percent` (optional): the value is a whole percent, shown with its sign.
 - `lowerLabel` and `raiseLabel` (required): the buttons' accessible names, saying what changes ("Fewer exercises a day", "More exercises a day"). The component never falls back to "minus" and "plus".

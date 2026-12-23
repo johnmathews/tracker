@@ -369,7 +369,7 @@ describe('DayMark', () => {
       expect(wrapper.find('svg text').exists()).toBe(false)
       expect(text.classes()).toEqual(
         expect.arrayContaining([
-          'text-(length:--fs-chip)',
+          'text-(length:--detail-text)',
           'font-serif',
           'font-bold',
           'text-canvas',
