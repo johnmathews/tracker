@@ -24,3 +24,17 @@
   Ask. Every page now goes back through history when the week opened it.
 - **Ask is off on a local stack.** It needs an Anthropic key. For the preview, `ANTHROPIC_BASE_URL`
   pointed the API at a small local server with one canned answer, and a dummy key turned Ask on.
+
+## 3. Shipped
+
+John tried the build locally and said to ship it. K397 to K402 went to `main` at 13:57 CET (f70b5fd). CI
+passed, the Docker workflow published both images, and the live site had the new version at 14:06 CET.
+The design system artifact has the changed cards and the new PageHead card.
+
+## 4. Left open
+
+`e2e/screens.spec.ts`, "two swipes move twice" (K95), fails now and then on a Mac. It failed 2 of 80
+swipe checks on the code from before this change too, with the same gaps between steps. Fed one failed
+run's gaps, `SwipeWatch` counts one swipe, not two: the test's second swipe slows to about 20% of the
+first one's peak for a single step, close to the 25% the detector needs. The other failure isn't
+explained. John said to leave it for now.

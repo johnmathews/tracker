@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-23T11:10:41Z",
+    "at": "2026-12-23T12:57:52Z",
     "via": "Claude Code",
-    "note": "K391 to K396: on a laptop or desktop the names are 90% of their size and the sidebar's text 75%, tuned in Labs (WeekGrid, Chip, DayMark, Sidebar, SettingsPage), with a percentage Stepper; the sidebar is narrower there (Sidebar); Q and X close a dialog (Dialog, ConfirmDialog); L opens Labs (Header, ShortcutsDialog)."
+    "note": "K397 to K402: every page but the week starts with the tracker's own top line, a new card (PageHead): Menu, the way back by the tracker's name and a centred title. The Sidebar opens on every page, H goes to the first tracker, and the shortcuts list greys what doesn't work on the page (Header, ShortcutsDialog). Ask is one centred column with 95-character answers (Transcript), and Programmes, a programme and Work use the tracker's sizes."
   },
   "layout": "files",
   "libraries": [],

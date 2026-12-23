@@ -43,7 +43,7 @@ duo = '<div class="duo">{}</div>'.format
 parts: list[str] = [
     '<header class="mockup-head"><p class="caption mockup-meta">Mockup · 2026-12-23 · Tracker</p>'
     '<h1 class="title-1">Ask, the way back, and Programmes</h1>'
-    '<p class="body">Four questions. Menu works in every window, so press the three lines to see the sidebar on these pages.</p>'
+    '<p class="body"><b>Decided on 2026-12-23: A for all four questions.</b></p><p class="body">Four questions. Menu works in every window, so press the three lines to see the sidebar on these pages.</p>'
     '<p class="body">In every option: Ask shows the document view with no switch, and M or Q opens the sidebar on every page. '
     "H goes to your first tracker from anywhere. B and Esc go back one step.</p></header>",
     question(1, "The top of every page", "How Ask, Programmes, a programme and Progress say where you are and how to get back. Today each has a bare arrow, with the title under it."),
