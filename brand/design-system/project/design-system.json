@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-23T12:57:52Z",
+    "at": "2026-12-23T13:36:57Z",
     "via": "Claude Code",
-    "note": "K397 to K402: every page but the week starts with the tracker's own top line, a new card (PageHead): Menu, the way back by the tracker's name and a centred title. The Sidebar opens on every page, H goes to the first tracker, and the shortcuts list greys what doesn't work on the page (Header, ShortcutsDialog). Ask is one centred column with 95-character answers (Transcript), and Programmes, a programme and Work use the tracker's sizes."
+    "note": "Four cards corrected against the app after K397 to K402: PageHead says which pages put focus on the title and where it centres on Ask, IconButton that Menu starts every page's top line, NewTrackerPage where focus goes as it closes, and ProgrammesPage where it opens from and its name size."
   },
   "layout": "files",
   "libraries": [],

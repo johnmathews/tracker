@@ -69,3 +69,8 @@ The documentation had 19 gaps, most of them in the README, which still said H go
 - The builder asks "Leave without saving?" before Settings opens over it, though nothing is lost.
   Letting dialogs through needs care, because adding a tracker there does leave the builder.
 - App and AppPageHead each work out the tracker the week will rest on. They agree today.
+
+## 7. The fixes shipped
+
+They went to `main` at 14:36 CET (e71daea, ff22a95). CI passed. The builder's question is filed as
+JOH-63. The design system artifact has the four corrected cards.
