@@ -169,7 +169,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       item page, the new tracker page, Ask, sign-up, reset or sign-in), the .dark class, clock
 │                       refresh, sync triggers (focus, visibility, online, minute tick,
 │                       storage), the planner-screens class (§6.6), the one ConfirmHost, and
-│                       on every page H or B for back (K105), L for Labs (K396), Q or X to
+│                       on every page the keys H, B, M, Q, C, T, P, S, L and ? (K399), Q or X to
 │                       close the dialog on top (K395), and Esc
 │                       back from the pages opened from the week (useEscapeBack, K323)
 ├── ConfirmEmail.vue    a confirm-your-email link (#/confirm/<t>), signed in or out: confirms it
@@ -203,8 +203,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       asking, email and password, Read only or Read and change, Cancel and
 │                       Connect; then leaves for Claude's callback
 ├── SettingsPage.vue    the SettingsPage card, at #/settings: in the wide PageDialog on a laptop,
-│   │                   its tabs upright down the left (K339); folded a page with the arrow back
-│   │                   (K311). Either way a tab per
+│   │                   its tabs upright down the left (K339); folded a page under
+│   │                   AppPageHead (K397). Either way a tab per
 │   │                   section (K119, the Tabs primitive), each at #/settings/<tab>:
 │   │                   Appearance (Week title, Marks, Press animation, then Theme, K136,
 │   │                   K205), Daily goal (K85),
@@ -213,14 +213,14 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   └── ConnectionsSection.vue   the Connections row (K74): the MCP address with Copy and how to
 │                       connect Claude, the Apps connected by OAuth, and the personal Tokens
 ├── ProfilePage.vue     the ProfilePage card, at #/profile (K106): in the narrow PageDialog on a
-│                       laptop (K339), folded a page with the arrow back. Then Account
+│                       laptop (K339), folded a page under AppPageHead (K397). Then Account
 │                       (who is signed in, or "Signed in to a demo account"; Sign out through
 │                       useSignOut), Your goals and Your
 │                       limits (K107), each a TextArea that saves when typing pauses
 │                       (useNoteDraft, F18)
 ├── AskPage.vue         #/ask (K67–K71, K83, K84): the SidePanel with the HistoryList, and
-│                       beside it the arrow back, the title with the View switch (Document or
-│                       Conversation, kept per device), the Transcript and the question box with
+│                       beside it AppPageHead (K397), then one centred column: the Transcript (Document; the
+│                       View switch is off, `viewSwitch`, K401) and the question box with
 │                       the QuotaChip; deleting asks in a ConfirmDialog of its own
 ├── ItemPage.vue        the ItemPage card, at #/item/<tracker>/<id> (K64, K319), in the PageDialog
 │   │                   App.vue mounts over the week, compact (K330): the name (a TitleField,
@@ -1229,8 +1229,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   hidden button (reading "Save") turns Edit plan off (K371). No long press, double-click or
   handle opens it (K292). `useShortcuts`
   (`src/composables/shortcuts.ts`) carries the week's keys: E, Esc (full screen first, then Edit
-  plan), F full screen, P Programmes (K178; Print is the browser's ⌘P), S Settings, and A for the new item page of the tracker on show, as the week's + opens it, in
-  both modes, or on a short screen the Add button of the screen showing most (K318, K346), C Ask, T New tracker and D the question that removes the tracker on show (K383;
+  plan), F full screen (Print is the browser's ⌘P), and A for the new item page of the tracker on show, as the week's + opens it, in
+  both modes, or on a short screen the Add button of the screen showing most (K318, K346), D the question that removes the tracker on show (K383;
   D is AppSidebar's), and ← and → for the previous and the next week, unless
   focus is in a grid, a SegmentedControl, tabs, a menu, a list or a slider, which move by the
   arrows themselves (K133). On a touch screen `useWeekSwipe` (`src/composables/weekSwipe.ts`)
@@ -1242,7 +1242,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   `overscroll-behavior-x: none` on the root while the week is mounted), so Back and Forward don't
   fire, and `SidewaysSwipe` moves one week a swipe once it has gone 40px, ignoring its momentum
   with screenSprint's `MomentumWatch` by speed alone (`clicks` false: a late step merged while
-  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H or B for back (K105), L for Settings on Labs (K396)
+  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H for the first tracker, B for back, M and Q for the sidebar, C, T, P and S for their pages (K399), L for Settings on Labs (K396)
   and ? for the list of every shortcut (`ShortcutsDialog`, its content `shortcutList` in
   `src/lib/shortcutList.ts`, K383), signed in, on every page. `ownedElsewhere` leaves a key alone in a field,
   with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. In a dialog, App's Q and X press its × (`dialogForKey`, `closeDialog`, K395). Esc goes
@@ -1750,17 +1750,17 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`.
 - **Settings, Profile and Ask** are pages of their own (`#/settings` with its tabs' `#/settings/<tab>`, `#/profile`, `#/ask`), outside the screens and with
   no bar (K52). On a laptop Settings and Profile open in the PageDialog instead (K339): × closes
-  them, and Esc, Back and the scrim close them too. Folded, and Ask always, each starts with the arrow back, an IconButton link of the `week` size named "Back
-  to the week" with a Tooltip (`back-to-week`, K311, K312), and leaving one returns focus to the bar button
-  that opened it. Ask fills the window (K67, K70): the SidePanel (`h-dvh`) and the page beside it
+  them, and Esc, Back and the scrim close them too. Folded, and Ask always, each starts with AppPageHead (K397): Menu, the way back named by the tracker the week will rest
+  on (`back-to-week`, `data-page-back`) and the title. App mounts a second AppSidebar for these pages
+  with `page` set (K398). Leaving one rests the week on that tracker and puts focus on Menu. Ask fills the window (K67, K70): the SidePanel (`h-dvh`) and the page beside it
   scroll on their own, the page in Settings' rows at about 70% of its sizes (K83:
-  `[data-slot="ask-page"]` in main.css sets smaller `--set-*`, `--set-caption`, `--fs-title`,
-  `--side-panel-w` and `--ask-q-col`), with the question box as the last row, at the page's left
-  edge with nothing beside it. A SegmentedControl named "View" at the end of the title line
-  chooses the Transcript's `view` (K84): Document, the default (rows, layout A), or Conversation
+  `[data-slot="ask-page"]` in main.css sets smaller `--set-*`, `--set-caption`, `--ask-measure`,
+  `--side-panel-w` and `--ask-q-col`), in one centred column as wide as a question and a 95-character answer (K401), with the question
+  box as the last row, as wide as the column. With `viewSwitch`, off in the app, a SegmentedControl
+  named "View" chooses the Transcript's `view` (K84): Document, the default (rows, layout A), or Conversation
   (one centred 760u column, questions in tiles at the right); `localStorage`
   `tracker-ask-view-v1` keeps it per device. Folded, the panel is a
-  drawer opened from beside the arrow back. `#/ask` shows the week while `session.ask` is not
+  drawer opened from the end of the top line. `#/ask` shows the week while `session.ask` is not
   `true`, and drops the address once it is `false`; signing out on either page drops it too.
 
 ### 6.7 Print

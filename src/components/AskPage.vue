@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { ArrowLeft, PanelLeft, Send, Square, SquarePen } from '@lucide/vue'
+import { PanelLeft, Send, Square, SquarePen } from '@lucide/vue'
 import { ASK_COPY, askAgainNote, unsyncedNote } from '@/lib/ask'
 import { useAskStore } from '@/stores/ask'
 import { usePlannerStore } from '@/stores/planner'
 import { useSyncStore } from '@/stores/sync'
 import { readKey, writeKey } from '@/lib/storage'
+import AppPageHead from '@/components/AppPageHead.vue'
 import EmailStatus from '@/components/EmailStatus.vue'
 import SyncStatus from '@/components/SyncStatus.vue'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { HistoryList } from '@/components/ui/history-list'
 import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { QuotaChip } from '@/components/ui/quota-chip'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -28,20 +28,29 @@ const STARTS = [
   'How steady was this month?',
 ] as const
 
+const { viewSwitch = false } = defineProps<{
+  /**
+   * The View switch, Document or Conversation (K84). Off, as the app has it since K401: every
+   * device reads Document, whatever it last picked.
+   */
+  viewSwitch?: boolean
+}>()
+
 const ask = useAskStore()
 const planner = usePlannerStore()
 const sync = useSyncStore()
-const heading = useTemplateRef<HTMLHeadingElement>('heading')
+const heading = useTemplateRef<InstanceType<typeof AppPageHead>>('heading')
 const panel = useTemplateRef<InstanceType<typeof SidePanel>>('panel')
 const panelOpen = ref(true)
 
-/** The two views (K84): Document, the default, and Conversation; each device keeps its own. */
+/** The two views (K84), with the switch on: Document, the default, and Conversation; each device keeps its own. */
 const VIEW_KEY = 'tracker-ask-view-v1'
 const VIEWS = [
   { value: 'document', label: 'Document' },
   { value: 'conversation', label: 'Conversation' },
 ]
 function storedView(): TranscriptView {
+  if (!viewSwitch) return 'document'
   try {
     return JSON.parse(readKey(VIEW_KEY) ?? 'null') === 'conversation' ? 'conversation' : 'document'
   } catch {
@@ -210,11 +219,11 @@ function deleteFocus(): HTMLElement | null {
 <!--
   The Ask page (mockup 261101-ask-page: layout A, history S1, the chip always shown), at #/ask,
   with no Header (K52): the SidePanel with the HistoryList down the left, and the page beside it,
-  each scrolling on its own. The page: Back to the week (with the panel's toggle beside it on a
-  phone), the heading, the Transcript in rows like Settings, then the question box as the last
-  row: "Ask" in the 240u question column, the TextArea and Send (Stop while answering) to its
-  right, and under them the QuotaChip and one line of notes. data-slot="ask-page" gives its
-  controls the Settings page's 60u sizes (main.css).
+  each scrolling on its own. The page: the tracker's own top line (AppPageHead, K397; the panel's
+  toggle at its end on a phone), then one centred column (K401) with the Transcript in rows, each
+  question beside its answer, and the question box as the last row, the TextArea and Send (Stop
+  while answering), and under them the QuotaChip and one line of notes. data-slot="ask-page" gives
+  its sizes (main.css).
 -->
 <template>
   <div data-slot="ask-page" data-testid="ask-page" :data-view="view">
@@ -234,152 +243,138 @@ function deleteFocus(): HTMLElement | null {
         <IconButton label="New conversation" @click="startNew"><SquarePen /></IconButton>
       </template>
       <template #default="{ folded, open, panelId }">
-        <!-- Conversation reads in one centred column, 760u wide (K84); Document uses the page. -->
-        <div
-          class="flex flex-col px-(--screen-pad-x) pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)] folded:pt-5"
-          :class="
-            view === 'conversation' &&
-            'mx-auto w-full max-w-[calc(var(--u)*760+2*var(--screen-pad-x))] folded:max-w-none'
-          "
-        >
-          <SyncStatus />
-          <EmailStatus />
-          <div class="flex items-center gap-1 self-start">
-            <Tooltip text="Back to the week">
+        <div class="flex flex-col px-(--screen-pad-x) pb-[calc(var(--u)*64)]">
+          <AppPageHead ref="heading" title="Ask">
+            <template v-if="folded" #end>
               <IconButton
-                label="Back to the week"
-                href="#/"
+                label="Show history"
                 size="week"
-                class="-ml-3 text-ink-secondary hover:text-ink"
-                data-testid="back-to-week"
-                data-page-back
-              >
-                <ArrowLeft />
-              </IconButton>
-            </Tooltip>
-            <IconButton
-              v-if="folded"
-              label="Show history"
-              :aria-expanded="open ? 'true' : 'false'"
-              :aria-controls="panelId"
-              class="-ml-2"
-              data-testid="ask-panel-toggle"
-              @click="panelOpen = true"
-              ><PanelLeft
-            /></IconButton>
-          </div>
-          <!-- The title line: the heading, and the View switch at its end (K84). -->
+                :aria-expanded="open ? 'true' : 'false'"
+                :aria-controls="panelId"
+                class="-mr-[calc((var(--week-ib)-var(--week-ib-icon))/2)] text-ink-secondary hover:text-ink"
+                data-testid="ask-panel-toggle"
+                @click="panelOpen = true"
+                ><PanelLeft
+              /></IconButton>
+            </template>
+          </AppPageHead>
+          <!-- One centred column (K401): Document's as wide as the question's column and an answer
+               of 95 characters (--ask-measure, main.css), the question box as wide as the two;
+               Conversation's 760u (K84). -->
           <div
-            class="mt-[calc(var(--u)*12)] mb-[calc(var(--u)*28)] flex flex-wrap items-center justify-between gap-x-[calc(var(--u)*24)] gap-y-[calc(var(--u)*12)] folded:mb-5"
+            data-testid="ask-column"
+            class="mx-auto w-full text-(length:--set-text) folded:max-w-none"
+            :class="
+              view === 'conversation'
+                ? 'max-w-[calc(var(--u)*760)]'
+                : 'max-w-[calc(var(--ask-q-col)+var(--u)*24+var(--ask-measure))]'
+            "
           >
-            <h1
-              ref="heading"
-              tabindex="-1"
-              class="title-1 text-(length:--fs-title) leading-tight text-ink focus:outline-none"
-            >
-              Ask
-            </h1>
-            <SegmentedControl
-              v-model="viewChoice"
-              ariaLabel="View"
-              :options="VIEWS"
-              data-testid="ask-view"
-            />
-          </div>
-
-          <div
-            v-if="ask.turns.length === 0"
-            data-testid="ask-empty"
-            class="grid max-w-[72ch] gap-[calc(var(--u)*16)] pb-[calc(var(--u)*28)] text-(length:--set-text)"
-          >
-            <p class="body text-(length:--set-text) leading-normal text-ink-secondary">
-              Ask about your training and food. Answers read your last eight weeks{{
-                noGoals ? '.' : ', and your goals and limits in Profile.'
-              }}
-            </p>
-            <p
-              v-if="noGoals"
-              class="body text-(length:--set-text) leading-normal text-ink-secondary"
-            >
-              Your goals in Profile are empty, so answers can only compare you with the times a week
-              you set.
-              <TextLink href="#/profile" class="font-semibold">Add your goals</TextLink>
-            </p>
-            <div class="flex flex-wrap gap-[calc(var(--u)*10)]">
-              <Button
-                v-for="start in STARTS"
-                :key="start"
-                data-ask-start
-                :disabled="closed || answering"
-                @click="ask.ask(start)"
-                >{{ start }}</Button
-              >
-            </div>
-          </div>
-
-          <Transcript :turns="ask.turns" :view="view" @retry="ask.retry" />
-          <InlineMessage
-            v-if="offline"
-            tone="info"
-            data-testid="ask-offline"
-            class="mb-[calc(var(--u)*28)]"
-            >{{ ASK_COPY.offline }}</InlineMessage
-          >
-          <InlineMessage
-            v-if="ask.notice"
-            tone="info"
-            data-testid="ask-notice"
-            class="mb-[calc(var(--u)*28)]"
-            >{{ ask.notice }}</InlineMessage
-          >
-
-          <!-- The question box, at the page's left edge with nothing beside it (K83). -->
-          <form
-            data-testid="ask-form"
-            aria-label="Ask"
-            class="border-t border-line pt-[calc(var(--u)*28)] folded:pt-5"
-            @submit.prevent="submit"
-          >
-            <div
-              class="grid max-w-[calc(var(--u)*900)] min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-[calc(var(--u)*12)] folded:grid-cols-[minmax(0,1fr)]"
-            >
-              <TextArea
-                v-model="ask.draft"
-                label="Your question"
-                rows="3"
-                data-testid="ask-question"
-                :disabled="closed"
-                @keydown="onKeydown"
+            <SyncStatus />
+            <EmailStatus />
+            <div v-if="viewSwitch" class="mb-[calc(var(--u)*16)] flex justify-center">
+              <SegmentedControl
+                v-model="viewChoice"
+                ariaLabel="View"
+                :options="VIEWS"
+                data-testid="ask-view"
               />
-              <Button
-                data-testid="ask-send"
-                :type="answering ? 'button' : 'submit'"
-                :variant="answering ? 'secondary' : 'primary'"
-                :disabled="!answering && closed"
-                @click="answering && ask.stop()"
+            </div>
+
+            <div
+              v-if="ask.turns.length === 0"
+              data-testid="ask-empty"
+              class="grid max-w-[72ch] gap-[calc(var(--u)*16)] pb-[calc(var(--u)*28)] text-(length:--set-text)"
+            >
+              <p class="body text-(length:--set-text) leading-normal text-ink-secondary">
+                Ask about your training and food. Answers read your last eight weeks{{
+                  noGoals ? '.' : ', and your goals and limits in Profile.'
+                }}
+              </p>
+              <p
+                v-if="noGoals"
+                class="body text-(length:--set-text) leading-normal text-ink-secondary"
               >
-                <template v-if="answering"><Square :stroke-width="1.5" />Stop</template>
-                <template v-else><Send :stroke-width="1.5" />Send</template>
-              </Button>
-              <div
-                class="col-span-full flex flex-wrap items-center justify-between gap-x-[calc(var(--u)*16)] gap-y-[calc(var(--u)*8)]"
-              >
-                <QuotaChip
-                  v-if="ask.remaining !== null && ask.limit !== null"
-                  data-testid="ask-quota"
-                  class="text-(length:--set-caption)"
-                  :remaining="ask.remaining"
-                  :limit="ask.limit"
-                />
-                <p
-                  data-testid="ask-note"
-                  class="caption text-(length:--set-caption) leading-[1.4] text-ink-secondary"
+                Your goals in Profile are empty, so answers can only compare you with the times a
+                week you set.
+                <TextLink href="#/profile" class="font-semibold">Add your goals</TextLink>
+              </p>
+              <div class="flex flex-wrap gap-[calc(var(--u)*10)]">
+                <Button
+                  v-for="start in STARTS"
+                  :key="start"
+                  data-ask-start
+                  :disabled="closed || answering"
+                  @click="ask.ask(start)"
+                  >{{ start }}</Button
                 >
-                  {{ note }}
-                </p>
               </div>
             </div>
-          </form>
+
+            <Transcript :turns="ask.turns" :view="view" @retry="ask.retry" />
+            <InlineMessage
+              v-if="offline"
+              tone="info"
+              data-testid="ask-offline"
+              class="mb-[calc(var(--u)*28)]"
+              >{{ ASK_COPY.offline }}</InlineMessage
+            >
+            <InlineMessage
+              v-if="ask.notice"
+              tone="info"
+              data-testid="ask-notice"
+              class="mb-[calc(var(--u)*28)]"
+              >{{ ask.notice }}</InlineMessage
+            >
+
+            <!-- The question box, as wide as the column, with nothing beside it (K83, K401). -->
+            <form
+              data-testid="ask-form"
+              aria-label="Ask"
+              class="border-t border-line pt-[calc(var(--u)*28)] folded:pt-5"
+              @submit.prevent="submit"
+            >
+              <div
+                class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-[calc(var(--u)*12)] folded:grid-cols-[minmax(0,1fr)]"
+              >
+                <TextArea
+                  v-model="ask.draft"
+                  label="Your question"
+                  rows="3"
+                  data-testid="ask-question"
+                  :disabled="closed"
+                  @keydown="onKeydown"
+                />
+                <Button
+                  data-testid="ask-send"
+                  :type="answering ? 'button' : 'submit'"
+                  :variant="answering ? 'secondary' : 'primary'"
+                  :disabled="!answering && closed"
+                  @click="answering && ask.stop()"
+                >
+                  <template v-if="answering"><Square :stroke-width="1.5" />Stop</template>
+                  <template v-else><Send :stroke-width="1.5" />Send</template>
+                </Button>
+                <div
+                  class="col-span-full flex flex-wrap items-center justify-between gap-x-[calc(var(--u)*16)] gap-y-[calc(var(--u)*8)]"
+                >
+                  <QuotaChip
+                    v-if="ask.remaining !== null && ask.limit !== null"
+                    data-testid="ask-quota"
+                    class="text-(length:--set-caption)"
+                    :remaining="ask.remaining"
+                    :limit="ask.limit"
+                  />
+                  <p
+                    data-testid="ask-note"
+                    class="caption text-(length:--set-caption) leading-[1.4] text-ink-secondary"
+                  >
+                    {{ note }}
+                  </p>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
       </template>
     </SidePanel>

@@ -55,11 +55,11 @@ const QUESTION = {
     'body justify-self-end max-w-[85%] rounded-lg bg-tile px-[calc(var(--u)*16)] py-[calc(var(--u)*12)] text-(length:--set-text) leading-[1.45] wrap-anywhere text-ink folded:max-w-[92%]',
 } as const
 
-/** The answer's text from the Transcript card: the page's body size at a reading measure. */
+/** The answer's text from the Transcript card: the page's body size at a reading measure, or the page's own (`--answer-measure`: Ask's 95 characters, K401). */
 const ANSWER = [
   'min-w-0 text-(length:--set-text) leading-[1.55] wrap-break-word text-ink',
-  '[&>*]:mb-[0.6em] [&>:last-child]:mb-0 [&_p]:max-w-[68ch]',
-  '[&_ol]:max-w-[64ch] [&_ol]:list-decimal [&_ol]:pl-[1.2em] [&_ul]:max-w-[64ch] [&_ul]:list-disc [&_ul]:pl-[1.2em] [&_li]:my-[0.2em]',
+  '[&>*]:mb-[0.6em] [&>:last-child]:mb-0 [&_p]:max-w-[var(--answer-measure,68ch)]',
+  '[&_ol]:max-w-[var(--answer-measure,64ch)] [&_ol]:list-decimal [&_ol]:pl-[1.2em] [&_ul]:max-w-[var(--answer-measure,64ch)] [&_ul]:list-disc [&_ul]:pl-[1.2em] [&_li]:my-[0.2em]',
   '[&_strong]:font-semibold',
   '[&_a]:rounded-[2px] [&_a]:underline [&_a]:decoration-1 [&_a]:underline-offset-3 [&_a:hover]:decoration-2',
   '[&_code]:rounded-sm [&_code]:bg-tile [&_code]:px-[0.25em] [&_code]:text-[0.9em]',

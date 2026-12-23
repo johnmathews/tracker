@@ -1,5 +1,5 @@
 // Esc is a back button (K323): on every page opened from the week (Ask, a Work page, and Settings
-// and Profile folded), Esc does what the page's Back arrow does, back to the week with focus on
+// and Profile folded), Esc does what the page's way back (PageHead, K397) does, back to the week with focus on
 // Menu, whose sidebar opened the page (K369, K373). On a laptop Settings and Profile are dialogs
 // (K339), which Esc closes the same way. An Esc that a confirm uses stays its own: the page stays,
 // and the next Esc goes back.

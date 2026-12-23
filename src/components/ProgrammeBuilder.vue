@@ -21,7 +21,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { Check, ChevronLeft, CircleAlert, CloudOff, LoaderCircle, Plus } from '@lucide/vue'
+import { Check, CircleAlert, CloudOff, LoaderCircle, Plus } from '@lucide/vue'
 import { useConfirm } from '@/composables/useConfirm'
 import type { Problem } from '@/lib/api'
 import {
@@ -60,7 +60,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper } from '@/components/ui/stepper'
 import { TextArea } from '@/components/ui/text-area'
 import { TextField } from '@/components/ui/text-field'
-import { TextLink } from '@/components/ui/text-link'
+import AppPageHead from '@/components/AppPageHead.vue'
 
 const props = defineProps<{
   /** The library programme to change (`#/programmes/<id>/edit`), or null for a new one. */
@@ -622,37 +622,31 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
 <template>
   <div
     ref="page"
-    class="flex flex-col pt-[calc(var(--u)*28)] pb-56"
+    class="flex flex-col pb-56"
+    data-page-column
     data-slot="item-page"
     data-testid="programme-builder"
     :aria-labelledby="ids.title"
   >
-    <TextLink
-      :href="PROGRAMMES_HREF"
-      class="inline-flex items-center gap-1.5 self-start text-(length:--set-text) [&_svg]:size-(--set-icon)"
-      data-testid="builder-back"
-      data-page-back
-      @click="onBack"
-      ><ChevronLeft :stroke-width="1.5" aria-hidden="true" />Back to programmes</TextLink
+    <AppPageHead
+      :title="programmeId === null ? 'New programme' : loaded ? loadedName : 'Edit programme'"
+      :heading-id="ids.title"
+      programmes
+      back-testid="builder-back"
+      @back="onBack"
     >
-    <p
-      class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary"
-    >
-      {{ programmeId === null || !loaded ? 'Programmes' : 'Edit programme' }}
-    </p>
-    <h1
-      :id="ids.title"
-      class="title-1 mt-[calc(var(--u)*4)] min-w-0 text-(length:--fs-title) leading-tight break-words text-ink"
-    >
-      {{ programmeId === null ? 'New programme' : loaded ? loadedName : 'Edit programme' }}
-    </h1>
-    <p
-      v-if="hasRun"
-      class="body mt-1 text-(length:--set-text) leading-[1.45] text-ink-secondary"
-      data-testid="builder-runs"
-    >
-      Runs already started keep their own copy.
-    </p>
+      <p
+        v-if="programmeId !== null && loaded"
+        class="body mt-1.5 text-(length:--set-text) leading-[1.45] text-ink-secondary"
+      >
+        Edit programme<template v-if="hasRun"
+          >.
+          <span data-testid="builder-runs"
+            >Runs already started keep their own copy.</span
+          ></template
+        >
+      </p>
+    </AppPageHead>
     <InlineMessage v-if="loadError" tone="error" class="mt-4">{{ loadError }}</InlineMessage>
 
     <div

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ArrowLeft } from '@lucide/vue'
 import {
   computed,
   inject,
@@ -13,12 +12,11 @@ import {
 import { useTrackersStore } from '@/stores/trackers'
 import { useSyncStore } from '@/stores/sync'
 import { BODY, H2, ROW } from '@/lib/itemPage'
-import { backToWeek, leaveForWeek } from '@/lib/routes'
+import { leaveForWeek } from '@/lib/routes'
 import { MAX_TRACKERS, MAX_TRACKER_NAME } from '@/lib/trackers'
 import { TRACKER_KINDS, TRACKER_TYPES, type TrackerTypeId } from '@/lib/trackerTypes'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
+import AppPageHead from '@/components/AppPageHead.vue'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextField } from '@/components/ui/text-field'
@@ -153,9 +151,9 @@ async function add(): Promise<void> {
   New tracker (K124, K322): Edit plan's Add tracker opens it at #/new-tracker. On a laptop it is a
   PageDialog over Edit plan (Dialog card, Page; mockup 261217-modals-and-fields, Q3 A): the
   dialog's title and × head it, the account's trackers list in a column at its left, the form to
-  their right, and Cancel and Add tracker sit at its foot. Folded it is a page of its own, framed
-  like the new item page: Back to the week at the head's start, Cancel and Add tracker at its end,
-  then "New tracker" over the Name field, and the list under the form. Escape goes back in both. A
+  their right, and Cancel and Add tracker sit at its foot. Folded it is a page of its own under
+  the page's top line (AppPageHead, K397), Cancel and Add tracker at its end, then the form, and
+  the list under it. Escape goes back in both. A
   Kind row holds a SegmentedControl of the registry's kinds (the row's heading names it, so it has
   no label of its own), then one plain sentence for the chosen kind: what you log (K128). The list
   ends with the new tracker on `tile`, its name and kind following the form. Nothing is saved
@@ -165,10 +163,21 @@ async function add(): Promise<void> {
   <div
     ref="root"
     class="flex flex-col"
-    :class="dialog ? 'pt-[calc(var(--u)*12)]' : 'pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]'"
+    :class="dialog ? 'pt-[calc(var(--u)*12)]' : 'pb-[calc(var(--u)*64)]'"
+    :data-page-column="dialog ? undefined : ''"
     data-slot="item-page"
     data-testid="new-tracker-page"
   >
+    <AppPageHead v-if="!dialog" title="New tracker">
+      <template #end>
+        <div class="flex items-center gap-1">
+          <Button variant="quiet" data-testid="new-tracker-cancel" @click="leave">Cancel</Button>
+          <Button type="submit" :form="ids.form" variant="primary" data-testid="new-tracker-add"
+            >Add tracker</Button
+          >
+        </div>
+      </template>
+    </AppPageHead>
     <div
       :class="
         dialog
@@ -183,39 +192,8 @@ async function add(): Promise<void> {
         novalidate
         @submit.prevent="add"
       >
-        <template v-if="!dialog">
-          <div
-            class="flex flex-wrap items-center justify-between gap-x-[calc(var(--u)*16)] gap-y-2"
-          >
-            <Tooltip text="Back to the week">
-              <IconButton
-                label="Back to the week"
-                href="#/"
-                size="week"
-                class="-ml-3 self-center text-ink-secondary hover:text-ink"
-                data-testid="back-to-week"
-                @click="backToWeek"
-              >
-                <ArrowLeft />
-              </IconButton>
-            </Tooltip>
-            <div class="flex items-center gap-[calc(var(--u)*12)]">
-              <Button variant="quiet" data-testid="new-tracker-cancel" @click="leave"
-                >Cancel</Button
-              >
-              <Button type="submit" variant="primary" data-testid="new-tracker-add"
-                >Add tracker</Button
-              >
-            </div>
-          </div>
-          <h1
-            class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary"
-          >
-            New tracker
-          </h1>
-        </template>
         <!-- In the dialog: Cancel and Add tracker at its foot, Add tracker submitting this form. -->
-        <Teleport v-else-if="dialog.foot" defer :to="dialog.foot">
+        <Teleport v-if="dialog?.foot" defer :to="dialog.foot">
           <Button variant="quiet" data-testid="new-tracker-cancel" @click="leave">Cancel</Button>
           <Button type="submit" :form="ids.form" variant="primary" data-testid="new-tracker-add"
             >Add tracker</Button
@@ -229,7 +207,6 @@ async function add(): Promise<void> {
           :maxlength="MAX_TRACKER_NAME"
           autocomplete="off"
           class="mb-[calc(var(--u)*28)] w-full max-w-[max(20rem,calc(var(--u)*560))]"
-          :class="dialog ? 'mt-0' : 'mt-[calc(var(--u)*12)]'"
           data-testid="new-tracker-name"
           @update:model-value="onName"
         />

@@ -927,7 +927,7 @@ describe('the Settings page', () => {
     expect(doc().get(PANEL).get('[role="tab"][aria-selected="true"]').text()).toBe('Labs')
   })
 
-  it('stays a page when folded: the arrow back, the heading, the tabs in a row (K339)', async () => {
+  it('stays a page when folded: the way back by name, the heading, the tabs in a row (K339, K397)', async () => {
     fold()
     mountApp()
     await openSettings()
@@ -941,7 +941,7 @@ describe('the Settings page', () => {
     // The week is off screen, and the bar with it.
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="edit-plan-button"]').exists()).toBe(false)
-    expect(wrapper.get(PANEL).get('a[href="#/"]').attributes('aria-label')).toBe('Back to the week')
+    expect(wrapper.get(PANEL).get('a[href="#/"]').attributes('aria-label')).toBe('Back to Strength')
     await backToWeek()
     expect(wrapper.find(PANEL).exists()).toBe(false)
     expect(document.activeElement).toBe(bandMenu().element)

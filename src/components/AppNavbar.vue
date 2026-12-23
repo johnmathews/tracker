@@ -2,12 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useId, watch } from 'vue'
 import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
-import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
 import { FOLDED } from '@/components/ui/side-panel'
 import { MAX_TRACKER_NAME } from '@/lib/trackers'
-import { ASK_HREF, NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
 import { Button } from '@/components/ui/button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { IconButton } from '@/components/ui/icon-button'
@@ -19,11 +17,11 @@ import { useFullscreen } from '@/composables/fullscreen'
 import { screenInView } from '@/composables/screenSprint'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
-import { dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
+import { useShortcuts } from '@/composables/shortcuts'
 import { useWeekSwipe } from '@/composables/weekSwipe'
 import { playNameSlide } from '@/lib/nameSlide'
 import SidebarToggle from '@/components/SidebarToggle.vue'
-import { focusSidebarToggle, openSidebarByKey } from '@/composables/sidebar'
+import { focusSidebarToggle } from '@/composables/sidebar'
 
 const props = defineProps<{
   /**
@@ -36,7 +34,6 @@ const props = defineProps<{
 }>()
 
 const store = usePlannerStore()
-const session = useSessionStore()
 const header = ref<HTMLElement | null>(null)
 /**
  * Names under the icons (Settings › Labs, K336): each action and the edit toggle show their names
@@ -268,28 +265,6 @@ defineExpose({
   show,
 })
 
-/** Settings is a page of its own (#/settings, its first tab); App shows it on the hash change. */
-function openSettings(): void {
-  location.hash = settingsHref()
-}
-
-/** Programmes (spec §9.1): a page of its own (#/programmes), like Settings. */
-function openProgrammes(): void {
-  location.hash = PROGRAMMES_HREF
-}
-
-/** Ask (K383), once the API answers questions; until then C does nothing. */
-function openAsk(): boolean {
-  if (session.ask !== true) return false
-  location.hash = ASK_HREF
-  return true
-}
-
-/** The new tracker page (K383), as the sidebar's New tracker. */
-function openNewTracker(): void {
-  location.hash = NEW_TRACKER_HREF
-}
-
 /** The skip link's address: the first tracker the week shows (K123). */
 const firstHeading = computed(() => {
   const first = trackers.shown[0]
@@ -325,24 +300,16 @@ function weekBy(move: () => void): () => boolean {
   }
 }
 
-/** M and Q (K376): the sidebar, with focus off what a press left it on, so it never comes back. */
-function openByKey(): boolean {
-  dropPointerFocus()
-  return openSidebarByKey()
-}
-
 // The week's keys (K91): E in and out of Edit plan, Esc out of full screen and then out of Edit
-// plan, F full screen, P Programmes (K178) and S Settings, as their buttons do. Print has no key
-// of its own: ⌘P or Ctrl+P is the browser's, and prints the same page. A adds to the tracker on
-// show, on the week and in Edit plan (K346). C opens Ask and T the new tracker page; D, the
-// sidebar's (AppSidebar), asks to remove the tracker on show, and ? lists them all (App; K383).
-// ← and → go to the previous and the next week (K133). M and Q open and close the sidebar; every
-// other key closes an open sidebar and does its work, but for Esc, which only closes it (K376).
+// plan and F full screen. Print has no key of its own: ⌘P or Ctrl+P is the browser's, and prints
+// the same page. A adds to the tracker on show, on the week and in Edit plan (K346); D, the
+// sidebar's (AppSidebar), asks to remove it (K383). ← and → go to the previous and the next week
+// (K133). The keys of every page (C, H, L, M, P, Q, S, T, B, ?) are App's (K399). Any key but M and
+// Q closes an open sidebar and does its work, and Esc only closes it (K376).
 useShortcuts(() => ({
   arrowleft: weekBy(store.prevWeek),
   arrowright: weekBy(store.nextWeek),
   a: addHere,
-  c: openAsk,
   e: toggleEditPlan,
   escape: () => {
     if (fullscreen.active.value) void fullscreen.toggle()
@@ -351,11 +318,6 @@ useShortcuts(() => ({
     else return false
   },
   f: fullscreen.supported ? () => void fullscreen.toggle() : undefined,
-  m: openByKey,
-  q: openByKey,
-  p: openProgrammes,
-  s: openSettings,
-  t: openNewTracker,
 }))
 
 // On a touch screen, and with two fingers on a trackpad, a sideways swipe does what ← and → do

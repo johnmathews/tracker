@@ -620,7 +620,15 @@
           font-size: 18px;
         }
       }
-    </style>
+      /* The page's top line (PageHead card, K397): Menu, then the way back by name. */
+  .ph-line { display: flex; align-items: center; gap: 4px; align-self: stretch; }
+  .ph-line > svg { flex: none; width: 26px; height: 26px; color: var(--ink-secondary); }
+  .ph-line .back { width: auto; margin: 0; padding: 0 10px; gap: 8px; font: 600 16px/1.3 var(--font-sans); text-decoration: none; color: var(--ink-secondary); }
+  .ph-line .back svg { width: 19px; height: 19px; }
+  .ph-line ~ h1, .ph-line ~ .titleline, .ph-line ~ .title, .ph-line ~ .type, .ph-line ~ .meta { align-self: center; justify-content: center; text-align: center; }
+  /* On a laptop the title stands on the line. */
+  @media (min-width: 760px) { .ph-line { height: 48px; } .ph-line ~ .titleline, .ph-line ~ h1 { margin-top: -48px; pointer-events: none; } }
+</style>
   </head>
   <body>
     <p class="variant label">
@@ -631,7 +639,7 @@
     </p>
     <div class="stage">
       <main class="page" data-testid="programme-overview">
-        <a class="back" href="#" data-testid="back-to-week" aria-label="Back to the week"
+        <div class="ph-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><a class="back" href="#" data-testid="back-to-week" aria-label="Back to Strength &amp; Mobility"
           ><svg
             class="i"
             viewBox="0 0 24 24"
@@ -644,11 +652,10 @@
           >
             <path d="m12 19-7-7 7-7" />
             <path d="M19 12H5" /></svg
-        ></a>
-        <p class="type">Programme</p>
+        ><span>Strength &amp; Mobility</span></a></div>
         <div class="titleline"><h1 id="o1-title">Beginner 5×5</h1></div>
         <p class="meta" data-testid="programme-meta">
-          <b>Week 4 of 8.</b> Started Mon 23 Nov, ends Sun 17 Jan.
+          Programme. <b>Week 4 of 8.</b> Started Mon 23 Nov, ends Sun 17 Jan.
         </p>
         <div class="tabs" role="tablist" aria-label="Programme" data-tabs>
           <button
@@ -849,7 +856,6 @@
     </p>
     <div class="stage">
       <div class="page">
-        <p class="type">Programme</p>
         <div class="titleline"><h1>Beginner 5×5</h1></div>
         <p class="meta" data-testid="programme-meta">
           Paused since Wed 16 Dec, in week 4 of 8. Resume it when you’re ready.
@@ -954,9 +960,8 @@
     </p>
     <div class="stage previewing">
       <div class="page" data-testid="programme-overview" data-previewing>
-        <p class="type">Programme</p>
         <div class="titleline"><h1>Beginner 5×5</h1></div>
-        <p class="meta"><b>Week 4 of 8.</b> Started Mon 23 Nov, ends Sun 17 Jan.</p>
+        <p class="meta">Programme. <b>Week 4 of 8.</b> Started Mon 23 Nov, ends Sun 17 Jan.</p>
         <div data-grid="preview"></div>
       </div>
       <div

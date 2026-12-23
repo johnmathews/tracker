@@ -8,7 +8,7 @@
 // /api is mocked with replies saved from the real API (e2e/fixtures/programmes/generate.py): the
 // story runs on Thu 12 Nov 2026, so Monday and Tuesday of its week are locked (spec §8).
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 import {
   THEMES,
   expectNoAxeViolations,
@@ -426,7 +426,8 @@ test('a second account copies from the shared library, and sees no publishing', 
 test('the page sits in a centred column on a wide screen (K176)', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
   await openLibrary(page, 'bob')
-  const box = (await page.getByTestId('programmes-page').boundingBox())!
+  // The top line runs the window's width (K397); the tabs show the column under it.
+  const box = (await page.getByRole('tablist').boundingBox())!
   const left = box.x
   const right = 1920 - (box.x + box.width)
   expect(Math.abs(left - right)).toBeLessThan(2)
@@ -951,4 +952,33 @@ test.describe('on a phone, 390 × 844, with the keyboard up (K355)', () => {
     const card = (await sheet.boundingBox())!
     expect(Math.abs(card.y - (844 - card.y - card.height))).toBeLessThan(2)
   })
+})
+
+test('the Library is at the tracker’s sizes, every button on a line as tall as the next (K402)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openStory(page, { account: 'admin' })
+  const name = page.getByTestId('item-name').first()
+  await expect(name).toBeVisible()
+  const size = (l: Locator) => l.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  const week = await size(name)
+  await pickInSidebar(page, 'sidebar-programmes')
+  await page.getByTestId('programmes-tab-library').click()
+  const row = page.locator(`[data-testid="library-programme"][data-programme="${PROGRAMME}"]`)
+  await settle(page)
+  expect(await size(row.getByRole('heading').first())).toBeCloseTo(week, 1)
+  const start = (await row.getByTestId('library-start').boundingBox())!
+  // u is 1.125 here: the activity modal's 36u.
+  expect(start.height).toBeCloseTo(40.5, 0)
+  for (const id of ['library-edit', 'library-duplicate', 'library-delete', 'library-more']) {
+    const b = (await row.getByTestId(id).boundingBox())!
+    expect(b.height, id).toBeCloseTo(start.height, 0)
+    expect(b.y, id).toBeCloseTo(start.y, 0)
+  }
+  await page.getByTestId('programmes-tab-add').click()
+  await settle(page)
+  const build = (await page.getByTestId('add-build').boundingBox())!
+  expect(build.height).toBeCloseTo(start.height, 0)
+  expect(build.width).toBeLessThan(300)
 })

@@ -50,6 +50,7 @@ import AnswerProgressSection from './sections/AnswerProgressSection.vue'
 import QuotaChipSection from './sections/QuotaChipSection.vue'
 import SidePanelSection from './sections/SidePanelSection.vue'
 import SidebarSection from './sections/SidebarSection.vue'
+import PageHeadSection from './sections/PageHeadSection.vue'
 import HistoryListSection from './sections/HistoryListSection.vue'
 import ShortcutsDialogSection from './sections/ShortcutsDialogSection.vue'
 
@@ -436,6 +437,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'The app’s actions in a drawer from the left over the week, opened by Menu for everyone: the tracker on show’s under its name, then every tracker’s, then the person’s at the foot (K369, K373); on a phone on its side, a column per group (K374).',
     component: SidebarSection,
+  },
+  {
+    id: 'sg-page-head',
+    title: 'PageHead',
+    summary:
+      'The top of every page but the week: Menu, the way back by name, and the page’s title centred on the line (K397).',
+    component: PageHeadSection,
   },
   {
     id: 'sg-history-list',

@@ -414,13 +414,13 @@ function cellClass(column: Column, last: boolean): string[] {
               class="group text-ink no-underline"
               data-slot="programme-activity"
               ><span
-                class="block text-[max(20px,calc(var(--u)*22))] leading-tight font-semibold wrap-anywhere group-hover:underline group-hover:decoration-2 group-hover:underline-offset-3 folded:text-[calc(var(--n)*18)]"
+                class="block text-(length:--page-name) leading-tight font-semibold wrap-anywhere group-hover:underline group-hover:decoration-2 group-hover:underline-offset-3"
                 >{{ row.name }}</span
               ></a
             >
             <span
               v-else
-              class="block text-[max(20px,calc(var(--u)*22))] leading-tight font-semibold wrap-anywhere folded:text-[calc(var(--n)*18)]"
+              class="block text-(length:--page-name) leading-tight font-semibold wrap-anywhere"
               >{{ row.name }}</span
             >
             <span class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">

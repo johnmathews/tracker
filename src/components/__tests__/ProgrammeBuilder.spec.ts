@@ -234,7 +234,9 @@ afterEach(() => {
 describe('a new programme (spec B1)', () => {
   it('opens empty, with its head, its sections and the weeks waiting for a plan', async () => {
     await openNew()
-    expect(builder().text()).toContain('Back to programmes')
+    expect(wrapper.get('[data-testid="builder-back"]').attributes('aria-label')).toBe(
+      'Back to Programmes',
+    )
     expect(builder().get('h1').text()).toBe('New programme')
     expect(builder().text()).toContain('Programmes')
     expect(wrapper.find('[data-testid="builder-runs"]').exists()).toBe(false)

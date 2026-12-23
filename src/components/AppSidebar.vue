@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount } from 'vue'
 import {
   Check,
   CircleUserRound,
+  House,
   LayersPlus,
   LibraryBig,
   MessageCircle,
@@ -16,7 +17,7 @@ import {
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
-import { ASK_HREF, NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
+import { ASK_HREF, HOME_HREF, NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar'
 import {
   SIDEBAR_KEYS,
@@ -35,6 +36,14 @@ import { dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
 
+const props = defineProps<{
+  /**
+   * The page it opens over, where that isn't the week (K398): what acts on a tracker is left out,
+   * Home and Ask come first, and the page's own item is marked.
+   */
+  page?: string
+}>()
+
 const store = usePlannerStore()
 const session = useSessionStore()
 const trackers = useTrackersStore()
@@ -42,9 +51,11 @@ const deleteTracker = useDeleteTracker()
 /** The tracker on show (K115): the one its group acts on, followed as the screens move. */
 const { onShow, show } = useTrackerOnShow()
 const links = useTrackerLinks(() => onShow.value)
-const here = computed(() => trackers.shown.find((t) => t.id === onShow.value) ?? null)
+const here = computed(() =>
+  props.page ? null : (trackers.shown.find((t) => t.id === onShow.value) ?? null),
+)
 
-// A page with no week (Settings, Profile) takes the sidebar away: it is closed when it comes back.
+// The week and the other pages each have their own: it is closed when the page changes.
 onBeforeUnmount(() => {
   sidebarOpen.value = false
 })
@@ -159,6 +170,9 @@ useShortcuts(() => ({
   library (K178) and S; Print… has none, ⌘P is the browser's. Each works with the sidebar open,
   which closes first; M or Q opens and closes it (K372, K376), and ? lists them all (K383). On a
   short screen each tracker's line has its own Menu, which opens the sidebar for that tracker (K374).
+  On every other page (`page`, K398) it leaves out what acts on a tracker and Print…: "Go to" (Home,
+  Ask), "Manage trackers" (New tracker, Programmes library) and the foot, the page's own item on
+  the tile.
 -->
 <template>
   <Sidebar
@@ -192,6 +206,20 @@ useShortcuts(() => ({
         ><template #icon><TrendingUp /></template>{{ progress.name }}</SidebarItem
       >
     </SidebarGroup>
+    <SidebarGroup v-if="page" label="Go to">
+      <SidebarItem :href="HOME_HREF" keys="H" data-testid="sidebar-home" @select="pick"
+        ><template #icon><House /></template>Home</SidebarItem
+      >
+      <SidebarItem
+        v-if="session.ask === true"
+        :href="ASK_HREF"
+        keys="C"
+        :current="page === 'ask'"
+        data-testid="sidebar-ask"
+        @select="pick"
+        ><template #icon><MessageCircle /></template>Ask</SidebarItem
+      >
+    </SidebarGroup>
     <SidebarGroup label="Manage trackers">
       <SidebarItem
         :href="NEW_TRACKER_HREF"
@@ -200,7 +228,12 @@ useShortcuts(() => ({
         @select="pick"
         ><template #icon><LayersPlus /></template>New tracker</SidebarItem
       >
-      <SidebarItem :href="PROGRAMMES_HREF" keys="P" data-testid="sidebar-programmes" @select="pick"
+      <SidebarItem
+        :href="PROGRAMMES_HREF"
+        keys="P"
+        :current="page === 'programmes'"
+        data-testid="sidebar-programmes"
+        @select="pick"
         ><template #icon><LibraryBig /></template>Programmes library</SidebarItem
       >
       <SidebarItem
@@ -216,22 +249,28 @@ useShortcuts(() => ({
       <SidebarGroup label="You" label-hidden>
         <!-- With no tracker on show there is no group for it above. -->
         <SidebarItem
-          v-if="!here && session.ask === true"
+          v-if="!page && !here && session.ask === true"
           :href="ASK_HREF"
           keys="C"
           data-testid="sidebar-ask"
           @select="pick"
           ><template #icon><MessageCircle /></template>Ask</SidebarItem
         >
-        <SidebarItem data-testid="sidebar-print" @select="print"
+        <SidebarItem v-if="!page" data-testid="sidebar-print" @select="print"
           ><template #icon><Printer /></template>Print…</SidebarItem
         >
-        <SidebarItem :href="settingsHref()" keys="S" data-testid="sidebar-settings" @select="pick"
+        <SidebarItem
+          :href="settingsHref()"
+          keys="S"
+          :current="page === 'settings'"
+          data-testid="sidebar-settings"
+          @select="pick"
           ><template #icon><SlidersHorizontal /></template>Settings</SidebarItem
         >
         <SidebarItem
           href="#/profile"
           :detail="session.user ?? undefined"
+          :current="page === 'profile'"
           data-testid="sidebar-profile"
           @select="pick"
           ><template #icon><CircleUserRound /></template>Profile</SidebarItem

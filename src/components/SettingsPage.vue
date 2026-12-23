@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
-import { ArrowLeft, Download, Upload } from '@lucide/vue'
+import { Download, Upload } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useAskStore } from '@/stores/ask'
 import { useSessionStore } from '@/stores/session'
@@ -42,8 +42,7 @@ import { APP_NAME } from '@/lib/app'
 import { settingsHref, settingsTabsFor, type SettingsTab } from '@/lib/routes'
 import { downloadExport, parseExport, type ExportData, type ParseError } from '@/lib/transfer'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
+import AppPageHead from '@/components/AppPageHead.vue'
 import { Button } from '@/components/ui/button'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
 import { InlineMessage } from '@/components/ui/inline-message'
@@ -116,7 +115,7 @@ const store = usePlannerStore()
 const ask = useAskStore()
 const session = useSessionStore()
 const sync = useSyncStore()
-const heading = useTemplateRef<HTMLHeadingElement>('heading')
+const heading = useTemplateRef<InstanceType<typeof AppPageHead>>('heading')
 const headingId = useId()
 const ids = {
   look: useId(),
@@ -390,7 +389,7 @@ async function confirmImport(data: ExportData): Promise<void> {
 <!--
   Settings (brand/design-system/project/components/SettingsPage), at #/settings: on a laptop in the
   wide PageDialog (K339), its tabs upright down the left and the open tab's section beside them;
-  folded a page with no Header (K52): a link back to the week, the heading, then a tab per section
+  folded a page with no Header (K52): the page's top line (AppPageHead, K397), then a tab per section
   (K119, the Tabs card):
   Appearance (Week title, Week view, Marks, Rest days and Rest day colour (K218), Press animation
   (K205), then Theme, K136), Daily goal (K85), Your data and Connections (ConnectionsSection) and Labs (Activity sections, Names under the icons, Today's highlight),
@@ -404,32 +403,13 @@ async function confirmImport(data: ExportData): Promise<void> {
   <div
     ref="root"
     class="flex flex-col"
-    :class="inDialog ? 'min-h-0 flex-1' : 'pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]'"
+    :class="inDialog ? 'min-h-0 flex-1' : 'pb-[calc(var(--u)*64)]'"
+    :data-page-column="inDialog ? undefined : ''"
     data-slot="settings-page"
     data-testid="settings-page"
     data-noprint
   >
-    <Tooltip v-if="!inDialog" text="Back to the week">
-      <IconButton
-        label="Back to the week"
-        href="#/"
-        size="week"
-        class="-ml-3 self-start text-ink-secondary hover:text-ink"
-        data-testid="back-to-week"
-        data-page-back
-      >
-        <ArrowLeft />
-      </IconButton>
-    </Tooltip>
-    <h1
-      v-if="!inDialog"
-      :id="headingId"
-      ref="heading"
-      tabindex="-1"
-      class="title-1 mt-[calc(var(--u)*12)] mb-[calc(var(--u)*20)] text-(length:--fs-title) leading-tight text-ink focus:outline-none"
-    >
-      Settings
-    </h1>
+    <AppPageHead v-if="!inDialog" ref="heading" title="Settings" :heading-id="headingId" />
 
     <Tabs
       v-model="openTab"

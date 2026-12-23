@@ -145,7 +145,7 @@ test.describe('a laptop, 1440×900', () => {
     // 720u at u = 1.125, and shorter than the most it can be.
     expect(Math.abs(box.width - 810)).toBeLessThanOrEqual(1)
     expect(box.height).toBeLessThan(900 - 108)
-    await expect(dialog.getByRole('link', { name: 'Back to the week' })).toHaveCount(0)
+    await expect(dialog.getByTestId('back-to-week')).toHaveCount(0)
     await expect(page.getByTestId('goals')).toBeFocused()
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expectWeek(page)
@@ -250,7 +250,7 @@ test.describe('a phone, 390×844', () => {
       await expect(page.getByTestId(view)).toBeVisible()
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await page.getByRole('link', { name: 'Back to the week' }).click()
+      await page.getByTestId('back-to-week').click()
       await expectWeek(page)
     }
     await page.goto('/#/settings')

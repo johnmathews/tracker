@@ -348,12 +348,18 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   new, each number is a label tied to its box and nothing runs past the tile, and In kg's box keeps
   its line beside the switch (K329). `SHOTS=<folder>` saves
   screenshots.
-- `back-arrow.spec.ts`: the way back as an arrow (K311, K312) at 1280×800 and 390×844: on Work,
-  opened by the sidebar's Progress, a link named "Back to the week" at the page's top left,
-  returning to the week with focus on Menu (K373); on a laptop Settings is a dialog with × at its
-  top right and no arrow (K339), and on a phone a page whose arrow sits in a row of its own above
-  the heading, both returning focus to Menu; on a phone the tooltip showing once on hover, and Escape hiding it as it goes
-  back to the week (K323); and axe on Work and Settings with the tooltip showing, in both themes.
+- `back-arrow.spec.ts`: the way back (K311, K397) at 1280×800 and 390×844: on Work, opened by the
+  sidebar's Progress, a link named by its tracker beside Menu, the title centred, returning to the
+  week with focus on Menu (K373); on a laptop Settings is a dialog with × at its top right and no
+  way back (K339), and on a phone a page with the title under the line; and axe on Work and
+  Settings with the link in focus, in both themes.
+- `page-head.spec.ts`: every other page's top line, sidebar and keys (K397 to K401). At 1288×645,
+  1440×900 and 2576×1281: Menu and the title where the week has them, at its size, and Ask's centred
+  column, 95-character lines and question box. On a laptop: the way back names the tracker the page
+  was opened from and the week rests on it, with no extra history entry; H from another tracker and
+  another page, and Home in the sidebar; M, Q and the sidebar's items on a page; a tracker added over
+  Programmes; a long name cut before the title; the greyed ? list; and axe in both themes. On a
+  phone: Ask's line, the title under it, nothing sideways.
 - `escape-back.spec.ts`: Esc as Back (K323) at 1280×800: from the Settings and Profile dialogs
   (K339), Ask and a Work page back to the week, focus on Menu, whose sidebar opened the page (K373); Esc in
   Ask's question box going back, with the draft still there on return; a confirm (Remove all
@@ -857,7 +863,7 @@ listed in [api.md](api.md) §10):
   cell's other controls and Escape back to the link).
 - `src/components/ui/__tests__/`: one spec per primitive (AnswerProgress, BarAction, Banner,
   BrandMark, Button, ChangeSheet, Checkbox, Chip, ConfirmDialog, DayMark, Dialog, FormatBar, FromDay, HistoryList, IconButton,
-  InlineMessage, Menu, NotesEditor, PageDialog, Popover, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, ShortcutsDialog, SidePanel, Sidebar, Stepper, Switch,
+  InlineMessage, Menu, NotesEditor, PageDialog, PageHead, Popover, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, ShortcutsDialog, SidePanel, Sidebar, Stepper, Switch,
   Tabs, TextArea, TextField, TextLink, TitleField, Tooltip, Transcript, WorkChart), each checking its
   roles, accessible names, sizes, states and the role colours its card names. Examples: an
   IconButton renders nothing without a label, draws a toggle the same with `aria-pressed` true
@@ -1105,7 +1111,7 @@ listed in [api.md](api.md) §10):
 - `src/components/__tests__/Ask.spec.ts`: the Ask page in the mounted app: the sidebar's Ask
   only while the API says Ask is on, in the tracker's group, or first in the foot with no tracker (K375), `#/ask` falling back to the week while it is off or unknown,
   focus in and out (back on Menu), signing out on it, the empty page with and without goals, the box named "Ask"
-  with nothing beside it and the intro at 72ch (K83), the View switch (Document first, Conversation
+  with nothing beside it and the intro at 72ch (K83), Document with no switch, and with `viewSwitch` (K401) the View switch (Document first, Conversation
   remembered per device, an unknown stored value falling back; K84), an answer streamed
   and counted, Return sending (Shift+Return a new line, an input method's Return its own, nothing
   while an answer is written), Stop, a failed answer and Try again, the cap, offline, unsynced
@@ -1127,7 +1133,7 @@ listed in [api.md](api.md) §10):
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,
-  labels and hints, and the way back: × on a laptop, where Profile is a dialog (K339), the arrow named "Back to the week" on a phone, and focus back on Menu (K373). Your goals and Your limits (K107):
+  labels and hints, and the way back: × on a laptop, where Profile is a dialog (K339), the way back named by the tracker on a phone, and focus back on Menu (K373). Your goals and Your limits (K107):
   one save per pause in typing, at once on leaving the box or closing the page, nothing kept of a
   draft another tab signed out under, a note saved elsewhere never over a draft, closed until the
   saved note is known, a new account, and on a new account the other box still open once one note
@@ -1291,7 +1297,7 @@ listed in [api.md](api.md) §10):
   with a modifier, repeating or under a dialog; K91; A opening the new item page of the tracker on
   show in both modes, "New food" on a food tracker, nothing on a programme tracker, and on a short
   screen adding to the screen showing most, K318,
-  K346), H and B back (K105) and L Settings on Labs (K396) on every page; Menu at the band's left end (key M, at
+  K346), B back (K105) and L Settings on Labs (K396) on every page, H to the week and out of Edit plan, M's sidebar on another page, and T and S there while the week's own keys do nothing (K398, K399); Menu at the band's left end (key M, at
   the week's size, in ink-secondary, before the name, on the screens only) opening the sidebar,
   whose Edit plan opens Edit plan with the bar's own Menu, the name as its field and the green Save
   (`save` variant, key E), the item then reading Finish editing, and Save closing it, focus moving

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef } from 'vue'
 import {
-  ArrowLeft,
   ChevronLeft,
   CircleStop,
   Pause,
@@ -12,13 +11,7 @@ import {
   Undo2,
 } from '@lucide/vue'
 import { useConfirm } from '@/composables/useConfirm'
-import {
-  PROGRAMMES_HREF,
-  backToWeek,
-  cameFromProgrammes,
-  itemHref,
-  programmeHref,
-} from '@/lib/routes'
+import { PROGRAMMES_HREF, cameFromProgrammes, itemHref, programmeHref } from '@/lib/routes'
 import { runControls, type Restarted, type RunAction, type RunActionBody } from '@/lib/runActions'
 import {
   dayText,
@@ -42,8 +35,7 @@ import { InlineMessage } from '@/components/ui/inline-message'
 import ProgrammeWork from '@/components/ProgrammeWork.vue'
 import { ProgrammeGrid } from '@/components/ui/programme-grid'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
+import AppPageHead from '@/components/AppPageHead.vue'
 
 const props = defineProps<{
   /** The programme tracker's id, from the address (`#/programme/<tracker>`). */
@@ -247,8 +239,8 @@ function backToProgrammes(ev: MouseEvent): void {
 </script>
 
 <!--
-  A programme's overview (ProgrammeGrid card, spec §9.2), at #/programme/<tracker>: ItemPage's head
-  with no bar, "Programme" and the tracker's name, the line saying where the run is, then Plan, Work
+  A programme's overview (ProgrammeGrid card, spec §9.2), at #/programme/<tracker>: the page's
+  top line (AppPageHead, K397) with the tracker's name, "Programme" and where the run is under it, then Plan, Work
   and Changes. Plan is the server's grid (P4), what ends short, and the programme's controls; a later
   week's cell opens Edit this week and Change from here. Work is the run's work charts (K180), left
   out when an older server sends none. Changes is the log, newest first, with Undo
@@ -258,55 +250,31 @@ function backToProgrammes(ev: MouseEvent): void {
 -->
 <template>
   <div
-    class="flex flex-col pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]"
+    class="flex flex-col pb-[calc(var(--u)*64)]"
     :class="previewing && 'pb-56'"
+    data-page-column
+    data-page-sizes="tracker"
     data-slot="item-page"
     data-testid="programme-overview"
     :data-previewing="previewing ? '' : undefined"
   >
-    <Tooltip v-if="fromProgrammes" text="Back to programmes">
-      <IconButton
-        label="Back to programmes"
-        :href="PROGRAMMES_HREF"
-        size="week"
-        class="-ml-3 self-start text-ink-secondary hover:text-ink"
-        data-noprint
-        data-testid="back-to-programmes"
-        data-page-back
-        @click="backToProgrammes"
-      >
-        <ArrowLeft />
-      </IconButton>
-    </Tooltip>
-    <Tooltip v-else text="Back to the week">
-      <IconButton
-        label="Back to the week"
-        href="#/"
-        size="week"
-        class="-ml-3 self-start text-ink-secondary hover:text-ink"
-        data-noprint
-        data-testid="back-to-week"
-        data-page-back
-        @click="backToWeek"
-      >
-        <ArrowLeft />
-      </IconButton>
-    </Tooltip>
-    <p
-      class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary"
+    <AppPageHead
+      :title="name"
+      :heading-id="ids.heading"
+      :tracker="tracker"
+      :programmes="fromProgrammes"
+      @back="backToProgrammes"
     >
-      Programme
-    </p>
-    <h1
-      :id="ids.heading"
-      class="title-1 mt-[calc(var(--u)*4)] min-w-0 text-(length:--fs-title) leading-tight break-words text-ink"
-    >
-      {{ name }}
-    </h1>
-    <p v-if="meta" :class="META" class="mt-1.5" data-testid="programme-meta">
-      <b v-if="meta.lead" class="font-semibold text-ink">{{ meta.lead }}</b>
-      {{ meta.rest }}
-    </p>
+      <p :class="META" class="mt-1.5">
+        Programme<template v-if="meta"
+          >.
+          <span data-testid="programme-meta"
+            ><b v-if="meta.lead" class="font-semibold text-ink">{{ meta.lead }}</b>
+            {{ meta.rest }}</span
+          ></template
+        >
+      </p>
+    </AppPageHead>
     <InlineMessage v-if="loadError" tone="error" class="mt-4">{{ loadError }}</InlineMessage>
 
     <template v-if="run && previewing">
@@ -321,7 +289,7 @@ function backToProgrammes(ev: MouseEvent): void {
         :item-href="(key) => itemHref(tracker, key)"
       />
     </template>
-    <Tabs v-else-if="run" v-model="tab" class="mt-[calc(var(--u)*24)]">
+    <Tabs v-else-if="run" v-model="tab">
       <TabsList :aria-labelledby="ids.heading" class="gap-x-[calc(var(--u)*32)]">
         <TabsTrigger
           value="plan"

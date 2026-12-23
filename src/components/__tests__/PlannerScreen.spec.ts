@@ -506,31 +506,110 @@ describe('the planner’s screens (K24–K27)', () => {
       }
     })
 
-    it('H and B go back (K105) and L opens Labs (K396), on every page', async () => {
+    it('B goes back (K105) and L opens Labs (K396), on every page', async () => {
       const back = vi.spyOn(history, 'back').mockImplementation(() => {})
       try {
         mountApp()
-        await press('h')
         await press('B')
-        expect(back).toHaveBeenCalledTimes(2)
+        expect(back).toHaveBeenCalledTimes(1)
         // On Programmes too, a page where the week's own keys don't reach. (Settings is a dialog
         // on a laptop now, K339, whose keys are its own.)
         location.hash = '#/programmes'
         window.dispatchEvent(new HashChangeEvent('hashchange'))
         await flushPromises()
         expect((await press('b')).defaultPrevented).toBe(true)
-        expect(back).toHaveBeenCalledTimes(3)
+        expect(back).toHaveBeenCalledTimes(2)
         expect((await press('l')).defaultPrevented).toBe(true)
         expect(location.hash).toBe('#/settings/labs')
         // Never while typing.
         const field = document.createElement('input')
         document.body.append(field)
-        await press('h', {}, field)
+        await press('b', {}, field)
         field.remove()
-        expect(back).toHaveBeenCalledTimes(3)
+        expect(back).toHaveBeenCalledTimes(2)
       } finally {
         history.replaceState(null, '', location.pathname)
         back.mockRestore()
+      }
+    })
+
+    /** Another page, by its address. */
+    async function goTo(hash: string): Promise<void> {
+      location.hash = hash
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await flushPromises()
+    }
+
+    it('H goes to the week from another page, and leaves Edit plan on the week (K399)', async () => {
+      try {
+        mountApp()
+        await goTo('#/programmes')
+        expect((await press('h')).defaultPrevented).toBe(true)
+        // The week, at its own address: #/home is never left in it.
+        await vi.waitFor(() => expect(location.hash).toBe('#/'))
+        await flushPromises()
+        expect(document.querySelector('[data-testid="exercise-grid"]')).not.toBeNull()
+        await press('e')
+        expect(editing()).toBe(true)
+        await press('h')
+        await flushPromises()
+        expect(editing()).toBe(false)
+      } finally {
+        history.replaceState(null, '', location.pathname)
+      }
+    })
+
+    it('M opens the sidebar on another page, with its own item marked and nothing of a tracker’s (K398)', async () => {
+      try {
+        mountApp()
+        await goTo('#/programmes')
+        expect((await press('m')).defaultPrevented).toBe(true)
+        await flushPromises()
+        const items = [
+          ...document.querySelectorAll<HTMLElement>(
+            '[data-slot="sidebar"] [data-slot="sidebar-item"]',
+          ),
+        ]
+        const ids = items.map((i) => i.dataset.testid)
+        expect(ids[0]).toBe('sidebar-home')
+        expect(ids).toEqual(
+          expect.arrayContaining([
+            'sidebar-new-tracker',
+            'sidebar-programmes',
+            'sidebar-settings',
+            'sidebar-profile',
+          ]),
+        )
+        for (const own of ['sidebar-add', 'sidebar-edit-plan', 'sidebar-progress', 'sidebar-print'])
+          expect(ids).not.toContain(own)
+        expect(
+          items
+            .filter((i) => i.getAttribute('aria-current') === 'page')
+            .map((i) => i.dataset.testid),
+        ).toEqual(['sidebar-programmes'])
+        items[0]!.click()
+        await vi.waitFor(() => expect(location.hash).toBe('#/'))
+      } finally {
+        history.replaceState(null, '', location.pathname)
+      }
+    })
+
+    it('T and S work on another page, and the week’s own keys do nothing there (K399)', async () => {
+      try {
+        mountApp()
+        await goTo('#/programmes')
+        const taken: string[] = []
+        for (const key of ['a', 'e', 'd', 'f', 'ArrowLeft'])
+          if ((await press(key)).defaultPrevented) taken.push(key)
+        expect(taken).toEqual([])
+        expect(location.hash).toBe('#/programmes')
+        expect((await press('t')).defaultPrevented).toBe(true)
+        expect(location.hash).toBe('#/new-tracker')
+        await goTo('#/programmes')
+        expect((await press('s')).defaultPrevented).toBe(true)
+        expect(location.hash).toMatch(/^#\/settings/)
+      } finally {
+        history.replaceState(null, '', location.pathname)
       }
     })
 

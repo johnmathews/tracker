@@ -53,6 +53,12 @@ export function parseNewHash(hash: string): string | null {
   return isTrackerId(section) ? section : null
 }
 
+/**
+ * Home's address (K399): the week on its first tracker. The sidebar's Home, on every page but the
+ * week, and H open it; App writes the week's own address in its place.
+ */
+export const HOME_HREF = '#/home'
+
 /** Ask's address (K52): the sidebar's Ask and C open it. */
 export const ASK_HREF = '#/ask'
 

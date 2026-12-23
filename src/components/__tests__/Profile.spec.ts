@@ -99,7 +99,7 @@ describe('the Profile page (K106)', () => {
     expect(page().get('[data-testid="signed-in-as"]').text()).toBe(`Signed in as ${USER}`)
   })
 
-  it('stays a page when folded: the arrow back, the heading and its focus (K339)', async () => {
+  it('stays a page when folded: the way back by name, the heading and its focus (K339, K397)', async () => {
     const folded =
       'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)'
     vi.stubGlobal('matchMedia', (query: string) => ({
@@ -110,7 +110,7 @@ describe('the Profile page (K106)', () => {
     }))
     await openProfile()
     expect(doc().find('[data-slot="page-dialog"]').exists()).toBe(false)
-    expect(page().get('a').attributes('aria-label')).toBe('Back to the week')
+    expect(page().get('a').attributes('aria-label')).toBe('Back to Strength')
     expect(page().get('a').attributes('href')).toBe('#/')
     expect(page().get('h1').text()).toBe('Profile')
     expect(document.activeElement).toBe(page().get('h1').element)

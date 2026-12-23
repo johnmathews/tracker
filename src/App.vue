@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { usePlannerStore } from '@/stores/planner'
 import AppNavbar from '@/components/AppNavbar.vue'
+import AppSidebar from '@/components/AppSidebar.vue'
 import WeekHeader from '@/components/WeekHeader.vue'
 import SettingsPage from '@/components/SettingsPage.vue'
 import ProfilePage from '@/components/ProfilePage.vue'
@@ -39,24 +40,35 @@ import { dismissConfirm } from '@/composables/useConfirm'
 import { OPEN_KEEP_ACCOUNT } from '@/composables/keepAccount'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import {
+  currentTracker,
   focusOnScreen,
   restOnScreen,
   holdTracker,
   restOnTracker,
   screenInView,
+  sprintToScreen,
   trackerInView,
   useScreenSprint,
 } from '@/composables/screenSprint'
-import { closeDialog, dialogForKey, useShortcuts } from '@/composables/shortcuts'
+import { closeDialog, dialogForKey, dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
 import { shortcutList } from '@/lib/shortcutList'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
-import { sidebarHasFocus, sidebarReturn, sidebarToggle } from '@/composables/sidebar'
+import {
+  openSidebarByKey,
+  sidebarHasFocus,
+  sidebarReturn,
+  sidebarToggle,
+} from '@/composables/sidebar'
 import { isDark } from '@/lib/theme'
 import { playEditBarMotion } from '@/lib/editBarMotion'
 import { forgetViewRows, rememberViewRows } from '@/lib/viewRows'
 import { useAskStore } from '@/stores/ask'
 import {
+  ASK_HREF,
+  HOME_HREF,
+  NEW_TRACKER_HREF,
+  PROGRAMMES_HREF,
   isItemHash,
   isNewTrackerHash,
   isNewProgrammeHash,
@@ -76,6 +88,7 @@ import {
   parseProgrammeHash,
   parseSettingsHash,
   parseWorkHash,
+  settingsHref,
   type ItemRoute,
 } from '@/lib/routes'
 import { itemExists, useItemSource } from '@/composables/itemSource'
@@ -166,6 +179,15 @@ function dropHash(): void {
 }
 // An item address naming no section or no good id opens the week (ItemPage card).
 if (isItemHash(location.hash) && !parseItemHash(location.hash)) dropHash()
+/** The address was Home's (K399): the week opens on its first tracker, at its own address. */
+function takeHome(): boolean {
+  if (location.hash !== HOME_HREF) return false
+  history.replaceState(history.state, '', '#/')
+  return true
+}
+takeHome()
+/** Home was asked for from another page: the week rests on its first tracker once it is drawn. */
+let homeward = false
 /**
  * Folded (a phone, an iPad held upright; main.css's `folded:`): New tracker, Settings and Profile
  * are pages there, and modals elsewhere (K322, K339).
@@ -209,13 +231,8 @@ const programmeTracker = ref(parseProgrammeHash(base))
 const workTracker = ref(parseWorkHash(base))
 /** The tracker whose Work page was open last, so Back can put focus on its Work (K291, W2). */
 let leftWork: string | null = null
-/**
- * The programme tracker whose overview was open last, and whether the week opened it (its Work
- * icon), so Back can put focus on that icon (W5). Opened from the Programmes page or by address,
- * Back goes to the bar's Programmes button.
- */
+/** The programme tracker whose overview was open last, so Back rests the week on it (K397). */
 let leftProgramme: string | null = null
-let programmeFromWeek = false
 /** The library programme the builder edits, or null for a new one. */
 const builderProgramme = ref(parseEditProgrammeHash(base))
 /**
@@ -236,6 +253,7 @@ const shown = computed<Page>(() =>
 function onHash(): void {
   // The builder with unsaved changes keeps the page and asks first (spec F9).
   if (page.value === 'builder' && leaveGuard.blocks?.(location.hash)) return
+  homeward = takeHome()
   link.value = linkToken()
   confirmLink.value = confirmToken()
   connectId.value = connectRequest()
@@ -268,15 +286,32 @@ function onHash(): void {
   settingsTab.value = parseSettingsHash(location.hash) ?? settingsTab.value
   page.value = pageFor(base)
   // Opened from the week in this tab: its Back goes back through history (lib/routes).
-  if (
-    ['new-tracker', 'programmes', 'programme', 'builder', 'work'].includes(page.value) &&
-    before === 'planner' &&
-    !sheetBefore
-  )
-    markFromWeek()
-  if (page.value === 'programme') programmeFromWeek = before === 'planner'
+  if (page.value !== 'planner' && before === 'planner' && !sheetBefore) markFromWeek()
   // Opened from the Programmes page: the overview's Back goes back there (K161).
   if (page.value === 'programme' && before === 'programmes') markFromProgrammes()
+  // Home asked for on the week itself, by its address.
+  if (homeward && before === 'planner' && page.value === 'planner') {
+    homeward = false
+    void homeOnWeek()
+  }
+}
+/**
+ * Home on the week (K399): out of Edit plan, whose changes are saved as they are made, and on to
+ * the first tracker, as the arrows go. The week on screen stays.
+ */
+async function homeOnWeek(): Promise<void> {
+  const first = trackers.shown[0]?.id
+  const editing = store.configMode
+  if (editing) store.setConfigMode(false)
+  await nextTick()
+  if (first === undefined) return
+  if (editing) restOnTracker(first)
+  else sprintToScreen(`tracker-${first}-heading`)
+}
+/** H (K399): the week on its first tracker, from any page. */
+function goHome(): void {
+  if (shown.value === 'planner') void homeOnWeek()
+  else location.hash = HOME_HREF
 }
 /** Drop the page from the address bar, so a reload opens the week. */
 function forgetPage(): void {
@@ -333,7 +368,9 @@ let closing = false
 function closeSheet(): void {
   if (closing) return
   closing = true
-  if (cameFromWeek()) history.back()
+  // Added over a page that isn't the week (K399): the new tracker is on the week.
+  if (addedTracker !== null && page.value !== 'planner') location.replace('#/')
+  else if (cameFromWeek()) history.back()
   else location.replace(base || '#/')
 }
 /**
@@ -347,9 +384,10 @@ function dropSheet(): void {
   newTracker.value = false
   pageSheet.value = null
 }
-// Back from a page the sidebar opened (Settings, Profile, Ask, Programmes, an overview, a Work
-// page, the new tracker page), focus returns to Menu, which opened the sidebar (K369, K373): the
-// week band's, Edit plan's line's, or on a short screen the tracker's own line's (K374). The
+// Back from another page (Settings, Profile, Ask, Programmes, an overview, a Work page, the new
+// tracker page), the week rests on the tracker its way back named (K397), and focus returns to
+// Menu, which opened the sidebar (K369, K373): the week band's, Edit plan's line's, or on a short
+// screen the tracker's own line's (K374). The
 // PageDialog's own return is sheetClosed's.
 /** A tracker's Add button on the week, found by its section's heading (TrackerSection). */
 function addButton(id: string): HTMLElement | null {
@@ -361,9 +399,10 @@ const navbar = useTemplateRef<InstanceType<typeof AppNavbar>>('navbar')
  * Menu for tracker `id`, focus's place back from a page the sidebar opened: the page rests on the
  * tracker's screen and the band, or Edit plan's line, names it, so Menu is that tracker's. On a
  * short screen, the tracker's own line's Menu (TrackerSection, K374). With no tracker, the Menu in
- * sight.
+ * sight, as on any other page (K397).
  */
 async function menuFor(id: string | null): Promise<HTMLElement | null> {
+  if (shown.value !== 'planner') return sidebarToggle()
   if (shortScreen.value) {
     const line = id
       ? document.querySelector<HTMLElement>(
@@ -409,16 +448,15 @@ function onTrackerAdded(id: string): void {
 // leave it across two screens, and the sprint would move on to the next tracker.
 watch(shown, async (now, before) => {
   if (now !== 'planner' || before === 'planner') return
+  // Read before the week is drawn, whose first screen would take its place.
+  const own = before === 'work' ? leftWork : before === 'programme' ? leftProgramme : null
+  const has = (id: string | null) => id !== null && trackers.shown.some((t) => t.id === id)
+  const first = trackers.shown[0]?.id ?? null
+  const to = homeward ? first : ([addedTracker, own, currentTracker.value, first].find(has) ?? null)
+  homeward = false
   await nextTick()
-  let target: HTMLElement | null | undefined
-  if (before === 'work') target = await menuFor(leftWork)
-  else if (before === 'programme' && programmeFromWeek && leftProgramme !== null) {
-    target = await menuFor(leftProgramme)
-    programmeFromWeek = false
-  } else if (before === 'new-tracker' && addedTracker !== null) {
-    target = await menuFor(addedTracker)
-    addedTracker = null
-  } else target = await menuFor(null)
+  const target = await menuFor(to)
+  addedTracker = null
   // The band and the bar are pinned: focus there scrolls nothing, the page already resting on the
   // tracker.
   if (target?.closest('[data-slot="week-band"], [data-slot="bar"]'))
@@ -453,8 +491,7 @@ async function sheetClosed(event: Event): Promise<void> {
   await nextTick()
   let target: HTMLElement | null | undefined
   const opener = sheetOpener?.isConnected && sheetOpener !== document.body ? sheetOpener : null
-  if (lastSheet === 'settings' || lastSheet === 'profile')
-    target = opener ?? (shown.value === 'planner' ? await menuFor(null) : null)
+  if (lastSheet === 'settings' || lastSheet === 'profile') target = opener ?? (await menuFor(null))
   else if (lastSheet === 'tracker' && addedTracker !== null) {
     target = (await menuFor(addedTracker)) ?? addButton(addedTracker)
     addedTracker = null
@@ -666,9 +703,9 @@ watch(
   { flush: 'post' },
 )
 
-// Back through the app's pages, signed in, on every page (K105): H or B, as the browser's own
-// button does. L opens Settings on Labs (K396; it was Forward, K105). F stays Full screen on the
-// week (K91).
+// The keys of every page, signed in (K105, K399): B back, as the browser's own button does; H the
+// first tracker; M and Q the sidebar; C Ask, T New tracker, P Programmes, S Settings, and L its
+// Labs tab (K396). The week's own keys are AppNavbar's.
 function signedInHere(): boolean {
   return session.status === 'signed-in' && !link.value && !confirmLink.value && !connectId.value
 }
@@ -686,16 +723,40 @@ function onShortcutsClosed(event: Event): void {
   to.focus({ preventScroll: true })
 }
 const shortcuts = computed(() =>
-  shortcutList({ ask: session.ask === true, fullscreen: document.fullscreenEnabled === true }),
+  shortcutList({
+    ask: session.ask === true,
+    fullscreen: document.fullscreenEnabled === true,
+    week: shown.value === 'planner',
+  }),
 )
+/** M and Q (K376): the sidebar, with focus off what a press left it on, so it never comes back. */
+function menuByKey(): boolean {
+  dropPointerFocus()
+  return openSidebarByKey()
+}
+/** Ask (K383), once the API answers questions; until then C does nothing. */
+function askByKey(): boolean {
+  if (session.ask !== true) return false
+  location.hash = ASK_HREF
+  return true
+}
+function goTo(address: string): () => void {
+  return () => {
+    location.hash = address
+  }
+}
 useShortcuts(() =>
   signedInHere()
     ? {
         b: () => history.back(),
-        h: () => history.back(),
-        l: () => {
-          location.hash = LABS
-        },
+        h: goHome,
+        m: menuByKey,
+        q: menuByKey,
+        c: askByKey,
+        t: goTo(NEW_TRACKER_HREF),
+        p: goTo(PROGRAMMES_HREF),
+        s: goTo(settingsHref()),
+        l: goTo(LABS),
         '?': () => {
           shortcutsReturn = sidebarHasFocus() ? sidebarReturn() : null
           shortcutsOpen.value = true
@@ -739,6 +800,18 @@ const ESCAPE_BACK: readonly Page[] = [
   'work',
 ]
 useEscapeBack(() => signedInHere() && !sheetOpen.value && ESCAPE_BACK.includes(shown.value))
+
+/**
+ * A page of its own, over the week: it has its own sidebar (K398), and, but for Ask, the messages
+ * over it in its column.
+ */
+const ownPage = computed(() => shown.value !== 'planner')
+const pageMessages = computed(
+  () =>
+    ownPage.value &&
+    shown.value !== 'ask' &&
+    (sync.loaded || (shown.value !== 'new-tracker' && shown.value !== 'work')),
+)
 
 // matchMedia is missing in some environments (jsdom), so "System" falls back to light there.
 const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
@@ -885,15 +958,19 @@ onBeforeUnmount(() => {
     @leave="closeLink"
   />
   <template v-else-if="session.status === 'signed-in'">
-    <!-- Settings, Profile and Ask have no bar: each links back to the week (K52, K106). -->
+    <!-- The week's bar. Every other page has the tracker's top line instead, with Menu and the way
+         back (AppPageHead, K397), and a sidebar of its own (K398). -->
     <AppNavbar
       v-if="shown === 'planner'"
       ref="navbar"
       :overlay="screens || (editScreens && shortScreen)"
     />
+    <AppSidebar v-if="ownPage" :page="shown" />
     <!-- Every page but the week sits in one centred column, 960u wide on the page's margins
-         (K176): Settings, Profile, Programmes, an overview, an item's page and the new pages. The
-         programme builder's column is 1184u, its form and its weeks side by side (spec R4). Edit
+         (K176): Settings, Profile, Programmes, an overview and the new pages. The programme
+         builder's column is 1184u, its form and its weeks side by side (spec R4). A page's top line
+         runs the window's width over it (K397), so the column is each page's own
+         (`data-page-column`, main.css), at the `--page-col` set here. Edit
          plan is the week, full width on its margins (K54). Ask fills the screen beside its side
          panel and sets its own margins. -->
     <main
@@ -903,56 +980,40 @@ onBeforeUnmount(() => {
         shown === 'ask'
           ? undefined
           : shown === 'builder'
-            ? 'mx-auto w-full max-w-[calc(var(--u)*1184_+_2*var(--screen-pad-x))] px-(--screen-pad-x) pb-[calc(var(--u)*64)]'
+            ? 'px-(--screen-pad-x) pb-[calc(var(--u)*64)] [--page-col:calc(var(--u)*1184)]'
             : shown !== 'planner'
-              ? 'mx-auto w-full max-w-[calc(var(--u)*960_+_2*var(--screen-pad-x))] px-(--screen-pad-x) pb-[calc(var(--u)*64)]'
+              ? 'px-(--screen-pad-x) pb-[calc(var(--u)*64)] [--page-col:calc(var(--u)*960)]'
               : store.configMode
                 ? 'px-(--screen-pad-x) pb-[calc(var(--u)*64)]'
                 : 'mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8',
       ]"
     >
-      <AskPage v-if="shown === 'ask'" />
-      <template v-else-if="shown === 'settings'">
+      <div v-if="pageMessages" class="mx-auto w-full max-w-(--page-col)">
         <DemoStatus />
         <SyncStatus />
         <EmailStatus />
+      </div>
+      <AskPage v-if="shown === 'ask'" />
+      <template v-else-if="shown === 'settings'">
         <SettingsPage v-model:tab="settingsTab" />
       </template>
       <template v-else-if="shown === 'new-tracker' && sync.loaded">
-        <DemoStatus />
-        <SyncStatus />
-        <EmailStatus />
         <NewTrackerPage @added="onTrackerAdded" />
       </template>
       <template v-else-if="shown === 'programmes'">
-        <DemoStatus />
-        <SyncStatus />
-        <EmailStatus />
         <ProgrammesPage />
       </template>
       <template v-else-if="shown === 'programme'">
-        <DemoStatus />
-        <SyncStatus />
-        <EmailStatus />
         <ProgrammeOverview :key="programmeTracker!" :tracker="programmeTracker!" />
       </template>
       <template v-else-if="shown === 'work' && sync.loaded">
-        <DemoStatus />
-        <SyncStatus />
-        <EmailStatus />
         <!-- A plain tracker's Work page (K289, K291). -->
         <TrackerWorkPage :key="workTracker!" :tracker="workTracker!" />
       </template>
       <template v-else-if="shown === 'builder'">
-        <DemoStatus />
-        <SyncStatus />
-        <EmailStatus />
         <ProgrammeBuilder :key="builderProgramme ?? 'new'" :programme-id="builderProgramme" />
       </template>
       <template v-else-if="shown === 'profile'">
-        <DemoStatus />
-        <SyncStatus />
-        <EmailStatus />
         <ProfilePage />
       </template>
       <!-- On the planner the messages sit at the top of the first screen, under the week

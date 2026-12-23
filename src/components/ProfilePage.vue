@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, useId, useTemplateRef } from 'vue'
-import { ArrowLeft, LogOut } from '@lucide/vue'
+import { LogOut } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { MAX_GOALS, MAX_LIMITS, normaliseGoals, normaliseLimits } from '@/lib/storage'
@@ -8,8 +8,7 @@ import { useNoteDraft } from '@/composables/noteDraft'
 import { useSignOut } from '@/composables/signOut'
 import { cn } from '@/lib/utils'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
+import AppPageHead from '@/components/AppPageHead.vue'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { InlineMessage } from '@/components/ui/inline-message'
@@ -17,7 +16,7 @@ import { TextArea } from '@/components/ui/text-area'
 
 const store = usePlannerStore()
 const session = useSessionStore()
-const heading = useTemplateRef<HTMLHeadingElement>('heading')
+const heading = useTemplateRef<InstanceType<typeof AppPageHead>>('heading')
 const signOutButton = useTemplateRef<InstanceType<typeof Button>>('signOutButton')
 const ids = { account: useId(), goals: useId(), limits: useId() }
 
@@ -77,8 +76,8 @@ function signOutTarget(): HTMLElement | null {
 
 <!--
   Profile (brand/design-system/project/components/ProfilePage, K106), at #/profile: on a laptop in
-  the narrow PageDialog (K339), folded a page on the SettingsPage's frame with no Header: a link
-  back to the week, the heading, then Account (who is signed in, Sign out), Your goals and Your
+  the narrow PageDialog (K339), folded a page on the SettingsPage's frame with no Header: the page's
+  top line (AppPageHead, K397), then Account (who is signed in, Sign out), Your goals and Your
   limits (K107). Each note saves when typing pauses; there is no Save. Sign out's question opens
   over the dialog, and Esc closes the question first.
 -->
@@ -86,31 +85,13 @@ function signOutTarget(): HTMLElement | null {
   <div
     ref="root"
     class="flex flex-col"
-    :class="!inDialog && 'pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]'"
+    :class="!inDialog && 'pb-[calc(var(--u)*64)]'"
+    :data-page-column="inDialog ? undefined : ''"
     data-slot="profile-page"
     data-testid="profile-page"
     data-noprint
   >
-    <Tooltip v-if="!inDialog" text="Back to the week">
-      <IconButton
-        label="Back to the week"
-        href="#/"
-        size="week"
-        class="-ml-3 self-start text-ink-secondary hover:text-ink"
-        data-testid="back-to-week"
-        data-page-back
-      >
-        <ArrowLeft />
-      </IconButton>
-    </Tooltip>
-    <h1
-      v-if="!inDialog"
-      ref="heading"
-      tabindex="-1"
-      class="title-1 mt-[calc(var(--u)*12)] mb-[calc(var(--u)*28)] text-(length:--fs-title) leading-tight text-ink focus:outline-none"
-    >
-      Profile
-    </h1>
+    <AppPageHead v-if="!inDialog" ref="heading" title="Profile" />
 
     <section :aria-labelledby="ids.account" :class="sectionClass(true)">
       <h2 :id="ids.account" class="title-2 text-(length:--set-h2) leading-tight text-ink">

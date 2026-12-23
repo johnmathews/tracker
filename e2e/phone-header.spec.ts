@@ -90,7 +90,7 @@ test.describe('K359: a press leaves the bar out of sight on the week', () => {
     await sidebarSettled(page)
     await tap(page, page.getByTestId('sidebar-settings'))
     await expect(page).toHaveURL(/#\/settings$/)
-    await tap(page, page.getByRole('link', { name: 'Back to the week' }))
+    await tap(page, page.getByTestId('back-to-week'))
     await settle(page)
     await tap(page, bar(page).getByTestId('bar-done'))
     await page.locator('html.planner-screens').waitFor()

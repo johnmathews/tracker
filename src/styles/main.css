@@ -118,6 +118,11 @@
   --rest-foot-r: 12px;
   --rest-foot: calc(var(--u) * 9 + 3px);
   --fs-title: max(30px, calc(var(--u) * 40));
+  /* The title in every other page's top line (PageHead, K397): the week band's, whatever the page
+     sets its own sizes to. */
+  --page-title: var(--fs-title);
+  /* A name on a programme's pages; the tracker's own size there (K402, below). */
+  --page-name: max(18px, calc(var(--u) * 22));
   /* A section's title on the planner, the serif a step under the week's (K86, K87). */
   --fs-section: max(26px, calc(var(--u) * 32));
   --fs-name: max(20px, calc(var(--u) * 27));
@@ -493,6 +498,7 @@
     --edit-screen-top: 48px;
     --edit-arrow-top: 2px;
     --fs-title: calc(var(--n) * 30);
+    --page-name: calc(var(--n) * 18);
     --fs-section: calc(var(--n) * 24);
     --fs-name: calc(var(--n) * 20);
     --fs-chip: calc(var(--n) * 18);
@@ -969,12 +975,12 @@ table[data-slide-copy] > tbody > tr > th {
 
 /*
  * The Ask page at about 70% of the Settings sizes (K83, the 261108-navbar-and-ask mockup's S2):
- * text and labels max(14px, 14u), its title max(24px, 28u), the history panel max(210px, 230u)
- * and the question column 180u. Controls keep their 44px floor. Its controls take these through
+ * text and labels max(14px, 14u), the history panel max(210px, 230u) and the question column 180u.
+ * Its title is every page's (PageHead, K397). An answer's lines are 95 characters, 40% longer than
+ * a Transcript's own 68 (K401). Controls keep their 44px floor. Its controls take these through
  * the `--set-*` rules below.
  */
 [data-slot='ask-page'] {
-  --fs-title: max(24px, calc(var(--u) * 28));
   --set-h2: max(17px, calc(var(--u) * 19));
   --set-label: max(14px, calc(var(--u) * 14));
   --set-text: max(14px, calc(var(--u) * 14));
@@ -984,10 +990,13 @@ table[data-slide-copy] > tbody > tr > th {
   --set-caption: max(13px, calc(var(--u) * 13));
   --side-panel-w: max(210px, calc(var(--u) * 230));
   --ask-q-col: calc(var(--u) * 180);
+  --ask-measure: 95ch;
+}
+[data-slot='ask-page'][data-view='document'] {
+  --answer-measure: var(--ask-measure);
 }
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
   [data-slot='ask-page'] {
-    --fs-title: calc(var(--n) * 24);
     --set-h2: calc(var(--n) * 18);
     --set-label: calc(var(--n) * 14);
     --set-text: calc(var(--n) * 15);
@@ -1330,6 +1339,35 @@ table[data-slide-copy] > tbody > tr > th {
   }
   [data-slot='plan-fields'] [data-slot='segmented-control-label'] {
     flex-basis: 100%;
+  }
+}
+/*
+ * A page under its top line (PageHead, K397), which runs the window's width: the rest of it in the
+ * centred column (K176), as wide as App says (`--page-col`).
+ */
+[data-page-column] > :not([data-slot='page-head']) {
+  width: 100%;
+  max-width: var(--page-col);
+  margin-inline: auto;
+}
+/*
+ * Programmes, a programme's overview and Work at the tracker's sizes (K402, mockup
+ * 261223-ask-and-page-heads, Q4 A), unfolded: names and text as the week has them, with the share
+ * picked in Labs, and the activity modal's controls (K330), 36u with 16u words. A finger's are 44px.
+ */
+@media screen and (orientation: landscape) and (width >= 760px), screen and (width >= 1000px) {
+  [data-page-sizes='tracker'] {
+    --page-name: var(--name-text);
+    --set-label: max(16px, calc(var(--u) * 16));
+    --set-text: var(--detail-text);
+    --set-control: max(36px, calc(var(--u) * 36));
+    --set-control-pad: max(12px, calc(var(--u) * 14));
+    --set-icon: max(20px, calc(var(--u) * 20));
+  }
+}
+@media screen and (pointer: coarse) {
+  [data-page-sizes='tracker'] {
+    --set-control: max(44px, calc(var(--u) * 36));
   }
 }
 /* ==== W5: the activity modal's 44px touch areas, folded (K349; mockup 261219-phone-plan-fields,

@@ -1,9 +1,8 @@
-// The way back is an arrow (W9, mockup 261217-edit-plan-icons Q6 A): on Work, and on Settings
-// folded, the control is a link named "Back to the week", an arrow at the page's top left with its
-// name in a tooltip, and it returns to the week with focus on Menu, whose sidebar opened the page
-// (K369, K373). On a phone the arrow has a row of its own above the heading. On a laptop Settings
-// is a dialog, and × replaces the arrow (K339). Axe passes with the tooltip showing, in both
-// themes.
+// The way back (W9; K397, mockup 261223-ask-and-page-heads Q1 A): on Work, and on Settings folded,
+// the page's top line has Menu, then a link of an arrow and the tracker's name, and the title
+// centred. The link returns to the week with focus on Menu, whose sidebar opened the page (K369,
+// K373). On a laptop Settings is a dialog, and × replaces the link (K339). Axe passes with the
+// link in focus, in both themes. The rest of the line is in page-head.spec.ts.
 import { expect, test, type Page } from '@playwright/test'
 import {
   expectNoAxeViolations,
@@ -20,29 +19,31 @@ const SIZES = [
   { width: 390, height: 844, where: 'phone' },
 ] as const
 
-/** The arrow is the first thing on the page: a link with an SVG, no words, near the top left. */
-async function expectArrowAtTopLeft(page: Page, view: string, heading: string): Promise<void> {
-  const back = page.getByRole('link', { name: 'Back to the week' })
+/** The way back, on the page's first line: an arrow and the tracker's name, after Menu (K397). */
+async function expectWayBack(page: Page, heading: string): Promise<void> {
+  const back = page.getByRole('link', { name: 'Back to Strength' })
   await expect(back).toHaveCount(1)
   await expect(back).toHaveAttribute('href', '#/')
-  await expect(back).toHaveText('')
+  await expect(back).toHaveText('Strength')
   await expect(back.locator('svg')).toHaveCount(1)
-  const arrow = (await back.boundingBox())!
-  const page_ = (await page.getByTestId(view).boundingBox())!
+  const link = (await back.boundingBox())!
+  const menu = (await page.getByRole('button', { name: 'Menu' }).boundingBox())!
   const title = (await page.getByRole('heading', { level: 1, name: heading }).boundingBox())!
-  expect(arrow.width).toBeGreaterThanOrEqual(44)
-  expect(arrow.height).toBeGreaterThanOrEqual(44)
-  // The page's first row, and at its left edge (the icon's own padding hangs outside the column).
-  expect(arrow.y).toBeLessThan(title.y)
-  expect(arrow.y + arrow.height).toBeLessThanOrEqual(title.y + 1)
-  expect(arrow.x).toBeLessThanOrEqual(page_.x + 8)
+  expect(link.height).toBeGreaterThanOrEqual(44)
+  expect(Math.abs(link.y + link.height / 2 - (menu.y + menu.height / 2))).toBeLessThan(1)
+  expect(link.x).toBeGreaterThanOrEqual(menu.x + menu.width)
+  // The title is centred in the window: on the same line on a laptop, under it on a phone.
+  const { width } = page.viewportSize()!
+  expect(Math.abs(title.x + title.width / 2 - width / 2)).toBeLessThan(1.5)
+  if (width >= 760) expect(link.x + link.width).toBeLessThan(title.x)
+  else expect(link.y + link.height).toBeLessThanOrEqual(title.y + 1)
 }
 
 for (const { width, height, where } of SIZES) {
   test.describe(where, () => {
     test.use({ viewport: { width, height } })
 
-    test('Work: an arrow at the top left, named Back to the week, back to the week with focus on Menu (K373)', async ({
+    test('Work: the way back is Menu’s neighbour, named by its tracker, back to the week with focus on Menu (K373, K397)', async ({
       page,
     }) => {
       await openApp(page, { exercises: [PLAIN_PUSH_UPS] })
@@ -51,8 +52,8 @@ for (const { width, height, where } of SIZES) {
       await pickInSidebar(page, 'sidebar-progress')
       await expect(page).toHaveURL(/#\/work\/exercise$/)
       await page.getByTestId('work-total').waitFor()
-      await expectArrowAtTopLeft(page, 'tracker-work-page', 'Strength')
-      const back = page.getByRole('link', { name: 'Back to the week' })
+      await expectWayBack(page, 'Strength')
+      const back = page.getByRole('link', { name: 'Back to Strength' })
       await back.click()
       await settle(page)
       await expect(page).toHaveURL(/\/(#\/)?$/)
@@ -60,14 +61,14 @@ for (const { width, height, where } of SIZES) {
     })
 
     if (where === 'laptop')
-      test('Settings: a dialog with × at its top right and no arrow, back to the week with focus on Menu (K339, K373)', async ({
+      test('Settings: a dialog with × at its top right and no way back, back to the week with focus on Menu (K339, K373)', async ({
         page,
       }) => {
         await openApp(page)
         await pickInSidebar(page, 'sidebar-settings')
         await expect(page).toHaveURL(/#\/settings$/)
         const dialog = page.getByRole('dialog', { name: 'Settings' })
-        await expect(dialog.getByRole('link', { name: 'Back to the week' })).toHaveCount(0)
+        await expect(dialog.getByTestId('back-to-week')).toHaveCount(0)
         const close = dialog.getByRole('button', { name: 'Close' })
         const x = (await close.boundingBox())!
         const box = (await dialog.boundingBox())!
@@ -83,14 +84,14 @@ for (const { width, height, where } of SIZES) {
         await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
       })
     else
-      test('Settings: an arrow at the top left, back to the week with focus on Menu (K373)', async ({
+      test('Settings: the way back over the title, back to the week with focus on Menu (K373, K397)', async ({
         page,
       }) => {
         await openApp(page)
         await pickInSidebar(page, 'sidebar-settings')
         await expect(page).toHaveURL(/#\/settings$/)
-        await expectArrowAtTopLeft(page, 'settings-page', 'Settings')
-        await page.getByRole('link', { name: 'Back to the week' }).click()
+        await expectWayBack(page, 'Settings')
+        await page.getByRole('link', { name: 'Back to Strength' }).click()
         await settle(page)
         await expect(page).toHaveURL(/\/(#\/)?$/)
         await expect(page.getByTestId('band-sidebar-toggle')).toBeFocused()
@@ -98,33 +99,12 @@ for (const { width, height, where } of SIZES) {
   })
 }
 
-test.describe('phone, the tooltip', () => {
-  test.use({ viewport: { width: 390, height: 844 } })
-
-  test('the tooltip shows once, on hover, and Escape hides it with the page (K323)', async ({
-    page,
-  }) => {
-    await openApp(page)
-    await page.goto('/#/settings')
-    const back = page.getByRole('link', { name: 'Back to the week' })
-    await back.hover()
-    const tip = page.locator('[data-slot="tooltip-content"]')
-    await expect(tip).toContainText('Back to the week')
-    await expect(tip).toHaveCSS('font-size', '14px')
-    // Esc is the page's Back (K323): the tooltip goes with the page. Focus comes back to Menu by
-    // the keyboard, so its ring shows and its own Tooltip may name it (K336, K373).
-    await page.keyboard.press('Escape')
-    await expect(tip.filter({ hasText: 'Back to the week' })).toHaveCount(0)
-    await expect(page).toHaveURL(/\/(#\/)?$/)
-  })
-})
-
 for (const theme of THEMES) {
-  test(`axe passes on Work and Settings with the tooltip showing, ${theme}`, async ({ page }) => {
+  test(`axe passes on Work and Settings with the way back in focus, ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openApp(page, { theme, exercises: [PLAIN_PUSH_UPS] })
     await servePlainWork(page)
-    // Settings has the arrow folded only (K339): a phone's width.
+    // Settings has the way back folded only (K339): a phone's width.
     for (const [route, width, height] of [
       ['/#/work/exercise', 1280, 800],
       ['/#/settings', 390, 844],
@@ -133,8 +113,7 @@ for (const theme of THEMES) {
       // The app has to see the new width first: at a laptop's, Settings opens as a modal.
       await settle(page)
       await page.goto(route)
-      await page.getByRole('link', { name: 'Back to the week' }).focus()
-      await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('Back to the week')
+      await page.getByRole('link', { name: 'Back to Strength' }).focus()
       await settle(page)
       await expectNoAxeViolations(page)
     }

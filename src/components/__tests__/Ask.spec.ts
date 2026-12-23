@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
+import AskPage from '@/components/AskPage.vue'
 import { ASK_COPY } from '@/lib/ask'
 import { FOLDED } from '@/components/ui/side-panel'
 import { useAskStore } from '@/stores/ask'
@@ -157,7 +158,7 @@ describe('the Ask page', () => {
     const heading = page().get('h1')
     expect(heading.text()).toBe('Ask')
     expect(document.activeElement).toBe(heading.element)
-    expect(page().get('a[href="#/"]').attributes('aria-label')).toBe('Back to the week')
+    expect(page().get('a[href="#/"]').attributes('aria-label')).toBe('Back to Strength')
     expect(page().get('[data-slot="side-panel-panel"]').attributes('aria-label')).toBe(
       'Conversation history',
     )
@@ -257,8 +258,25 @@ describe('the Ask page', () => {
     )
   })
 
-  it('offers Document and Conversation, Document first, and the device remembers the view (K84)', async () => {
+  /** The page with its View switch, which the app leaves off (K401), on the signed-in stores. */
+  function withSwitch(): void {
+    wrapper.unmount()
+    wrapper = mount(AskPage, { props: { viewSwitch: true }, attachTo: document.body })
+  }
+
+  it('shows Document with no switch, whatever view the device kept (K401)', async () => {
+    localStorage.setItem('tracker-ask-view-v1', '"conversation"')
     await mountApp({ hash: '#/ask' })
+    expect(wrapper.find('[data-testid="ask-view"]').exists()).toBe(false)
+    expect(page().attributes('data-view')).toBe('document')
+    expect(wrapper.get('[data-slot="transcript"]').attributes('data-view')).toBe('document')
+    // The device's pick stays, for when the switch is back.
+    expect(localStorage.getItem('tracker-ask-view-v1')).toBe('"conversation"')
+  })
+
+  it('with the switch, offers Document and Conversation, and the device remembers the view (K84)', async () => {
+    await mountApp({ hash: '#/ask' })
+    withSwitch()
     const view = () => wrapper.get('[data-slot="transcript"]').attributes('data-view')
     const control = wrapper.get('[data-testid="ask-view"]')
     expect(control.get('[role="group"]').attributes('aria-label')).toBe('View')
@@ -272,19 +290,16 @@ describe('the Ask page', () => {
     expect(view()).toBe('conversation')
     expect(page().attributes('data-view')).toBe('conversation')
     expect(localStorage.getItem('tracker-ask-view-v1')).toBe('"conversation"')
-    // Back to the week and to Ask again: still Conversation.
-    await backToWeek()
-    await openAsk()
+    // On the next visit: still Conversation.
+    withSwitch()
     expect(view()).toBe('conversation')
     // A stored value it doesn't know falls back to Document.
-    wrapper.unmount()
     localStorage.setItem('tracker-ask-view-v1', '"sideways"')
-    await mountApp({ hash: '#/ask' })
+    withSwitch()
     expect(view()).toBe('document')
     // So does one that isn't JSON at all.
-    wrapper.unmount()
     localStorage.setItem('tracker-ask-view-v1', 'conversation')
-    await mountApp({ hash: '#/ask' })
+    withSwitch()
     expect(view()).toBe('document')
   })
 

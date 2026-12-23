@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import { ArrowLeft } from '@lucide/vue'
 import { computed, onMounted, useId, useTemplateRef } from 'vue'
-import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
+import AppPageHead from '@/components/AppPageHead.vue'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { WorkChart, WorkLegend } from '@/components/ui/work-chart'
-import { backToWeek } from '@/lib/routes'
 import {
   activityTitle,
   chartLabel,
@@ -34,7 +31,7 @@ const FAILED: Record<WorkFailure, string> = {
 const planner = usePlannerStore()
 const trackers = useTrackersStore()
 const ids = { heading: useId() }
-const heading = useTemplateRef<HTMLHeadingElement>('heading')
+const heading = useTemplateRef<InstanceType<typeof AppPageHead>>('heading')
 const { work, failure } = useTrackerWork(() => props.tracker)
 
 // Arriving here moves focus to the tracker's name, so a screen reader starts there.
@@ -71,8 +68,8 @@ const CAPTION = 'caption text-(length:--set-caption) leading-[1.35] text-ink-sec
 </script>
 
 <!--
-  A plain tracker's Work page (K289, K291; WorkChart card): Back to the week, "Work" over the
-  tracker's name and the weeks it covers; "The whole tracker, in reps" (or kg) with its line, the
+  A plain tracker's Work page (K289, K291; WorkChart card): the page's top line (AppPageHead, K397)
+  with the tracker's name, "Work" and the weeks it covers under it; "The whole tracker, in reps" (or kg) with its line, the
   legend, the 300px chart and the sentence naming what the total leaves out; then "By activity", a
   200px chart per activity, two to a row, one folded. Every chart lays out the same weeks, each
   labelled by its Monday's date. With no total, a sentence says why and the page starts at "By
@@ -80,41 +77,20 @@ const CAPTION = 'caption text-(length:--set-caption) leading-[1.35] text-ink-sec
 -->
 <template>
   <div
-    class="flex flex-col pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]"
+    class="flex flex-col pb-[calc(var(--u)*64)]"
+    data-page-column
+    data-page-sizes="tracker"
     data-slot="item-page"
     data-testid="tracker-work-page"
   >
-    <Tooltip text="Back to the week">
-      <IconButton
-        label="Back to the week"
-        href="#/"
-        size="week"
-        class="-ml-3 self-start text-ink-secondary hover:text-ink"
-        data-noprint
-        data-testid="back-to-week"
-        data-page-back
-        @click="backToWeek"
-      >
-        <ArrowLeft />
-      </IconButton>
-    </Tooltip>
-    <p
-      class="label mt-[calc(var(--u)*16)] text-(length:--set-label) leading-snug text-ink-secondary"
-      data-testid="tracker-work-type"
-    >
-      Work
-    </p>
-    <h1
-      :id="ids.heading"
-      ref="heading"
-      tabindex="-1"
-      class="title-1 mt-[calc(var(--u)*4)] min-w-0 text-(length:--fs-title) leading-tight break-words text-ink focus:outline-none"
-    >
-      {{ name }}
-    </h1>
-    <p v-if="frame.length" :class="LINE" class="mt-1.5" data-testid="tracker-work-lede">
-      {{ weeksLede(frame.length) }}
-    </p>
+    <AppPageHead ref="heading" :title="name" :heading-id="ids.heading" :tracker="tracker">
+      <p :class="LINE" class="mt-1.5">
+        <span data-testid="tracker-work-type">Work</span
+        ><template v-if="frame.length"
+          >. <span data-testid="tracker-work-lede">{{ weeksLede(frame.length) }}</span></template
+        >
+      </p>
+    </AppPageHead>
     <InlineMessage
       v-if="failure && work === undefined"
       tone="error"
@@ -125,7 +101,7 @@ const CAPTION = 'caption text-(length:--set-caption) leading-[1.35] text-ink-sec
 
     <div
       v-else-if="work !== undefined"
-      class="mt-[calc(var(--u)*24)] flex min-w-0 flex-col gap-3"
+      class="flex min-w-0 flex-col gap-3"
       data-testid="tracker-work"
     >
       <template v-if="total">

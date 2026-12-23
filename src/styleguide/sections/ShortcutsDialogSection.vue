@@ -7,7 +7,7 @@ import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
 const open = ref(false)
-const groups = shortcutList({ ask: true, fullscreen: true })
+const groups = shortcutList({ ask: true, fullscreen: true, week: true })
 </script>
 
 <!-- The card's list (components/ShortcutsDialog/preview.html), opened by a button here and by ? in

@@ -11,7 +11,6 @@ import {
   watch,
 } from 'vue'
 import {
-  ArrowLeft,
   Check,
   ChevronRight,
   Copy,
@@ -27,7 +26,7 @@ import {
   Upload,
 } from '@lucide/vue'
 import { useConfirm } from '@/composables/useConfirm'
-import { backToWeek, editProgrammeHref, NEW_PROGRAMME_HREF, programmeHref } from '@/lib/routes'
+import { editProgrammeHref, NEW_PROGRAMME_HREF, programmeHref } from '@/lib/routes'
 import {
   START_PREVIEW_DELAY,
   dayText,
@@ -49,7 +48,7 @@ import { useProgrammesStore } from '@/stores/programmes'
 import { useSessionStore } from '@/stores/session'
 import PublishDialog from '@/components/PublishDialog.vue'
 import SharedPreviewDialog from '@/components/SharedPreviewDialog.vue'
-import { Tooltip } from '@/components/ui/tooltip'
+import AppPageHead from '@/components/AppPageHead.vue'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
@@ -74,7 +73,7 @@ const store = useProgrammesStore()
 const session = useSessionStore()
 const { confirm } = useConfirm()
 const root = useTemplateRef<HTMLElement>('root')
-const heading = useTemplateRef<HTMLHeadingElement>('heading')
+const heading = useTemplateRef<InstanceType<typeof AppPageHead>>('heading')
 const ids = { heading: useId(), json: useId(), jsonHint: useId(), errors: useId() }
 
 const tab = ref<Tab>('running')
@@ -419,16 +418,15 @@ async function onFile(ev: Event): Promise<void> {
 const LABEL = 'label text-(length:--set-label) leading-[1.3] text-ink'
 const HINT = 'caption text-(length:--set-caption) leading-[1.35] text-ink-secondary'
 const META = 'body text-(length:--set-text) leading-[1.45] text-ink-secondary'
-const NAME =
-  'text-[max(18px,calc(var(--u)*22))] leading-[1.3] font-semibold folded:text-[calc(var(--n)*18)]'
+const NAME = 'text-(length:--page-name) leading-[1.3] font-semibold'
 const TWO =
   'grid max-w-[820px] grid-cols-[repeat(auto-fill,minmax(min(100%,calc(var(--u)*260)),1fr))] items-start gap-x-6 gap-y-5'
 </script>
 
 <!--
   The Programmes page (brand/design-system/project/components/ProgrammesPage, K147, spec §9.1), at
-  #/programmes, with no bar, in the page's centred column (K176): Back to the week, the heading,
-  then four tabs. Started (K161: "Running" is also an activity's name) lists each live run as a
+  #/programmes, in the page's centred column (K176) under the tracker's own top line (AppPageHead,
+  K397), at the tracker's sizes (`data-page-sizes`, K402): four tabs. Started (K161: "Running" is also an activity's name) lists each live run as a
   link to its overview. Library lists the account's programmes; Preview and start opens one in
   place, framed in ink, with its name, start day and parameters and the server's plan as a live
   preview. Reference (K177) lists the shared library: each shared programme with Preview (K173) and
@@ -441,38 +439,20 @@ const TWO =
 <template>
   <div
     ref="root"
-    class="flex flex-col pt-[calc(var(--u)*28)] pb-[calc(var(--u)*64)]"
+    class="flex flex-col pb-[calc(var(--u)*64)]"
+    data-page-column
+    data-page-sizes="tracker"
     data-slot="settings-page"
     data-testid="programmes-page"
     data-noprint
   >
-    <Tooltip text="Back to the week">
-      <IconButton
-        label="Back to the week"
-        href="#/"
-        size="week"
-        class="-ml-3 self-start text-ink-secondary hover:text-ink"
-        data-testid="back-to-week"
-        data-page-back
-        @click="backToWeek"
-      >
-        <ArrowLeft />
-      </IconButton>
-    </Tooltip>
-    <h1
-      :id="ids.heading"
-      ref="heading"
-      tabindex="-1"
-      class="title-1 mt-[calc(var(--u)*12)] text-(length:--fs-title) leading-tight text-ink focus:outline-none"
-    >
-      Programmes
-    </h1>
+    <AppPageHead ref="heading" title="Programmes" :heading-id="ids.heading" />
 
     <InlineMessage v-if="store.loadFailure" tone="error" class="mt-4">{{
       store.loadFailure
     }}</InlineMessage>
 
-    <Tabs v-model="openTab" class="mt-[calc(var(--u)*24)]">
+    <Tabs v-model="openTab">
       <TabsList :aria-labelledby="ids.heading" class="gap-x-[calc(var(--u)*32)]">
         <TabsTrigger
           v-for="[key, label] in TABS"
@@ -598,6 +578,7 @@ const TWO =
                 <a
                   :href="editProgrammeHref(p.id)"
                   :class="buttonVariants({ variant: 'quiet' })"
+                  data-slot="button"
                   data-testid="library-edit"
                   ><Pencil :stroke-width="1.5" />Edit</a
                 >
@@ -772,7 +753,8 @@ const TWO =
           <a
             :href="NEW_PROGRAMME_HREF"
             :class="buttonVariants({ variant: 'primary' })"
-            class="folded:w-full"
+            class="self-start folded:w-full"
+            data-slot="button"
             data-testid="add-build"
             >Build a programme</a
           >

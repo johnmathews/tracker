@@ -11,7 +11,7 @@ const Page = defineComponent({
     return () => [
       h('button', { id: 'opener', type: 'button', onClick: () => (open.value = true) }, 'Keys'),
       h(ShortcutsDialog, {
-        groups: shortcutList({ ask: true, fullscreen: true }),
+        groups: shortcutList({ ask: true, fullscreen: true, week: true }),
         open: open.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
       }),
@@ -44,7 +44,7 @@ async function press(key: string, repeat = false): Promise<void> {
 
 describe('shortcutList (K383)', () => {
   const names = (has: { ask: boolean; fullscreen: boolean }) =>
-    shortcutList(has).flatMap((g) => g.rows.map((r) => r.name))
+    shortcutList({ ...has, week: true }).flatMap((g) => g.rows.map((r) => r.name))
 
   it('leaves out Ask and Full screen where there is none', () => {
     expect(names({ ask: true, fullscreen: true })).toEqual(
@@ -55,8 +55,17 @@ describe('shortcutList (K383)', () => {
     expect(without).not.toContain('Full screen')
   })
 
+  it('marks off what acts on a tracker, on any other page (K400)', () => {
+    const off = (week: boolean) =>
+      shortcutList({ ask: true, fullscreen: true, week })
+        .filter((g) => g.off)
+        .map((g) => g.title)
+    expect(off(true)).toEqual([])
+    expect(off(false)).toEqual(['This tracker', 'The week'])
+  })
+
   it('gives no key two jobs, but for Q, which opens the menu and closes what’s open (K395)', () => {
-    const keys = shortcutList({ ask: true, fullscreen: true }).flatMap((g) =>
+    const keys = shortcutList({ ask: true, fullscreen: true, week: true }).flatMap((g) =>
       g.rows.flatMap((r) => r.keys),
     )
     expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual(['Q'])
@@ -64,6 +73,22 @@ describe('shortcutList (K383)', () => {
 })
 
 describe('ShortcutsDialog (K383)', () => {
+  it('says beside a heading why its keys are off, and names the section with it (K400)', async () => {
+    wrapper = mount(ShortcutsDialog, {
+      props: {
+        open: true,
+        groups: shortcutList({ ask: true, fullscreen: true, week: false }),
+      },
+      attachTo: document.body,
+    })
+    await settle()
+    const [first, , third] = dialog()!.querySelectorAll<HTMLElement>('section')
+    expect(first!.hasAttribute('data-off')).toBe(true)
+    expect(first!.querySelector('h3')!.textContent!.trim()).toBe('This tracker · on a tracker only')
+    expect(third!.hasAttribute('data-off')).toBe(false)
+    expect(third!.querySelector('h3')!.textContent!.trim()).toBe('Go to')
+  })
+
   it('is a modal dialog named by its title, focus on the panel so no ring shows', async () => {
     await openList()
     const el = dialog()!

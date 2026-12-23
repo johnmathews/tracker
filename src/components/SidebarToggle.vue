@@ -7,10 +7,10 @@ import { showTracker } from '@/composables/screenSprint'
 
 const props = defineProps<{
   /**
-   * Where it stands: the week band's start (`band`), Edit plan's line's (`bar`), or on a short
-   * screen a tracker's title line's (`line`, K374).
+   * Where it stands: the week band's start (`band`), Edit plan's line's (`bar`), on a short screen
+   * a tracker's title line's (`line`, K374), or another page's top line's (`page`, K397).
    */
-  place: 'band' | 'bar' | 'line'
+  place: 'band' | 'bar' | 'line' | 'page'
   /** Names under the icons (K336): "Menu" under the three lines, else in its Tooltip. */
   named: boolean
   /** A title line's tracker: the sidebar acts on it, so Menu names it the one on show first. */
@@ -26,7 +26,7 @@ function onClick(ev: MouseEvent): void {
 <!--
   Menu (K369, mockup 261221-sidebar): Lucide's menu (three lines) at the week's size, at the left
   end of the week band and of Edit plan's line, and on a short screen of each tracker's title line
-  (K374), named "Menu" under it or in its Tooltip. It opens the sidebar (AppSidebar), for its
+  (K374), and of every other page's top line (K397), named "Menu" under it or in its Tooltip. It opens the sidebar (AppSidebar), for its
   line's tracker on a short screen. A press doesn't focus it, as the band's icons don't (K100).
 -->
 <template>

@@ -39,8 +39,8 @@ export const SIDEBAR_KEYS = ['m', 'q'] as const
 /**
  * M or Q (K372, K376): opens the sidebar wherever there is a Menu toggle. Focus goes back to where
  * it was as it closes, not to Menu, so no focus ring comes up on a page that had none. The same
- * key inside the sidebar closes it (Sidebar's `toggleKeys`). Without a Menu (Settings, Profile, a
- * page with no week) it does nothing.
+ * key inside the sidebar closes it (Sidebar's `toggleKeys`). Every page has a Menu (K397); without
+ * one it does nothing.
  */
 export function openSidebarByKey(): boolean {
   if (document.querySelector('[data-slot="sidebar-toggle"]') === null) return false

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=1560 subtitle="Every keyboard shortcut in one small dialog, which ? opens and closes (K383): two columns, one on a phone" -->
+<!-- @dsCard group="Overlays" height=2360 subtitle="Every keyboard shortcut in one small dialog, which ? opens and closes (K383): two columns, one on a phone" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -27,6 +27,9 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; padding: 4px 0; border-bottom: 1px solid var(--line); }
   dd { margin: 0; flex: none; color: var(--ink-secondary); }
   kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.6em; padding: 0 0.4em; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--tile); color: var(--ink); font: 600 0.88em/1 var(--font-sans); }
+  h3 span { font-size: 0.88em; font-weight: 400; }
+  .off dt { color: var(--ink-secondary); }
+  .off kbd { border-color: var(--line); background: none; color: var(--ink-secondary); font-weight: 400; }
   @media (max-width: 639px) { body { padding: var(--space-4); } .body { columns: 1; } }
 </style>
 </head>
@@ -35,20 +38,30 @@
 <div class="panel" role="dialog" aria-labelledby="k1">
 <div class="head"><h2 class="title-2" id="k1">Keyboard shortcuts</h2><button type="button" class="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="body">
-<section><h3 class="label">This tracker</h3><dl><div class="row"><dt>Add an activity</dt><dd><kbd>A</kbd></dd></div><div class="row"><dt>Edit plan, or finish editing</dt><dd><kbd>E</kbd></dd></div><div class="row"><dt>Ask</dt><dd><kbd>C</kbd></dd></div><div class="row"><dt>Delete tracker</dt><dd><kbd>D</kbd></dd></div></dl></section>
+<section><h3 class="label">This tracker</h3><dl><div class="row"><dt>Add an activity</dt><dd><kbd>A</kbd></dd></div><div class="row"><dt>Edit plan, or finish editing</dt><dd><kbd>E</kbd></dd></div><div class="row"><dt>Delete tracker</dt><dd><kbd>D</kbd></dd></div></dl></section>
 <section><h3 class="label">The week</h3><dl><div class="row"><dt>Previous week</dt><dd><kbd>←</kbd></dd></div><div class="row"><dt>Next week</dt><dd><kbd>→</kbd></dd></div><div class="row"><dt>Mark the day in focus</dt><dd><kbd>Enter</kbd> or <kbd>Space</kbd></dd></div><div class="row"><dt>Take a mark back</dt><dd><kbd>Backspace</kbd></dd></div><div class="row"><dt>Full screen</dt><dd><kbd>F</kbd></dd></div></dl></section>
-<section><h3 class="label">Go to</h3><dl><div class="row"><dt>Menu</dt><dd><kbd>M</kbd> or <kbd>Q</kbd></dd></div><div class="row"><dt>New tracker</dt><dd><kbd>T</kbd></dd></div><div class="row"><dt>Programmes library</dt><dd><kbd>P</kbd></dd></div><div class="row"><dt>Settings</dt><dd><kbd>S</kbd></dd></div><div class="row"><dt>Labs, in Settings</dt><dd><kbd>L</kbd></dd></div></dl></section>
-<section><h3 class="label">Anywhere</h3><dl><div class="row"><dt>Back</dt><dd><kbd>B</kbd> or <kbd>H</kbd></dd></div><div class="row"><dt>Close, or go back</dt><dd><kbd>Esc</kbd></dd></div><div class="row"><dt>Close what’s open</dt><dd><kbd>Q</kbd> or <kbd>X</kbd></dd></div><div class="row"><dt>Keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div></dl></section>
+<section><h3 class="label">Go to</h3><dl><div class="row"><dt>Home, your first tracker</dt><dd><kbd>H</kbd></dd></div><div class="row"><dt>Menu</dt><dd><kbd>M</kbd> or <kbd>Q</kbd></dd></div><div class="row"><dt>Ask</dt><dd><kbd>C</kbd></dd></div><div class="row"><dt>New tracker</dt><dd><kbd>T</kbd></dd></div><div class="row"><dt>Programmes library</dt><dd><kbd>P</kbd></dd></div><div class="row"><dt>Settings</dt><dd><kbd>S</kbd></dd></div><div class="row"><dt>Labs, in Settings</dt><dd><kbd>L</kbd></dd></div></dl></section>
+<section><h3 class="label">Anywhere</h3><dl><div class="row"><dt>Back</dt><dd><kbd>B</kbd></dd></div><div class="row"><dt>Close, or go back</dt><dd><kbd>Esc</kbd></dd></div><div class="row"><dt>Close what’s open</dt><dd><kbd>Q</kbd> or <kbd>X</kbd></dd></div><div class="row"><dt>Keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div></dl></section>
+</div>
+</div>
+<p class="case label">Off the week: what acts on a tracker is greyed (K400)</p>
+<div class="panel" role="dialog" aria-labelledby="k3">
+<div class="head"><h2 class="title-2" id="k3">Keyboard shortcuts</h2><button type="button" class="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="body">
+<section class="off"><h3 class="label">This tracker<span> · on a tracker only</span></h3><dl><div class="row"><dt>Add an activity</dt><dd><kbd>A</kbd></dd></div><div class="row"><dt>Edit plan, or finish editing</dt><dd><kbd>E</kbd></dd></div><div class="row"><dt>Delete tracker</dt><dd><kbd>D</kbd></dd></div></dl></section>
+<section class="off"><h3 class="label">The week<span> · on a tracker only</span></h3><dl><div class="row"><dt>Previous week</dt><dd><kbd>←</kbd></dd></div><div class="row"><dt>Next week</dt><dd><kbd>→</kbd></dd></div><div class="row"><dt>Mark the day in focus</dt><dd><kbd>Enter</kbd> or <kbd>Space</kbd></dd></div><div class="row"><dt>Take a mark back</dt><dd><kbd>Backspace</kbd></dd></div><div class="row"><dt>Full screen</dt><dd><kbd>F</kbd></dd></div></dl></section>
+<section><h3 class="label">Go to</h3><dl><div class="row"><dt>Home, your first tracker</dt><dd><kbd>H</kbd></dd></div><div class="row"><dt>Menu</dt><dd><kbd>M</kbd> or <kbd>Q</kbd></dd></div><div class="row"><dt>Ask</dt><dd><kbd>C</kbd></dd></div><div class="row"><dt>New tracker</dt><dd><kbd>T</kbd></dd></div><div class="row"><dt>Programmes library</dt><dd><kbd>P</kbd></dd></div><div class="row"><dt>Settings</dt><dd><kbd>S</kbd></dd></div><div class="row"><dt>Labs, in Settings</dt><dd><kbd>L</kbd></dd></div></dl></section>
+<section><h3 class="label">Anywhere</h3><dl><div class="row"><dt>Back</dt><dd><kbd>B</kbd></dd></div><div class="row"><dt>Close, or go back</dt><dd><kbd>Esc</kbd></dd></div><div class="row"><dt>Close what’s open</dt><dd><kbd>Q</kbd> or <kbd>X</kbd></dd></div><div class="row"><dt>Keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div></dl></section>
 </div>
 </div>
 <p class="case label">On a phone, one column</p>
 <div class="panel phone" role="dialog" aria-labelledby="k2">
 <div class="head"><h2 class="title-2" id="k2">Keyboard shortcuts</h2><button type="button" class="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="body">
-<section><h3 class="label">This tracker</h3><dl><div class="row"><dt>Add an activity</dt><dd><kbd>A</kbd></dd></div><div class="row"><dt>Edit plan, or finish editing</dt><dd><kbd>E</kbd></dd></div><div class="row"><dt>Ask</dt><dd><kbd>C</kbd></dd></div><div class="row"><dt>Delete tracker</dt><dd><kbd>D</kbd></dd></div></dl></section>
+<section><h3 class="label">This tracker</h3><dl><div class="row"><dt>Add an activity</dt><dd><kbd>A</kbd></dd></div><div class="row"><dt>Edit plan, or finish editing</dt><dd><kbd>E</kbd></dd></div><div class="row"><dt>Delete tracker</dt><dd><kbd>D</kbd></dd></div></dl></section>
 <section><h3 class="label">The week</h3><dl><div class="row"><dt>Previous week</dt><dd><kbd>←</kbd></dd></div><div class="row"><dt>Next week</dt><dd><kbd>→</kbd></dd></div><div class="row"><dt>Mark the day in focus</dt><dd><kbd>Enter</kbd> or <kbd>Space</kbd></dd></div><div class="row"><dt>Take a mark back</dt><dd><kbd>Backspace</kbd></dd></div><div class="row"><dt>Full screen</dt><dd><kbd>F</kbd></dd></div></dl></section>
-<section><h3 class="label">Go to</h3><dl><div class="row"><dt>Menu</dt><dd><kbd>M</kbd> or <kbd>Q</kbd></dd></div><div class="row"><dt>New tracker</dt><dd><kbd>T</kbd></dd></div><div class="row"><dt>Programmes library</dt><dd><kbd>P</kbd></dd></div><div class="row"><dt>Settings</dt><dd><kbd>S</kbd></dd></div><div class="row"><dt>Labs, in Settings</dt><dd><kbd>L</kbd></dd></div></dl></section>
-<section><h3 class="label">Anywhere</h3><dl><div class="row"><dt>Back</dt><dd><kbd>B</kbd> or <kbd>H</kbd></dd></div><div class="row"><dt>Close, or go back</dt><dd><kbd>Esc</kbd></dd></div><div class="row"><dt>Close what’s open</dt><dd><kbd>Q</kbd> or <kbd>X</kbd></dd></div><div class="row"><dt>Keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div></dl></section>
+<section><h3 class="label">Go to</h3><dl><div class="row"><dt>Home, your first tracker</dt><dd><kbd>H</kbd></dd></div><div class="row"><dt>Menu</dt><dd><kbd>M</kbd> or <kbd>Q</kbd></dd></div><div class="row"><dt>Ask</dt><dd><kbd>C</kbd></dd></div><div class="row"><dt>New tracker</dt><dd><kbd>T</kbd></dd></div><div class="row"><dt>Programmes library</dt><dd><kbd>P</kbd></dd></div><div class="row"><dt>Settings</dt><dd><kbd>S</kbd></dd></div><div class="row"><dt>Labs, in Settings</dt><dd><kbd>L</kbd></dd></div></dl></section>
+<section><h3 class="label">Anywhere</h3><dl><div class="row"><dt>Back</dt><dd><kbd>B</kbd></dd></div><div class="row"><dt>Close, or go back</dt><dd><kbd>Esc</kbd></dd></div><div class="row"><dt>Close what’s open</dt><dd><kbd>Q</kbd> or <kbd>X</kbd></dd></div><div class="row"><dt>Keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div></dl></section>
 </div>
 </div>
 <script></script>

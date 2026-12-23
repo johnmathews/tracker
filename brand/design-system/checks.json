@@ -20,6 +20,7 @@
     "Dialog",
     "ConfirmDialog",
     "ShortcutsDialog",
+    "PageHead",
     "Popover",
     "Tooltip",
     "FromDay",

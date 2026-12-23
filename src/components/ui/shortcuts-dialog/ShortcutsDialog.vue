@@ -51,8 +51,9 @@ function onKeydown(event: KeyboardEvent): void {
 <!--
   The keyboard shortcuts (brand/design-system/project/components/ShortcutsDialog, K383, mockup
   261222-margins-keys-dialogs, Q3 A): a small dialog in the activity modal's frame, the groups in
-  two columns, one on a phone, each shortcut a line with its keys at the end. Escape, ×, the scrim
-  and ? close it.
+  two columns, one on a phone, each shortcut a line with its keys at the end. A group whose keys
+  don't work on this page (`off`, K400) is in ink-secondary, its keys unfilled, and its heading says
+  why. Escape, ×, the scrim and ? close it.
 -->
 <template>
   <DialogRoot v-model:open="open">
@@ -95,13 +96,15 @@ function onKeydown(event: KeyboardEvent): void {
             v-for="(group, i) in groups"
             :key="group.title"
             class="break-inside-avoid pb-[max(14px,calc(var(--u)*16))]"
+            :data-off="group.off ? '' : undefined"
             :aria-labelledby="`${id}-${i}`"
           >
             <h3
               :id="`${id}-${i}`"
               class="label pb-1 text-(length:--set-label) leading-snug text-ink-secondary"
             >
-              {{ group.title }}
+              {{ group.title
+              }}<span v-if="group.off" class="text-[0.88em] font-normal"> · {{ group.off }}</span>
             </h3>
             <dl class="m-0">
               <div
@@ -110,12 +113,19 @@ function onKeydown(event: KeyboardEvent): void {
                 class="flex min-h-[max(36px,calc(var(--u)*36))] items-center justify-between gap-4 border-b border-line py-1"
                 data-slot="shortcut"
               >
-                <dt class="min-w-0 text-ink">{{ row.name }}</dt>
+                <dt class="min-w-0" :class="group.off ? 'text-ink-secondary' : 'text-ink'">
+                  {{ row.name }}
+                </dt>
                 <dd class="m-0 flex flex-none items-center gap-1.5 text-ink-secondary">
                   <template v-for="(key, k) in row.keys" :key="key">
                     <span v-if="k">or</span>
                     <kbd
-                      class="inline-grid h-[1.6em] min-w-[1.75em] place-items-center rounded-sm border border-control-border bg-tile px-[0.4em] font-sans text-[0.88em] leading-none font-semibold text-ink"
+                      class="inline-grid h-[1.6em] min-w-[1.75em] place-items-center rounded-sm border px-[0.4em] font-sans text-[0.88em] leading-none"
+                      :class="
+                        group.off
+                          ? 'border-line text-ink-secondary'
+                          : 'border-control-border bg-tile font-semibold text-ink'
+                      "
                       >{{ key }}</kbd
                     >
                   </template>

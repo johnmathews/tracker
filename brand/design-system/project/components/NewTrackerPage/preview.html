@@ -99,6 +99,17 @@
     .mbody > form { padding-left: 0; }
     .mbody > .list { margin-top: 24px; padding: 24px 0 0; border-right: 0; border-top: 1px solid var(--line); }
   }
+  /* The page's top line (PageHead card, K397): Menu, then the way back by name. */
+  .ph-line { display: flex; align-items: center; gap: 4px; align-self: stretch; }
+  .ph-line > svg { flex: none; width: 26px; height: 26px; color: var(--ink-secondary); }
+  .ph-line .back { width: auto; margin: 0; padding: 0 10px; gap: 8px; font: 600 16px/1.3 var(--font-sans); text-decoration: none; color: var(--ink-secondary); }
+  .ph-line .back svg { width: 19px; height: 19px; }
+  .ph-line { min-width: 0; }
+  .ph-line .back { min-width: 0; }
+  .ph-line .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topline .acts { flex: none; white-space: nowrap; }
+  .phone .topline + h1 { margin: 12px 0 16px; color: var(--ink); font: 600 30px/1.1 var(--font-serif); text-align: center; }
+  .ph-line ~ h1, .ph-line ~ .titleline, .ph-line ~ .title, .ph-line ~ .type, .ph-line ~ .meta { align-self: center; justify-content: center; text-align: center; }
 </style>
 </head>
 <body>
@@ -182,7 +193,7 @@
 <p class="variant label">A phone, 390 wide: a page of its own, Back, Cancel and Add tracker at the top, the list under the form</p>
 <div class="phone">
   <form class="page" onsubmit="return false" data-tracker="c">
-    <div class="topline"><a class="back" href="#" aria-label="Back to the week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><div class="acts"><button type="button" class="btn quiet">Cancel</button><button type="submit" class="btn primary">Add tracker</button></div></div>
+    <div class="topline"><div class="ph-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><a class="back" href="#" aria-label="Back to Strength &amp; Mobility"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span>Strength &amp; Mobility</span></a></div><div class="acts"><button type="button" class="btn quiet">Cancel</button><button type="submit" class="btn primary">Add tracker</button></div></div>
     <h1>New tracker</h1>
     <div class="field"><label class="label" for="c-name">Name</label><input id="c-name" maxlength="60" autocomplete="off" value="" data-name></div>
     <section class="row" aria-labelledby="c-kind">

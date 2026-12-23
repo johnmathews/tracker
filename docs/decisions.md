@@ -1985,3 +1985,31 @@ How K391 and K392 are built (2026-12-23):
 - **Q and X** (K395) are App's, through `dialogForKey` and `closeDialog` in
   `src/composables/shortcuts.ts`. They press the dialog's own × (`data-dialog-close`), so closing
   does what × does. A Stepper's field takes only numbers, so it doesn't hold the keys back.
+
+**The top of every page, and Ask's width.** On 2026-12-23 John asked for wider answers on Ask, a
+centred column, no View switch, the sidebar's keys on every page, "a clearer way to go back to the
+tracker view than just a simple left pointing arrow", a key for the first tracker, and Programmes
+checked against the tracker's look. He picked A for each of the four questions on the mockup
+`261223-ask-and-page-heads`.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K397 | Every page but the week starts with the tracker's own top line: Menu where it stands on a tracker, then the way back, an arrow and the name of the tracker it goes to, and the page's title centred at the tracker's title size. A programme opened from Programmes, and the builder, say "Programmes". The week rests on the tracker named. On a phone the title sits under the line. Settings, Profile and New tracker have it folded; on a laptop they stay dialogs. Amends K311, K339 and K83 | John: "i think that we need a clearer way to go back to the tracker view". Q1 A, over a lone word and a cross. An arrow alone doesn't say where it goes |
+| K398 | The sidebar opens on every page, from Menu, M or Q. Off the week it leaves out what acts on a tracker and Print, starts with Go to (Home and Ask), and marks the page on screen. Amends K369 and K376 | John: "on the /ask view, and all views, i think that the keyboard shortcut for the sidebar should still toggle the sidebar" |
+| K399 | H goes to the first tracker from anywhere, leaving Edit plan if it is on. B and Esc go back one step. C, T, P and S work on every page, as L does. A tracker added over another page is on the week as the page goes. Amends K105, K323 and K383 | John: "i think we should have a keyboard shortcut to go back to the front page - the view of the first tracker". H and B did the same thing |
+| K400 | Off the week, the list of shortcuts greys the keys that act on a tracker, and their headings say "on a tracker only". Amends K383 | John: "a and e do nothing on this view. should/could they be grayed out?" Q3 A, over leaving them out: the list keeps its shape on every page |
+| K401 | Ask shows Document with no View switch; the switch and Conversation stay in the code. An answer's lines are up to 95 characters, from 68. The questions, the answers and the question box are one centred column. A phone keeps its layout. Amends K67, K83 and K84 | John: "lets just have "document" be the view. keep the code but hide the button in the ui"; "40% wider seems good"; "the document should have a middle balance". Q2 A keeps the question beside its answer |
+| K402 | On a laptop Programmes, a programme's overview and Work use the tracker's sizes: names as the activity names, text as their details, with the share picked in Labs, and controls as the activity modal's. Every button on a line is the same height. A phone keeps its sizes. Amends K147 and K180 | John: "check that the /programmes view is following the same design language, conventions, text sizes as the main tracker view". Its buttons were 60u against 36u, its names smaller than the week's and its text larger. Edit and Build a programme are links, and missed the page's button sizes |
+
+How K397 to K402 are built (2026-12-23):
+
+- **The line** is `PageHead` (`src/components/ui/page-head`). `AppPageHead` gives it Menu and the name:
+  the page's own tracker, else `currentTracker`, which keeps its value while no week is on screen.
+  App reads the same tracker as the page goes, and rests the week on it.
+- **The column** is each page's own now (`data-page-column`), at App's `--page-col`, since the line
+  runs the window's width.
+- **Home** is an address, `#/home`, so the sidebar's item is a link. App writes the week's own address
+  in its place at once.
+- **The way back** goes through history on every page the week opened, Ask included, so B after it
+  doesn't return to the page.
+- **The sizes** are `[data-page-sizes='tracker']` in `main.css`.

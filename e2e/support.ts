@@ -671,7 +671,7 @@ export async function keyboardFocus(page: Page, control: Locator, still = false)
 export async function leaveSettings(page: Page): Promise<void> {
   const dialog = page.locator('[data-slot="page-dialog"]')
   if (await dialog.count()) await dialog.getByRole('button', { name: 'Close' }).click()
-  else await page.getByRole('link', { name: 'Back to the week' }).click()
+  else await page.getByTestId('back-to-week').click()
   await expect(page.getByTestId('settings-page').or(page.getByTestId('profile-page'))).toHaveCount(
     0,
   )

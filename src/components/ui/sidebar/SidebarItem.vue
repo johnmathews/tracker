@@ -14,6 +14,8 @@ const props = defineProps<{
   keys?: string
   /** A detail at the end in place of a key: Profile's email. */
   detail?: string
+  /** The page on screen is this item's (K398): on the tile, and `aria-current`. */
+  current?: boolean
   /** Classes for the item. */
   class?: HTMLAttributes['class']
 }>()
@@ -44,7 +46,8 @@ setLucideProps({ strokeWidth: 1.5 })
       :type="href === undefined ? 'button' : undefined"
       :href="href"
       :aria-keyshortcuts="keys"
-      :class="cn(sidebarItemVariants(), props.class)"
+      :aria-current="current ? 'page' : undefined"
+      :class="cn(sidebarItemVariants(), current && 'bg-tile', props.class)"
       @click="emit('select', $event)"
     >
       <slot name="icon" />

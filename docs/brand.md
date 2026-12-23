@@ -19,7 +19,7 @@ are in the [brand design](specs/2026-10-24-brand-design.md), and the rulings in
 
 The design system is a claude.ai Design System artifact:
 <https://claude.ai/artifact/9pkE17ugXFGGyBirapyCgH>. It holds the brand book, the tokens in a light
-and a dark theme, 63 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
+and a dark theme, 64 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
 Feedback, Screens, Ask), the cover and the assets. The artifact is private to its owner until it is shared, so
 other readers work from the source below. Agents designing for Tracker read its README
 first.
@@ -242,7 +242,7 @@ folded they cover the screen. On an activity's page the sections sit in rows of 
 (K320), and each field's label sits in a column at its left, `--label-col` wide (K321). The Kind control lists the registry's kinds:
 Strength, Cardio, Food and Mobility; main.css's `screen:`, `full:`, `folded:` and
 `short:` variants and its `--u` sizes carry that layout. The week's icons (the band's, Edit plan's
-bar, a tracker's title line and the pages' arrow back) share one size, IconButton's `week`: 30px in
+bar, a tracker's title line and the pages' Menu) share one size, IconButton's `week`: 30px in
 48px targets on a laptop, a phone's 26px in 44px (K305). An icon-only control whose name is worth
 showing gets a Tooltip (K312).
 
@@ -290,6 +290,10 @@ C, T and D joined the keys, and ? lists them all.
 On 2026-12-23 (K391 to K396, mockup `261223-desktop-text-size`) the activity names went to 90% and the
 sidebar's text to 75% on a laptop or desktop, tuned in Settings › Labs, and the sidebar got narrower
 there. Q and X close a dialog, and L opens Labs.
+Later that day (K397 to K402, mockup `261223-ask-and-page-heads`) every other page got the tracker's own top
+line (the PageHead card): Menu, the way back by the tracker's name, and the title in the middle. The
+Sidebar opens on every page, H goes to the first tracker, and ? greys what doesn't work on the page.
+Ask is one centred column with wider answers, and Programmes uses the tracker's sizes.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 
