@@ -162,6 +162,11 @@ for `openApp` that saves Today's highlight on the account (the `HeaderLabs` type
 and `todayFill` and `nameTitle` for an account from before K363 and K373, which the app ignores),
 on top of any settings an earlier seed gave.
 
+The fixed clock never ticks, and Vue skips a handler when an event carries a time no later than the
+handler's own. Inside a dialog that stops focus handlers, so in the Settings dialog the arrow keys
+move the focus and open no tab. The app itself is fine. Before testing focus in a dialog, move
+the clock on: `page.clock.setFixedTime(TODAY.getTime() + 1000)`, as `connections.spec.ts` does.
+
 The sidebar (K369) holds every page and action the bar's buttons once opened, so the helpers go
 through it. `menuBox` gives the box of the Menu in sight: the week band's, Edit plan's, or on a
 short screen the one on the line of the screen in the window (K374), never an inert copy beyond an

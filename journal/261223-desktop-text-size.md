@@ -26,8 +26,10 @@ large window that proved too big.
 
 - **An always-present list blocked Q and X.** The Group field keeps its closed list in the page, so a
   check for any list held the keys back over an activity. Only a menu or a popover does now.
-- **A fault from before this work.** In a production build the arrow keys move the focus along
-  Settings' tabs without opening them. The dev server opens them. It is still there at `9817caa`.
+- **A fault that was only in the test.** This entry first said that in a production build the arrow
+  keys move the focus along Settings' tabs without opening them. The app has no such fault: the
+  live site opens each tab. The check ran with the e2e suite's frozen clock (`docs/development.md`
+  §3.3). With the clock running, the same build opens every tab.
 
 ## 3. How it was checked locally
 
