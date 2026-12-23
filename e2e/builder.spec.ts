@@ -22,6 +22,7 @@ import {
   valueLine,
   type Sent,
 } from './builder-support'
+import { settle } from './support'
 
 /** The bodies of the app's requests to `path` with `method`, in order. */
 const bodies = (sent: Sent, method: string, path: string) =>
@@ -276,4 +277,29 @@ test('Esc goes back to Programmes as Back does, asking first with changes; Esc i
   await ask.getByRole('button', { name: 'Leave' }).click()
   await expect(page).toHaveURL(/#\/programmes$/)
   await expect(page.getByTestId('programmes-page')).toBeVisible()
+})
+
+test('Settings over the builder keeps the draft, and leaving after it asks again', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const sent = await openBuilder(page, { hash: '#/programmes/new' })
+  await checked(page, sent, 1)
+  await page.getByTestId('builder-name').fill('Squat block')
+  await checked(page, sent, 2)
+  await page.getByTestId('builder-name').blur()
+  const ask = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await page.keyboard.press('s')
+  await ask.getByRole('button', { name: 'Leave' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await expect(settings).toBeVisible()
+  await settle(page)
+  await page.keyboard.press('Escape')
+  await expect(settings).toHaveCount(0)
+  await expect(page.getByTestId('builder-name')).toHaveValue('Squat block')
+  await settle(page)
+  await page.keyboard.press('h')
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('builder-name')).toHaveValue('Squat block')
 })

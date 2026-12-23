@@ -1365,7 +1365,8 @@ table[data-slide-copy] > tbody > tr > th {
     --set-icon: max(20px, calc(var(--u) * 20));
   }
 }
-@media screen and (pointer: coarse) {
+@media screen and (pointer: coarse) and (orientation: landscape) and (width >= 760px),
+  screen and (pointer: coarse) and (width >= 1000px) {
   [data-page-sizes='tracker'] {
     --set-control: max(44px, calc(var(--u) * 36));
   }
@@ -2105,6 +2106,10 @@ table[data-slide-copy] > tbody > tr > th {
  * are the only literal colours the system allows; a test holds them to tokens.json's light values.
  */
 @media print {
+  /* A page's column is the sheet's width (K397). */
+  [data-page-column] > :not([data-slot='page-head']) {
+    max-width: none;
+  }
   /* An activity's sections: no tile, line or band on paper, the words alone (K326). */
   [data-slot='item-section'],
   [data-slot='item-section'] > :is(h2, [data-slot='item-section-head']) {

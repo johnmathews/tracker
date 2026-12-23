@@ -1,14 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  inject,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useId,
-  useTemplateRef,
-} from 'vue'
+import { computed, inject, nextTick, onMounted, ref, useId, useTemplateRef } from 'vue'
 import { useTrackersStore } from '@/stores/trackers'
 import { useSyncStore } from '@/stores/sync'
 import { BODY, H2, ROW } from '@/lib/itemPage'
@@ -92,23 +83,12 @@ function leave(): void {
   else leaveForWeek()
 }
 
-/** On the page, Escape goes back too (note 5), as the dialog's own does. */
-function onEscape(ev: KeyboardEvent): void {
-  if (ev.key !== 'Escape' || ev.defaultPrevented) return
-  ev.preventDefault()
-  leave()
-}
-
 // Arriving here opens at the top, where Add tracker is, with the cursor in Name.
 onMounted(() => {
   if (props.example) return
-  if (!dialog) {
-    document.documentElement.scrollTop = 0
-    document.addEventListener('keydown', onEscape)
-  }
+  if (!dialog) document.documentElement.scrollTop = 0
   root.value!.querySelector<HTMLInputElement>(`#${CSS.escape(ids.name)}`)!.focus()
 })
-onBeforeUnmount(() => document.removeEventListener('keydown', onEscape))
 
 function onName(value: string | number | undefined): void {
   name.value = String(value ?? '')
@@ -153,7 +133,7 @@ async function add(): Promise<void> {
   dialog's title and × head it, the account's trackers list in a column at its left, the form to
   their right, and Cancel and Add tracker sit at its foot. Folded it is a page of its own under
   the page's top line (AppPageHead, K397), Cancel and Add tracker at its end, then the form, and
-  the list under it. Escape goes back in both. A
+  the list under it. Escape goes back in both (App's useEscapeBack on the page). A
   Kind row holds a SegmentedControl of the registry's kinds (the row's heading names it, so it has
   no label of its own), then one plain sentence for the chosen kind: what you log (K128). The list
   ends with the new tracker on `tile`, its name and kind following the form. Nothing is saved

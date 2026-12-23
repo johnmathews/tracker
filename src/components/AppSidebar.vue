@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount } from 'vue'
+import { computed, nextTick, onBeforeUnmount, watch } from 'vue'
 import {
   Check,
   CircleUserRound,
@@ -55,10 +55,16 @@ const here = computed(() =>
   props.page ? null : (trackers.shown.find((t) => t.id === onShow.value) ?? null),
 )
 
-// The week and the other pages each have their own: it is closed when the page changes.
+// The week has its own, and the other pages share one: it is closed when the page changes.
 onBeforeUnmount(() => {
   sidebarOpen.value = false
 })
+watch(
+  () => props.page,
+  () => {
+    sidebarOpen.value = false
+  },
+)
 
 /**
  * Work's page is Progress in the sidebar, with Work's chart icon (John, 2026-12-22, K372); a
@@ -77,7 +83,7 @@ const progress = computed(() => {
  * back to Menu if the keyboard pressed it, or where it was before M or Q (K376), unless a dialog
  * the shortcut opened has it by then. Closed by an item, where that item puts it: Edit plan or Save by the
  * keyboard to the Menu in sight (the band's or the line's, which swap); a page, or a press,
- * nowhere from here.
+ * nowhere from here. The item of the page on screen opens nothing, so it closes as by hand.
  */
 let picked: { keyboard: boolean; toToggle: boolean } | null = null
 function onCloseAutoFocus(event: Event): void {
@@ -94,7 +100,8 @@ function onCloseAutoFocus(event: Event): void {
   else focusBeforeSidebar()
 }
 function pick(ev: MouseEvent, toToggle = false): void {
-  picked = { keyboard: ev.detail === 0, toToggle }
+  const stays = (ev.currentTarget as Element | null)?.getAttribute('aria-current') === 'page'
+  picked = stays ? null : { keyboard: ev.detail === 0, toToggle }
   sidebarOpen.value = false
 }
 

@@ -588,14 +588,18 @@ function onBack(ev: MouseEvent): void {
 
 /** App's hash change, away from this page with changes: keep the page and ask. */
 function blocks(hash: string): boolean {
+  // Back on this page: a dialog opened over it (Settings, New tracker) has closed, and the changes
+  // are still here, so the next way out asks again.
+  if (hash === ownHash) leaving = false
   if (leaving || !dirty.value || hash === ownHash) return false
   history.replaceState(history.state, '', ownHash)
   void leave(hash)
   return true
 }
 
+/** Closing the tab, or a reload: a dialog over the page after Leave still has the changes under it. */
 function onBeforeUnload(ev: BeforeUnloadEvent): void {
-  if (leaving || !dirty.value) return
+  if (!dirty.value) return
   ev.preventDefault()
 }
 

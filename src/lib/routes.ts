@@ -178,6 +178,30 @@ export function isProfileHash(hash: string): boolean {
   return hash === PROFILE_HREF
 }
 
+/** On every history entry the app has shown. */
+const SEEN = 'trackerSeen'
+
+/**
+ * Whether the app has shown the current history entry before: Back or Forward onto it, or a reload.
+ * How such an entry was opened is on it already (`markFromWeek`, `markFromProgrammes`,
+ * `markPanelOver`), so the page that happened to be on screen before it says nothing about that.
+ */
+export function entrySeen(): boolean {
+  const state: unknown = history.state
+  return isRecord(state) && state[SEEN] === true
+}
+
+/** Note on the current history entry that the app has shown it. */
+export function markSeen(): void {
+  const state: unknown = history.state
+  history.replaceState({ ...(isRecord(state) ? state : {}), [SEEN]: true }, '')
+}
+
+/** Give the current history entry another address and forget how it was opened: it stays seen. */
+export function resetEntry(address: string): void {
+  history.replaceState({ [SEEN]: true }, '', address)
+}
+
 /** On an item page's history entry: the entry before it is the week, in this tab. */
 const FROM_WEEK = 'trackerFromWeek'
 

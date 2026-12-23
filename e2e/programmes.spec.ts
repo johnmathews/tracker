@@ -954,6 +954,22 @@ test.describe('on a phone, 390 × 844, with the keyboard up (K355)', () => {
   })
 })
 
+test('an overview the week opened still goes back to the week after P and B (K161, K397)', async ({
+  page,
+}) => {
+  await openStory(page, {})
+  await page.evaluate((id) => {
+    location.hash = `#/programme/${id}`
+  }, TRACKER)
+  const back = page.locator('[data-page-back]')
+  await expect(back).toHaveText(STARTED.tracker.name)
+  await page.keyboard.press('p')
+  await expect(page.getByTestId('programmes-page')).toBeVisible()
+  await page.keyboard.press('b')
+  await expect(page.getByTestId('programmes-page')).toHaveCount(0)
+  await expect(back).toHaveText(STARTED.tracker.name)
+})
+
 test('the Library is at the tracker’s sizes, every button on a line as tall as the next (K402)', async ({
   page,
 }) => {

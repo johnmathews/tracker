@@ -73,6 +73,7 @@ import {
   isNewTrackerHash,
   isNewProgrammeHash,
   cameFromWeek,
+  entrySeen,
   isPanelHash,
   isProfileHash,
   isProgrammesHash,
@@ -80,6 +81,7 @@ import {
   markFromProgrammes,
   markFromWeek,
   markPanelOver,
+  markSeen,
   newItemHref,
   panelOver,
   parseItemHash,
@@ -88,6 +90,7 @@ import {
   parseProgrammeHash,
   parseSettingsHash,
   parseWorkHash,
+  resetEntry,
   settingsHref,
   type ItemRoute,
 } from '@/lib/routes'
@@ -175,7 +178,7 @@ function pageFor(hash: string): Page {
 }
 /** Drop the hash from the address bar and history: the page it named doesn't apply. */
 function dropHash(): void {
-  history.replaceState(null, '', location.pathname + location.search)
+  resetEntry(location.pathname + location.search)
 }
 // An item address naming no section or no good id opens the week (ItemPage card).
 if (isItemHash(location.hash) && !parseItemHash(location.hash)) dropHash()
@@ -186,6 +189,7 @@ function takeHome(): boolean {
   return true
 }
 takeHome()
+markSeen()
 /** Home was asked for from another page: the week rests on its first tracker once it is drawn. */
 let homeward = false
 /**
@@ -252,7 +256,10 @@ const shown = computed<Page>(() =>
 )
 function onHash(): void {
   // The builder with unsaved changes keeps the page and asks first (spec F9).
-  if (page.value === 'builder' && leaveGuard.blocks?.(location.hash)) return
+  if (page.value === 'builder' && leaveGuard.blocks?.(location.hash)) return markSeen()
+  // Back and Forward (B, the browser's) come to an entry shown before, which says itself how it was
+  // opened: only a new one takes the marks below, from the page it was opened from.
+  const fresh = !entrySeen()
   homeward = takeHome()
   link.value = linkToken()
   confirmLink.value = confirmToken()
@@ -273,10 +280,11 @@ function onHash(): void {
   // through history to it.
   if (sheet.value) {
     const over = panelOver()
-    if (over === null) {
+    if (over !== null) base = over
+    else if (fresh) {
       markPanelOver(base)
       if (!sheetBefore) markFromWeek()
-    } else base = over
+    } else base = '#/'
   } else base = location.hash
   leftProgramme = programmeTracker.value ?? leftProgramme
   programmeTracker.value = parseProgrammeHash(base)
@@ -286,9 +294,10 @@ function onHash(): void {
   settingsTab.value = parseSettingsHash(location.hash) ?? settingsTab.value
   page.value = pageFor(base)
   // Opened from the week in this tab: its Back goes back through history (lib/routes).
-  if (page.value !== 'planner' && before === 'planner' && !sheetBefore) markFromWeek()
+  if (fresh && page.value !== 'planner' && before === 'planner' && !sheetBefore) markFromWeek()
   // Opened from the Programmes page: the overview's Back goes back there (K161).
-  if (page.value === 'programme' && before === 'programmes') markFromProgrammes()
+  if (fresh && page.value === 'programme' && before === 'programmes') markFromProgrammes()
+  markSeen()
   // Home asked for on the week itself, by its address.
   if (homeward && before === 'planner' && page.value === 'planner') {
     homeward = false
@@ -378,7 +387,7 @@ function closeSheet(): void {
  * dialog's address dropped, the page it was over kept.
  */
 function dropSheet(): void {
-  history.replaceState(null, '', location.pathname + location.search + (base === '#/' ? '' : base))
+  resetEntry(location.pathname + location.search + (base === '#/' ? '' : base))
   item.value = null
   newSection.value = null
   newTracker.value = false
@@ -785,15 +794,15 @@ function onDialogKey(event: KeyboardEvent): void {
 }
 onMounted(() => window.addEventListener('keydown', onDialogKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onDialogKey))
-// Esc goes back, as each page's own Back does (K323): from Settings, Profile, Ask, Programmes, a
-// programme's overview, the builder and a Work page, one step, with focus landing where that Back
+// Esc goes back, as each page's own Back does (K323): from Settings, Profile, Ask, New tracker,
+// Programmes, a programme's overview, the builder and a Work page, one step, with focus landing where that Back
 // leaves it. A nested page steps back one level, as its Back does: the builder and an overview
-// opened from Programmes go back there. The PageDialog and New tracker close on Esc themselves
-// (K319, K322); the week and Edit plan keep their own Esc.
+// opened from Programmes go back there. The PageDialog closes on Esc itself (K319); the week and Edit plan keep their own Esc.
 const ESCAPE_BACK: readonly Page[] = [
   'settings',
   'profile',
   'ask',
+  'new-tracker',
   'programmes',
   'programme',
   'builder',

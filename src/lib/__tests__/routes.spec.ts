@@ -3,6 +3,7 @@ import {
   backToWeek,
   cameFromProgrammes,
   cameFromWeek,
+  entrySeen,
   isItemHash,
   isPanelHash,
   itemHref,
@@ -10,8 +11,10 @@ import {
   markFromProgrammes,
   markFromWeek,
   markPanelOver,
+  markSeen,
   newItemHref,
   panelOver,
+  resetEntry,
   NEW_TRACKER_HREF,
   isNewTrackerHash,
   isProfileHash,
@@ -330,6 +333,31 @@ describe('the page under the PageDialog (K319)', () => {
     expect(cameFromWeek()).toBe(true)
     // Another entry has none.
     history.pushState(null, '', '/#/new/exercise')
+    expect(panelOver()).toBeNull()
+  })
+})
+
+describe('an entry the app has shown before', () => {
+  it('is seen once marked, beside what else the entry holds; a new entry is not', () => {
+    history.replaceState(null, '', '/#/programmes')
+    expect(entrySeen()).toBe(false)
+    markFromWeek()
+    markSeen()
+    expect(entrySeen()).toBe(true)
+    expect(cameFromWeek()).toBe(true)
+    history.pushState(null, '', '/#/ask')
+    expect(entrySeen()).toBe(false)
+  })
+
+  it('stays seen under another address, and forgets how it was opened', () => {
+    history.replaceState(null, '', '/#/item/exercise/sq')
+    markFromWeek()
+    markPanelOver('#/programmes')
+    markSeen()
+    resetEntry('/#/programmes')
+    expect(location.hash).toBe('#/programmes')
+    expect(entrySeen()).toBe(true)
+    expect(cameFromWeek()).toBe(false)
     expect(panelOver()).toBeNull()
   })
 })

@@ -353,13 +353,16 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   week with focus on Menu (K373); on a laptop Settings is a dialog with × at its top right and no
   way back (K339), and on a phone a page with the title under the line; and axe on Work and
   Settings with the link in focus, in both themes.
-- `page-head.spec.ts`: every other page's top line, sidebar and keys (K397 to K401). At 1288×645,
+- `page-head.spec.ts`: every other page's top line, sidebar and keys (K397 to K402). At 1288×645,
   1440×900 and 2576×1281: Menu and the title where the week has them, at its size, and Ask's centred
   column, 95-character lines and question box. On a laptop: the way back names the tracker the page
   was opened from and the week rests on it, with no extra history entry; H from another tracker and
   another page, and Home in the sidebar; M, Q and the sidebar's items on a page; a tracker added over
-  Programmes; a long name cut before the title; the greyed ? list; and axe in both themes. On a
-  phone: Ask's line, the title under it, nothing sideways.
+  Programmes; the way back after H and B, in the app and on the week it names; focus on Menu after
+  picking the page on screen in the sidebar; the browser's Back closing the sidebar; Work printed at
+  the paper's width; a long name cut before the title; the greyed ? list; and axe in both themes. On
+  a phone: Ask's line, the title under it, nothing sideways; Programmes' control sizes left as they
+  were; and Esc with the sidebar open on New tracker closing the sidebar only.
 - `escape-back.spec.ts`: Esc as Back (K323) at 1280×800: from the Settings and Profile dialogs
   (K339), Ask and a Work page back to the week, focus on Menu, whose sidebar opened the page (K373); Esc in
   Ask's question box going back, with the draft still there on return; a confirm (Remove all
@@ -378,7 +381,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   staying on the preview bar after Show it in the plan; at phone width, a locked day not pressing
   and the overview's table scrolling inside itself, not the page; a second, non-admin account
   copying from the shared library, the copy landing in view with focus on its name (K174), and seeing no publishing;
-  the sidebar's Programme on a programme tracker, named "Week 1 of 8. Open the programme", with no
+  the page's sizes on a laptop (K402): a name as big as the week's, and every button on a line the same
+  height; the sidebar's Programme on a programme tracker, named "Week 1 of 8. Open the programme", with no
   Add (K372); back from an overview it opened, the week on that tracker, or from one opened by its
   address, focus on Menu (K302, K373); Esc (K323) from an overview the sidebar's Programme opened
   back to the week, from an overview opened on the Programmes page back there and then on to the
@@ -398,7 +402,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   rev, and on a 409 Escape keeping the edits and Save mine saving at the server's rev; an
   exception week resting two activities (K191); and Esc as its Back (K323): with changes it asks
   "Leave without saving?", Esc closes the question and keeps the draft, and Leave goes to
-  Programmes.
+  Programmes; and Settings opened over the builder, the draft still there as it closes and the next
+  way out asking again.
 - `connections.spec.ts`: Settings › Connections (its tab pressed, at `#/settings/connections`;
   creating a token, shown once with Copy, then removed; axe with the banner in both themes; no
   sideways scroll at 375px; the address opening the tab, the arrow keys moving to Your data and
@@ -500,7 +505,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   Escape to the dialog; a reload of `#/settings/labs` shows the week under
   it, on Labs; its edges stay put on every tab; Profile is a narrow dialog with focus in Your goals,
   Sign out's question opens over it, and Ask's "Add your goals" opens it over Ask; Settings opens
-  offline before the account has loaded (F17); on a phone both stay pages with the arrow back.
+  offline before the account has loaded (F17); on a phone both stay pages with the way back by the tracker's name.
 - `current-tracker.spec.ts`: only the current tracker shows (K356, K357), every frame sampled in
   Chromium and WebKit. At rest only the tracker the band names shows, its copies too, and the
   others take no taps; through a pull, the wheel's fourth click, an arrow and a wrap at no frame are

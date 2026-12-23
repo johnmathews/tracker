@@ -3,7 +3,15 @@
 // week on the tracker it names, H the first tracker, M the sidebar on every page, Ask's centred
 // column and wider answers, the ? list's greyed groups, and Programmes at the tracker's sizes.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectNoAxeViolations, openApp, settle, THEMES } from './support'
+import {
+  expectNoAxeViolations,
+  openApp,
+  pickInSidebar,
+  PLAIN_PUSH_UPS,
+  servePlainWork,
+  settle,
+  THEMES,
+} from './support'
 
 const box = async (l: Locator) => (await l.boundingBox())!
 const menu = (page: Page) => page.getByRole('button', { name: 'Menu' })
@@ -162,6 +170,85 @@ test.describe('on a laptop', () => {
     await expect(band(page)).toHaveText('Swimming')
   })
 
+  test('the way back stays in the app after H and B, on an entry the week never opened (K397, K399)', async ({
+    page,
+  }) => {
+    await openApp(page, { ask: true })
+    // Opened by its address, with another site before it in the tab.
+    await page.goto('about:blank')
+    await page.goto('/#/programmes')
+    await expect(title(page)).toHaveText('Programmes')
+    await page.keyboard.press('h')
+    await expect(band(page)).toHaveText('Strength')
+    await settle(page)
+    await page.keyboard.press('b')
+    await expect(title(page)).toHaveText('Programmes')
+    await wayBack(page).click()
+    await expect(page).toHaveURL(/\/#\/$/)
+    await expect(band(page)).toHaveText('Strength')
+  })
+
+  test('the way back goes to the week it names after H and B, not to the page before (K397, K399)', async ({
+    page,
+  }) => {
+    await openApp(page, { ask: true })
+    await page.keyboard.press('c')
+    await expect(title(page)).toHaveText('Ask')
+    await page.keyboard.press('p')
+    await expect(title(page)).toHaveText('Programmes')
+    await page.keyboard.press('h')
+    await expect(band(page)).toHaveText('Strength')
+    await settle(page)
+    await page.keyboard.press('b')
+    await expect(title(page)).toHaveText('Programmes')
+    await expect(wayBack(page)).toHaveText('Strength')
+    await wayBack(page).click()
+    await expect(page).toHaveURL(/\/#\/$/)
+    await expect(band(page)).toHaveText('Strength')
+  })
+
+  test('picking the page on screen in the sidebar puts focus back on Menu (K398)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await page.keyboard.press('p')
+    await expect(title(page)).toHaveText('Programmes')
+    await menu(page).focus()
+    await page.keyboard.press('Enter')
+    await sidebar(page).getByTestId('sidebar-programmes').focus()
+    await page.keyboard.press('Enter')
+    await expect(sidebar(page)).toHaveCount(0)
+    await expect(menu(page)).toBeFocused()
+  })
+
+  test('the browser’s Back between two pages closes the sidebar (K398)', async ({ page }) => {
+    await openApp(page, { ask: true })
+    await page.keyboard.press('p')
+    await expect(title(page)).toHaveText('Programmes')
+    await page.keyboard.press('c')
+    await expect(title(page)).toHaveText('Ask')
+    await page.keyboard.press('m')
+    await expect(sidebar(page)).toBeVisible()
+    await page.evaluate(() => history.back())
+    await expect(title(page)).toHaveText('Programmes')
+    await expect(sidebar(page)).toHaveCount(0)
+  })
+
+  test('a page prints at the paper’s width (K397)', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await openApp(page, { exercises: [PLAIN_PUSH_UPS] })
+    await servePlainWork(page)
+    await pickInSidebar(page, 'sidebar-progress')
+    await page.getByTestId('work-total').waitFor()
+    await page.emulateMedia({ media: 'print' })
+    const [column, whole] = await page.locator('[data-page-column]').evaluate((el) => {
+      const below = [...el.children].find((c) => !c.matches('[data-slot="page-head"]'))!
+      return [below.getBoundingClientRect().width, el.getBoundingClientRect().width]
+    })
+    expect(whole).toBeGreaterThan(1200)
+    expect(column).toBeCloseTo(whole!, 0)
+  })
+
   test('a long tracker name is cut before the title (K397)', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 700 })
     const name = 'Strength, mobility and a little bit of everything else'
@@ -227,5 +314,40 @@ test.describe('on a phone', () => {
     expect(head.y).toBeGreaterThanOrEqual(line.y + line.height - 1)
     expect(Math.abs(head.x + head.width / 2 - 195)).toBeLessThan(1.5)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+
+  test('Programmes keeps a phone’s control sizes (K402)', async ({ page }) => {
+    await openApp(page)
+    await page.evaluate(() => {
+      location.hash = '#/programmes'
+    })
+    await expect(title(page)).toHaveText('Programmes')
+    const [own, around] = await page.locator('[data-page-sizes]').evaluate((el) => {
+      const size = (e: Element) => getComputedStyle(e).getPropertyValue('--set-control')
+      return [size(el), size(el.parentElement!)]
+    })
+    expect(own).toBe(around)
+  })
+
+  test('Esc with the sidebar open on New tracker closes the sidebar and keeps the name (K398)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await page.evaluate(() => {
+      location.hash = '#/new-tracker'
+    })
+    await expect(title(page)).toHaveText('New tracker')
+    const name = page.getByRole('textbox', { name: 'Name' })
+    await name.fill('Swimming')
+    await menu(page).click()
+    await expect(sidebar(page)).toBeVisible()
+    await settle(page)
+    await page.keyboard.press('Escape')
+    await expect(sidebar(page)).toHaveCount(0)
+    await expect(title(page)).toHaveText('New tracker')
+    await expect(name).toHaveValue('Swimming')
+    // The next Esc is the page's: back to the week.
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/(#\/)?$/)
   })
 })
