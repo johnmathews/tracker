@@ -22,7 +22,7 @@ import {
   valueLine,
   type Sent,
 } from './builder-support'
-import { settle } from './support'
+import { pickInSidebar, settle } from './support'
 
 /** The bodies of the app's requests to `path` with `method`, in order. */
 const bodies = (sent: Sent, method: string, path: string) =>
@@ -279,27 +279,145 @@ test('Esc goes back to Programmes as Back does, asking first with changes; Esc i
   await expect(page.getByTestId('programmes-page')).toBeVisible()
 })
 
-test('Settings over the builder keeps the draft, and leaving after it asks again', async ({
-  page,
-}) => {
+/** The builder on a laptop with a change that isn't saved: a new programme named Squat block. */
+async function openUnsaved(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 })
   const sent = await openBuilder(page, { hash: '#/programmes/new' })
   await checked(page, sent, 1)
   await page.getByTestId('builder-name').fill('Squat block')
   await checked(page, sent, 2)
   await page.getByTestId('builder-name').blur()
-  const ask = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+}
+
+const question = (page: Page) => page.getByRole('alertdialog', { name: 'Leave without saving?' })
+
+/** The builder and its draft are on screen at their own address, with nothing open over them. */
+async function expectBuilderAlone(page: Page): Promise<void> {
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  // By its slot: under a question the dialog has no role to find.
+  await expect(page.locator('[data-slot="page-dialog"]')).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/programmes\/new$/)
+  await expect(page.getByTestId('builder-name')).toHaveValue('Squat block')
+}
+
+/** New tracker opened over the builder, and a tracker added in it. */
+async function addTracker(page: Page, name: string): Promise<void> {
+  await page.keyboard.press('t')
+  await page.getByTestId('new-tracker-name').fill(name)
+  await page.getByTestId('new-tracker-add').click()
+}
+
+for (const [name, open] of [
+  ['Settings', (page: Page) => page.keyboard.press('s')],
+  ['Profile', (page: Page) => pickInSidebar(page, 'sidebar-profile')],
+  ['New tracker', (page: Page) => page.keyboard.press('t')],
+] as const)
+  test(`${name} opens over the builder without a question and keeps the draft; leaving after it asks (JOH-63)`, async ({
+    page,
+  }) => {
+    await openUnsaved(page)
+    await open(page)
+    const dialog = page.getByRole('dialog', { name })
+    await expect(dialog).toBeVisible()
+    await expect(question(page)).toHaveCount(0)
+    await settle(page)
+    await page.keyboard.press('Escape')
+    await expectBuilderAlone(page)
+    await settle(page)
+    await page.keyboard.press('h')
+    await expect(question(page)).toBeVisible()
+    await question(page).getByRole('button', { name: 'Cancel' }).click()
+    await expectBuilderAlone(page)
+  })
+
+test('a tracker added over the builder asks before the week opens; Cancel keeps the builder, with no dialog left open (JOH-63)', async ({
+  page,
+}) => {
+  await openUnsaved(page)
+  await addTracker(page, 'Climbing')
+  await expect(question(page)).toBeVisible()
+  // New tracker is still under the question, and lists what it added once.
+  await expect(page.getByTestId('new-tracker-list').getByText('Climbing')).toHaveCount(1)
+  await question(page).getByRole('button', { name: 'Cancel' }).click()
+  await expectBuilderAlone(page)
+  // The tracker added before doesn't follow New tracker's next close to the week.
+  await settle(page)
+  await page.keyboard.press('t')
+  await expect(page.getByRole('dialog', { name: 'New tracker' })).toBeVisible()
+  await expect(page.getByTestId('new-tracker-list').getByText('Climbing')).toHaveCount(1)
+  await page.getByTestId('new-tracker-cancel').click()
+  await expectBuilderAlone(page)
+})
+
+test('a tracker added over the builder: Leave opens the week on it (JOH-63)', async ({ page }) => {
+  await openUnsaved(page)
+  await addTracker(page, 'Climbing')
+  await question(page).getByRole('button', { name: 'Leave' }).click()
+  await expect(page.getByTestId('programme-builder')).toHaveCount(0)
+  await expect(page.locator('[data-slot="page-dialog"]')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/(#\/)?$/)
+  await expect(page.getByRole('heading', { name: 'Climbing' }).first()).toBeInViewport()
+})
+
+test('a tracker added over the builder with nothing changed opens the week without a question', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const sent = await openBuilder(page, { hash: '#/programmes/new' })
+  await checked(page, sent, 1)
+  await addTracker(page, 'Climbing')
+  await expect(page.getByTestId('programme-builder')).toHaveCount(0)
+  await expect(question(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Climbing' }).first()).toBeInViewport()
+})
+
+test('closing the tab warns about unsaved changes with Settings open over the builder (JOH-63)', async ({
+  page,
+}) => {
+  await openUnsaved(page)
   await page.keyboard.press('s')
-  await ask.getByRole('button', { name: 'Leave' }).click()
-  const settings = page.getByRole('dialog', { name: 'Settings' })
-  await expect(settings).toBeVisible()
-  await settle(page)
-  await page.keyboard.press('Escape')
-  await expect(settings).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  const warned = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const warning = await warned
+  expect(warning.type()).toBe('beforeunload')
+  await warning.dismiss()
   await expect(page.getByTestId('builder-name')).toHaveValue('Squat block')
+})
+
+test('another page’s address with Settings open over the builder asks, and Cancel leaves the builder alone (JOH-63)', async ({
+  page,
+}) => {
+  await openUnsaved(page)
+  await page.keyboard.press('s')
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
   await settle(page)
-  await page.keyboard.press('h')
-  await expect(ask).toBeVisible()
-  await ask.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByTestId('builder-name')).toHaveValue('Squat block')
+  await page.evaluate(() => (location.hash = '#/programmes'))
+  await expect(question(page)).toBeVisible()
+  await question(page).getByRole('button', { name: 'Cancel' }).click()
+  await expectBuilderAlone(page)
+})
+
+test('a dialog’s address over another page, or naming no item, leaves the builder, so it asks (JOH-63)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // Settings over the week, then the builder by its address: Back goes to Settings over the week.
+  const sent = await openBuilder(page, { hash: '#/programmes' })
+  await page.evaluate(() => (location.hash = '#/'))
+  await expect(page.getByTestId('programmes-page')).toHaveCount(0)
+  await page.evaluate(() => (location.hash = '#/settings'))
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  await page.evaluate(() => (location.hash = '#/programmes/new'))
+  await checked(page, sent, 1)
+  await page.getByTestId('builder-name').fill('Squat block')
+  await checked(page, sent, 2)
+  await page.goBack()
+  await expect(question(page)).toBeVisible()
+  await question(page).getByRole('button', { name: 'Cancel' }).click()
+  await expectBuilderAlone(page)
+  await page.evaluate(() => (location.hash = '#/item/exercise'))
+  await expect(question(page)).toBeVisible()
+  await question(page).getByRole('button', { name: 'Cancel' }).click()
+  await expectBuilderAlone(page)
 })

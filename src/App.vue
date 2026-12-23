@@ -213,6 +213,16 @@ function inDialog(hash: string): boolean {
   )
 }
 /**
+ * The address of the page the current address shows, before App has taken it in: the address
+ * itself, or under the PageDialog the page noted on its entry, for a new entry the page on screen.
+ * An item address naming no item opens no dialog: it is the week's.
+ */
+function pageAddress(): string {
+  const hash = location.hash
+  if (!inDialog(hash) || (isItemHash(hash) && !parseItemHash(hash))) return hash
+  return panelOver() ?? (entrySeen() ? '#/' : base)
+}
+/**
  * The address of the page on screen: the address itself, or under the PageDialog the address of
  * the page it opened over (K319), noted on its history entry; the week when none was (an address
  * from outside).
@@ -255,8 +265,14 @@ const shown = computed<Page>(() =>
   page.value === 'ask' && session.ask !== true ? 'planner' : page.value,
 )
 function onHash(): void {
-  // The builder with unsaved changes keeps the page and asks first (spec F9).
-  if (page.value === 'builder' && leaveGuard.blocks?.(location.hash)) return markSeen()
+  // The builder with unsaved changes keeps the page and asks first (spec F9), unless the address
+  // only opens the PageDialog over it. The address is the builder's again, so a dialog that was
+  // over it goes.
+  if (page.value === 'builder' && leaveGuard.blocks?.(pageAddress())) {
+    clearSheet()
+    closing = false
+    return markSeen()
+  }
   // Back and Forward (B, the browser's) come to an entry shown before, which says itself how it was
   // opened: only a new one takes the marks below, from the page it was opened from.
   const fresh = !entrySeen()
@@ -372,14 +388,24 @@ let closing = false
  * Escape, × or a press on the scrim (K319): the dialog's entry goes, and the address change
  * closes it. Opened from the page under it in this tab, back through history to that page, so the
  * dialog's Close and the browser's Back agree; opened some other way (an address, another one),
- * the entry becomes that page's.
+ * the entry becomes that page's. A tracker added over the builder with unsaved changes asks before
+ * the week opens, over the dialog; Cancel closes the dialog alone.
  */
-function closeSheet(): void {
+async function closeSheet(): Promise<void> {
   if (closing) return
   closing = true
   // Added over a page that isn't the week (K399): the new tracker is on the week.
-  if (addedTracker !== null && page.value !== 'planner') location.replace('#/')
-  else if (cameFromWeek()) history.back()
+  if (addedTracker !== null && page.value !== 'planner') {
+    if (page.value !== 'builder' || !leaveGuard.ask || (await leaveGuard.ask()))
+      return location.replace('#/')
+    addedTracker = null
+    // The dialog went while the question was up (the browser's Back, a sign-out).
+    if (!sheet.value) {
+      closing = false
+      return
+    }
+  }
+  if (cameFromWeek()) history.back()
   else location.replace(base || '#/')
 }
 /**
@@ -388,6 +414,10 @@ function closeSheet(): void {
  */
 function dropSheet(): void {
   resetEntry(location.pathname + location.search + (base === '#/' ? '' : base))
+  clearSheet()
+}
+/** Nothing in the PageDialog: it closes, and the address is the caller's to set. */
+function clearSheet(): void {
   item.value = null
   newSection.value = null
   newTracker.value = false

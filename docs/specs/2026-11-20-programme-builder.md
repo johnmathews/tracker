@@ -198,7 +198,10 @@ The layout and copy follow the mockup's option A. Sections, top to bottom:
   the Dialog, by Escape or a press outside, keeps the draft (K189). Save is disabled offline, as
   every write is.
 - **F9. Leaving.** Cancel, the back link and closing the tab with unsaved changes ask first
-  ("Leave without saving?").
+  ("Leave without saving?"). So does any other address that takes the page away. A dialog that opens
+  over the builder (Settings, Profile and New tracker on a laptop) doesn't ask, as the draft stays
+  under it. Adding a tracker there goes to the week, so it asks first; Cancel closes New tracker and
+  keeps the builder. The tracker is added either way (JOH-63).
 - **F10. Runs are untouched.** Saving a programme that has runs changes no run. The page says so
   under the title when the programme has a run: "Runs already started keep their own copy."
 

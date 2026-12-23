@@ -402,8 +402,12 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   rev, and on a 409 Escape keeping the edits and Save mine saving at the server's rev; an
   exception week resting two activities (K191); and Esc as its Back (K323): with changes it asks
   "Leave without saving?", Esc closes the question and keeps the draft, and Leave goes to
-  Programmes; and Settings opened over the builder, the draft still there as it closes and the next
-  way out asking again.
+  Programmes; Settings, Profile and New tracker each opened over the builder without a question, the
+  draft still there as it closes and the next way out asking; a tracker added there asking before
+  the week opens, Cancel keeping the builder with no dialog over it and Leave opening the week on the
+  tracker; closing the tab warning with Settings open; and the addresses that do leave asking:
+  another page's while a dialog is open, a dialog's over another page, and an item's naming no item
+  (JOH-63).
 - `connections.spec.ts`: Settings › Connections (its tab pressed, at `#/settings/connections`;
   creating a token, shown once with Copy, then removed; axe with the banner in both themes; no
   sideways scroll at 375px; the address opening the tab, the arrow keys moving to Your data and

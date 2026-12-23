@@ -3,10 +3,17 @@
 export const CHECK_DELAY = 400
 
 /**
- * The open builder's guard on the address (spec F9). App asks it before a hash change moves away:
- * true means the builder kept the page, and asks whether to leave. Null while no builder is open.
+ * The open builder's guard on the address (spec F9); null while no builder is open.
  */
-export const leaveGuard: { blocks: ((hash: string) => boolean) | null } = { blocks: null }
+export const leaveGuard: {
+  /**
+   * App calls it before a hash change, with the address of the page it shows: under a dialog, the
+   * page's. True means the builder kept the page, and asks whether to leave.
+   */
+  blocks: ((hash: string) => boolean) | null
+  /** Asks first when something is unsaved. True lets the next address change go. */
+  ask: (() => Promise<boolean>) | null
+} = { blocks: null, ask: null }
 </script>
 
 <script setup lang="ts">
@@ -114,6 +121,7 @@ function take(record: ProgrammeRecord): void {
 onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload)
   leaveGuard.blocks = blocks
+  leaveGuard.ask = mayLeave
   if (props.programmeId === null) return void check()
   if (store.library === null) void store.loadPage()
   const res = await store.readProgramme(props.programmeId)
@@ -128,6 +136,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
   leaveGuard.blocks = null
+  leaveGuard.ask = null
   clearTimeout(timer)
 })
 
@@ -574,10 +583,14 @@ function askLeave(): Promise<boolean> {
   })
 }
 
-async function leave(to: string): Promise<void> {
-  if (dirty.value && !(await askLeave())) return
+async function mayLeave(): Promise<boolean> {
+  if (dirty.value && !(await askLeave())) return false
   leaving = true
-  location.hash = to
+  return true
+}
+
+async function leave(to: string): Promise<void> {
+  if (await mayLeave()) location.hash = to
 }
 
 function onBack(ev: MouseEvent): void {
@@ -586,18 +599,16 @@ function onBack(ev: MouseEvent): void {
   void leave(PROGRAMMES_HREF)
 }
 
-/** App's hash change, away from this page with changes: keep the page and ask. */
+/** App's hash change, away from this page with changes: keep the page and ask. A dialog opening or
+ * closing over the page is still this page's address. */
 function blocks(hash: string): boolean {
-  // Back on this page: a dialog opened over it (Settings, New tracker) has closed, and the changes
-  // are still here, so the next way out asks again.
-  if (hash === ownHash) leaving = false
   if (leaving || !dirty.value || hash === ownHash) return false
   history.replaceState(history.state, '', ownHash)
   void leave(hash)
   return true
 }
 
-/** Closing the tab, or a reload: a dialog over the page after Leave still has the changes under it. */
+/** Closing the tab, or a reload: a dialog open over the page still has the changes under it. */
 function onBeforeUnload(ev: BeforeUnloadEvent): void {
   if (!dirty.value) return
   ev.preventDefault()

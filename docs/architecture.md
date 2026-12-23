@@ -2363,7 +2363,10 @@ back.
   Preview and start in place in the library list (K147). `ProgrammeBuilder.vue` is
   `#/programmes/new` and `#/programmes/<id>/edit` (K183 to K192): its state is the document
   itself, read and written by path through `src/lib/programmeDraft.ts`, and the weeks beside it
-  come from `POST /api/programmes/draft`. `ProgrammeOverview.vue` is
+  come from `POST /api/programmes/draft`. With unsaved changes its `leaveGuard` asks before the page
+  goes (spec F9): App calls `blocks` on each hash change with the address of the page it shows
+  (`pageAddress`: under the PageDialog, the page's), so a dialog over the builder opens without a
+  question, and `ask` before a tracker added in one opens the week. `ProgrammeOverview.vue` is
   `#/programme/<tracker>`: the plan in `ui/programme-grid/ProgrammeGrid.vue` (K142, K143), the
   Changes tab with Undo, the controls, and Show it in the plan with its bar at the foot (K148).
   `ui/change-sheet/ChangeSheet.vue` is the two-step change sheet (K144) that the overview and the

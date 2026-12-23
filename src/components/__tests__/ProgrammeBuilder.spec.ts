@@ -1344,7 +1344,7 @@ describe('leaving (F9)', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     await settle()
     expect(confirmDialog()).toBeNull()
-    history.replaceState(null, '', '/#/settings')
+    history.replaceState(null, '', '/#/programmes')
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     await settle()
     dialogButton('Cancel').click()

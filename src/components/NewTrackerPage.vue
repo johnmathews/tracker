@@ -44,6 +44,12 @@ const kind = ref<TrackerTypeId>('strength')
 /** The chosen kind's line under the control: what you log (K128). */
 const kindInfo = computed(() => TRACKER_TYPES[kind.value])
 
+/**
+ * The tracker this page added, once it has: the page stays up until the week opens (the builder may
+ * ask first), and a second press of Add tracker (or Enter) must not add a second tracker.
+ */
+const added = ref<string | null>(null)
+
 /** "1 activity", "7 activities", "no activities". */
 function activities(n: number): string {
   return n === 0 ? 'no activities' : n === 1 ? '1 activity' : `${n} activities`
@@ -51,11 +57,12 @@ function activities(n: number): string {
 
 /**
  * The account's trackers, in the week's order (K322, Q3 A): each with its kind, then its size in
- * the week on show, or for a programme's, where its run is. Deleted ones are left out.
+ * the week on show, or for a programme's, where its run is. Deleted ones are left out, and so is
+ * the one just added, which the last entry still shows.
  */
 const listed = computed(() =>
   trackers.ordered
-    .filter((t) => t.endWeek === null)
+    .filter((t) => t.endWeek === null && t.id !== added.value)
     .map((t) => {
       const kindLabel = TRACKER_TYPES[t.kind].label
       if (!trackers.isProgramme(t.id))
@@ -100,16 +107,12 @@ function onKind(value: string): void {
   kind.value = value as TrackerTypeId
 }
 
-/** Set once the tracker is added: the page stays up until the week opens, and a second press of
- * Add tracker (or Enter) must not add a second tracker. */
-let added = false
-
 /**
  * Adds the tracker, empty, after every other, starting in the week on screen (K124), then goes
  * back to the week. Nothing is added while Name shows a message; focus goes to it.
  */
 async function add(): Promise<void> {
-  if (added) return
+  if (added.value !== null) return
   const id = name.value.trim()
     ? trackers.createTracker({ name: name.value, kind: kind.value })
     : null
@@ -121,7 +124,7 @@ async function add(): Promise<void> {
     root.value!.querySelector<HTMLInputElement>(`#${CSS.escape(ids.name)}`)!.focus()
     return
   }
-  added = true
+  added.value = id
   emit('added', id)
   leave()
 }
