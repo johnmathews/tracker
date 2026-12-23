@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   callUpBar,
+  closeActivity,
   expectNoSidewaysScroll,
   namesOn,
   openApp,
@@ -142,7 +143,7 @@ for (const { name, viewport, touch } of [
       await page.keyboard.press('a')
       await expect(page).toHaveURL(/#\/new\/cardio$/)
       await expect(page.getByRole('dialog').getByTestId('item-type')).toHaveText('New cardio')
-      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+      await closeActivity(page)
       await expect(page.getByTestId('bar-sidebar-toggle')).toBeFocused()
       await expect(page.locator('html.edit-screens')).toHaveCount(1)
     })

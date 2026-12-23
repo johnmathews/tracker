@@ -704,13 +704,7 @@ export function carryEnds(row: Element | null, own: DOMRect | null): void {
     return
   }
   const y = window.scrollY
-  const box = screen.getBoundingClientRect()
-  const top = snapShowing(
-    { top: box.top + y, bottom: box.bottom + y },
-    { top: own.top + y, bottom: own.bottom + y },
-    y,
-    headOver(row),
-  )
+  const top = snapShowing(screen, { top: own.top + y, bottom: own.bottom + y }, y, headOver(row))
   if (Math.abs(top - y) >= 1) sprintTo(top, rested)
   else {
     snapOn()
@@ -854,19 +848,53 @@ export function headOver(el: Element): number {
 }
 
 /**
- * The positions a touch screen's snap lets the page rest at on `screen` (K98, K101): its top under
- * the band, then each of its stops (`stopOffsets`), in page coordinates.
+ * The open groups on `screen` (K277, K279) as `stopOffsets` takes them (K403), as offsets from the
+ * screen's top: each from its heading's top, less its grid's day names, which stay over it once the
+ * screen's top has gone under the band (K344), to its last activity's foot. A row is `display:
+ * contents` on screen, so its box is its drawn cells'; a cell not drawn (an open heading's days,
+ * folded) has an empty box and is left out. None where nothing is laid out (jsdom).
  */
-function snapsOn(screen: Span, band: number, height: number): number[] {
-  const first = screen.top - band
-  return [first, ...stopOffsets(screen.bottom - screen.top, height - band).map((at) => first + at)]
+export function openGroupSpans(screen: Element): Span[] {
+  const top = screen.getBoundingClientRect().top
+  const spans: Span[] = []
+  const headings = screen.querySelectorAll<HTMLTableRowElement>('tr[data-group-row][data-open]')
+  for (const heading of headings) {
+    const key = heading.dataset.rowGroup
+    const members = [...(heading.parentElement?.children ?? [])].filter(
+      (row): row is HTMLTableRowElement =>
+        row instanceof HTMLTableRowElement &&
+        row.hasAttribute('data-member') &&
+        row.dataset.rowGroup === key,
+    )
+    const boxes = [heading, ...members]
+      .flatMap((row) => [...row.cells].map((cell) => cell.getBoundingClientRect()))
+      .filter((box) => box.width || box.height)
+    if (!boxes.length) continue
+    spans.push({
+      top: Math.min(...boxes.map((box) => box.top)) - top - headOver(heading),
+      bottom: Math.max(...boxes.map((box) => box.bottom)) - top,
+    })
+  }
+  return spans
+}
+
+/**
+ * The positions a touch screen's snap lets the page rest at on `screen` (K98, K101): its top under
+ * the band, then each of its stops (`stopOffsets`, its open groups' too, K403), in page
+ * coordinates. The same as `layStops` lays, so the app's own moves rest where a swipe can.
+ */
+function snapsOn(screen: Element, band: number, height: number): number[] {
+  const box = screen.getBoundingClientRect()
+  const first = box.top + window.scrollY - band
+  const stops = stopOffsets(box.height, height - band, openGroupSpans(screen))
+  return [first, ...stops.map((at) => first + at)]
 }
 
 /**
  * The snap position on `screen` nearest `top` that shows `at` whole below the band and `head`, else
  * the nearest of them all; in page coordinates.
  */
-function snapShowing(screen: Span, at: Span, top: number, head: number): number {
+function snapShowing(screen: Element, at: Span, top: number, head: number): number {
   const band = bandHeight()
   const height = window.innerHeight
   const shows = (p: number) => at.top - p >= band + head - 0.5 && at.bottom - p <= height + 0.5
@@ -904,7 +932,7 @@ export function keepInView(el: HTMLElement): void {
   const span = { top: box.top + y, bottom: box.bottom + y }
   const at = { top: own.top + y - RING, bottom: own.bottom + y + RING }
   let top = restOn(span, at, band, height, head)
-  if (touchSnaps()) top = snapShowing(span, at, top, head)
+  if (touchSnaps()) top = snapShowing(screen, at, top, head)
   restingOn = screen
   window.scrollTo({ top, behavior: 'auto' })
 }
@@ -1226,7 +1254,7 @@ export function holdTracker(id: string): void {
   const box = screen.getBoundingClientRect()
   if (box.top <= band + 1 && box.bottom >= height - 1) return
   const y = window.scrollY
-  const snaps = snapsOn({ top: box.top + y, bottom: box.bottom + y }, band, height)
+  const snaps = snapsOn(screen, band, height)
   const top = snaps.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a))
   restingOn = screen
   window.scrollTo({ top, behavior: 'auto' })
@@ -1288,15 +1316,68 @@ export const STOP_SHARE = 0.8
  * as offsets from the screen's top: a step of STOP_SHARE of the window at a time, and last where
  * the screen's foot meets the window's. None when the screen fits. A step that would leave less
  * than a quarter of one before the foot is left out, so no swipe moves on only a few pixels.
+ *
+ * `groups` are the screen's open groups (K403, `openGroupSpans`), each from its heading's top, less
+ * the day names stuck over it once the screen's top has gone under the band (K344), to its last
+ * activity's foot. Each one that fits in the window gets a stop that shows it whole (John: "we
+ * dont want grouped activities to be spread across multiple screens unless there are so many
+ * activities in a group that it becomes unavoidable"). A step that would carry past a group not
+ * yet seen whole, its top gone under the day names, comes back to that group's top instead (the
+ * highest such group's, where it would pass several), and the steps go on from there, so a group
+ * costs no extra swipe where a step would have cut it, and the plain steps stay where none is cut.
+ * The foot is such a step too: a group its last stop would cut gets its own stop before it.
+ *
+ * No swipe moves on only a few pixels (K101) where it can be helped. A group's stop that comes
+ * less than a quarter of a step after a plain one takes the plain one's place: nothing that one
+ * showed whole is lost, since a group above it ends inside the window of the stop a step before,
+ * and so shows whole there. One that comes less than a quarter of a step before the foot goes
+ * halfway between the stop before it and the foot, as far as the group still shows whole there
+ * (on a 390 × 844 phone a group 35px above the foot was a 35px swipe). A group's own stop, and the
+ * screen's top, never move: a group just under one, cut by it, gets its stop however near. A
+ * group taller than the window keeps the plain steps, and a folded group is not passed in. With
+ * no groups the stops are K101's.
  */
-export function stopOffsets(height: number, room: number): number[] {
+export function stopOffsets(height: number, room: number, groups: readonly Span[] = []): number[] {
   const over = Math.round(height - room)
   if (over <= 1) return []
   const step = Math.max(1, Math.round(room * STOP_SHARE))
+  const fit = groups
+    .map((g) => ({ top: Math.max(0, g.top), bottom: g.bottom }))
+    .filter((g) => g.bottom > g.top && g.bottom - g.top <= room)
+  const shows = (at: number, g: Span) => g.top >= at - 0.5 && g.bottom <= at + room + 0.5
   const stops: number[] = []
-  for (let at = step; at < over - step / 4; at += step) stops.push(at)
-  stops.push(over)
-  return stops
+  // The stops that show a group whole: the screen's top, and each group's own; never moved.
+  const kept = new Set<number>([0])
+  let prev = 0
+  for (;;) {
+    const end = prev + step >= over - step / 4
+    const next = end ? over : prev + step
+    const seen = [0, ...stops]
+    const passed = fit.filter(
+      (g) =>
+        Math.round(g.top) > prev &&
+        Math.round(g.top) < next &&
+        !shows(next, g) &&
+        !seen.some((at) => shows(at, g)),
+    )
+    if (!passed.length) {
+      stops.push(next)
+      if (end) return stops
+      prev = next
+      continue
+    }
+    const group = passed.reduce((a, b) => (b.top < a.top ? b : a))
+    let at = Math.round(group.top)
+    if (at - prev < step / 4 && !kept.has(prev)) {
+      stops.pop()
+      prev = stops.at(-1) ?? 0
+    }
+    if (end && over - at < step / 4)
+      at = Math.max(Math.ceil(group.bottom - room), Math.min(at, Math.round((prev + over) / 2)))
+    stops.push(at)
+    kept.add(at)
+    prev = at
+  }
 }
 
 /**
@@ -1625,12 +1706,18 @@ export function useScreenSprint(enabled: Ref<boolean>) {
    * as the spec asks, so without them a swipe on a tall screen went straight to the next one and
    * its foot was never seen. Kept to the screen shown. A swipe up onto a tall screen can still rest
    * at its foot, which covers the window and so is a snap position too; place() then glides on to
-   * its top (K116). A screen whose stops are already right is left alone.
+   * its top (K116). A screen whose stops are already right is left alone. Its open groups are
+   * measured and passed in, so each that fits shows whole at one of them (K403); a group opened or
+   * folded changes the rows inside the screen, which the observer below sees, so the stops are
+   * laid again as the page rests, whether or not the screen's height changed.
    */
   function layStops(screens: HTMLElement[], band: number, shown: HTMLElement | undefined): void {
     const room = window.innerHeight - band
     for (const screen of screens) {
-      const want = screen === shown ? stopOffsets(screen.getBoundingClientRect().height, room) : []
+      const want =
+        screen === shown
+          ? stopOffsets(screen.getBoundingClientRect().height, room, openGroupSpans(screen))
+          : []
       const have = [...screen.querySelectorAll<HTMLElement>(':scope > [data-snap-stop]')]
       if (want.join() === have.map((stop) => stop.dataset.snapStop).join()) continue
       for (const stop of have) stop.remove()

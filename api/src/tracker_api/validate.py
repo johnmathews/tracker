@@ -328,6 +328,11 @@ WEEK_VIEWS: tuple[WeekView, ...] = ("week", "last7", "last14")
 DEFAULT_WEEK_VIEW: WeekView = "week"
 type SectionLook = Literal["tiles", "dividers", "bands"]
 SECTION_LOOKS: tuple[SectionLook, ...] = ("tiles", "dividers", "bands")
+#: Where the activity page shows an activity's group (the Labs tab, K407, K408): in brackets after
+#: its name (`name`), or as a Group section of its own (`section`). Saved with the account; the
+#: name line until it is set. Only the app reads it.
+type GroupLayout = Literal["name", "section"]
+GROUP_LAYOUTS: tuple[GroupLayout, ...] = ("name", "section")
 #: Today's border (the Labs tab, K352): None, or a line round today's column in one of five
 #: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
 type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
@@ -376,6 +381,10 @@ class Portable(TypedDict):
     #: Left out where it isn't known (a file or a tab from before it, or an account that never
     #: set it), which reads as tiles.
     sectionLook: NotRequired[SectionLook]
+    #: Where the activity page shows an activity's group (the Labs tab, K407, K408): the name
+    #: line or a section. Left out where it isn't known (a file or a tab from before it, or an
+    #: account that never set it), which reads as the name line.
+    groupLayout: NotRequired[GroupLayout]
     #: Names under the icons (the Labs tab): whether the bar's and the week band's icons show
     #: their names under them. Left out where it isn't known (a file or a tab from before it, or
     #: an account that never set it), which reads as off: icons only.
@@ -1585,6 +1594,10 @@ def is_section_look(v: object) -> TypeIs[SectionLook]:
     return isinstance(v, str) and v in SECTION_LOOKS
 
 
+def is_group_layout(v: object) -> TypeIs[GroupLayout]:
+    return isinstance(v, str) and v in GROUP_LAYOUTS
+
+
 def is_text_size(v: object) -> TypeIs[int]:
     """A whole percent from MIN_TEXT_SIZE to MAX_TEXT_SIZE; a boolean is not a number here."""
     return isinstance(v, int) and not isinstance(v, bool) and MIN_TEXT_SIZE <= v <= MAX_TEXT_SIZE
@@ -1639,6 +1652,10 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     section_look = v.get("sectionLook")
     if is_section_look(section_look):
         out["sectionLook"] = section_look
+    # Kept only when it is one of the two layouts, as `sectionLook` is: anything else is not known.
+    group_layout = v.get("groupLayout")
+    if is_group_layout(group_layout):
+        out["groupLayout"] = group_layout
     # Kept only when it is a boolean, as `shadeWeeks` is: anything else is not known.
     icon_names = v.get("iconNames")
     if isinstance(icon_names, bool):

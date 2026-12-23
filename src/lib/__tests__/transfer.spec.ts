@@ -335,7 +335,7 @@ describe('buildExport', () => {
 
   it('carries the item pages’ arrangement when there is one (K66)', () => {
     const itemSections: ItemSections = {
-      strength: { order: ['history', 'notes', 'details', 'plan'], hidden: ['details'] },
+      strength: { order: ['history', 'group', 'notes', 'details', 'plan'], hidden: ['details'] },
     }
     const base = { trackers: [STRENGTH], sections: {} }
     const settings = { accent: '#0a84ff', dailyPick: 4, foodPick: 3, goals: '', limits: '' }
@@ -392,7 +392,9 @@ describe('buildExport', () => {
         foodPick: 2,
         goals: 'Fish twice a week.',
         limits: '',
-        itemSections: { food: { order: ['notes', 'details', 'plan', 'history'], hidden: [] } },
+        itemSections: {
+          food: { order: ['group', 'notes', 'details', 'plan', 'history'], hidden: [] },
+        },
       },
     } satisfies ExportData
     expect(parseExport(JSON.stringify(buildExport(data)))).toEqual({ ok: true, data })

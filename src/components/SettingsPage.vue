@@ -14,17 +14,20 @@ import {
   REST_LOOKS,
   MAX_TEXT_SIZE,
   MIN_TEXT_SIZE,
+  GROUP_LAYOUTS,
   SECTION_LOOKS,
   TEXT_SIZE_STEP,
   TODAY_BORDERS,
   WEEK_VIEWS,
   isMarkSet,
+  isGroupLayout,
   isSectionLook,
   isTodayBorder,
   isWeekTitle,
   type MarkSet,
   type RestColour,
   type RestLook,
+  type GroupLayout,
   type SectionLook,
   type TodayBorder,
   type WeekView,
@@ -240,6 +243,22 @@ const sectionLook = computed({
   get: () => store.sectionLook,
   set: (value: string) => {
     if (isSectionLook(value)) store.setSectionLook(value)
+  },
+})
+/**
+ * Labs › Activity group: where the activity page shows an activity's group, in brackets after its
+ * name (K407, the default) or as a section of its own (K408). Saved with the account and synced
+ * like the section look.
+ */
+const GROUP_LAYOUT_NAMES: Record<GroupLayout, string> = {
+  name: 'Name line',
+  section: 'Section',
+}
+const GROUP_LAYOUT_OPTIONS = GROUP_LAYOUTS.map((l) => ({ value: l, label: GROUP_LAYOUT_NAMES[l] }))
+const groupLayout = computed({
+  get: () => store.groupLayout,
+  set: (value: string) => {
+    if (isGroupLayout(value)) store.setGroupLayout(value)
   },
 })
 /**
@@ -731,6 +750,21 @@ async function confirmImport(data: ExportData): Promise<void> {
                   data-testid="section-look-hint"
                 >
                   How the activity page sets its sections apart. Try each one on an activity.
+                </p>
+              </div>
+              <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+                <SegmentedControl
+                  v-model="groupLayout"
+                  label="Activity group"
+                  :options="GROUP_LAYOUT_OPTIONS"
+                  data-testid="group-layout-control"
+                />
+                <p
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="group-layout-hint"
+                >
+                  Where an activity’s group shows: in brackets after its name, or as a section of
+                  its own.
                 </p>
               </div>
               <div class="flex flex-col items-start gap-[calc(var(--u)*6)]">

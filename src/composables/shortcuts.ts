@@ -60,13 +60,19 @@ export function dialogForKey(event: KeyboardEvent): HTMLElement | null {
   return open.find((d) => d.contains(document.activeElement)) ?? open.at(-1) ?? null
 }
 
-/** Q or X (K395): presses the dialog's own ×, after a number being typed has been taken. */
+/** Q or X (K395): presses the dialog's own ×, or Escape where it has none (K404), after a number being typed has been taken. */
 export function closeDialog(dialog: HTMLElement): boolean {
   const close = dialog.querySelector<HTMLElement>(DIALOG_CLOSE)
-  if (!close) return false
   const focused = document.activeElement
   if (focused instanceof HTMLInputElement) focused.blur()
-  close.click()
+  if (close) {
+    close.click()
+    return true
+  }
+  // The activity modal on a laptop has no × (K404): Q and X close it as Escape does (K395),
+  // through the dialog's own Escape listener on the document, not a field's.
+  if (!dialog.matches('[role="dialog"]')) return false
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   return true
 }
 

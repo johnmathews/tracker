@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, provide } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { LABEL_COLUMN } from '@/lib/labelColumn'
-import { GroupField, groupOffers } from '@/components/ui/group-field'
+import { GroupField, groupMatesLine, groupOffers } from '@/components/ui/group-field'
 
 /** The activity page's Group field (GroupField card, K280). */
 
@@ -160,21 +160,96 @@ describe('the Group field beside its label (K321)', () => {
     expect(wrapper!.get('[data-slot="group-field"]').attributes('data-beside')).toBeUndefined()
   })
 
-  it('in the activity modal’s head, puts “Group” at its own width with the words right after it (K330)', async () => {
-    mountField({ inline: true })
+  it('after the name, has no label, but its name is still “Group” (K407)', () => {
+    mountField({ place: 'name' })
     const root = wrapper!.get('[data-slot="group-field"]')
-    expect(root.attributes('data-inline')).toBe('')
-    expect(root.classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-[auto_minmax(0,1fr)]']),
+    expect(root.attributes('data-place')).toBe('name')
+    expect(root.find('label').exists()).toBe(false)
+    expect(input().attributes('aria-label')).toBe('Group')
+    expect(input().attributes('role')).toBe('combobox')
+  })
+
+  it('after the name, shows “Add to a group” in the sans while empty, and the group in brackets in the serif', async () => {
+    mountField({ place: 'name' })
+    const words = () => wrapper!.get('[data-slot="group-field-words"]')
+    expect(words().text()).toBe('Add to a group')
+    expect(words().classes()).toEqual(expect.arrayContaining(['font-sans', 'text-ink-secondary']))
+    expect(words().attributes('aria-hidden')).toBe('true')
+    await wrapper!.setProps({ value: 'Push Ups' })
+    expect(words().text()).toBe('(Push Ups)')
+    expect(words().classes()).toEqual(
+      expect.arrayContaining(['font-serif', 'font-normal', 'text-(length:--fs-title)']),
     )
-    expect(root.classes()).not.toContain('grid-cols-[var(--label-col)_minmax(0,1fr)]')
-    expect(root.get('label').text()).toBe('Group')
+    // The field lies over the words, a real control: focus reaches it, and a press is in it.
+    expect(input().classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'opacity-0']))
+    expect(input().element.value).toBe('Push Ups')
+  })
+
+  it('after the name, becomes the field in place on focus, the brackets gone, and edits as everywhere', async () => {
+    mountField({ place: 'name', value: 'Push Ups' })
+    const root = wrapper!.get('[data-slot="group-field"]')
+    await input().trigger('focus')
+    expect(root.attributes('data-editing')).toBe('')
+    expect(wrapper!.find('[data-slot="group-field-words"]').exists()).toBe(false)
+    expect(input().classes()).not.toContain('opacity-0')
+    // Its list opens under it.
+    expect(input().attributes('aria-expanded')).toBe('true')
+    await type('Han')
+    expect(options()).toEqual(['Hangs1 activity', 'New group “Han”'])
+    await input().trigger('keydown', { key: 'Enter' })
+    expect(changes()).toEqual(['Hangs'])
+    // Blurring right after the pick sends nothing more.
+    await input().trigger('blur')
+    expect(changes()).toEqual(['Hangs'])
+    expect(root.attributes('data-editing')).toBeUndefined()
+  })
+
+  it('after the name, clears the group when emptied, and Escape puts the stored one back', async () => {
+    mountField({ place: 'name', value: 'Push Ups' })
+    await input().trigger('focus')
+    await type('Arch')
+    await input().trigger('keydown', { key: 'Escape' })
+    await input().trigger('keydown', { key: 'Escape' })
+    expect(input().element.value).toBe('Push Ups')
+    expect(changes()).toEqual([])
+    await input().trigger('focus')
+    await type('')
+    await input().trigger('blur')
+    expect(changes()).toEqual([''])
+  })
+
+  it('after the name, waits, disabled, while a new item has no name', () => {
+    mountField({ place: 'name', disabled: true })
+    expect(input().attributes('disabled')).toBeDefined()
+    // The field itself shows, its placeholder the words: no overlay to press.
+    expect(wrapper!.find('[data-slot="group-field-words"]').exists()).toBe(false)
     expect(input().attributes('placeholder')).toBe('Add to a group')
-    // Its list opens under the words, as in the label column.
+    expect(input().classes()).not.toContain('opacity-0')
+  })
+
+  it('in the Group section, is the plain field with no label, named “Group” (K408)', async () => {
+    mountField({ place: 'section', value: 'Hangs' })
+    const root = wrapper!.get('[data-slot="group-field"]')
+    expect(root.attributes('data-place')).toBe('section')
+    expect(root.find('label').exists()).toBe(false)
+    expect(wrapper!.find('[data-slot="group-field-words"]').exists()).toBe(false)
+    expect(input().attributes('aria-label')).toBe('Group')
+    expect(input().attributes('placeholder')).toBe('Add to a group')
+    expect(input().attributes('data-plain')).toBe('')
+    expect(input().element.value).toBe('Hangs')
     await input().trigger('focus')
     const menu = wrapper!.get('[role="listbox"]')
     expect(menu.element.parentElement).toBe(input().element.parentElement)
-    expect(menu.classes()).toContain('left-[-8px]')
-    expect(options()).toEqual(['Push Ups4 activities', 'Hangs1 activity'])
+    // The words it holds pick out its own group.
+    expect(options()).toEqual(['Hangs1 activity'])
+  })
+})
+
+describe('the Group section’s line (K408)', () => {
+  it('names the group’s other activities, with no comma before “and”', () => {
+    expect(groupMatesLine([])).toBe('')
+    expect(groupMatesLine(['Dips'])).toBe('With Dips.')
+    expect(groupMatesLine(['Pull-ups', 'Dips'])).toBe('With Pull-ups and Dips.')
+    expect(groupMatesLine(['Pull-ups', 'Dips', 'Rows'])).toBe('With Pull-ups, Dips and Rows.')
   })
 })

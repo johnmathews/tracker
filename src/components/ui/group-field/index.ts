@@ -13,3 +13,14 @@ export function groupOffers(
   const exact = groups.some((g) => g.name.toLowerCase() === q)
   return [...found, ...(q && !exact ? [{ name: typed.trim(), size: null }] : [])]
 }
+
+/**
+ * The Group section's line under the field (K408): the group's other activities, "With Dips." or
+ * "With Pull-ups, Dips and Rows.", no comma before "and". Empty for none.
+ */
+export function groupMatesLine(names: readonly string[]): string {
+  if (!names.length) return ''
+  const list =
+    names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`
+  return `With ${list}.`
+}

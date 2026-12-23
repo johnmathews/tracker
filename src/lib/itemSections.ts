@@ -7,11 +7,17 @@ import type { TrackerTypeId } from '@/lib/trackerTypes'
  * `fixtures/item-sections/normalise.json` keeps the two in step.
  */
 
-/** The page's sections: its notes, its type's fields, the week's plan and recent weeks. */
-export type SectionKey = 'notes' | 'details' | 'plan' | 'history'
+/**
+ * The page's sections: its notes, its type's fields, the week's plan, recent weeks, and its group
+ * (K408), which a page draws only in the Section group layout and for an item that can be grouped.
+ */
+export type SectionKey = 'notes' | 'details' | 'plan' | 'history' | 'group'
 
-/** The order a page shows them in until it is arranged, every one shown: the plan first (K104). */
-export const DEFAULT_ORDER: readonly SectionKey[] = ['plan', 'notes', 'details', 'history']
+/**
+ * The order a page shows them in until it is arranged, every one shown: the plan first (K104),
+ * then the group, first in the right column on a laptop and after the plan folded (K408).
+ */
+export const DEFAULT_ORDER: readonly SectionKey[] = ['plan', 'group', 'notes', 'details', 'history']
 
 /**
  * The sections in the left column on a laptop until a page is arranged (K327): the plan, with the
@@ -63,13 +69,29 @@ function known(v: unknown): SectionKey[] {
 }
 
 /**
- * One type's arrangement: known keys once each, the missing ones after them in the default order;
- * `hidden` a subset of the keys, in the default order. Anything unusable reads as the default.
+ * `order` with each key it lacks put back, in the default order, before the next key of the
+ * default order it has, else at its end (K408): an arrangement saved before Group gets it just
+ * before Notes, where a page shows it until it is arranged.
+ */
+function withMissing(order: SectionKey[]): SectionKey[] {
+  const out = [...order]
+  DEFAULT_ORDER.forEach((key, i) => {
+    if (out.includes(key)) return
+    const after = DEFAULT_ORDER.slice(i + 1).find((k) => out.includes(k))
+    if (after === undefined) out.push(key)
+    else out.splice(out.indexOf(after), 0, key)
+  })
+  return out
+}
+
+/**
+ * One type's arrangement: known keys once each, each missing one before the next key of the
+ * default order it has, else at the end (K408); `hidden` a subset of the keys, in the default
+ * order. Anything unusable reads as the default.
  */
 export function normaliseArrangement(v: unknown): Arrangement {
   const raw = isRecord(v) ? v : {}
-  const order = known(raw.order)
-  order.push(...DEFAULT_ORDER.filter((k) => !order.includes(k)))
+  const order = withMissing(known(raw.order))
   const hidden = known(raw.hidden)
   const out: Arrangement = { order, hidden: DEFAULT_ORDER.filter((k) => hidden.includes(k)) }
   // The columns only when they are not the default (K327).
@@ -231,4 +253,33 @@ export function withArrangement(
   a: Arrangement,
 ): ItemSections {
   return normaliseItemSections({ ...sections, [type]: a })
+}
+
+/**
+ * `a` without `key`, for a page that doesn't draw that section (Group on a page with no Group
+ * section, K408), so its tiles count and move among the ones on show. Not normalised, since
+ * normalising puts the key back; `putBack` does, once a move is saved.
+ */
+export function leaveOut(a: Arrangement, key: SectionKey): Arrangement {
+  const drop = (keys: SectionKey[]) => keys.filter((k) => k !== key)
+  return { order: drop(a.order), hidden: drop(a.hidden), ...(a.left && { left: drop(a.left) }) }
+}
+
+/**
+ * `next`, arranged without `key` (`leaveOut`), with `key` back where `before` had it (K408):
+ * before the section that followed it there, else at the end; hidden if it was hidden; in the
+ * left column if it was there. So arranging a page that draws no Group keeps Group's own place.
+ */
+export function putBack(next: Arrangement, before: Arrangement, key: SectionKey): Arrangement {
+  const rest = leaveOut(next, key)
+  const old = normaliseArrangement(before)
+  const order = [...rest.order]
+  const after = old.order.slice(old.order.indexOf(key) + 1).find((k) => order.includes(k))
+  if (after === undefined) order.push(key)
+  else order.splice(order.indexOf(after), 0, key)
+  const hidden = old.hidden.includes(key) ? [...rest.hidden, key] : rest.hidden
+  const left = (old.left ?? DEFAULT_LEFT).includes(key)
+    ? [...(rest.left ?? DEFAULT_LEFT.filter((k) => k !== key)), key]
+    : rest.left
+  return normaliseArrangement({ order, hidden, ...(left && { left }) })
 }

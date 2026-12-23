@@ -16,6 +16,7 @@ import {
   isRestColour,
   isRestLook,
   isWeekTitle,
+  isGroupLayout,
   isSectionLook,
   isTextSize,
   isTodayBorder,
@@ -752,6 +753,8 @@ export class FakeApi {
         shadeWeeks: typeof body.shadeWeeks === 'boolean' ? body.shadeWeeks : a.settings?.shadeWeeks,
         // The section look the same way, with no default: unknown stays unknown.
         sectionLook: isSectionLook(body.sectionLook) ? body.sectionLook : a.settings?.sectionLook,
+        // The group layout the same way (K407, K408), with no default: unknown stays unknown.
+        groupLayout: isGroupLayout(body.groupLayout) ? body.groupLayout : a.settings?.groupLayout,
         // Names under the icons the same way, with no default: unknown stays unknown.
         iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
         // Today's highlight the same way, with no default.

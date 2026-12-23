@@ -268,7 +268,7 @@ describe('sync', () => {
   it('sends an item-page arrangement with the settings, and caches it (K66)', async () => {
     const { planner } = await start(emptyState())
     const arranged = {
-      order: ['history', 'notes', 'details', 'plan'],
+      order: ['history', 'group', 'notes', 'details', 'plan'],
       hidden: ['details'],
     } as const
     planner.setArrangement('strength', { order: [...arranged.order], hidden: [...arranged.hidden] })
@@ -288,7 +288,7 @@ describe('sync', () => {
     expect(cached().settings).toEqual({ ...settings, itemSections: { strength: arranged } })
     // Back to the default: sent as {}, so the server forgets the old one rather than keep it.
     planner.setArrangement('strength', {
-      order: ['plan', 'notes', 'details', 'history'],
+      order: ['plan', 'group', 'notes', 'details', 'history'],
       hidden: [],
     })
     await settle()
@@ -299,7 +299,7 @@ describe('sync', () => {
 
   it('takes the server’s arrangement on a read', async () => {
     const arranged: Arrangement = {
-      order: ['notes', 'details', 'plan', 'history'],
+      order: ['group', 'notes', 'details', 'plan', 'history'],
       hidden: ['history'],
     }
     api.accounts.get(USER)!.settings = {
@@ -995,6 +995,39 @@ describe('sync', () => {
       await sync.refresh()
       expect(api.accounts.get(USER)!.settings).toMatchObject(SIZES)
       expect([planner.nameSize, planner.sidebarSize]).toEqual([80, 100])
+    })
+  })
+
+  describe('Activity group (K407, K408)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+
+    it('sends the layout once picked and caches it; another device then reads it', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setGroupLayout('section')
+      await settle()
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, groupLayout: 'section', itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, groupLayout: 'section' })
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ groupLayout: 'section' })
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect([other.planner.groupLayout, other.planner.groupLayoutKnown]).toEqual(['section', true])
+    })
+
+    it('never sends a layout it has not read, when it starts from an older tab’s cache', async () => {
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: '', limits: '', groupLayout: 'section' }
+      api.offline = true
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      expect(planner.groupLayout).toBe('name')
+      planner.setDailyGoal(false)
+      await settle()
+      api.offline = false
+      await sync.refresh()
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ groupLayout: 'section' })
+      expect(planner.groupLayout).toBe('section')
     })
   })
 
@@ -2288,6 +2321,16 @@ describe('diff', () => {
     }
   })
 
+  it('finds a changed group layout, and a first pick (K407)', () => {
+    const on = empty()
+    on.settings.groupLayout = 'section'
+    expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.groupLayout = 'name'
+    expect(diff(base, on)).toEqual([{ kind: 'settings' }])
+    expect(diff(on, structuredClone(on))).toEqual([])
+  })
+
   it('finds a changed Names under the icons, and a first pick', () => {
     const on = empty()
     on.settings.iconNames = true
@@ -2310,7 +2353,7 @@ describe('diff', () => {
 
   it('finds a changed item-page arrangement, and none when it is the same', () => {
     const arranged: ItemSections = {
-      strength: { order: ['notes', 'details', 'plan', 'history'], hidden: [] },
+      strength: { order: ['group', 'notes', 'details', 'plan', 'history'], hidden: [] },
     }
     const local = { ...empty(), settings: { ...settings, itemSections: arranged } }
     expect(diff(empty(), local)).toEqual([{ kind: 'settings' }])

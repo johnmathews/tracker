@@ -2,7 +2,7 @@
 // a popover with working links. The note is the item's details' notes for the week on show
 // (D2). The popover opens in a real browser here; jsdom can't lay it out.
 import { expect, test, type Page } from '@playwright/test'
-import { THEMES, openApp, settle, type MockState } from './support'
+import { THEMES, closeActivity, openApp, settle, type MockState } from './support'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -137,7 +137,7 @@ async function hidePushUpsNote(page: Page): Promise<void> {
   await expect(shown).toHaveAttribute('aria-checked', 'true')
   await shown.click()
   await expect(shown).toHaveAttribute('aria-checked', 'false')
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  await closeActivity(page)
   await expect(page.getByTestId('item-page')).toBeHidden()
 }
 

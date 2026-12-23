@@ -111,9 +111,14 @@ function doc(): DOMWrapper<Element> {
   return new DOMWrapper(document.body)
 }
 
-/** Presses the PageDialog's ×, as a person closes an item's page or the new item page (K319). */
+/**
+ * Closes the PageDialog as a person does: its × where it has one, else Escape, since an item's page
+ * and the new item page have no × on a laptop (K319, K404).
+ */
 async function closeSheet(): Promise<void> {
-  await doc().get('[data-slot="page-dialog"] button[aria-label="Close"]').trigger('click')
+  const close = doc().find('[data-slot="page-dialog"] button[aria-label="Close"]')
+  if (close.exists()) await close.trigger('click')
+  else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   await settle()
 }
 
@@ -615,20 +620,24 @@ describe('an item’s page (#/item/<section>/<id>, F7)', () => {
     )
     expect(doc().find('[data-slot="page-dialog-scrim"]').exists()).toBe(true)
     sheet.get(PAGE)
-    // The compact modal (K330): the name in its head, under the kind, Group beside them.
+    // The compact modal (K330): the name in its head, under the kind, the group after it (K407).
     const head = sheet.get('[data-slot="page-dialog-head"]')
     expect(sheet.attributes('data-compact')).toBe('')
     expect(sheet.attributes('data-section-look')).toBe('tiles')
     expect(head.get('h1').text()).toBe('Squats')
-    expect(head.find('[data-slot="group-field"][data-inline]').exists()).toBe(true)
+    expect(
+      head
+        .find('[data-slot="item-name-line"] [data-slot="group-field"][data-place="name"]')
+        .exists(),
+    ).toBe(true)
     expect(document.activeElement).toBe(head.get('h1').element)
-    // × alone in the dialog's head; Options starts its foot (K385).
+    // No × in the dialog's head on a laptop (K404); Options starts its foot (K385).
     expect(
       sheet
         .get('[data-slot="page-dialog-head"]')
         .findAll('button')
         .map((b) => b.attributes('aria-label') ?? b.text()),
-    ).toEqual(['Close'])
+    ).toEqual([])
     expect(sheet.get('[data-slot="page-dialog-foot"] button').text()).toBe('Options')
     expect(wrapper.find('[data-testid="exercise-grid"]').exists()).toBe(true)
     expect(document.documentElement.classList.contains('planner-screens')).toBe(true)
@@ -1253,9 +1262,12 @@ describe('export and import', () => {
     })
     URL.revokeObjectURL = vi.fn<(url: string) => void>()
     mountApp()
-    const arranged = { order: ['history', 'notes', 'details', 'plan'], hidden: ['details'] }
+    const arranged = {
+      order: ['history', 'group', 'notes', 'details', 'plan'],
+      hidden: ['details'],
+    }
     usePlannerStore().setArrangement('strength', {
-      order: ['history', 'notes', 'details', 'plan'],
+      order: ['history', 'group', 'notes', 'details', 'plan'],
       hidden: ['details'],
     })
     await openSettings('data')

@@ -19,6 +19,7 @@ import {
   pickInSidebar,
   openSignIn,
   openSignUp,
+  closeActivity,
   openForgot,
   openConfirmed,
   openStyleGuide,
@@ -326,8 +327,8 @@ test.describe('the app passes axe', () => {
       await settle(page)
       await expectNoAxeViolations(page)
       await page.keyboard.press('Escape')
-      // The modal's ×, the way back to the week (K319).
-      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+      // The way back to the week (K319): × folded, Escape on a laptop (K404).
+      await closeActivity(page)
       await expect(
         page.getByTestId('exercise-grid').getByTestId('item-detail').first(),
       ).toContainText('3 × 12 → 15 from Wed')

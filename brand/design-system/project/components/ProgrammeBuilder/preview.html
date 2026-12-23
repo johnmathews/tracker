@@ -54,9 +54,9 @@
   .stepper button { display: inline-flex; align-items: center; justify-content: center; width: 56px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); cursor: pointer; }
   .stepper button svg { width: 24px; height: 24px; }
   .stepper output { display: flex; align-items: center; justify-content: center; min-width: 56px; padding: 0 4px; font: 600 19px / 25px var(--font-sans); white-space: nowrap; }
-  .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+  .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--panel); }
   .seg button { height: 58px; padding: 0 18px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 19px / 25px var(--font-sans); cursor: pointer; white-space: nowrap; }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .seg button[aria-pressed="true"] { background: var(--tile-hover); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 
   /* The form's sections: a title on a line rule, as the Programmes page's sections (K171). */
   .sect { display: flex; flex-direction: column; gap: 20px; padding-top: 28px; }

@@ -113,10 +113,10 @@ describe('SegmentedControl', () => {
     expect(document.activeElement).toBe(buttons[1]!.element)
   })
 
-  it('draws a 44px outline of 42px segments in label type, the chosen one in ink', () => {
+  it('draws a 44px outline of 42px segments in label type, the chosen one quiet (K405)', () => {
     const wrapper = mountControl({ label: 'Theme', modelValue: 'system' })
     expect(wrapper.get('[role="group"]').classes()).toEqual(
-      expect.arrayContaining(['border', 'border-control-border', 'rounded-md']),
+      expect.arrayContaining(['border', 'border-control-border', 'rounded-md', 'bg-panel']),
     )
     for (const button of wrapper.findAll('button')) {
       expect(button.classes()).toEqual(
@@ -126,14 +126,17 @@ describe('SegmentedControl', () => {
           'rounded-sm',
           'label',
           'text-ink',
-          'aria-pressed:bg-ink',
-          'aria-pressed:text-on-ink',
+          'aria-pressed:bg-tile-hover',
+          'aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ink)]',
           'hover:not-aria-pressed:not-disabled:bg-tile',
           'focus-visible:z-10',
         ]),
       )
     }
     const all = segmentedControlVariants() + ' ' + segmentVariants()
+    // The chosen segment is a tile-hover fill in an ink ring with ink words: no ink fill, no
+    // on-ink words (K405).
+    expect(all).not.toMatch(/bg-ink|text-on-ink/)
     expect(all).toContain('motion-safe:duration-120')
     expect(all).not.toMatch(/pen|ring|outline-none|overflow-hidden|font-medium|text-xs/)
   })

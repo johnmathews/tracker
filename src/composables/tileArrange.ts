@@ -49,6 +49,12 @@ export interface TileArrangeOptions {
   active?: () => boolean
   /** The arrangement on show. */
   arrangement: () => Arrangement
+  /**
+   * The arrangement as the page draws it, leaving out a section it has no tile for (Group on a
+   * page with no Group section, K408): tiles count, move and are said among the ones on show, and
+   * `commit` gets this form, for the page to put the rest back (`putBack`). Left out, all of it.
+   */
+  shown?: (a: Arrangement) => Arrangement
   /** Two columns (a laptop), or one folded. */
   twoColumns: () => boolean
   /** A section's heading, which names it in what is said. */
@@ -136,6 +142,8 @@ function slide(root: HTMLElement, before: Map<string, DOMRect>, ms: number): voi
  */
 export function useTileArrange(o: TileArrangeOptions) {
   const preview = ref<Arrangement | null>(null)
+  /** The arrangement as the page draws it (`shown`). */
+  const view = (a: Arrangement): Arrangement => o.shown?.(a) ?? a
   const carried = ref<SectionKey | null>(null)
   const lifted = ref<SectionKey | null>(null)
   const shift = ref<{ dx: number; dy: number } | null>(null)
@@ -184,7 +192,7 @@ export function useTileArrange(o: TileArrangeOptions) {
     const me = from?.tiles.find((t) => t.key === key)
     if (!from || !me) return
     const scroller = root.closest<HTMLElement>(SCROLLER)
-    const a = o.arrangement()
+    const a = view(o.arrangement())
     const corner0 = root.getBoundingClientRect()
     const x0 = ev.clientX - corner0.left
     const y0 = ev.clientY - corner0.top
@@ -260,7 +268,7 @@ export function useTileArrange(o: TileArrangeOptions) {
       const landed = boxesOf(root)
       let next: Arrangement | null = null
       if (!cancel && landing) {
-        next = placeSection(a, key, landing.column, landing.index)
+        next = view(placeSection(a, key, landing.column, landing.index))
         if (sameArrangement(next, a)) next = null
       }
       offsets.value = {}
@@ -305,7 +313,7 @@ export function useTileArrange(o: TileArrangeOptions) {
     if (!key || !next) return
     carried.value = null
     preview.value = null
-    if (!sameArrangement(next, o.arrangement())) o.commit(next)
+    if (!sameArrangement(next, view(o.arrangement()))) o.commit(next)
     o.announce(`${name(key)} put down.`)
   }
 
@@ -319,7 +327,7 @@ export function useTileArrange(o: TileArrangeOptions) {
       claim(ev)
       if (mine) return putDown()
       if (carried.value) putDown()
-      const a = o.arrangement()
+      const a = view(o.arrangement())
       carried.value = key
       preview.value = a
       const how = o.twoColumns() ? 'The arrow keys move it.' : 'Up and Down move it.'
@@ -334,7 +342,8 @@ export function useTileArrange(o: TileArrangeOptions) {
       o.announce(`${name(key)} put back.`)
       return
     }
-    const next = stepSection(preview.value, key, step, o.twoColumns())
+    const stepped = stepSection(preview.value, key, step, o.twoColumns())
+    const next = stepped && view(stepped)
     o.announce(`${name(key)}, ${placeIn(next ?? preview.value, key, o.twoColumns())}.`)
     if (next) void redraw(next, key)
   }

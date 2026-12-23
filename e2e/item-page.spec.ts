@@ -4,12 +4,11 @@
 // 261129-week-notes); closing returns to the week with focus on the name; nothing scrolls sideways
 // on a phone.
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, openApp, settle } from './support'
+import { closeActivity, expectNoSidewaysScroll, openApp, settle } from './support'
 
 const grid = (page: Page) => page.getByTestId('exercise-grid')
-/** Closes the PageDialog the page is in by its × (K319): the way back to the week. */
-const closeSheet = (page: Page) =>
-  page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+/** Closes the PageDialog the page is in: the way back to the week (K319), by × folded, by Escape on a laptop (K404). */
+const closeSheet = closeActivity
 const nameOf = (page: Page, name: string) => grid(page).getByRole('link', { name, exact: true })
 
 /**
@@ -65,10 +64,10 @@ test.describe('desktop', () => {
     expect(modal.x + modal.width - (save.x + save.width)).toBeLessThan(20)
     expect(remove.y).toBeGreaterThan(recent.y)
     await expect(page.getByTestId('item-plan-line')).toHaveCount(0)
-    // The numbers' table under the plan's heading (K328).
+    // The numbers' boxes under the plan's heading (K406).
     const sets = (await page
       .getByTestId('item-plan')
-      .getByRole('columnheader', { name: 'Sets' })
+      .locator('[data-slot="plan-box-label"]', { hasText: 'Sets' })
       .boundingBox())!
     const planHead = boxes[0]!
     expect(Math.abs(sets.x - planHead.x)).toBeLessThan(2)
@@ -219,7 +218,7 @@ test.describe('desktop', () => {
       'background-color',
       'rgba(0, 0, 0, 0)',
     )
-    // The modal prints alone: no ×, and the week behind it is off the paper (K319).
+    // The modal prints alone, and the week behind it is off the paper (K319).
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Close' })).toBeHidden()
     await expect(page.locator('main')).toBeHidden()
     await expect(page.getByTestId('item-plan')).toBeHidden()
@@ -279,8 +278,9 @@ test.describe('arranging the sections (K66)', () => {
     await expect
       .poll(() => server.settings?.itemSections)
       .toEqual({
+        // Group, not drawn in the name-line layout, keeps its place before Notes (K408).
         strength: {
-          order: ['history', 'plan', 'notes', 'details'],
+          order: ['history', 'plan', 'group', 'notes', 'details'],
           hidden: ['details'],
           left: ['plan', 'history'],
         },

@@ -2,7 +2,7 @@
 // as usual, but the page never comes to rest showing part of two sections at once. There are
 // one per tracker; a new account's are Strength, Cardio and Food (K90, K123).
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, openSidebar, settle, sidebarSettled } from './support'
+import { closeActivity, openApp, openSidebar, settle, sidebarSettled } from './support'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 // Wheel clicks 700ms apart, each left to settle, and pushes of four clicks (K345).
@@ -775,8 +775,8 @@ test('after Add, the page stays on the tracker it was adding to, focus on Edit p
   await page.keyboard.press('a')
   await page.getByLabel('Name', { exact: true }).fill('Lunges')
   await page.getByLabel('Name', { exact: true }).press('Enter')
-  // The modal's ×, the way back to the week (K319).
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  // The way back to the week: Escape, the modal has no × on a laptop (K404).
+  await closeActivity(page)
   await expect(toggle).toBeFocused()
   await page.waitForTimeout(700)
   const at = await page.evaluate(() => {

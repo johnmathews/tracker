@@ -677,6 +677,22 @@ export async function leaveSettings(page: Page): Promise<void> {
   )
 }
 
+/**
+ * Closes the activity modal (an item's page or the new item page): by its ×, folded, where it has
+ * one, and on a laptop, which has none (K404), by Escape. The field holding focus is blurred first,
+ * so it saves what was typed as leaving it would, and so a name or Group field's own Escape
+ * (which drops its draft or its list) is not the one pressed.
+ */
+export async function closeActivity(page: Page): Promise<void> {
+  const close = page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true })
+  if (await close.count()) {
+    await close.click()
+    return
+  }
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Escape')
+}
+
 /** Waits for web fonts and for transitions (colour, outline, size) to finish. */
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready)

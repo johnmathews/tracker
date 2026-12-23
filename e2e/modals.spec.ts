@@ -67,17 +67,16 @@ for (const [width, height] of [
       // The scrim dims the week behind: the system's, 40%.
       const scrim = page.locator('[data-slot="page-dialog-scrim"]')
       await expect(scrim).toHaveCSS('opacity', '0.4')
-      // The kind heads it at the left, the name under it; × at the right, a line under
-      // the head. Options is at the foot's start (K385).
+      // The kind heads it at the left, the name under it, a line under the head, and no × on a
+      // laptop (K404). Options is at the foot's start (K385).
       const head = modal(page).locator('[data-slot="page-dialog-head"]')
       const kind = await box(head.locator('[data-slot="page-dialog-title"]'))
       const name = await box(head.getByRole('heading', { level: 1, name: 'Push-ups' }))
-      const close = await box(modal(page).getByRole('button', { name: 'Close', exact: true }))
+      await expect(modal(page).getByRole('button', { name: 'Close' })).toHaveCount(0)
       const arrange = await box(modal(page).getByRole('button', { name: 'Options' }))
       expect(kind.x).toBeLessThan(m.x + 48 * u)
       expect(Math.abs(name.x - kind.x)).toBeLessThan(2)
       expect(name.y).toBeGreaterThan(kind.y + kind.height - 1)
-      expect(close.x + close.width).toBeLessThanOrEqual(m.x + m.width)
       const save = await box(modal(page).getByTestId('item-save-button'))
       expect(Math.abs(midY(arrange) - midY(save))).toBeLessThan(1)
       expect(arrange.x).toBeLessThan(m.x + 48 * u)
@@ -85,22 +84,33 @@ for (const [width, height] of [
       await expect(modal(page).getByRole('heading', { level: 1, name: 'Push-ups' })).toBeFocused()
     })
 
-    test('the plan’s numbers are a table; each other label sits beside its value, the controls too', async ({
+    test('the plan’s numbers are boxes; each other label sits beside its value, the controls too', async ({
       page,
     }) => {
       await openApp(page)
       await openPushUps(page)
       const plan = modal(page).getByTestId('item-plan')
-      // The table (K328): its headings over one row of boxes, each box under its heading.
-      const table = plan.locator('[data-slot="plan-table"]')
-      await expect(table.getByRole('columnheader')).toHaveText(['Sets', 'Reps', 'Times a week'])
+      // The boxes (K406): a box for each number, each under its label.
+      const table = plan.locator('[data-slot="plan-boxes"]')
+      await expect(table.locator('[data-slot="plan-box-label"]')).toHaveText([
+        'Sets',
+        'Reps',
+        'Times a week',
+      ])
       for (const [name, field] of [
         ['Sets', 'sets'],
         ['Reps', 'reps'],
         ['Times a week', 'target'],
       ] as const) {
-        const th = await box(table.getByRole('columnheader', { name }))
-        const input = await box(table.locator(`input[data-field="${field}"]`))
+        const th = await box(
+          table.locator('[data-slot="plan-box-label"]').filter({ hasText: name }),
+        )
+        // The box, not its number: the number sits inside the box's padding.
+        const input = await box(
+          table.locator('[data-slot="plan-box"]', {
+            has: page.locator(`input[data-field="${field}"]`),
+          }),
+        )
         expect(input.y, name).toBeGreaterThan(th.y + th.height - 2)
         expect(Math.abs(input.x - th.x), name).toBeLessThan(2)
         await expect(table.getByRole('textbox', { name })).toHaveCount(1)
@@ -124,12 +134,13 @@ for (const [width, height] of [
       for (const x of labelXs) expect(Math.abs(x - labelXs[0]!)).toBeLessThan(1)
       for (const x of valueXs) expect(Math.abs(x - valueXs[0]!)).toBeLessThan(1)
       expect(Math.abs(valueXs[0]! - labelXs[0]! - 124 * u)).toBeLessThan(2)
-      // Group in the head, its words right after its label; the details beside their labels.
-      const group = modal(page).locator('[data-slot="page-dialog-head"] [data-slot="group-field"]')
-      const gl = await box(group.locator('label'))
-      const gi = await box(group.locator('input'))
-      expect(Math.abs(midY(gl) - midY(gi))).toBeLessThan(6)
-      expect(gi.x - (gl.x + gl.width)).toBeLessThan(20 * u)
+      // The group in the head, right after the name with no label (K407); the details beside
+      // their labels.
+      const head = modal(page).locator('[data-slot="page-dialog-head"]')
+      const nm = await box(head.locator('h1'))
+      const gw = await box(head.getByTestId('item-group-words'))
+      expect(gw.x).toBeGreaterThan(nm.x + nm.width)
+      expect(gw.x - (nm.x + nm.width)).toBeLessThan(20 * u)
       const details = modal(page).getByTestId('item-details')
       for (const name of ['Equipment', 'Muscle groups', 'Link']) {
         const l = await box(details.getByText(name, { exact: true }))
@@ -146,7 +157,7 @@ for (const [width, height] of [
       await openPushUps(page)
       const m = await box(modal(page))
       const plan = modal(page).getByTestId('item-plan')
-      const table = await box(plan.locator('[data-slot="plan-table"]'))
+      const table = await box(plan.locator('[data-slot="plan-boxes"]'))
       const work = await box(plan.getByTestId('activity-work'))
       // Work under the plan's fields, in its column (K327).
       expect(Math.abs(work.x - table.x)).toBeLessThan(2)
@@ -195,10 +206,10 @@ test.describe('a laptop, 1280×800, closing', () => {
     await expect(nameOf(page, 'Push-ups')).toBeFocused()
   })
 
-  test('× closes it, and so does the browser’s Back', async ({ page }) => {
+  test('Save closes it, and so does the browser’s Back', async ({ page }) => {
     await openApp(page)
     await openPushUps(page)
-    await modal(page).getByRole('button', { name: 'Close', exact: true }).click()
+    await modal(page).getByTestId('item-save-button').click()
     await expect(modal(page)).toHaveCount(0)
     await settle(page)
     await expect(nameOf(page, 'Push-ups')).toBeFocused()

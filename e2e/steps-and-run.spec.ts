@@ -2,7 +2,7 @@
 // Steps and Run; a run greys out Sets, Reps and Sides; a run's box counts days of recovery,
 // 0 to 3, always green, and the next press empties it.
 import { expect, test } from '@playwright/test'
-import { openApp, settle } from './support'
+import { closeActivity, openApp, settle } from './support'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -27,11 +27,13 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await expect(page.locator('input[data-field="sets"]')).toBeDisabled()
   await expect(page.locator('input[data-field="sets"]')).toHaveValue('')
   await expect(page.locator('input[data-field="reps"]')).toBeDisabled()
-  // In the plan's table (K328), their headings grey with them; Times a week's stays.
-  const table = page.locator('[data-slot="plan-table"]')
-  await expect(table.getByRole('columnheader', { name: 'Sets' })).toHaveCSS('opacity', '0.4')
-  await expect(table.getByRole('columnheader', { name: 'Reps' })).toHaveCSS('opacity', '0.4')
-  await expect(table.getByRole('columnheader', { name: 'Times a week' })).toHaveCSS('opacity', '1')
+  // In the plan's boxes (K406), their labels grey with them; Times a week's stays.
+  const boxes = page.locator('[data-slot="plan-boxes"]')
+  const fieldOf = (name: string) =>
+    boxes.locator('[data-slot="plan-box-field"]').filter({ hasText: name })
+  await expect(fieldOf('Sets')).toHaveCSS('opacity', '0.4')
+  await expect(fieldOf('Reps')).toHaveCSS('opacity', '0.4')
+  await expect(fieldOf('Times a week')).toHaveCSS('opacity', '1')
   await expect(page.getByRole('button', { name: 'Each side', exact: true })).toBeDisabled()
   await expect(page.getByRole('group', { name: 'Weight' })).toBeVisible()
 
@@ -49,8 +51,8 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await expect(page.getByTestId('item-week-line')).toHaveText(
     'Added to this week’s plan. An edit carries on into the weeks after it.',
   )
-  // The modal's ×, the way back to the week (K319).
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  // The way back to the week (K319): Escape, the modal has no × on a laptop (K404).
+  await closeActivity(page)
   const grid = page.getByTestId('exercise-grid')
   await expect(grid.getByRole('link', { name: 'Park run' })).toBeVisible()
 })

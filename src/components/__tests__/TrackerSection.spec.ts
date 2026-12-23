@@ -170,16 +170,14 @@ const newItemPage = () => {
 
 /**
  * Names the new item on its page, which adds it (Enter, K259), then closes the PageDialog it is in
- * by its × (K319).
+ * by Escape, since it has no × on a laptop (K319, K404).
  */
 async function addNamed(page: Omit<DOMWrapper<Element>, 'exists'>, name: string): Promise<void> {
   const field = page.get('[data-testid="item-name-field"]')
   await typeTitle(field, name)
   await field.trigger('keydown', { key: 'Enter' })
   await settle()
-  await new DOMWrapper(document.body)
-    .get('[data-slot="page-dialog"] button[aria-label="Close"]')
-    .trigger('click')
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   await settle()
 }
 
@@ -666,12 +664,10 @@ describe('TrackerSection: adding items by kind', () => {
     await settle()
     const add = newItemPage()
     expect(add.get('[data-testid="item-type"]').text()).toBe('New cardio')
-    const labels = add.findAll('input').map((i) =>
-      // A plan number is named by its table heading (K328), a detail by its label.
-      i.attributes('aria-labelledby')
-        ? document.getElementById(i.attributes('aria-labelledby')!)!.textContent!.trim()
-        : add.get(`label[for="${i.attributes('id')}"]`).text(),
-    )
+    // A plan number is named by the label over its box (K406), a detail by its label.
+    const labels = add
+      .findAll('input')
+      .map((i) => add.get(`label[for="${i.attributes('id')}"]`).text())
     expect(labels).toEqual(['Minutes', 'Distance in km', 'Times a week', 'Route', 'Link'])
     // The name is the page's title field (K258), named by its aria-label.
     expect(add.get('[data-testid="item-name-field"]').attributes('aria-label')).toBe('Name')

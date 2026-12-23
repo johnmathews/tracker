@@ -49,10 +49,10 @@
   input.tf { height: 60px; }
   textarea.ta { display: block; padding: 12px 15px; line-height: 1.45; resize: vertical; }
   input.tf:hover, textarea.ta:hover { border-color: var(--ink); }
-  .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+  .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--panel); }
   .seg button { height: 58px; padding: 0 18px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 19px / 25px var(--font-sans); cursor: pointer; white-space: nowrap; }
   .seg button:hover { background: var(--tile); }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .seg button[aria-pressed="true"] { background: var(--tile-hover); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
   .more { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 19px; line-height: 26px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
   .more svg { width: 22px; height: 22px; }
   .morebody { display: flex; flex-direction: column; gap: 22px; }

@@ -229,6 +229,15 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   with no `todayFill` or `nameTitle`, and a reload keeps it; Fill today's name, "Today's border"
   and Tracker name as the title (K373) are gone; Labs shows the account's pick and sends nothing
   for an old `todayFill` or `nameTitle`.
+- `group-layout.spec.ts`: Settings › Labs › Activity group (K407, K408). Name line is every
+  account's until it picks; Section saves and is still picked after a reload, and each draws the
+  group where it says. Name line: no Group label, a press on "Add to a group" puts the activity in a
+  group, shown in brackets in the name's serif at its size; a new group, Escape and an emptied field
+  each do what they say. Section: the Group section first in the right column, headed like Notes;
+  the line under it names the group's others, "Remove from group" on the heading line clears it, and
+  a new group with no others shows no line. In both a new activity's group waits for its name. On a
+  phone a long group wraps under the name. The frozen clock moves on before each press in the
+  modal, as the field and the menu's options are made after the last move (§3.3).
 - `labs-header.spec.ts`: the tracker's name as the title (K350, mockup `261219-name-title`),
   everyone's header since K373, with the sidebar (K366 to K372, mockups `261221-edit-menu` and
   `261221-sidebar`). At 1288×645 and 1440×900 the band's title is the tracker on show's name,
@@ -446,6 +455,10 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   open; no focus ring from a shortcut after a click on a heading or a box (K283); and on a phone,
   an open group's activities in by 16px with the rule on the name's line, and a row dragged beside
   an open group leaving the others in place, then joining it when slid right (K378).
+- `group-stops.spec.ts`: an open group shows whole at a touch stop (K403). At 390×844 by touch,
+  fifteen exercises with four in Core: K101's plain stops would cut the open group, one of the
+  laid stops shows it, and at rest there the heading and all four members are in the window
+  under the band and the day names; folded, the stops are K101's again. At 1280×800 no stops.
 - `edit-size.spec.ts`: Edit plan's rows (and boxes, where they are checked) the same size as the
   view's (K281): Last 14 days and Mon–Sun with more rows than fit at 1280×800, a few rows sharing
   the screen at 1512×860, Last 7 days at 900×700, and Last 14 days on an upright iPad (820×1180)

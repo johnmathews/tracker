@@ -6,7 +6,7 @@ import { useCardioForm } from '@/composables/cardioForm'
 import type { PlanKind } from '@/lib/trackerTypes'
 
 // The plan's numbers on a narrow page (K348, mockup 261219-phone-plan-fields, Q1 A): rows, each
-// label beside a short box, in place of the table (K328), which a wide page keeps.
+// label beside a short box, in place of the boxes (K406), which a wide page keeps.
 
 let wrapper: VueWrapper | undefined
 
@@ -52,9 +52,9 @@ const units = () =>
   })
 
 describe('a narrow page: the plan’s numbers are rows (K348)', () => {
-  it('an exercise: Sets, Reps and Times a week, each a label tied to its box, and no table', () => {
+  it('an exercise: Sets, Reps and Times a week, each a label tied to its box, and no boxes row', () => {
     mountPlan('exercise', true)
-    expect(wrapper!.find('[data-slot="plan-table"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-slot="plan-boxes"]').exists()).toBe(false)
     expect(wrapper!.find('[data-testid="plan-rows"]').exists()).toBe(true)
     expect(visibleLabels()).toEqual(['Sets', 'Reps', 'Times a week'])
     const inputs = wrapper!.findAll<HTMLInputElement>('[data-slot="plan-row"] input')
@@ -97,7 +97,7 @@ describe('a narrow page: the plan’s numbers are rows (K348)', () => {
   it('a food: one row, Times a week', () => {
     mountPlan('food', true)
     expect(visibleLabels()).toEqual(['Times a week'])
-    expect(wrapper!.find('[data-slot="plan-table"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-slot="plan-boxes"]').exists()).toBe(false)
   })
 
   it('a run greys out the Sets and amount rows in place, disabled, at 40%', () => {
@@ -141,15 +141,40 @@ describe('a narrow page: the plan’s numbers are rows (K348)', () => {
   })
 })
 
-describe('a wide page keeps the table (K328)', () => {
-  it('its headings over one row of boxes, each box named by its heading; no rows', () => {
+describe('a wide page: a box for each number (K406)', () => {
+  it('each number its own box with its label over it, tied by for; no rows', () => {
     mountPlan('cardio', false)
     expect(wrapper!.find('[data-testid="plan-rows"]').exists()).toBe(false)
-    const heads = wrapper!.findAll('[data-slot="plan-table"] th').map((th) => th.text())
-    expect(heads).toEqual(['Minutes', 'Distance in km', 'Times a week'])
-    const minutes = wrapper!.get('input[data-field="minutes"]')
-    expect(minutes.attributes('aria-labelledby')).toBe('pf-minutes-label')
+    expect(wrapper!.find('table').exists()).toBe(false)
+    const labels = wrapper!.findAll('[data-slot="plan-box-label"]').map((l) => l.text())
+    expect(labels).toEqual(['Minutes', 'Distance in km', 'Times a week'])
+    expect(wrapper!.findAll('[data-slot="plan-box"]')).toHaveLength(3)
+    const minutes = wrapper!.get<HTMLInputElement>('input[data-field="minutes"]')
+    expect(nameOf(minutes.element)).toBe('Minutes')
     expect(minutes.attributes('placeholder')).toBe('Add minutes')
+    expect(wrapper!.get('[data-slot="plan-box-unit"]').text()).toBe('min')
     expect(wrapper!.get('[data-slot="plan-fields"]').attributes('data-narrow')).toBeUndefined()
+  })
+
+  it('every number has a label element for its input, and a press on its box focuses it', async () => {
+    mountPlan('exercise', false)
+    const inputs = wrapper!.findAll<HTMLInputElement>('[data-slot="plan-box"] input')
+    expect(inputs.map((i) => nameOf(i.element))).toEqual(['Sets', 'Reps', 'Times a week'])
+    for (const input of inputs) {
+      const label = document.querySelector<HTMLLabelElement>(`label[for="${input.element.id}"]`)
+      expect(label?.control).toBe(input.element)
+    }
+    expect(wrapper!.get('[data-slot="plan-box"]').classes()).toEqual(
+      expect.arrayContaining(['border-control-border', 'bg-panel', 'rounded-sm']),
+    )
+    await wrapper!.get('[data-slot="plan-box"]').trigger('click')
+    expect(document.activeElement).toBe(inputs[0]!.element)
+  })
+
+  it('a run greys out Sets and the amount at 40%, and keeps Times a week', () => {
+    mountPlan('exercise', false, (f) => f.onMeasure('run'))
+    const fields = wrapper!.findAll('[data-slot="plan-box-field"]')
+    expect(fields.map((f) => f.classes().includes('opacity-40'))).toEqual([true, true, false])
+    expect(wrapper!.get<HTMLInputElement>('input[data-field="sets"]').element.disabled).toBe(true)
   })
 })

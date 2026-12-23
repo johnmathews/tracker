@@ -1346,6 +1346,65 @@ def test_section_look_exports_and_imports_into_unsaved_settings_only(
         assert "sectionLook" not in carol.get("/api/state").json()["settings"]
 
 
+def test_settings_carry_group_layout_left_out_until_it_is_set(
+    client: TestClient, config: Config
+) -> None:
+    """The Labs tab's Activity group (K407, K408) is saved with the account as `name` or
+    `section`. Until it is set the key is left out, which the app reads as the name line; the
+    state and the export carry it once set."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    assert "groupLayout" not in client.put("/api/settings", json=mine).json()
+    assert "groupLayout" not in client.get("/api/state").json()["settings"]
+    for layout in ("section", "name"):
+        put = client.put("/api/settings", json={**mine, "groupLayout": layout}).json()
+        assert put["groupLayout"] == layout
+        assert client.get("/api/state").json()["settings"]["groupLayout"] == layout
+        assert client.get("/api/export").json()["settings"]["groupLayout"] == layout
+
+
+def test_settings_without_a_group_layout_keep_the_saved_one_and_an_unknown_is_not_sent(
+    client: TestClient, config: Config
+) -> None:
+    """A tab from before Activity group sends none, and a value that isn't one of the two
+    layouts counts as not sent: either keeps the saved one, and drops cleanly where nothing is
+    saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    others: list[Any] = [None, "Section", "tiles", "", 1, True, [], {}]
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "groupLayout": other}).json()
+        assert "groupLayout" not in put, other
+    client.put("/api/settings", json={**old_tab, "groupLayout": "section"})
+    assert client.put("/api/settings", json=old_tab).json()["groupLayout"] == "section"
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "groupLayout": other}).json()
+        assert put["groupLayout"] == "section", other
+    put = client.put("/api/settings", json={**old_tab, "groupLayout": "name"}).json()
+    assert put["groupLayout"] == "name"
+
+
+def test_group_layout_exports_and_imports_into_unsaved_settings_only(
+    client: TestClient, config: Config
+) -> None:
+    """Export carries it; an import applies it only where no settings are saved, and a file
+    without it leaves it unset."""
+    sign_up(client, config)
+    client.put(
+        "/api/settings", json={"accent": "#30d158", "dailyPick": 3, "groupLayout": "section"}
+    )
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["groupLayout"] == "section"
+    older = {"format": "tracker-export", "version": 7, "settings": {"dailyPick": 4}}
+    with other_client(config) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, older).json()["settings"] is True
+        assert "groupLayout" not in carol.get("/api/state").json()["settings"]
+
+
 def test_settings_carry_icon_names_left_out_until_it_is_set(
     client: TestClient, config: Config
 ) -> None:
@@ -1729,8 +1788,8 @@ def test_limits_are_normalised_like_goals(client: TestClient, config: Config) ->
     assert client.get("/api/export").json()["settings"]["limits"] == saved
 
 
-#: An exercise page with Details hidden and Recent weeks first (K66).
-ARRANGED = {"order": ["history", "notes", "details", "plan"], "hidden": ["details"]}
+#: An exercise page with Details hidden and Recent weeks first (K66), Group before Notes (K408).
+ARRANGED = {"order": ["history", "group", "notes", "details", "plan"], "hidden": ["details"]}
 SETTINGS = {
     "accent": "#bf5af2",
     "dailyPick": 4,
@@ -1752,8 +1811,9 @@ def test_settings_carry_each_types_item_page_arrangement(
     sent = {
         **SETTINGS,
         "itemSections": {
+            # Saved before Group (K408): it goes back just before Notes.
             "strength": {
-                "order": ["history", "map", "notes", "notes", "details"],
+                "order": ["history", "map", "notes", "notes", "details", "plan"],
                 "hidden": ["details"],
             },
             "food": {"order": ["plan", "notes", "details", "history"], "hidden": []},
@@ -1826,15 +1886,17 @@ def test_a_tab_on_older_code_keeps_the_strength_arrangement(
     client.put("/api/settings", json={**SETTINGS, "itemSections": {"strength": ARRANGED}})
     old = client.get("/api/state").json()["settings"]["itemSections"]["exercise"]
     assert old == ARRANGED
+    # It knows no Group (K408) either: Group goes back just before Notes.
     moved = {"order": ["notes", "plan", "details", "history"], "hidden": []}
+    kept = {"order": ["group", "notes", "plan", "details", "history"], "hidden": []}
     client.put("/api/settings", json={**SETTINGS, "itemSections": {"exercise": moved}})
     stored = connect(config.db_path)
     try:
         row = stored.execute("SELECT item_sections FROM settings").fetchone()[0]
     finally:
         stored.close()
-    assert json.loads(row) == {"strength": moved}
-    assert client.get("/api/export").json()["settings"]["itemSections"] == {"strength": moved}
+    assert json.loads(row) == {"strength": kept}
+    assert client.get("/api/export").json()["settings"]["itemSections"] == {"strength": kept}
 
 
 @pytest.mark.parametrize(

@@ -370,6 +370,28 @@ describe('planner store', () => {
     expect([s.sectionLook, s.sectionLookKnown]).toEqual(['tiles', false])
   })
 
+  it('puts the group in the name line until the account’s layout is known, and never sends the stand-in (K407)', () => {
+    const s = usePlannerStore()
+    expect([s.groupLayout, s.groupLayoutKnown]).toEqual(['name', false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect('groupLayout' in s.portableSettings()).toBe(false)
+    // The same as the stand-in is still a pick once unknown: it becomes known and goes out.
+    s.setGroupLayout('name')
+    expect(s.portableSettings()).toMatchObject({ groupLayout: 'name' })
+    s.setGroupLayout('section')
+    expect(s.savedSettings()).toMatchObject({ groupLayout: 'section' })
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect([s.groupLayout, s.portableSettings()]).toEqual([
+      'section',
+      expect.objectContaining({ groupLayout: 'section' }),
+    ])
+    s.adopt({ accent: '#30d158', goals: '', limits: '', groupLayout: 'name' })
+    expect(s.groupLayout).toBe('name')
+    s.clear()
+    expect([s.groupLayout, s.groupLayoutKnown]).toEqual(['name', false])
+  })
+
   it('shows Mon–Sun until the account’s Week view is known, and never sends the stand-in', () => {
     const s = usePlannerStore()
     expect([s.weekView, s.weekViewKnown]).toEqual(['week', false])
@@ -517,12 +539,15 @@ describe('savedSettings', () => {
     const s = usePlannerStore()
     expect(s.itemSections).toEqual({})
     expect(s.arrangementFor('strength')).toEqual({
-      order: ['plan', 'notes', 'details', 'history'],
+      order: ['plan', 'group', 'notes', 'details', 'history'],
       hidden: [],
     })
-    const arranged = { order: ['history', 'notes', 'details', 'plan'], hidden: ['details'] }
+    const arranged = {
+      order: ['history', 'group', 'notes', 'details', 'plan'],
+      hidden: ['details'],
+    }
     s.setArrangement('strength', {
-      order: ['history', 'notes', 'details', 'plan'],
+      order: ['history', 'group', 'notes', 'details', 'plan'],
       hidden: ['details'],
     })
     expect(s.itemSections).toEqual({ strength: arranged })
@@ -530,14 +555,17 @@ describe('savedSettings', () => {
     expect(s.arrangementFor('food').hidden).toEqual([])
     expect(s.savedSettings()).toEqual({ accent: '#30d158', itemSections: { strength: arranged } })
     // Back to the default: left out, as for an account that never arranged a page.
-    s.setArrangement('strength', { order: ['plan', 'notes', 'details', 'history'], hidden: [] })
+    s.setArrangement('strength', {
+      order: ['plan', 'group', 'notes', 'details', 'history'],
+      hidden: [],
+    })
     expect(s.itemSections).toEqual({})
     expect(s.savedSettings()).toEqual({ accent: '#30d158' })
   })
 
   it('adopts the arrangement with the settings, and the default with none', () => {
     const s = usePlannerStore()
-    const food = { order: ['notes', 'details', 'plan', 'history'], hidden: [] } as const
+    const food = { order: ['group', 'notes', 'details', 'plan', 'history'], hidden: [] } as const
     s.adopt({
       accent: '#ff9f0a',
       dailyPick: 2,

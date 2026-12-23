@@ -61,10 +61,10 @@
   .kind-sec h3 { margin: 0; font-size: 19px; line-height: 25px; font-weight: 600; }
   .kind { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
   .kind-line { max-width: 60ch; margin: 0; color: var(--ink); font-size: 19px; line-height: 28px; }
-  .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+  .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--panel); }
   .seg button { height: 58px; padding: 0 22px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; text-wrap: nowrap; }
   .seg button:hover { background: var(--tile); }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .seg button[aria-pressed="true"] { background: var(--tile-hover); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
   .seg button:focus-visible { z-index: 1; }
 
   /* Folded (a phone, 390 wide here): a page of its own, as before K322, with the list under the

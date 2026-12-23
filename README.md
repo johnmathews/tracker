@@ -161,7 +161,7 @@
   which turns the daily targets and green days on or off on every device. It also holds export and
   import, and the Claude connections. **Labs** holds designs still being tried: Activity names and Sidebar text set
   the size of each on a laptop or desktop, Activity sections
-  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), and Names under the icons shows each icon's name beneath it in the band and the bar, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
+  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`.
 - **The top of every other page** is the week's own line: Menu, an arrow with the name of the tracker

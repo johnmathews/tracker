@@ -59,6 +59,13 @@ const props = withDefaults(
      * panel as `data-section-look`, so the modal and the phone's sheet draw it.
      */
     sectionLook?: SectionLook
+    /**
+     * × only folded (K404): the activity modal leaves it out on a laptop, where Save, Escape and a
+     * press on the scrim close it (John: "lets remove the `x` in the top right corner"). Folded the
+     * dialog covers the screen, with no scrim to press and no Escape key, so × stays there (John:
+     * "Keep × on phones").
+     */
+    closeFoldedOnly?: boolean
     /** Classes for the panel. */
     class?: HTMLAttributes['class']
   }>(),
@@ -143,7 +150,8 @@ function onCloseAutoFocus(event: Event): void {
 
 <!--
   A page in a modal (brand/design-system/project/components/Dialog, Page): Reka UI's modal Dialog,
-  centred over the system's scrim, its head (the title, ×) and foot staying
+  centred over the system's scrim, its head (the title, × unless closeFoldedOnly leaves it out on a
+  laptop, K404) and foot staying
   put while the body scrolls. Compact (K330), the head has a line under it and room for the page's
   name under the title and its Group beside them. Split (K339), the body is the content's own two
   parts under a line, and its part scrolls instead. The page behind doesn't move while it is open: Reka locks the page's
@@ -207,7 +215,7 @@ function onCloseAutoFocus(event: Event): void {
             </div>
             <div v-if="compact" :id="besideId" class="contents" />
           </div>
-          <DialogClose as-child>
+          <DialogClose v-if="!closeFoldedOnly || folded" as-child>
             <IconButton
               label="Close"
               data-dialog-close

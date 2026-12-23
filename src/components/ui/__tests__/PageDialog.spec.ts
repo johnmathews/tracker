@@ -27,6 +27,7 @@ const Page = defineComponent({
     kicker: { type: Boolean, default: false },
     height: { type: String as PropType<'full' | 'fit'>, default: 'full' },
     foot: { type: Boolean, default: false },
+    closeFoldedOnly: { type: Boolean, default: false },
   },
   setup(props) {
     const open = ref(false)
@@ -41,6 +42,7 @@ const Page = defineComponent({
             kicker: props.kicker,
             height: props.height,
             foot: props.foot,
+            closeFoldedOnly: props.closeFoldedOnly,
             open: open.value,
             'onUpdate:open': (value: boolean) => (open.value = value),
             onCloseAutoFocus: (e: Event) => {
@@ -361,5 +363,48 @@ describe('PageDialog with the keyboard up (K355)', () => {
     await settle()
     expect(dialog()!.style.height).toBe('')
     expect(dialog()!.style.top).toBe('')
+  })
+})
+
+describe('PageDialog’s × with closeFoldedOnly (K404)', () => {
+  /** A phone (main.css's `folded`) or a laptop. */
+  function screen(folded: boolean): void {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: folded && query === FOLDED,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+  }
+  const close = () => dialog()!.querySelector('[aria-label="Close"]')
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('has its × without the prop, on a laptop and folded', async () => {
+    screen(false)
+    await open()
+    expect(close()).not.toBeNull()
+  })
+
+  it('leaves the × out on a laptop with the prop, and Escape still closes it', async () => {
+    screen(false)
+    await open({ closeFoldedOnly: true })
+    expect(close()).toBeNull()
+    pressEscape()
+    await settle()
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).toBe(byId('opener'))
+  })
+
+  it('keeps the × folded with the prop, and it closes the dialog', async () => {
+    screen(true)
+    await open({ closeFoldedOnly: true })
+    expect(close()).not.toBeNull()
+    close()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(dialog()).toBeNull()
   })
 })

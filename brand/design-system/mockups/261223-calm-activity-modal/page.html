@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A calmer activity modal: switches, the plan table and the group</title>
+<meta name="claude:search" content="A design mockup of a training tracker's activity dialog, with lettered options to pick from. It compares how heavy the chosen segment of a segmented switch looks, the size of a small table of sets, reps and times a week, and two ways to show which group an activity belongs to. Each option is drawn in place on desktop, laptop and phone screens, in light and dark themes, with contrast measured.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<!--
+  A mockup (design-system skill, references/mockups.md). Fill in, top to bottom:
+  1. The question: one sentence, and what stays as it is.
+  2. One <section class="option"> per option, two to four, lettered A, B, C. Mark one
+     data-recommended. Each changes only what the question is about.
+  3. Every proposed value as a --candidate-* custom property on its option (see the style block); everything
+     else from the system's tokens (var(--ink)), type classes (.body, .caption) and real copy.
+  4. The stage: the real screen or component the change lands in, at its real size, once per
+     theme (the two .pane elements). Add a close-up only beside it, never instead of it.
+  5. Measures: one <li data-fg data-bg data-min> per new colour pairing; the page computes them.
+  The frame (.mockup-*) is plain on purpose; the options are the design.
+-->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .mockup-page { max-width: 1200px; }
+  .stack, .closeups { display: grid; gap: var(--space-4, 16px); }
+  .phones { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); }
+  .q { display: grid; gap: var(--space-8, 32px); }
+  .q > h2 { margin: 0; }
+  .settled { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+  .labs { padding: 8px 0; }
+</style>
+</head>
+<body>
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-23 · Tracker</p>
+    <h1 class="title-1">A calmer activity modal: switches, the plan table and the group</h1>
+    <p class="body">Three questions about the activity modal. Question 1 is how heavy the chosen switch segment is. Question 2 is the plan table’s size. Question 3 is the two group layouts that Labs will offer. The modal’s tiles, columns, foot and the way fields save stay as they are.</p>
+    <p class="body"><strong>Settled, and drawn in every option:</strong></p>
+    <ul class="settled body">
+      <li>No × in the head. Save, Escape or a click outside the modal closes it.</li>
+      <li>Question 1 changes the switch everywhere the app uses it (Settings and Labs too), since it is one component.</li>
+      <li>The modals are Push-ups at a 1920 × 1080 desktop for questions 1 and 2, where today’s table headings are the smallest text, and at a 1280 × 800 laptop for question 3.</li>
+    </ul>
+  </header>
+
+  <section class="q" aria-labelledby="t-h">
+    <h2 class="title-2" id="t-h">Today</h2>
+    {{TODAY}}
+  </section>
+
+  <section class="q" aria-labelledby="q1-h">
+    <h2 class="title-2" id="q1-h">1. The chosen switch segment</h2>
+    {{Q1}}
+  </section>
+
+  <section class="q" aria-labelledby="q2-h">
+    <h2 class="title-2" id="q2-h">2. The plan table</h2>
+    {{Q2}}
+  </section>
+
+  <section class="q" aria-labelledby="q3-h">
+    <h2 class="title-2" id="q3-h">3. The group: Option 1 and Option 2, both in Labs</h2>
+    <p class="body">Both get built. Option 1 is the default. Question 3 asks which form Option 1 takes, and whether each one is right as drawn.</p>
+    {{Q3}}
+  </section>
+
+  <section class="q" aria-labelledby="tg-h">
+    <h2 class="title-2" id="tg-h">The recommended options together</h2>
+    {{TOGETHER}}
+  </section>
+</main>
+
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>
+</body>
+</html>

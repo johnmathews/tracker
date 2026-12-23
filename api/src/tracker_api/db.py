@@ -653,6 +653,14 @@ MIGRATIONS = [
     ALTER TABLE settings ADD COLUMN name_size INTEGER;
     ALTER TABLE settings ADD COLUMN sidebar_size INTEGER;
     """,
+    # Where the activity page shows an activity's group, saved with the account (the Labs tab,
+    # K407, K408): `name`, in brackets after its name, or `section`, a Group section of its own.
+    # NULL is not set, as every account already here reads: the name line. It only adds a column,
+    # so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN group_layout TEXT
+        CHECK (group_layout IN ('name', 'section'));
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

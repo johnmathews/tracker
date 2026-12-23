@@ -10,10 +10,12 @@ from typing import Any, Literal, TypedDict, TypeIs
 
 from .types import TYPES, TypeId
 
-#: The item page's sections: its notes, its type's fields, the week's plan and recent weeks.
-type SectionKey = Literal["notes", "details", "plan", "history"]
-#: The order a page shows them in until it is arranged, every one shown: the plan first (K104).
-DEFAULT_ORDER: tuple[SectionKey, ...] = ("plan", "notes", "details", "history")
+#: The item page's sections: its notes, its type's fields, the week's plan, recent weeks, and its
+#: group (K408), which a page draws only in the Section group layout and for a groupable item.
+type SectionKey = Literal["notes", "details", "plan", "history", "group"]
+#: The order a page shows them in until it is arranged, every one shown: the plan first (K104),
+#: then the group, first in the right column on a laptop and after the plan folded (K408).
+DEFAULT_ORDER: tuple[SectionKey, ...] = ("plan", "group", "notes", "details", "history")
 #: The sections in the left column on a laptop until a page is arranged (K327): the plan.
 DEFAULT_LEFT: tuple[SectionKey, ...] = ("plan",)
 
@@ -51,14 +53,29 @@ def _known(v: object) -> list[SectionKey]:
     return out
 
 
+def _with_missing(order: list[SectionKey]) -> list[SectionKey]:
+    """`order` with each key it lacks put back, in the default order, before the next key of the
+    default order it has, else at its end (K408): an arrangement saved before Group gets it
+    just before Notes, where a page shows it until it is arranged."""
+    out = list(order)
+    for i, key in enumerate(DEFAULT_ORDER):
+        if key in out:
+            continue
+        after = next((k for k in DEFAULT_ORDER[i + 1 :] if k in out), None)
+        if after is None:
+            out.append(key)
+        else:
+            out.insert(out.index(after), key)
+    return out
+
+
 def normalise_arrangement(v: object) -> Arrangement:
-    """One type's arrangement: known keys once each, the missing ones after them in the default
-    order; `hidden` a subset of the keys, in the default order; `left`, when a list, the known keys
-    in the default order, left out when it is `DEFAULT_LEFT` (K327). Anything unusable reads as
-    the default."""
+    """One type's arrangement: known keys once each, each missing one before the next key of the
+    default order it has, else at the end (K408); `hidden` a subset of the keys, in the default
+    order; `left`, when a list, the known keys in the default order, left out when it is
+    `DEFAULT_LEFT` (K327). Anything unusable reads as the default."""
     raw: dict[str, Any] = v if isinstance(v, dict) else {}
-    order = _known(raw.get("order"))
-    order += [k for k in DEFAULT_ORDER if k not in order]
+    order = _with_missing(_known(raw.get("order")))
     hidden = set(_known(raw.get("hidden")))
     out: Arrangement = {"order": order, "hidden": [k for k in DEFAULT_ORDER if k in hidden]}
     if isinstance(raw.get("left"), list):
@@ -119,7 +136,7 @@ def item_sections_valid(v: object) -> bool:
     """Whether `PUT /api/settings` takes `v` as `itemSections`: an object keyed by registry type
     ids (or their old keys), each an object whose `order` and `hidden` are lists of strings.
     Within that shape the rest normalises (unknown or repeated keys drop, missing ones are
-    appended), as the other settings do; a shape the app never sends is refused, as a plan that
+    put back), as the other settings do; a shape the app never sends is refused, as a plan that
     isn't a list is."""
     if not isinstance(v, dict):
         return False

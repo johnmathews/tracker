@@ -167,6 +167,21 @@ describe('the dialog a letter acts on (K395)', () => {
     field.focus()
     expect(closeDialog(dialog)).toBe(true)
     expect(done).toEqual(['blur', 'close'])
-    expect(closeDialog(add('<div role="dialog"></div>'))).toBe(false)
+  })
+
+  it('closes a dialog with no × as Escape does (K404), after the number is taken', () => {
+    const dialog = add('<div role="dialog"><input></div>')
+    const done: string[] = []
+    const field = dialog.querySelector('input')!
+    field.addEventListener('blur', () => done.push('blur'))
+    // A field's own Escape (the name's, Group's) never hears it: it goes to the document.
+    field.addEventListener('keydown', () => done.push('field'))
+    const onKey = (e: KeyboardEvent) => done.push(e.key)
+    document.addEventListener('keydown', onKey)
+    field.focus()
+    expect(closeDialog(dialog)).toBe(true)
+    document.removeEventListener('keydown', onKey)
+    expect(done).toEqual(['blur', 'Escape'])
+    expect(closeDialog(add('<div role="menu"></div>'))).toBe(false)
   })
 })

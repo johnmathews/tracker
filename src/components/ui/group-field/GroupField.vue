@@ -13,10 +13,12 @@ const props = defineProps<{
   /** A new item before its name goes in: there is nothing to put in a group yet. */
   disabled?: boolean
   /**
-   * In the activity modal's head on a laptop (K330): "Group" at its own width, the words right
-   * after it, beside the name.
+   * Where it stands, with no "Group" label (its name for a screen reader is still "Group"):
+   * `name`, right after the activity's name (K407), the group in brackets in the name's serif,
+   * or "Add to a group", and a press or focus makes it the field in place; `section`, the plain
+   * field in the Group section (K408). Left out, under or beside its label (K280, K321).
    */
-  inline?: boolean
+  place?: 'name' | 'section'
 }>()
 const emit = defineEmits<{
   /** The group picked, typed or cleared (""), once it is settled: a pick, Enter or leaving. */
@@ -33,11 +35,18 @@ const hi = ref(0)
 /** A pointer put focus in it: no ring, as on the page's other plain fields (K262). */
 const byPointer = ref(false)
 const input = ref<HTMLInputElement | null>(null)
+/** After the name (K407): the field is being edited, so it shows as the field, not the words. */
+const editing = ref(false)
+/** The name last sent and not yet back as `value`: a blur right after a pick sends nothing more. */
+let sent: string | null = null
 
 // The stored group changes only once the field settles, so it never cuts across typing.
 watch(
   () => props.value,
-  (v) => (typed.value = v),
+  (v) => {
+    typed.value = v
+    sent = null
+  },
 )
 
 const offers = computed(() => groupOffers(props.groups, typed.value))
@@ -49,7 +58,12 @@ function settle(name: string): void {
   const next = name.trim()
   // The group it is in already, whatever the case: nothing to save.
   if (next.toLowerCase() === props.value.toLowerCase()) typed.value = props.value
-  else emit('change', next)
+  else if (next !== sent) {
+    typed.value = sent = next
+    emit('change', next)
+  }
+  // After the name (K407), a saved pick or Enter leaves the field: the words show again.
+  if (props.place === 'name') input.value?.blur()
 }
 
 function pick(i: number): void {
@@ -84,12 +98,28 @@ function onKeydown(ev: KeyboardEvent): void {
     ev.preventDefault()
     ev.stopPropagation()
     if (shown.value) open.value = false
-    else typed.value = props.value
+    else {
+      typed.value = props.value
+      // After the name (K407), the stored group back and out of the field, as the name's Escape.
+      if (props.place === 'name') input.value?.blur()
+    }
   }
+}
+
+function onFocus(): void {
+  open.value = true
+  if (props.place !== 'name') return
+  editing.value = true
+  // The field takes the words' place: the cursor after the words, wherever the press was.
+  void nextTick(() => {
+    const el = input.value
+    if (el && document.activeElement === el) el.setSelectionRange(el.value.length, el.value.length)
+  })
 }
 
 function onBlur(): void {
   byPointer.value = false
+  editing.value = false
   settle(typed.value)
 }
 </script>
@@ -97,27 +127,50 @@ function onBlur(): void {
 <!--
   The activity page's Group field (GroupField card, K280): plain words under its label like the
   page's other fields (K262), "Add to a group" while empty, at the page's text size. In the label
-  column (K321) "Group" sits at the left; in the activity modal's head (K330) at its own width,
-  beside the name. Typing offers the tracker's groups whose names hold the words, each with its
-  size, and "New group “Archer”" when no group is called that. A pick, Enter or leaving the field
-  saves it; an empty field takes the item out of its group. The ARIA combobox pattern: the list is
-  the input's, and the arrows move through it while the focus stays in the field.
+  column (K321) "Group" sits at the left. With no label (its name for a screen reader is still
+  "Group"): after the activity's name (`place="name"`, K407) the group shows in brackets in the
+  name's serif at its size, in ink-secondary, or "Add to a group" in the sans at the text size,
+  and the field lies over the words, so a press or focus makes it the field in place, the words in
+  the sans and in ink; in the Group section (`place="section"`, K408) it is the plain field. Typing
+  offers the tracker's groups whose names hold the words, each with its size, and "New group
+  “Archer”" when no group is called that. A pick, Enter or leaving the field saves it; an empty
+  field takes the item out of its group. The ARIA combobox pattern: the list is the input's, and
+  the arrows move through it while the focus stays in the field.
 -->
 <template>
   <div
     data-slot="group-field"
-    :data-beside="beside || inline ? '' : undefined"
-    :data-inline="inline ? '' : undefined"
+    :data-beside="beside && !place ? '' : undefined"
+    :data-place="place"
+    :data-editing="editing ? '' : undefined"
     :class="
-      inline
-        ? 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-(--label-gap)'
-        : beside
-          ? 'grid grid-cols-[var(--label-col)_minmax(0,1fr)] items-center gap-x-(--label-gap)'
-          : 'flex max-w-[520px] flex-col gap-1'
+      place === 'name'
+        ? 'inline-flex max-w-full min-w-0 items-baseline'
+        : place === 'section'
+          ? 'flex max-w-[520px] min-w-0 flex-col'
+          : beside
+            ? 'grid grid-cols-[var(--label-col)_minmax(0,1fr)] items-center gap-x-(--label-gap)'
+            : 'flex max-w-[520px] flex-col gap-1'
     "
   >
-    <label :for="id" class="label text-ink">Group</label>
-    <div class="relative min-w-0">
+    <label v-if="!place" :for="id" class="label text-ink">Group</label>
+    <div class="relative min-w-0" :class="place === 'name' && !disabled && 'group/gf'">
+      <!-- After the name, at rest: the group in brackets, or "Add to a group"; the field lies over
+           it, so a press on the words is a press in the field. Disabled, the field shows itself,
+           its placeholder the words, as a disabled field is not held to text contrast. -->
+      <span
+        v-if="place === 'name' && !editing && !disabled"
+        aria-hidden="true"
+        class="block text-ink-secondary group-hover/gf:text-ink"
+        :class="[
+          value
+            ? 'font-serif text-(length:--fs-title) leading-[1.15] font-normal break-words'
+            : 'font-sans text-(length:--set-text) leading-normal',
+        ]"
+        data-slot="group-field-words"
+        data-testid="item-group-words"
+        >{{ value ? `(${value})` : 'Add to a group' }}</span
+      >
       <input
         :id="id"
         ref="input"
@@ -129,17 +182,24 @@ function onBlur(): void {
         placeholder="Add to a group"
         :maxlength="MAX_GROUP_NAME"
         :disabled="disabled"
+        :aria-label="place ? 'Group' : undefined"
         aria-autocomplete="list"
         :aria-expanded="shown"
         :aria-controls="listId"
         :aria-activedescendant="shown ? optionId(hi) : undefined"
-        :class="plainFieldClass"
+        :class="[
+          plainFieldClass,
+          place === 'name' &&
+            (editing || disabled
+              ? 'block w-[max(220px,calc(var(--u)*220))] max-w-full'
+              : 'absolute inset-0 h-full cursor-pointer opacity-0'),
+        ]"
         :data-pointer="byPointer ? '' : undefined"
         data-plain
         data-slot="group-field-input"
         data-testid="item-group-field"
         @input="onInput"
-        @focus="open = true"
+        @focus="onFocus"
         @pointerdown="byPointer = true"
         @keydown="onKeydown"
         @blur="onBlur"
@@ -152,7 +212,7 @@ function onBlur(): void {
         aria-label="Groups"
         class="absolute top-full left-[-8px] z-50 mt-1 rounded-lg border border-line bg-panel p-1.5 text-ink shadow-overlay print:hidden"
         :class="
-          beside || inline
+          beside || place
             ? 'w-[min(360px,max(280px,calc(100%+16px)))]'
             : 'w-[min(360px,calc(100vw-2*var(--screen-pad-x)))]'
         "

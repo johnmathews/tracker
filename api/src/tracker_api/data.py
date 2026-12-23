@@ -99,6 +99,7 @@ from .validate import (
     encode_plan_days,
     first_week,
     is_date,
+    is_group_layout,
     is_press_animation,
     is_rest_colour,
     is_rest_look,
@@ -710,7 +711,7 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections"
+        " item_sections, group_layout"
         " FROM settings"
         " WHERE user_id = ?",
         (user_id,),
@@ -739,6 +740,9 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     # NULL is not set: the key is left out, which the app reads as tiles.
     if row["section_look"] is not None:
         settings["sectionLook"] = row["section_look"]
+    # NULL is not set: the key is left out, which the app reads as the name line (K407).
+    if row["group_layout"] is not None:
+        settings["groupLayout"] = row["group_layout"]
     # NULL is not set: the key is left out, which the app reads as off (icons only).
     if row["icon_names"] is not None:
         settings["iconNames"] = bool(row["icon_names"])
@@ -1374,7 +1378,9 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # one of the three views keeps the saved one too; the result always has it, Mon-Sun when
     # nothing gave one. A shadeWeeks that isn't a boolean keeps the saved one too, but nothing
     # gives it a default: unset stays unset (NULL), which reads as off. A sectionLook that isn't
-    # one of the three looks keeps the saved one the same way; unset reads as tiles. An iconNames
+    # one of the three looks keeps the saved one the same way; unset reads as tiles. A groupLayout
+    # that isn't one of the two layouts keeps the saved one too; unset reads as the name line
+    # (K407). An iconNames
     # that isn't a boolean keeps the saved one as shadeWeeks does; unset reads as icons only.
     # A nameTitle or todayFill that isn't a boolean, or a todayBorder that isn't one of its
     # choices, keeps the saved one the same way, each on its own; unset reads as off, None and off.
@@ -1399,6 +1405,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "shadeWeeks": saved.get("shadeWeeks")}
         if not is_section_look(raw.get("sectionLook")):
             raw = {**raw, "sectionLook": saved.get("sectionLook")}
+        if not is_group_layout(raw.get("groupLayout")):
+            raw = {**raw, "groupLayout": saved.get("groupLayout")}
         if not isinstance(raw.get("iconNames"), bool):
             raw = {**raw, "iconNames": saved.get("iconNames")}
         if not isinstance(raw.get("nameTitle"), bool):
@@ -1429,8 +1437,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " item_sections, group_layout)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
@@ -1440,7 +1448,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " section_look = excluded.section_look, icon_names = excluded.icon_names,"
         " name_title = excluded.name_title, today_border = excluded.today_border,"
         " today_fill = excluded.today_fill, name_size = excluded.name_size,"
-        " sidebar_size = excluded.sidebar_size, item_sections = excluded.item_sections",
+        " sidebar_size = excluded.sidebar_size, item_sections = excluded.item_sections,"
+        " group_layout = excluded.group_layout",
         (
             user_id,
             settings["accent"],
@@ -1463,6 +1472,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             settings.get("nameSize"),
             settings.get("sidebarSize"),
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
+            settings.get("groupLayout"),
         ),
     )
     # The `exercise` and `diet` trackers hold the daily targets now; a tab on older code still

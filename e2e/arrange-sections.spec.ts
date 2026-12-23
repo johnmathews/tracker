@@ -44,9 +44,10 @@ async function centre(page: Page, name: string): Promise<{ x: number; y: number 
 }
 
 /** The account's Notes-in-the-left-column arrangement, as the server keeps it. */
+// Group, which the name-line layout doesn't draw, keeps its place before Notes (K407, K408).
 const NOTES_LEFT = {
   strength: {
-    order: ['plan', 'notes', 'details', 'history'],
+    order: ['plan', 'group', 'notes', 'details', 'history'],
     hidden: [],
     left: ['plan', 'notes'],
   },
@@ -330,7 +331,9 @@ test.describe('on a phone, by touch', () => {
       .toEqual([['This week’s plan', 'Details', 'Notes', 'Recent weeks']])
     await expect
       .poll(() => server.settings?.itemSections)
-      .toEqual({ strength: { order: ['plan', 'details', 'notes', 'history'], hidden: [] } })
+      .toEqual({
+        strength: { order: ['plan', 'details', 'group', 'notes', 'history'], hidden: [] },
+      })
     await expectNoSidewaysScroll(page)
   })
 

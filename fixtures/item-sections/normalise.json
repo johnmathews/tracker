@@ -1,48 +1,112 @@
 {
-  "about": "The item page's arrangement per tracker kind (K66, P29): src/lib/itemSections.ts and api/src/tracker_api/item_sections.py both normalise each input to its output. A type with the default arrangement is left out. The kind `strength` was `exercise` (K123): an `exercise` key reads as `strength`, and a `strength` key wins over it.",
-  "keys": ["plan", "notes", "details", "history"],
+  "about": "The item page's arrangement per tracker kind (K66, P29): src/lib/itemSections.ts and api/src/tracker_api/item_sections.py both normalise each input to its output. A type with the default arrangement is left out. A key an arrangement lacks goes back before the next key of the default order it has, else at the end, so one saved before Group (K408) gets it just before Notes. The kind `strength` was `exercise` (K123): an `exercise` key reads as `strength`, and a `strength` key wins over it.",
+  "keys": ["plan", "group", "notes", "details", "history"],
   "cases": [
-    { "name": "not an object", "input": null, "output": {} },
-    { "name": "a list", "input": [{ "order": ["plan"] }], "output": {} },
-    { "name": "a string", "input": "notes", "output": {} },
-    { "name": "empty", "input": {}, "output": {} },
+    {
+      "name": "not an object",
+      "input": null,
+      "output": {}
+    },
+    {
+      "name": "a list",
+      "input": [
+        {
+          "order": ["plan"]
+        }
+      ],
+      "output": {}
+    },
+    {
+      "name": "a string",
+      "input": "notes",
+      "output": {}
+    },
+    {
+      "name": "empty",
+      "input": {},
+      "output": {}
+    },
     {
       "name": "the default arrangement is left out",
       "input": {
-        "strength": { "order": ["plan", "notes", "details", "history"], "hidden": [] },
-        "food": { "order": ["plan", "notes", "details", "history"], "hidden": [] }
+        "strength": {
+          "order": ["plan", "notes", "details", "history"],
+          "hidden": []
+        },
+        "food": {
+          "order": ["plan", "notes", "details", "history"],
+          "hidden": []
+        }
       },
       "output": {}
     },
     {
       "name": "the first default order, stored, is kept (K104 put the plan first)",
-      "input": { "strength": { "order": ["notes", "details", "plan", "history"], "hidden": [] } },
-      "output": { "strength": { "order": ["notes", "details", "plan", "history"], "hidden": [] } }
+      "input": {
+        "strength": {
+          "order": ["notes", "details", "plan", "history"],
+          "hidden": []
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["group", "notes", "details", "plan", "history"],
+          "hidden": []
+        }
+      }
     },
     {
       "name": "a hidden section",
       "input": {
-        "strength": { "order": ["notes", "details", "plan", "history"], "hidden": ["details"] }
+        "strength": {
+          "order": ["notes", "details", "plan", "history"],
+          "hidden": ["details"]
+        }
       },
       "output": {
-        "strength": { "order": ["notes", "details", "plan", "history"], "hidden": ["details"] }
+        "strength": {
+          "order": ["group", "notes", "details", "plan", "history"],
+          "hidden": ["details"]
+        }
       }
     },
     {
       "name": "a new order, each type its own",
       "input": {
-        "food": { "order": ["history", "notes", "details", "plan"], "hidden": [] },
-        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": ["plan"] }
+        "food": {
+          "order": ["history", "notes", "details", "plan"],
+          "hidden": []
+        },
+        "strength": {
+          "order": ["notes", "plan", "details", "history"],
+          "hidden": ["plan"]
+        }
       },
       "output": {
-        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": ["plan"] },
-        "food": { "order": ["history", "notes", "details", "plan"], "hidden": [] }
+        "strength": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": ["plan"]
+        },
+        "food": {
+          "order": ["history", "group", "notes", "details", "plan"],
+          "hidden": []
+        }
       }
     },
     {
-      "name": "unknown and repeated keys drop out, missing ones follow in the default order",
-      "input": { "strength": { "order": ["plan", "map", "plan", "history"], "hidden": [] } },
-      "output": { "strength": { "order": ["plan", "history", "notes", "details"], "hidden": [] } }
+      "name": "unknown and repeated keys drop out, missing ones go before the next default key present",
+      "input": {
+        "strength": {
+          "order": ["history", "map", "history", "plan"],
+          "hidden": []
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["group", "notes", "details", "history", "plan"],
+          "hidden": []
+        }
+      }
     },
     {
       "name": "hidden keeps known keys once, in the default order",
@@ -54,7 +118,7 @@
       },
       "output": {
         "food": {
-          "order": ["notes", "details", "plan", "history"],
+          "order": ["group", "notes", "details", "plan", "history"],
           "hidden": ["details", "history"]
         }
       }
@@ -69,7 +133,7 @@
       },
       "output": {
         "strength": {
-          "order": ["history", "plan", "details", "notes"],
+          "order": ["history", "plan", "details", "group", "notes"],
           "hidden": ["plan", "notes", "details", "history"]
         }
       }
@@ -77,98 +141,205 @@
     {
       "name": "cardio has its own arrangement, in the registry's order between strength and food",
       "input": {
-        "food": { "order": ["history", "notes", "details", "plan"], "hidden": [] },
-        "cardio": { "order": ["plan", "history", "notes", "details"], "hidden": ["details"] },
-        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": [] }
+        "food": {
+          "order": ["history", "notes", "details", "plan"],
+          "hidden": []
+        },
+        "cardio": {
+          "order": ["plan", "history", "notes", "details"],
+          "hidden": ["details"]
+        },
+        "strength": {
+          "order": ["notes", "plan", "details", "history"],
+          "hidden": []
+        }
       },
       "output": {
-        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": [] },
-        "cardio": { "order": ["plan", "history", "notes", "details"], "hidden": ["details"] },
-        "food": { "order": ["history", "notes", "details", "plan"], "hidden": [] }
+        "strength": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": []
+        },
+        "cardio": {
+          "order": ["plan", "history", "group", "notes", "details"],
+          "hidden": ["details"]
+        },
+        "food": {
+          "order": ["history", "group", "notes", "details", "plan"],
+          "hidden": []
+        }
       }
     },
     {
       "name": "mobility has its own arrangement, after food in the registry's order (W8)",
       "input": {
-        "mobility": { "order": ["notes", "plan", "details", "history"], "hidden": ["history"] },
-        "food": { "order": ["history", "notes", "details", "plan"], "hidden": [] }
+        "mobility": {
+          "order": ["notes", "plan", "details", "history"],
+          "hidden": ["history"]
+        },
+        "food": {
+          "order": ["history", "notes", "details", "plan"],
+          "hidden": []
+        }
       },
       "output": {
-        "food": { "order": ["history", "notes", "details", "plan"], "hidden": [] },
-        "mobility": { "order": ["notes", "plan", "details", "history"], "hidden": ["history"] }
+        "food": {
+          "order": ["history", "group", "notes", "details", "plan"],
+          "hidden": []
+        },
+        "mobility": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": ["history"]
+        }
       }
     },
     {
       "name": "a type the registry doesn't have drops out",
       "input": {
-        "swimming": { "order": ["history"], "hidden": ["notes"] },
-        "__proto__": { "order": ["history"], "hidden": [] },
-        "diet": { "order": ["history"], "hidden": [] },
-        "strength": { "order": ["history"], "hidden": [] }
+        "swimming": {
+          "order": ["history"],
+          "hidden": ["notes"]
+        },
+        "__proto__": {
+          "order": ["history"],
+          "hidden": []
+        },
+        "diet": {
+          "order": ["history"],
+          "hidden": []
+        },
+        "strength": {
+          "order": ["history", "plan"],
+          "hidden": []
+        }
       },
-      "output": { "strength": { "order": ["history", "plan", "notes", "details"], "hidden": [] } }
+      "output": {
+        "strength": {
+          "order": ["group", "notes", "details", "history", "plan"],
+          "hidden": []
+        }
+      }
     },
     {
       "name": "entries that aren't strings are passed over",
       "input": {
         "strength": {
           "order": [1, "plan", null, ["notes"], true],
-          "hidden": [{ "k": 1 }, "notes", 2]
+          "hidden": [
+            {
+              "k": 1
+            },
+            "notes",
+            2
+          ]
         }
       },
       "output": {
-        "strength": { "order": ["plan", "notes", "details", "history"], "hidden": ["notes"] }
+        "strength": {
+          "order": ["plan", "group", "notes", "details", "history"],
+          "hidden": ["notes"]
+        }
       }
     },
     {
       "name": "keys are matched exactly",
-      "input": { "strength": { "order": ["History", " notes", "notes"], "hidden": ["NOTES"] } },
-      "output": { "strength": { "order": ["notes", "plan", "details", "history"], "hidden": [] } }
+      "input": {
+        "strength": {
+          "order": ["History", " notes", "notes", "plan"],
+          "hidden": ["NOTES"]
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": []
+        }
+      }
     },
     {
       "name": "an order or hidden that isn't a list reads as the default",
       "input": {
-        "strength": { "order": "history", "hidden": ["details"] },
-        "food": { "order": ["history"], "hidden": "notes" }
+        "strength": {
+          "order": "history",
+          "hidden": ["details"]
+        },
+        "food": {
+          "order": ["history", "plan"],
+          "hidden": "notes"
+        }
       },
       "output": {
-        "strength": { "order": ["plan", "notes", "details", "history"], "hidden": ["details"] },
-        "food": { "order": ["history", "plan", "notes", "details"], "hidden": [] }
+        "strength": {
+          "order": ["plan", "group", "notes", "details", "history"],
+          "hidden": ["details"]
+        },
+        "food": {
+          "order": ["group", "notes", "details", "history", "plan"],
+          "hidden": []
+        }
       }
     },
     {
       "name": "a type's arrangement that isn't an object reads as the default",
-      "input": { "strength": ["history"], "food": null },
+      "input": {
+        "strength": ["history"],
+        "food": null
+      },
       "output": {}
     },
     {
       "name": "missing order or hidden reads as the default, other keys drop",
       "input": {
-        "strength": { "hidden": ["plan"], "pinned": ["notes"] },
-        "food": { "order": ["history"] }
+        "strength": {
+          "hidden": ["plan"],
+          "pinned": ["notes"]
+        },
+        "food": {
+          "order": ["history", "plan"]
+        }
       },
       "output": {
-        "strength": { "order": ["plan", "notes", "details", "history"], "hidden": ["plan"] },
-        "food": { "order": ["history", "plan", "notes", "details"], "hidden": [] }
+        "strength": {
+          "order": ["plan", "group", "notes", "details", "history"],
+          "hidden": ["plan"]
+        },
+        "food": {
+          "order": ["group", "notes", "details", "history", "plan"],
+          "hidden": []
+        }
       }
     },
     {
       "name": "the old exercise key reads as strength (K123)",
       "input": {
-        "exercise": { "order": ["notes", "plan", "details", "history"], "hidden": ["details"] }
+        "exercise": {
+          "order": ["notes", "plan", "details", "history"],
+          "hidden": ["details"]
+        }
       },
       "output": {
-        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": ["details"] }
+        "strength": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": ["details"]
+        }
       }
     },
     {
       "name": "a strength key wins over the old exercise key",
       "input": {
-        "strength": { "order": ["history", "plan", "notes", "details"], "hidden": [] },
-        "exercise": { "order": ["notes", "plan", "details", "history"], "hidden": ["details"] }
+        "strength": {
+          "order": ["history", "plan", "notes", "details"],
+          "hidden": []
+        },
+        "exercise": {
+          "order": ["notes", "plan", "details", "history"],
+          "hidden": ["details"]
+        }
       },
       "output": {
-        "strength": { "order": ["history", "plan", "notes", "details"], "hidden": [] }
+        "strength": {
+          "order": ["history", "plan", "group", "notes", "details"],
+          "hidden": []
+        }
       }
     },
     {
@@ -182,7 +353,7 @@
       },
       "output": {
         "strength": {
-          "order": ["plan", "notes", "details", "history"],
+          "order": ["plan", "group", "notes", "details", "history"],
           "hidden": [],
           "left": ["plan", "notes", "history"]
         }
@@ -190,11 +361,22 @@
     },
     {
       "name": "left alone makes an arrangement, and an empty left (every section at the right) is kept",
-      "input": { "strength": { "left": [] }, "food": { "left": ["details", "plan"] } },
-      "output": {
-        "strength": { "order": ["plan", "notes", "details", "history"], "hidden": [], "left": [] },
+      "input": {
+        "strength": {
+          "left": []
+        },
         "food": {
-          "order": ["plan", "notes", "details", "history"],
+          "left": ["details", "plan"]
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["plan", "group", "notes", "details", "history"],
+          "hidden": [],
+          "left": []
+        },
+        "food": {
+          "order": ["plan", "group", "notes", "details", "history"],
           "hidden": [],
           "left": ["plan", "details"]
         }
@@ -208,24 +390,121 @@
           "hidden": [],
           "left": ["map", "plan", "plan"]
         },
-        "food": { "order": ["plan", "notes", "details", "history"], "hidden": [], "left": ["plan"] }
+        "food": {
+          "order": ["plan", "notes", "details", "history"],
+          "hidden": [],
+          "left": ["plan"]
+        }
       },
       "output": {
-        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": [] }
+        "strength": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": []
+        }
       }
     },
     {
       "name": "a left that is not a list is ignored",
       "input": {
-        "strength": { "order": ["notes", "plan", "details", "history"], "left": "notes" },
-        "food": { "order": ["notes", "plan", "details", "history"], "left": { "0": "notes" } },
-        "mobility": { "order": ["notes", "plan", "details", "history"], "left": null }
+        "strength": {
+          "order": ["notes", "plan", "details", "history"],
+          "left": "notes"
+        },
+        "food": {
+          "order": ["notes", "plan", "details", "history"],
+          "left": {
+            "0": "notes"
+          }
+        },
+        "mobility": {
+          "order": ["notes", "plan", "details", "history"],
+          "left": null
+        }
       },
       "output": {
-        "strength": { "order": ["notes", "plan", "details", "history"], "hidden": [] },
-        "food": { "order": ["notes", "plan", "details", "history"], "hidden": [] },
-        "mobility": { "order": ["notes", "plan", "details", "history"], "hidden": [] }
+        "strength": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": []
+        },
+        "food": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": []
+        },
+        "mobility": {
+          "order": ["group", "notes", "plan", "details", "history"],
+          "hidden": []
+        }
       }
+    },
+    {
+      "name": "an arrangement saved before Group gets it just before Notes (K408)",
+      "input": {
+        "strength": {
+          "order": ["notes", "details", "plan", "history"],
+          "hidden": ["history"]
+        },
+        "mobility": {
+          "order": ["history", "details", "plan", "notes"],
+          "hidden": []
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["group", "notes", "details", "plan", "history"],
+          "hidden": ["history"]
+        },
+        "mobility": {
+          "order": ["history", "details", "plan", "group", "notes"],
+          "hidden": []
+        }
+      }
+    },
+    {
+      "name": "Group with no later default key present goes at the end (K408)",
+      "input": {
+        "strength": {
+          "order": ["details", "history", "plan"],
+          "hidden": []
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["group", "notes", "details", "history", "plan"],
+          "hidden": []
+        }
+      }
+    },
+    {
+      "name": "Group arranged, hidden or in the left column is kept (K408)",
+      "input": {
+        "strength": {
+          "order": ["group", "plan", "notes", "details", "history"],
+          "hidden": ["group"],
+          "left": ["plan", "group"]
+        }
+      },
+      "output": {
+        "strength": {
+          "order": ["group", "plan", "notes", "details", "history"],
+          "hidden": ["group"],
+          "left": ["plan", "group"]
+        }
+      }
+    },
+    {
+      "name": "Group where it starts is the default and is left out (K408)",
+      "input": {
+        "strength": {
+          "order": ["plan", "group", "notes", "details", "history"],
+          "hidden": []
+        },
+        "food": {
+          "order": ["plan", "notes", "details", "history"],
+          "hidden": [],
+          "left": ["plan"]
+        }
+      },
+      "output": {}
     }
   ]
 }

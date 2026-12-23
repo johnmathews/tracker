@@ -358,19 +358,34 @@ describe('parseDietData', () => {
 })
 
 describe('normalisePortableSettings', () => {
+  it('keeps the group layout only when it is one of the two, left out otherwise (K407, K408)', () => {
+    const base = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+    expect(normalisePortableSettings({ ...base, groupLayout: 'section' }).groupLayout).toBe(
+      'section',
+    )
+    expect(normalisePortableSettings({ ...base, groupLayout: 'name' }).groupLayout).toBe('name')
+    for (const other of [undefined, 'Section', 'tiles', '', 1, true, null]) {
+      expect('groupLayout' in normalisePortableSettings({ ...base, groupLayout: other })).toBe(
+        false,
+      )
+    }
+  })
+
   it('keeps an item-page arrangement, normalised, and leaves out none or the default (K66)', () => {
     const base = { accent: '#bf5af2', dailyPick: 4, foodPick: 5, goals: '', limits: '' }
     expect(
       normalisePortableSettings({
         ...base,
         itemSections: {
-          food: { order: ['history', 'history'], hidden: ['plan', 'x'] },
+          food: { order: ['history', 'history', 'plan'], hidden: ['plan', 'x'] },
           cardio: {},
         },
       }),
     ).toEqual({
       ...base,
-      itemSections: { food: { order: ['history', 'plan', 'notes', 'details'], hidden: ['plan'] } },
+      itemSections: {
+        food: { order: ['group', 'notes', 'details', 'history', 'plan'], hidden: ['plan'] },
+      },
     })
     expect(normalisePortableSettings({ ...base, itemSections: 'none' })).toEqual(base)
     expect(normalisePortableSettings({ ...base, itemSections: {} })).toEqual(base)

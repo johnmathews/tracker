@@ -1,0 +1,137 @@
+/* The activity modal as the app draws it at u = 1 (a 1280 × 800 laptop): the ItemPage card's
+   compact modal (K330), copied with its sizes. A frame zooms it to another screen: 1.35 for a
+   1920 × 1080 desktop, where the app's --set-* sizes are 1.35 times these. Today's plan table
+   keeps its headings at a fixed 16px (PlanFields.vue's `label` class), so the "today" frame
+   counter-zooms them (--th-today). Every proposed value is a --candidate-* property on the
+   frame's question block. */
+
+.frame { --z: 1; position: relative; display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg, 10px); }
+.frame > .screen { position: absolute; inset: 0 auto auto 0; width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); transform: scale(var(--k)); transform-origin: 0 0; background: color-mix(in srgb, var(--scrim) 42%, var(--canvas)); overflow: hidden; display: grid; place-items: center; font-family: var(--font-sans); color: var(--ink); }
+.frame.phone > .screen { place-items: stretch; background: var(--panel); }
+.cap { margin: 6px 0 0; color: var(--ink-secondary); font-size: 14px; line-height: 20px; }
+
+/* The sheet, zoomed to the screen's u. */
+.sheet { zoom: var(--z); width: 960px; display: flex; flex-direction: column; background: var(--panel); border-radius: var(--radius-lg, 10px); box-shadow: var(--shadow-overlay); font-variant-numeric: tabular-nums; }
+.phone .sheet { width: auto; border-radius: 0; box-shadow: none; }
+
+* { box-sizing: border-box; }
+.sheet input { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; line-height: 1.5; }
+.sheet input::placeholder { color: var(--ink-secondary); opacity: 1; }
+.label { font-weight: 600; }
+
+.cm-head { display: flex; align-items: flex-end; gap: 8px; min-height: 62px; padding: 10px 14px 10px 24px; border-bottom: 1px solid var(--line); }
+.cm-id { display: flex; align-items: flex-end; gap: 0 40px; margin-right: auto; min-width: 0; }
+.title-1 { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 28px; line-height: 1.15; color: var(--ink); }
+.cm-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; width: 280px; margin-bottom: 4px; font-size: 16px; }
+.ib { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); }
+.ib svg { width: 24px; height: 24px; }
+
+.cm-body { padding: 12px 24px 18px; }
+.cm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+.cm-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cm-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--tile); }
+.cm-sec h2 { margin: 0; font: 600 18px / 1.3 var(--font-sans); }
+.cm-hl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cm-hl > h2 { flex: 1; min-width: 0; }
+.cm-in { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 28px; font-size: 16px; }
+.note-body { font-size: 16px; line-height: 1.45; margin: 0; }
+.fromline { margin: 0; color: var(--ink-secondary); font-size: 16px; line-height: 22px; }
+.fromline strong { color: var(--ink); font-weight: 600; }
+.fromline u { color: var(--ink); text-underline-offset: 3px; }
+.sw { display: inline-flex; align-items: center; gap: 10px; height: 36px; margin: -7px -8px -7px 0; padding: 0 8px; border: 0; background: transparent; color: var(--ink); font: 600 16px / 1 var(--font-sans); }
+.track { position: relative; width: 36px; height: 20px; border-radius: 10px; background: var(--ink); }
+.thumb { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); }
+.qbtn { display: inline-flex; align-items: center; gap: 6px; height: 36px; margin: -7px -8px -7px 0; padding: 0 8px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 16px / 1 var(--font-sans); white-space: nowrap; }
+.qbtn svg { width: 18px; height: 18px; }
+
+/* The foot (K332, K385): Options at the left, Save at the right. */
+.cm-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 14px 10px 24px; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 16px / 1 var(--font-sans); }
+.btn svg { width: 20px; height: 20px; }
+.btn.start { margin-right: auto; }
+.btn.save { background: var(--save-fill); color: var(--save-ink); }
+
+/* ---- SegmentedControl, today (K349): a control-border outline, transparent, each segment 34px,
+   the chosen one ink with on-ink words. ---- */
+.seg { display: inline-flex; justify-self: start; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+.seg button { height: 34px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 16px / 22px var(--font-sans); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+
+/* ---- The plan table, today (K328): panel, control-border edge and inner lines, headings 16px. */
+.ptable { width: max-content; border: 1px solid var(--control-border); border-radius: var(--radius-md); border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--panel); }
+.ptable th { padding: 5px 10px 4px; border-bottom: 1px solid var(--control-border); text-align: left; font-weight: 600; font-size: var(--th-size, 16px); line-height: 1.3; white-space: nowrap; }
+.ptable td { padding: 0; }
+.ptable th + th, .ptable td + td { border-left: 1px solid var(--control-border); }
+.ptable input { display: block; height: 36px; padding: 0 10px; font-size: 16px; }
+.ptable .c-sets input, .ptable .c-reps input { width: 110px; }
+.ptable .c-goal input { width: 160px; }
+.today-th .ptable th { --th-size: calc(16px / var(--z)); }
+
+/* kg box (K329), and the Group field's menu (GroupField card). */
+.kgbox { display: inline-flex; align-items: center; width: 92px; height: 36px; margin-left: 8px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); font-size: 16px; }
+.menu { position: absolute; z-index: 3; top: calc(100% + 4px); left: -8px; width: 320px; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-overlay); }
+.menu li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-sm); font-size: 16px; }
+.menu li[aria-selected="true"] { background: var(--tile); }
+.menu li span + span { color: var(--ink-secondary); }
+.rel { position: relative; }
+.caret { display: inline-block; width: 2px; height: 20px; vertical-align: -4px; background: var(--ink); }
+
+/* ---- Phone (390 × 844, folded): one column, the name leading the page, controls 44px. ---- */
+.phone .cm-head { min-height: 0; border: 0; padding: 8px 8px 0 16px; }
+.phone .cm-body { padding: 4px 16px 24px; }
+.phone .cm-cols { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+.phone .p-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0 0 12px; }
+.phone .title-1 { font-size: 26px; }
+.phone .kv:has(.seg) { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+.phone .seg button { height: 42px; }
+.phone .kgbox { height: 44px; }
+.phone .cm-foot { padding: 10px 16px 14px; }
+.phone .btn { height: 44px; }
+.phone .prows { display: flex; flex-direction: column; gap: 8px; }
+.phone .prow { display: grid; grid-template-columns: 112px 96px; align-items: center; column-gap: 12px; font-size: 16px; }
+.phone .prow span:last-child { display: flex; align-items: center; height: 44px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); }
+
+/* ======== The candidates ======== */
+
+/* Q1 A, a quiet chosen segment: the control on panel like the table, the chosen segment a
+   tile-hover fill inside a 1.5px ink ring, ink words. */
+[data-q1="a"] .seg { background: var(--panel); }
+[data-q1="a"] .seg button[aria-pressed="true"] { background: var(--candidate-seg-fill); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--candidate-seg-ring); }
+[data-q1="a"], [data-q1="a"] [data-theme], #q1a, #q1a [data-theme], #q2a, #q2a [data-theme], #q2b, #q2b [data-theme] { --candidate-seg-fill: var(--tile-hover); --candidate-seg-ring: var(--ink); }
+
+/* Q1 B, ink kept, shorter: segments 26px (4px above and below the words), the control 28px. */
+[data-q1="b"] .seg button { height: var(--candidate-seg-h); border-radius: 3px; }
+[data-q1="b"] .seg { padding: 0; }
+[data-q1="b"], [data-q1="b"] [data-theme], #q1b, #q1b [data-theme] { --candidate-seg-h: 26px; }
+
+/* Q1 C, a softer ink: the chosen segment ink-secondary with on-ink words. */
+[data-q1="c"] .seg button[aria-pressed="true"] { background: var(--candidate-seg-soft); color: var(--on-ink); }
+[data-q1="c"], [data-q1="c"] [data-theme], #q1c, #q1c [data-theme] { --candidate-seg-soft: var(--ink-secondary); }
+
+/* Q2 A, the table at the labels' size: headings follow --set-label like "Measure" (so 21.6px at
+   1920 × 1080), inner lines in the line colour, the edge kept. */
+[data-q2="a"] .ptable th { --th-size: 16px; border-bottom-color: var(--candidate-table-inner); }
+[data-q2="a"] .ptable th + th, [data-q2="a"] .ptable td + td { border-left-color: var(--candidate-table-inner); }
+[data-q2="a"], [data-q2="a"] [data-theme], #q2a, #q2a [data-theme] { --candidate-table-inner: var(--line); }
+
+/* Q2 B, each number its own box, its label over it, as the kg box is drawn. */
+.pboxes { display: flex; gap: 16px; }
+.pboxes label { display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
+.pboxes .bx { display: flex; align-items: center; height: 36px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); font-weight: 400; }
+.pboxes .c-sets .bx, .pboxes .c-reps .bx { width: 92px; }
+.pboxes .c-goal .bx { width: 120px; }
+
+/* Q3 Option 1: no "Group" label. The group in brackets after the name. */
+.g1 { display: inline-flex; align-items: baseline; gap: 10px; min-width: 0; }
+.g1 .grp { position: relative; color: var(--ink-secondary); white-space: nowrap; }
+[data-q3="1a"] .g1 .grp { font-family: var(--font-serif); font-weight: 400; font-size: var(--candidate-group-size); line-height: 1.15; }
+[data-q3="1a"], [data-q3="1a"] [data-theme] { --candidate-group-size: 28px; }
+[data-q3="1b"] .g1 .grp { font: 400 16px / 1.3 var(--font-sans); }
+.g1 .grp.empty { font: 400 16px / 1.3 var(--font-sans); }
+.g1 .grp input { width: 16ch; font-family: inherit; font-size: inherit; line-height: inherit; color: var(--ink); }
+.phone .g1 { display: contents; }
+
+/* Q3 Option 2: the Group section, headed like Notes. */
+.gsec-line { display: flex; align-items: baseline; gap: 8px; font-size: 16px; }
+.gsec-line .who { color: var(--ink-secondary); }

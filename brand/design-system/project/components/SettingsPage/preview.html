@@ -40,10 +40,10 @@
   .who span { color: var(--ink); font-weight: 600; }
 
   /* SegmentedControl, drawn as its own card at the page's size: 60px tall, segments at 19px. */
-  .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; box-sizing: border-box; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+  .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; box-sizing: border-box; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--panel); }
   .seg button { position: relative; height: 58px; padding: 0 22px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 600 19px/25px var(--font-sans); cursor: pointer; text-wrap: nowrap; }
   .seg button:hover, .seg button.is-hover { background: var(--tile); }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .seg button[aria-pressed="true"] { background: var(--tile-hover); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
   .seg button:focus-visible, .seg button.is-focus { z-index: 1; outline: 2px solid var(--focus); outline-offset: 2px; }
   @media (prefers-reduced-motion: no-preference) {
     .seg button { transition: background-color 120ms ease-out, color 120ms ease-out; }
@@ -316,6 +316,15 @@
           </div>
           <p class="lede caption hint">How the activity page sets its sections apart. Try each one on an activity.</p>
         </div>
+        <!-- Activity group (K407, K408): where the activity page shows an activity's group. -->
+        <div class="field">
+          <span class="label" id="g-group">Activity group</span>
+          <div class="seg" role="group" aria-labelledby="g-group">
+            <button type="button" tabindex="0" aria-pressed="true">Name line</button>
+            <button type="button" tabindex="-1" aria-pressed="false">Section</button>
+          </div>
+          <p class="lede caption hint">Where an activity’s group shows: in brackets after its name, or as a section of its own.</p>
+        </div>
         <!-- Names under the icons (K336): a Switch, off by default, saved with the account. -->
         <div class="shade">
           <button type="button" class="switch" role="switch" aria-checked="false" aria-describedby="l-names-hint"><span class="track"><span class="thumb"></span></span>Names under the icons</button>
@@ -364,6 +373,14 @@
                 <button type="button" aria-pressed="false" tabindex="-1">Bands</button>
               </div>
               <p class="lede" style="font-size:16px;line-height:22px">How the activity page sets its sections apart. Try each one on an activity.</p>
+            </div>
+            <div class="group">
+              <span class="label" id="d-group">Activity group</span>
+              <div class="seg" role="group" aria-labelledby="d-group">
+                <button type="button" aria-pressed="true" tabindex="0">Name line</button>
+                <button type="button" aria-pressed="false" tabindex="-1">Section</button>
+              </div>
+              <p class="lede" style="font-size:16px;line-height:22px">Where an activity’s group shows: in brackets after its name, or as a section of its own.</p>
             </div>
           </div>
         </section>

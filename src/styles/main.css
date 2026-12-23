@@ -1375,7 +1375,7 @@ table[data-slide-copy] > tbody > tr > th {
    Q2 B). The modal's controls are drawn 36px (--set-control, above), and each keeps a 44px touch
    area: an unseen `::before` reaching 4px above and below it, so a thumb hits it as easily as the
    44px controls it replaces. The plan's rows of boxes are 8px apart, so their strips meet and never
-   overlap (PlanFields.vue). Applied to the plan's boxes and In kg's box, Measure's, Sides' and
+   overlap (PlanFields.vue). Applied to the plan's boxes (the narrow rows' and the wide page's, K406) and In kg's box, Measure's, Sides' and
    Weight's segments (34px inside their 1px outline, so 5px each way), and the modal's text buttons:
    Options, Add another, Remove and Save in the foot. A box's number sits above its
    strip, and a press on the strip or the unit puts the cursor in it (PlanFields.vue). The laptop's
@@ -1383,11 +1383,21 @@ table[data-slide-copy] > tbody > tr > th {
    PlanFields'. ==== */
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
   :is([data-slot='item-page'], [data-slot='page-dialog'][data-compact])
-    :is([data-slot='plan-row-box'], [data-slot='kg-field'], [data-slot='button']) {
+    :is(
+      [data-slot='plan-row-box'],
+      [data-slot='plan-box'],
+      [data-slot='kg-field'],
+      [data-slot='button']
+    ) {
     position: relative;
   }
   :is([data-slot='item-page'], [data-slot='page-dialog'][data-compact])
-    :is([data-slot='plan-row-box'], [data-slot='kg-field'], [data-slot='button'])::before {
+    :is(
+      [data-slot='plan-row-box'],
+      [data-slot='plan-box'],
+      [data-slot='kg-field'],
+      [data-slot='button']
+    )::before {
     content: '';
     position: absolute;
     inset-inline: 0;
@@ -1403,12 +1413,6 @@ table[data-slide-copy] > tbody > tr > th {
   [data-slot='item-page'] [data-slot='kg-field-input'] {
     position: relative;
     z-index: 1;
-  }
-  /* A folded page with 440px or more of content (an iPad held upright) keeps the plan's table
-     (K328), which clips a strip: its boxes stay 44px instead. The × is 36px with its own 4px
-     strip (PageDialog). */
-  [data-slot='item-page'] [data-slot='plan-table-input'] {
-    height: 44px;
   }
 }
 /* ==== End of W5. ==== */

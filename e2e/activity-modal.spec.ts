@@ -7,7 +7,7 @@
 // plan's numbers are rows, each label beside a short box, for every kind, and nothing runs past
 // the plan's tile (K348); the controls are 36px with a 44px touch area (K349; mockup
 // 261219-phone-plan-fields).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   THEMES,
   expectNoAxeViolations,
@@ -238,7 +238,7 @@ test.describe('on a laptop, 1280 × 800', () => {
     })
   }
 
-  test('the head holds the kind, the name and Group; the plan is a table; Options starts the foot, Remove and Save end it', async ({
+  test('the head holds the kind, the name and Group; the plan is a row of boxes; Options starts the foot, Remove and Save end it', async ({
     page,
   }) => {
     await open(page, 'tiles')
@@ -247,10 +247,10 @@ test.describe('on a laptop, 1280 × 800', () => {
     await expect(head.getByRole('heading', { level: 1, name: 'Squats' })).toBeFocused()
     await expect(head.locator('[data-slot="page-dialog-title"]')).toBeVisible()
     await expect(head.getByRole('combobox', { name: 'Group' })).toBeVisible()
-    // The name under the kind, Group beside the name.
+    // The name under the kind, and the group right after the name, with no label (K407).
     const kind = (await head.locator('[data-slot="page-dialog-title"]').boundingBox())!
     const name = (await head.getByRole('heading', { level: 1 }).boundingBox())!
-    const group = (await head.getByText('Group', { exact: true }).boundingBox())!
+    const group = (await head.getByTestId('item-group-words').boundingBox())!
     expect(name.y).toBeGreaterThan(kind.y)
     expect(group.x).toBeGreaterThan(name.x + name.width)
     // Two columns: the plan at the left, Notes, Details and Recent weeks at the right.
@@ -277,15 +277,20 @@ test.describe('on a laptop, 1280 × 800', () => {
     expect(Math.abs(options.y + options.height / 2 - (del.y + del.height / 2))).toBeLessThan(1)
     const list = (await page.getByTestId('item-arrange').locator('svg').boundingBox())!
     expect(Math.abs(list.x - kind.x)).toBeLessThan(4)
-    await expect(head.getByRole('button')).toHaveCount(1)
+    // No × on a laptop (K404), and the foot's buttons are not the head's: it holds no button.
+    await expect(head.getByRole('button')).toHaveCount(0)
     await expect(page.getByTestId('item-another')).toHaveCount(0)
-    // The numbers' table: headings over one row of boxes; a laptop never has the phone's rows.
+    // The numbers: a box each with its label over it (K406); a laptop never has the phone's rows.
     await expect(page.locator('[data-slot="plan-row"]')).toHaveCount(0)
-    const table = page.locator('[data-slot="plan-table"]')
-    await expect(table.getByRole('columnheader')).toHaveText(['Sets', 'Reps', 'Times a week'])
-    await expect(table.getByRole('textbox', { name: 'Sets' })).toHaveValue('3')
-    await expect(table.getByRole('textbox', { name: 'Reps' })).toHaveValue('15')
-    await expect(table.getByRole('textbox', { name: 'Times a week' })).toHaveValue('4')
+    const boxes = page.locator('[data-slot="plan-boxes"]')
+    await expect(boxes.locator('[data-slot="plan-box-label"]')).toHaveText([
+      'Sets',
+      'Reps',
+      'Times a week',
+    ])
+    await expect(boxes.getByRole('textbox', { name: 'Sets' })).toHaveValue('3')
+    await expect(boxes.getByRole('textbox', { name: 'Reps' })).toHaveValue('15')
+    await expect(boxes.getByRole('textbox', { name: 'Times a week' })).toHaveValue('4')
     // The kg box right after In kg, at a control's height, "kg" inside it.
     const inKg = (await page.getByRole('button', { name: 'In kg' }).boundingBox())!
     const kg = (await page.locator('[data-slot="kg-field"]').boundingBox())!
@@ -298,7 +303,7 @@ test.describe('on a laptop, 1280 × 800', () => {
     const sizes = await page.evaluate(() =>
       [
         '[data-slot="group-field-input"]',
-        '[data-slot="plan-table-input"]',
+        '[data-slot="plan-box-input"]',
         '[data-field="equipment"]',
         '[data-slot="notes-editor-input"]',
       ].map((s) => getComputedStyle(document.querySelector(s)!).fontSize),
@@ -368,7 +373,7 @@ test.describe('on a laptop, 1280 × 800', () => {
       await open(page, 'tiles', theme)
       await openSquats(page)
       const tile = await style(page, '[data-testid="item-details"]', 'background-color')
-      const panel = await style(page, '[data-slot="plan-table"]', 'background-color')
+      const panel = await style(page, '[data-slot="plan-box"]', 'background-color')
       // Words and hints on a tile.
       expect(
         contrast(await style(page, '[data-testid="item-details"] h2', 'color'), tile),
@@ -376,7 +381,7 @@ test.describe('on a laptop, 1280 × 800', () => {
       const hint = await style(page, '[data-field="works"]', 'color', '::placeholder')
       expect(contrast(hint, tile)).toBeGreaterThanOrEqual(4.5)
       // A box's edge on a tile, a number and "kg" in their boxes.
-      const edge = await style(page, '[data-slot="plan-table"]', 'border-top-color')
+      const edge = await style(page, '[data-slot="plan-box"]', 'border-top-color')
       expect(contrast(edge, tile)).toBeGreaterThanOrEqual(3)
       expect(
         contrast(await style(page, '[data-field="sets"]', 'color'), panel),
@@ -422,7 +427,7 @@ test.describe('on a laptop, 1280 × 800', () => {
       await page.unrouteAll({ behavior: 'ignoreErrors' })
       await open(page, look, 'dark')
       await openSquats(page)
-      const panel = await style(page, '[data-slot="plan-table"]', 'background-color')
+      const panel = await style(page, '[data-slot="plan-box"]', 'background-color')
       const band =
         look === 'bands'
           ? await style(page, '[data-testid="item-details"] > h2', 'background-color')
@@ -805,7 +810,7 @@ for (const phone of PHONES) {
           await expect(tile.getByTestId('plan-rows')).toBeVisible()
           await page.evaluate(() => document.fonts.ready)
           await settle(page)
-          await expect(tile.locator('[data-slot="plan-table"]'), hash).toHaveCount(0)
+          await expect(tile.locator('[data-slot="plan-boxes"]'), hash).toHaveCount(0)
           const rows = tile.locator('[data-slot="plan-row"]')
           await expect(rows, hash).toHaveCount(k.names.length)
           for (const [i, name] of k.names.entries()) {
@@ -877,4 +882,163 @@ test('Save keeps what was typed and closes; a new activity goes into the week wi
   await save.click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.getByText('Elbows in').first()).toBeVisible()
+})
+
+test('at 1920 × 1080 a number’s label is the size of "Measure", each over its own box (K406)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await open(page, 'tiles', 'light')
+  await openSquats(page)
+  const sizeOf = (selector: string) =>
+    page.evaluate((sel) => {
+      const el = document.querySelector(`[data-slot="page-dialog"] ${sel}`)!
+      return parseFloat(getComputedStyle(el).fontSize)
+    }, selector)
+  const measure = await sizeOf('[data-field="measure"] [data-slot="segmented-control-label"]')
+  // Bigger than the 16px the table's headings were stuck at (F2).
+  expect(measure).toBeGreaterThan(16)
+  const labels = dialog(page).locator('[data-slot="plan-box-label"]')
+  await expect(labels).toHaveText(['Sets', 'Reps', 'Times a week'])
+  for (const name of ['Sets', 'Reps', 'Times a week']) {
+    const label = labels.filter({ hasText: name })
+    expect(
+      await label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      name,
+    ).toBeCloseTo(measure, 1)
+    // The label is over its box, and a press on the label puts the cursor in the number.
+    const l = (await label.boundingBox())!
+    const input = dialog(page).getByRole('textbox', { name, exact: true })
+    const b = (await input.boundingBox())!
+    expect(b.y, name).toBeGreaterThan(l.y + l.height - 2)
+    expect(Math.abs(b.x - l.x), name).toBeLessThan(12)
+    await label.click()
+    await expect(input, name).toBeFocused()
+  }
+})
+
+for (const theme of THEMES) {
+  test(`the chosen segment is a quiet fill in an ink ring, with ink words, in ${theme} (K405)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await open(page, 'tiles', theme)
+    await openSquats(page)
+    const group = dialog(page).getByRole('group', { name: 'Measure' })
+    const chosen = group.locator('button[aria-pressed="true"]')
+    const unchosen = group.locator('button[aria-pressed="false"]').first()
+    const read = (el: Locator) =>
+      el.evaluate((node) => {
+        const probe = (v: string) => {
+          const p = document.createElement('span')
+          p.style.color = `var(${v})`
+          document.body.append(p)
+          const c = getComputedStyle(p).color
+          p.remove()
+          return c
+        }
+        const s = getComputedStyle(node)
+        const g = getComputedStyle(node.parentElement!)
+        return {
+          fill: s.backgroundColor,
+          words: s.color,
+          shadow: s.boxShadow,
+          panel: g.backgroundColor,
+          tileHover: probe('--tile-hover'),
+          ink: probe('--ink'),
+          onInk: probe('--on-ink'),
+          panelVar: probe('--panel'),
+          height: Math.round(node.getBoundingClientRect().height),
+        }
+      })
+    const on = await read(chosen)
+    const off = await read(unchosen)
+    expect(on.fill).toBe(on.tileHover)
+    expect(on.words).toBe(on.ink)
+    expect(on.words).not.toBe(on.onInk)
+    // An inset 1.5px ring in ink, drawn inside the segment.
+    expect(on.shadow).toContain(on.ink)
+    expect(on.shadow).toContain('inset')
+    expect(on.shadow).toContain('1.5px')
+    // The control sits on the panel; an unchosen segment draws nothing of its own.
+    expect(on.panel).toBe(on.panelVar)
+    expect(off.fill).toBe('rgba(0, 0, 0, 0)')
+    expect(off.shadow).toBe('none')
+    expect(on.height).toBe(off.height)
+    // Words 4.5:1 on the fill, the ring 3:1 on the panel (measured, 12.3 and 16.7 in light).
+    expect(contrast(on.words, on.fill)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(on.ink, on.panel)).toBeGreaterThanOrEqual(3)
+  })
+}
+
+test.describe('closing the activity modal: no × on a laptop (K404)', () => {
+  test.describe('on a laptop, 1280 × 800', () => {
+    test.use({ viewport: { width: 1280, height: 800 } })
+    const squats = (page: Page) =>
+      page.getByTestId('exercise-grid').getByRole('link', { name: 'Squats', exact: true })
+
+    test('an item’s page has no Close, and Escape closes it with focus back on the name', async ({
+      page,
+    }) => {
+      await open(page, 'tiles', 'light')
+      await openSquats(page)
+      await expect(dialog(page)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
+      await expect(
+        dialog(page).locator('[data-slot="page-dialog-head"]').getByRole('button'),
+      ).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(dialog(page)).toHaveCount(0)
+      await settle(page)
+      await expect(squats(page)).toBeFocused()
+    })
+
+    test('a new item’s page has no Close either, and Escape closes it', async ({ page }) => {
+      await open(page, 'tiles', 'light')
+      await openNew(page)
+      await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(dialog(page)).toHaveCount(0)
+      await expect(page).not.toHaveURL(/#\/new/)
+    })
+
+    test('Save closes an item’s page', async ({ page }) => {
+      await open(page, 'tiles', 'light')
+      await openSquats(page)
+      await page.getByTestId('item-save-button').click()
+      await expect(dialog(page)).toHaveCount(0)
+      await expect(page).not.toHaveURL(/#\/item/)
+    })
+
+    test('Settings keeps its Close', async ({ page }) => {
+      await open(page, 'tiles', 'light')
+      await pickInSidebar(page, 'sidebar-settings')
+      const settings = page.getByRole('dialog', { name: 'Settings' })
+      await expect(settings.getByRole('button', { name: 'Close' })).toHaveCount(1)
+      await settings.getByRole('button', { name: 'Close' }).click()
+      await expect(settings).toHaveCount(0)
+    })
+  })
+
+  test.describe('on a phone, 390 × 844', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    test('an item’s page keeps its Close, and it closes the page', async ({ page }) => {
+      await open(page, 'tiles', 'light')
+      await openSquats(page)
+      const close = dialog(page).getByRole('button', { name: 'Close', exact: true })
+      await expect(close).toHaveCount(1)
+      await close.tap()
+      await expect(dialog(page)).toHaveCount(0)
+    })
+
+    test('a new item’s page keeps its Close too', async ({ page }) => {
+      await open(page, 'tiles', 'light')
+      await openNew(page)
+      const close = dialog(page).getByRole('button', { name: 'Close', exact: true })
+      await expect(close).toHaveCount(1)
+      await close.tap()
+      await expect(dialog(page)).toHaveCount(0)
+    })
+  })
 })

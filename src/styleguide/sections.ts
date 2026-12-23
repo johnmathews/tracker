@@ -156,7 +156,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-group-field',
     title: 'GroupField',
     summary:
-      'The activity page’s Group field: plain words that offer the tracker’s groups as you type, or a new one, and save on a pick, Enter or leaving.',
+      'The activity page’s Group field: plain words that offer the tracker’s groups as you type, or a new one, and save on a pick, Enter or leaving. With no label, in brackets after the name (K407) or in its own section (K408).',
     component: GroupFieldSection,
   },
   {

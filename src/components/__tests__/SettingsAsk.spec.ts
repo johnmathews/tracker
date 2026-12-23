@@ -416,6 +416,58 @@ describe('Labs in Settings', () => {
   })
 })
 
+describe('Activity group in Settings › Labs (K407, K408)', () => {
+  const control = () => doc().get('[data-testid="group-layout-control"]')
+  const segment = (name: string) =>
+    control()
+      .findAll('button')
+      .find((b) => b.text() === name)!
+
+  it('follows Activity sections: Name line or Section, the name line until picked, with its hint', async () => {
+    await openSettings({ tab: 'labs' })
+    expect(control().get('[data-slot="segmented-control-label"]').text()).toBe('Activity group')
+    expect(
+      control()
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Name line', 'Section'])
+    expect(segment('Name line').attributes('aria-pressed')).toBe('true')
+    expect(doc().get('[data-testid="group-layout-hint"]').text()).toBe(
+      'Where an activity’s group shows: in brackets after its name, or as a section of its own.',
+    )
+    const looks = doc().get('[data-testid="section-look-control"]').element
+    expect(
+      looks.compareDocumentPosition(control().element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      control().element.compareDocumentPosition(doc().get('[data-testid="icon-names"]').element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // Unknown until the server says or the person picks: nothing is sent for it.
+    expect(usePlannerStore().groupLayoutKnown).toBe(false)
+    expect(puts()).toEqual([])
+  })
+
+  it('picked, saves with the account; a reload from the server keeps it', async () => {
+    await openSettings({ tab: 'labs' })
+    await segment('Section').trigger('click')
+    await settle()
+    expect(segment('Section').attributes('aria-pressed')).toBe('true')
+    expect(usePlannerStore().groupLayout).toBe('section')
+    expect(puts()).toEqual([{ ...SENT, groupLayout: 'section', goals: 'Ten pull-ups by March.' }])
+    expect(api.accounts.get(USER)!.settings!.groupLayout).toBe('section')
+
+    wrapper.unmount()
+    localStorage.removeItem(CACHE_PREFIX + USER)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+    await settle()
+    expect(segment('Section').attributes('aria-pressed')).toBe('true')
+    expect(usePlannerStore().groupLayout).toBe('section')
+  })
+})
+
 describe('Names under the icons in Settings › Labs (K336)', () => {
   const names = () => doc().get('[data-testid="icon-names"]')
   const menu = () => doc().get('[data-testid="band-sidebar-toggle"]')

@@ -35,6 +35,7 @@ import {
   edgeOf,
   focusOnScreen,
   headOver,
+  openGroupSpans,
   keepInView,
   pageEnd,
   restOn,
@@ -406,6 +407,41 @@ describe('the day names over a grid’s rows (K344)', () => {
     expect(headOver(document.body)).toBe(0)
   })
 
+  it('openGroupSpans measures each open group from its heading, less the names, to its last row (K403)', () => {
+    document.body.innerHTML =
+      '<section data-planner-screen><table data-week-grid><thead><tr><th>Mon</th></tr></thead><tbody>' +
+      '<tr data-row-kind="item"><th>Squats</th></tr>' +
+      '<tr data-group-row data-open data-row-group="g:Upper"><th>Upper</th><td></td></tr>' +
+      '<tr data-member data-row-group="g:Upper"><th>Push-ups</th><td></td></tr>' +
+      '<tr data-member data-row-group="g:Upper"><th>Pull-ups</th><td></td></tr>' +
+      '<tr data-group-row data-row-group="g:Legs"><th>Legs</th><td></td></tr>' +
+      '<tr data-member data-row-group="g:Legs"><th>Lunges</th><td></td></tr>' +
+      '</tbody></table></section>'
+    const screen = document.querySelector('section')!
+    vi.spyOn(screen, 'getBoundingClientRect').mockReturnValue(rect(-100, 2000))
+    vi.spyOn(document.querySelector('thead > tr')!, 'getBoundingClientRect').mockReturnValue(
+      rect(0, 70),
+    )
+    // Each row 60px from 200px; the open heading's days are not drawn (folded).
+    for (const [i, row] of [...document.querySelectorAll('tbody tr')].entries()) {
+      for (const cell of row.querySelectorAll('th, td')) {
+        const undrawn = row.hasAttribute('data-open') && cell.tagName === 'TD'
+        vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(
+          undrawn ? rect(0, 0) : rect(200 + i * 60, 260 + i * 60),
+        )
+      }
+    }
+    // The heading at 260, under 70px of names, to Pull-ups' foot at 440; Legs is folded.
+    expect(openGroupSpans(screen)).toEqual([{ top: 260 + 100 - 70, bottom: 440 + 100 }])
+  })
+
+  it('openGroupSpans is empty where nothing is laid out', () => {
+    grid()
+    document.querySelector('tbody')!.innerHTML =
+      '<tr data-group-row data-open data-row-group="g:A"><th>A</th></tr>'
+    expect(openGroupSpans(document.querySelector('section')!)).toEqual([])
+  })
+
   it('keepInView rests the page so a box under the stuck names shows below them', () => {
     const { screen, box } = grid()
     // The screen runs from 2000px above the window to 1000px below its foot; no band (jsdom).
@@ -458,6 +494,119 @@ describe('stopOffsets (K101)', () => {
   it('leaves out a step that would come only a few pixels before the foot', () => {
     // 600 over in a 600px window: a step at 480 would leave 120, under a quarter of a step.
     expect(stopOffsets(1200, 600)).toEqual([600])
+  })
+})
+
+describe('stopOffsets with open groups (K403)', () => {
+  // A 600px window: plain steps of 480, at 480, 960 and the foot, 1400, on a 2000px screen.
+  const shows = (at: number, g: { top: number; bottom: number }) =>
+    g.top >= at && g.bottom <= at + 600
+
+  it('with no groups, the stops are K101’s', () => {
+    expect(stopOffsets(2000, 600, [])).toEqual(stopOffsets(2000, 600))
+    expect(stopOffsets(1200, 600, [])).toEqual([600])
+    expect(stopOffsets(653, 653, [{ top: 100, bottom: 300 }])).toEqual([])
+  })
+
+  it('brings a step that would cut a group back to the group’s top, and steps on from there', () => {
+    const group = { top: 400, bottom: 800 }
+    // The step at 480 would hide its top, and the window at the top cuts its foot.
+    const stops = stopOffsets(2000, 600, [group])
+    expect(stops).toEqual([400, 880, 1400])
+    expect(stops.some((at) => shows(at, group))).toBe(true)
+  })
+
+  it('leaves the plain steps where no group is cut', () => {
+    // Whole at the screen's top, and whole at the step at 480.
+    expect(stopOffsets(2000, 600, [{ top: 100, bottom: 500 }])).toEqual([480, 960, 1400])
+    expect(stopOffsets(2000, 600, [{ top: 500, bottom: 1000 }])).toEqual([480, 960, 1400])
+  })
+
+  it('gives a group between the last step and the foot a stop of its own', () => {
+    const group = { top: 1200, bottom: 1700 }
+    // 960 cuts its foot and the foot, 1400, its top.
+    expect(stopOffsets(2000, 600, [group])).toEqual([480, 960, 1200, 1400])
+  })
+
+  it('puts a group’s stop just above the foot halfway there, as far as the group shows whole', () => {
+    // A 390 × 844 phone: 768px under the band, and a group of four whose top, less the day
+    // names, is 35px above the foot. Its own top would leave a 35px swipe to the foot.
+    const group = { top: 967, bottom: 1495 }
+    expect(stopOffsets(1770, 768, [group])).toEqual([614, 808, 1002])
+    // Where halfway would cut it, as far up as it still shows whole.
+    expect(stopOffsets(1770, 768, [{ top: 967, bottom: 1700 }])).toEqual([614, 932, 1002])
+  })
+
+  it('moves a plain step on to a group just below it, so no swipe moves on a few pixels', () => {
+    const group = { top: 520, bottom: 1100 }
+    // 480 cuts its foot; 520 is 40 on, under a quarter of a step.
+    expect(stopOffsets(2000, 600, [group])).toEqual([520, 1000, 1400])
+  })
+
+  it('never moves the screen’s top: a group just under it that it cuts gets its own stop', () => {
+    expect(stopOffsets(2000, 600, [{ top: 50, bottom: 640 }])).toEqual([50, 530, 1010, 1400])
+  })
+
+  it('shows each of two groups whole', () => {
+    const groups = [
+      { top: 300, bottom: 700 },
+      { top: 1000, bottom: 1500 },
+    ]
+    const stops = stopOffsets(2400, 600, groups)
+    expect(stops).toEqual([300, 780, 1000, 1480, 1800])
+    for (const g of groups) expect(stops.some((at) => shows(at, g))).toBe(true)
+  })
+
+  it('where one group’s stop cuts the next group, that one gets a stop too', () => {
+    // The first is cut at the screen's top; its stop, 200, cuts the second's foot.
+    const groups = [
+      { top: 200, bottom: 610 },
+      { top: 610, bottom: 1150 },
+    ]
+    const stops = stopOffsets(2400, 600, groups)
+    expect(stops).toEqual([200, 610, 1090, 1570, 1800])
+    for (const g of groups) expect(stops.some((at) => shows(at, g))).toBe(true)
+  })
+
+  it('keeps the plain steps around a group taller than the window', () => {
+    expect(stopOffsets(2000, 600, [{ top: 400, bottom: 1100 }])).toEqual([480, 960, 1400])
+  })
+
+  it('a group as tall as the window still shows whole', () => {
+    const group = { top: 700, bottom: 1300 }
+    const stops = stopOffsets(2000, 600, [group])
+    expect(stops).toEqual([480, 700, 1180, 1400])
+    expect(stops.some((at) => shows(at, group))).toBe(true)
+  })
+
+  it('every group that fits shows whole, on screens of many sizes', () => {
+    // Groups of 2 to 6 rows of 60px, with a 50px heading, a row or two apart, down long screens.
+    for (const room of [500, 653, 700]) {
+      for (let seed = 1; seed <= 40; seed++) {
+        let r = seed
+        const next = () => (r = (r * 9301 + 49297) % 233280) / 233280
+        const groups: { top: number; bottom: number }[] = []
+        let y = 80
+        while (y < 3000) {
+          const top = y + Math.floor(next() * 3) * 60
+          const bottom = top + 50 + (2 + Math.floor(next() * 5)) * 60
+          groups.push({ top, bottom })
+          y = bottom + 60
+        }
+        const height = y + 100
+        const stops = stopOffsets(height, room, groups)
+        const over = Math.round(height - room)
+        expect(stops.at(-1)).toBe(over)
+        for (let i = 1; i < stops.length; i++) expect(stops[i]).toBeGreaterThan(stops[i - 1]!)
+        // No swipe goes further than the last one before the foot can (K101): a window.
+        for (let i = 1; i < stops.length; i++)
+          expect(stops[i]! - stops[i - 1]!).toBeLessThanOrEqual(room)
+        const whole = (at: number, g: { top: number; bottom: number }) =>
+          g.top >= at && g.bottom <= at + room
+        for (const g of groups.filter((g) => g.bottom - g.top <= room))
+          expect([0, ...stops].some((at) => whole(at, g))).toBe(true)
+      }
+    }
   })
 })
 

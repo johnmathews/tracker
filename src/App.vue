@@ -1107,9 +1107,10 @@ onBeforeUnmount(() => {
          (K319, K322, K339; mockups 261217-modals-and-fields, 261218-settings-profile-modals): a
          PageDialog over the page they opened from, the week, Edit plan or Ask, dimmed behind it, as
          tall as its content. An activity's is the compact one, in the account's section look (K326,
-         K330), with its foot for Options, Add another, Remove and Save (K385). Settings is the wide one at the
+         K330), with its foot for Options, Add another, Remove and Save (K385), and no × on a laptop
+         (K404). Settings is the wide one at the
          full height, its tabs down the left (split); Profile the narrow one. Escape, × and a press
-         on the scrim close it, back through history to that page. The new item page's title
+         on the scrim close it (an activity's, on a laptop, Escape, Save and the scrim), back through history to that page. The new item page's title
          ("New exercise") is for screen readers only, so its Name starts the head (K367). The activity page for an item
          not yet added is added once it has a name (K259). Folded the dialog covers the screen, as
          a page. -->
@@ -1123,6 +1124,7 @@ onBeforeUnmount(() => {
       :split="sheet === 'settings'"
       foot
       :compact="activitySheet"
+      :close-folded-only="activitySheet"
       :section-look="activitySheet ? sectionLook : undefined"
       @update:open="(open) => open || closeSheet()"
       @close-auto-focus="sheetClosed"

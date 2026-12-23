@@ -4,7 +4,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { firstTrackers } from '@/lib/trackers'
-import { SECTION_LOOKS, type Mark, type SectionLook } from '@/lib/storage'
+import {
+  GROUP_LAYOUTS,
+  SECTION_LOOKS,
+  type GroupLayout,
+  type Mark,
+  type SectionLook,
+} from '@/lib/storage'
 import { useDetailsStore } from '@/stores/details'
 import ItemPage from '@/components/ItemPage.vue'
 import PlanFields from '@/components/PlanFields.vue'
@@ -162,6 +168,14 @@ const look = computed({
   get: () => planner.sectionLook,
   set: (value: string) => planner.setSectionLook(value as SectionLook),
 })
+// Where the group shows (K407, K408), the account's Settings › Labs Activity group: in brackets
+// after the name, or as a Group section, first in the right column.
+const GROUP_WORDS: Record<GroupLayout, string> = { name: 'Name line', section: 'Section' }
+const GROUP_OPTIONS = GROUP_LAYOUTS.map((value) => ({ value, label: GROUP_WORDS[value] }))
+const groupLayout = computed({
+  get: () => planner.groupLayout,
+  set: (value: string) => planner.setGroupLayout(value as GroupLayout),
+})
 // The plan on a narrow page (K348, mockup 261219-phone-plan-fields, Q1 A): under 440px of the
 // page's content its numbers are rows, each label beside a 96px box, the unit inside. Drawn here in
 // a tile at a phone modal's content width (the screen less 16px a side), as ItemPage switches it
@@ -221,6 +235,12 @@ const modalTitle = computed(() => {
         v-model="look"
         label="Sections look"
         :options="LOOK_OPTIONS"
+      />
+      <SegmentedControl
+        id="sg-item-page-group"
+        v-model="groupLayout"
+        label="Activity group"
+        :options="GROUP_OPTIONS"
       />
       <Button id="sg-item-page-modal-open" @click="modalOpen = true">Open in the modal</Button>
     </div>

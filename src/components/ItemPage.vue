@@ -12,7 +12,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { Check, List, Plus, Trash2 } from '@lucide/vue'
+import { Check, CircleMinus, List, Plus, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -46,7 +46,16 @@ import {
 } from '@/lib/words'
 import { BODY, H2, LEDE, PAIRS, SECTION } from '@/lib/itemPage'
 import { LABEL_COLUMN } from '@/lib/labelColumn'
-import { columnsOf, showSection, shownSections, type SectionKey } from '@/lib/itemSections'
+import {
+  columnsOf,
+  leaveOut,
+  putBack,
+  showSection,
+  shownSections,
+  type Arrangement,
+  type SectionKey,
+} from '@/lib/itemSections'
+import { groupKey } from '@/lib/rowOrder'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTileArrange } from '@/composables/tileArrange'
 import { useAnnouncer } from '@/composables/carry'
@@ -65,7 +74,7 @@ import { TextLink } from '@/components/ui/text-link'
 import { Tooltip } from '@/components/ui/tooltip'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { TitleField } from '@/components/ui/title-field'
-import { GroupField } from '@/components/ui/group-field'
+import { GroupField, groupMatesLine } from '@/components/ui/group-field'
 import { FromDay } from '@/components/ui/from-day'
 
 const props = defineProps<{
@@ -100,10 +109,11 @@ const dialog = inject(PAGE_DIALOG, null)
 const footTarget = dialog?.foot ?? null
 /** Folded (a phone, an iPad held upright): one column, and the name leads the body (K327, K330). */
 const folded = useMediaQuery(FOLDED)
-/** On a laptop, the compact modal's head holds the name, under the kind (K330); else the page. */
+/**
+ * On a laptop, the compact modal's head holds the name, under the kind (K330), and in the name
+ * line the group (K407); else the page.
+ */
 const headName = computed(() => (!folded.value && dialog?.name) || null)
-/** On a laptop, the compact modal's head holds Group beside the name (K330); else the page. */
-const headBeside = computed(() => (!folded.value && dialog?.beside) || null)
 
 // Each field's label beside its value, in the label column (K321).
 provide(LABEL_COLUMN, true)
@@ -163,6 +173,7 @@ const ids = {
   plan: useId(),
   weeks: useId(),
   details: useId(),
+  group: useId(),
   form: useId(),
   name: useId(),
   remove: useId(),
@@ -294,6 +305,28 @@ const groupValue = computed(() => {
 function onGroup(name: string): void {
   if (itemId.value) trackers.setGroup(props.section, itemId.value, name)
 }
+/**
+ * Where the group shows (Settings › Labs, Activity group): in brackets after the name (`name`,
+ * K407, every account's until it picks) or as a Group section (`section`, K408).
+ */
+const groupInSection = computed(() => planner.groupLayout === 'section')
+/** Option 1 (K407): the group in the name line, for an item that can be grouped. */
+const groupInName = computed(() => groupable.value && !groupInSection.value)
+/**
+ * Option 2 (K408): the type's pages have a Group section to arrange, a strength or mobility
+ * type's in the Section layout. The page draws it for an item that can be grouped.
+ */
+const groupTile = computed(() => groupInSection.value && isExercise.value)
+/** The group's other activities in the week, in plan order, for the Group section's line (K408). */
+const groupMates = computed(() => {
+  const key = groupKey(groupValue.value)
+  if (!key) return []
+  return src.value.items
+    .filter(
+      (it) => it.id !== itemId.value && groupKey((it as { group?: string }).group ?? '') === key,
+    )
+    .map((it) => it.name)
+})
 
 /** The item in the week, a programme's too: its name. */
 const ownItem = computed(() => src.value.items.find((it) => it.id === itemId.value) ?? null)
@@ -880,7 +913,19 @@ onBeforeUnmount(() => {
 
 const arrangeButton = useTemplateRef<InstanceType<typeof Button>>('arrangeButton')
 const arranging = ref(false)
-const arrangement = computed(() => planner.arrangementFor(type.value.id))
+/** The type's arrangement as stored, Group included. */
+const stored = computed(() => planner.arrangementFor(type.value.id))
+/**
+ * The arrangement the page works with: the stored one, less Group where the type's pages have no
+ * Group section (the name-line layout, or a type that can't be grouped, K408). Arranging moves
+ * the other tiles, and Group keeps its own place (`putBack`).
+ */
+const shownOf = (a: Arrangement): Arrangement => (groupTile.value ? a : leaveOut(a, 'group'))
+const arrangement = computed(() => shownOf(stored.value))
+/** An arrangement the page made, with Group back where it was when the page left it out. */
+function toStore(next: Arrangement): Arrangement {
+  return groupTile.value ? next : putBack(next, stored.value, 'group')
+}
 /**
  * The sections the page shows outside arranging, in order. A new item shows its plan even when
  * the type hides it: the plan is what it is added with (K104).
@@ -892,19 +937,24 @@ const visible = computed(() =>
 )
 /**
  * The sections the page draws: the visible ones, less Recent weeks while none of its weeks has a
- * mark (K332), so a new item has none. The arrangement stays as it is.
+ * mark (K332), so a new item has none, and less Group for an item that can't be grouped (a
+ * programme's, K408). The arrangement stays as it is.
  */
 const drawn = computed(() =>
-  weeksMarked.value ? visible.value : visible.value.filter((k) => k !== 'history'),
+  visible.value.filter(
+    (k) => (k !== 'history' || weeksMarked.value) && (k !== 'group' || groupable.value),
+  ),
 )
 /** Each section's heading, which also names its controls ("Show Notes", "Move Notes up"). */
 const titles = computed<Record<SectionKey, string>>(() => ({
+  group: 'Group',
   notes: 'Notes',
   details: 'Details',
   plan: planHeading.value,
   history: 'Recent weeks',
 }))
 const headingIds: Record<SectionKey, string> = {
+  group: ids.group,
   notes: ids.notes,
   details: ids.details,
   plan: ids.plan,
@@ -912,6 +962,7 @@ const headingIds: Record<SectionKey, string> = {
 }
 /** Each section's test id, as the page always had them. */
 const TEST_IDS: Record<SectionKey, string> = {
+  group: 'item-group',
   notes: 'item-notes',
   details: 'item-details',
   plan: 'item-plan',
@@ -931,14 +982,17 @@ const tiles = useTileArrange({
   root: columnsBox,
   active: () => arranging.value,
   arrangement: () => arrangement.value,
+  shown: shownOf,
   twoColumns: () => twoColumns.value,
   title: (key) => titles.value[key],
   reduced: () => planner.reducedMotion,
-  commit: (next) => planner.setArrangement(type.value.id, next),
+  commit: (next) => planner.setArrangement(type.value.id, toStore(next)),
   announce,
 })
 /** The arrangement the tiles draw while arranging: the keyboard's, unsaved, while it carries one. */
-const arranged = computed(() => tiles.preview.value ?? arrangement.value)
+const arranged = computed(() =>
+  tiles.preview.value ? shownOf(tiles.preview.value) : arrangement.value,
+)
 // Arranging ends, or the arrangement changes from elsewhere (another tab, a sync): whatever is
 // carried goes back, saving nothing.
 watch([arranging, arrangement], () => tiles.cancel())
@@ -1006,7 +1060,7 @@ watch(arranging, (on) => {
 onBeforeUnmount(() => document.removeEventListener('keydown', onEscape))
 
 function onShow(key: SectionKey, shown: boolean): void {
-  planner.setArrangement(type.value.id, showSection(arrangement.value, key, shown))
+  planner.setArrangement(type.value.id, toStore(showSection(arrangement.value, key, shown)))
 }
 
 /** The Link field's site, when its value is a web address: "Open youtube.com in a new tab". */
@@ -1027,7 +1081,7 @@ const filled = computed(() =>
   section is its heading over its content, set apart by the account's look (K326): tiles, dividers
   or header bands. Recent weeks hides while it has no marks (K332). The foot holds Add another, on an
   item just added, Remove and Save (K332, K333, K377), and Options at its start (K385). Each field's label sits in a label
-  column with its value beside it (K321); the plan's numbers are a table (K328), or rows when the
+  column with its value beside it (K321); the plan's numbers are a box each (K406), or rows when the
   page's content is under 440px wide (K348), which the page measures. Folded, the modal's controls
   are 36px with a 44px touch area (K349). Every typed field
   saves when it loses focus (K259). A new item shows every row, empty where it has nothing yet
@@ -1064,25 +1118,44 @@ const filled = computed(() =>
         <!-- The name is the title's own field (K257): a click puts the cursor in it. A new item's
              is empty with "Activity name" in it (K258). Not in the week (or a programme's), the plain
              title. -->
-        <h1
-          ref="heading"
-          tabindex="-1"
-          class="title-1 min-w-0 text-(length:--fs-title) leading-[1.15] break-words text-ink focus:outline-none"
+        <!-- The name line: the name, and after it the group in Option 1 (K407), wrapping under
+             the name when the two don't fit on a line. -->
+        <div
+          class="flex min-w-0 flex-wrap items-baseline gap-x-[max(10px,calc(var(--u)*10))]"
+          data-slot="item-name-line"
         >
-          <TitleField
-            v-if="inWeek || isNew"
-            ref="titleField"
-            v-model="nameDraft"
-            placeholder="Activity name"
-            :error="!!nameError"
-            :describedby="nameError ? `${ids.name}-error` : undefined"
-            data-testid="item-name-field"
-            @enter="onNameEnter"
-            @escape="onNameEscape"
-            @blur="onNameBlur"
+          <!-- Over the group (z-1): the name's field reaches past its words, into the gap. -->
+          <h1
+            ref="heading"
+            tabindex="-1"
+            class="title-1 relative z-1 min-w-0 text-(length:--fs-title) leading-[1.15] break-words text-ink focus:outline-none"
+          >
+            <TitleField
+              v-if="inWeek || isNew"
+              ref="titleField"
+              v-model="nameDraft"
+              placeholder="Activity name"
+              :error="!!nameError"
+              :describedby="nameError ? `${ids.name}-error` : undefined"
+              data-testid="item-name-field"
+              @enter="onNameEnter"
+              @escape="onNameEscape"
+              @blur="onNameBlur"
+            />
+            <template v-else>{{ shown!.name }}</template>
+          </h1>
+          <!-- Option 1 (K407): no "Group" label; the group in brackets after the name, or "Add to
+             a group", the field in place on a press. Activities with one group fold together. -->
+          <GroupField
+            v-if="groupInName && (headName || !arranging)"
+            place="name"
+            :value="groupValue"
+            :groups="trackers.groupsOf(section)"
+            :disabled="isNew"
+            data-noprint
+            @change="onGroup"
           />
-          <template v-else>{{ shown!.name }}</template>
-        </h1>
+        </div>
         <InlineMessage
           v-if="nameError"
           :id="`${ids.name}-error`"
@@ -1092,22 +1165,6 @@ const filled = computed(() =>
           >{{ nameError }}</InlineMessage
         >
       </div>
-    </Teleport>
-    <!-- The Group field (K280): beside the name in the head on a laptop (K330), else under it.
-         Activities with one group fold together. -->
-    <Teleport :defer="!!headBeside" :to="headBeside ?? 'body'" :disabled="!headBeside">
-      <GroupField
-        v-if="groupable && (headBeside || !arranging)"
-        :class="
-          headBeside ? 'mb-1 w-[max(280px,calc(var(--u)*280))]' : 'mb-[max(12px,calc(var(--u)*12))]'
-        "
-        :inline="!!headBeside"
-        :value="groupValue"
-        :groups="trackers.groupsOf(section)"
-        :disabled="isNew"
-        data-noprint
-        @change="onGroup"
-      />
     </Teleport>
 
     <!-- Whose notes and details these are, and how far an edit reaches (option B). Arranging has
@@ -1173,7 +1230,7 @@ const filled = computed(() =>
           :data-hidden="arranging && arranged.hidden.includes(key) ? '' : undefined"
           :data-lifted="tiles.lifted.value === key ? '' : undefined"
           :data-carried="tiles.carried.value === key ? '' : undefined"
-          :data-noprint="key === 'plan' || key === 'history' ? '' : undefined"
+          :data-noprint="key === 'plan' || key === 'history' || key === 'group' ? '' : undefined"
           :data-testid="key === 'plan' && programme ? 'programme-section' : TEST_IDS[key]"
           :style="tileMove(key)"
         >
@@ -1215,10 +1272,52 @@ const filled = computed(() =>
               @update:model-value="onNotesShown"
             />
           </div>
+          <!-- Group's Remove from group (K408) at the heading line's end, as Notes' switch sits,
+               while the activity is in a group. -->
+          <div
+            v-else-if="key === 'group' && groupValue && !isNew"
+            class="flex min-w-0 items-center gap-[max(10px,calc(var(--u)*10))]"
+            data-slot="item-section-head"
+          >
+            <h2 :id="ids.group" :class="H2" class="min-w-0 flex-1">Group</h2>
+            <Button
+              variant="quiet"
+              size="sm"
+              class="my-[calc((var(--set-h2)*1.25-var(--edit-ib))/2)] -mr-2 h-(--edit-ib) px-2 text-(length:--set-label) sm:h-(--edit-ib) sm:px-2 sm:text-(length:--set-label) print:hidden folded:-mr-1.5 [&_svg]:size-[max(18px,calc(var(--u)*18))]"
+              data-testid="item-group-remove"
+              @click="onGroup('')"
+              ><CircleMinus :stroke-width="1.5" />Remove from group</Button
+            >
+          </div>
           <h2 v-else :id="headingIds[key]" :class="H2">{{ titles[key] }}</h2>
 
+          <!-- Group (K408): the plain field, and under it the group's other activities, or what a
+               group does while there is none. -->
+          <template v-if="key === 'group'">
+            <div :class="BODY" :inert="arranging || undefined">
+              <GroupField
+                place="section"
+                :value="groupValue"
+                :groups="trackers.groupsOf(section)"
+                :disabled="isNew"
+                @change="onGroup"
+              />
+              <p
+                v-if="!groupValue || groupMates.length"
+                :class="LEDE"
+                data-testid="item-group-mates"
+              >
+                {{
+                  groupValue
+                    ? groupMatesLine(groupMates)
+                    : 'Activities in a group fold together in the week.'
+                }}
+              </p>
+            </div>
+          </template>
+
           <!-- Notes: the person's own words, formatted, edited where they stand (K254). -->
-          <template v-if="key === 'notes'">
+          <template v-else-if="key === 'notes'">
             <div :class="BODY" :inert="arranging || undefined">
               <!-- Not in the week: the notes read-only, as written. -->
               <template v-if="absent">

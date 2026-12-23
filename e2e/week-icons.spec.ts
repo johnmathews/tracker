@@ -9,7 +9,15 @@
 // show (K346). Nothing shows under the last row on a click (K236 retired). Measured in a real
 // layout.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { callUpBar, keyboardFocus, namesOn, openApp, openSidebar, settle } from './support'
+import {
+  callUpBar,
+  closeActivity,
+  keyboardFocus,
+  namesOn,
+  openApp,
+  openSidebar,
+  settle,
+} from './support'
 
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
 const bandMenu = (page: Page) => page.getByTestId('band-sidebar-toggle')
@@ -248,8 +256,8 @@ for (const { name, viewport, touch } of [
       await expect(page.getByTestId('sidebar-add')).toHaveText(/^Add cardio/)
       await page.getByTestId('sidebar-add').click()
       await expect(page).toHaveURL(/#\/new\/cardio$/)
-      // The new item page is a sheet over the week (W8): its × closes it.
-      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+      // The new item page is a sheet over the week (W8): Escape closes it on a laptop (K404).
+      await closeActivity(page)
       await settle(page)
       // Back on Cardio, its Progress in the sidebar.
       await expect(bandName(page)).toHaveText('Cardio')
@@ -298,9 +306,9 @@ test.describe('a laptop, 1280×800, with a mouse', () => {
       await sidebarByKeyboard(page, 'sidebar-add')
       await page.keyboard.press('Enter')
       await expect(page).toHaveURL(new RegExp(`#/new/${id}$`))
-      // Closed by the modal's ×, the way back now (K319): focused, then Enter.
-      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).focus()
-      await page.keyboard.press('Enter')
+      // The modal has no × on a laptop (K404): Escape is the way back, and focus goes to Menu.
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Close' })).toHaveCount(0)
+      await page.keyboard.press('Escape')
       await settle(page)
       await expect(page).not.toHaveURL(/#\/new/)
       const active = await page.evaluate(() => {
@@ -401,7 +409,7 @@ test.describe('the A key on a laptop, 1280×800', () => {
     await page.keyboard.press('a')
     await expect(page).toHaveURL(/#\/new\/exercise$/)
     await expect(page.getByTestId('item-type')).toHaveText('New exercise')
-    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    await closeActivity(page)
     await settle(page)
     await expect(page).not.toHaveURL(/#\/new/)
     await expect(bandMenu(page)).toBeFocused()
@@ -423,7 +431,7 @@ test.describe('the A key on a short screen, 844×390', () => {
     await page.keyboard.press('a')
     await expect(page).toHaveURL(/#\/new\/exercise$/)
     await expect(page.getByTestId('item-type')).toHaveText('New exercise')
-    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    await closeActivity(page)
     await settle(page)
     // Cardio's screen scrolled to the window's top: it shows most.
     await page

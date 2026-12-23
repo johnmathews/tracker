@@ -732,6 +732,7 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.weekView !== ls.weekView ||
     bs.shadeWeeks !== ls.shadeWeeks ||
     bs.sectionLook !== ls.sectionLook ||
+    bs.groupLayout !== ls.groupLayout ||
     bs.iconNames !== ls.iconNames ||
     bs.todayBorder !== ls.todayBorder ||
     bs.nameSize !== ls.nameSize ||
@@ -983,6 +984,10 @@ export const useSyncStore = defineStore('sync', () => {
   function sectionLook(): Pick<KnownSettings, 'sectionLook'> {
     return planner.sectionLookKnown ? { sectionLook: planner.sectionLook } : {}
   }
+  /** The group layout to send and compare (K407, K408), once known, as `restPicks`. */
+  function groupLayout(): Pick<KnownSettings, 'groupLayout'> {
+    return planner.groupLayoutKnown ? { groupLayout: planner.groupLayout } : {}
+  }
   /** Shade even weeks to send and compare, once known, as `restPicks`. */
   function shadeWeeks(): Pick<KnownSettings, 'shadeWeeks'> {
     return planner.shadeWeeksKnown ? { shadeWeeks: planner.shadeWeeks } : {}
@@ -1043,6 +1048,7 @@ export const useSyncStore = defineStore('sync', () => {
         ...weekView(),
         ...shadeWeeks(),
         ...sectionLook(),
+        ...groupLayout(),
         ...iconNames(),
         ...headerLabs(),
         ...textSizes(),
@@ -1384,6 +1390,7 @@ export const useSyncStore = defineStore('sync', () => {
       ...weekView(),
       ...shadeWeeks(),
       ...sectionLook(),
+      ...groupLayout(),
       ...iconNames(),
       ...headerLabs(),
       ...textSizes(),
@@ -1918,6 +1925,8 @@ export const useSyncStore = defineStore('sync', () => {
         planner.shadeWeeksKnown,
         planner.sectionLook,
         planner.sectionLookKnown,
+        planner.groupLayout,
+        planner.groupLayoutKnown,
         planner.iconNames,
         planner.iconNamesKnown,
         planner.todayBorder,

@@ -64,9 +64,9 @@ async function typeIn(markdown: string): Promise<void> {
   await nextTick()
 }
 const field = (key: string) => wrapper!.get<HTMLInputElement>(`input[data-field="${key}"]`)
-/** A plan number's name: the table heading its box is labelled by (K328). */
+/** A plan number's name: the `<label for>` its box is named by (K406). */
 const labelOf = (key: string) =>
-  document.getElementById(field(key).attributes('aria-labelledby')!)!.textContent!.trim()
+  document.querySelector(`label[for="${field(key).attributes('id')}"]`)!.textContent!.trim()
 /** Weight's switch to In kg (K268). */
 async function inKg(): Promise<void> {
   await wrapper!

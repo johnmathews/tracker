@@ -71,7 +71,8 @@ It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHre
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have. `HOME_HREF` (`#/home`, K399) is Home's address: App writes the week's own in its place
 at once, and rests the week on the first tracker. `PROFILE_HREF` and `isProfileHash` are Profile's address. On a laptop App opens
-Settings and Profile in the PageDialog over the page they were opened from (K339), with the same
+Settings and Profile in the PageDialog over the page they were opened from (K339; an activity's has
+no × on a laptop, `closeFoldedOnly`, K404), with the same
 `markPanelOver` and `panelOver` as an item's page. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
 `#/work/<tracker>` (K289, K291); App sends a food, programme or unknown tracker's address back to
 the week.
@@ -83,12 +84,15 @@ reads a tracker's plans, log and goal action from the trackers store, for the pa
 checks the item exists.
 
 **The item page's sections** (K66, P29). `src/lib/itemSections.ts` holds which of the page's
-sections (`notes`, `details`, `plan`, `history`) each type's pages show, and in what order:
+sections (`plan`, `group`, `notes`, `details`, `history`) each type's pages show, and in what order:
 `{order, hidden}` per type id, every key once in `order`, `hidden` a subset in the default order.
-The default order is `plan`, `notes`, `details`, `history` (K104 put the plan first).
-`normaliseItemSections` drops unknown, repeated and non-string keys, appends missing ones in the
-default order, drops a type the registry lacks, and leaves out a type with the default
-arrangement. `api/src/tracker_api/item_sections.py` normalises the same way, and
+The default order is `plan`, `group`, `notes`, `details`, `history` (K104 put the plan first; K408
+added Group). `normaliseItemSections` drops unknown, repeated and non-string keys, puts each missing
+one back before the next default-order key that is present (last when none is), so an arrangement
+saved before Group gets it just before Notes, drops a type the registry lacks, and leaves out a type
+with the default arrangement. `leaveOut(a, key)` and `putBack(next, before, key)` hand a page an
+arrangement without a section it doesn't draw and restore that section, at its old place, to what
+the page saves (ItemPage and Group, below). `api/src/tracker_api/item_sections.py` normalises the same way, and
 `fixtures/item-sections/normalise.json` keeps the two in step (`itemSections.spec.ts`,
 `test_item_sections.py`). The arrangement is the settings field `itemSections` (§3), so it syncs
 and exports with the account.
@@ -225,14 +229,15 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       the QuotaChip; deleting asks in a ConfirmDialog of its own
 ├── ItemPage.vue        the ItemPage card, at #/item/<tracker>/<id> (K64, K319), in the PageDialog
 │   │                   App.vue mounts over the week, compact (K330): the name (a TitleField,
-│   │                   K257) and Group teleported to the dialog's head on a laptop, Arrange
-│   │                   sections beside ×; then the sections in two columns (K327): the week's
-│   │                   plan (or the latest, read-only), Notes, Details and Recent weeks, as the
+│   │                   K257), with the group in brackets after it (K407), teleported to the
+│   │                   dialog's head on a laptop; then the sections in two columns (K327): the week's
+│   │                   plan (or the latest, read-only), Group (the Section layout, K408), Notes,
+│   │                   Details and Recent weeks, as the
 │   │                   type's arrangement shows them (K66, K104), in the account's look (K326),
 │   │                   Recent weeks hidden while it has no marks; Options, Add another, Remove and Save
 │   │                   teleported to the dialog's foot (K332). It provides LABEL_COLUMN, so its fields
 │   │                   sit beside their labels (K321)
-│   ├── PlanFields.vue  the plan's controls: the numbers as a table (K328), then an exercise's
+│   ├── PlanFields.vue  the plan's controls: the numbers a box each, label over it (K406), then an exercise's
 │   │                   Measure, Sides and Weight with its kg box (K329); a mobility item's
 │   │                   without Weight
 │   ├── RecentWeeks.vue the RecentWeeks card: up to eight weeks, newest first, a met week's count
@@ -391,6 +396,7 @@ the settings.
 | `iconNames`, `iconNamesKnown` | the sync store: server and per-user cache | Names under the icons (Settings › Labs, K336): `false` by default and until the account's is read, so Menu, Close and Save are icons alone, each name in a Tooltip; sent only once known. WeekHeader and AppNavbar pass it to Menu and Save, and AppSidebar to Close (IconButton's `name`) |
 | `todayBorder`, `todayBorderKnown` | the sync store: server and per-user cache | Today's highlight (Settings › Labs, K363; the key is K352's Today's border): `'none'` by default and until the account's is read, or `orange`, `pale-red`, `ink`, `violet` or `sand`; sent only once known. App sets it on the root as `data-today-border` |
 | `nameSize`, `nameSizeKnown`, `sidebarSize`, `sidebarSizeKnown` | the sync store: server and per-user cache | The activity names' and the sidebar's text on a laptop or desktop (Settings › Labs, K391): a whole percent of the size each had, 70 to 110, `90` and `75` by default and until the account's is read; each sent only once known. App sets them on the root as `--name-share` and `--side-share`, and main.css reads them |
+| `groupLayout`, `groupLayoutKnown` | the sync store: server and per-user cache | Where the activity page shows an activity's group (Settings › Labs › Activity group, K407, K408): `'name'`, in brackets after its name, by default and until the account's is read, or `'section'`, a Group section of its own; sent only once known. ItemPage reads it |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
 | `markSet`                     | `tracker-settings-v1` (the device)        | `squiggles` (default), `filled`, `ticks`, `stamped-ticks`, `faces`, `stamped-faces` |
@@ -945,7 +951,9 @@ it leaves it unset, which reads as tiles; and `iconNames` (Labs, K336), kept onl
 boolean; a file without it leaves it unset, which reads as icons only. `todayBorder` (Today's
 highlight, K363) is kept only when it is `none` or one of the five colours; a file without it
 leaves it unset, which reads as None, and any other value is left out. `nameSize` and `sidebarSize`
-(K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75. A file's `todayFill` (K353)
+(K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75.
+`groupLayout` (Activity group, K407) is kept only when it is `name` or `section`; a file without it
+leaves it unset, which reads as the name line. A file's `todayFill` (K353)
 and `nameTitle` (K350) are always left out: since K363 and K373 the app reads them nowhere, and
 the server keeps the account's own.
 
@@ -1053,7 +1061,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds four rows, each with a hint under it and saved with the account like the others: the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Names under the icons (K336), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds five rows, each with a hint under it and saved with the account like the others: the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1075,13 +1083,30 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   label column (K321): ItemPage provides `LABEL_COLUMN` (`src/lib/labelColumn.ts`), and TextField,
   SegmentedControl and GroupField then draw the label at the left, `--label-col` wide (112u,
   K330), `--label-gap` before the value; the read-only lists use `PAIRS`, a dt beside its dd. On a
-  laptop the name and Group go to the dialog's head (the selectors PAGE_DIALOG provides as `name`
-  and `beside`, `Teleport defer`; Group `inline`), under and beside the dialog's title, the type,
-  "Exercise"; folded they lead the body. The
+  laptop the name goes to the dialog's head (the selector PAGE_DIALOG provides as `name`, `Teleport
+  defer`), under the dialog's title, the type, "Exercise"; folded it leads the body. Where the
+  group shows is the account's `groupLayout` (Settings › Labs › Activity group). In the name line
+  (K407, the default) a GroupField with `place="name"` sits right after the name in
+  `[data-slot="item-name-line"]`, wrapping under it when the two don't fit: no label, "(Upper
+  body)" in the name's serif at its size, weight 400, or "Add to a group" in the sans, the field
+  unseen over the words and opening in place on a press (the input keeps the name "Group"). In the
+  Section layout (K408) it is the Group section instead, below. The dialog's `beside` place is
+  unused. The
   sections come in this order (K104 put the plan first):
-  - the plan: its numbers as a table (`PlanFields.vue`, K328), its other controls one to a line
+  - the plan: its numbers a box each, its label over it (`PlanFields.vue`, K406; rows under 440px,
+    K348), its other controls one to a line
     beside their labels, and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
     week has work done (K332);
+  - Group (K408), only in the Section layout and only where an item can be grouped (a strength or
+    mobility item in the week, or a new one; never a programme's): first in the right column on a
+    laptop, after the plan folded. Its heading line ends, while the item is in a group, in "Remove
+    from group", a quiet Button with a minus-circle icon that clears it; under the heading a
+    GroupField with `place="section"`, and under that a line in `ink-secondary` naming the group's
+    other items in plan order ("With Pull-ups, Dips and Rows.", `groupMatesLine`), none when it is
+    alone, or "Activities in a group fold together in the week." while in no group. In the name-line
+    layout the page draws no Group: it hands `useTileArrange` the arrangement through `leaveOut`
+    (its `shown` option, so counts and steps cover the tiles on show) and saves through `putBack`,
+    so Group keeps its place for when the layout changes;
   - Notes, at the page's text size (`--set-text`), formatted and editable where they stand: a
     NotesEditor (K254), saving markdown as you type (below);
   - Details, the type's fields, saving as you type, where a web address in Link adds "Open
@@ -1195,8 +1220,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   1280 × 800; `width: 'wide'` is 1120u, Settings', and `'narrow'` 720u, Profile's, K339), never wider than the window less `--page-dialog-x` a side, and the window's height
   less `--page-dialog-y` (48u) at the top and the bottom (`height: 'fit'` makes it as tall as its
   content, as New tracker is and the activity pages are). `compact` (K330) gives the head a `line`
-  under it, smaller padding and ×, and two more places under `PAGE_DIALOG`, `name` and `beside`,
-  where ItemPage teleports the name and Group; `sectionLook` sets `data-section-look`. Its scrim is the system's (`data-slot="page-dialog-scrim"`); a press
+  under it, smaller padding and ×, and two more places under `PAGE_DIALOG`, `name` and `beside`:
+  ItemPage teleports the name, with its group after it (K407), to `name`; `beside` is unused since
+  K407; `sectionLook` sets `data-section-look`. Its scrim is the system's (`data-slot="page-dialog-scrim"`); a press
   on it closes the dialog. Folded (a phone or an upright iPad) it covers the screen. The week
   behind doesn't move: Reka locks the page's scroll, and wheel and touch events inside the dialog
   or on the scrim stop there, so the screens' sprint and swipe (K38, K98) never hear them. It
@@ -1544,7 +1570,15 @@ copy of a screen that changes, or all of them when the screens' class on `<html>
 screen comes or goes, waiting for rest if the page is moving. The screen the page rests on, when taller than the window, gets stops
 inside it (K101, K102): `layStops()` adds an absolutely placed `data-snap-stop` mark at each of
 `stopOffsets()` (every 80% of the window, and the screen's foot), snap points in main.css, because
-iOS won't scroll freely inside a snap area taller than the window. Every other screen, and every
+iOS won't scroll freely inside a snap area taller than the window. An open group that fits in the
+window under the band and the stuck day names gets a stop that shows it whole (K403):
+`openGroupSpans()` measures each open group, from its heading's cells (less the day names) to its
+last member's, and `stopOffsets()` brings a step that would carry past one unseen back to its top,
+then steps on from there. A group's stop just after a plain step takes that step's place, and one
+just before the foot goes halfway to it, so no swipe moves on only a few pixels. A group taller
+than the window keeps the plain steps. Opening or folding a group changes rows inside the screen,
+so the MutationObserver has the stops laid again. `snapsOn()` counts the same stops, so
+`keepInView`, `carryEnds` and `holdTracker` rest where a swipe can. Every other screen, and every
 copy, has none, so a swipe up onto a screen lands on its top. A swipe up from a screen's top onto a
 tall screen frees that screen for the touch (K118, `tallAbove`, `data-snap-free`): its top mark,
 `data-snap-top` in each section, is its one snap position, so the browser's fling ends at its top.
@@ -1871,7 +1905,9 @@ the parts a row and a tile share: the press that follows the pointer (`followPre
 `src/composables/tileArrange.ts` (`useTileArrange`) measures the page's columns and tiles at a
 press, moves the other tiles by `translate` to open a dashed slot, and on the drop saves
 `placeSection(arrangement, key, column, index)` (`src/lib/itemSections.ts`). Its keys carry a
-preview moved by `stepSection`. Near the dialog body's top or foot the body scrolls. ItemPage
+preview moved by `stepSection`. Its `shown` option maps every arrangement it reads or makes to the
+one on show, so a section the page doesn't draw (Group in the name-line layout, K408) is never
+counted or stepped past. Near the dialog body's top or foot the body scrolls. ItemPage
 draws the tiles from the preview and says each step in its own live region.
 
 ### 6.10 Groups
@@ -1901,7 +1937,8 @@ week (K277 to K280, mockup `261214-activity-groups`):
   cut to 40 characters, and "Add to Push Ups" joins the group at its top. A member carried out of
   its group's rows leaves it. The keys move a row but never group it: on the activity page the
   Group field (`src/components/ui/group-field`, GroupField card), a combobox that offers the
-  tracker's groups (`trackers.groupsOf`) or a new one, does it by name through `trackers.setGroup`,
+  tracker's groups (`trackers.groupsOf`) or a new one, does it by name through `trackers.setGroup`, after the item's name or in its Group section as
+  Settings › Labs › Activity group picks (K407, K408),
   which joins the group at its top (`joinGroup`) or, given "", takes the item out to just after
   the group (`clearGroup`). The field shows for a strength or mobility item in the week, or a new
   one once it has a name, and never for a programme's.

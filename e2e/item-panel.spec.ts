@@ -57,15 +57,15 @@ test.describe('a laptop, 1280×800', () => {
     const scrim = page.locator('[data-slot="page-dialog-scrim"]')
     await expect(scrim).toHaveCSS('opacity', '0.4')
     expect((await scrim.boundingBox())!).toEqual({ x: 0, y: 0, width: 1280, height: 800 })
-    // No "Back to the week" link: × closes it; Options starts the foot (K385).
+    // No "Back to the week" link and no ×, which a laptop leaves out (K404); Options starts the
+    // foot (K385).
     await expect(sheet(page).getByTestId('back-to-week')).toHaveCount(0)
-    const close = sheet(page).getByRole('button', { name: 'Close', exact: true })
+    await expect(sheet(page).getByRole('button', { name: 'Close', exact: true })).toHaveCount(0)
     const arrange = sheet(page).getByRole('button', { name: 'Options' })
-    const c = (await close.boundingBox())!
+    const head = (await sheet(page).locator('[data-slot="page-dialog-head"]').boundingBox())!
     const r = (await arrange.boundingBox())!
-    expect(r.y).toBeGreaterThan(c.y + c.height)
+    expect(r.y).toBeGreaterThan(head.y + head.height)
     expect(box.y + box.height - (r.y + r.height)).toBeLessThan(20)
-    expect(c.y).toBeLessThan(box.y + 40)
     // The cursor is in the new item's name.
     await expect(nameField(page)).toBeFocused()
   })
@@ -99,10 +99,11 @@ test.describe('a laptop, 1280×800', () => {
     expect(await page.evaluate(() => scrollY)).toBe(y)
   })
 
-  test('× closes it, focus back on the band’s Menu', async ({ page }) => {
+  test('Save closes it, focus back on the band’s Menu', async ({ page }) => {
     await openApp(page)
     await pickAdd(page)
-    await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
+    await nameField(page).fill('Lunges')
+    await sheet(page).getByTestId('item-save-button').click()
     await expect(sheet(page)).toHaveCount(0)
     await settle(page)
     expect(await focused(page)).toBe('band-sidebar-toggle')

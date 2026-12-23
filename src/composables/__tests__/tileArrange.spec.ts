@@ -3,7 +3,7 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { placeIn, useTileArrange } from '@/composables/tileArrange'
 import { useAnnouncer } from '@/composables/carry'
-import { arrangementOf, type Arrangement, type SectionKey } from '@/lib/itemSections'
+import { arrangementOf, leaveOut, type Arrangement, type SectionKey } from '@/lib/itemSections'
 
 /*
  * The page as jsdom draws it has no layout, so each box is given here: the columns' box at the
@@ -23,6 +23,7 @@ const BOXES: Record<string, { left: number; top: number; width: number; height: 
 }
 const TITLES: Record<SectionKey, string> = {
   plan: 'This week’s plan',
+  group: 'Group',
   notes: 'Notes',
   details: 'Details',
   history: 'Recent weeks',
@@ -83,6 +84,8 @@ function mountTiles(opts: { reduced?: boolean; arrangement?: Arrangement } = {})
       const t = useTileArrange({
         root,
         arrangement: () => a.value,
+        // The page draws no Group (K408): the tiles count and move among the four on show.
+        shown: (all) => leaveOut(all, 'group'),
         twoColumns: () => true,
         title: (k) => TITLES[k],
         reduced: () => opts.reduced ?? false,
@@ -297,13 +300,30 @@ describe('carrying a tile by the keyboard (K334)', () => {
     await flushPromises()
     expect(said()).toBe('Notes picked up, 1 of 3 in the right column. The arrow keys move it.')
   })
+
+  it('steps among the tiles on show, past no section the page leaves out (K408)', async () => {
+    const { saved } = mountTiles()
+    const key = (k: string) =>
+      grip('notes').dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+      )
+    key(' ')
+    key('ArrowDown')
+    await flushPromises()
+    expect(said()).toBe('Notes, 2 of 3 in the right column.')
+    key(' ')
+    await flushPromises()
+    expect(saved).toEqual([{ order: ['plan', 'details', 'notes', 'history'], hidden: [] }])
+  })
 })
 
 describe('a section’s place, as it is said (K334)', () => {
   it('counts in its column on a laptop, and in the order folded', () => {
     const a = arrangementOf({}, 'strength')
     expect(placeIn(a, 'plan', true)).toBe('1 of 1 in the left column')
-    expect(placeIn(a, 'history', true)).toBe('3 of 3 in the right column')
-    expect(placeIn(a, 'history', false)).toBe('4 of 4')
+    expect(placeIn(a, 'history', true)).toBe('4 of 4 in the right column')
+    expect(placeIn(a, 'history', false)).toBe('5 of 5')
+    // A page with no Group section (K408) counts the tiles it draws.
+    expect(placeIn(leaveOut(a, 'group'), 'history', true)).toBe('3 of 3 in the right column')
   })
 })

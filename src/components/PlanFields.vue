@@ -33,7 +33,7 @@ const props = withDefaults(
     idBase: string
     /**
      * The page's content is under 440px wide (K348; ItemPage measures it): the numbers are rows,
-     * each label beside a short box, in place of the table, which needs 404px with its tile.
+     * each label beside a short box, in place of the row of boxes.
      */
     narrow?: boolean
   }>(),
@@ -49,12 +49,13 @@ const emit = defineEmits<{
 }>()
 
 /**
- * The plan's numbers as one table (K328, mockup 261217-compact-activity-modal, Q2 A): the
- * kind's numbers as its headings over one row of boxes. An exercise's Sets, its amount (Reps,
- * Seconds or Steps, following Measure) and Times a week; a cardio item's Minutes, Distance in km
- * and Times a week; a food's Times a week alone. Each box is named by its heading. On a narrow
- * page (K348) the same columns are rows: `rowLabel` in the label column, the box with `unit`
- * inside, `unitWords` finishing the label for a screen reader, and `rowPlaceholder` in an empty one.
+ * The plan's numbers (K406, mockup 261223-calm-activity-modal, Q2 B; it replaced K328's table):
+ * the kind's numbers as separate boxes, each with its label over it. An exercise's Sets, its
+ * amount (Reps, Seconds or Steps, following Measure) and Times a week; a cardio item's Minutes,
+ * Distance in km and Times a week; a food's Times a week alone. Each box is named by its
+ * `<label for>`, drawn at the modal's label size. On a narrow page (K348) the same columns are
+ * rows: `rowLabel` in the label column, the box with `unit` inside, `unitWords` finishing the
+ * label for a screen reader, and `rowPlaceholder` in an empty one.
  */
 type Column = {
   key: 'sets' | 'reps' | 'minutes' | 'distance' | 'target'
@@ -65,7 +66,7 @@ type Column = {
   placeholder?: string
   error?: string
   disabled?: boolean
-  /** The column's width: a short number's, or a heading longer than its number. */
+  /** The box's width: a short number's, or room for the words and unit of an empty one. */
   width: string
   /** A row's label, when it isn't the heading: cardio's Time and Distance. */
   rowLabel?: string
@@ -78,12 +79,12 @@ type Column = {
   onInput: (ev: Event) => void
   onChange: () => void
 }
-/** Sets, an amount, Minutes: 84u. */
-const NUM = 'w-[max(84px,calc(var(--u)*84))]'
-/** Minutes and Distance in km, whose words in an empty box are longer. */
-const WIDE = 'w-[max(124px,calc(var(--u)*124))]'
-/** Times a week: its heading's width. */
-const TIMES = 'w-[max(124px,calc(var(--u)*124))]'
+/** Sets and an amount: 92u, as In kg's box. */
+const NUM = 'w-[max(92px,calc(var(--u)*92))]'
+/** Minutes and Distance in km, whose words in an empty box are longer, and a unit sits inside. */
+const WIDE = 'w-[max(164px,calc(var(--u)*164))]'
+/** Times a week: 120u. */
+const TIMES = 'w-[max(120px,calc(var(--u)*120))]'
 const columns = computed<Column[]>(() => {
   const change = () => emit('change')
   const times: Column = {
@@ -242,9 +243,9 @@ function onKgBlur(): void {
 </script>
 
 <!-- This week's plan's controls (ItemPage card), as the activity page shows them, new or not
-     (K104, K259). The numbers are one table (K328): the kind's numbers as headings over one row of
-     boxes. An exercise's Sets, the amount and Times a week; a cardio item's Minutes, Distance in
-     km and Times a week (K90); a food's Times a week alone. On a narrow page (`narrow`: the page's
+     (K104, K259). The numbers are separate boxes (K406), each with its label over it: an
+     exercise's Sets, the amount and Times a week; a cardio item's Minutes, Distance in km and
+     Times a week (K90); a food's Times a week alone. On a narrow page (`narrow`: the page's
      content under 440px, K348; mockup 261219-phone-plan-fields, Q1 A) the same numbers are rows
      instead, each a `<label for>` in the label column beside a 96px box, its unit inside ("min",
      "km"): a cardio item's read Time and Distance there, an empty box "Add"; a food's one row.
@@ -319,53 +320,62 @@ function onKgBlur(): void {
         </span>
       </div>
     </div>
-    <table
+    <!-- A wide page (K406, mockup 261223-calm-activity-modal, Q2 B): each number its own box with
+         its label over it, drawn as In kg's box is. -->
+    <div
       v-else
-      class="w-max border-separate border-spacing-0 overflow-hidden rounded-md border border-control-border bg-panel tabular-nums"
-      data-slot="plan-table"
+      class="flex flex-wrap items-start gap-x-[max(16px,calc(var(--u)*16))] gap-y-2"
+      data-slot="plan-boxes"
+      data-testid="plan-boxes"
     >
-      <thead>
-        <tr>
-          <th
-            v-for="col in columns"
-            :id="`${idBase}-${col.key}-label`"
-            :key="col.key"
-            scope="col"
-            class="label border-b border-control-border px-2.5 pt-[5px] pb-1 text-left leading-[1.3] font-semibold whitespace-nowrap text-ink not-first:border-l"
-            :class="[col.width, col.disabled && 'opacity-40']"
+      <div
+        v-for="col in columns"
+        :key="col.key"
+        class="flex flex-col gap-1"
+        :class="col.disabled && 'opacity-40'"
+        data-slot="plan-box-field"
+        :data-testid="`plan-box-${col.key}`"
+      >
+        <label
+          :id="`${idBase}-${col.key}-label`"
+          :for="`${idBase}-${col.key}`"
+          class="label text-(length:--set-label) leading-[1.3] font-semibold whitespace-nowrap text-ink"
+          data-slot="plan-box-label"
+          >{{ col.label }}</label
+        >
+        <!-- The box's edge and its unit are its number's: a press there puts the cursor in it. -->
+        <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
+        <span
+          class="relative flex h-(--set-control) cursor-text items-center rounded-sm border border-control-border bg-panel px-2.5 text-(length:--set-text) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus has-[input:disabled]:cursor-not-allowed"
+          :class="col.width"
+          data-slot="plan-box"
+          @click="focusBox"
+        >
+          <input
+            :id="`${idBase}-${col.key}`"
+            :value="col.value"
+            :inputmode="col.inputmode"
+            :maxlength="col.maxlength"
+            :placeholder="col.placeholder"
+            :disabled="col.disabled"
+            :aria-invalid="col.error ? 'true' : undefined"
+            :aria-describedby="col.error ? `${idBase}-${col.key}-error` : undefined"
+            :data-field="col.key"
+            data-slot="plan-box-input"
+            class="relative z-1 h-full w-0 min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink tabular-nums outline-none placeholder:text-ink-secondary disabled:cursor-not-allowed aria-invalid:underline aria-invalid:decoration-error-ink aria-invalid:decoration-2 aria-invalid:underline-offset-4"
+            @input="col.onInput"
+            @change="col.onChange"
+          />
+          <span
+            v-if="col.unit"
+            class="flex-none pl-1 text-ink-secondary"
+            aria-hidden="true"
+            data-slot="plan-box-unit"
+            >{{ col.unit }}</span
           >
-            {{ col.label }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td
-            v-for="col in columns"
-            :key="col.key"
-            class="border-control-border p-0 not-first:border-l"
-            :class="col.disabled && 'opacity-40'"
-          >
-            <input
-              :id="`${idBase}-${col.key}`"
-              :value="col.value"
-              :inputmode="col.inputmode"
-              :maxlength="col.maxlength"
-              :placeholder="col.placeholder"
-              :disabled="col.disabled"
-              :aria-labelledby="`${idBase}-${col.key}-label`"
-              :aria-invalid="col.error ? 'true' : undefined"
-              :aria-describedby="col.error ? `${idBase}-${col.key}-error` : undefined"
-              :data-field="col.key"
-              data-slot="plan-table-input"
-              class="block h-(--set-control) w-full min-w-0 border-0 bg-transparent px-2.5 font-sans text-(length:--set-text) text-ink tabular-nums -outline-offset-2 placeholder:text-ink-secondary disabled:cursor-not-allowed aria-invalid:underline aria-invalid:decoration-error-ink aria-invalid:decoration-2 aria-invalid:underline-offset-4"
-              @input="col.onInput"
-              @change="col.onChange"
-            />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+        </span>
+      </div>
+    </div>
     <template v-for="col in columns" :key="col.key">
       <InlineMessage v-if="col.error" :id="`${idBase}-${col.key}-error`" tone="error">{{
         col.error

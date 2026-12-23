@@ -3,7 +3,7 @@
 // Edit plan (W7); the sidebar's Delete tracker takes it off this week and every week after, and
 // earlier weeks keep it with its marks.
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, pickInSidebar, settle } from './support'
+import { closeActivity, openApp, pickInSidebar, settle } from './support'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -137,8 +137,8 @@ test('a mobility tracker takes an item by hold time; deleted, it leaves this wee
   await page.getByRole('button', { name: 'Each side', exact: true }).click()
   await page.getByTestId('item-name-field').fill('Hip hold')
   await page.getByTestId('item-name-field').press('Enter')
-  // The modal's ×, the way back to the week (K319).
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  // The way back to the week: Escape, the modal has no × on a laptop (K404).
+  await closeActivity(page)
   const grid = page.getByTestId(`${id}-grid`)
   await expect(grid.getByRole('link', { name: 'Hip hold' })).toBeVisible()
   await expect(grid.getByTestId('item-detail')).toHaveText(['1 × 45 s each side'])
