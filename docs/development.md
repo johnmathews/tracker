@@ -326,11 +326,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   1280×800 and 1440×900: an activity's page 960u wide, centred, as tall as its content up to
   48u from the top and the bottom (K330), over the scrim, its kind in the head with the name under
   it and a line under the head, Options in the foot level with Save (K385), focus on the name; the plan's
-  numbers a table, each box under its heading (K328); Measure, Sides and Weight beside their
-  labels (label x aligned, value x 124u on), Group in the head with its words right after it, and
-  the details beside their labels; two columns (K327: the plan with Work under its table at
+  numbers a box each, its label over it (K406); Measure, Sides and Weight beside their
+  labels (label x aligned, value x 124u on), the group right after the name with no label (K407), and
+  the details beside their labels; two columns (K327: the plan with Work under its boxes at
   the left, Notes, Details and Recent weeks at the right) and Remove and Save in the foot (K332, K377); the head staying
-  put as the body scrolls; Escape, × and Back closing it with focus on the name,
+  put as the body scrolls; no × (K404), Escape, Save and Back closing it with focus on the name,
   a press on the scrim marking nothing. The new activity modal, from the sidebar's Add: the plan
   beside Notes, Measure beside its label, Escape back to the band's Menu. New tracker, from the
   sidebar, over Edit plan: the list 264px at the left, the new tile reading "Climbing", "Mobility ·
@@ -343,7 +343,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   `261217-compact-activity-modal`). At 1280×800 a new exercise and Squats with its Work and eight
   recent weeks fit with no scrolling, measured as the mockup does (the panel with its body whole
   against 704px), in tiles, and the numbers for dividers and bands are logged; the head holds the
-  kind, the name and Group beside it; the plan's table, the kg box right after In kg at 36px,
+  kind, the name and the group in brackets after it (K407); the plan's boxes (K406), the kg box right after In kg at 36px,
   Options at the foot's left end, Remove and Save at its right end, one 16px body size, Details' words never cut, and axe. The three looks
   drawn (a tile's fill and edge, a divider's line after each heading and between the columns, a
   heading's band). Contrast computed in light and dark on tiles (headings and hints on a tile, a
@@ -482,7 +482,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
 - `item-page.spec.ts`: a press on a name opens its page in the modal (K319), named "Exercise", the
   name and Group in its head (K330), its sections in order (This week's plan, Notes, Details,
   Recent weeks, K65, K104) in two columns (the plan at the left, the rest at the
-  right, K327, K331) and Delete in the foot (K332), the plan's table under its heading, and × or the browser's Back returns with focus on the name. Enter on a name's cell opens it in one press. A note typed on the page shows
+  right, K327, K331) and Delete in the foot (K332), the plan's boxes under its heading (K406), and Save or the browser's Back returns with focus on the name (no ×, K404). Enter on a name's cell opens it in one press. A note typed on the page shows
   in the row on every week (markdown typed turning into its format), words selected get the
   FormatBar and Bold reaches the row (K255), the name renames with a click, Enter and Escape
   (K257), and on a touch phone the FormatBar sits full width along the bottom while the notes are
@@ -1032,8 +1032,9 @@ listed in [api.md](api.md) §10):
 - `src/components/ui/__tests__/GroupField.spec.ts`: the activity page's Group field (K280): the
   groups holding the words and then a new group, the list with sizes on focus, the arrows and
   Enter, saving on leaving, an empty field taking the item out, Escape, and waiting while a new
-  item has no name; beside its label (K321), and `inline` in the modal's head, "Group" at its own
-  width with its list under the words (K330).
+  item has no name; beside its label (K321, kept for the style guide); `place="name"`, the group in
+  brackets in the name's serif that becomes the field in place on a press or focus (K407);
+  `place="section"`, the Group section's field, and `groupMatesLine` (K408).
 - `src/stores/__tests__/trackers.spec.ts`: the trackers store (K123): the account's trackers in
   the week's order, the weeks a tracker shows in (spec §2), creating one last and empty in the week
   on screen, the name rules and the 100-tracker cap, renaming, ending from the week on screen while
@@ -1249,7 +1250,8 @@ listed in [api.md](api.md) §10):
 - `src/lib/__tests__/nameSlide.spec.ts`: the name's slide (K370): from the old centre to the new,
   240ms, and nothing under reduced motion, for a move under half a pixel, out of sight or where
   the browser can't animate.
-- `src/components/__tests__/PlanFields.spec.ts`: the plan's numbers (K328, K348): on a narrow page
+- `src/components/__tests__/PlanFields.spec.ts`: the plan's numbers (K406, K348): on a wider page a
+  box each, its `<label for>` over it (`data-slot="plan-boxes"`); on a narrow page
   rows, each a label tied to its box (an exercise's Sets, its amount, whose label follows Measure,
   and Times a week; cardio's Time with "min" and Distance with "km", "Add" when empty, the names
   keeping the unit; a food's one row), a run greying the Sets and amount rows at 40%, a typed
@@ -1269,7 +1271,7 @@ listed in [api.md](api.md) §10):
   for an item not in the week, the count from 19,000, over 20,000 and over 32 KB, the server's copy
   arriving while editing), details (the type's fields, plain with their hints, Muscle groups, saved
   when left, the 500 limit, the Link's "Open … in a new
-  tab", printing filled fields), this week's plan (the numbers' table, its headings naming each number, K328; the kg box with
+  tab", printing filled fields), this week's plan (a box for each number, its label over it, K406; the kg box with
   "kg" in it, K329; Seconds and Steps headings; each change applied as it is left or pressed, a number that
   isn't valid, whole numbers and Times a week typed 0 to 7, K269, the Weight switch, K268, another week, a food's goal, a cardio item's Minutes and Distance in km with their limits,
   K90, a mobility item's fields without Weight, K126), an item not in the week (its closest plan, read-only), the name as its field and Delete

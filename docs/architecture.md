@@ -72,7 +72,7 @@ It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHre
 doesn't have. `HOME_HREF` (`#/home`, K399) is Home's address: App writes the week's own in its place
 at once, and rests the week on the first tracker. `PROFILE_HREF` and `isProfileHash` are Profile's address. On a laptop App opens
 Settings and Profile in the PageDialog over the page they were opened from (K339; an activity's has
-no × on a laptop, `closeFoldedOnly`, K404), with the same
+no × on a laptop, `closeFoldedOnly`, K404, unless the page has no Save and asks for it back with the injected `keepClose`), with the same
 `markPanelOver` and `panelOver` as an item's page. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
 `#/work/<tracker>` (K289, K291); App sends a food, programme or unknown tracker's address back to
 the week.
@@ -1277,7 +1277,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H for the first tracker, B for back, M and Q for the sidebar, C, T, P and S for their pages (K399), L for Settings on Labs (K396)
   and ? for the list of every shortcut (`ShortcutsDialog`, its content `shortcutList` in
   `src/lib/shortcutList.ts`, K383), signed in, on every page. `ownedElsewhere` leaves a key alone in a field,
-  with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. In a dialog, App's Q and X press its × (`dialogForKey`, `closeDialog`, K395). Esc goes
+  with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. In a dialog, App's Q and X press its ×, or, where the activity modal on a laptop has none, PageDialog's unseen close in its place (`dialogForKey`, `closeDialog`, K395, K404); a dialog with neither gets an Escape. Esc goes
   back from Settings and Profile folded, Ask, Programmes, an overview, the builder and a Work page (K323):
   `useEscapeBack` (`src/composables/escapeBack.ts`), on while one of them is on screen and no
   PageDialog is open, presses the page's own Back, the one control marked `data-page-back`. Esc

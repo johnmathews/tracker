@@ -92,8 +92,8 @@
     of 3.
 - **An item's own page.** Pressing an item's name, in either mode, opens its page in the same
   modal over the dimmed week, compact enough that a whole activity fits a laptop screen without
-  scrolling. Its head holds the kind, the name and the Group field, with the
-  **×**. Its foot holds **Options**, **Remove** and **Save**. Changes save as you make them, so **Save**, **Esc**, **×** or a click on the week close it, and focus goes back to the name; on a phone
+  scrolling. Its head holds the kind and the name, with the activity's group in
+  brackets after it (or, as Settings › Labs › Activity group picks, a Group section of its own). Its foot holds **Options**, **Remove** and **Save**. Changes save as you make them, so **Save**, **Esc**, **Q**, **X** or a click on the week close it, with no **×** on a laptop, and focus goes back to the name; on a phone
   it fills the screen. On a laptop its sections sit in two columns: the plan at the left, the rest at
   the right. Each section sits on a tile, under a divider or under a header band, as Settings › Labs
   picks. First comes

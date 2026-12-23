@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ItemPage from '@/components/ItemPage.vue'
+import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { Tooltip } from '@/components/ui/tooltip'
 import { FOLDED } from '@/components/ui/programme-grid'
@@ -253,6 +254,60 @@ describe('the head', () => {
         .map((c) => c.findAll(':scope > [data-testid]').map((s) => s.attributes('data-testid'))),
     ).toEqual([['item-notes'], ['item-details', 'item-weeks']])
     expect(section('foot').find('[data-testid="item-remove-button"]').exists()).toBe(true)
+  })
+})
+
+describe('the dialog’s × for a page with no Save (K404)', () => {
+  /** Mounts the page in a stand-in PageDialog, noting each keepClose ask. */
+  function mountInDialog(itemId: string): boolean[] {
+    const asks: boolean[] = []
+    wrapper = mount(ItemPage, {
+      props: { section: 'exercise', itemId },
+      attachTo: document.body,
+      global: {
+        provide: {
+          [PAGE_DIALOG as symbol]: {
+            foot: null,
+            name: null,
+            beside: null,
+            keepClose: (on: boolean) => asks.push(on),
+          },
+        },
+      },
+    })
+    return asks
+  }
+
+  it('leaves it out for an activity in the week, which has Save', () => {
+    expect(mountInDialog('ks').at(-1)).toBe(false)
+  })
+
+  it('asks for it back for a programme’s activity, which has no Save', () => {
+    useTrackersStore().setProgrammes(['exercise'])
+    expect(mountInDialog('ks').at(-1)).toBe(true)
+  })
+
+  it('asks for it back for an activity not in the week shown', () => {
+    expect(mountInDialog('no-such-item').at(-1)).toBe(true)
+  })
+
+  it('leaves it out for a new activity, which has Save', () => {
+    const asks: boolean[] = []
+    wrapper = mount(ItemPage, {
+      props: { section: 'exercise' },
+      attachTo: document.body,
+      global: {
+        provide: {
+          [PAGE_DIALOG as symbol]: {
+            foot: null,
+            name: null,
+            beside: null,
+            keepClose: (on: boolean) => asks.push(on),
+          },
+        },
+      },
+    })
+    expect(asks.at(-1)).toBe(false)
   })
 })
 

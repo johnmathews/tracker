@@ -121,4 +121,9 @@ export const PAGE_DIALOG: InjectionKey<{
   foot: string | null
   name: string | null
   beside: string | null
+  /**
+   * Asks for the × back where `closeFoldedOnly` leaves it out (K404): a page with no Save of its
+   * own, such as a programme's activity, would otherwise show no way to close it.
+   */
+  keepClose: (on: boolean) => void
 }> = Symbol('page-dialog')

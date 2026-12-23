@@ -11,6 +11,7 @@ import {
   useId,
   useTemplateRef,
   watch,
+  watchEffect,
 } from 'vue'
 import { Check, CircleMinus, List, Plus, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
@@ -195,6 +196,11 @@ const programme = computed(() => trackers.isProgramme(props.section))
 const inWeek = computed(() =>
   programme.value ? null : (src.value.items.find((it) => it.id === itemId.value) ?? null),
 )
+/**
+ * A page with no Save, a programme's activity or one not in the week shown, keeps the dialog's ×
+ * on a laptop, its one visible way out (K404).
+ */
+watchEffect(() => dialog?.keepClose(!inWeek.value && !isNew.value))
 /**
  * The day picked from Change day (K286), 0 for Monday, for the week on show; null until a pick.
  * Another week, or leaving the page, starts again at the default.

@@ -27,7 +27,11 @@
   it, and the local preview ran on a copy of `api/.data`.
 - **A phone has no way out without ×.** The modal covers the screen, and a new activity's Save asks
   for a name first. John chose to keep × on phones.
-- **Q and X pressed the ×.** With no × they did nothing on a laptop. They now send Escape there.
+- **Q and X pressed the ×.** With no × they did nothing on a laptop. They now press an unseen
+  close in its place. Sending Escape, the first fix, took two presses under an open tooltip, which
+  the wrap-up's review found.
+- **A page with no Save had no visible way out.** A programme's activity, or one not in the week
+  shown, has no Save, so without the × only Escape, Q, X or the scrim closed it. It keeps its ×.
 - **Old section arrangements had no Group.** A missing key used to go last. It now goes before the
   next key in the default order, so Group lands first in the right column.
 
@@ -38,3 +42,29 @@
 - Migration 33 ran on a copy of `api/.data`, so the real data stayed at schema 32 until the release.
 - Group stops ran in Chromium's touch emulation. They were not tried on a real iPhone before the
   push: John asked for the merge first.
+
+## 4. Shipped
+
+- Commit `1d041ad` went straight to `main` at 18:28 CET. CI on `main` passed (`check`, four `e2e`
+  shards, `api`), and the Docker workflow published `tracker` and `tracker-api`. Confirmed.
+- What's Up Docker pulled both by 18:43 CET. Production runs images labelled with `1d041ad`, its
+  database is at schema 33, and the live bundle holds the Activity group code. Confirmed.
+
+## 5. The wrap-up's review
+
+- A fresh review read the shipped diff. It found two faults, fixed in a second commit:
+  - A programme's activity, or one not in the week shown, has no Save, so on a laptop it had no
+    visible way out. It keeps its × now (`keepClose`). Confirmed by unit tests.
+  - Q and X sent Escape, which closed an open tooltip first, so they took two presses. They press
+    an unseen close of the dialog's own now. Confirmed: the new e2e test fails without it.
+- The review also confirmed the synthetic Escape reached Reka's top layer only, and that the
+  front-end and API section rules give the same result.
+- A docs audit found 15 stale lines (the table, the ×, the labelled Group) in the README,
+  `development.md`, `architecture.md` and older decisions' amendment notes. All fixed.
+
+## 6. What is deliberately not done
+
+- **An iPhone check of the group stops.** John asked for the merge first. The stops ran only in
+  Chromium's touch emulation, so how they feel on iOS is unconfirmed.
+- **An old open tab resetting Group's place** in the Section layout. Filed as JOH-64.
+- **Removing the dialog's unused place beside the name and Group's labelled form.** Filed as JOH-65.

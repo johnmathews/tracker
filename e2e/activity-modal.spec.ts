@@ -14,6 +14,7 @@ import {
   expectNoSidewaysScroll,
   fakeKeyboard,
   keyboard,
+  keyboardFocus,
   openApp,
   overflowInside,
   pickInSidebar,
@@ -1006,6 +1007,20 @@ test.describe('closing the activity modal: no × on a laptop (K404)', () => {
       await open(page, 'tiles', 'light')
       await openSquats(page)
       await page.getByTestId('item-save-button').click()
+      await expect(dialog(page)).toHaveCount(0)
+      await expect(page).not.toHaveURL(/#\/item/)
+    })
+
+    test('Q closes it in one press, even with a tooltip open on Remove', async ({ page }) => {
+      await open(page, 'tiles', 'light')
+      await openSquats(page)
+      // The frozen clock makes Vue skip a handler on an element made at that instant (development.md
+      // §3.3): move it on past the modal's making first. The app's running clock never does this.
+      const now = await page.evaluate(() => Date.now())
+      await page.clock.setFixedTime(now + 5000)
+      await keyboardFocus(page, dialog(page).getByTestId('item-remove-button'))
+      await expect(page.getByRole('tooltip')).toBeVisible()
+      await page.keyboard.press('q')
       await expect(dialog(page)).toHaveCount(0)
       await expect(page).not.toHaveURL(/#\/item/)
     })

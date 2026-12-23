@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { provide, useId, useTemplateRef, watch, type HTMLAttributes } from 'vue'
+import { provide, ref, useId, useTemplateRef, watch, type HTMLAttributes } from 'vue'
 import { X } from '@lucide/vue'
 import {
   DialogClose,
@@ -95,7 +95,12 @@ const body = useTemplateRef<HTMLElement>('body')
 const footId = useId()
 const nameId = useId()
 const besideId = useId()
+// The content asks for the × back where closeFoldedOnly leaves it out and it has no Save (K404).
+const closeKept = ref(false)
 provide(PAGE_DIALOG, {
+  keepClose(on: boolean) {
+    closeKept.value = on
+  },
   get foot() {
     return props.foot ? `[id="${footId}"]` : null
   },
@@ -215,7 +220,7 @@ function onCloseAutoFocus(event: Event): void {
             </div>
             <div v-if="compact" :id="besideId" class="contents" />
           </div>
-          <DialogClose v-if="!closeFoldedOnly || folded" as-child>
+          <DialogClose v-if="!closeFoldedOnly || folded || closeKept" as-child>
             <IconButton
               label="Close"
               data-dialog-close
@@ -227,6 +232,9 @@ function onCloseAutoFocus(event: Event): void {
               ><X
             /></IconButton>
           </DialogClose>
+          <!-- Without its ×, Q and X (K395) still press a close of the dialog's own, unseen, so they
+               close it in one press even under an open tooltip, which an Escape would close first. -->
+          <DialogClose v-else as-child><span hidden data-dialog-close /></DialogClose>
         </div>
         <div
           ref="body"

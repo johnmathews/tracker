@@ -1,6 +1,15 @@
 import { settle } from './setup'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Teleport, defineComponent, h, inject, ref, type PropType } from 'vue'
+import {
+  Teleport,
+  defineComponent,
+  h,
+  inject,
+  reactive,
+  ref,
+  watchEffect,
+  type PropType,
+} from 'vue'
 import { mount } from '@vue/test-utils'
 import { PAGE_DIALOG, PageDialog, pageDialogVariants, scrimVariants } from '@/components/ui/dialog'
 import { FOLDED } from '@/components/ui/programme-grid'
@@ -20,6 +29,16 @@ const Content = defineComponent({
   },
 })
 
+/** Content that asks for the × back, as ItemPage does with no Save (K404). */
+const KeepClose = defineComponent({
+  props: { keep: { type: Object as PropType<{ on: boolean }>, required: true } },
+  setup(props) {
+    const slots = inject(PAGE_DIALOG, null)
+    watchEffect(() => slots?.keepClose(props.keep.on))
+    return () => null
+  },
+})
+
 /** A page with an opener and the page dialog: a field in its body, and an action in its foot. */
 const Page = defineComponent({
   props: {
@@ -28,6 +47,7 @@ const Page = defineComponent({
     height: { type: String as PropType<'full' | 'fit'>, default: 'full' },
     foot: { type: Boolean, default: false },
     closeFoldedOnly: { type: Boolean, default: false },
+    keep: { type: Object as PropType<{ on: boolean }>, default: null },
   },
   setup(props) {
     const open = ref(false)
@@ -53,7 +73,10 @@ const Page = defineComponent({
             },
           },
           {
-            default: () => h('label', ['Name', h('input', { id: 'name' })]),
+            default: () => [
+              h('label', ['Name', h('input', { id: 'name' })]),
+              props.keep && h(KeepClose, { keep: props.keep }),
+            ],
             ...(props.foot
               ? { foot: () => h('button', { id: 'add', type: 'button' }, 'Add tracker') }
               : {}),
@@ -397,6 +420,29 @@ describe('PageDialog’s × with closeFoldedOnly (K404)', () => {
     await settle()
     expect(dialog()).toBeNull()
     expect(document.activeElement).toBe(byId('opener'))
+  })
+
+  it('keeps an unseen close for Q and X on a laptop, which closes it as the × did', async () => {
+    screen(false)
+    await open({ closeFoldedOnly: true })
+    const unseen = dialog()!.querySelector<HTMLElement>('[data-dialog-close]')!
+    expect(unseen.hidden).toBe(true)
+    expect(unseen.getAttribute('aria-label')).toBeNull()
+    unseen.click()
+    await settle()
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).toBe(byId('opener'))
+  })
+
+  it('gives the × back on a laptop while the content asks for it (a page with no Save)', async () => {
+    screen(false)
+    const keep = reactive({ on: true })
+    await open({ closeFoldedOnly: true, keep })
+    expect(close()).not.toBeNull()
+    keep.on = false
+    await settle()
+    expect(close()).toBeNull()
+    expect(dialog()!.querySelector('[data-dialog-close]')).not.toBeNull()
   })
 
   it('keeps the × folded with the prop, and it closes the dialog', async () => {

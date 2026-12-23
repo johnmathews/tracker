@@ -19,7 +19,7 @@ A modal panel for one focused task over a dimmed page.
   - **Narrow (K339, `width: 'narrow'`),** Profile on a laptop: 720u wide (810px at 1440 × 900) and as tall as its content (`height: 'fit'`), up to the full height. The head is the title "Profile" and ×. The page's rows sit in it with a 160u heading column, 24u above and below each, the first with no line over it and 12u above.
   - **Folded** (a phone, an iPad held upright, K26) it covers the screen with no border or radius, × at its top right, and the title is left to the page. Settings and Profile don't open in it folded: they stay pages (K339).
   - Esc, ×, a press on the scrim and, in the app, the browser's Back close it. It prints alone, as a page.
-  - **× only folded (K404, `closeFoldedOnly`),** the activity's page: no × on a laptop, where Save, Esc and the scrim close it. Folded it keeps its ×, since the page covers the screen and has no scrim or Esc key.
+  - **× only folded (K404, `closeFoldedOnly`),** the activity's page: no × on a laptop, where Save, Esc, Q, X and the scrim close it; Q and X press an unseen close in its place. Folded it keeps its ×, since the page covers the screen and has no scrim or Esc key. A page with no Save of its own (a programme's activity) asks for the × back (`keepClose`).
 - One dialog at a time, except a ConfirmDialog asked from inside one: Sign out's question opens over Profile, on its own scrim, and Esc closes the question first. For a yes-or-no question use ConfirmDialog; for a small panel attached to a control use Popover.
 - The dialog doesn't print.
 

@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-23T13:36:57Z",
+    "at": "2026-12-23T17:29:47Z",
     "via": "Claude Code",
-    "note": "Four cards corrected against the app after K397 to K402: PageHead says which pages put focus on the title and where it centres on Ask, IconButton that Menu starts every page's top line, NewTrackerPage where focus goes as it closes, and ProgrammesPage where it opens from and its name size."
+    "note": "K403 to K408: the chosen SegmentedControl segment is a pale fill in a thin ink ring, everywhere; the plan's numbers are a box each (ItemPage); the activity modal has no × on a laptop (Dialog, ItemPage); Settings › Labs › Activity group picks the group in brackets after the name or a Group section (GroupField, SettingsPage, ItemPage)."
   },
   "layout": "files",
   "libraries": [],
