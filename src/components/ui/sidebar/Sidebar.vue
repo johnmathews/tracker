@@ -10,6 +10,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import { holdRing } from '@/composables/focusRing'
 import { IconButton } from '@/components/ui/icon-button'
 import { sidebarScrimVariants, sidebarVariants } from '.'
 
@@ -39,7 +40,10 @@ function onOpenAutoFocus(event: Event): void {
   panel.value?.$el.focus({ preventScroll: true })
 }
 
-/** A toggle key closes it, unless it is typed into a field or held with Ctrl, ⌘ or Alt. */
+/**
+ * A toggle key closes it, unless it is typed into a field or held with Ctrl, ⌘ or Alt. No ring
+ * comes up where focus goes back to (K409).
+ */
 function onKeydown(event: KeyboardEvent): void {
   // Already closed and sliding out: the key is the page's again.
   if (!open.value || !props.toggleKeys.includes(event.key.toLowerCase())) return
@@ -47,6 +51,7 @@ function onKeydown(event: KeyboardEvent): void {
   const target = event.target
   if (target instanceof HTMLElement && target.closest('input, textarea, select') !== null) return
   event.preventDefault()
+  holdRing()
   open.value = false
 }
 

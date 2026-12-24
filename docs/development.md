@@ -432,6 +432,9 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   or ↓, then Space moves it; a drag by the grip moves it and, straight up over another row, never
   groups it (K378); the week outside Edit plan has no grips;
   and on a phone the grip is in front of the name, 44px, its dots on the page's edge line (K379).
+- `focus-ring.spec.ts`: no control has a ring or a Tooltip after a run of shortcuts (K409), such as
+  S, Escape, Q, Q; focus is still on Menu, and Tab brings the ring back. Tab, Enter and Escape alone
+  keep it.
 - `sidebar-keys.spec.ts`: at 1280×800, 1440×900 and 2576×1281 the sidebar's Close is where Menu
   is, to the pixel, on the names' line, its items are 75% of the pages' labels (K391), its width is a
   laptop's (K394), its email's line is as tall as its letters (K393), and Edit plan

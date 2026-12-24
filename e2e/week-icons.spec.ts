@@ -256,6 +256,8 @@ for (const { name, viewport, touch } of [
       await expect(page.getByTestId('sidebar-add')).toHaveText(/^Add cardio/)
       await page.getByTestId('sidebar-add').click()
       await expect(page).toHaveURL(/#\/new\/cardio$/)
+      // The address changes before the page is drawn, and an Escape in between closes nothing.
+      await expect(page.getByTestId('new-item-page')).toBeVisible()
       // The new item page is a sheet over the week (W8): Escape closes it on a laptop (K404).
       await closeActivity(page)
       await settle(page)

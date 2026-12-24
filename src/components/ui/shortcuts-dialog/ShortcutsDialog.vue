@@ -9,6 +9,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import { holdRing } from '@/composables/focusRing'
 import {
   FRAMED,
   FRAME_BODY,
@@ -40,10 +41,11 @@ function onOpenAutoFocus(event: Event): void {
   panel.value?.$el.focus({ preventScroll: true })
 }
 
-/** The key that opened it closes it. */
+/** The key that opened it closes it, with no ring where focus goes back to (K409). */
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== '?' || event.repeat) return
   event.preventDefault()
+  holdRing()
   open.value = false
 }
 </script>

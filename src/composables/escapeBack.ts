@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted } from 'vue'
+import { holdRing } from '@/composables/focusRing'
 
 /**
  * Overlays that keep Esc for themselves while open: a dialog or a confirm (Reka's Dialog,
@@ -28,7 +29,7 @@ export function escapeGoesBack(event: KeyboardEvent): boolean {
  * opened from the week: it presses the page's Back (`data-page-back`), so Esc and Back go to the
  * same place, through the same history, with focus landing in the same spot. A field with focus
  * loses it first, so it saves as a press on Back would leave it. While an overlay is open, Esc is
- * the overlay's.
+ * the overlay's. It is a shortcut, as B is, so no ring comes up where focus lands (K409).
  */
 export function useEscapeBack(active: () => boolean): void {
   function onKeydown(event: KeyboardEvent): void {
@@ -40,6 +41,7 @@ export function useEscapeBack(active: () => boolean): void {
     const focused = document.activeElement
     if (focused instanceof HTMLElement && focused !== back) focused.blur()
     back.click()
+    holdRing()
   }
   onMounted(() => window.addEventListener('keydown', onKeydown))
   onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))

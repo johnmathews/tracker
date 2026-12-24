@@ -61,7 +61,7 @@ Hairline `line` rules, almost no shadow. Radius `radius-sm` 4px (fields, tiles, 
 
 ## Focus and motion
 
-Every interactive element shows a solid 2px `focus` outline at 2px offset, never clipped. Colour transitions last 120ms at most and stop under `prefers-reduced-motion`. Nothing celebrates, with one exception: a press that adds a set may play the account's press animation on its box (K204, K206), under 1.3s, in the box's own pen only, in a layer that never takes the pointer. Unpicked it is Pop, and None under `prefers-reduced-motion`; one the person picks in Settings plays (K205).
+Every interactive element shows a solid 2px `focus` outline at 2px offset, never clipped, while a person moves by Tab or the arrows. A shortcut never brings the outline up: it stays away until the next Tab or arrow, except on a text field (K409). Colour transitions last 120ms at most and stop under `prefers-reduced-motion`. Nothing celebrates, with one exception: a press that adds a set may play the account's press animation on its box (K204, K206), under 1.3s, in the box's own pen only, in a layer that never takes the pointer. Unpicked it is Pop, and None under `prefers-reduced-motion`; one the person picks in Settings plays (K205).
 
 ## Icons
 

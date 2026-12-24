@@ -54,6 +54,7 @@ import { closeDialog, dialogForKey, dropPointerFocus, useShortcuts } from '@/com
 import { shortcutList } from '@/lib/shortcutList'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
+import { holdRing } from '@/composables/focusRing'
 import {
   openSidebarByKey,
   sidebarHasFocus,
@@ -811,7 +812,9 @@ function onDialogKey(event: KeyboardEvent): void {
   const dialog = dialogForKey(event)
   if (!dialog) return
   if (key !== 'l') {
-    if (closeDialog(dialog)) event.preventDefault()
+    if (!closeDialog(dialog)) return
+    event.preventDefault()
+    holdRing()
     return
   }
   const labs = dialog.querySelector<HTMLElement>('[data-testid="settings-tab-labs"]')
@@ -821,6 +824,7 @@ function onDialogKey(event: KeyboardEvent): void {
   settingsTab.value = 'labs'
   history.replaceState(history.state, '', LABS)
   labs.focus()
+  holdRing()
 }
 onMounted(() => window.addEventListener('keydown', onDialogKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onDialogKey))

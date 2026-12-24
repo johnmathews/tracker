@@ -1391,7 +1391,8 @@ have no `<style>` blocks. Everything global is in `src/styles/main.css`.
   `'self'`), with the latin files preloaded in `index.html`.
 - **Shape, focus and scroll.** `rounded-sm`, `rounded-md` and `rounded-lg` follow the radius tokens,
   and `shadow-overlay` is the one shadow. A global `:focus-visible` rule draws a solid 2px `focus`
-  outline at a 2px offset on every interactive element. `scroll-padding-top` on `<html>` keeps
+  outline at a 2px offset on every interactive element, but not after a shortcut (K409, §6.5).
+  `scroll-padding-top` on `<html>` keeps
   keyboard-focused content from scrolling under the sticky navbar; on the planner's screens it is
   0, since the navbar is out of sight there.
 
@@ -1503,7 +1504,13 @@ Each grid is one tab stop, following the WAI-ARIA grid pattern with a roving tab
   heading without the focus ring, but a browser rings it (`:focus-visible`) once any key is
   pressed, even a shortcut such as E. `useShortcuts` notes the element a pointer press last focused
   (document listeners for `pointerdown`, `keydown` and `focusin`, in the capture phase) and blurs
-  it when a shortcut runs (`dropPointerFocus`). Focus a key moved keeps its ring.
+  it when a shortcut runs (`dropPointerFocus`).
+- **No ring after a shortcut (K409).** `holdRing` (`src/composables/focusRing.ts`) puts
+  `data-ring-held` on `<html>`, and `main.css` then draws no ring but a text field's. `useShortcuts`,
+  `useEscapeBack`, App's dialog keys (Q, X, L), the sidebar's M and Q and the shortcuts list's ? call
+  it, so a new shortcut in `useShortcuts` needs nothing more. Tab, an arrow, Home, End or F2 lifts it;
+  lifted inside a dialog, it is held again once that dialog closes. Code that shows something with the
+  ring (Tooltip, the day names' copy) asks `showsRing`, not `:focus-visible`.
 - **Controls in a cell.** The other controls in a cell (the note's button beside the name's link)
   stay out of the Tab order. F2 on the cell lets them in; Enter stays the widget's own. Tab moves
   among them, and Escape puts focus back on the cell, or on its widget: the name's link, in a name

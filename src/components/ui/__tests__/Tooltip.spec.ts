@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils'
 import { ArrowLeft } from '@lucide/vue'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipGroup, tooltipVariants } from '@/components/ui/tooltip'
+import { holdRing, watchRing } from '@/composables/focusRing'
 
 /** A back arrow with its tooltip, attached so focus works. */
 function mountBack() {
@@ -68,6 +69,26 @@ describe('Tooltip', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await settle()
     expect(tip()).toBeNull()
+  })
+
+  it('goes with the ring after a shortcut, and shows nothing until Tab (K409)', async () => {
+    watchRing()
+    const wrapper = mountBack()
+    const link = wrapper.get('a').element
+    keyboardFocus(link)
+    await settle()
+    expect(tip()).not.toBeNull()
+    holdRing()
+    await settle()
+    expect(tip()).toBeNull()
+    link.blur()
+    link.focus()
+    await settle()
+    expect(tip()).toBeNull()
+    link.blur()
+    keyboardFocus(link)
+    await settle()
+    expect(tip()).not.toBeNull()
   })
 
   it('leaves the control’s accessible name alone', async () => {

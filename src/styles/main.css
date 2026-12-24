@@ -2100,6 +2100,18 @@ table[data-slide-copy] > tbody > tr > th {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+  /* None after a shortcut, until Tab or an arrow moves focus (K409, src/composables/focusRing.ts).
+     A field keeps its ring: it says where the letters go. Important, so a component's own
+     focus-visible utility doesn't draw it. */
+  :root[data-ring-held]
+    :focus-visible:not(
+      input:not([type='radio'], [type='checkbox']),
+      textarea,
+      select,
+      [contenteditable]
+    ) {
+    outline-style: none !important;
+  }
 }
 
 /*

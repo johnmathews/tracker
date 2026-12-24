@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted } from 'vue'
+import { holdRing, watchRing } from '@/composables/focusRing'
 import { closeSidebarForKey, sidebarOpen } from '@/composables/sidebar'
 
 /**
@@ -109,7 +110,8 @@ export function dropPointerFocus(): void {
  * Single-key shortcuts while the component is mounted (K91). `keys` maps a key, lower case as
  * `KeyboardEvent.key` gives it ("e", "escape"), to what it does; it is read on each press, so the
  * map can depend on state. A key with nothing mapped, or returning false, is left to the page. A
- * shortcut that runs takes focus off whatever a pointer press left it on (K283). With the sidebar
+ * shortcut that runs takes focus off whatever a pointer press left it on (K283), and holds the
+ * focus ring back wherever focus goes next (K409). With the sidebar
  * open a shortcut closes it and does its work (K376); Escape only closes it, as the sidebar's own.
  */
 export function useShortcuts(keys: () => Record<string, (() => boolean | void) | undefined>) {
@@ -121,10 +123,12 @@ export function useShortcuts(keys: () => Record<string, (() => boolean | void) |
       if (overSidebar) closeSidebarForKey()
       event.preventDefault()
       dropPointerFocus()
+      holdRing()
     }
   }
   onMounted(() => {
     watchPointerFocus()
+    watchRing()
     window.addEventListener('keydown', onKeydown)
   })
   onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))

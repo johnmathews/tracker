@@ -8,6 +8,7 @@ import {
   TooltipRoot,
   TooltipTrigger,
 } from 'reka-ui'
+import { ringHeld, showsRing } from '@/composables/focusRing'
 import { cn } from '@/lib/utils'
 import { tooltipVariants, TOOLTIP_TIMING } from '.'
 
@@ -44,7 +45,8 @@ const trigger = useTemplateRef<{ $el?: unknown }>('trigger')
 /**
  * Focus opens the bubble only where the focus ring shows (`:focus-visible`), and a pointer over
  * the control opens it as before. Focus put back on a control after a mouse press (Back to the
- * week, a closed menu, a dialog's Cancel) shows no bubble, as it shows no ring (K336).
+ * week, a closed menu, a dialog's Cancel) or by a shortcut (K409) shows no bubble, as it shows no
+ * ring (K336).
  */
 function onOpenChange(next: boolean): void {
   if (next && !showsName(trigger.value?.$el)) return
@@ -52,12 +54,13 @@ function onOpenChange(next: boolean): void {
 }
 function showsName(el: unknown): boolean {
   if (!(el instanceof Element) || !el.contains(document.activeElement)) return true
-  try {
-    return el.matches(':hover') || el.matches(':focus-visible')
-  } catch {
-    return true
-  }
+  return el.matches(':hover') || showsRing(el)
 }
+/** A shortcut pressed while it is open on focus takes the bubble away with the ring (K409). */
+watch(ringHeld, (held) => {
+  const el = trigger.value?.$el
+  if (held && !(el instanceof Element && el.matches(':hover'))) open.value = false
+})
 watch(
   () => props.disabled,
   (off) => {

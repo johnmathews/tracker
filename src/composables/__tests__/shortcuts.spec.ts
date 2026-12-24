@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { closeDialog, dialogForKey, useShortcuts } from '@/composables/shortcuts'
+import { ringHeld } from '@/composables/focusRing'
 import { sidebarOpen } from '@/composables/sidebar'
 
 /** The focus a pointer press left, and a shortcut after it (K283). */
@@ -61,6 +62,19 @@ describe('a shortcut after a pointer press (K283)', () => {
     key('x', button)
     key('e', button)
     expect(document.activeElement).toBe(button)
+  })
+})
+
+describe('the focus ring after a shortcut (K409)', () => {
+  it('is held once one runs, not for a key that does nothing or a shortcut that declines', () => {
+    const { run } = mountPage(vi.fn<() => boolean | void>(() => false))
+    key('Tab')
+    key('x')
+    key('e')
+    expect(ringHeld.value).toBe(false)
+    run.mockImplementation(() => {})
+    key('e')
+    expect(ringHeld.value).toBe(true)
   })
 })
 

@@ -4,6 +4,7 @@ import type { Mark, MarkSet } from '@/lib/storage'
 import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Press, Tracked } from '@/lib/tracker'
 import type { ChipText } from '@/lib/trackerTypes'
+import { showsRing } from '@/composables/focusRing'
 import { useGridNav } from '@/composables/gridNav'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { playDaySlide, takeDays } from '@/lib/daySlide'
@@ -604,19 +605,11 @@ function onTouchEnd(): void {
 }
 function onFocusIn(e: FocusEvent): void {
   const el = e.target as Element | null
-  headFocus.value = Boolean(el?.closest('thead') && focusVisible(el))
+  headFocus.value = Boolean(el?.closest('thead') && showsRing(el))
 }
 function onFocusOut(e: FocusEvent): void {
   const to = e.relatedTarget as Element | null
-  headFocus.value = Boolean(to?.closest('thead') && table.value?.contains(to) && focusVisible(to))
-}
-/** Whether the browser shows `el`'s focus ring (as by the keyboard); a browser that can't say, yes. */
-function focusVisible(el: Element): boolean {
-  try {
-    return el.matches(':focus-visible')
-  } catch {
-    return true
-  }
+  headFocus.value = Boolean(to?.closest('thead') && table.value?.contains(to) && showsRing(to))
 }
 function follow(): void {
   const el = table.value
