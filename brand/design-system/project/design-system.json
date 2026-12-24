@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-23T17:29:47Z",
+    "at": "2026-12-24T22:19:57Z",
     "via": "Claude Code",
-    "note": "K403 to K408: the chosen SegmentedControl segment is a pale fill in a thin ink ring, everywhere; the plan's numbers are a box each (ItemPage); the activity modal has no × on a laptop (Dialog, ItemPage); Settings › Labs › Activity group picks the group in brackets after the name or a Group section (GroupField, SettingsPage, ItemPage)."
+    "note": "K409: a keyboard shortcut never brings up the focus outline or an icon's tooltip; the next Tab or arrow does, and text fields keep theirs (foundations, Tooltip)."
   },
   "layout": "files",
   "libraries": [],
