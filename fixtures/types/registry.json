@@ -6,6 +6,7 @@
       "pickKey": "dailyPick",
       "newTarget": 3,
       "dailyTarget": 3,
+      "greatOnly": false,
       "fields": [
         { "key": "equipment", "label": "Equipment" },
         { "key": "works", "label": "Muscle groups" },
@@ -16,6 +17,7 @@
       "pickKey": null,
       "newTarget": 3,
       "dailyTarget": null,
+      "greatOnly": false,
       "fields": [
         { "key": "route", "label": "Route" },
         { "key": "link", "label": "Link" }
@@ -25,6 +27,7 @@
       "pickKey": "foodPick",
       "newTarget": 3,
       "dailyTarget": 2,
+      "greatOnly": true,
       "fields": [
         { "key": "serving", "label": "A serving" },
         { "key": "examples", "label": "Examples" }
@@ -34,11 +37,19 @@
       "pickKey": null,
       "newTarget": 3,
       "dailyTarget": 3,
+      "greatOnly": false,
       "fields": [
         { "key": "equipment", "label": "Equipment" },
         { "key": "works", "label": "Muscle groups" },
         { "key": "link", "label": "Link" }
       ]
+    },
+    "habit": {
+      "pickKey": null,
+      "newTarget": 7,
+      "dailyTarget": 2,
+      "greatOnly": true,
+      "fields": [{ "key": "link", "label": "Link" }]
     }
   }
 }

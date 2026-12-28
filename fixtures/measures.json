@@ -1,0 +1,435 @@
+{
+  "about": "Measures (docs/specs/2026-12-28-measures.md). `normalise`: a food's or a habit's item as stored, on both sides. `counted`: the number a day counts against (`countedSets`, `counted_sets`). `counts`: which marks count, by kind (`greatOnly`): the item's total for the week and whether each day counts.",
+  "normalise": [
+    {
+      "name": "yes or no is no measure",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7
+      }
+    },
+    {
+      "name": "measure yes is stored as none",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "yes"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7
+      }
+    },
+    {
+      "name": "a traffic light",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "light"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "light"
+      }
+    },
+    {
+      "name": "a count with a unit",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "cups"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "cups"
+      }
+    },
+    {
+      "name": "a count with no unit",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      }
+    },
+    {
+      "name": "the unit is trimmed",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "  cups "
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "cups"
+      }
+    },
+    {
+      "name": "a blank unit is none",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "  "
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      }
+    },
+    {
+      "name": "a unit over 20 characters is cut",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "aaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "aaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "a unit that isn't text is none",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": 3
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      }
+    },
+    {
+      "name": "a count with no perDay is 1",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 1
+      }
+    },
+    {
+      "name": "perDay below the range is 1",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 0
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 1
+      }
+    },
+    {
+      "name": "perDay past the range is 20",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 400
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 20
+      }
+    },
+    {
+      "name": "perDay that isn't a number is 1",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": "five"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 1
+      }
+    },
+    {
+      "name": "a traffic light keeps no count's fields",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "light",
+        "perDay": 5,
+        "unit": "cups"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "light"
+      }
+    },
+    {
+      "name": "yes or no keeps no count's fields",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "perDay": 5,
+        "unit": "cups"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7
+      }
+    },
+    {
+      "name": "an exercise's measure is none here",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "steps"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7
+      }
+    },
+    {
+      "name": "a measure not known is none",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "stars"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7
+      }
+    }
+  ],
+  "counted": [
+    {
+      "name": "food, a count",
+      "kind": "food",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "cups"
+      },
+      "sets": 5
+    },
+    {
+      "name": "habit, a count",
+      "kind": "habit",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 8
+      },
+      "sets": 8
+    },
+    {
+      "name": "food, yes or no",
+      "kind": "food",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7
+      },
+      "sets": 0
+    },
+    {
+      "name": "habit, a traffic light",
+      "kind": "habit",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "light"
+      },
+      "sets": 0
+    },
+    {
+      "name": "strength never reads perDay",
+      "kind": "strength",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "sets": 0,
+        "reps": 10
+      },
+      "sets": 0
+    },
+    {
+      "name": "cardio never counts",
+      "kind": "cardio",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      },
+      "sets": 0
+    }
+  ],
+  "counts": [
+    {
+      "name": "food, one of each mark",
+      "kind": "food",
+      "marks": [
+        "great-solid",
+        "partial-solid",
+        "missed-solid",
+        null,
+        "great",
+        "missed-hatch",
+        "great-hatch"
+      ],
+      "total": 3,
+      "days": [true, false, false, false, true, false, true]
+    },
+    {
+      "name": "habit, one of each mark",
+      "kind": "habit",
+      "marks": [
+        "great-solid",
+        "partial-solid",
+        "missed-solid",
+        null,
+        "great",
+        "missed-hatch",
+        "great-hatch"
+      ],
+      "total": 3,
+      "days": [true, false, false, false, true, false, true]
+    },
+    {
+      "name": "strength, one of each mark",
+      "kind": "strength",
+      "marks": [
+        "great-solid",
+        "partial-solid",
+        "missed-solid",
+        null,
+        "great",
+        "missed-hatch",
+        "great-hatch"
+      ],
+      "total": 6,
+      "days": [true, true, true, false, true, true, true]
+    },
+    {
+      "name": "cardio, one of each mark",
+      "kind": "cardio",
+      "marks": [
+        "great-solid",
+        "partial-solid",
+        "missed-solid",
+        null,
+        "great",
+        "missed-hatch",
+        "great-hatch"
+      ],
+      "total": 6,
+      "days": [true, true, true, false, true, true, true]
+    },
+    {
+      "name": "mobility, one of each mark",
+      "kind": "mobility",
+      "marks": [
+        "great-solid",
+        "partial-solid",
+        "missed-solid",
+        null,
+        "great",
+        "missed-hatch",
+        "great-hatch"
+      ],
+      "total": 6,
+      "days": [true, true, true, false, true, true, true]
+    }
+  ]
+}
