@@ -9,7 +9,6 @@ import {
   defaultExercises,
   defaultFoods,
   markDrawing,
-  markKind,
   normaliseCardio,
   normaliseExercise,
   normaliseFood,

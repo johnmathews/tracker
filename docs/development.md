@@ -234,6 +234,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   with no `todayFill` or `nameTitle`, and a reload keeps it; Fill today's name, "Today's border"
   and Tracker name as the title (K373) are gone; Labs shows the account's pick and sends nothing
   for an old `todayFill` or `nameTitle`.
+- `measures.spec.ts`: what a food or a habit records each day (K424 to K426). In both themes a yes or no
+  steps tick, cross, empty, a traffic light green, yellow and red with no symbol, and a count of 5
+  yellow to 4 and green at 5, the inks read as painted and each day's words in its name. At 1280px
+  and 375px the item's page makes a food a count of 5 cups, Measure on one line, and New tracker
+  offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day".
 - `recommended-days.spec.ts`: recommended days (K415 to K417). In both themes each of the seven
   colours draws an empty box's border on today and the days ahead, at the plain box's weight and at
   3:1 or more on the page, computed in the test since axe doesn't measure an SVG's stroke; a day that
@@ -730,7 +735,7 @@ listed in [api.md](api.md) §10):
   cleared keeps them, and the summary doesn't count an item the file brings only cleared rows for.
 - `fixtures/transfer/sample/`: three pairs of a realistic `localStorage` snapshot and the export it
   makes. `storage-v7.json` is alice's cache under the `-v7` key, `tracker-cache-v7:alice`, which
-  moves through each later key to the current `-v11` at sign-in as it is, since no day in it has a count (K198), and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
+  moves through each later key to the current `-v12` at sign-in as it is, since no day in it has a count (K198), and a `tracker-settings-v1` holding the dark theme. `export-v7.json` is the
   version 7 export it must produce. It has the first three trackers and two of the account's own
   (Upper body, and Swimming, ended), each tracker's `plans`, `log`, `details`, `revs` and
   `detailRevs`, the details by item and week. Push-ups has a second row with other notes, and the
@@ -743,7 +748,7 @@ listed in [api.md](api.md) §10):
   108 ticks, a diet with an added food, cardio (Cycling with a time, Running with a distance and a
   Route, K90), details for Push-ups (notes and two fields), Fish (one field) and Running, and
   non-default settings. A cache format that changes the shape needs a new snapshot pair; `-v8` only
-  added an optional `counts`, `-v10` an optional `measure` (K238, K239) and `-v11` optional day values (`days`, K290), so the `-v7` pair stayed the sample. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
+  added an optional `counts`, `-v10` an optional `measure` (K238, K239), `-v11` optional day values (`days`, K290) and `-v12` a food's optional `measure`, `perDay` and `unit` (K427), so the `-v7` pair stayed the sample. `App.spec.ts` seeds `storage-v7.json` and checks Export gives
   `export-v7.json`. It also imports each export into an empty account and checks the cache and the
   (fake) server both end up holding the sample, with the theme left on the device. To see the app
   populated while developing, import `fixtures/transfer/sample/export-v7.json` from Settings →
@@ -758,6 +763,9 @@ listed in [api.md](api.md) §10):
   columns (K327: `columnsOf`, `left` kept through Show and a move, and stored only when it is not
   the plan alone), and placing a dragged or carried tile (K334: `placeSection` in either column,
   at its end and in an empty one, folded; `stepSection` and its ends).
+- `fixtures/measures.json`: a food's or a habit's item as stored, the number a day counts against, and
+  which marks count on each kind (K424, K425). `src/lib/__tests__/measures.spec.ts` and
+  `api/tests/test_measures.py` both read it.
 - `fixtures/counted-sets.json`: which items count sets (K198, K207): a strength or mobility item
   with 1 set or more, and none with 0 sets, a non-number, cardio, a food or no item; steps as
   reps, and a run as 1 (K238, K240). Its `recovery` block holds a run's press cycle (0 to 4, then
@@ -1038,7 +1046,10 @@ listed in [api.md](api.md) §10):
   key, a modifier and a key mid-composition left alone; and no listener once unmounted.
 - `src/stores/__tests__/syncPlanDays.spec.ts`: day values through the sync store against the fake
   API (K286, K290): sent with every plan write (`{}` to clear), queued offline and kept through a
-  reload, a 409 adopting the server's, and the `-v11` keys.
+  reload, a 409 adopting the server's, and a `-v11` cache and outbox moving to `-v12`.
+- `src/stores/__tests__/syncMeasures.spec.ts`: a food's measure through the sync store (K424, K427): said
+  on every food of a plan write, yes or no too, never on an exercise, and left out of a write moved
+  from a `-v11` outbox, so the server keeps its own.
 - `src/stores/__tests__/work.spec.ts`: the Work store (K289): a plain tracker's work read once,
   offline, and a food or programme tracker never read.
 - `src/components/__tests__/TrackerWorkPage.spec.ts`: the tracker's Work page: the total and its

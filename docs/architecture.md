@@ -22,7 +22,7 @@ wording, and `sync` carries the server's `today` and the account's `runs` (§8).
 against a weekly goal, through the pure helpers in `src/lib/tracker.ts`.
 
 **Tracker kinds.** `src/lib/trackerTypes.ts` is the registry of tracker kinds: `strength` (the
-old `exercise` type, K123), `cardio`, `food` and `mobility` (K126). A kind is code; a tracker is data, each account's
+old `exercise` type, K123), `cardio`, `food`, `mobility` (K126) and `habit` (sleep, reading and the like, K426). A kind is code; a tracker is data, each account's
 own (`src/lib/trackers.ts`, below). A tracker's id is the stored name, in URLs, the database, the
 cache and the outbox, where the API's paths still call it `section`. The first three trackers keep
 the old section names as their ids: `SECTIONS` maps `exercise`, `cardio` and `diet` to their kinds,
@@ -31,22 +31,25 @@ and `FIRST_NAMES` names them Strength, Cardio and Food. Each kind gives:
 - its name on the new tracker page's Kind control and the two lines under it (`label`,
   `settings`: "Strength", "Log sets, reps, steps, time, runs and weight."; K128, K238, K239), the label of one item and of several (`itemLabel`, `itemsLabel`: "Exercise",
   "Exercises", as in "Exercises a day"), and the Add button's words (`addLabel`: "Add exercise",
-  "Add cardio", "Add food", and "Add exercise" again for mobility, K140), which start the week's
+  "Add cardio", "Add food", "Add habit", and "Add exercise" again for mobility, K140), which start the week's
   Add's accessible name and an empty tracker's Add, the week's Add itself being named "Add"
   (K368);
-- the plan fields an item has (`plan`: an exercise's for strength and mobility, cardio's or a
-  food's) and whether an exercise's plan has a weight (`weighted`: strength only);
+- the plan fields an item has (`plan`: an exercise's for strength and mobility, cardio's, or a
+  food's for food and habits) and whether an exercise's plan has a weight (`weighted`: strength only);
+- whether only a green day counts towards its goals (`greatOnly`: food and habits, K425; `markCounts`
+  in `src/lib/tracker.ts` reads it, as the API's `mark_counts` does);
 - the marks a press steps through in each mark set (§6.2), and the sets a press counts on a
   strength or mobility item with 1 or more (`countedSets`, `nextCount`, K198, K207; the API's
-  `counted_sets` is held to the same cases by `fixtures/counted-sets.json`);
+  `counted_sets` is held to the same cases by `fixtures/counted-sets.json`), or a count's `perDay`
+  on a food or a habit (K424, `fixtures/measures.json`);
 - the chips beside a name in the week's rows (`exerciseDetails` lives here, and `planner.ts` re-exports it;
-  `cardioDetails` gives a cardio item's time, then its distance: "30 min", "5 km");
+  `cardioDetails` gives a cardio item's time, then its distance: "30 min", "5 km"; `foodDetails` a count's target: "5 cups a day");
 - the item page's fields, by key, label and the hint an empty one shows (strength and mobility:
   Equipment, Muscle groups under the key `works` (K263), Link; cardio: Route, Link; food: A serving,
-  Examples);
+  Examples; habit: Link);
 - the daily target a new tracker of the kind starts with (`dailyTarget`: 3 for strength and
-  mobility, none for cardio, 2 for food), the setting the first tracker of the kind keeps it in
-  step with (`pickKey`: none for cardio and mobility), and a new item's goal;
+  mobility, none for cardio, 2 for food and habits), the setting the first tracker of the kind keeps it in
+  step with (`pickKey`: none for cardio, mobility and habits), and a new item's goal;
 - the normaliser its plan items go through (`normalise`; `normaliseMobility` is an exercise's
   without the weight).
 
@@ -507,8 +510,10 @@ Day values). A week or a tracker with none leaves the key out. It reads the plan
 week, so week navigation moves every tracker, and each tracker's plans carry forward as §2 says.
 A plan item is a strength item (`{ id, name, sets?, reps, duration?, perSide?, weight?, target, group? }`,
 `group?` 1 to 40 characters once trimmed, K277),
-a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and km) or a food
-(`{ id, name, target }`), by the tracker's kind.
+a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and km) or a food or
+a habit (`{ id, name, target, measure?, perDay?, unit? }`), by the tracker's kind. A food's or a
+habit's `measure` (K424) is `"light"` or `"count"`, and none is yes or no; only a count has `perDay`,
+1 to 20, and `unit`, up to 20 characters.
 
 - **The trackers:** `ordered` (by position, then id), `shown` (the ones the visible week shows,
   `showsIn`, in that order), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
@@ -531,8 +536,9 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
   field, and the values before and after, for the week view's chip and the plan's sentence (K287,
   K288).
 - **Changing a week** (the visible week only): `toggle` (the kind's cycle in the device's mark set:
-  great, partial and missed in each drawing for strength and cardio, eaten in each drawing for
-  food; on a strength or mobility item with 1 or more sets on that day it counts one set instead, empty → 1 →
+  great, partial and missed in each drawing for strength and cardio; on a food or a habit yes and no,
+  or good, in between and bad, in the solid fill whatever the set, and a count as counted sets are,
+  K424; on a strength or mobility item with 1 or more sets on that day it counts one set instead, empty → 1 →
   … → its sets and on up to 20, with `partial-solid` below the sets and `great-solid` at and past
   them, K198, K201, K207; its `press` argument is a press, `back` for a long press, the mark before or
   one set fewer, or `empty` for a triple press), `changeTarget(id, item, delta, fromDay?)` (0–7), `addItem` (a name and the fields the kind records, `NewItem`; goal 3
@@ -554,8 +560,9 @@ a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and 
   items, days?)` (one week's plan and its day values, from a conflict), `adoptTracker` and
   `clear`.
 
-Food and cardio goals work like exercise goals (met once the count reaches a non-zero goal). A day
-turns green once its marks reach the tracker's daily target (K30, K57); cardio has none (K90).
+Food, habit and cardio goals work like exercise goals (met once the count reaches a non-zero goal). On
+food and habits only a green day counts (K425); on the others every mark does. A day
+turns green once the marks that count reach the tracker's daily target (K30, K57); cardio has none (K90).
 
 **My goals** are the person's own words about what they are aiming for, and **Your limits**
 (K107) what they have to work around: injuries, equipment, time, food. Both are set on the Profile
@@ -709,8 +716,8 @@ with storage blocked or full the app keeps working in memory.
 | Key                                            | Holds                                                                           | Written |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------- |
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
-| `tracker-cache-v11:<user>`                     | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
-| `tracker-outbox-v11:<user>`                    | writes not yet sent (§7)                                                        | yes     |
+| `tracker-cache-v12:<user>`                     | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
+| `tracker-outbox-v12:<user>`                    | writes not yet sent (§7)                                                        | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`; a `pressAnimation` written before K206 is read once, for the account (§3) | both    |
 | `tracker-open-groups-v1`                       | the open groups' keys, `<tracker>\|g:<lower-case name>`, per device and never synced (K277, K279) | yes     |
@@ -840,6 +847,12 @@ code would write the cache back without them. This tab adopts that cache as its 
 base, so its next plan write for the week would send `days: {}` and clear the change on the
 server. The outbox moves with the cache, since a plan write reads the week's items and day values
 from the store when it is sent.
+
+The names went to `-v12` on 2026-12-28 (K427), when a food got a measure (K424). A `-v12` cache keeps
+the `-v11` shape, and a food or a habit may carry `measure`, `perDay` and `unit`. A `-v11` cache and
+outbox move as they are. Every plan write says each food's and habit's measure, `"yes"` included, and
+the API reads an item with no `measure` as an older tab's and keeps the saved one. A plan write moved
+from an older outbox is marked `keepMeasure` and goes without it, for the same reason.
 
 **Groups (K277).** A strength or mobility item may carry `group`, a name of 1 to 40 characters
 that `normaliseExercise` and `normaliseMobility` trim, dropping anything else (blank, too long, not
@@ -1130,7 +1143,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   - Details, the type's fields, saving as you type, where a web address in Link adds "Open
     youtube.com in a new tab";
   - Recent weeks (`RecentWeeks.vue`), up to eight weeks ending with the opened week, never before
-    the item's first plan. Every mark counts toward a week's count, missed included (K9, K65).
+    the item's first plan. Every mark counts toward a week's count, missed included (K9, K65), but only a green day
+    on a food or a habit (K425).
     A counted day shows its count, read against that day's sets in that week's plan (K198, K199):
     after a change from Wednesday, Monday's count reads against Monday's sets.
 
@@ -1438,12 +1452,12 @@ is the pick, or Pop unpicked and None when App's `useMediaQuery` reports reduced
 with `cycleDay` (`nextMark`, `prevMark`) or `countDay` (`nextCount`, `fewerCount`)
 (`src/lib/tracker.ts`) over `cycleFor(type, markSet)`, which reads
 the type's `cycle` from the registry. The cycles live in `src/lib/trackerTypes.ts`, and `tracker.ts`
-re-exports them. In the squiggles `EXERCISE_CYCLE` is every zigzag and hatch mark, drawing first, and
-`FOOD_CYCLE` the two green ones; in Filled in the solid fill's kinds once
-(`EXERCISE_FILLED_CYCLE`, `FOOD_FILLED_CYCLE`, K141); in a symbol set the plain kinds once
-(`EXERCISE_KIND_CYCLE`, `FOOD_KIND_CYCLE`). A drawing another set chose steps on from the first of
+re-exports them. In the squiggles `EXERCISE_CYCLE` is every zigzag and hatch mark, drawing first; in
+Filled in the solid fill's kinds once (`EXERCISE_FILLED_CYCLE`, K141); in a symbol set the plain
+kinds once (`EXERCISE_KIND_CYCLE`). A food or a habit steps `YES_CYCLE` or `LIGHT_CYCLE` in every
+set (K424), and `markLook` gives yes a tick, no a cross and a traffic light no symbol. A drawing another set chose steps on from the first of
 its kind there.
-`isDone` and the totals count every kind. [brand.md](brand.md) §4 has the values.
+`isDone` is true for any mark; the totals count what `markCounts` does. [brand.md](brand.md) §4 has the values.
 
 ### 6.3 The primitives
 

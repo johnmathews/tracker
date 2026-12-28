@@ -12,8 +12,6 @@ import {
   EXERCISE_CYCLE,
   EXERCISE_FILLED_CYCLE,
   EXERCISE_KIND_CYCLE,
-  LIGHT_CYCLE,
-  YES_CYCLE,
   markOf,
   metDays,
   nextMark,

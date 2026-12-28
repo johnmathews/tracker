@@ -156,8 +156,14 @@ A marked box is filled with one of three marker drawings, each the outline of th
 marker ink traced from a photo (K17): an open zigzag, a solid fill and a dense hatch. The drawing
 carries no meaning; the person chooses it by pressing, and it is saved with the day. In the squiggles a
 press steps an exercise's day drawing first: great, partial and missed in the zigzag, then in the
-hatch, then back to empty. A food has one kind, so it steps through great in each, then empty. The
-solid fill has a set of its own (K141). The box is drawn over the fill, and the ink runs a little past the box, as a quick hand does. Every mark counts towards the week and the day's count against the daily pick.
+hatch, then back to empty. The
+solid fill has a set of its own (K141). The box is drawn over the fill, and the ink runs a little past the box, as a quick hand does. On an exercise every mark counts towards the week and the day's count against the daily pick.
+
+**A food's or a habit's day** (K424, K425) is the solid fill in every mark set. Yes or no is a paper
+tick on green or a paper cross on red. A traffic light is green, yellow or red alone, for good, in
+between and bad. A count is its number, on yellow below the target for the day and on green at it.
+Only a green day counts there. The cross is used nowhere else: an exercise's red day was too
+difficult, not a no.
 
 **Rest days** (K218, K219). Pressing a day's name in a tracker's week marks it as a rest day, and
 pressing it again unmarks it. Settings › Appearance › **Rest days** picks the look: **Band** (the
@@ -189,7 +195,7 @@ the box drawn over it; a stamped set colours the box solid in the pen and leaves
 paper (`canvas`, the light canvas in print). In light, paper on `pen-partial` is 1.8:1, below 3:1,
 by the owner's choice (K23); the gate holds it to 1.5:1. A set changes only the look: the stored
 mark stays, so a squiggle drawing comes back on switching back. In a tick or face set a press steps
-an exercise great, partial, missed, then empty, and a food great, then empty. Great has its own shape
+an exercise great, partial, missed, then empty. Great has its own shape
 in both. Partial and too difficult share the wave or the so-so face and differ by pen alone, by
 the owner's choice (K135, K137).
 
@@ -245,7 +251,7 @@ acts on the tracker on screen (Sidebar card, K316, K373). On a laptop, an activi
 activity and New tracker open in the Dialog card's Page size, 960u wide over the scrim (K319);
 folded they cover the screen. On an activity's page the sections sit in rows of two columns
 (K320), and each field's label sits in a column at its left, `--label-col` wide (K321). The Kind control lists the registry's kinds:
-Strength, Cardio, Food and Mobility; main.css's `screen:`, `full:`, `folded:` and
+Strength, Cardio, Food, Mobility and Habits; main.css's `screen:`, `full:`, `folded:` and
 `short:` variants and its `--u` sizes carry that layout. The week's icons (the band's, Edit plan's
 bar, a tracker's title line and the pages' Menu) share one size, IconButton's `week`: 30px in
 48px targets on a laptop, a phone's 26px in 44px (K305). An icon-only control whose name is worth

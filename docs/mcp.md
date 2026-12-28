@@ -18,7 +18,8 @@ The log holds your trackers. Each has an id, a name and a kind:
 - **strength**: exercises, with sets, reps or seconds, each side, and weight;
 - **cardio**: sessions such as cycling or running, with a time in seconds and a distance in km,
   either, both or neither, and no daily target;
-- **food**: foods eaten, marked only as eaten;
+- **food**: foods, each yes or no, a traffic light, or a count a day (below);
+- **habit**: anything else, such as sleep or reading, by the same rules as food;
 - **mobility**: stretches and holds, with sets, then reps or seconds (a hold), each side, and
   no weight. `weight_kg` is refused for one.
 
@@ -61,7 +62,7 @@ Ask does in the app.
 | `remove_item`       | Takes one item out of a week's plan.                                        |
 | `mark_day`          | Marks one item on one date, or clears the day.                              |
 | `set_rest_day`      | Makes one date a rest day in one tracker, or clears it.                     |
-| `set_daily_targets` | Sets how many items a day make a day count, for a strength, food or mobility tracker. |
+| `set_daily_targets` | Sets how many items a day make a day count, for a strength, food, mobility or habit tracker. |
 
 `set_rest_day` takes `rest` (true makes the day a rest day, false clears it; required), `tracker`
 (default `exercise`) and `date` (`YYYY-MM-DD`, default today). A rest day is a day you chose to
@@ -81,6 +82,18 @@ the met fields stay null, and `rest` and `rest_days` are still given.
 
 `set_daily_targets` takes `tracker` and `daily_target`, 1 to 8. Its older form still works:
 `exercises_a_day` sets the `exercise` tracker's target and `foods_a_day` the `diet` tracker's.
+
+A food or a habit has a `measure` (K424), which `add_item` and `update_item` set:
+
+| `measure` | A day | What `mark_day` takes |
+| --------- | ----- | --------------------- |
+| `yes`, the default | yes or no | `great` for yes, `missed` for no |
+| `light` | good, in between or bad | `great`, `partial` or `missed` |
+| `count` | a number against `per_day` (1 to 20), of a `unit` such as cups | the number, as `sets`, with `mark` null |
+
+Other marks are refused, and so are `per_day` and `unit` without a count. The readers leave `measure`
+out for yes or no. On these two kinds only a `great` day counts towards a goal or a daily target
+(K425); on the others every mark counts. A change of measure keeps the marks and is the whole week's.
 
 `mark_day` can count sets (K198, K207), as a press does in the app. Give `sets`, 1 to 20, for an
 item on a strength or mobility tracker with 1 or more sets on that day in that week's plan. The count sets the mark:
@@ -121,7 +134,7 @@ last day, Sunday, each only when the item has one:
   then `per_side` and `weight_kg`
 - a run: `weight_kg` only
 - a cardio item: `seconds` (the whole session's) and `distance_km`
-- a food: none
+- a food or a habit: `measure` when it is `light` or `count`, and a count's `per_day` and `unit`
 
 A plan can change during the week from a chosen day (`update_item`, below, or the app). The days
 before the change keep their own values. On such a week the item also has `changes`: the week cut

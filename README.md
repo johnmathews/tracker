@@ -11,7 +11,7 @@
 
 - **Trackers.** The week holds your trackers, one screen each. A new account has three:
   Strength, Cardio and Food. Each tracker has a name and a kind, set when it is made: Strength,
-  Cardio, Food or Mobility. The kind decides what an item records and how a day is marked.
+  Cardio, Food, Mobility or Habits. The kind decides what an item records and how a day is marked.
   **New tracker** in the sidebar makes another, which starts empty in the week on screen and shows
   last. In Edit plan a click on a tracker's name renames it. **Delete tracker** in the sidebar
   takes the tracker on screen off this week and every week after, after a confirmation; earlier
@@ -41,10 +41,15 @@
   time, a distance in km, both or neither, shown as chips ("30 min", "5 km"), and a weekly goal.
   A press steps a day through green, yellow and red, as an exercise's does. Cardio has no daily
   target, so no day turns green. A new account starts with none.
-- **Food.** The Food screen works the same way, with one kind of mark: mark each day you ate
-  one. Each food has a weekly goal, set on its page. Defaults are Vegetables (7), Fruit (5),
-  Fish (2) and Nuts (3). A day whose marked foods reach **Foods a day** (default two) turns green,
+- **Food.** Each food records its days in one of three ways, chosen under **Measure** on its page. **Yes
+  or no** is a tick or a cross. **Traffic light** is green for good, yellow for in between or red for
+  bad: "did I eat enough vegetables?". **Count** is a number with a target for the day and a unit, such
+  as 5 cups: each press adds one, yellow until the target and green from it. Only a green day counts
+  towards the weekly goal and Foods a day. An empty box means nothing was logged. Defaults are Vegetables (7), Fruit (5),
+  Fish (2) and Nuts (3). A day whose green foods reach **Foods a day** (default two) turns green,
   as an exercise day does.
+- **Habits.** A Habits tracker is for anything else, such as sleep, reading or mood. It works as Food
+  does, with a daily target of its own (default two), and a new habit's goal is every day.
 - **Programmes.** A programme is a multi-week plan, written in a formal format an agent can push
   or built in the app's form, and kept in a library. Start one and it becomes a tracker of its own. Change it on any day,
   with a preview first; the days before yesterday stay locked, so the record of the past never
@@ -61,7 +66,7 @@
     since the bar shows it;
   - a click on a tracker's title puts the cursor in it: Enter or a click away saves the name, and
     Escape puts the old one back;
-  - a tracker with no rows shows an **Add exercise** (or Add cardio, food or mobility) row under its day names that opens the new item page (on a phone, not in weeks before the tracker was made or after it was deleted);
+  - a tracker with no rows shows an **Add exercise** (or Add cardio, food or habit) row under its day names that opens the new item page (on a phone, not in weeks before the tracker was made or after it was deleted);
   - **Add exercise** in the sidebar (or the **A** key, on the tracker on screen; none on a programme tracker)
     opens a new item page for that tracker in a modal over the dimmed week (on a phone, the whole
     screen): a name, then this week's plan, notes and details, in two columns on a laptop. Sets,
@@ -104,8 +109,8 @@
   has a Work page for its total. Then the notes, up to 20,000 characters of markdown, which save as
   you type. The Notes heading has a **Show in the week** switch: off, the week hides that activity's note line and keeps a small mark that opens it. Then the details: equipment, what it works and a link for an exercise or a mobility
   item, a route and a
-  link for cardio, and a serving and examples for a food. Last come its last eight weeks, with how many days were marked
-  against the goal; every mark counts, missed included. Notes and details belong to weeks, as the plan does: an edit
+  link for cardio, and a serving and examples for a food, a link for a habit. Last come its last eight weeks, with how many days were marked
+  against the goal; every mark counts, missed included, but only a green day on a food or a habit. Notes and details belong to weeks, as the plan does: an edit
   on this week carries on into the weeks after it, an edit on an earlier week changes only that
   week, and a line under the name says so on an earlier week. **Options** chooses which of these every exercise page shows, in which column,
   and in what order, by dragging each section's tile by its grip (or Space, the arrow keys and Space), in two columns on a laptop and one on a phone, and the same for every cardio,
