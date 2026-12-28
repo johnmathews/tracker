@@ -36,3 +36,9 @@ John didn't want first.
 
 - An ended tracker is not listed. In the weeks that still show it, it comes after the others.
 - The connected apps (MCP) can't set the order.
+
+**CI caught two things after the first push.** The menu's item count is checked in `phone.spec.ts`
+and `phone-header.spec.ts` too, and neither had been run locally. The style guide also scrolled
+sideways on a phone: `[data-page-column]`'s rule gives each direct child the column's width, and it
+did so to the line only a screen reader hears. The rule now leaves `.sr-only` out. A change to a
+shared part, such as the menu, needs every spec that names its `data-slot`.

@@ -192,7 +192,7 @@ test.describe('no sideways scroll at 375px', () => {
     const side = (await page.locator('[data-slot="sidebar"]').boundingBox())!
     expect(side.x).toBeGreaterThanOrEqual(0)
     expect(side.x + side.width).toBeLessThanOrEqual(width)
-    await expect(page.locator('[data-slot="sidebar"] [data-slot="sidebar-item"]')).toHaveCount(10)
+    await expect(page.locator('[data-slot="sidebar"] [data-slot="sidebar-item"]')).toHaveCount(11)
     await expect(page.getByTestId('sidebar-ask')).toBeVisible()
     expectApart(await boxesOf('[data-slot="sidebar"] [data-slot="sidebar-item"]'))
     await expectNoSidewaysScroll(page)

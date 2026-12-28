@@ -1402,9 +1402,10 @@ table[data-slide-copy] > tbody > tr > th {
 }
 /*
  * A page under its top line (PageHead, K397), which runs the window's width: the rest of it in the
- * centred column (K176), as wide as App says (`--page-col`).
+ * centred column (K176), as wide as App says (`--page-col`). A line only a screen reader hears
+ * stays 1px: at the column's width it would run past the window's edge.
  */
-[data-page-column] > :not([data-slot='page-head']) {
+[data-page-column] > :not([data-slot='page-head'], .sr-only) {
   width: 100%;
   max-width: var(--page-col);
   margin-inline: auto;

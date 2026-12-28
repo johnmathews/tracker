@@ -127,7 +127,7 @@ test.describe('K360, K369: the bar holds no groups, and the sidebar fits the win
       await tap(page, band(page).getByTestId('band-sidebar-toggle'))
       await sidebarSettled(page)
       const side = page.locator('[data-slot="sidebar"]')
-      await expect(side.locator('[data-slot="sidebar-item"]')).toHaveCount(ask ? 10 : 9)
+      await expect(side.locator('[data-slot="sidebar-item"]')).toHaveCount(ask ? 11 : 10)
       const box = (await side.boundingBox())!
       expect(box.x).toBe(0)
       expect(box.x + box.width).toBeLessThanOrEqual(390 - 56)
