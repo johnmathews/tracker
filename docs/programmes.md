@@ -324,8 +324,8 @@ old run stays as it is.
 
 **Its plans are the engine's.** A programme tracker's plans can't be written by hand: the generic
 plan write answers 409 `programme-tracker`, and the MCP's `add_item`, `update_item` and
-`remove_item` refuse it and name `change_programme`. An item's note can still change, since it is
-no part of a plan.
+`remove_item` refuse it and name `change_programme`. An item's note and its recommended days can
+still change, since they are no part of a plan.
 
 **Work, planned and done** (K179). The run counts, week by week, the work its plan asks for and
 the work its marks say was done. The server computes it and sends it as the run's `work`
@@ -568,7 +568,7 @@ are in [api.md](api.md) §3.5.
   edit or delete in the admin's library changes nothing shared. Publishing the same programme
   again replaces its shared copy.
 - **Publishing previews.** The preview shows the document as every user will see it: the name,
-  the description, and each activity's notes and links. Nothing is shared until the admin
+  the description, and each activity's recommended days, notes and links. Nothing is shared until the admin
   confirms.
 - **A copy is the user's own.** It is an ordinary library programme with a new id and the shared
   programme's name. It keeps no link to the shared one, and later publishes don't reach it. It

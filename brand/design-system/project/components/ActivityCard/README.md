@@ -49,4 +49,4 @@ One activity in the programme builder: closed, a card with its name and its rule
 
 ## You provide
 
-The activity (its key, name, kind's fields, notes and link) as the draft holds it, its rule in words (the draft model's closed line), its problems (each a path and a sentence), whether it is open, whether it is first or last, and the values chosen at start for its ValueFields. Handlers for open, close, move up, move down and remove.
+The activity (its key, name, kind's fields, recommended days, notes and link) as the draft holds it, its rule in words (the draft model's closed line), its problems (each a path and a sentence), whether it is open, whether it is first or last, and the values chosen at start for its ValueFields. Handlers for open, close, move up, move down and remove.

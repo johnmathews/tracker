@@ -97,7 +97,9 @@
   it fills the screen. On a laptop its sections sit in two columns: the plan at the left, the rest at
   the right. Each section sits on a tile, under a divider or under a header band, as Settings › Labs
   picks. First comes
-  the week's plan for the item, with a line saying which day a change counts from. On a tracker
+  the week's plan for the item, with a line saying which day a change counts from. **Recommended**
+  picks the days it is best done on: the week colours their boxes until each is done or the week's
+  goal is met. On a tracker
   without a programme, the plan also shows the activity's Work chart, week by week, and the tracker
   has a Work page for its total. Then the notes, up to 20,000 characters of markdown, which save as
   you type. The Notes heading has a **Show in the week** switch: off, the week hides that activity's note line and keeps a small mark that opens it. Then the details: equipment, what it works and a link for an exercise or a mobility
@@ -162,7 +164,7 @@
   import, and the Claude connections. **Labs** holds designs still being tried: Interface size makes
   the text, buttons and dialogs smaller or larger on a laptop or desktop and leaves the day boxes as
   they are, Activity names and Sidebar text set the size of each there, Activity sections
-  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
+  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, Today's highlight fills today's day name in a colour of your choice, and Recommended days picks the colour of the boxes on an activity's recommended days, or none. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`.
 - **The top of every other page** is the week's own line: Menu, an arrow with the name of the tracker
@@ -367,6 +369,7 @@ end to end.
 | [docs/specs/2026-11-17-programmes.md](docs/specs/2026-11-17-programmes.md)             | The programmes spec: the format, runs, changes on any day, the lock and the views (K142–K166)                                |
 | [docs/specs/2026-12-05-visitor-demo.md](docs/specs/2026-12-05-visitor-demo.md)         | The visitor demo spec: guests, caps, keeping, screens (K212–K217)                                                            |
 | [docs/specs/2026-12-16-plan-changes-from-a-day.md](docs/specs/2026-12-16-plan-changes-from-a-day.md) | Plan changes that count from a day: day values, the week's goal, the screens, the readers, the Work page (K286–K291) |
+| [docs/specs/2026-12-28-recommended-days.md](docs/specs/2026-12-28-recommended-days.md) | Recommended days: which boxes take the colour, where the days are kept, programmes and MCP (K415–K418) |
 | [design_handoff_exercise_planner/](design_handoff_exercise_planner/README.md)          | The original design spec and HTML prototype                                                                                  |
 
 Development history lives in [`journal/`](journal/).

@@ -19,7 +19,7 @@ are in the [brand design](specs/2026-10-24-brand-design.md), and the rulings in
 
 The design system is a claude.ai Design System artifact:
 <https://claude.ai/artifact/9pkE17ugXFGGyBirapyCgH>. It holds the brand book, the tokens in a light
-and a dark theme, 65 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
+and a dark theme, 67 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
 Feedback, Screens, Ask), the cover and the assets. The artifact is private to its owner until it is shared, so
 other readers work from the source below. Agents designing for Tracker read its README
 first.
@@ -147,7 +147,7 @@ Labels are sentence case, never uppercase with letter-spacing.
 | Great   | The hand-drawn box filled in `pen`, in a 64px button      | `aria-pressed="true"`                      |
 | Partial | The box filled in `pen-partial`                           | `aria-pressed="true"`, "partly done"       |
 | Missed  | The box filled in `pen-missed`                            | `aria-pressed="true"`, "too difficult"    |
-| Empty   | The empty hand-drawn box, about 45px, in `control-border` | `aria-pressed="false"`                     |
+| Empty   | The empty hand-drawn box, about 45px, in `control-border`, or in the Labs colour (`recommended-violet` and the rest) on a recommended day still to do (K415) | `aria-pressed="false"`; "recommended" in the name on such a day |
 | Today   | Nothing on screen (K36); with Labs › Today's highlight, its day name filled in the chosen colour, and no line (K363) | "today" in the name, `aria-current="date"` |
 | Rest day | The day's name and "rest" in the rest ink, and with Band a soft band down the column (K218) | `aria-pressed="true"` on the day's name, named "…, rest day" |
 | Note    | A 10px folded corner in `ink-secondary` (NoteMark)        | "has a note" in the name                   |

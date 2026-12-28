@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=7600 subtitle="An item's own page, in the Dialog card's Page size over the dimmed week (K319), compact (K330): the type, the name and Group in its head, no × on a laptop (K404), the sections in two columns in the account's look, tiles, dividers or header bands (K326, K327), the plan's numbers a box each (K406), each field beside its label (K321), the name as its own field, the week line, this week's plan and the day a change counts from (K286, K288), notes, details and recent weeks stacked, every typed field plain words saved as it is left, shown and ordered per type by dragging the tiles by their grips (K334), and the foot with Add another and Delete (K332, K333); the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
+<!-- @dsCard group="Screens" height=8300 subtitle="An item's own page, in the Dialog card's Page size over the dimmed week (K319), compact (K330): the type, the name and Group in its head, no × on a laptop (K404), the sections in two columns in the account's look, tiles, dividers or header bands (K326, K327), the plan's numbers a box each (K406), each field beside its label (K321), the name as its own field, the week line, this week's plan and the day a change counts from (K286, K288), notes, details and recent weeks stacked, every typed field plain words saved as it is left, shown and ordered per type by dragging the tiles by their grips (K334), and the foot with Add another and Delete (K332, K333); the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -401,7 +401,7 @@
     .cm[data-section-look="dividers"] .cm-col + .cm-col { margin-left: 0; padding-left: 0; border-left: 0; }
     .cm .btn, .cm .seg button { height: 44px; }
     .cm .ib, .cm .ib.close { width: 44px; height: 44px; }
-    .cm .kv:has(.seg) { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+    .cm .kv:has(.seg), .cm .kv:has(.dfield) { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
     .cm-kg { height: 44px; }
     .cm-foot, .sfoot { padding: 10px 16px 14px; }
     .cm-foot .btn, .sfoot .btn { height: 44px; }
@@ -422,6 +422,13 @@
   .sec > .content { gap: 10px; }
   /* Options and Done, at the foot's left end (K385). */
   .foot-start{margin-right:auto}
+  /* Recommended days (K417, DaysField card). */
+  .dfield { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 344px; }
+  .dfield button { position: relative; height: 36px; min-width: 0; padding: 0; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: 400 16px/1 var(--font-sans); cursor: pointer; }
+  .dfield button:hover { background: var(--tile); }
+  .dfield button[aria-pressed="true"] { background: var(--tile-hover); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 600; }
+  .dfield button:focus-visible { z-index: 1; outline: 2px solid var(--focus); outline-offset: 2px; }
+  .dfield .dvh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -443,6 +450,7 @@
             <div class="kv"><span class="label" id="cm-measure">Measure</span><div class="seg" role="group" aria-labelledby="cm-measure"><button type="button" aria-pressed="true">Reps</button><button type="button" aria-pressed="false">Time</button><button type="button" aria-pressed="false">Steps</button><button type="button" aria-pressed="false">Run</button></div></div>
             <div class="kv"><span class="label" id="cm-sides">Sides</span><div class="seg" role="group" aria-labelledby="cm-sides"><button type="button" aria-pressed="true">Per set</button><button type="button" aria-pressed="false">Each side</button></div></div>
             <div class="kv"><span class="label" id="cm-weight">Weight</span><div><div class="seg" role="group" aria-labelledby="cm-weight"><button type="button" aria-pressed="false">Bodyweight</button><button type="button" aria-pressed="true">In kg</button></div><span class="cm-kg"><input inputmode="decimal" placeholder="0" value="16" aria-label="Weight in kg"><span aria-hidden="true">kg</span></span></div></div>
+            <div class="kv"><span class="label" id="cm-days">Recommended</span><div class="dfield" role="group" aria-labelledby="cm-days"><button type="button" tabindex="0" aria-pressed="true"><span aria-hidden="true">Mon</span><span class="dvh">Monday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Tue</span><span class="dvh">Tuesday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Wed</span><span class="dvh">Wednesday</span></button><button type="button" tabindex="-1" aria-pressed="true"><span aria-hidden="true">Thu</span><span class="dvh">Thursday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Fri</span><span class="dvh">Friday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Sat</span><span class="dvh">Saturday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Sun</span><span class="dvh">Sunday</span></button></div></div>
             <p class="fromline">Changes count from today, <strong>Wed 28 Oct</strong>. <button type="button" class="change">Change day</button></p>
             <div class="cm-work"><div class="cm-work-head"><h3>Work</h3><span class="cm-legend"><span><i></i>Planned</span><span><i class="d"></i>Done</span></span></div>
               <p class="lede">This week: <strong>90 reps</strong> of 135 reps planned.</p>
@@ -868,6 +876,7 @@ Earlier weeks keep it, with its marks and notes.</span></span><button type="butt
     field.addEventListener('blur', () => { if (!field.textContent.trim() && field.hasAttribute('data-name')) field.textContent = was })
   }
 })()
+  document.addEventListener('click', (e) => { const b = e.target.closest('.dfield button'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')) })
 </script>
 </body>
 </html>

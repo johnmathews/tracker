@@ -98,7 +98,7 @@ per-side, and refuses any of them given in the same call; `time` needs `seconds`
 `add_item` and `update_item` take `recommended_days`, the days an item is best done on (K418): a list
 from `mon` to `sun`, or an empty list on `update_item` for none. The app colours those days' boxes until
 they are done. They are kept and dated as a note is, change no goal, and `week_summary`,
-`item_history` and `goals` return them when an item has some.
+`weeks`, `item_history` and `goals` return them when an item has some.
 
 `add_item` and `update_item` take `group` too, for a strength or mobility item (K277, K280): up
 to 40 characters. Items with the same group, case aside, fold together under its name in the
