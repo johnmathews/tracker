@@ -125,6 +125,14 @@ export function showsIn(t: Pick<TrackerInfo, 'startWeek' | 'endWeek'>, week: str
   return (t.startWeek === null || t.startWeek <= week) && (t.endWeek === null || t.endWeek > week)
 }
 
+/**
+ * Whether a tracker is live in the week whose Monday is `week`: it shows then or in a later one. A
+ * programme's tracker holds the week its run ends in, so an end alone doesn't say it has gone.
+ */
+export function isLive(t: Pick<TrackerInfo, 'endWeek'>, week: string): boolean {
+  return t.endWeek === null || t.endWeek > week
+}
+
 /** The trackers in the week's order: by position, then by id. Returns a new list. */
 export function inOrder<T extends Pick<TrackerInfo, 'id' | 'position'>>(list: readonly T[]): T[] {
   return [...list].sort((a, b) =>
@@ -138,6 +146,24 @@ export function nextPosition(list: readonly Pick<TrackerInfo, 'position'>[]): nu
     MAX_POSITION,
     list.reduce((n, t) => Math.max(n, t.position + 1), 0),
   )
+}
+
+/**
+ * The positions that put the trackers `ids` names first, in that order, and every other one after
+ * them in the order it has (Arrange trackers, K431). The others are the ended ones: a rolling
+ * window can still show one, and it must not come before the tracker the app opens on. The
+ * positions in use are dealt out again, so only the trackers that move are saved; when two are the
+ * same, or none is left between them, they are counted afresh from 0.
+ */
+export function arrangedPositions(
+  list: readonly Pick<TrackerInfo, 'id' | 'position'>[],
+  ids: readonly string[],
+): Map<string, number> {
+  const before = inOrder(list)
+  const rest = before.filter((t) => !ids.includes(t.id)).map((t) => t.id)
+  const used = before.map((t) => t.position)
+  const apart = used.every((n, i) => i === 0 || n > used[i - 1]!)
+  return new Map([...ids, ...rest].map((id, i) => [id, apart ? used[i]! : i]))
 }
 
 /**

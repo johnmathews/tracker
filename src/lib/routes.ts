@@ -70,6 +70,14 @@ export function isNewTrackerHash(hash: string): boolean {
   return hash === NEW_TRACKER_HREF
 }
 
+/** Arrange trackers' address (K431): the sidebar's Arrange trackers and R open it. */
+export const ARRANGE_TRACKERS_HREF = '#/arrange-trackers'
+
+/** Whether the address is Arrange trackers'. */
+export function isArrangeTrackersHash(hash: string): boolean {
+  return hash === ARRANGE_TRACKERS_HREF
+}
+
 /** The Programmes page's address (spec §9.1, K147): the bar's Programmes opens it. */
 export const PROGRAMMES_HREF = '#/programmes'
 
@@ -213,9 +221,8 @@ export function markFromWeek(): void {
 
 /**
  * The page under the PageDialog (K319): an item's page, the new item page and, on a laptop, New
- * tracker (K322), Settings and Profile (K339) open over the page they were opened from, the week
- * as a rule. Their history
- * entry keeps that page's address, so Back and Forward onto it, and a reload, show the same page
+ * tracker (K322), Arrange trackers (K431), Settings and Profile (K339) open over the page they were
+ * opened from, the week as a rule. Their history entry keeps that page's address, so Back and Forward onto it, and a reload, show the same page
  * under the dialog. An address arriving from outside has none: the week.
  */
 const PANEL_OVER = 'trackerPanelOver'
@@ -233,7 +240,8 @@ export function panelOver(): string | null {
 }
 
 /** Whether an address opens the PageDialog: an item's page or the new item page, good or not.
- * New tracker, Settings and Profile open it too on a laptop, which App decides (K322, K339). */
+ * New tracker, Arrange trackers, Settings and Profile open it too on a laptop, which App decides
+ * (K322, K339, K431). */
 export function isPanelHash(hash: string): boolean {
   return isItemHash(hash) || parseNewHash(hash) !== null
 }

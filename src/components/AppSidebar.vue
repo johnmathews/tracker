@@ -6,6 +6,7 @@ import {
   House,
   LayersPlus,
   LibraryBig,
+  ListOrdered,
   MessageCircle,
   Pencil,
   Plus,
@@ -17,7 +18,14 @@ import {
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
-import { ASK_HREF, HOME_HREF, NEW_TRACKER_HREF, PROGRAMMES_HREF, settingsHref } from '@/lib/routes'
+import {
+  ARRANGE_TRACKERS_HREF,
+  ASK_HREF,
+  HOME_HREF,
+  NEW_TRACKER_HREF,
+  PROGRAMMES_HREF,
+  settingsHref,
+} from '@/lib/routes'
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar'
 import {
   SIDEBAR_KEYS,
@@ -168,17 +176,17 @@ useShortcuts(() => ({
   The sidebar (K369, mockup 261221-sidebar): Menu at the week band's start, or Edit plan's line's,
   opens it over the week. Three groups (John, 2026-12-22, K375): the tracker on show, under its
   name (Add exercise, Edit plan or Finish editing, Ask, Progress); "Manage trackers" (New tracker,
-  Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
+  Arrange trackers, Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
   no heading on screen ("You" for a screen reader, K372): Print…, Settings, Profile, last.
   Picking an item closes it. Ask shows only once the API answers questions; Add exercise only for a
   tracker that takes one (not a programme's); Progress only for a tracker with a Work page, and
   Programme for a programme's. Full screen has no item: F still works. The keys stay, each shown
-  at its item's end: A, E, C on Ask, T on New tracker, D on Delete tracker (K383), P on Programmes
+  at its item's end: A, E, C on Ask, T on New tracker, R on Arrange trackers, D on Delete tracker (K383), P on Programmes
   library (K178) and S; Print… has none, ⌘P is the browser's. Each works with the sidebar open,
   which closes first; M or Q opens and closes it (K372, K376), and ? lists them all (K383). On a
   short screen each tracker's line has its own Menu, which opens the sidebar for that tracker (K374).
   On every other page (`page`, K398) it leaves out what acts on a tracker and Print…: "Go to" (Home,
-  Ask), "Manage trackers" (New tracker, Programmes library) and the foot, the page's own item on
+  Ask), "Manage trackers" (New tracker, Arrange trackers, Programmes library) and the foot, the page's own item on
   the tile.
 -->
 <template>
@@ -234,6 +242,14 @@ useShortcuts(() => ({
         data-testid="sidebar-new-tracker"
         @select="pick"
         ><template #icon><LayersPlus /></template>New tracker</SidebarItem
+      >
+      <SidebarItem
+        :href="ARRANGE_TRACKERS_HREF"
+        keys="R"
+        :current="page === 'arrange-trackers'"
+        data-testid="sidebar-arrange-trackers"
+        @select="pick"
+        ><template #icon><ListOrdered /></template>Arrange trackers</SidebarItem
       >
       <SidebarItem
         :href="PROGRAMMES_HREF"

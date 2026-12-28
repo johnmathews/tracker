@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_POSITION,
   MAX_TRACKERS,
+  arrangedPositions,
   firstTrackers,
   inOrder,
+  isLive,
   isTrackerId,
   nextPosition,
   normaliseTrackerName,
@@ -84,6 +86,41 @@ describe('the week’s order', () => {
     expect(nextPosition([])).toBe(0)
     expect(nextPosition([{ position: 4 }, { position: 2 }])).toBe(5)
     expect(nextPosition([{ position: MAX_POSITION }])).toBe(MAX_POSITION)
+  })
+})
+
+describe('arranging the trackers (K431)', () => {
+  const list = (...at: [string, number][]) => at.map(([id, position]) => ({ id, position }))
+
+  it('deals the positions in use out again, so a tracker that stays keeps its own', () => {
+    const three = list(['xa', 0], ['xb', 4], ['xc', 7])
+    expect([...arrangedPositions(three, ['xb', 'xa', 'xc'])]).toEqual([
+      ['xb', 0],
+      ['xa', 4],
+      ['xc', 7],
+    ])
+  })
+
+  it('puts the ones it isn’t told about last, in the order they had', () => {
+    const four = list(['xold', 0], ['xa', 1], ['xgone', 2], ['xb', 3])
+    expect([...arrangedPositions(four, ['xb', 'xa'])]).toEqual([
+      ['xb', 0],
+      ['xa', 1],
+      ['xold', 2],
+      ['xgone', 3],
+    ])
+  })
+
+  it('counts afresh when two hold the same position', () => {
+    const tied = list(['xa', 3], ['xb', 3], ['xc', 9])
+    expect([...arrangedPositions(tied, ['xb', 'xa', 'xc']).values()]).toEqual([0, 1, 2])
+  })
+
+  it('a tracker is live until the week it ends in, a programme’s end to come included', () => {
+    expect(isLive({ endWeek: null }, '2026-10-19')).toBe(true)
+    expect(isLive({ endWeek: '2026-12-14' }, '2026-10-19')).toBe(true)
+    expect(isLive({ endWeek: '2026-10-19' }, '2026-10-19')).toBe(false)
+    expect(isLive({ endWeek: '2026-09-07' }, '2026-10-19')).toBe(false)
   })
 })
 

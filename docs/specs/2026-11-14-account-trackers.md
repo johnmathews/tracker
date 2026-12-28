@@ -118,6 +118,7 @@ fine"), with Add tracker in the bar (K124). K125 and K126 record what the build 
 
 ## 6. Not in this run
 
-- Reordering trackers on screen. The API takes a position, so a later screen can use it.
+- Reordering trackers on screen. The API takes a position, so a later screen can use it. Arrange
+  trackers does, since 2026-12-28 (K431).
 - Bringing a deleted tracker back.
 - Dropping `settings.daily_pick` and `food_pick`, and the old `/api/state` keys.

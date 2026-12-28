@@ -50,7 +50,9 @@ import {
 } from '@/lib/trackerTypes'
 import {
   MAX_TRACKERS,
+  arrangedPositions,
   inOrder,
+  isLive,
   nextPosition,
   normaliseTrackerName,
   showsIn,
@@ -177,8 +179,8 @@ const NO_DAY_VALUES: Readonly<PlanDays> = Object.freeze({})
  * The account's trackers (K123) and, per tracker, its plans and log, keyed by tracker id. The
  * visible week comes from the planner store, and each tracker's plans carry forward week to week
  * (`planSource`). The sync store fills it through `adopt` and saves its changes: a new tracker is a
- * `tracker-create` operation, a renamed one or a new daily target a `tracker-patch`, and an ended
- * one a `tracker-end` (docs/architecture.md §7).
+ * `tracker-create` operation, a renamed or moved one or a new daily target a `tracker-patch`, and an
+ * ended one a `tracker-end` (docs/architecture.md §7).
  *
  * A tracker is never removed: Delete tracker ends it from the week on screen (K122), and earlier
  * weeks still show it, with its items. Items' notes and fields are the details store's.
@@ -198,7 +200,6 @@ export const useTrackersStore = defineStore('trackers', () => {
 
   /** Every tracker in the week's order: by position, then by id. */
   const ordered = computed(() => inOrder(list.value))
-  /** The trackers the visible week shows (spec §2), in the week's order. */
   /**
    * The trackers the week shows: those shown in any of its weeks, so a rolling window (K243) keeps
    * a programme that ended, or started, inside it.
@@ -206,6 +207,12 @@ export const useTrackersStore = defineStore('trackers', () => {
   const shown = computed(() =>
     ordered.value.filter((t) => planner.weeks.some((week) => showsIn(t, week))),
   )
+
+  /**
+   * The trackers that aren't gone by today's week, in the week's order: what New tracker and Arrange
+   * trackers list. One that starts in a later week counts, and so does a programme still to end.
+   */
+  const live = computed(() => ordered.value.filter((t) => isLive(t, planner.currentWeekKey)))
 
   /** Whether the tracker is a programme tracker, whose plan only its programme changes. */
   function isProgramme(id: string): boolean {
@@ -678,6 +685,21 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
+   * Puts the live trackers in the order of `ids` (Arrange trackers, K431), the ended ones after them:
+   * the first is the one the app opens on. A programme's tracker moves like any other, since its
+   * place is no part of its plan. False, changing nothing, unless `ids` names each live tracker once
+   * and in a new order.
+   */
+  function arrangeTrackers(ids: readonly string[]): boolean {
+    const now = live.value.map((t) => t.id)
+    if (ids.length !== now.length || new Set(ids).size !== now.length) return false
+    if (!ids.every((id) => now.includes(id)) || ids.every((id, i) => id === now[i])) return false
+    const positions = arrangedPositions(list.value, ids)
+    list.value = list.value.map((t) => ({ ...t, position: positions.get(t.id)! }))
+    return true
+  }
+
+  /**
    * Delete tracker (K122): ends the tracker from the week on screen, whichever it is. Its plans,
    * marks and notes stay, and earlier weeks still show it. An earlier end stays. False for a
    * tracker not here.
@@ -723,6 +745,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     programmes,
     ordered,
     shown,
+    live,
     get,
     has,
     isProgramme,
@@ -767,6 +790,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     changeDailyTarget,
     createTracker,
     renameTracker,
+    arrangeTrackers,
     endTracker,
     adopt,
     adoptWeek,

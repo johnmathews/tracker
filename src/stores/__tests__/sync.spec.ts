@@ -1690,6 +1690,38 @@ describe('trackers (K123)', () => {
     expect(sync.pending).toBe(0)
   })
 
+  it('sends a new order as a patch for each tracker that moved, and no other (K431)', async () => {
+    const { sync, trackers } = await start(emptyState())
+    const before = api.calls.length
+    expect(trackers.arrangeTrackers(['cardio', 'exercise', 'diet'])).toBe(true)
+    expect(trackers.shown.map((t) => t.id)).toEqual(['cardio', 'exercise', 'diet'])
+    await settle()
+    const writes = api.calls.slice(before).filter((c) => c.method !== 'GET')
+    expect(writes.map((c) => c.path).sort()).toEqual(['/trackers/cardio', '/trackers/exercise'])
+    expect(api.tracker(USER, 'cardio')!.position).toBe(0)
+    expect(api.tracker(USER, 'exercise')!.position).toBe(1)
+    expect(sync.pending).toBe(0)
+    // The next read keeps the order.
+    await sync.refresh()
+    expect(trackers.ordered.map((t) => t.id)).toEqual(['cardio', 'exercise', 'diet'])
+  })
+
+  it('keeps a new tracker first when it was put there before its create was sent (K431)', async () => {
+    api.offline = true
+    const { sync, trackers } = await start(emptyState())
+    const id = trackers.createTracker({ name: 'Snacks', kind: 'food' })!
+    await settle()
+    trackers.arrangeTrackers([id, 'exercise', 'cardio', 'diet'])
+    await settle()
+    api.offline = false
+    await sync.refresh()
+    expect(sync.pending).toBe(0)
+    expect(sync.notice).toBeNull()
+    const saved = [...api.accounts.get(USER)!.trackers].sort((a, b) => a.position - b.position)
+    expect(saved.map((t) => t.id)).toEqual([id, 'exercise', 'cardio', 'diet'])
+    expect(trackers.ordered.map((t) => t.id)).toEqual([id, 'exercise', 'cardio', 'diet'])
+  })
+
   it('renames a tracker with the revision last seen, and takes the new one', async () => {
     const { trackers } = await start(emptyState())
     trackers.renameTracker('cardio', 'Endurance')

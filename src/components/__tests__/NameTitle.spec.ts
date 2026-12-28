@@ -430,7 +430,10 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     expect(menu.attributes('aria-expanded')).toBe('false')
     expect(await openSidebar('band')).toEqual([
       ['Strength', ['Add exercise', 'Edit plan', 'Ask', 'Progress']],
-      ['Manage trackers', ['New tracker', 'Programmes library', 'Delete tracker Strength']],
+      [
+        'Manage trackers',
+        ['New tracker', 'Arrange trackers', 'Programmes library', 'Delete tracker Strength'],
+      ],
       ['(You)', ['Print…', 'Settings', 'Profile']],
     ])
     // M and Q open and close it too (K372, K376), as Menu says.
@@ -586,7 +589,7 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     await flushPromises()
     const groups = await openSidebar('band')
     expect(groups).toEqual([
-      ['Manage trackers', ['New tracker', 'Programmes library']],
+      ['Manage trackers', ['New tracker', 'Arrange trackers', 'Programmes library']],
       ['(You)', ['Ask', 'Print…', 'Settings', 'Profile']],
     ])
   })

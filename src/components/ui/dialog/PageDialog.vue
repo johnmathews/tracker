@@ -32,7 +32,8 @@ const props = withDefaults(
      * starts the head (K367). It still names the dialog.
      */
     titleHidden?: boolean
-    /** `page` 960u wide, `wide` 1120u (Settings, K339), `narrow` 720u (Profile, K339). */
+    /** `page` 960u wide, `wide` 1120u (Settings, K339), `narrow` 720u (Profile, K339; Arrange
+     * trackers, K431). */
     width?: PageDialogVariants['width']
     /** `full` the window's height less the margins; `fit` as tall as its content, up to that. */
     height?: PageDialogVariants['height']

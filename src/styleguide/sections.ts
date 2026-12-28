@@ -41,6 +41,7 @@ import ProgrammeChartSection from './sections/ProgrammeChartSection.vue'
 import WorkChartSection from './sections/WorkChartSection.vue'
 import ItemPageSection from './sections/ItemPageSection.vue'
 import NewTrackerPageSection from './sections/NewTrackerPageSection.vue'
+import ArrangeTrackersPageSection from './sections/ArrangeTrackersPageSection.vue'
 import ProgrammeBuilderSection from './sections/ProgrammeBuilderSection.vue'
 import ActivityCardSection from './sections/ActivityCardSection.vue'
 import ValueFieldSection from './sections/ValueFieldSection.vue'
@@ -375,6 +376,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'The page Edit plan’s Add tracker opens: a name, and a kind with its settings and marks.',
     component: NewTrackerPageSection,
+  },
+  {
+    id: 'sg-arrange-trackers-page',
+    title: 'ArrangeTrackersPage',
+    summary:
+      'The trackers in order, each moved by its grip: the first is the one the app opens on. A narrow dialog on a laptop, a page on a phone.',
+    component: ArrangeTrackersPageSection,
   },
   {
     id: 'sg-programme-builder',

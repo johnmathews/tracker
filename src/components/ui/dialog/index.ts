@@ -75,7 +75,8 @@ export function cardInView(shows: VisiblePart | null): CSSProperties | undefined
 /**
  * The Dialog card's page size (K319, mockup 261217-modals-and-fields, Q1 C): a page in a modal, an
  * activity's or New tracker. 960u wide (max(416px, 960u)), never wider than the window less
- * `--page-dialog-x` at each side; `wide` 1120u, Settings', and `narrow` 720u, Profile's (K339).
+ * `--page-dialog-x` at each side; `wide` 1120u, Settings', and `narrow` 720u, Profile's (K339) and
+ * Arrange trackers' (K431).
  * `full` the window's height less `--page-dialog-y` above and below, `fit` as tall as its content
  * up to that. A Dialog's panel otherwise: panel fill, a 1px line
  * border, radius-lg, the overlay shadow, centred without a transform. It appears at once. Folded (a

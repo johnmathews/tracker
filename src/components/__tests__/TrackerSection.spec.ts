@@ -920,11 +920,16 @@ describe('TrackerSection: the sidebar holds Delete tracker for the tracker on sh
       expect(
         document.querySelectorAll('[data-slot="sidebar"] [data-testid^="sidebar-delete-"]'),
       ).toHaveLength(1)
-      // Last in Manage trackers, after New tracker and Programmes library (K375).
+      // Last in Manage trackers, after New tracker, Arrange trackers and Programmes library (K375, K431).
       const group = [...bin.closest('ul')!.querySelectorAll('[data-testid]')].map((el) =>
         el.getAttribute('data-testid'),
       )
-      expect(group).toEqual(['sidebar-new-tracker', 'sidebar-programmes', `sidebar-delete-${id}`])
+      expect(group).toEqual([
+        'sidebar-new-tracker',
+        'sidebar-arrange-trackers',
+        'sidebar-programmes',
+        `sidebar-delete-${id}`,
+      ])
       sidebarOpen.value = false
       await flushPromises()
       // The bar holds no action, and the line neither Add nor Delete tracker.

@@ -1466,8 +1466,9 @@ export const useSyncStore = defineStore('sync', () => {
   /**
    * A tracker made here, sent with its own id and the week it starts in (`POST /api/trackers`).
    * Sent again, the server returns the one it holds (200). The server places it last: its position
-   * is taken here, and anything changed since the create was queued (a name, a daily target, an
-   * end) is then queued as its own write.
+   * is taken here, unless Arrange trackers has put it before a tracker the server had already
+   * (K431). Anything changed since the create was queued (a name, a place, a daily target, an end)
+   * is then queued as its own write.
    */
   async function sendCreate(
     op: Extract<Queued, { kind: 'tracker-create' }>,
@@ -1486,10 +1487,15 @@ export const useSyncStore = defineStore('sync', () => {
     if (!res.ok) return res.error
     const theirs = storedTracker(res.data, mine.position)
     if (!theirs) return 'done'
+    /** The trackers the server had before this one. */
+    const had = new Set(Object.keys(base?.trackers ?? {}))
     trackerRevs[theirs.id] = theirs.rev
     if (base) base.trackers[theirs.id] = infoOf(theirs)
     const now = trackers.get(op.section)
-    if (now && now.position !== theirs.position) {
+    const arranged = trackers.list.some(
+      (t) => t.id !== op.section && had.has(t.id) && t.position > (now?.position ?? 0),
+    )
+    if (now && now.position !== theirs.position && !arranged) {
       trackers.adoptTracker({ ...now, position: theirs.position })
     }
     capture()

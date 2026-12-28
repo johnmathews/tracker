@@ -54,6 +54,7 @@ export function shortcutList(has: {
         { name: 'Menu', keys: ['M', 'Q'] },
         ...(has.ask ? [{ name: 'Ask', keys: ['C'] }] : []),
         { name: 'New tracker', keys: ['T'] },
+        { name: 'Arrange trackers', keys: ['R'] },
         { name: 'Programmes library', keys: ['P'] },
         { name: 'Settings', keys: ['S'] },
         { name: 'Labs, in Settings', keys: ['L'] },

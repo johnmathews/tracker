@@ -19,6 +19,7 @@ import ProfilePage from '@/components/ProfilePage.vue'
 import AskPage from '@/components/AskPage.vue'
 import TrackerSection from '@/components/TrackerSection.vue'
 import NewTrackerPage from '@/components/NewTrackerPage.vue'
+import ArrangeTrackersPage from '@/components/ArrangeTrackersPage.vue'
 import ProgrammesPage from '@/components/ProgrammesPage.vue'
 import ProgrammeBuilder, { leaveGuard } from '@/components/ProgrammeBuilder.vue'
 import ProgrammeOverview from '@/components/ProgrammeOverview.vue'
@@ -66,10 +67,12 @@ import { playEditBarMotion } from '@/lib/editBarMotion'
 import { forgetViewRows, rememberViewRows } from '@/lib/viewRows'
 import { useAskStore } from '@/stores/ask'
 import {
+  ARRANGE_TRACKERS_HREF,
   ASK_HREF,
   HOME_HREF,
   NEW_TRACKER_HREF,
   PROGRAMMES_HREF,
+  isArrangeTrackersHash,
   isItemHash,
   isNewTrackerHash,
   isNewProgrammeHash,
@@ -153,7 +156,7 @@ const connectId = ref(connectRequest())
  * planner. An item's page (`#/item/<tracker>/<id>`, ItemPage card, D5) and the new item page
  * (`#/new/<tracker>`, K104) are no pages of their own: they open in the PageDialog over the page
  * they were opened from, the week as a rule (K319), whose address is `base` below. So do New
- * tracker (K322), Settings and Profile (K339) on a laptop; folded (a phone, an iPad held upright)
+ * tracker (K322), Arrange trackers (`#/arrange-trackers`, K431), Settings and Profile (K339) on a laptop; folded (a phone, an iPad held upright)
  * each stays a page.
  */
 type Page =
@@ -162,6 +165,7 @@ type Page =
   | 'profile'
   | 'ask'
   | 'new-tracker'
+  | 'arrange-trackers'
   | 'programmes'
   | 'programme'
   | 'builder'
@@ -175,6 +179,7 @@ function pageFor(hash: string): Page {
   if (isProfileHash(hash)) return 'profile'
   if (hash === '#/ask') return 'ask'
   if (isNewTrackerHash(hash)) return 'new-tracker'
+  if (isArrangeTrackersHash(hash)) return 'arrange-trackers'
   return 'planner'
 }
 /** Drop the hash from the address bar and history: the page it named doesn't apply. */
@@ -194,8 +199,8 @@ markSeen()
 /** Home was asked for from another page: the week rests on its first tracker once it is drawn. */
 let homeward = false
 /**
- * Folded (a phone, an iPad held upright; main.css's `folded:`): New tracker, Settings and Profile
- * are pages there, and modals elsewhere (K322, K339).
+ * Folded (a phone, an iPad held upright; main.css's `folded:`): New tracker, Arrange trackers,
+ * Settings and Profile are pages there, and modals elsewhere (K322, K339, K431).
  */
 const folded = useMediaQuery(
   'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
@@ -207,10 +212,12 @@ function pageSheetFor(hash: string): 'settings' | 'profile' | null {
   return isProfileHash(hash) ? 'profile' : null
 }
 /** Whether an address opens the PageDialog: an item's page, the new item page, or on a laptop New
- * tracker, Settings or Profile. */
+ * tracker, Arrange trackers, Settings or Profile. */
 function inDialog(hash: string): boolean {
   return (
-    isPanelHash(hash) || (isNewTrackerHash(hash) && !folded.value) || pageSheetFor(hash) !== null
+    isPanelHash(hash) ||
+    ((isNewTrackerHash(hash) || isArrangeTrackersHash(hash)) && !folded.value) ||
+    pageSheetFor(hash) !== null
   )
 }
 /**
@@ -238,6 +245,8 @@ const item = ref<ItemRoute | null>(parseItemHash(location.hash))
 const newSection = ref(parseNewHash(location.hash))
 /** New tracker, open in the PageDialog on a laptop (K322). */
 const newTracker = ref(isNewTrackerHash(location.hash) && !folded.value)
+/** Arrange trackers, open in the PageDialog on a laptop (K431). */
+const arranging = ref(isArrangeTrackersHash(location.hash) && !folded.value)
 /** Settings or Profile, open in the PageDialog on a laptop (K339). */
 const pageSheet = ref(pageSheetFor(location.hash))
 /** The programme tracker whose overview is open. */
@@ -291,6 +300,7 @@ function onHash(): void {
   item.value = parseItemHash(location.hash)
   newSection.value = parseNewHash(location.hash)
   newTracker.value = isNewTrackerHash(location.hash) && !folded.value
+  arranging.value = isArrangeTrackersHash(location.hash) && !folded.value
   pageSheet.value = pageSheetFor(location.hash)
   // The PageDialog opens over the page on screen (K319). Its entry notes that page's address, so
   // Back, Forward and a reload show it there again; opened from that page, closing goes back
@@ -346,18 +356,27 @@ function forgetPage(): void {
   item.value = null
   newSection.value = null
   newTracker.value = false
+  arranging.value = false
   pageSheet.value = null
   page.value = 'planner'
 }
 /**
  * What the PageDialog shows (K319, K322, K339): an item's page, the new item page, New tracker,
- * Settings, Profile, or nothing. It opens over the page on screen, signed in, with no link's screen
+ * Arrange trackers, Settings, Profile, or nothing. It opens over the page on screen, signed in, with no link's screen
  * in front, once the data is here. Settings and Profile open before it is, as their pages did, so
  * Settings opens offline with nothing cached (F17).
  */
-type Sheet = 'item' | 'new' | 'tracker' | 'settings' | 'profile'
+type Sheet = 'item' | 'new' | 'tracker' | 'arrange' | 'settings' | 'profile'
 const sheet = computed<Sheet | null>(() =>
-  item.value ? 'item' : newSection.value ? 'new' : newTracker.value ? 'tracker' : pageSheet.value,
+  item.value
+    ? 'item'
+    : newSection.value
+      ? 'new'
+      : newTracker.value
+        ? 'tracker'
+        : arranging.value
+          ? 'arrange'
+          : pageSheet.value,
 )
 const sheetOpen = computed(
   () =>
@@ -372,10 +391,11 @@ const sheetOpen = computed(
 const activitySheet = computed(() => sheet.value === 'item' || sheet.value === 'new')
 /** How an activity's sections are set apart (K326): the account's look, tiles until it is known. */
 const sectionLook = computed(() => store.sectionLook)
-/** The dialog's title: the item's kind ("Exercise"), "New exercise", "New tracker", "Settings" or
- * "Profile". */
+/** The dialog's title: the item's kind ("Exercise"), "New exercise", "New tracker", "Arrange
+ * trackers", "Settings" or "Profile". */
 const sheetLabel = computed(() => {
   if (sheet.value === 'tracker') return 'New tracker'
+  if (sheet.value === 'arrange') return 'Arrange trackers'
   if (sheet.value === 'settings') return 'Settings'
   if (sheet.value === 'profile') return 'Profile'
   const section = item.value?.section ?? newSection.value
@@ -422,6 +442,7 @@ function clearSheet(): void {
   item.value = null
   newSection.value = null
   newTracker.value = false
+  arranging.value = false
   pageSheet.value = null
 }
 // Back from another page (Settings, Profile, Ask, Programmes, an overview, a Work page, the new
@@ -506,6 +527,8 @@ watch(shown, async (now, before) => {
 /** What the dialog showed last, and what had focus as it opened (K319). */
 let lastSheet: Sheet | null = null
 let sheetOpener: HTMLElement | null = null
+/** The tracker on show when Arrange trackers, open over the week, last moved one (K431). */
+let arrangedOn: string | null = null
 watch(
   sheet,
   (now) => {
@@ -521,7 +544,7 @@ watch(sheetOpen, (open) => {
  * replaces (K104, K302): from the new item page to an empty tracker's own Add, else to Menu, the
  * band naming its tracker (on a short screen its line's Menu, K374); from an item's page to the
  * item's name in its row; from New tracker to Menu, the band or Edit plan's line naming the
- * tracker it just added (K322); from Settings or Profile (K339) to what had focus as it opened
+ * tracker it just added (K322); from Arrange trackers (K431) to Menu; from Settings or Profile (K339) to what had focus as it opened
  * (Ask's "Add your goals"), else Menu (the S key, the sidebar, which goes as the dialog opens).
  * Opened over another page (an overview's activity), or with none of those on the week, to what
  * had focus as it opened. Nothing scrolls: the page behind stays where it was.
@@ -535,6 +558,11 @@ async function sheetClosed(event: Event): Promise<void> {
   else if (lastSheet === 'tracker' && addedTracker !== null) {
     target = (await menuFor(addedTracker)) ?? addButton(addedTracker)
     addedTracker = null
+  } else if (lastSheet === 'arrange') {
+    // Closing goes back through history, and the browser puts the page where it was before the
+    // trackers moved: it rests on the tracker that was on show again.
+    target = await menuFor(arrangedOn)
+    arrangedOn = null
   } else if (lastSheet === 'tracker') target = await menuFor(null)
   else if (shown.value === 'planner' && lastSheet === 'new' && leftNew !== null)
     // An empty tracker's own Add (K338) first, when it opened the page and is still there.
@@ -729,6 +757,27 @@ watch(
   },
   { flush: 'post' },
 )
+// Another order of the trackers (Arrange trackers over the week, K431, or a sync from another
+// device) keeps the tracker on show too, wherever it has moved to.
+let trackerKept: string | null = null
+watch(
+  () => trackers.shown.map((t) => t.id),
+  (now, before) => {
+    const moved = now.length === before.length && now.some((id, i) => id !== before[i])
+    if (!moved || !before.every((id) => now.includes(id))) return
+    trackerKept ??= screens.value || editScreens.value ? trackerInView() : null
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => trackers.shown.map((t) => t.id).join(),
+  () => {
+    if (trackerKept) restOnTracker(trackerKept)
+    if (sheet.value === 'arrange') arrangedOn = trackerKept
+    trackerKept = null
+  },
+  { flush: 'post' },
+)
 // The same as a phone's strip rests on other weeks, whose rows can make a screen shorter (K389).
 let trackerRead: string | null = null
 const stripRows = () => (store.strip ? store.rowWeeks.join() : null)
@@ -748,8 +797,8 @@ watch(
 )
 
 // The keys of every page, signed in (K105, K399): B back, as the browser's own button does; H the
-// first tracker; M and Q the sidebar; C Ask, T New tracker, P Programmes, S Settings, and L its
-// Labs tab (K396). The week's own keys are AppNavbar's.
+// first tracker; M and Q the sidebar; C Ask, T New tracker, R Arrange trackers (K431), P
+// Programmes, S Settings, and L its Labs tab (K396). The week's own keys are AppNavbar's.
 function signedInHere(): boolean {
   return session.status === 'signed-in' && !link.value && !confirmLink.value && !connectId.value
 }
@@ -798,6 +847,7 @@ useShortcuts(() =>
         q: menuByKey,
         c: askByKey,
         t: goTo(NEW_TRACKER_HREF),
+        r: goTo(ARRANGE_TRACKERS_HREF),
         p: goTo(PROGRAMMES_HREF),
         s: goTo(settingsHref()),
         l: goTo(LABS),
@@ -833,7 +883,7 @@ function onDialogKey(event: KeyboardEvent): void {
 onMounted(() => window.addEventListener('keydown', onDialogKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onDialogKey))
 // Esc goes back, as each page's own Back does (K323): from Settings, Profile, Ask, New tracker,
-// Programmes, a programme's overview, the builder and a Work page, one step, with focus landing where that Back
+// Arrange trackers, Programmes, a programme's overview, the builder and a Work page, one step, with focus landing where that Back
 // leaves it. A nested page steps back one level, as its Back does: the builder and an overview
 // opened from Programmes go back there. The PageDialog closes on Esc itself (K319); the week and Edit plan keep their own Esc.
 const ESCAPE_BACK: readonly Page[] = [
@@ -841,6 +891,7 @@ const ESCAPE_BACK: readonly Page[] = [
   'profile',
   'ask',
   'new-tracker',
+  'arrange-trackers',
   'programmes',
   'programme',
   'builder',
@@ -857,7 +908,7 @@ const pageMessages = computed(
   () =>
     ownPage.value &&
     shown.value !== 'ask' &&
-    (sync.loaded || (shown.value !== 'new-tracker' && shown.value !== 'work')),
+    (sync.loaded || !['new-tracker', 'arrange-trackers', 'work'].includes(shown.value)),
 )
 
 // matchMedia is missing in some environments (jsdom), so "System" falls back to light there.
@@ -1057,6 +1108,9 @@ onBeforeUnmount(() => {
       <template v-else-if="shown === 'new-tracker' && sync.loaded">
         <NewTrackerPage @added="onTrackerAdded" />
       </template>
+      <template v-else-if="shown === 'arrange-trackers' && sync.loaded">
+        <ArrangeTrackersPage />
+      </template>
       <template v-else-if="shown === 'programmes'">
         <ProgrammesPage />
       </template>
@@ -1121,13 +1175,13 @@ onBeforeUnmount(() => {
         />
       </template>
     </main>
-    <!-- An item's page, the new item page and, on a laptop, New tracker, Settings and Profile
-         (K319, K322, K339; mockups 261217-modals-and-fields, 261218-settings-profile-modals): a
+    <!-- An item's page, the new item page and, on a laptop, New tracker, Arrange trackers,
+         Settings and Profile (K319, K322, K339, K431; mockups 261217-modals-and-fields, 261218-settings-profile-modals): a
          PageDialog over the page they opened from, the week, Edit plan or Ask, dimmed behind it, as
          tall as its content. An activity's is the compact one, in the account's section look (K326,
          K330), with its foot for Options, Add another, Remove and Save (K385), and no × on a laptop
          (K404). Settings is the wide one at the
-         full height, its tabs down the left (split); Profile the narrow one. Escape, × and a press
+         full height, its tabs down the left (split); Profile and Arrange trackers the narrow one. Escape, × and a press
          on the scrim close it (an activity's, on a laptop, Escape, Save and the scrim), back through history to that page. The new item page's title
          ("New exercise") is for screen readers only, so its Name starts the head (K367). The activity page for an item
          not yet added is added once it has a name (K259). Folded the dialog covers the screen, as
@@ -1137,7 +1191,13 @@ onBeforeUnmount(() => {
       :title="sheetLabel"
       :kicker="activitySheet"
       :title-hidden="sheet === 'new'"
-      :width="sheet === 'settings' ? 'wide' : sheet === 'profile' ? 'narrow' : 'page'"
+      :width="
+        sheet === 'settings'
+          ? 'wide'
+          : sheet === 'profile' || sheet === 'arrange'
+            ? 'narrow'
+            : 'page'
+      "
       :height="sheet === 'settings' ? 'full' : 'fit'"
       :split="sheet === 'settings'"
       foot
@@ -1162,6 +1222,7 @@ onBeforeUnmount(() => {
         @another="addAnother"
       />
       <NewTrackerPage v-else-if="newTracker" @added="onTrackerAdded" @close="closeSheet" />
+      <ArrangeTrackersPage v-else-if="arranging" />
       <SettingsPage v-else-if="pageSheet === 'settings'" v-model:tab="settingsTab" />
       <ProfilePage v-else-if="pageSheet === 'profile'" />
     </PageDialog>

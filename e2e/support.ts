@@ -229,8 +229,8 @@ function stateReply(s: MockState) {
 
 /**
  * The tracker and plan writes, kept as the API keeps them, so a later read of the state returns
- * what the app wrote: `POST /trackers` adds one last, `PATCH /trackers/<id>` renames it or sets
- * its daily target, `POST /trackers/<id>/end` ends it, `PUT /plans/<id>/<week>` stores a plan (with
+ * what the app wrote: `POST /trackers` adds one last, `PATCH /trackers/<id>` renames it, moves
+ * it or sets its daily target, `POST /trackers/<id>/end` ends it, `PUT /plans/<id>/<week>` stores a plan (with
  * its day values) and
  * `PUT /ticks/<id>/<week>/<item>/<day>` a mark, `PUT /details/<id>/<item>/<week>` a week of an
  * item's details and `PUT /rest/<id>/<week>/<day>` a rest day or its clearing (K218).
@@ -260,6 +260,7 @@ function trackerReply(s: MockState, method: string, path: string, body: unknown)
   const tracker = s.trackers.find((t) => t.id === decodeURIComponent((patch ?? end)?.[1] ?? ''))
   if (method === 'PATCH' && patch && tracker) {
     if (typeof b.name === 'string') tracker.name = b.name.trim()
+    if (typeof b.position === 'number') tracker.position = b.position
     if (b.dailyTarget !== undefined) tracker.dailyTarget = b.dailyTarget as number | null
     tracker.rev += 1
     return tracker

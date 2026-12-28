@@ -64,12 +64,14 @@ adds the `rev`), and its rules, as the API's: `normaliseTracker` and `normaliseT
 id, a kind the registry has, the first three ids their own kind, a name of 1 to 60 characters, a
 position from 0 to 10,000, a daily target of 1 to 8 or none), `showsIn` (a tracker shows in week W
 when `startWeek <= W` or it has none, and `endWeek > W` or it has none), `inOrder` (by position,
-then id), `nextPosition` and `firstTrackers`, the three as the API's migration made them.
+then id), `isLive` (not gone by a week, a programme's end to come included), `nextPosition`,
+`arrangedPositions` (the positions for a new order, K431) and `firstTrackers`, the three as the API's
+migration made them.
 
 **The item page.** `src/lib/routes.ts` reads and writes the item page's address,
 `#/item/<tracker>/<id>`, and a new item's, `#/new/<tracker>` (the same page, K259); both open in the PageDialog over the page they were opened from (K313, K319: `isPanelHash`, and `markPanelOver` and `panelOver`, which note that page's address on the dialog's history entry under the marker `trackerPanelOver`); it checks their shape only, and
 App checks the tracker against the loaded trackers once sync has loaded. `NEW_TRACKER_HREF`
-(`#/new-tracker`, K124) is New tracker's address: in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
+(`#/new-tracker`, K124) is New tracker's address, and `ARRANGE_TRACKERS_HREF` (`#/arrange-trackers`, K431) Arrange trackers': in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have. `HOME_HREF` (`#/home`, K399) is Home's address: App writes the week's own in its place
@@ -179,7 +181,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       item page, the new tracker page, Ask, sign-up, reset or sign-in), the .dark class, clock
 │                       refresh, sync triggers (focus, visibility, online, minute tick,
 │                       storage), the planner-screens class (§6.6), the one ConfirmHost, and
-│                       on every page the keys H, B, M, Q, C, T, P, S, L and ? (K399), Q or X to
+│                       on every page the keys H, B, M, Q, C, T, R, P, S, L and ? (K399, K431), Q or X to
 │                       close the dialog on top (K395), and Esc
 │                       back from the pages opened from the week (useEscapeBack, K323)
 ├── ConfirmEmail.vue    a confirm-your-email link (#/confirm/<t>), signed in or out: confirms it
@@ -254,6 +256,10 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   └── ItemProgramme.vue  a programme activity's plan row (§8, K145): the step chart, the
 │                       activity's work chart under it (K180), and the activity's controls, in
 │                       place of PlanFields
+├── ArrangeTrackersPage.vue  the ArrangeTrackersPage card, at #/arrange-trackers (K431): in the
+│                       narrow PageDialog on a laptop, folded a page under AppPageHead; the live
+│                       trackers in order, each with a RowGrip (listArrange.ts), "Opens first" on
+│                       the one the app opens on; a move saves as the row is put down
 ├── NewTrackerPage.vue  the NewTrackerPage card, at #/new-tracker (K124, K322): on a laptop in the
 │                       PageDialog, the trackers list at its left and Cancel and Add tracker in its
 │                       foot; folded a page under AppPageHead (K397), Cancel and Add tracker at
@@ -520,7 +526,9 @@ habit's `measure` (K424) is `"light"` or `"count"`, and none is yes or no; only 
 1 to 20, and `unit`, a word of up to 20 characters (K428).
 
 - **The trackers:** `ordered` (by position, then id), `shown` (the ones the visible week shows,
-  `showsIn`, in that order), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
+  `showsIn`, in that order), `live` (the ones not gone by today's week: what New tracker and Arrange
+  trackers list, their lines from `useTrackerLine`), `arrangeTrackers` (a new order of the live ones,
+  the ended ones after them, K431), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
   entry; an id not loaded yet reads as its fixed kind for the first three) and `dailyTarget`
   (the tracker's, null for cardio; the kind's default until the trackers load).
 - **A tracker's week:** `plansOf`, `logOf`, `itemsOf` (its own plan, the one it carries forward,
@@ -1275,10 +1283,12 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   consumer says (`close-auto-focus`: App's `sheetClosed`, Menu or the activity's name). Escape closes it, after a field's own Escape: the name puts back a changed name
   (K262) and Arranging ends first; Escape in a name with nothing to put back asks ItemPage's
   `close`, which App answers with `closeSheet`.
-  **The address.** App's `sheet` is `item`, `new`, `tracker` or null, from the address, and the
+  **The address.** App's `sheet` is `item`, `new`, `tracker`, `arrange`, `settings`, `profile` or null, from the address, and the
   dialog opens once the data is here, signed in, with no link's screen in front. `#/new-tracker` is
   `tracker` only when the window isn't folded (`inDialog`, App's `folded` media query); folded it
-  stays the New tracker page. The dialog opens over `base`, the
+  stays the New tracker page. `#/arrange-trackers` is `arrange` by the same rule (K431). The week
+  under it keeps its tracker on show as the order changes, and rests on it again as the dialog
+  closes, since the browser's Back puts the old scroll position back. The dialog opens over `base`, the
   address of the page on screen: the week as a rule. The dialog's history entry notes that page's
   address under `trackerPanelOver` (`markPanelOver`), so a reload, Back and Forward put the dialog
   over the same page; an address from outside, with none noted, has the week under it. `closeSheet`
@@ -1312,7 +1322,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   `overscroll-behavior-x: none` on the root while the week is mounted), so Back and Forward don't
   fire, and `SidewaysSwipe` moves one week a swipe once it has gone 40px, ignoring its momentum
   with screenSprint's `MomentumWatch` by speed alone (`clicks` false: a late step merged while
-  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H for the first tracker, B for back, M and Q for the sidebar, C, T, P and S for their pages (K399), L for Settings on Labs (K396)
+  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H for the first tracker, B for back, M and Q for the sidebar, C, T, R, P and S for their pages (K399, K431), L for Settings on Labs (K396)
   and ? for the list of every shortcut (`ShortcutsDialog`, its content `shortcutList` in
   `src/lib/shortcutList.ts`, K383), signed in, on every page. `ownedElsewhere` leaves a key alone in a field,
   with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. In a dialog, App's Q and X press its ×, or, where the activity modal on a laptop has none, PageDialog's unseen close in its place (`dialogForKey`, `closeDialog`, K395, K404); a dialog with neither gets an Escape. Esc goes
@@ -1837,9 +1847,11 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `bar-sidebar-toggle` and on a short screen `line-sidebar-toggle-<id>`; Save `bar-done` and on a
   short screen `line-done-<id>`, and Edit plan's week there `bar-pull-<id>`. The sidebar's items
   are `sidebar-add`, `sidebar-edit-plan`, `sidebar-delete-<id>`, `sidebar-new-tracker`,
+  `sidebar-arrange-trackers`,
   `sidebar-programmes`, `sidebar-home` (every page but the week, K398), `sidebar-ask`, `sidebar-progress`, `sidebar-settings`, `sidebar-print`
   and `sidebar-profile` (K369). The new tracker page
-  `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`.
+  `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`. Arrange
+  trackers `arrange-trackers-page`, with `opens-first` and `arrange-trackers-said`.
 - **Settings, Profile and Ask** are pages of their own (`#/settings` with its tabs' `#/settings/<tab>`, `#/profile`, `#/ask`), outside the screens and with
   no bar (K52). On a laptop Settings and Profile open in the PageDialog instead (K339): × closes
   them, and Esc, Back and the scrim close them too. Folded, and Ask always, each starts with AppPageHead (K397): Menu, the way back named by the tracker the week will rest
@@ -1950,7 +1962,8 @@ nothing slides or settles.
 An activity's page arranges its sections the same way (K334). `src/composables/carry.ts` holds
 the parts a row and a tile share: the press that follows the pointer (`followPress`), the keys
 (`carryKey`), the edge scroll step, the slide (`slideFrom`) and the live region (`useAnnouncer`).
-`src/composables/tileArrange.ts` (`useTileArrange`) measures the page's columns and tiles at a
+Arrange trackers' one plain list has its own, `src/composables/listArrange.ts` (`useListArrange`,
+K431), on the same `carry.ts`. `src/composables/tileArrange.ts` (`useTileArrange`) measures the page's columns and tiles at a
 press, moves the other tiles by `translate` to open a dashed slot, and on the drop saves
 `placeSection(arrangement, key, column, index)` (`src/lib/itemSections.ts`). Its keys carry a
 preview moved by `stepSection`. Its `shown` option maps every arrangement it reads or makes to the
@@ -2107,7 +2120,8 @@ in the outbox:
   below);
 - `tracker-create`: a tracker made here, `POST /api/trackers` with its own `id` (from `newId`),
   `name`, `kind` and the `week` it starts in, so sending it again returns the stored one. The
-  server places it last: its position is taken here, and a name or daily target changed since is
+  server places it last: its position is taken here, unless Arrange trackers has put it before a
+  tracker the server had already (K431), and a place, a name or daily target changed since is
   queued as a patch;
 - `tracker-patch`: a tracker's `name`, `position` and `dailyTarget`, `PATCH /api/trackers/<id>`
   with the revision last seen; a 409 brings the server's copy in, with a notice, as for a plan;

@@ -9,7 +9,15 @@
 // its sidebar is a column per group (K374, mockup 261222-landscape-sidebar). Measured in a real
 // layout.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { type MockState, callUpBar, namesOn, openApp, settle, sidebarSettled } from './support'
+import {
+  type MockState,
+  callUpBar,
+  namesOn,
+  openApp,
+  openSidebar,
+  settle,
+  sidebarSettled,
+} from './support'
 
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
 const bar = (page: Page) => page.locator('[data-slot="bar"]')
@@ -178,6 +186,7 @@ for (const { width, height } of [
         /^Ask/,
         'Progress',
         /^New tracker/,
+        /^Arrange trackers/,
         /^Programmes library/,
         /^Delete tracker/,
         /^Print…/,
@@ -207,23 +216,13 @@ for (const { width, height } of [
       expect(icons[0]).toBe(icons[1])
       expect(icons[1]).toBe(icons[2])
       // Clear of Close and of the group above: the sidebar's space over each heading.
-      const gaps = await page.evaluate(() => {
-        // Close's line ends where the groups start; the button reaches 2px past it as it grows.
-        const body = document.querySelector('[data-slot="sidebar-body"]')!
-        const last = document.querySelector('[data-testid="sidebar-progress"]')!
-        const [first, second] = document.querySelectorAll('[data-slot="sidebar-heading"]')
-        return [
-          first!.getBoundingClientRect().top - body.getBoundingClientRect().top,
-          second!.getBoundingClientRect().top - last.getBoundingClientRect().bottom,
-        ].map(Math.round)
-      })
-      // 40px and 56px (K375); a window too short for them takes from both, down to 16px.
-      if (height >= 800) expect(gaps).toEqual([40, 56])
-      else {
-        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(16)
-        expect(gaps[0]).toBeLessThanOrEqual(40)
-        expect(gaps[1]).toBeLessThanOrEqual(56)
-      }
+      // 40px and 56px (K375); a window too short for them takes from both, down to 16px, before
+      // the items scroll.
+      const { gaps, over } = await headingSpace(page)
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(16)
+      expect(gaps[0]).toBeLessThanOrEqual(40)
+      expect(gaps[1]).toBeLessThanOrEqual(56)
+      if (height >= 800) expect(over).toBe(0)
       // The press on Edit plan, and in the same frame the bar and the page: neither moves. Menu
       // and Save are near the same width, so the name stays near the page's middle.
       const playing = await page.evaluate(async () => {
@@ -731,7 +730,7 @@ test.describe('a short screen, 844×390', () => {
     }
     // Every item whole in the window, 44px tall, and the one at its centre.
     const items = sidebar(page).locator('[data-slot="sidebar-item"]')
-    expect(await items.count()).toBe(10)
+    expect(await items.count()).toBe(11)
     for (const one of await items.all()) {
       const box = (await one.boundingBox())!
       const name = (await one.textContent())!.trim()
@@ -949,4 +948,30 @@ test.describe('a phone on its side, 844×390, a long name', () => {
     await callUpBar(page)
     await whole(['line-sidebar-toggle-exercise', 'bar-pull-exercise', 'line-done-exercise'])
   })
+})
+/** The space over the sidebar's first two headings, and how far its items are over their room. */
+function headingSpace(page: Page): Promise<{ gaps: number[]; over: number }> {
+  return page.evaluate(() => {
+    // Close's line ends where the groups start; the button reaches 2px past it as it grows.
+    const body = document.querySelector('[data-slot="sidebar-body"]')!
+    const last = document.querySelector('[data-testid="sidebar-progress"]')!
+    const [first, second] = document.querySelectorAll('[data-slot="sidebar-heading"]')
+    return {
+      gaps: [
+        first!.getBoundingClientRect().top - body.getBoundingClientRect().top,
+        second!.getBoundingClientRect().top - last.getBoundingClientRect().bottom,
+      ].map(Math.round),
+      over: body.scrollHeight - body.clientHeight,
+    }
+  })
+}
+
+test('the sidebar’s headings have 40px and 56px over them where the window is tall enough (K375)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1080 })
+  await openApp(page, { seed: seed(), ask: true })
+  await openSidebar(page)
+  await sidebarSettled(page)
+  expect(await headingSpace(page)).toEqual({ gaps: [40, 56], over: 0 })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, ref, useId, useTemplateRef } from 'vue'
 import { useTrackersStore } from '@/stores/trackers'
-import { useSyncStore } from '@/stores/sync'
+import { useTrackerLine } from '@/composables/trackerLine'
 import { BODY, H2, ROW } from '@/lib/itemPage'
 import { leaveForWeek } from '@/lib/routes'
 import { MAX_TRACKERS, MAX_TRACKER_NAME } from '@/lib/trackers'
@@ -25,7 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const trackers = useTrackersStore()
-const sync = useSyncStore()
+const lineOf = useTrackerLine()
 const root = useTemplateRef<HTMLElement>('root')
 const ids = { name: useId(), kind: useId(), list: useId(), form: useId() }
 
@@ -50,38 +50,15 @@ const kindInfo = computed(() => TRACKER_TYPES[kind.value])
  */
 const added = ref<string | null>(null)
 
-/** "1 activity", "7 activities", "no activities". */
-function activities(n: number): string {
-  return n === 0 ? 'no activities' : n === 1 ? '1 activity' : `${n} activities`
-}
-
 /**
  * The account's trackers, in the week's order (K322, Q3 A): each with its kind, then its size in
- * the week on show, or for a programme's, where its run is. Deleted ones are left out, and so is
- * the one just added, which the last entry still shows.
+ * the week on show, or for a programme's, where its run is. Deleted ones and programmes that are
+ * over are left out, and so is the one just added, which the last entry still shows.
  */
 const listed = computed(() =>
-  trackers.ordered
-    .filter((t) => t.endWeek === null && t.id !== added.value)
-    .map((t) => {
-      const kindLabel = TRACKER_TYPES[t.kind].label
-      if (!trackers.isProgramme(t.id))
-        return {
-          id: t.id,
-          name: t.name,
-          line: `${kindLabel} · ${activities(trackers.itemsOf(t.id).length)}`,
-        }
-      const run = sync.runs[t.id]
-      const where =
-        run?.week != null
-          ? `, week ${run.week} of ${run.weeks}`
-          : run?.status === 'ended'
-            ? ', ended'
-            : run?.status === 'upcoming'
-              ? ', not started'
-              : ''
-      return { id: t.id, name: t.name, line: `${kindLabel} · a programme${where}` }
-    }),
+  trackers.live
+    .filter((t) => t.id !== added.value)
+    .map((t) => ({ id: t.id, name: t.name, line: lineOf(t) })),
 )
 
 /** Leaves New tracker: the dialog closes, or the page goes back to the week. */

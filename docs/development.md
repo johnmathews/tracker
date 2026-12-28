@@ -639,6 +639,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   card says an ended demo was deleted, and the device holds none of its data; and axe finds
   nothing, and nothing scrolls sideways, on the sign-in card and on the week with the notice, in
   both themes.
+- `arrange-trackers.spec.ts`: Arrange trackers (K431). On a laptop a modal: a mouse drag puts a
+  tracker first, "Opens first" moving with the place, the week behind stays on its tracker, and after a
+  reload the app opens on the new first one; R opens it, and the keyboard moves, puts back and puts
+  down. On a phone a page, moved by a finger with the page still. axe in both themes, at rest and
+  with a tracker picked up.
 - `trackers.spec.ts`: the account's own trackers (K122–K126). The sidebar's New tracker opens New
   tracker, a modal on a laptop (K322, K369); a new tracker shows last with its name, focus back on
   Edit plan's Menu (K373), the sidebar's Delete tracker naming it (K316), and the tracker before it
@@ -844,6 +849,9 @@ listed in [api.md](api.md) §10):
   show.
 - `src/composables/__tests__/useMediaQuery.spec.ts`: the media query's match, its updates, the
   listener removed with the scope, and a browser without `matchMedia`.
+- `src/components/__tests__/ArrangeTrackersPage.spec.ts`: Arrange trackers (K431): which trackers it
+  lists and their lines, "Opens first", a drag with its landing places, Escape, a cancelled touch, an
+  order changed under it, the keyboard with each step said, and what `arrangeTrackers` refuses.
 - `src/composables/__tests__/tileArrange.spec.ts`: an activity page's tiles dragged by their grips
   (K334), on measured boxes: no lift under 4px, a tile carried across with the others closing its
   gap and the slot under the plan, a gap opened in its own column, no save where it started,
@@ -1285,7 +1293,7 @@ listed in [api.md](api.md) §10):
   `fitBandName` keeping the title's size, dropping just enough, stopping at the section title's
   size, and measuring nothing for a name out of sight; the sidebar (K369, K372): a dialog with the
   tracker's items under its name, Manage trackers, then You at the foot, each key on its item (M and
-  Q on Menu; A, E, C, T, D, S and P; none on Print…), M and Q opening and closing it but not while typing or
+  Q on Menu; A, E, C, T, R, D, S and P; none on Print…), M and Q opening and closing it but not while typing or
   with a modifier, focus back where it was, E, A, P, T and S closing it and doing their work, Escape
   only closing it, D asking to remove the tracker on show and ? listing the shortcuts, with the
   sidebar open or not (K383), Ask at the foot with no tracker (K375, K376), Ask left out while the API doesn't answer and Progress on a tracker without one, Edit
