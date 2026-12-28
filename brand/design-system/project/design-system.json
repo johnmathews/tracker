@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-28T13:36:43Z",
+    "at": "2026-12-28T14:58:45Z",
     "via": "Claude Code",
-    "note": "K415 to K418: an activity's recommended days have their empty boxes in a colour of their own, Violet by default (seven recommended- tokens, foundations, DayMark, WeekGrid, RadioCard, SettingsPage), and are picked with the new DaysField (ItemPage, ActivityCard)."
+    "note": "K419: a recommended day has no colour while a programme's activity isn't running on it (WeekGrid). The Recommended row is drawn in the ActivityCard and ItemPage previews, and an activity not in the week shows its days as words (ItemPage)."
   },
   "layout": "files",
   "libraries": [],
