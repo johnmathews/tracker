@@ -370,7 +370,7 @@ function onKgBlur(): void {
       >
         <span
           :id="`${idBase}-goal-label`"
-          class="label flex text-ink"
+          class="label flex text-(length:--set-label) leading-[1.3] text-ink"
           :class="!narrow && [LINE, 'flex-none basis-(--label-col) items-center']"
           data-slot="plan-goal-label"
           >Goal</span

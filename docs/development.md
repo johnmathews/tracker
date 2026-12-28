@@ -238,8 +238,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   steps tick, cross, empty, a traffic light green, yellow and red with no symbol, and a count of 5
   yellow to 4 and green at 5, the inks read as painted and each day's words in its name. At 1280px
   and 375px the item's page makes a food a count of 5 cups, Measure on one line, a unit of "3" refused, and New tracker
-  offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day". At five
-  widths from 320px to 1280px the goal's sentence sits under Measure, each half on one line inside
+  offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day". At six
+  widths from 320px to 2240px the goal's sentence sits under Measure, each half on one line inside
   the tile (K428).
 - `recommended-days.spec.ts`: recommended days (K415 to K417). In both themes each of the seven
   colours draws an empty box's border on today and the days ahead, at the plain box's weight and at

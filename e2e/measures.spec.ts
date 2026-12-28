@@ -175,8 +175,9 @@ for (const [where, viewport] of [
   })
 }
 
-/** A laptop, an iPad held upright, and the three phones the plan is drawn on (K348). */
+/** A large screen, a laptop, an iPad held upright, and the three phones the plan is drawn on (K348). */
 for (const [width, height] of [
+  [2240, 1400],
   [1280, 900],
   [820, 1180],
   [390, 844],
@@ -201,13 +202,22 @@ for (const [width, height] of [
       const measure = (await page.getByRole('group', { name: 'Measure' }).boundingBox())!
       const at = (await goal(page).boundingBox())!
       expect(at.y, hash).toBeGreaterThan(measure.y + measure.height)
+      // The plan's labels are one size, whatever the page's.
+      const sizes = await page
+        .getByTestId('item-plan')
+        .locator(
+          '[data-slot="segmented-control-label"], [data-slot="plan-goal-label"], [data-slot="days-field"] > .label',
+        )
+        .evaluateAll((all) => all.map((el) => getComputedStyle(el).fontSize))
+      expect(sizes.length, hash).toBeGreaterThanOrEqual(2)
+      expect(new Set(sizes).size, `${hash} ${sizes.join()}`).toBe(1)
       // Each half is one line, and inside the tile.
       const tile = (await page.getByTestId('item-plan').boundingBox())!
       const halves = await goal(page).locator('[data-slot="plan-goal-part"]').all()
       expect(halves, hash).toHaveLength(parts)
       for (const half of halves) {
         const b = (await half.boundingBox())!
-        expect(b.height, hash).toBeLessThan(50)
+        expect(b.height, hash).toBeLessThan(width > 2000 ? 80 : 50)
         expect(b.x + b.width, hash).toBeLessThanOrEqual(tile.x + tile.width)
       }
       await expectNoSidewaysScroll(page)
