@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arrange trackers, full size</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="proto.css">
+<style>
+  body { margin: 0; padding: 12px; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); --candidate-row: 72px; --candidate-width: 720px; --candidate-tag-bg: var(--tile); --candidate-tag-ink: var(--ink); }
+  body[data-option="B"] { --candidate-tag-bg: transparent; --candidate-tag-ink: var(--ink-secondary); }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; align-items: center; }
+  .pick button, .pick a { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: transparent; color: var(--ink); font: 600 16px/22px var(--font-sans); cursor: pointer; }
+  .pick button[aria-pressed="true"] { background: var(--tile); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .pick button:focus-visible, .pick a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style></head><body data-option="A">
+<div class="pick"><button data-o="A" aria-pressed="true">A</button><button data-o="B" aria-pressed="false">B</button><button id="theme">Light or dark</button><a href="index.html">Back to the options</a></div>
+<div id="w"></div>
+<script src="proto.js"></script>
+<script>
+  const show = (o) => {
+    document.body.dataset.option = o
+    document.querySelectorAll('[data-o]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.o === o))
+    const w = document.createElement('div')
+    w.id = 'w'
+    Object.assign(w.dataset, { win: o, shape: innerWidth < 700 ? 'phone' : 'laptop', open: 'menu' })
+    document.getElementById('w').replaceWith(w)
+    mountWindow(w)
+  }
+  document.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => show(b.dataset.o)))
+  document.getElementById('theme').addEventListener('click', () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark' })
+  show('A')
+</script></body></html>

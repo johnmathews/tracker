@@ -1,0 +1,83 @@
+<title>Arrange trackers</title>
+<meta name="claude:search" content="A design mockup with two options for putting the trackers of a weekly tracker app in order. Every window is live: drag a row by its grip, or move it with the keyboard, on a laptop and a phone, in light and dark. The first tracker is the one the app opens on. Paper-like look with serif titles.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="proto.css">
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  
+  .panes.wide { grid-template-columns: minmax(0, 1fr); }
+  /* The sizes and the tag proposed, on each option and its panes. */
+  .option, .option [data-theme] {
+    --candidate-row: 72px; --candidate-width: 720px;
+    --candidate-tag-bg: var(--tile); --candidate-tag-ink: var(--ink);
+  }
+  #b, #b [data-theme] { --candidate-tag-bg: transparent; --candidate-tag-ink: var(--ink-secondary); }
+</style>
+<main class="mockup-page">
+<header class="mockup-head"><p class="caption mockup-meta">Mockup · 2026-12-28 · Notebook</p>
+<h1 class="title-1">Arrange trackers</h1>
+<p class="body">Where do you put your trackers in order? The first one in the list is the one the app opens on, in both options. The week and its screens stay as they are.</p>
+<p class="body">Every window is live. Drag a grip, or press Tab to reach it, then Space, the arrows and Space. “Open the app again” shows which tracker you land on. <a href="try.html">Try it at full size</a>, on your phone too.</p></header>
+<section class="option" id="a" data-recommended aria-labelledby="a-h">
+<div class="option-head"><h2 class="title-2" id="a-h">A. An Arrange trackers page</h2><span class="label option-tag">Option A</span></div>
+<p class="body">The sidebar’s Manage trackers group gets <b>Arrange trackers</b>, under New tracker, with the key <b>R</b>. It opens a dialog on a laptop and a page on a phone, as New tracker does. Each row has the grip Edit plan’s rows have, and a drop saves. The first row says “Opens first”.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A laptop. Drag a grip</p><div data-win="A" data-shape="laptop" data-open="arrange"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop. Drag a grip</p><div data-win="A" data-shape="laptop" data-open="arrange"></div></div></div><div class="panes"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win="A" data-shape="phone" data-open="arrange"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A phone</p><div data-win="A" data-shape="phone" data-open="arrange"></div></div></div><div class="panes"><div class="pane" data-theme="light"><p class="caption pane-label">Light. Where it is in the menu</p><div data-win="A" data-shape="phone" data-open="menu"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. Where it is in the menu</p><div data-win="A" data-shape="phone" data-open="menu"></div></div></div><ul class="measures caption"><li data-fg="var(--candidate-tag-ink)" data-bg="var(--candidate-tag-bg)" data-min="4.5">“Opens first” on its tag</li><li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">The grip and the row’s line, in the dialog</li><li data-fg="var(--ink-secondary)" data-bg="var(--canvas)" data-min="4.5">The same, on the phone’s page</li></ul></section>
+<section class="option" id="b" aria-labelledby="b-h">
+<div class="option-head"><h2 class="title-2" id="b-h">B. The trackers in the sidebar</h2><span class="label option-tag">Option B</span></div>
+<p class="body">The sidebar starts with your trackers. Press one to go to it, or drag its grip to move it. There is no other page. It costs room: with four trackers the menu scrolls on this laptop and on a phone, and each tracker you add makes it longer. A phone on its side has no column free for the list.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A laptop. Press a tracker, or drag its grip</p><div data-win="B" data-shape="laptop" data-open="menu"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop. Press a tracker, or drag its grip</p><div data-win="B" data-shape="laptop" data-open="menu"></div></div></div><div class="panes"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win="B" data-shape="phone" data-open="menu"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A phone</p><div data-win="B" data-shape="phone" data-open="menu"></div></div></div><ul class="measures caption"><li data-fg="var(--candidate-tag-ink)" data-bg="var(--tile)" data-min="4.5">“Opens first” on the tracker on show</li><li data-fg="var(--ink-secondary)" data-bg="var(--tile)" data-min="4.5">The grip on the tracker on show</li></ul></section>
+</main>
+<script src="proto.js"></script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>
