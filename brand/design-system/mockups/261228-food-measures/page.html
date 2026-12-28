@@ -1,5 +1,5 @@
 <title>Foods: yes or no, a traffic light, or a count</title>
-<meta name="claude:search" content="A design mockup of a weekly food tracker where each food is tracked as yes or no, a traffic light, or a count towards a daily target. Has a live week and plan to press, and options for the symbols and for what counts, in light and dark.">
+<meta name="claude:search" content="A design mockup of a weekly tracker for food and habits, where each item is tracked as yes or no, a traffic light, or a count towards a daily target. Has a live week and plan to press and a new Habits kind on the New tracker page, in light and dark.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="tokens.css">
 <!-- Written by gen.py from page.html. The cross is the one new drawing; every colour is a token. -->
@@ -47,7 +47,11 @@
   .bar fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .bar legend { float: left; margin-right: 8px; font-weight: 600; }
   .bar button { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 4px; background: var(--panel); color: var(--ink); cursor: pointer; }
   .bar button[aria-pressed="true"] { background: var(--tile-hover); box-shadow: inset 0 0 0 1.5px var(--ink); }
-  @media (max-width: 700px) { .pane { padding: 12px 6px; } .plan { padding: 14px 14px 18px; } .seg button { height: 44px; padding: 0 10px; } .nums input { height: 44px; } [data-live="wk"], [data-live="wk"] + br { display: none; } }
+  .nt { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 28px 24px; width: 640px; max-width: 100%; box-sizing: border-box; display: grid; gap: 10px; }
+  .nt h3 { margin: 0; font: 600 27px/34px var(--font-serif); } .nt .lb { font-size: 19px; line-height: 25px; font-weight: 600; margin: 8px 0 0; }
+  .nt .in { height: 60px; box-sizing: border-box; padding: 0 15px; border: 1px solid var(--control-border); border-radius: 4px; font-size: 19px; display: flex; align-items: center; }
+  .nt .seg button { height: 58px; padding: 0 22px; font-size: 19px; } .nt p { margin: 6px 0 0; font-size: 19px; line-height: 28px; }
+  @media (max-width: 700px) { .nt { padding: 16px; } .nt .seg button { height: 46px; padding: 0 14px; font-size: 16px; } .nt p, .nt .in { font-size: 18px; } .nt .in { height: 48px; } .pane { padding: 12px 6px; } .plan { padding: 14px 14px 18px; } .seg button { height: 44px; padding: 0 10px; } .nums input { height: 44px; } [data-live="wk"], [data-live="wk"] + br { display: none; } }
   @media (max-width: 560px) { .ln { grid-template-columns: 1fr; } }
 </style>
 
@@ -55,13 +59,14 @@
   <header class="mockup-head">
     <p class="caption mockup-meta">Mockup · 2026-12-28 · Tracker</p>
     <h1 class="title-1">Foods: yes or no, a traffic light, or a count</h1>
-    <p class="body">Each food’s page gets a Measure choice, as an exercise has. Yes or no is a tick or a cross. Traffic light is good, in between or bad. Count is a number a day with a target, such as 5 cups.</p>
+    <p class="body">Everything in a tracker that isn’t exercise gets a Measure choice on its page, as an exercise has. Yes or no is a tick or a cross. Traffic light is good, in between or bad. Count is a number a day with a target, such as 5 cups.</p>
     <p class="body">The foods you have now start as Yes or no and keep their marks. An empty box still means nothing was logged.</p>
+    <p class="body">Decided on 2026-12-28: a traffic light is its colour alone; only green counts towards the goals; it works in Food and in a new kind of tracker. Still open: the new kind’s name.</p>
   </header>
 
   <section class="option" id="try" aria-labelledby="try-h">
     <h2 class="title-2" id="try-h">Try it</h2>
-    <p class="body">Press a box to step it on. Hold it to step back. Press a food’s name to open its plan under the week, then change its Measure. The daily goal here is 2 foods, and a day that meets it turns green.</p>
+    <p class="body">Press a box to step it on. Hold it to step back. Press a name to open its plan under the week, then change its Measure. The daily goal here is 2, and a day that meets it turns green.</p>
     <div class="bar" id="bar"></div>
     <div class="panes">
       <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-live="wk"></div><br><div class="stage" data-live="ph"></div><div data-plan></div></div>
@@ -69,8 +74,15 @@
     </div>
   </section>
 
-  <section class="option" id="q1a" data-recommended aria-labelledby="q1a-h">
-    <h2 class="title-2">1. The traffic light’s box</h2>
+  <section class="option" id="q3" aria-labelledby="q3-h">
+    <h2 class="title-2" id="q3-h">3. The new kind (open: its name)</h2>
+    <p class="body">New tracker gets a fifth kind, for sleep, reading, mood and the like. I suggest <strong>Habits</strong>. Try the other names here; the words around it follow. You name the tracker itself anything you like.</p>
+    <div class="bar" id="names"></div>
+    <div class="panes"><div class="pane" data-theme="light" data-new></div><div class="pane" data-theme="dark" data-new></div></div>
+  </section>
+
+  <section class="option" id="q1a" aria-labelledby="q1a-h">
+    <h2 class="title-2">1. The traffic light’s box (decided: B)</h2>
     <div class="option-head"><h3 class="title-3" id="q1a-h" style="margin:0">A. A colour and a symbol</h3><span class="label option-tag">Option A</span></div>
     <p class="body">Good has a tick, in between a wave, bad a cross. The day still reads without the colour, in print or for someone who can’t tell red from green.</p>
     <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still="look" data-sym="on"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still="look" data-sym="on"></div></div></div>
@@ -87,7 +99,7 @@
   </section>
 
   <section class="option" id="q2a" data-recommended aria-labelledby="q2a-h">
-    <h2 class="title-2">2. What counts towards the goals</h2>
+    <h2 class="title-2">2. What counts towards the goals (decided: A)</h2>
     <p class="body">The same week, counted two ways. A cross or a red day never counts.</p>
     <div class="option-head"><h3 class="title-3" id="q2a-h" style="margin:0">A. Only green</h3><span class="label option-tag">Option A</span></div>
     <p class="body">A tick, a good day, or a count that reached its target. “Vegetables 7 times a week” then means seven good days.</p>
@@ -116,6 +128,11 @@
     { n: 'Water', m: 'count', goal: 7, day: 5, unit: 'cups', v: [5, 3, _, _, _, _, _] },
     { n: 'Fish', m: 'yes', goal: 2, day: 1, unit: 'portions', v: [X, G, _, _, _, _, _] },
   ]
+  const habits = () => [
+    { n: 'Reading', m: 'yes', goal: 5, day: 1, unit: 'pages', v: [G, X, _, _, _, _, _] },
+    { n: 'Sleep', m: 'count', goal: 7, day: 8, unit: 'hours', v: [8, 6, _, _, _, _, _] },
+    { n: 'Mood', m: 'light', goal: 5, day: 1, unit: 'times', v: [P, G, _, _, _, _, _] },
+  ]
   const still = () => { const f = foods(); f[0].v = [G, P, G, X, P, G, _]; f[1].v = [5, 5, 3, 6, 5, 2, _]; f[2].v = [X, G, X, X, G, X, _]; return f }
   const kindOf = (f, v) => (v === null ? null : f.m === 'count' ? (v >= f.day ? G : P) : v)
   const counts = (f, v, rule) => { const k = kindOf(f, v); return k === G || (k === P && rule === 'amber') }
@@ -139,17 +156,19 @@
 
   for (const el of document.querySelectorAll('[data-still]')) draw(el, still(), { rule: el.dataset.rule || 'green', sym: el.dataset.sym || 'on', sum: el.dataset.still === 'count' })
 
-  const s = { sym: 'on', rule: 'green', open: 1, fs: foods() }
+  const SETS = { food: foods(), habits: habits() }
+  const s = { sym: 'off', rule: 'green', open: 1, set: 'food', name: 'Habits', fs: SETS.food }
+  const ONE = { Habits: 'Habit', Daily: 'Daily', 'Check-ins': 'Check-in' }
   const live = () => document.querySelectorAll('[data-live]').forEach((el) => draw(el, s.fs, { ...s, kind: el.dataset.live, live: true, sum: true }))
   const plans = () => document.querySelectorAll('[data-plan]').forEach((el) => {
     const f = s.fs[s.open]
     const num = (k, l, c = '') => `<label class="${c}">${l}<input data-f="${k}" ${k === 'unit' ? 'maxlength="20"' : 'inputmode="numeric" maxlength="2"'} value="${esc(f[k])}"></label>`
-    el.innerHTML = `<div class="plan"><div><p class="ty">Food</p><p class="tt">${esc(f.n)}</p></div><h4>This week’s plan</h4><div class="nums">${f.m === 'count' ? num('day', 'A day') + num('unit', 'Unit', 'w') : ''}${num('goal', 'Times a week', 'w')}</div><div class="ln">Measure<div class="seg" role="group" aria-label="Measure">${MEASURES.map(([v, l]) => `<button type="button" data-m="${v}" aria-pressed="${f.m === v}">${l}</button>`).join('')}</div></div><p class="hint">${HINT[f.m]}</p></div>`
+    el.innerHTML = `<div class="plan"><div><p class="ty">${s.set === 'food' ? 'Food' : ONE[s.name]}</p><p class="tt">${esc(f.n)}</p></div><h4>This week’s plan</h4><div class="nums">${f.m === 'count' ? num('day', 'A day') + num('unit', 'Unit', 'w') : ''}${num('goal', 'Times a week', 'w')}</div><div class="ln">Measure<div class="seg" role="group" aria-label="Measure">${MEASURES.map(([v, l]) => `<button type="button" data-m="${v}" aria-pressed="${f.m === v}">${l}</button>`).join('')}</div></div><p class="hint">${HINT[f.m]}</p></div>`
   })
-  const GROUPS = [['Traffic light', 'sym', [['on', 'With symbols'], ['off', 'Colour alone']]], ['Counts', 'rule', [['green', 'Only green'], ['amber', 'Green and yellow']]]]
+  const GROUPS = [['Tracker', 'set', [['food', 'Food'], ['habits', 'The new kind']]]]
   const bar = document.getElementById('bar')
   const drawBar = () => { bar.innerHTML = GROUPS.map(([l, k, o]) => `<fieldset><legend>${l}</legend>${o.map(([v, n]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${s[k] === v}">${n}</button>`).join('')}</fieldset>`).join('') }
-  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const { k, v } = b.dataset; s[k] = v; drawBar(); live(); bar.querySelector(`[data-k="${k}"][data-v="${v}"]`).focus({ preventScroll: true }) })
+  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const { k, v } = b.dataset; s[k] = v; s.fs = SETS[s.set]; drawBar(); live(); plans(); bar.querySelector(`[data-k="${k}"][data-v="${v}"]`).focus({ preventScroll: true }) })
 
   const step = (r, i, way) => {
     const f = s.fs[r], v = f.v[i]
@@ -176,7 +195,13 @@
   })
   root.addEventListener('keydown', (e) => { const b = e.target.closest('.bx'); if (b && e.key === 'Backspace') { e.preventDefault(); press(b, -1) } })
   root.addEventListener('change', (e) => { const k = e.target.dataset.f; if (!k) return; const f = s.fs[s.open]; if (k === 'unit') f.unit = e.target.value.trim() || f.unit; else { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= (k === 'goal' ? 7 : 20)) f[k] = n } plans(); live() })
-  drawBar(); live(); plans()
+  const names = document.getElementById('names')
+  const kinds = () => {
+    names.innerHTML = `<fieldset><legend>Name</legend>${Object.keys(ONE).map((n) => `<button type="button" data-n="${n}" aria-pressed="${s.name === n}">${n}</button>`).join('')}</fieldset>`
+    document.querySelectorAll('[data-new]').forEach((el) => { el.innerHTML = `<div class="nt"><h3>New tracker</h3><div class="lb">Name</div><div class="in">Evenings</div><div class="lb">Kind</div><div class="seg" aria-hidden="true">${['Strength', 'Cardio', 'Food', 'Mobility', s.name].map((n) => `<button type="button" tabindex="-1" aria-pressed="${n === s.name}">${n}</button>`).join('')}</div><p>Log yes or no, a traffic light or a count.</p><p class="hint">Its empty week says “Add ${s.name === 'Daily' ? 'item' : ONE[s.name].toLowerCase()}”. Its daily goal is “${s.name === 'Daily' ? 'Items' : s.name} a day”.</p></div>` })
+  }
+  names.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; s.name = b.dataset.n; kinds(); plans(); names.querySelector(`[data-n="${s.name}"]`).focus({ preventScroll: true }) })
+  drawBar(); live(); plans(); kinds()
 })()
 </script>
 <!--MEASURES-->
