@@ -2,7 +2,7 @@ A small whole number changed one step at a time: a minus button, the value, and 
 
 ## Use
 
-- One 44px-tall group with a 1px `control-border` outline and `radius-md`. The buttons are 44px wide with 20px Lucide `minus` and `plus` icons in `ink`; the value sits between them in the `body-large` size at weight 600 with `tabular-nums`, so the width never jumps. In dialogs it takes the page's `--set-*` size instead, 60u tall (48px folded), its type at 19u (K51, K55). On Edit plan's title lines it is max(44px, 40u), its value at max(17px, 17u) (K62), and reads "4 per day" with its label hidden (K63).
+- One 44px-tall group with a 1px `control-border` outline and `radius-md`. The buttons are 44px wide with 20px Lucide `minus` and `plus` icons in `ink`; the value sits between them in the `body-large` size at weight 600 with `tabular-nums`, so the width never jumps. In dialogs it takes the page's `--set-*` size instead, 60u tall (48px folded), its type at 19u (K51, K55). In Settings' dialog on a laptop or desktop it is 36u tall with 16u type (K411). On Edit plan's title lines it is max(44px, 40u), its value at max(17px, 17u) (K62), and reads "4 per day" with its label hidden (K63).
 - A visible label above in `label` style, tied with `aria-labelledby` on the `role="group"`. The value is an `output` with `aria-live="polite"`, so each step is announced.
 - For small bounded counts: **Exercises a day** and **Foods a day** on Edit plan's title lines (1 to 8, K56), and **Times a week** in the exercise's and the food's dialogs (0 to 7). For numbers people type faster than they tap (weight, reps above 20), use a TextField with `inputmode`.
 - Never `pen` for the value; it is a setting, not a result.

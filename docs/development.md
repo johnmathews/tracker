@@ -1160,7 +1160,9 @@ listed in [api.md](api.md) §10):
   foods), and back on the numbers return; an off read from the account goes with the next settings
   write. Week view (K243) saves with the account. Shade even weeks (K301) is a Switch under
   Appearance, off by default, with its hint; turned on it saves with the account and survives a
-  reload, and an on in the cache shows while the server is out of reach. Then Export and Import with Ask's history (the server's conversations in the file, none
+  reload, and an on in the cache shows while the server is out of reach. Labs' Interface size (K410)
+  is first, at 100%; each press shows at once and the page resizes 600ms after the last, in one write;
+  closing Settings applies a press still waiting, unless the account has changed. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,

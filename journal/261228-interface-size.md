@@ -32,3 +32,20 @@ Mockup `261228-ui-scale` put two questions, and he picked A for both:
 ## 5. Shipped
 
 John tried it on the local stack, on a copy of the data, and approved it. It went to `main` in one push.
+
+## 6. After it shipped
+
+An audit of the docs against the code, run once the change was live, found eight passages to correct.
+The app was right in each case.
+
+- The README didn't name Interface size.
+- K411 and the SettingsPage card said the dialog's tabs keep their size. Only the rows' height does:
+  the tab names and the title shrink with the rest.
+- Six component cards gave sizes or a scale without the new exception: Tabs, TextField,
+  SegmentedControl, Button, Stepper and WeekGrid.
+
+## 7. What is deliberately not done
+
+- Profile, also a dialog on a laptop, keeps its larger text at 100%. The question John answered was
+  about Settings only.
+- Phones and tablets have no size setting. John asked about the browser's zoom on a desktop.

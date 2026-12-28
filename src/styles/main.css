@@ -1351,8 +1351,8 @@ table[data-slide-copy] > tbody > tr > th {
 }
 /*
  * Settings' dialog at the activity modal's sizes (K411, mockup 261228-ui-scale, Q2 A), on a laptop
- * or desktop: 16u words, 36u controls, 14u captions under them. Its width, its tabs' rows and its
- * head keep theirs. A touch screen and a folded page keep the week's sizes (K51).
+ * or desktop: 16u words, the tabs' names too, 36u controls, 14u captions under them, 20u headings and
+ * title. Its width, its tab rows' height and × keep theirs. A touch screen and a folded page keep the week's sizes (K51).
  */
 @media screen and (hover: hover) and (pointer: fine) and (width >= 760px) and (orientation: landscape),
   screen and (hover: hover) and (pointer: fine) and (width >= 1000px) {

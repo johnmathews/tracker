@@ -159,8 +159,9 @@
 - **Settings** opens as a dialog over the week on a laptop, with its tabs down the left, and as a page on a phone. It sets how marks are drawn (Squiggles, Filled in, Ticks, Stamped ticks,
   Faces or Stamped faces), the theme (System, Light or Dark), the Week view and Shade even weeks. It has the **Daily goal** switch,
   which turns the daily targets and green days on or off on every device. It also holds export and
-  import, and the Claude connections. **Labs** holds designs still being tried: Activity names and Sidebar text set
-  the size of each on a laptop or desktop, Activity sections
+  import, and the Claude connections. **Labs** holds designs still being tried: Interface size makes
+  the text, buttons and dialogs smaller or larger on a laptop or desktop and leaves the day boxes as
+  they are, Activity names and Sidebar text set the size of each there, Activity sections
   picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, and Today's highlight fills today's day name in a colour of your choice. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`.
