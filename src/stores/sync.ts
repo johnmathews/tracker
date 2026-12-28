@@ -737,6 +737,7 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.todayBorder !== ls.todayBorder ||
     bs.nameSize !== ls.nameSize ||
     bs.sidebarSize !== ls.sidebarSize ||
+    bs.uiSize !== ls.uiSize ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
     // No key and `{}` are both every page as it comes (K66).
@@ -1005,11 +1006,12 @@ export const useSyncStore = defineStore('sync', () => {
   function headerLabs(): Pick<KnownSettings, 'todayBorder'> {
     return planner.todayBorderKnown ? { todayBorder: planner.todayBorder } : {}
   }
-  /** The two text sizes to send and compare (K391), each once known, as `restPicks`. */
-  function textSizes(): Pick<KnownSettings, 'nameSize' | 'sidebarSize'> {
+  /** The text sizes (K391) and the interface's (K410) to send and compare, each once known. */
+  function sizes(): Pick<KnownSettings, 'nameSize' | 'sidebarSize' | 'uiSize'> {
     return {
       ...(planner.nameSizeKnown ? { nameSize: planner.nameSize } : {}),
       ...(planner.sidebarSizeKnown ? { sidebarSize: planner.sidebarSize } : {}),
+      ...(planner.uiSizeKnown ? { uiSize: planner.uiSize } : {}),
     }
   }
 
@@ -1051,7 +1053,7 @@ export const useSyncStore = defineStore('sync', () => {
         ...groupLayout(),
         ...iconNames(),
         ...headerLabs(),
-        ...textSizes(),
+        ...sizes(),
         goals: planner.goals,
         limits: planner.limits,
         itemSections: planner.itemSections,
@@ -1393,7 +1395,7 @@ export const useSyncStore = defineStore('sync', () => {
       ...groupLayout(),
       ...iconNames(),
       ...headerLabs(),
-      ...textSizes(),
+      ...sizes(),
       ...(planner.goalsKnown ? { goals: planner.goals } : {}),
       ...(planner.limitsKnown ? { limits: planner.limits } : {}),
     })
@@ -1935,6 +1937,8 @@ export const useSyncStore = defineStore('sync', () => {
         planner.nameSizeKnown,
         planner.sidebarSize,
         planner.sidebarSizeKnown,
+        planner.uiSize,
+        planner.uiSizeKnown,
         planner.goals,
         planner.limits,
         planner.itemSections,

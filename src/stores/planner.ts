@@ -42,6 +42,7 @@ import {
   type TodayBorder,
   DEFAULT_NAME_SIZE,
   DEFAULT_SIDEBAR_SIZE,
+  DEFAULT_UI_SIZE,
   isTextSize,
   type WeekView,
   parsePressAnimation,
@@ -189,6 +190,9 @@ export const usePlannerStore = defineStore('planner', () => {
   /** Whether each is known, as `weekViewKnown`: the default until then, and not sent. */
   const nameSizeKnown = ref(false)
   const sidebarSizeKnown = ref(false)
+  /** The whole interface's size on a laptop or desktop (Settings › Labs, K410), the same way. */
+  const uiSize = ref(DEFAULT_UI_SIZE)
+  const uiSizeKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -569,6 +573,10 @@ export const usePlannerStore = defineStore('planner', () => {
       sidebarSize.value = settings.sidebarSize
       sidebarSizeKnown.value = true
     }
+    if (settings?.uiSize !== undefined) {
+      uiSize.value = settings.uiSize
+      uiSizeKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -610,6 +618,8 @@ export const usePlannerStore = defineStore('planner', () => {
     nameSizeKnown.value = false
     sidebarSize.value = DEFAULT_SIDEBAR_SIZE
     sidebarSizeKnown.value = false
+    uiSize.value = DEFAULT_UI_SIZE
+    uiSizeKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -722,6 +732,13 @@ export const usePlannerStore = defineStore('planner', () => {
     sidebarSizeKnown.value = true
     settingsSaved.value = true
   }
+  /** The whole interface's size, from Settings › Labs (K410); it syncs. */
+  function setUiSize(next: number): void {
+    if (!isTextSize(next) || (uiSizeKnown.value && next === uiSize.value)) return
+    uiSize.value = next
+    uiSizeKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -759,6 +776,7 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(todayBorderKnown.value ? { todayBorder: todayBorder.value } : {}),
       ...(nameSizeKnown.value ? { nameSize: nameSize.value } : {}),
       ...(sidebarSizeKnown.value ? { sidebarSize: sidebarSize.value } : {}),
+      ...(uiSizeKnown.value ? { uiSize: uiSize.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -847,6 +865,9 @@ export const usePlannerStore = defineStore('planner', () => {
     sidebarSize,
     sidebarSizeKnown,
     setSidebarSize,
+    uiSize,
+    uiSizeKnown,
+    setUiSize,
     otherWeek,
     windowLength,
     rolling,

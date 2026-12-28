@@ -178,6 +178,7 @@ function onCloseAutoFocus(event: Event): void {
       <DialogContent
         data-slot="page-dialog"
         :data-compact="compact ? '' : undefined"
+        :data-split="split ? '' : undefined"
         :data-section-look="sectionLook"
         aria-modal="true"
         :aria-describedby="undefined"

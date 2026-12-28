@@ -247,10 +247,18 @@
    which App.vue puts on <html>. The sets, reps and notes shrink with the names (K392) and never grow past
    their size. Least sizes: a name and its details 16px, the sidebar's words 14px, its icons 20px.
    The sidebar is narrower there too, whatever its text's size (K394).
-   A mouse or trackpad and an unfolded page only, so a phone, a tablet and paper keep theirs. */
+   A mouse or trackpad and an unfolded page only, so a phone, a tablet and paper keep theirs.
+   The whole interface's size (K410, mockup 261228-ui-scale) is a share of `--u`, picked there too:
+   text, controls, margins and dialogs follow it, down to each one's least size and never past
+   `--u`'s own least. The rows and boxes keep `--g`, so they stay as big as the window allows, as
+   they do under the browser's own zoom. */
 @media screen and (hover: hover) and (pointer: fine) and (width >= 760px) and (orientation: landscape),
   screen and (hover: hover) and (pointer: fine) and (width >= 1000px) {
   :root {
+    --u: max(
+      0.75px,
+      calc(clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 1.6px) * var(--ui-share, 1))
+    );
     --name-text: max(16px, calc(var(--fs-name) * var(--name-share, 0.9)));
     --detail-text: max(16px, calc(var(--fs-chip) * min(1, var(--name-share, 0.9))));
     --side-text: max(14px, calc(var(--set-label) * var(--side-share, 0.75)));
@@ -1203,9 +1211,9 @@ table[data-slide-copy] > tbody > tr > th {
   height: var(--set-control);
   font-size: calc(var(--set-label) * 1.25);
 }
-/* A percentage (K391) needs room for "100%". */
+/* A percentage (K391) needs room for "100%", by its text too where the control is small (K411). */
 [data-slot='settings-page'] [data-slot='stepper'] > [data-percent] input {
-  width: calc(var(--set-control) * 1.5);
+  width: max(calc(var(--set-control) * 1.5), calc(var(--set-label) * 3.8));
 }
 :is(
     [data-slot='settings-page'],
@@ -1339,6 +1347,25 @@ table[data-slide-copy] > tbody > tr > th {
   }
   [data-slot='plan-fields'] [data-slot='segmented-control-label'] {
     flex-basis: 100%;
+  }
+}
+/*
+ * Settings' dialog at the activity modal's sizes (K411, mockup 261228-ui-scale, Q2 A), on a laptop
+ * or desktop: 16u words, 36u controls, 14u captions under them. Its width, its tabs' rows and its
+ * head keep theirs. A touch screen and a folded page keep the week's sizes (K51).
+ */
+@media screen and (hover: hover) and (pointer: fine) and (width >= 760px) and (orientation: landscape),
+  screen and (hover: hover) and (pointer: fine) and (width >= 1000px) {
+  [data-slot='page-dialog'][data-split] {
+    --set-h2: max(20px, calc(var(--u) * 20));
+    --set-label: max(16px, calc(var(--u) * 16));
+    --set-text: max(16px, calc(var(--u) * 16));
+    --set-caption: max(14px, calc(var(--u) * 14));
+    --set-control: max(36px, calc(var(--u) * 36));
+    --set-control-pad: max(12px, calc(var(--u) * 14));
+    --set-icon: max(20px, calc(var(--u) * 20));
+    --set-gap: calc(var(--u) * 20);
+    --set-sec-y: calc(var(--u) * 22);
   }
 }
 /*

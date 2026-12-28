@@ -187,7 +187,7 @@ Every reader keeps these rules:
 | `oauth_retired`     | `(grant_id, refresh_hash)`          | the hashes of a grant's replaced refresh tokens, kept so a reused one is recognised                                                                                                                                                                                                                                                                            |
 | `oauth_codes`       | `code_hash`                         | `grant_id`, `client_id`, `redirect_uri`, `code_challenge`, `resource`, `expires_at`, `redeemed_at`: one authorization code                                                                                                                                                                                                                                     |
 | `oauth_access`      | `token_hash`                        | `grant_id`, `created_at`, `expires_at`: an access token                                                                                                                                                                                                                                                                                                        |
-| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336), `name_title` (0, 1 or NULL for not set, K350), `today_border` (`none`, `orange`, `pale-red`, `ink`, `violet`, `sand` or NULL for not set, no CHECK, K352), `today_fill` (0, 1 or NULL for not set, K353), `name_size` and `sidebar_size` (integers or NULL for not set, K391), `group_layout` (`name`, `section` or NULL for not set, K407) |
+| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336), `name_title` (0, 1 or NULL for not set, K350), `today_border` (`none`, `orange`, `pale-red`, `ink`, `violet`, `sand` or NULL for not set, no CHECK, K352), `today_fill` (0, 1 or NULL for not set, K353), `name_size` and `sidebar_size` (integers or NULL for not set, K391), `ui_size` (an integer or NULL for not set, K410), `group_layout` (`name`, `section` or NULL for not set, K407) |
 | `plans`             | `(user_id, section, week)`          | `items_json`, `days_json` (the week's day values, NULL for none: §3, Plans), `rev`                                                                                                                                                                                                                                                                             |
 | `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); `counts`: seven 5-bit counted sets (K198); see below                                                                                                                                                                                                                             |
 | `rest_days`         | `(user_id, section, week)`          | `days`: a 7-bit mask of the week's rest days, 0 to 127 (bit 0 is Monday), K218. `week` is a Monday. A week with no rest day has no row                                                                                                                                                                                                                         |
@@ -398,6 +398,10 @@ Version 33 adds the Labs tab's Activity group (K407, K408): `settings.group_layo
 with a CHECK that it is `name` or `section`. NULL is not set, as every saved settings row reads: the
 app shows the group in brackets after the activity's name. It only adds a column, so rolling the
 code back leaves it unused.
+
+Version 34 adds the Labs tab's Interface size (K410): `settings.ui_size`, a nullable integer with no
+CHECK, as version 32's. NULL, or a size outside the range, reads as not set. It only adds a column,
+so rolling the code back leaves it unused.
 
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
@@ -666,6 +670,8 @@ import applies a file's only where no settings are saved.
 from 70 to 110, the percent of its old size each text has on a laptop or desktop. They are saved,
 left out, exported and imported as `iconNames` is, each on its own; left out, the app reads 90 and 75. A
 body with a value outside that range, or not a whole number, keeps the saved one.
+`uiSize` is the Labs tab's Interface size (K410), the percent of its size the whole interface has on
+a laptop or desktop. It follows the same rules; left out, the app reads 100.
 `groupLayout` is the Labs tab's Activity group (K407, K408): `"name"` puts an activity's group in
 brackets after its name on the activity page, and `"section"` gives it a Group section of its own.
 It is saved, left out, exported and imported as `sectionLook` is; left out, the app reads `"name"`.
@@ -2383,7 +2389,8 @@ Tests sit in `api/tests/`:
   with its three values. The header Labs settings (K350, K352, K353) have three tests:
   `test_settings_carry_the_header_labs_settings_left_out_until_each_is_set`,
   `test_settings_without_the_header_labs_settings_keep_the_saved_ones` and
-  `test_header_labs_settings_export_and_import_into_unsaved_settings_only`.
+  `test_header_labs_settings_export_and_import_into_unsaved_settings_only`. Interface size (K410)
+  has `test_settings_carry_the_interface_size_and_keep_the_saved_one`.
 - `test_trackers.py`: the tracker endpoints (create, the client's id sent again, rename, move, the
   daily target, revisions and conflicts, 400s, 404s and the cap), the weeks a tracker shows in and
   Delete tracker keeping its history, writes checked against the user's trackers and validated by
@@ -2507,7 +2514,7 @@ Tests sit in `api/tests/`:
   row and value, leaves `name_title`, `today_border` and `today_fill` NULL (read as off, None and
   off), takes 0 and 1 only for the two switches, reads an unknown border as not set, runs again as
   a no-op, and, cut short after its first two columns, leaves schema 30 with none of the three and
-  runs whole on the next start.
+  runs whole on the next start. Step 34 keeps every saved setting and leaves `ui_size` NULL.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`

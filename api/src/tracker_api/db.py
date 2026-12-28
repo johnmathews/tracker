@@ -661,6 +661,13 @@ MIGRATIONS = [
     ALTER TABLE settings ADD COLUMN group_layout TEXT
         CHECK (group_layout IN ('name', 'section'));
     """,
+    # The size of the whole interface on a laptop or desktop, saved with the account (the Labs tab,
+    # K410): a whole percent of its size. NULL is not set, as every account already here reads:
+    # the app uses 100. No CHECK, as the text sizes (step 32). It only adds a column, so older code
+    # reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN ui_size INTEGER;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

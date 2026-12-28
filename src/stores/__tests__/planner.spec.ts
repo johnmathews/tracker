@@ -348,6 +348,24 @@ describe('planner store', () => {
     ])
   })
 
+  it('has the interface at 100% until the account’s size is known, sends only a known one, and takes none out of range (K410)', () => {
+    const s = usePlannerStore()
+    expect([s.uiSize, s.uiSizeKnown]).toEqual([100, false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect('uiSize' in s.portableSettings()).toBe(false)
+    s.setUiSize(75)
+    expect(s.savedSettings()).toMatchObject({ uiSize: 75 })
+    for (const other of [65, 115, 82.5, NaN]) s.setUiSize(other)
+    expect(s.uiSize).toBe(75)
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect(s.uiSize).toBe(75)
+    s.adopt({ accent: '#30d158', goals: '', limits: '', uiSize: 110 })
+    expect(s.uiSize).toBe(110)
+    s.clear()
+    expect([s.uiSize, s.uiSizeKnown]).toEqual([100, false])
+  })
+
   it('shows tiles until the account’s section look is known, and never sends the stand-in', () => {
     const s = usePlannerStore()
     expect([s.sectionLook, s.sectionLookKnown]).toEqual(['tiles', false])

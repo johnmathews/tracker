@@ -762,6 +762,8 @@ export class FakeApi {
         // The text sizes the same way (K391), with no default.
         nameSize: isTextSize(body.nameSize) ? body.nameSize : a.settings?.nameSize,
         sidebarSize: isTextSize(body.sidebarSize) ? body.sidebarSize : a.settings?.sidebarSize,
+        // The interface's size the same way (K410).
+        uiSize: isTextSize(body.uiSize) ? body.uiSize : a.settings?.uiSize,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

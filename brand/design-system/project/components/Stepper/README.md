@@ -7,7 +7,7 @@ A small whole number changed one step at a time: a minus button, the value, and 
 - For small bounded counts: **Exercises a day** and **Foods a day** on Edit plan's title lines (1 to 8, K56), and **Times a week** in the exercise's and the food's dialogs (0 to 7). For numbers people type faster than they tap (weight, reps above 20), use a TextField with `inputmode`.
 - Never `pen` for the value; it is a setting, not a result.
 
-- **A percentage** (`percent`, K391): the value reads "90%", in the field and to a screen reader, in steps of 5. Its field is wide enough for "100%": 64px, or 1.5 of the control's height at the page's size. In Settings › Labs, Activity names and Sidebar text stand side by side, 32px apart, and wrap on a phone.
+- **A percentage** (`percent`, K391): the value reads "90%", in the field and to a screen reader, in steps of 5. Its field is wide enough for "100%": 64px, or at the page's size the wider of 1.5 of the control's height and 3.8 of the label's size (K411). In Settings › Labs, Interface size stands alone (K410), and Activity names and Sidebar text stand side by side, 32px apart, and wrap on a phone.
 
 ## States
 

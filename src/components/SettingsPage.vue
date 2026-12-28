@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { Download, Upload } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useAskStore } from '@/stores/ask'
@@ -304,6 +313,31 @@ const sidebarSize = computed({
   get: () => store.sidebarSize,
   set: (size: number) => store.setSidebarSize(size),
 })
+/**
+ * Interface size (K410): the whole app's size on a laptop or desktop, a percent, saved with the
+ * account. The dialog resizes with it, which would slide − and + out from under the pointer, so the
+ * Stepper shows each press at once and the size takes effect once the presses pause. Closing
+ * Settings applies a pick still waiting, unless the account it was for has gone.
+ */
+const UI_SIZE_PAUSE_MS = 600
+const waitingUiSize = ref<number | null>(null)
+const uiSizeUser = session.user
+let uiSizeTimer: ReturnType<typeof setTimeout> | undefined
+const uiSize = computed({
+  get: () => waitingUiSize.value ?? store.uiSize,
+  set: (size: number) => {
+    waitingUiSize.value = size
+    clearTimeout(uiSizeTimer)
+    uiSizeTimer = setTimeout(applyUiSize, UI_SIZE_PAUSE_MS)
+  },
+})
+function applyUiSize(): void {
+  clearTimeout(uiSizeTimer)
+  if (waitingUiSize.value !== null && session.user === uiSizeUser)
+    store.setUiSize(waitingUiSize.value)
+  waitingUiSize.value = null
+}
+onBeforeUnmount(applyUiSize)
 /**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
  * RadioCard gives only its options' values, as Theme's SegmentedControl does.
@@ -702,10 +736,31 @@ async function confirmImport(data: ExportData): Promise<void> {
             <h2 :id="ids.labs" class="title-2 text-(length:--set-h2) leading-tight text-ink">
               Labs
             </h2>
-            <!-- Designs still being tried: the text sizes on a laptop (K391), the activity page's sections, in one of three looks, then
-               names under the bar's and the band's icons (K336), then the header experiment's two
-               settings, each on its own (K350, K363). -->
+            <!-- Designs still being tried: the interface's size on a laptop (K410), and the names'
+                 and the sidebar's shares of it (K391); the activity page's sections, in one of three
+                 looks, and its group; then names under the bar's and the band's icons (K336) and
+                 today's highlight (K363), each on its own. -->
             <div class="flex min-w-0 flex-col gap-(--set-gap)">
+              <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+                <Stepper
+                  v-model="uiSize"
+                  label="Interface size"
+                  lower-label="Smaller interface"
+                  raise-label="Larger interface"
+                  :min="MIN_TEXT_SIZE"
+                  :max="MAX_TEXT_SIZE"
+                  :step="TEXT_SIZE_STEP"
+                  percent
+                  data-testid="ui-size"
+                />
+                <p
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="ui-size-hint"
+                >
+                  The text, buttons and dialogs on every page. The day boxes keep their size. On a
+                  laptop or desktop only.
+                </p>
+              </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
                 <div class="flex flex-wrap gap-x-8 gap-y-4">
                   <Stepper

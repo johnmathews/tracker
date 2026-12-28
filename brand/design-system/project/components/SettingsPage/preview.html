@@ -192,6 +192,15 @@
   .stepper button:hover { background: var(--tile); }
   .stepper button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .stepper output { display: flex; align-items: center; justify-content: center; min-width: 64px; font: 600 17px/24px var(--font-sans); font-variant-numeric: tabular-nums; }
+  /* In the dialog, the activity modal's sizes (K411). */
+  .dlg h2 { font-size: 20px; line-height: 26px; }
+  .dlg .body-col { gap: 20px; }
+  .dlg .group { gap: 6px; }
+  .dlg .group > .label, .dlg .size > .label { font-size: 16px; line-height: 21px; }
+  .dlg .lede { font-size: 14px; line-height: 19px; }
+  .dlg .seg button { height: 34px; padding: 0 14px; font-size: 16px; line-height: 21px; }
+  .dlg .stepper { height: 36px; }
+  .dlg .stepper button { width: 36px; }
   /* The page's top line (PageHead card, K397): Menu, then the way back by name. */
   .ph-line { display: flex; align-items: center; gap: 4px; align-self: stretch; }
   .ph-line > svg { flex: none; width: 26px; height: 26px; color: var(--ink-secondary); }
@@ -297,6 +306,14 @@
     <section aria-labelledby="s-labs">
       <h2 class="title-2" id="s-labs">Labs</h2>
       <div class="body-col">
+        <!-- Interface size (K410): the whole app on a laptop or desktop, saved with the account. -->
+        <div class="field">
+          <div class="sizes">
+            <div class="size"><span class="label" id="g-ui">Interface size</span>
+              <div class="stepper" role="group" aria-labelledby="g-ui"><button type="button" aria-label="Smaller interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>100%</output><button type="button" aria-label="Larger interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+          </div>
+          <p class="lede caption hint">The text, buttons and dialogs on every page. The day boxes keep their size. On a laptop or desktop only.</p>
+        </div>
         <!-- Text sizes on a laptop or desktop (K391): a Stepper each, saved with the account. -->
         <div class="field">
           <div class="sizes">
@@ -354,8 +371,15 @@
       </div>
       <div class="part" role="tabpanel" aria-label="Labs" tabindex="0">
         <section aria-labelledby="d-labs">
-          <h2 class="title-2" id="d-labs" style="margin:0;font-size:27px;line-height:34px">Labs</h2>
+          <h2 class="title-2" id="d-labs">Labs</h2>
           <div class="body-col">
+            <div class="group">
+          <div class="sizes">
+            <div class="size"><span class="label" id="d-ui">Interface size</span>
+              <div class="stepper" role="group" aria-labelledby="d-ui"><button type="button" aria-label="Smaller interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>100%</output><button type="button" aria-label="Larger interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+          </div>
+              <p class="lede">The text, buttons and dialogs on every page. The day boxes keep their size. On a laptop or desktop only.</p>
+            </div>
             <div class="group">
           <div class="sizes">
             <div class="size"><span class="label" id="d-names">Activity names</span>
@@ -363,7 +387,7 @@
             <div class="size"><span class="label" id="d-side">Sidebar text</span>
               <div class="stepper" role="group" aria-labelledby="d-side"><button type="button" aria-label="Smaller sidebar text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>75%</output><button type="button" aria-label="Larger sidebar text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
           </div>
-              <p class="lede" style="font-size:16px;line-height:22px">A share of the size they had: 100% is the old size. On a laptop or desktop only.</p>
+              <p class="lede">A share of the size they had: 100% is the old size. On a laptop or desktop only.</p>
             </div>
             <div class="group">
               <span class="label" id="d-look">Activity sections</span>
@@ -372,7 +396,7 @@
                 <button type="button" aria-pressed="false" tabindex="-1">Dividers</button>
                 <button type="button" aria-pressed="false" tabindex="-1">Bands</button>
               </div>
-              <p class="lede" style="font-size:16px;line-height:22px">How the activity page sets its sections apart. Try each one on an activity.</p>
+              <p class="lede">How the activity page sets its sections apart. Try each one on an activity.</p>
             </div>
             <div class="group">
               <span class="label" id="d-group">Activity group</span>
@@ -380,7 +404,7 @@
                 <button type="button" aria-pressed="true" tabindex="0">Name line</button>
                 <button type="button" aria-pressed="false" tabindex="-1">Section</button>
               </div>
-              <p class="lede" style="font-size:16px;line-height:22px">Where an activity’s group shows: in brackets after its name, or as a section of its own.</p>
+              <p class="lede">Where an activity’s group shows: in brackets after its name, or as a section of its own.</p>
             </div>
           </div>
         </section>

@@ -3,6 +3,7 @@ import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-uti
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
+import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import { SETTINGS_KEY, type PortableSettings } from '@/lib/storage'
 import type { SettingsTab } from '@/lib/routes'
@@ -673,6 +674,58 @@ describe('Text sizes in Labs (K391)', () => {
     await settle()
     expect(share('--side-share')).toBe('0.8')
     expect(api.accounts.get(USER)!.settings).toMatchObject({ nameSize: 85, sidebarSize: 80 })
+  })
+})
+
+describe('Interface size in Labs (K410)', () => {
+  const size = () => doc().get('[data-testid="ui-size"]')
+  const shown = () => (size().get('input').element as HTMLInputElement).value
+  const share = () => document.documentElement.style.getPropertyValue('--ui-share')
+  const press = (name: string) =>
+    size().get(`button[aria-label="${name}"]`).trigger('click') as Promise<void>
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--ui-share')
+  })
+
+  it('is first in Labs, at 100%, with its hint, and sends nothing until a press', async () => {
+    await openSettings({ tab: 'labs' })
+    expect(doc().findAll('[data-slot="stepper"]')[0]!.attributes('data-testid')).toBe('ui-size')
+    expect([shown(), share()]).toEqual(['100%', '1'])
+    expect(doc().get('[data-testid="ui-size-hint"]').text()).toBe(
+      'The text, buttons and dialogs on every page. The day boxes keep their size. On a laptop or desktop only.',
+    )
+    expect(puts()).toEqual([])
+  })
+
+  it('shows each press at once, and resizes the page once they pause, in one write', async () => {
+    await openSettings({ tab: 'labs' })
+    for (let i = 0; i < 5; i++) {
+      await press('Smaller interface')
+      await vi.advanceTimersByTimeAsync(300)
+    }
+    expect([shown(), share()]).toEqual(['75%', '1'])
+    expect(puts()).toEqual([])
+    await vi.advanceTimersByTimeAsync(300)
+    await settle()
+    expect([shown(), share()]).toEqual(['75%', '0.75'])
+    expect(puts()).toHaveLength(1)
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ uiSize: 75 })
+  })
+
+  it('applies a press still waiting as Settings closes', async () => {
+    await openSettings({ tab: 'labs' })
+    await press('Smaller interface')
+    wrapper.unmount()
+    expect(usePlannerStore().uiSize).toBe(95)
+  })
+
+  it('drops a press still waiting when the account it was for has gone', async () => {
+    await openSettings({ tab: 'labs' })
+    await press('Smaller interface')
+    useSessionStore().user = 'someone-else'
+    wrapper.unmount()
+    expect(usePlannerStore().uiSize).toBe(100)
   })
 })
 

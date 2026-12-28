@@ -879,6 +879,11 @@ watchEffect(() => {
   document.documentElement.style.setProperty('--name-share', String(store.nameSize / 100))
   document.documentElement.style.setProperty('--side-share', String(store.sidebarSize / 100))
 })
+// Settings › Labs › Interface size (K410) on <html>, a share too: main.css multiplies the page's
+// unit, `--u`, by it on a laptop or desktop only.
+watchEffect(() => {
+  document.documentElement.style.setProperty('--ui-share', String(store.uiSize / 100))
+})
 // How many days the view's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
 // width by it for the rows' tallest height and, in Edit plan, which shows the Mon–Sun week, for
 // the rows' and boxes' size, so they keep the view's (K281).

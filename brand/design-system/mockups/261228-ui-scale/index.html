@@ -1,0 +1,137 @@
+<title>One size for the whole interface</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!-- Captures of the real app with the proposed sizes applied; README.md says how they were made. -->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* Captures of the real app in a 2576 × 1281 window, the proposed value applied to it. */
+  .mockup-page { max-width: 1720px; }
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-lg, 10px); }
+  .pane { border: 0; padding: 0; background: none; }
+  .panes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+  .pick fieldset { display: flex; flex-wrap: wrap; border: 0; margin: 0; padding: 0; gap: 8px; align-items: center; }
+  .pick legend { float: left; margin-right: 8px; padding: 0; }
+  .pick button { min-height: 44px; padding: 0 16px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--control-border); border-radius: var(--radius-sm, 4px); cursor: pointer; }
+  .pick button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .facts { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 75ch; }
+  .scroller { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 20px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .question { display: grid; gap: var(--space-8, 32px); }
+  .question > h2 { margin: 0; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-28 · Tracker</p>
+    <h1 class="title-1">One size for the whole interface</h1>
+    <p class="body">Settings › Labs gets a Stepper, Interface size, first in the list. It runs from 70% to 110% in steps of 5%, and it is saved with your account. Every account starts at 100%, which is the size today. A phone and a tablet keep their sizes.</p>
+    <p class="body mockup-meta">The pictures are the real app in a 2576 × 1281 window, with the new size applied.</p>
+  </header>
+
+  <section class="option" aria-labelledby="try-h">
+    <h2 class="title-2" id="try-h">Try the sizes</h2>
+    <div class="pick body">
+      <fieldset><legend class="label">Size</legend><button type="button" data-size="100" aria-pressed="false">100%</button><button type="button" data-size="90" aria-pressed="false">90%</button><button type="button" data-size="80" aria-pressed="false">80%</button><button type="button" data-size="75" aria-pressed="true">75%</button><button type="button" data-size="70" aria-pressed="false">70%</button></fieldset>
+      <fieldset><legend class="label">Page</legend><button type="button" data-view="settings" aria-pressed="true">Settings</button><button type="button" data-view="activity" aria-pressed="false">Activity</button><button type="button" data-view="week" aria-pressed="false">Week</button></fieldset>
+      <fieldset><legend class="label">Theme</legend><button type="button" data-tone="light" aria-pressed="true">Light</button><button type="button" data-tone="dark" aria-pressed="false">Dark</button></fieldset>
+    </div>
+    <img class="shot" id="live" src="big-settings-75-light.webp" alt="Settings at 75%, light">
+    <div class="scroller"><table class="caption">
+      <thead><tr><th>In a 2576 × 1281 window</th><th>Today</th><th>Browser at 75%</th><th>Interface size 75%</th></tr></thead>
+      <tbody>
+        <tr><td>Settings dialog</td><td>1792 × 1127</td><td>1344 × 1166</td><td>1344 × 1166</td></tr>
+        <tr><td>Button text in Settings</td><td>30.4px</td><td>22.8px</td><td>22.8px</td></tr>
+        <tr><td>Button height in Settings</td><td>94px</td><td>70.5px</td><td>70px</td></tr>
+        <tr><td>Activity name</td><td>38.9px</td><td>29.2px</td><td>29.2px</td></tr>
+        <tr><td>Day box</td><td>110.5px</td><td>108px</td><td>110.5px</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="facts body">
+      <li>Text never goes under its smallest size today (16px for most text), and a button never under its smallest height.</li>
+      <li>So a small laptop window changes little. At 1288 × 645 the text is already at its smallest, and Settings goes from 903px wide to 840px at 75%. The browser at 75% leaves it at 903px there.</li>
+      <li>The page changes size a moment after your last press, so − and + stay under the pointer while you press.</li>
+    </ul>
+  </section>
+
+  <section class="question" aria-labelledby="q1">
+    <h2 class="title-1" id="q1">1. Do the day boxes shrink too?</h2>
+    
+    <section class="option" id="a1" data-recommended aria-labelledby="a1-h">
+      <div class="option-head"><h3 class="title-2" id="a1-h" style="margin:0">The day boxes keep their size</h3><span class="label option-tag">Option 1A</span></div>
+      <p class="body" style="max-width:75ch">Text, buttons, margins and dialogs shrink. The boxes and rows stay as big as the window allows, as they do with the browser at 75%. Shown at 75%.</p>
+      <div class="panes"><div class="pane"><p class="label pane-label">Light</p><img class="shot" src="big-week-75-light.webp" alt="The week at 75%, the boxes as big as today, light" loading="lazy"></div><div class="pane"><p class="label pane-label">Dark</p><img class="shot" src="big-week-75-dark.webp" alt="The week at 75%, the boxes as big as today, dark" loading="lazy"></div></div>
+    </section>
+    
+    <section class="option" id="b1" aria-labelledby="b1-h">
+      <div class="option-head"><h3 class="title-2" id="b1-h" style="margin:0">The day boxes shrink too</h3><span class="label option-tag">Option 1B</span></div>
+      <p class="body" style="max-width:75ch">Boxes and rows shrink by the same share. More activities fit on a long tracker, and a short one leaves more empty space. Shown at 75%.</p>
+      <div class="panes"><div class="pane"><p class="label pane-label">Light</p><img class="shot" src="big-boxes-75-light.webp" alt="The week at 75%, the boxes smaller too, light" loading="lazy"></div><div class="pane"><p class="label pane-label">Dark</p><img class="shot" src="big-boxes-75-dark.webp" alt="The week at 75%, the boxes smaller too, dark" loading="lazy"></div></div>
+    </section>
+  </section>
+
+  <section class="question" aria-labelledby="q2">
+    <h2 class="title-1" id="q2">2. Does Settings get smaller for everyone as well?</h2>
+    <p class="body" style="max-width:75ch">Settings still has the first, large sizes. The activity dialog moved to smaller ones earlier: its buttons are 58px tall in this window, and Settings’ are 94px.</p>
+    
+    <section class="option" id="a2" data-recommended aria-labelledby="a2-h">
+      <div class="option-head"><h3 class="title-2" id="a2-h" style="margin:0">Settings takes the activity dialog’s sizes</h3><span class="label option-tag">Option 2A</span></div>
+      <p class="body" style="max-width:75ch">Smaller text, buttons and gaps in Settings at every interface size, for every account on a laptop or desktop. The dialog itself is as wide as today. Shown at 100%.</p>
+      <div class="panes"><div class="pane"><p class="label pane-label">Light</p><img class="shot" src="big-compact-100-light.webp" alt="Settings with the activity dialog’s sizes, at 100%, light" loading="lazy"></div><div class="pane"><p class="label pane-label">Dark</p><img class="shot" src="big-compact-100-dark.webp" alt="Settings with the activity dialog’s sizes, at 100%, dark" loading="lazy"></div></div>
+    </section>
+    
+    <section class="option" id="b2" aria-labelledby="b2-h">
+      <div class="option-head"><h3 class="title-2" id="b2-h" style="margin:0">Settings keeps its sizes</h3><span class="label option-tag">Option 2B</span></div>
+      <p class="body" style="max-width:75ch">Only Interface size changes it. Shown at 100%, as today.</p>
+      <div class="panes"><div class="pane"><p class="label pane-label">Light</p><img class="shot" src="big-settings-100-light.webp" alt="Settings as today, at 100%, light" loading="lazy"></div><div class="pane"><p class="label pane-label">Dark</p><img class="shot" src="big-settings-100-dark.webp" alt="Settings as today, at 100%, dark" loading="lazy"></div></div>
+    </section>
+    <div class="option"><h3 class="title-2" style="margin:0">2A with Interface size at 75%</h3><div class="panes"><div class="pane"><p class="label pane-label">Light</p><img class="shot" src="big-compact-75-light.webp" alt="Settings with the activity dialog’s sizes, at 75%, light" loading="lazy"></div><div class="pane"><p class="label pane-label">Dark</p><img class="shot" src="big-compact-75-dark.webp" alt="Settings with the activity dialog’s sizes, at 75%, dark" loading="lazy"></div></div></div>
+  </section>
+
+  <section class="option" aria-labelledby="small-h">
+    <h2 class="title-2" id="small-h">A small laptop window, 1288 × 645</h2>
+    <div class="panes"><div class="pane"><p class="label pane-label">100%</p><img class="shot" src="small-settings-100-light.webp" alt="Settings in a small window at 100%" loading="lazy"></div><div class="pane"><p class="label pane-label">75%</p><img class="shot" src="small-settings-75-light.webp" alt="Settings in a small window at 75%" loading="lazy"></div></div>
+  </section>
+</main>
+
+<script>
+  (() => {
+    const state = { size: '75', view: 'settings', tone: 'light' }
+    const live = document.getElementById('live')
+    const names = { settings: 'Settings', activity: 'An activity', week: 'The week' }
+    for (const key of Object.keys(state))
+      for (const b of document.querySelectorAll(`[data-${key}]`))
+        b.addEventListener('click', () => {
+          state[key] = b.dataset[key]
+          for (const o of document.querySelectorAll(`[data-${key}]`)) o.setAttribute('aria-pressed', String(o === b))
+          live.src = `big-${state.view}-${state.size}-${state.tone}.webp`
+          live.alt = `${names[state.view]} at ${state.size}%, ${state.tone}`
+        })
+  })()
+</script>

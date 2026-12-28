@@ -454,8 +454,8 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
   })
 
-  it('keeps each text size only as a whole percent from 70 to 110 (K391)', () => {
-    for (const key of ['nameSize', 'sidebarSize'] as const) {
+  it('keeps each text size and the interface’s only as a whole percent from 70 to 110 (K391, K410)', () => {
+    for (const key of ['nameSize', 'sidebarSize', 'uiSize'] as const) {
       for (const size of [
         MIN_TEXT_SIZE,
         85,

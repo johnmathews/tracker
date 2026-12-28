@@ -2041,3 +2041,22 @@ with no focus, not a dialog or a page a shortcut had opened.
 | ID   | Decision | Why |
 | ---- | -------- | --- |
 | K409 | A shortcut (each key in the `?` list that opens, closes or goes somewhere) holds the focus ring back on every control, and the Tooltip that opens with it, until Tab, an arrow, Home, End or F2 moves focus. Focus still goes where it went, so Tab and a screen reader go on from there. A text field keeps its ring. Tab inside a dialog a shortcut opened brings the ring back in that dialog only. Escape on a page counts as a shortcut, as B does; Escape in a dialog or the sidebar changes nothing, so Tab, Enter, Escape still shows the ring back on Menu. Amends K283 and K376 | John: "if i use the keyboard shortcuts i dont want to see the focus ring around buttons ... this is rule that should be applied consistently across the entire app". Reproduced in Chromium: S then Escape puts focus on Menu, which the browser rings because a key was the last input, and Q, which puts focus back where it was, then ringed Menu each time |
+
+**One size for the whole interface.** On 2026-12-28 John asked for a Labs setting that scales the
+whole interface: he had been setting the browser to 75%, "otherwise the settings modal (in
+particular) just seems too big". He picked A for both questions on the mockup `261228-ui-scale`.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K410 | Settings › Labs opens with **Interface size**, a Stepper from 70% to 110% in steps of 5%, 100% until the account picks, saved with the account. On a laptop or desktop it multiplies the page's unit `--u`, so text, buttons, margins and dialogs follow it, down to each one's least size. The rows and day boxes (`--g`) keep their size. A phone, a tablet and paper are unchanged. Activity names and Sidebar text (K391) are shares of it. The page resizes 600ms after the last press, so − and + stay under the pointer | Mockup Q1 A over shrinking the boxes too: it matches the browser at 75%, where the boxes keep filling the window. At 2576 × 1281 the Settings dialog is 1344 × 1166 either way |
+| K411 | On a laptop or desktop Settings has the activity modal's sizes, for every account: 16u text and labels, 36u controls, 14u captions, 20u between settings. The dialog's width and its tabs keep theirs. Amends K339 | Mockup Q2 A over leaving it: Settings had the week's sizes, 19u text and 60u controls, in a dialog |
+
+How K410 and K411 are built (2026-12-28):
+
+- **The setting** is `uiSize` (migration 34, `settings.ui_size`, no CHECK, as `name_size`). App puts
+  it on the root as `--ui-share`, and K391's media query in `main.css` multiplies `--u` by it, never
+  under 0.75px.
+- **CSS `zoom` was not used:** dragging, the scroll stops and the menus measure in screen pixels.
+- **The pause** is in SettingsPage. Closing Settings applies a press still waiting, unless the
+  account has changed.
+- **Settings' sizes** are the `--set-*` sizes on `[data-slot='page-dialog'][data-split]`.

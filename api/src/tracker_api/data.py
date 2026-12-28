@@ -711,7 +711,7 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout"
+        " item_sections, group_layout, ui_size"
         " FROM settings"
         " WHERE user_id = ?",
         (user_id,),
@@ -759,6 +759,9 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         settings["nameSize"] = row["name_size"]
     if is_text_size(row["sidebar_size"]):
         settings["sidebarSize"] = row["sidebar_size"]
+    # The interface's size (K410) the same way.
+    if is_text_size(row["ui_size"]):
+        settings["uiSize"] = row["ui_size"]
     # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
     if is_press_animation(row["press_animation"]):
         settings["pressAnimation"] = row["press_animation"]
@@ -1384,7 +1387,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # that isn't a boolean keeps the saved one as shadeWeeks does; unset reads as icons only.
     # A nameTitle or todayFill that isn't a boolean, or a todayBorder that isn't one of its
     # choices, keeps the saved one the same way, each on its own; unset reads as off, None and off.
-    # A nameSize or sidebarSize that isn't a whole percent in range keeps the saved one too.
+    # A nameSize, sidebarSize or uiSize that isn't a whole percent in range keeps the saved one too.
     saved = load_settings(conn, user_id)
     if saved is not None:
         if "foodPick" not in raw:
@@ -1419,6 +1422,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "nameSize": saved.get("nameSize")}
         if not is_text_size(raw.get("sidebarSize")):
             raw = {**raw, "sidebarSize": saved.get("sidebarSize")}
+        if not is_text_size(raw.get("uiSize")):
+            raw = {**raw, "uiSize": saved.get("uiSize")}
         if "itemSections" not in raw:
             raw = {**raw, "itemSections": saved.get("itemSections", {})}
         if not isinstance(raw.get("goals"), str):
@@ -1437,8 +1442,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " item_sections, group_layout, ui_size)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
@@ -1449,7 +1454,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " name_title = excluded.name_title, today_border = excluded.today_border,"
         " today_fill = excluded.today_fill, name_size = excluded.name_size,"
         " sidebar_size = excluded.sidebar_size, item_sections = excluded.item_sections,"
-        " group_layout = excluded.group_layout",
+        " group_layout = excluded.group_layout, ui_size = excluded.ui_size",
         (
             user_id,
             settings["accent"],
@@ -1473,6 +1478,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             settings.get("sidebarSize"),
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
             settings.get("groupLayout"),
+            settings.get("uiSize"),
         ),
     )
     # The `exercise` and `diet` trackers hold the daily targets now; a tab on older code still

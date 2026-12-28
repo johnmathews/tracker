@@ -244,10 +244,11 @@ def test_header_labs_switches_are_kept_only_as_booleans() -> None:
         assert on is not None and on[key] is True, key
 
 
-@pytest.mark.parametrize("key", ["nameSize", "sidebarSize"])
+@pytest.mark.parametrize("key", ["nameSize", "sidebarSize", "uiSize"])
 def test_a_text_size_is_kept_only_as_a_whole_percent_in_range(key: str) -> None:
-    """The text sizes (K391): a whole percent from 70 to 110. Anything else, or nothing, leaves
-    the key out (not known), which the app reads as its default. A file carries it through."""
+    """The text sizes (K391) and the interface's size (K410): a whole percent from 70
+    to 110. Anything else, or nothing, leaves the key out (not known), which the app reads as its
+    default. A file carries it through."""
     for size in (70, 85, 90, 110):
         assert normalise_portable({key: size}).get(key) == size
     assert key not in normalise_portable({})

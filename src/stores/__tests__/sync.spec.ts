@@ -998,6 +998,38 @@ describe('sync', () => {
     })
   })
 
+  describe('Interface size (K410)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+
+    it('sends the size once picked and caches it; another device then reads it', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setUiSize(75)
+      await settle()
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, uiSize: 75, itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, uiSize: 75 })
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect(other.planner.uiSize).toBe(75)
+    })
+
+    it('never sends a size it has not read, when it starts from an older tab’s cache', async () => {
+      api.accounts.get(USER)!.settings = { ...PICKS, goals: '', limits: '', uiSize: 75 }
+      api.offline = true
+      const old = emptyState()
+      old.settings = { ...PICKS, goals: '', limits: '' } as SyncState['settings']
+      const { sync, planner } = await start(old)
+      expect(planner.uiSize).toBe(100)
+      planner.setDailyGoal(false)
+      await settle()
+      api.offline = false
+      await sync.refresh()
+      expect(api.accounts.get(USER)!.settings).toMatchObject({ uiSize: 75 })
+      expect(planner.uiSize).toBe(75)
+    })
+  })
+
   describe('Activity group (K407, K408)', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
 
@@ -2309,8 +2341,8 @@ describe('diff', () => {
     expect(diff(on, structuredClone(on))).toEqual([])
   })
 
-  it('finds a changed text size, and a first pick (K391)', () => {
-    for (const key of ['nameSize', 'sidebarSize'] as const) {
+  it('finds a changed text or interface size, and a first pick (K391, K410)', () => {
+    for (const key of ['nameSize', 'sidebarSize', 'uiSize'] as const) {
       const sized = empty()
       sized.settings[key] = 80
       expect(diff(empty(), sized)).toEqual([{ kind: 'settings' }])

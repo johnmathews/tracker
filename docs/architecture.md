@@ -396,6 +396,7 @@ the settings.
 | `iconNames`, `iconNamesKnown` | the sync store: server and per-user cache | Names under the icons (Settings › Labs, K336): `false` by default and until the account's is read, so Menu, Close and Save are icons alone, each name in a Tooltip; sent only once known. WeekHeader and AppNavbar pass it to Menu and Save, and AppSidebar to Close (IconButton's `name`) |
 | `todayBorder`, `todayBorderKnown` | the sync store: server and per-user cache | Today's highlight (Settings › Labs, K363; the key is K352's Today's border): `'none'` by default and until the account's is read, or `orange`, `pale-red`, `ink`, `violet` or `sand`; sent only once known. App sets it on the root as `data-today-border` |
 | `nameSize`, `nameSizeKnown`, `sidebarSize`, `sidebarSizeKnown` | the sync store: server and per-user cache | The activity names' and the sidebar's text on a laptop or desktop (Settings › Labs, K391): a whole percent of the size each had, 70 to 110, `90` and `75` by default and until the account's is read; each sent only once known. App sets them on the root as `--name-share` and `--side-share`, and main.css reads them |
+| `uiSize`, `uiSizeKnown` | the sync store: server and per-user cache | The whole interface's size on a laptop or desktop (Settings › Labs, K410): a whole percent, 70 to 110, `100` by default and until the account's is read; sent only once known. App sets it on the root as `--ui-share`, and main.css multiplies `--u` by it |
 | `groupLayout`, `groupLayoutKnown` | the sync store: server and per-user cache | Where the activity page shows an activity's group (Settings › Labs › Activity group, K407, K408): `'name'`, in brackets after its name, by default and until the account's is read, or `'section'`, a Group section of its own; sent only once known. ItemPage reads it |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
@@ -952,6 +953,7 @@ boolean; a file without it leaves it unset, which reads as icons only. `todayBor
 highlight, K363) is kept only when it is `none` or one of the five colours; a file without it
 leaves it unset, which reads as None, and any other value is left out. `nameSize` and `sidebarSize`
 (K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75.
+`uiSize` (Interface size, K410) is kept the same way; left out, it reads as 100.
 `groupLayout` (Activity group, K407) is kept only when it is `name` or `section`; a file without it
 leaves it unset, which reads as the name line. A file's `todayFill` (K353)
 and `nameTitle` (K350) are always left out: since K363 and K373 the app reads them nowhere, and
@@ -1061,7 +1063,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds five rows, each with a hint under it and saved with the account like the others: the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds six rows, each with a hint under it and saved with the account like the others: Interface size (K410), a Stepper whose pick takes effect 600ms after the last press, so the page doesn't resize under the pointer; the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1659,6 +1661,8 @@ wide) and `short:` (landscape, 540px tall or less, on the week's screens and Edi
 K284), where each tracker's title is a line above its grid whether the week folds or not (K298).
 
 - **Sizes follow the screen.** `--u` in main.css is 1 at 1280×800, clamped between 0.75 and 1.6.
+  On a laptop or desktop it is then multiplied by Interface size (`--ui-share`, K410), never under
+  0.75; `--g`, the rows' and boxes' scale, is not.
   The named sizes (`--fs-name`, `--grid-name-w`, `--screen-pad-x`, …) derive from it, and folded
   they switch to `--n` (1 on a phone, up to 1.4; 0.9 on a phone on its side, K251). Components set `text-(length:--fs-name)` beside a
   type class, so the class keeps the font and weight and the size follows the screen. The other
@@ -1669,7 +1673,7 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `data-page-sizes="tracker"` gives Programmes, a programme and Work the week's text sizes and the
   activity modal's controls (K402). `data-page-column` centres a page's column, `--page-col` wide,
   under its full-width top line. `--set-*` sizes the Settings and Ask
-  pages' and the dialogs' type and controls (K51, K55); `--edit-ib` and `--edit-ib-icon` the
+  pages' and the dialogs' type and controls (K51, K55), and Settings' dialog has the activity modal's (K411); `--edit-ib` and `--edit-ib-icon` the
   pages' IconButtons: a dialog's Close, arranging's moves (K54's row
   button; K104 dropped the edit button's `--grid-edit-w`, K120 the Remove column's
   `--grid-remove-w`). Elsewhere on screen (the style guide) `--grid-row-min` and

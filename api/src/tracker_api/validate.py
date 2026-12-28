@@ -404,6 +404,9 @@ class Portable(TypedDict):
     #: tab from before it, or an account that never set it): the app then uses its default, 90.
     nameSize: NotRequired[int]
     sidebarSize: NotRequired[int]
+    #: The size of the whole interface on a laptop or desktop (the Labs tab, K410): a whole percent,
+    #: in the text sizes' range. Left out where it isn't known: the app then uses 100.
+    uiSize: NotRequired[int]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -1676,6 +1679,9 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
         out["nameSize"] = name_size
     if is_text_size(sidebar_size):
         out["sidebarSize"] = sidebar_size
+    ui_size = v.get("uiSize")
+    if is_text_size(ui_size):
+        out["uiSize"] = ui_size
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections

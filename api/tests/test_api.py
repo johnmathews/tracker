@@ -1626,6 +1626,32 @@ def test_settings_carry_the_text_sizes_and_keep_the_saved_ones(
     assert client.get("/api/state").json()["settings"]["nameSize"] == 85
 
 
+def test_settings_carry_the_interface_size_and_keep_the_saved_one(
+    client: TestClient, config: Config
+) -> None:
+    """The interface's size (the Labs tab, K410) is saved with the account. Unset, the key is left
+    out; a body without it, or with a size out of range, keeps the saved one; the export carries it
+    and an import applies it only where no settings are saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    assert "uiSize" not in client.put("/api/settings", json={**old_tab, "uiSize": 60}).json()
+    assert client.put("/api/settings", json={**old_tab, "uiSize": 75}).json()["uiSize"] == 75
+    assert client.put("/api/settings", json=old_tab).json()["uiSize"] == 75
+    others: list[Any] = [None, 65, 115, 90.5, "90", True]
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "uiSize": other}).json()
+        assert put["uiSize"] == 75, other
+    assert client.get("/api/state").json()["settings"]["uiSize"] == 75
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["uiSize"] == 75
+    file["settings"]["uiSize"] = 110
+    assert post_import(client, file).json()["settings"] is False
+    assert client.get("/api/state").json()["settings"]["uiSize"] == 75
+
+
 def test_settings_carry_the_week_view_mon_to_sun_by_default(
     client: TestClient, config: Config
 ) -> None:

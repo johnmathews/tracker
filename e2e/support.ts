@@ -43,6 +43,8 @@ export type Settings = {
   /** Settings › Labs › Activity names and Sidebar text (K391); left out while unpicked (90). */
   nameSize?: number
   sidebarSize?: number
+  /** Settings › Labs › Interface size (K410); left out while unpicked (100). */
+  uiSize?: number
 }
 
 /** The account's settings with Names under the icons on (K336), for `openApp`'s `seed`. */

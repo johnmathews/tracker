@@ -221,6 +221,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   the names shrink with their details at 90% and 70%, never under 16px, while every box keeps its
   size and its row. An account with no pick has 90% and 75%; Labs tunes each, and a reload keeps them. A
   phone, upright and on its side, and a tablet keep their sizes.
+- `ui-size.spec.ts`: Interface size (K410) and Settings' sizes (K411). At 1850 × 1142 and
+  2576 × 1281, 75% makes the names and the Settings dialog three quarters while every box keeps its
+  size. At 1288 × 645 and 70% a name is never under 16px and no Settings tab scrolls sideways. Five
+  presses on − without moving the pointer give 75%, the page resizes once they pause, and a reload
+  keeps it. Settings' controls match the activity modal's. A phone and a tablet don't change.
 - `labs.spec.ts`: Settings › Labs. The Activity sections look saves and is still picked after a
   reload (K325). Names under the icons (K336), turned on, saves with the account, and a second
   device on the same account shows the names after a reload: Menu on the week, the sidebar's

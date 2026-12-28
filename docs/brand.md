@@ -294,6 +294,9 @@ Later that day (K397 to K402, mockup `261223-ask-and-page-heads`) every other pa
 line (the PageHead card): Menu, the way back by the tracker's name, and the title in the middle. The
 Sidebar opens on every page, H goes to the first tracker, and ? greys what doesn't work on the page.
 Ask is one centred column with wider answers, and Programmes uses the tracker's sizes.
+On 2026-12-28 (K410, K411, mockup `261228-ui-scale`) Settings › Labs got Interface size, which scales
+everything but the rows and day boxes on a laptop or desktop, and Settings took the activity modal's
+sizes there.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

@@ -289,6 +289,11 @@ export const MAX_TEXT_SIZE = 110
 export const TEXT_SIZE_STEP = 5
 export const DEFAULT_NAME_SIZE = 90
 export const DEFAULT_SIDEBAR_SIZE = 75
+/**
+ * The size of the whole interface on a laptop or desktop (Settings › Labs, K410): a percent in the
+ * text sizes' range and steps. The names' and the sidebar's are shares of it.
+ */
+export const DEFAULT_UI_SIZE = 100
 export function isTextSize(v: unknown): v is number {
   return Number.isInteger(v) && (v as number) >= MIN_TEXT_SIZE && (v as number) <= MAX_TEXT_SIZE
 }
@@ -974,6 +979,11 @@ export type PortableSettings = Pick<
    */
   nameSize?: number
   sidebarSize?: number
+  /**
+   * The size of the whole interface on a laptop or desktop (Labs, K410), saved with the account as
+   * the text sizes are. Left out where it isn't known: it then reads as DEFAULT_UI_SIZE.
+   */
+  uiSize?: number
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -1032,6 +1042,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(isTodayBorder(v.todayBorder) ? { todayBorder: v.todayBorder } : {}),
     ...(isTextSize(v.nameSize) ? { nameSize: v.nameSize } : {}),
     ...(isTextSize(v.sidebarSize) ? { sidebarSize: v.sidebarSize } : {}),
+    ...(isTextSize(v.uiSize) ? { uiSize: v.uiSize } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),
