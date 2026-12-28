@@ -13,7 +13,8 @@ vegetables".
 ## 2. What was picked
 
 From the mockup: a traffic light is its colour alone, only green counts, and the choice is there on
-"any new kind of tracker that isn't exercise". That last one brought the Habits kind.
+"any new kind of tracker that isn't exercise". That last one brought the Habits kind,
+whose name John confirmed after trying it.
 
 John then tried it on the laptop, typed A day 2, Unit 3, Times a week 7, and read it as 3 units, twice a
 day: "i think its unclear or nonsensical". Three labels side by side left the reader to join them up.

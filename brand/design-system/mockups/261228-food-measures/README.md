@@ -37,7 +37,7 @@ own ratio for a stamped mark (K23, K202). The page measures all three.
 
 2026-12-28, from John: "1. Just color 2. Green only 3. Any new kind of tracker that isn't exercise".
 So the traffic light is **B**, what counts is **A**, and Measure is on Food and on a new kind.
-The new kind's name is pending.
+The new kind is **Habits** (John, the same day: "Yes" to the recommended name).
 
 ## Rounds
 
