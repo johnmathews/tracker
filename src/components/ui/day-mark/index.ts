@@ -179,6 +179,8 @@ export interface DayMarkDay {
   note?: boolean
   /** A programme tracker's day before yesterday (programmes spec §8): its marks are evidence. */
   locked?: boolean
+  /** A recommended day still to do (K415), said only while the day has no mark. */
+  recommended?: boolean
   mark?: Mark | null
   /** The sets counted on a marked day (K198); 0 or absent for none. */
   count?: number
@@ -218,7 +220,7 @@ export function countWords(count: number, sets = 0, recovery = false, amount?: s
 
 /**
  * The mark's accessible name (brand/design-system/project/components/DayMark): which row and
- * which day, then "today", "locked" and "has a note" when they apply. Whether the day is marked is
+ * which day, then "today", "locked", "recommended" (K415) and "has a note" when they apply. Whether the day is marked is
  * aria-pressed's to say; the name adds only a partial or missed day's kind:
  * "Squats, Thursday 22 October, today, partly done". A counted day (K198) says its count in the
  * kind's place: "Push-ups, Thursday 22 October, today, 1 of 2 sets", and a run's its days of
@@ -230,6 +232,7 @@ export function dayMarkLabel({
   today = false,
   note = false,
   locked = false,
+  recommended = false,
   mark = null,
   count = 0,
   sets = 0,
@@ -240,6 +243,7 @@ export function dayMarkLabel({
     `${name}, ${date}`,
     today && 'today',
     locked && 'locked',
+    recommended && !mark && 'recommended',
     note && 'has a note',
     mark && (count > 0 ? countWords(count, sets, recovery, amount) : MARK_WORDS[markKind(mark)]),
   ]

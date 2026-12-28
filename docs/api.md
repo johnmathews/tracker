@@ -187,14 +187,14 @@ Every reader keeps these rules:
 | `oauth_retired`     | `(grant_id, refresh_hash)`          | the hashes of a grant's replaced refresh tokens, kept so a reused one is recognised                                                                                                                                                                                                                                                                            |
 | `oauth_codes`       | `code_hash`                         | `grant_id`, `client_id`, `redirect_uri`, `code_challenge`, `resource`, `expires_at`, `redeemed_at`: one authorization code                                                                                                                                                                                                                                     |
 | `oauth_access`      | `token_hash`                        | `grant_id`, `created_at`, `expires_at`: an access token                                                                                                                                                                                                                                                                                                        |
-| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336), `name_title` (0, 1 or NULL for not set, K350), `today_border` (`none`, `orange`, `pale-red`, `ink`, `violet`, `sand` or NULL for not set, no CHECK, K352), `today_fill` (0, 1 or NULL for not set, K353), `name_size` and `sidebar_size` (integers or NULL for not set, K391), `ui_size` (an integer or NULL for not set, K410), `group_layout` (`name`, `section` or NULL for not set, K407) |
+| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336), `name_title` (0, 1 or NULL for not set, K350), `today_border` (`none`, `orange`, `pale-red`, `ink`, `violet`, `sand` or NULL for not set, no CHECK, K352), `today_fill` (0, 1 or NULL for not set, K353), `name_size` and `sidebar_size` (integers or NULL for not set, K391), `ui_size` (an integer or NULL for not set, K410), `group_layout` (`name`, `section` or NULL for not set, K407), `recommended_colour` (NULL for unpicked, read as Violet, K416) |
 | `plans`             | `(user_id, section, week)`          | `items_json`, `days_json` (the week's day values, NULL for none: §3, Plans), `rev`                                                                                                                                                                                                                                                                             |
 | `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); `counts`: seven 5-bit counted sets (K198); see below                                                                                                                                                                                                                             |
 | `rest_days`         | `(user_id, section, week)`          | `days`: a 7-bit mask of the week's rest days, 0 to 127 (bit 0 is Monday), K218. `week` is a Monday. A week with no rest day has no row                                                                                                                                                                                                                         |
 | `ask_log`           | `id`                                | `user_id`, `asked_at`: one row per question claimed (a failed answer still counts), for Ask's caps. It holds nothing of the question or the answer                                                                                                                                                                                                             |
 | `ask_conversations` | `(user_id, id)`                     | `title` (the first question, trimmed and cut to 80 characters), `created_at`, `updated_at`: Ask's history (§3.2). The id is the account's own                                                                                                                                                                                                                  |
 | `ask_turns`         | `(user_id, conversation_id, seq)`   | `question`, `answer`, `stop` (`end_turn`, `max_tokens`, `refused`, `error` or `cancelled`), `asked_at`: one question and its answer, text only. Only `end_turn` and `max_tokens` keep an answer; any other is `''`                                                                                                                                             |
-| `item_details`      | `(user_id, section, item_id, week)` | `details_json` (one item's document for one week, a Monday: `{notes?, fields?, notesHidden?}`), `rev`. A week with no row of its own reads another week's (§3, Item details)                                                                                                                                                                                                 |
+| `item_details`      | `(user_id, section, item_id, week)` | `details_json` (one item's document for one week, a Monday: `{notes?, fields?, notesHidden?, recommendedDays?}`), `rev`. A week with no row of its own reads another week's (§3, Item details)                                                                                                                                                                                                 |
 | `trackers`          | `(user_id, id)`                     | `kind`, `name`, `position`, `daily_target` (NULL for a kind without one), `start_week` and `end_week` (a Monday, `YYYY-MM-DD`, or NULL), `rev`: the account's trackers (K123, §3)                                                                                                                                                                              |
 | `programmes`        | `(user_id, id)`                     | `name` (the document's), `doc_json` (the document as sent, compact), `rev`, `created_at`, `updated_at`: the programme library (§3.4)                                                                                                                                                                                                                           |
 | `programme_runs`    | `(user_id, tracker_id)`             | `programme_id` (the library programme it started from, which may be gone), `doc_json` (the run's own copy), `params_json`, `start_date`, `status` (`upcoming`, `running`, `paused` or `ended`, as at the last write or seal), `rev`: one per programme tracker                                                                                                 |
@@ -403,6 +403,11 @@ Version 34 adds the Labs tab's Interface size (K410): `settings.ui_size`, a null
 CHECK, as version 32's. NULL, or a size outside the range, reads as not set. It only adds a column,
 so rolling the code back leaves it unused.
 
+Version 35 adds the Labs tab's Recommended days (K416): `settings.recommended_colour`, nullable text
+with no CHECK, for the reason `rest_colour` has none (K222). NULL, or a colour this version doesn't
+know, reads as not set, which the app shows as Violet. It only adds a column, so rolling the code
+back leaves it unused. The days themselves need no step: they are a key of an item's details (§3).
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -456,7 +461,7 @@ but the same `Content-Type` header.
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
-| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, nameSize, sidebarSize, groupLayout, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
+| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, nameSize, sidebarSize, groupLayout, recommendedColour, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
 | `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes` and `runs` for a file with them |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
@@ -520,7 +525,7 @@ settings, today, runs}`, plus the keys of the version 5 state, below:
   them, in the shape `PUT /plans` takes (Plans, below), read against the week's items. A week
   with none is absent, and a tracker with none has no `days` key.
 - `detailsByWeek` maps each tracker id to its items' details: each item id, then each Monday with
-  a row, to its `{notes?, fields?, notesHidden?}`. A cleared week holds `{}`.
+  a row, to its `{notes?, fields?, notesHidden?, recommendedDays?}`. A cleared week holds `{}`.
 - `detailRevsByWeek` has the same keys, and holds each row's revision.
 - `details` maps each tracker id to its items' details as the current week shows them (the Monday
   of `today`), leaving out items that show none. Tabs on older code read it.
@@ -551,7 +556,7 @@ keys. Plan items differ by kind:
   weight is. Each is left out when not set, and an exercise's fields drop;
 - a food is `{id, name, target}`.
 
-`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, groupLayout?, goals, limits, itemSections?}`, or null before any are saved.
+`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, groupLayout?, recommendedColour?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
@@ -677,6 +682,11 @@ brackets after its name on the activity page, and `"section"` gives it a Group s
 It is saved, left out, exported and imported as `sectionLook` is; left out, the app reads `"name"`.
 Only the app reads it. A body without `groupLayout`, or with any other value, keeps the saved one,
 unset included.
+`recommendedColour` is the Labs tab's Recommended days (K416): the colour of an empty box still to do
+on a recommended day, `"violet"`, `"orange"`, `"amber"`, `"ink"`, `"blue"`, `"dark-green"` or
+`"light-green"`, or `"none"` for no colour. It is saved, left out, exported and imported as
+`sectionLook` is; left out, the app reads `"violet"`. Only the app reads it. A body without it, or
+with any other value, keeps the saved one, unset included.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
 `food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "group", "notes", "details", "plan"], "hidden": ["details"], "left": ["plan", "history"]}}`.
 `left` (K327) lists the sections in the left column on a laptop. It keeps the known keys once each, in the default order, and is left out when it is the plan alone, so an absent `left` means the plan at the left and the rest at the right. A `left` that is not a list is ignored. An empty list is kept: every section at the right.
@@ -844,8 +854,12 @@ rather than failing the write:
 - `notesHidden` hides the notes from the app's week (K335). It is kept only as `true`; any other
   value is left out, as notes on show. A document that holds only `notesHidden` stays a row. An
   MCP note write merges into the stored document, so it keeps the switch.
-- Other keys are dropped. The keys are stored in the app's order: `notes`, `fields`, then
-  `notesHidden`. The stored form is compact JSON with text as written
+- `recommendedDays` is the days the item is best done on (K415): a list of `mon`, `tue`, `wed`, `thu`,
+  `fri`, `sat` and `sun`. Any other entry drops out, the rest are kept once each in week order, and
+  an empty list, or anything that isn't a list, is left out. A document that holds only
+  `recommendedDays` stays a row.
+- Other keys are dropped. The keys are stored in the app's order: `notes`, `fields`, `notesHidden`,
+  then `recommendedDays`. The stored form is compact JSON with text as written
   (`encode_details`), and the 32 KB cap counts its UTF-8 bytes.
 
 The API stores the text as written and never renders it.
@@ -868,7 +882,7 @@ indexes. The client drops a refused write with a notice that the account is full
 **Export** writes version 7 of the file: `{format, version, exportedAt, trackers, sections,
 details, settings, conversations}`. `trackers` is the account's trackers, ended ones included,
 without revisions. `sections` maps each tracker id to its `{plans, log}`. `details` maps each
-tracker id to its items' rows, `details[tracker][item][monday] = {notes?, fields?, notesHidden?}`, without
+tracker id to its items' rows, `details[tracker][item][monday] = {notes?, fields?, notesHidden?, recommendedDays?}`, without
 revisions. The export writes every row. A week whose details were cleared is `{}`, and an item
 with no rows is left out. A section with counted sets (K198) also carries `counts`, in the shape
 `GET /state` sends. It took no new version: a reader from before it drops the key, and a section
@@ -937,7 +951,7 @@ of the wrong type. A `planDays` that isn't an object reads as none, and a sectio
 has no `planDays` key.
 
 A settings `restLook`,
-`restColour`, `weekView` or `todayBorder` that isn't one of its choices, a `shadeWeeks`, `iconNames`, `nameTitle` or `todayFill` that isn't a boolean, a `sectionLook` that isn't one of its three, a `groupLayout` that isn't `name` or `section`, or a `nameSize` or `sidebarSize` that isn't a whole number from 70 to 110, is
+`restColour`, `weekView` or `todayBorder` that isn't one of its choices, a `shadeWeeks`, `iconNames`, `nameTitle` or `todayFill` that isn't a boolean, a `sectionLook` that isn't one of its three, a `groupLayout` that isn't `name` or `section`, a `recommendedColour` that isn't one of its eight, or a `nameSize` or `sidebarSize` that isn't a whole number from 70 to 110, is
 left out, so the account's saved one stays.
 
 A file of version 6 or older holds one document per item. Reading it puts each document at one
@@ -1159,6 +1173,10 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   day from 2026-10-19 (Monday, the whole week) to 2026-10-25, or leave from_date out`. `add_item`
   and `remove_item` stay weekly. They send no day values, so the week keeps its own, and a
   removed item loses its own.
+- **`recommended_days`** (K418) on `add_item` and `update_item`: a list of `mon` to `sun`, kept in the
+  item's details by the rule of a `note` (today's week on). On `update_item` an empty list clears
+  them, and given alone, or with a `note`, it changes no plan. `week_summary`, `weeks`, `goals` and
+  `item_history` return `recommended_days` for an item that has some.
 - **`group`** (K277, K280) on `add_item` and `update_item`, for a strength or mobility item: up to 40
   characters. Joining a group puts the item at the top of it, spelled as the group already is; a
   group the week doesn't have yet starts where the item is (a new item goes on top). On
@@ -1224,7 +1242,7 @@ SDK drops a key the schema lacks.
 gives it a new id, so those marks stay detached; `before` holds the item for reference.
 
 **A programme tracker** (§3.4) has a plan only its programme writes. `add_item` and
-`remove_item` refuse it, and so does `update_item` unless it changes the note alone, with
+`remove_item` refuse it, and so does `update_item` unless it changes only the note or the recommended days, with
 `tracker: Beginner 5×5 is a programme tracker: its plan comes from its programme, so its items
 can't be added, changed or removed one week at a time. Use change_programme instead …`. `mark_day`
 follows the lock: a day before yesterday gets `date: 2026-11-16 is locked. …`, and yesterday's mark
@@ -2559,7 +2577,7 @@ Tests sit in `api/tests/`:
   item, and `keep_counted` reading each week's `plan_source` (K200); the header Labs settings:
   `test_header_labs_switches_are_kept_only_as_booleans` (Tracker name as the title, K350, and the
   unused `todayFill`, K353) and `test_today_border_is_kept_only_as_one_of_its_choices` (K352), each also
-  through `parse_export`.
+  through `parse_export`; and recommended days (K415) and their colour (K416).
 - `conftest.py` gives each test a temporary database, a controllable clock, a cheap hasher and a
   mailer that records instead of sending (`mail_client`), and puts the package logger back after
   each test;

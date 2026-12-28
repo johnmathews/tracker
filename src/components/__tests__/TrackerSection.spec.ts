@@ -14,6 +14,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { CACHE_PREFIX, useSyncStore, type SyncState } from '@/stores/sync'
 import type { RunSummary } from '@/lib/programmes'
+import type { Weekday } from '@/lib/storage'
 import { MAX_TRACKERS, type Tracker } from '@/lib/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
 import { showScreen } from '@/lib/__tests__/showScreen'
@@ -254,6 +255,74 @@ describe('TrackerSection: the week (K123)', () => {
     await settle()
     expect(grid('cardio').attributes('data-two-lines')).toBe('')
     expect(grid('cardio').get('[data-testid="item-note"]').text()).toBe('Hills')
+  })
+
+  describe('Recommended days (K415)', () => {
+    /** The days of a row whose empty box is in the colour, by their short names. */
+    const left = (name = 'Running') =>
+      cells('cardio', name).flatMap((c, i) =>
+        c.find('[data-recommended]').exists()
+          ? [['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]]
+          : [],
+      )
+    async function mountWith(days: Weekday[]): Promise<void> {
+      mountApp(withCardio())
+      useDetailsStore().adoptItem('cardio', 'ru', '2026-10-12', { recommendedDays: days })
+      await settle()
+    }
+
+    it('colours the recommended days from today on, and never a day that has passed', async () => {
+      // Friday: Wednesday has passed, and today and Sunday are still to do.
+      await mountWith(['wed', 'fri', 'sun'])
+      expect(left()).toEqual(['Fri', 'Sun'])
+      expect(left('Cycling')).toEqual([])
+      expect(cells('cardio', 'Running')[6]!.attributes('aria-label')).toBe(
+        'Running, Sunday 25 October, recommended',
+      )
+    })
+
+    it('takes the colour from a day once it is marked, and from them all once the goal is met', async () => {
+      await mountWith(['fri', 'sat', 'sun'])
+      const press = (i: number) => cells('cardio', 'Running')[i]!.trigger('click')
+      await press(4)
+      expect(left()).toEqual(['Sat', 'Sun'])
+      // Two more on other days meet the goal of 3: the days ahead are plain too.
+      await press(0)
+      expect(left()).toEqual(['Sat', 'Sun'])
+      await press(1)
+      expect(left()).toEqual([])
+      expect(cells('cardio', 'Running')[6]!.attributes('aria-label')).toBe(
+        'Running, Sunday 25 October',
+      )
+    })
+
+    it('leaves out a rest day', async () => {
+      await mountWith(['sat', 'sun'])
+      useTrackersStore().toggleRest('cardio', 5)
+      await settle()
+      expect(left()).toEqual(['Sun'])
+    })
+
+    it('reads each week’s own marks and days: the week ahead has them all, a past week none', async () => {
+      await mountWith(['wed', 'sun'])
+      await wrapper.get('button[aria-label="Next week"]').trigger('click')
+      await settle()
+      expect(left()).toEqual(['Wed', 'Sun'])
+      await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+      await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+      await settle()
+      expect(left()).toEqual([])
+    })
+
+    it('shows none while Labs has the colour on None, and says the colour on the root', async () => {
+      await mountWith(['sun'])
+      const root = document.documentElement
+      expect(root.getAttribute('data-recommended-colour')).toBe('violet')
+      usePlannerStore().setRecommendedColour('none')
+      await settle()
+      expect(root.getAttribute('data-recommended-colour')).toBe('none')
+      expect(left()).toEqual([])
+    })
   })
 
   it('shows each tracker by its name, in position order, with its heading id', () => {

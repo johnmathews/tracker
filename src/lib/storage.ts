@@ -63,13 +63,26 @@ export type Cardio = {
 }
 
 /**
- * An item's details for a week (D2): its notes in markdown (K43), its text fields by key, and
- * `notesHidden` while its notes are hidden from the week (K335). A key is left out when blank, and
+ * The days of the week by code, Monday first: an activity's recommended days (K415), in its details
+ * and in a programme's document. The API's WEEKDAYS.
+ */
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+export type Weekday = (typeof WEEKDAYS)[number]
+
+/**
+ * An item's details for a week (D2): its notes in markdown (K43), its text fields by key,
+ * `notesHidden` while its notes are hidden from the week (K335), and the days it is best done on
+ * (K415), in week order. A key is left out when blank, and
  * `notesHidden` while the notes show, so `{}` is a document with none. The type's field list
  * (src/lib/trackerTypes.ts) names the fields the app shows; other keys are kept, so changing the
  * list never loses text.
  */
-export type ItemDetails = { notes?: string; fields?: Record<string, string>; notesHidden?: true }
+export type ItemDetails = {
+  notes?: string
+  fields?: Record<string, string>
+  notesHidden?: true
+  recommendedDays?: Weekday[]
+}
 
 /**
  * An item's details by week Monday `YYYY-MM-DD`. A week without a row reads another week's
@@ -278,6 +291,28 @@ export function isTodayBorder(v: unknown): v is TodayBorder {
 }
 /** None until the account's border is known, as the API reads a border never set. */
 export const DEFAULT_TODAY_BORDER: TodayBorder = 'none'
+
+/**
+ * Recommended days' colour (Settings › Labs, K416): None, or the border of a box still to do on one
+ * of its activity's recommended days, Violet first. Saved with the account; the API's
+ * RECOMMENDED_COLOURS.
+ */
+export const RECOMMENDED_COLOURS = [
+  'none',
+  'violet',
+  'orange',
+  'amber',
+  'ink',
+  'blue',
+  'dark-green',
+  'light-green',
+] as const
+export type RecommendedColour = (typeof RECOMMENDED_COLOURS)[number]
+export function isRecommendedColour(v: unknown): v is RecommendedColour {
+  return (RECOMMENDED_COLOURS as readonly unknown[]).includes(v)
+}
+/** Violet until the account's colour is known, as an account that never set one reads. */
+export const DEFAULT_RECOMMENDED_COLOUR: RecommendedColour = 'violet'
 
 /**
  * The activity names' and the sidebar's text size on a laptop or desktop (Settings › Labs, K391):
@@ -504,10 +539,18 @@ export function normaliseFields(v: unknown): Record<string, string> {
 }
 
 /**
+ * Recommended days (K415): the codes in WEEKDAYS that a list holds, in week order, each once;
+ * anything else drops out. As the API's `normalise_weekdays`.
+ */
+export function normaliseWeekdays(v: unknown): Weekday[] {
+  return Array.isArray(v) ? WEEKDAYS.filter((day) => v.includes(day)) : []
+}
+
+/**
  * An item's details document, or null when `v` is not an object. Blank notes and an empty `fields`
  * are left out, so an item with no details is `{}`. `notesHidden` stays only as `true` (K335):
  * anything else is notes on show, and leaves it out. Other keys are dropped. The keys come in one
- * order, notes, fields, then notesHidden, so two copies of a document compare as the same text.
+ * order, notes, fields, notesHidden, then recommendedDays (K415, left out with no day), so two copies of a document compare as the same text.
  * The size cap is separate (`detailsFit`): normalising never refuses. As the API's
  * `normalise_details`.
  */
@@ -519,6 +562,8 @@ export function normaliseDetails(v: unknown): ItemDetails | null {
   const fields = normaliseFields(v.fields)
   if (Object.keys(fields).length) out.fields = fields
   if (v.notesHidden === true) out.notesHidden = true
+  const days = normaliseWeekdays(v.recommendedDays)
+  if (days.length) out.recommendedDays = days
   return out
 }
 
@@ -528,7 +573,7 @@ export function detailsFit(details: ItemDetails): boolean {
 }
 
 /**
- * Whether a document holds nothing: no notes, no fields, and notes on show. A document that only
+ * Whether a document holds nothing: no notes, no fields, no recommended days, and notes on show. A document that only
  * hides the notes (K335) is not empty: notes written into it later stay hidden.
  */
 export function isEmptyDetails(details: ItemDetails | undefined): boolean {
@@ -536,7 +581,8 @@ export function isEmptyDetails(details: ItemDetails | undefined): boolean {
     !details ||
     (details.notes === undefined &&
       details.fields === undefined &&
-      details.notesHidden === undefined)
+      details.notesHidden === undefined &&
+      details.recommendedDays === undefined)
   )
 }
 
@@ -972,6 +1018,12 @@ export type PortableSettings = Pick<
    */
   todayBorder?: TodayBorder
   /**
+   * Recommended days' colour (Labs, K416), saved with the account. Left out where it isn't known (a
+   * cache, file or tab from before it): it then reads as Violet, and a body without it keeps the
+   * account's.
+   */
+  recommendedColour?: RecommendedColour
+  /**
    * The activity names' and the sidebar's text size on a laptop or desktop (Labs, K391), saved with
    * the account: a percent of the size each had. Left out where it isn't known (a cache, file or
    * tab from before it): it then reads as DEFAULT_NAME_SIZE or DEFAULT_SIDEBAR_SIZE, and a
@@ -1005,7 +1057,7 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
  * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
  * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, the group layout only when it is one of GROUP_LAYOUTS (K407), Names under the icons only when it is a boolean, Today's highlight only when it is one of
- * TODAY_BORDERS (a `todayFill` is left out, K363, and a `nameTitle`, K373), My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
+ * TODAY_BORDERS, recommended days' colour only when it is one of RECOMMENDED_COLOURS (K416) (a `todayFill` is left out, K363, and a `nameTitle`, K373), My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
  * them, the text sizes each only when `isTextSize` takes it (K391), and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
  */
@@ -1040,6 +1092,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(isGroupLayout(v.groupLayout) ? { groupLayout: v.groupLayout } : {}),
     ...(typeof v.iconNames === 'boolean' ? { iconNames: v.iconNames } : {}),
     ...(isTodayBorder(v.todayBorder) ? { todayBorder: v.todayBorder } : {}),
+    ...(isRecommendedColour(v.recommendedColour) ? { recommendedColour: v.recommendedColour } : {}),
     ...(isTextSize(v.nameSize) ? { nameSize: v.nameSize } : {}),
     ...(isTextSize(v.sidebarSize) ? { sidebarSize: v.sidebarSize } : {}),
     ...(isTextSize(v.uiSize) ? { uiSize: v.uiSize } : {}),

@@ -1,0 +1,103 @@
+{
+  "description": "An activity can have recommended days (K415): its details keep recommendedDays, last, as codes from mon to sun in week order, each once. A code this version doesn't know drops out, and so does anything but a list; with no day left the key goes. In a version 7 file each week's row keeps its own days.",
+  "input": {
+    "format": "tracker-export",
+    "version": 7,
+    "sections": {
+      "exercise": {
+        "plans": {
+          "2026-10-19": [
+            {
+              "id": "pu",
+              "name": "Push-ups",
+              "reps": 10,
+              "target": 2
+            }
+          ]
+        }
+      }
+    },
+    "details": {
+      "exercise": {
+        "pu": {
+          "2026-10-05": {
+            "recommendedDays": ["wed", "sat"]
+          },
+          "2026-10-12": {
+            "recommendedDays": ["sat", "mon", "sat"],
+            "notesHidden": true,
+            "notes": "Slow."
+          },
+          "2026-10-19": {
+            "notes": "None left.",
+            "recommendedDays": ["Wed", "friday", 3, null]
+          },
+          "2026-10-26": {
+            "recommendedDays": "wed"
+          },
+          "2026-11-02": {
+            "notes": "Any day.",
+            "recommendedDays": []
+          },
+          "2026-11-09": {
+            "recommendedDays": ["sun", "sat", "fri", "thu", "wed", "tue", "mon", "someday"]
+          }
+        }
+      }
+    }
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [],
+      "sections": {
+        "exercise": {
+          "plans": {
+            "2026-10-19": [
+              {
+                "id": "pu",
+                "name": "Push-ups",
+                "reps": 10,
+                "target": 2
+              }
+            ]
+          },
+          "log": {},
+          "details": {
+            "pu": {
+              "2026-10-05": {
+                "recommendedDays": ["wed", "sat"]
+              },
+              "2026-10-12": {
+                "notes": "Slow.",
+                "notesHidden": true,
+                "recommendedDays": ["mon", "sat"]
+              },
+              "2026-10-19": {
+                "notes": "None left."
+              },
+              "2026-10-26": {},
+              "2026-11-02": {
+                "notes": "Any day."
+              },
+              "2026-11-09": {
+                "recommendedDays": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+              }
+            }
+          }
+        },
+        "cardio": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "diet": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        }
+      },
+      "settings": null
+    }
+  }
+}

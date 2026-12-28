@@ -735,6 +735,7 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.groupLayout !== ls.groupLayout ||
     bs.iconNames !== ls.iconNames ||
     bs.todayBorder !== ls.todayBorder ||
+    bs.recommendedColour !== ls.recommendedColour ||
     bs.nameSize !== ls.nameSize ||
     bs.sidebarSize !== ls.sidebarSize ||
     bs.uiSize !== ls.uiSize ||
@@ -1006,6 +1007,10 @@ export const useSyncStore = defineStore('sync', () => {
   function headerLabs(): Pick<KnownSettings, 'todayBorder'> {
     return planner.todayBorderKnown ? { todayBorder: planner.todayBorder } : {}
   }
+  /** Recommended days' colour to send and compare (K416), once known, as `restPicks`. */
+  function recommendedColour(): Pick<KnownSettings, 'recommendedColour'> {
+    return planner.recommendedColourKnown ? { recommendedColour: planner.recommendedColour } : {}
+  }
   /** The text sizes (K391) and the interface's (K410) to send and compare, each once known. */
   function sizes(): Pick<KnownSettings, 'nameSize' | 'sidebarSize' | 'uiSize'> {
     return {
@@ -1053,6 +1058,7 @@ export const useSyncStore = defineStore('sync', () => {
         ...groupLayout(),
         ...iconNames(),
         ...headerLabs(),
+        ...recommendedColour(),
         ...sizes(),
         goals: planner.goals,
         limits: planner.limits,
@@ -1395,6 +1401,7 @@ export const useSyncStore = defineStore('sync', () => {
       ...groupLayout(),
       ...iconNames(),
       ...headerLabs(),
+      ...recommendedColour(),
       ...sizes(),
       ...(planner.goalsKnown ? { goals: planner.goals } : {}),
       ...(planner.limitsKnown ? { limits: planner.limits } : {}),
@@ -1933,6 +1940,8 @@ export const useSyncStore = defineStore('sync', () => {
         planner.iconNamesKnown,
         planner.todayBorder,
         planner.todayBorderKnown,
+        planner.recommendedColour,
+        planner.recommendedColourKnown,
         planner.nameSize,
         planner.nameSizeKnown,
         planner.sidebarSize,

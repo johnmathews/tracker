@@ -358,3 +358,25 @@ describe('ActivityCard, problems open (spec F4)', () => {
     expect(document.activeElement).toBe(toggle(wrapper).element)
   })
 })
+
+describe('ActivityCard, recommended days (K417)', () => {
+  it('writes the days picked in week order, and takes the key away with the last one', async () => {
+    const { wrapper, doc } = card(0)
+    const days = wrapper.get('[data-testid="activity-days"]')
+    expect(days.text()).toContain('Recommended days')
+    expect(days.text()).toContain('The week colours these days’ boxes until they are done.')
+    const press = async (name: string) => {
+      await days
+        .findAll('button')
+        .find((b) => b.get('.sr-only').text() === name)!
+        .trigger('click')
+      await settle()
+    }
+    await press('Saturday')
+    await press('Wednesday')
+    expect(doc.activities[0]!.recommendedDays).toEqual(['wed', 'sat'])
+    await press('Saturday')
+    await press('Wednesday')
+    expect('recommendedDays' in doc.activities[0]!).toBe(false)
+  })
+})

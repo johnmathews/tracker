@@ -722,6 +722,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     typeOf,
     plansOf,
     logOf,
+    weekOf,
     countsOf,
     countOf,
     restOf,

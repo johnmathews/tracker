@@ -31,15 +31,17 @@ function copyOf(doc: ItemDetails): ItemDetails {
     ...(doc.notes !== undefined ? { notes: doc.notes } : {}),
     ...(doc.fields !== undefined ? { fields: { ...doc.fields } } : {}),
     ...(doc.notesHidden ? { notesHidden: true as const } : {}),
+    ...(doc.recommendedDays?.length ? { recommendedDays: [...doc.recommendedDays] } : {}),
   }
 }
 
 /**
- * Whether two documents hold the same notes, fields and notes switch (K335), whatever the order of
- * their keys.
+ * Whether two documents hold the same notes, fields, notes switch (K335) and recommended days
+ * (K415), whatever the order of their keys. The days are always in week order.
  */
 export function sameDetails(a: ItemDetails, b: ItemDetails): boolean {
   if (a.notes !== b.notes || Boolean(a.notesHidden) !== Boolean(b.notesHidden)) return false
+  if (String(a.recommendedDays ?? []) !== String(b.recommendedDays ?? [])) return false
   const fa = Object.entries(a.fields ?? {})
   const fb = b.fields ?? {}
   return fa.length === Object.keys(fb).length && fa.every(([k, v]) => fb[k] === v)
@@ -65,7 +67,7 @@ export function sameDetails(a: ItemDetails, b: ItemDetails): boolean {
  * to pin (`pin: true`), and the API's `data.put_details` writes the pins by the same rule from its
  * own rows, by the current week this device showed at the edit (K195). The server's pins are the
  * ones that count, and replace these (JOH-9).
- * `data.set_notes_locked` pins the week before the same way.
+ * `data.set_details_locked` pins the week before the same way.
  */
 export function editWeek(
   rows: Readonly<DetailRows>,

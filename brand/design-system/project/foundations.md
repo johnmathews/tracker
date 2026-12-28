@@ -2,7 +2,7 @@
 
 Ten standard roles carry every screen: `canvas` (the page), `panel` (dialogs, popovers, cards), `tile` (quiet fills and hover), `line` (hairline rules, never a control border), `control-border` (inputs, outlined buttons, the day's box), `ink` (text, icons and the primary button's fill), `on-ink`, `ink-secondary` (dates, goals, hints), `error-ink` and `focus`.
 
-Nine project roles each mean exactly one thing:
+Ten project roles each mean exactly one thing:
 
 | Role | Means | Never |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ Nine project roles each mean exactly one thing:
 | `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, or on a phone a rounded box in each cell, when Rest days is Band (K218, K224, K230), and a Rest day colour swatch. Paired with its `rest-<colour>`; the app maps it to `rest-band` | Surfaces, hover, marking today, paper |
 | `rest-hover-<colour>` | A rest day's name under the pointer, with Rest days on Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex; the app maps it to `rest-hover` | A band, a surface, a day at rest |
 | `today-<colour>`, `today-<colour>-on` | Today's highlight, a Settings › Labs choice (K363): today's day name filled with it, its words in the `-on` token, and no line anywhere; and the Labs swatch. One of five, `today-orange` (listed first), `today-pale-red`, `today-ink`, `today-violet` and `today-sand`; None, the default, uses none. Each at least 3:1 on `canvas`, `tile`, `panel` and every rest band (measured for K352's line, and kept so the fill stands apart from a rest band), its `-on` 4.5:1 on it | A met day, a rest day, links, buttons, paper |
+| `recommended-<colour>` | A recommended day still to do, a Settings › Labs choice (K415, K416): the border of its empty box, at the box's own weight, and the Labs swatch. One of seven, `recommended-violet` (the default), `recommended-orange`, `recommended-amber`, `recommended-ink`, `recommended-blue`, `recommended-dark-green` and `recommended-light-green`; None uses none. Each at least 3:1 on `canvas`, `tile`, `panel` and every rest band; the app maps it to `recommended` | A mark, text, links, buttons, decoration, paper |
 
 **The three pens** are fixed, like the green, yellow and red markers by a whiteboard; nobody picks them. The pen is what tells the three kinds apart on screen (K15); the accessible name says "partly done" or "too difficult". `pen` reaches 4.5:1 as text on `canvas` and `panel`, and `pen` and `pen-missed` reach 3:1 as a mark on `canvas`, `panel` and `tile`, in both themes. `pen-partial` is a sunny yellow by the owner's choice (K18): 1.5–1.9:1 on the light grounds, held to 1.5:1 by the gate, and above 7:1 in dark. The box drawn over every mark keeps it findable. In dark the pens are vivid, a grass green, a sunflower yellow and a tomato red (K22).
 

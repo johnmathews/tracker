@@ -24,7 +24,8 @@ src/stores/diet.ts:
   stored days are exactly the change (`_change_from`, the app's `changeFrom`). Adding and removing
   an item stay weekly: they send no day values, so the week keeps its own (D4).
 - **A note is the item's notes for this week and the weeks after it**: its details, as its row
-  and its page in the app read them. `note` goes to `data.set_notes_locked` at today's week
+  and its page in the app read them. `recommended_days` (K415) are in the same details and follow
+  every rule of a note. Both go to `data.set_details_locked` at today's week
   (`config.this_week()`, the asker's), whatever week the call names, so the weeks after it without
   a row of their own follow it and earlier weeks keep theirs. It runs in the same transaction as
   the plan write, so a refused note leaves the plan as it was. A note alone changes no plan, so it
@@ -68,7 +69,6 @@ from .data import (
     load_rest,
     load_settings,
     load_tracked,
-    notes_of,
 )
 from .db import transaction
 from .insights import (
@@ -104,14 +104,17 @@ from .validate import (
     MIN_DAILY_PICK,
     MIN_TARGET,
     RECOVERY_MAX,
+    WEEKDAYS,
     Counts,
     Days,
     DayValues,
+    Details,
     Item,
     Mark,
     PlanDays,
     Tracked,
     Tracker,
+    Weekday,
     day_items,
     day_value,
     is_mark,
@@ -121,6 +124,7 @@ from .validate import (
     normalise_group,
     normalise_kind_items,
     normalise_plan_days,
+    normalise_weekdays,
     parse_json,
     recovery_days,
     strict_kind_item,
@@ -128,7 +132,7 @@ from .validate import (
 )
 
 #: The tools' words for an item's fields, and the key each is stored under: in the week's plan,
-#: but `notes` in the item's details.
+#: but `notes` and `recommendedDays` in the item's details.
 WORDS: dict[str, str] = {
     "name": "name",
     "measure": "measure",
@@ -141,12 +145,15 @@ WORDS: dict[str, str] = {
     "times_a_week": "target",
     "group": "group",
     "note": "notes",
+    "recommended_days": "recommendedDays",
 }
+#: The fields kept in an item's details, not in the week's plan.
+DETAIL_WORDS = ("note", "recommended_days")
 KEYS: dict[str, str] = {key: word for word, key in WORDS.items()}
 #: The fields a food has.
-FOOD_WORDS = ("name", "times_a_week", "note")
+FOOD_WORDS = ("name", "times_a_week", *DETAIL_WORDS)
 #: The fields a cardio item has (K90): `seconds` is the whole session's, not a set's.
-CARDIO_WORDS = ("name", "seconds", "distance_km", "times_a_week", "note")
+CARDIO_WORDS = ("name", "seconds", "distance_km", "times_a_week", *DETAIL_WORDS)
 #: Each type's fields, and the words its refusals use for one item of it.
 TYPE_WORDS: dict[TypeId, tuple[str, ...]] = {
     STRENGTH.id: tuple(w for w in WORDS if w != "distance_km"),
@@ -287,12 +294,15 @@ class TargetsEdit(TypedDict):
     daily_goal: bool
 
 
-def in_words(item: Item, notes: str = "") -> Words:
-    """A stored item in the tools' words, keeping its key order, with its notes (from its
-    details) last as `note` when it has any."""
+def in_words(item: Item, details: Details | None = None) -> Words:
+    """A stored item in the tools' words, keeping its key order, with its notes and its
+    recommended days (from its details) last, as `note` and `recommended_days`, each when it has
+    any."""
     words = {KEYS.get(key, key): value for key, value in item.items()}
-    if notes:
-        words["note"] = notes
+    for word in DETAIL_WORDS:
+        value = (details or {}).get(WORDS[word])
+        if value:
+            words[word] = value
     return words
 
 
@@ -389,6 +399,13 @@ def _field(kind: TypeId, word: str, value: object) -> object:
         if word == "note" and len(value.strip(BLANK)) > MAX_DETAILS_NOTES:
             raise EditError(word, f"is over {MAX_DETAILS_NOTES:,} characters")
         return value
+    if word == "recommended_days":
+        days = normalise_weekdays(value)
+        if not isinstance(value, list) or len(days) != len(value):
+            raise EditError(
+                word, f"must be a list of days, each once, from {', '.join(WEEKDAYS)}; [] clears it"
+            )
+        return days
     if word == "group":
         if not isinstance(value, str):
             raise EditError(word, "must be text, or empty to take the item out of its group")
@@ -591,9 +608,21 @@ def _own(
 type Change = Callable[[list[Item], PlanDays, Tracked], tuple[list[Item], PlanDays | None, Item]]
 
 
-def _notes(tracked: Tracked) -> dict[str, str]:
-    """Each item's notes in the tracker, by id, as the week `tracked` was read for shows them."""
-    return {item_id: notes_of(tracked["details"], item_id) for item_id in tracked["details"]}
+class _DetailChanges(TypedDict, total=False):
+    """The details a tool's fields change: `data.set_details_locked`'s arguments."""
+
+    notes: str
+    recommended_days: list[Weekday]
+
+
+def _take_details(changes: Item) -> _DetailChanges:
+    """The changes that go to the item's details, taken out of `changes`."""
+    out: _DetailChanges = {}
+    if "notes" in changes:
+        out["notes"] = changes.pop("notes")
+    if "recommendedDays" in changes:
+        out["recommended_days"] = changes.pop("recommendedDays")
+    return out
 
 
 def _edit_plan(
@@ -604,7 +633,7 @@ def _edit_plan(
     week: str,
     change: Change,
     *,
-    note: str | None = None,
+    detail_changes: _DetailChanges | None = None,
     plan_changes: bool = True,
     new_item: bool = False,
     day: int = 6,
@@ -619,14 +648,14 @@ def _edit_plan(
     app's sync sends `own()` and the edit as one create at rev 0. A refusal therefore writes
     nothing, and the week goes on following its source.
 
-    `note`, when given, becomes the acted-on item's notes in its details for today's week, the
-    asker's, and the weeks after it, in the same transaction. The result's notes are today's
-    week's. With `plan_changes` false (a note alone) the plan is not written at all: the week
-    keeps its rev and, without a plan of its own, follows its source still. A `new_item`'s note
-    pins no earlier week: no plan before it holds the item."""
+    `detail_changes`, a note or recommended days, go to the acted-on item's details for today's
+    week, the asker's, and the weeks after it, in the same transaction. The result's are today's
+    week's. With `plan_changes` false (details alone) the plan is not written at all: the week
+    keeps its rev and, without a plan of its own, follows its source still. A `new_item`'s
+    details pin no earlier week: no plan before it holds the item."""
     week = _shown_week(tracker, week)
     tracker_id = tracker["id"]
-    # The week a note is written to and the result's notes are read from.
+    # The week details are written to and the result's are read from.
     notes_week = config.this_week()
     kind = tracker["kind"]
     for _ in range(MAX_TRIES):
@@ -635,8 +664,8 @@ def _edit_plan(
         after, days, item = change(copy.deepcopy(before), copy.deepcopy(days_before), tracked)
         after = normalise_kind_items(kind, after)
         days_after = normalise_plan_days(kind, after, days_before if days is None else days)
-        notes_before = _notes(tracked)
-        notes_after = dict(notes_before)
+        details_before = tracked["details"]
+        details_after = dict(details_before)
         rev, copied_from = owned["rev"], owned["copied_from"]
         try:
             with transaction(conn):
@@ -649,17 +678,17 @@ def _edit_plan(
                     rev = result.rev
                 else:
                     copied_from = None
-                if note is not None:
-                    notes_after[item["id"]] = data.set_notes_locked(
+                if detail_changes:
+                    details_after[item["id"]] = data.set_details_locked(
                         conn,
                         user_id,
                         tracker_id,
                         item["id"],
-                        note,
                         week=notes_week,
                         quota=config.user_quota_bytes,
                         pin=not new_item,
-                    ).after
+                        **detail_changes,
+                    )
         except QuotaExceeded:
             raise EditError("quota", "the account is full, so nothing was changed") from None
         except DetailsTooLarge:
@@ -673,9 +702,9 @@ def _edit_plan(
         edit: PlanEdit = {
             "tracker": tracker_id,
             "week": week,
-            "item": in_words(shown, notes_after.get(item["id"], "")),
-            "before": [in_words(it, notes_before.get(it["id"], "")) for it in before_on],
-            "after": [in_words(it, notes_after.get(it["id"], "")) for it in after_on],
+            "item": in_words(shown, details_after.get(item["id"])),
+            "before": [in_words(it, details_before.get(it["id"])) for it in before_on],
+            "after": [in_words(it, details_after.get(it["id"])) for it in after_on],
             "rev": rev,
             "copied_from": copied_from,
         }
@@ -765,12 +794,12 @@ def add_item(
 ) -> PlanEdit:
     """Add an item to the top of the week's list (K275), with a new id: the stores' `addExercise`,
     `addCardio`, `addFood`. With a `group` the week has, it goes to the top of that group (K280).
-    A `note` becomes the new item's notes, in its details."""
+    A `note` and `recommended_days` go to the new item's details."""
     found = find(conn, user_id, tracker)
     _not_programme(conn, user_id, found)
     kind = found["kind"]
     changes = _changes(kind, fields)
-    note = changes.pop("notes", None)
+    detail_changes = _take_details(changes)
     group = changes.pop("group", None)
 
     def add(items: list[Item], _: PlanDays, tracked: Tracked) -> tuple[list[Item], None, Item]:
@@ -780,7 +809,9 @@ def add_item(
         after = _join_group([item, *items], item["id"], group)
         return after, None, next(it for it in after if it["id"] == item["id"])
 
-    return _edit_plan(conn, config, user_id, found, week, add, note=note, new_item=True).edit
+    return _edit_plan(
+        conn, config, user_id, found, week, add, detail_changes=detail_changes, new_item=True
+    ).edit
 
 
 def update_item(
@@ -797,8 +828,8 @@ def update_item(
     """Change the fields given of one item in the week, keeping its id, its place and the rest:
     the stores' `updateExercise`, `updateCardio`, `updateFood`, counted from a day. A `group`
     moves it to the top of that group, or, empty, out of its group to just after it (K280). A
-    `note` is the item's notes in its details for today's week and the weeks after it; given
-    alone, it writes no plan.
+    `note` and `recommended_days` (K415) go to the item's details for today's week and the weeks
+    after it; given alone, they write no plan.
 
     `from_day` (`from_date`, YYYY-MM-DD) is the day the change counts from, in the week: by
     default today in the current week and Monday in any other (`_from_day`). The fields given
@@ -809,8 +840,8 @@ def update_item(
     found = find(conn, user_id, tracker)
     kind = found["kind"]
     changes = _changes(kind, fields)
-    note = changes.pop("notes", None)
-    if not changes and note is None:
+    detail_changes = _take_details(changes)
+    if not changes and not detail_changes:
         raise EditError("item", f"nothing to change; give one of {', '.join(TYPE_WORDS[kind])}")
     if changes:
         _not_programme(conn, user_id, found)
@@ -836,7 +867,7 @@ def update_item(
         found,
         week,
         update,
-        note=note,
+        detail_changes=detail_changes,
         plan_changes=bool(changes) or regroup,
         day=day,
     )

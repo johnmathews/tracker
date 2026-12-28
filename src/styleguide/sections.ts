@@ -13,6 +13,7 @@ import TitleFieldSection from './sections/TitleFieldSection.vue'
 import NotesEditorSection from './sections/NotesEditorSection.vue'
 import FormatBarSection from './sections/FormatBarSection.vue'
 import SegmentedControlSection from './sections/SegmentedControlSection.vue'
+import DaysFieldSection from './sections/DaysFieldSection.vue'
 import RadioCardSection from './sections/RadioCardSection.vue'
 import SwitchSection from './sections/SwitchSection.vue'
 import CheckboxSection from './sections/CheckboxSection.vue'
@@ -179,6 +180,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'A row of two to five toggle buttons, exactly one chosen, for a setting whose options all fit on screen at once.',
     component: SegmentedControlSection,
+  },
+  {
+    id: 'sg-days-field',
+    title: 'DaysField',
+    summary:
+      'The seven days of the week as toggles in one row, any number chosen, for an activity’s recommended days.',
+    component: DaysFieldSection,
   },
   {
     id: 'sg-radio-card',

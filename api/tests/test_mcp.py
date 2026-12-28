@@ -1856,13 +1856,15 @@ def test_every_read_tool_counts_a_split_weeks_goal_by_its_days(
 def test_programme_format_gives_the_schema_a_worked_example_and_the_changes(
     agent: TestClient, token: str
 ) -> None:
-    """A read token may read the format; the example is the spec's with a steps activity and a
-    run added (K238-K241), kept in the package."""
+    """A read token may read the format; the example is the spec's with a steps activity, a run
+    (K238-K241) and the squat's recommended days (K415) added, kept in the package."""
     out = tool(agent, token, "programme_format")
     assert out["format"] == FORMAT
     assert out["schema"] == programme_schema()
     assert out["example"] == doc("format-example") == mcp_server.EXAMPLE
-    assert out["example"]["activities"][:2] == EXAMPLE["activities"]
+    squat, *others = out["example"]["activities"]
+    assert squat.pop("recommendedDays") == ["mon", "wed", "fri"]  # K415
+    assert [squat, others[0]] == EXAMPLE["activities"]
     assert [a.get("measure") for a in out["example"]["activities"]] == [None, None, "steps", "run"]
     assert check_programme(out["example"]) == []
     assert [c["type"] for c in out["changes"]] == list(CHANGE_TYPES)

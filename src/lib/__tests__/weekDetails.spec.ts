@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { detailsAtWeek, editWeek, firstWeek, sameDetails } from '@/lib/weekDetails'
-import type { DetailRows } from '@/lib/storage'
+import type { DetailRows, Weekday } from '@/lib/storage'
 
 // The current week starts on Monday 19 October 2026.
 const NOW = '2026-10-19'
@@ -186,5 +186,23 @@ describe('detailsAtWeek', () => {
       sq: { '2026-10-05': A },
       pu: { '2026-10-05': B },
     })
+  })
+})
+
+describe('recommended days (K415)', () => {
+  const DAYS = { notes: 'A', recommendedDays: ['wed', 'sat'] as Weekday[] }
+
+  it('pins a week with its days, as a copy', () => {
+    const rows: DetailRows = { [NOW]: DAYS }
+    const next = editWeek(rows, NOW, A, NOW)
+    expect(next).toEqual({ '2026-10-12': DAYS, [NOW]: A })
+    expect(next['2026-10-12']!.recommendedDays).not.toBe(DAYS.recommendedDays)
+  })
+
+  it('tells two documents apart by their days, and none from an empty list', () => {
+    expect(sameDetails(DAYS, { ...DAYS, recommendedDays: ['wed', 'sat'] })).toBe(true)
+    expect(sameDetails(DAYS, { ...DAYS, recommendedDays: ['wed'] })).toBe(false)
+    expect(sameDetails(DAYS, A)).toBe(false)
+    expect(sameDetails(A, { ...A, recommendedDays: [] })).toBe(true)
   })
 })

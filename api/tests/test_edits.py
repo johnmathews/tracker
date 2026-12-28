@@ -133,6 +133,7 @@ def test_words_map_to_the_stored_keys_and_back() -> None:
         "times_a_week": "target",
         "group": "group",
         "note": "notes",
+        "recommended_days": "recommendedDays",
     }
     item = {
         "id": "a",
@@ -638,6 +639,35 @@ def test_a_note_keeps_the_notes_hidden_from_the_week(
     assert detail_weeks(conn, uid, "sq")[SOURCE] == ({"notes": "old", "notesHidden": True}, 1)
 
 
+def test_recommended_days_go_to_the_details_from_the_current_week(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """K415: the days are the item's from today's week on, beside its note, which stays. Given
+    alone they write no plan; [] clears them."""
+    plan(conn, uid, WEEK, [SQUATS])
+    edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "Slow."})
+    days = {"recommended_days": ["sat", "wed"]}
+    out = edits.update_item(conn, config, uid, "exercise", WEEK, "sq", days)
+    assert out["item"] == {**SQUATS_WORDS, "note": "Slow.", "recommended_days": ["wed", "sat"]}
+    assert out["before"] == [{**SQUATS_WORDS, "note": "Slow."}]
+    assert out["rev"] == 1  # the plan was not written
+    assert detail_weeks(conn, uid, "sq")[WEEK][0] == {
+        "notes": "Slow.",
+        "recommendedDays": ["wed", "sat"],
+    }
+    assert "recommendedDays" not in detail_weeks(conn, uid, "sq")[SOURCE][0]
+    cleared = edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"recommended_days": []})
+    assert "recommended_days" not in cleared["item"]
+    assert detail_weeks(conn, uid, "sq")[WEEK][0] == {"notes": "Slow."}
+    added = edits.add_item(
+        conn, config, uid, "exercise", WEEK, {"name": "Rows", "recommended_days": ["mon"]}
+    )
+    assert added["item"]["recommended_days"] == ["mon"]
+    for bad in ("wed", ["Wed"], ["wed", "wed"], ["wed", 3], {"wed": True}):
+        with pytest.raises(edits.EditError, match="recommended_days: must be a list of days"):
+            edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"recommended_days": bad})
+
+
 def test_a_device_holding_the_old_notes_conflicts(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
@@ -745,7 +775,10 @@ def test_add_refuses_exercise_fields_on_a_food(
     with pytest.raises(edits.EditError) as e:
         add(conn, config, uid, section="diet", name="Beans", reps=3)
     assert e.value.field == "reps"
-    assert str(e.value) == "reps: a food has no reps; it has name, times_a_week, note"
+    assert (
+        str(e.value)
+        == "reps: a food has no reps; it has name, times_a_week, note, recommended_days"
+    )
     # An exercise field left out (None) is no field at all, as the tools send it.
     out = add(conn, config, uid, section="diet", name="Beans", reps=None, seconds=None)
     assert out["item"]["name"] == "Beans"
@@ -1297,7 +1330,8 @@ def test_cardio_takes_a_session_and_a_distance(
         (
             {"name": "Rowing", "sets": 3},
             "sets",
-            "a cardio item has no sets; it has name, seconds, distance_km, times_a_week, note",
+            "a cardio item has no sets; it has name, seconds, distance_km, times_a_week, note, "
+            "recommended_days",
         ),
         ({"name": "Rowing", "weight_kg": 10}, "weight_kg", "a cardio item has no weight_kg"),
     ],
@@ -1333,7 +1367,8 @@ def test_an_empty_cardio_update_names_cardios_fields(
     with pytest.raises(edits.EditError) as e:
         edits.update_item(conn, config, uid, "cardio", WEEK, "cy", {})
     assert str(e.value) == (
-        "item: nothing to change; give one of name, seconds, distance_km, times_a_week, note"
+        "item: nothing to change; give one of name, seconds, distance_km, times_a_week, note, "
+        "recommended_days"
     )
 
 
@@ -1373,7 +1408,7 @@ def test_add_and_mark_on_a_new_tracker_by_id_and_by_name(
         edits.add_item(conn, config, uid, "Snacks", WEEK, {"name": "Figs", "sets": 2})
     assert error(e) == (
         "sets",
-        "sets: a food has no sets; it has name, times_a_week, note",
+        "sets: a food has no sets; it has name, times_a_week, note, recommended_days",
     )
     with pytest.raises(edits.EditError) as e:
         edits.mark_day(conn, config, uid, "snacks", FRIDAY, nuts["id"], "partial")

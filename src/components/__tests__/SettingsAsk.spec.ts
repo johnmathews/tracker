@@ -642,6 +642,60 @@ describe('Today’s highlight in Settings › Labs (K363)', () => {
   })
 })
 
+describe('Recommended days in Settings › Labs (K416)', () => {
+  const control = () => doc().get('[data-testid="recommended-control"]')
+  const row = (name: string) =>
+    control()
+      .findAll('[role="radio"]')
+      .find((r) => r.get('[data-slot="radio-card-name"]').text() === name)!
+
+  it('comes after Today’s highlight, Violet until picked, each colour with its box', async () => {
+    await openSettings({ tab: 'labs' })
+    expect(control().get('[data-slot="radio-card-label"]').text()).toBe('Recommended days')
+    const names = control().findAll('[data-slot="radio-card-name"]')
+    expect(names.map((n) => n.text())).toEqual([
+      'None',
+      'Violet',
+      'Orange',
+      'Amber',
+      'Ink',
+      'Blue',
+      'Dark green',
+      'Light green',
+    ])
+    expect(row('Violet').attributes('aria-checked')).toBe('true')
+    const swatches = control().findAll('[data-slot="radio-card-recommended-swatch"]')
+    expect(swatches.map((w) => w.attributes('data-recommended-colour'))).toEqual([
+      'violet',
+      'orange',
+      'amber',
+      'ink',
+      'blue',
+      'dark-green',
+      'light-green',
+    ])
+    expect(row('None').find('[data-slot="radio-card-recommended-swatch"]').exists()).toBe(false)
+    expect(doc().get('[data-testid="recommended-hint"]').text().replace(/\s+/g, ' ')).toBe(
+      'Colours the box on an activity’s recommended days, until it is done or the week’s goal is met. Pick the days on the activity’s page.',
+    )
+    const today = doc().get('[data-testid="today-border-control"]').element
+    expect(
+      !!(today.compareDocumentPosition(control().element) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
+    expect(puts()).toEqual([])
+  })
+
+  it('saves a pick with the account and puts it on the root', async () => {
+    await openSettings({ tab: 'labs' })
+    await row('Dark green').trigger('click')
+    await settle()
+    expect(row('Dark green').attributes('aria-checked')).toBe('true')
+    expect(puts().at(-1)).toMatchObject({ recommendedColour: 'dark-green' })
+    expect(document.documentElement.getAttribute('data-recommended-colour')).toBe('dark-green')
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ recommendedColour: 'dark-green' })
+  })
+})
+
 describe('Text sizes in Labs (K391)', () => {
   const size = (id: string) => doc().get(`[data-testid="${id}"]`)
   const shown = (id: string) => (size(id).get('input').element as HTMLInputElement).value

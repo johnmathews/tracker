@@ -463,12 +463,16 @@ class RunContext(TypedDict):
     log: list[dict[str, Any]]
 
 
+#: The keys of a programme's activity that its item's details take (`data._write_activity_details`).
+DETAIL_KEYS = ("notes", "link", "recommendedDays")
+
+
 def _logged_change(body: dict[str, Any]) -> dict[str, Any]:
-    """A change as the context logs it: an added activity without its notes and link, which
-    are the item's own and could be long."""
+    """A change as the context logs it: an added activity without its notes, link and
+    recommended days, which are the item's own; the first two could be long."""
     if body.get("type") != "add-activity" or not isinstance(body.get("activity"), dict):
         return body
-    activity = {k: v for k, v in body["activity"].items() if k not in ("notes", "link")}
+    activity = {k: v for k, v in body["activity"].items() if k not in DETAIL_KEYS}
     return {**body, "activity": activity}
 
 

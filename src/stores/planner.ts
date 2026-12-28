@@ -23,6 +23,7 @@ import {
   DEFAULT_SECTION_LOOK,
   DEFAULT_GROUP_LAYOUT,
   DEFAULT_TODAY_BORDER,
+  DEFAULT_RECOMMENDED_COLOUR,
   DEFAULT_WEEK_VIEW,
   SETTINGS_KEY,
   isRecord,
@@ -40,6 +41,7 @@ import {
   type SectionLook,
   type GroupLayout,
   type TodayBorder,
+  type RecommendedColour,
   DEFAULT_NAME_SIZE,
   DEFAULT_SIDEBAR_SIZE,
   DEFAULT_UI_SIZE,
@@ -181,6 +183,10 @@ export const usePlannerStore = defineStore('planner', () => {
   const todayBorder = ref<TodayBorder>(DEFAULT_TODAY_BORDER)
   /** Whether `todayBorder` is known, as `weekViewKnown`: None until then, and not sent. */
   const todayBorderKnown = ref(false)
+  /** Recommended days' colour (Settings › Labs, K416): Violet until the account's is known. */
+  const recommendedColour = ref<RecommendedColour>(DEFAULT_RECOMMENDED_COLOUR)
+  /** Whether `recommendedColour` is known, as `weekViewKnown`: Violet until then, and not sent. */
+  const recommendedColourKnown = ref(false)
   /**
    * The activity names' and the sidebar's text size on a laptop or desktop (Settings › Labs,
    * K391), each a percent of the size it had: the default until the account's is known.
@@ -565,6 +571,10 @@ export const usePlannerStore = defineStore('planner', () => {
       todayBorder.value = settings.todayBorder
       todayBorderKnown.value = true
     }
+    if (settings?.recommendedColour !== undefined) {
+      recommendedColour.value = settings.recommendedColour
+      recommendedColourKnown.value = true
+    }
     if (settings?.nameSize !== undefined) {
       nameSize.value = settings.nameSize
       nameSizeKnown.value = true
@@ -614,6 +624,8 @@ export const usePlannerStore = defineStore('planner', () => {
     iconNamesKnown.value = false
     todayBorder.value = DEFAULT_TODAY_BORDER
     todayBorderKnown.value = false
+    recommendedColour.value = DEFAULT_RECOMMENDED_COLOUR
+    recommendedColourKnown.value = false
     nameSize.value = DEFAULT_NAME_SIZE
     nameSizeKnown.value = false
     sidebarSize.value = DEFAULT_SIDEBAR_SIZE
@@ -718,6 +730,13 @@ export const usePlannerStore = defineStore('planner', () => {
     todayBorderKnown.value = true
     settingsSaved.value = true
   }
+  /** Recommended days' colour, from Settings › Labs (K416); it syncs. */
+  function setRecommendedColour(next: RecommendedColour): void {
+    if (recommendedColourKnown.value && next === recommendedColour.value) return
+    recommendedColour.value = next
+    recommendedColourKnown.value = true
+    settingsSaved.value = true
+  }
   /** The activity names' text size, from Settings › Labs (K391); it syncs. */
   function setNameSize(next: number): void {
     if (!isTextSize(next) || (nameSizeKnown.value && next === nameSize.value)) return
@@ -774,6 +793,7 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(groupLayoutKnown.value ? { groupLayout: groupLayout.value } : {}),
       ...(iconNamesKnown.value ? { iconNames: iconNames.value } : {}),
       ...(todayBorderKnown.value ? { todayBorder: todayBorder.value } : {}),
+      ...(recommendedColourKnown.value ? { recommendedColour: recommendedColour.value } : {}),
       ...(nameSizeKnown.value ? { nameSize: nameSize.value } : {}),
       ...(sidebarSizeKnown.value ? { sidebarSize: sidebarSize.value } : {}),
       ...(uiSizeKnown.value ? { uiSize: uiSize.value } : {}),
@@ -859,6 +879,9 @@ export const usePlannerStore = defineStore('planner', () => {
     todayBorder,
     todayBorderKnown,
     setTodayBorder,
+    recommendedColour,
+    recommendedColourKnown,
+    setRecommendedColour,
     nameSize,
     nameSizeKnown,
     setNameSize,

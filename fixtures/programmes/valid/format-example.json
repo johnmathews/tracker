@@ -22,6 +22,7 @@
       "key": "squat",
       "name": "Back squat",
       "notes": "Belt from week 5.",
+      "recommendedDays": ["mon", "wed", "fri"],
       "target": 3,
       "sets": 5,
       "reps": 5,

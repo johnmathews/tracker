@@ -1,0 +1,180 @@
+<title>Recommended days: a coloured box until it’s done</title>
+<meta name="claude:search" content="A design mockup of a weekly habit grid where recommended days have a coloured box border that clears once the day is marked or the weekly goal is met. Compares line weights, five colours, passed days and a day picker, in light and dark, with a live week to press.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!-- Written by gen.py from page.html. Colours proposed here are --candidate-*; the rest are tokens. -->
+<style>
+/*BASE*/
+  .panes { grid-template-columns: 1fr; }
+  [data-theme="light"] { --candidate-orange: #b5530e; --candidate-amber: #a86f00; --candidate-ink: #1f1d1a; --candidate-blue: #2f5f9e; --candidate-violet: #5a4aa0; --candidate-dark-green: #1d5234; --candidate-light-green: #4f8a1f; }
+  [data-theme="dark"]  { --candidate-orange: #ff9d57; --candidate-amber: #ffc21a; --candidate-ink: #ede9e2; --candidate-blue: #9cc0f0; --candidate-violet: #b9a9f2; --candidate-dark-green: #4fa06e; --candidate-light-green: #a9e07a; }
+
+  /* The week at 1288 x 645 (John's window): rows 82px, the name 20px beside 18px, square boxes. */
+  .wk { --row: 82px; --d: 80px; display: grid; grid-template-columns: 300px repeat(7, 112px); width: max-content; }
+  .wk .hd { height: 56px; border-bottom: 1px solid var(--ink); display: grid; place-items: center; font-size: 22px; font-weight: 600; }
+  .wk .hd.today span { background: var(--today-orange); color: var(--today-orange-on); padding: 4px 14px; border-radius: 10px; }
+  .wk .nm { height: var(--row); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; min-width: 0; padding-right: 12px; }
+  .wk .nm b { font-size: 20px; font-weight: 600; white-space: nowrap; }
+  .wk .nm b span { font-size: 17px; font-weight: 400; color: var(--ink-secondary); margin-left: 8px; }
+  .wk .nm i { font-family: var(--font-serif); font-size: 17px; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wk .c { height: var(--row); border-bottom: 1px solid var(--line); display: grid; place-items: center; }
+  .bx { appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; width: calc(var(--d) - 8px); height: calc(var(--d) - 8px); display: grid; place-items: center; border-radius: 6px; }
+  .bx svg { width: var(--d); height: var(--d); overflow: visible; }
+  .bx .o { fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: stroke .12s ease-out; }
+  .bx.rec .o { stroke: var(--rec); stroke-width: var(--rec-w, 1.75); }
+  .bx .m { fill: var(--pen); }
+  .stage { overflow-x: auto; }
+  .stage[data-c="orange"] { --rec: var(--candidate-orange); } .stage[data-c="amber"] { --rec: var(--candidate-amber); }
+  .stage[data-c="ink"] { --rec: var(--candidate-ink); } .stage[data-c="blue"] { --rec: var(--candidate-blue); } .stage[data-c="violet"] { --rec: var(--candidate-violet); } .stage[data-c="dark-green"] { --rec: var(--candidate-dark-green); } .stage[data-c="light-green"] { --rec: var(--candidate-light-green); }
+  .stage[data-w="heavy"] { --rec-w: 2.5; }
+
+  /* The phone at 390 wide: seven 51px days, the name on its own line. */
+  .ph { --d: 41px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 357px; max-width: 100%; }
+  .ph .hd { height: 34px; border-bottom: 1px solid var(--ink); display: grid; place-items: center; font-size: 18px; font-weight: 600; }
+  .ph .nm { grid-column: 1 / -1; padding: 8px 0 2px; min-width: 0; }
+  .ph .nm b { font-size: 18px; font-weight: 600; } .ph .nm b span { font-size: 16px; font-weight: 400; color: var(--ink-secondary); margin-left: 8px; }
+  .ph .nm i { display: block; font-family: var(--font-serif); font-size: 16px; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph .c { height: 48px; border-bottom: 1px solid var(--line); display: grid; place-items: center; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+  .bar fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .bar legend { float: left; margin-right: 8px; font-weight: 600; }
+  .bar button { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm, 4px); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--tile-hover); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .cols { display: grid; gap: 12px; }
+  .colrow { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; }
+  .colrow .wk { grid-template-columns: 170px repeat(7, 92px); }
+  .colrow .wk .nm i { display: none; }
+
+  /* The activity modal's plan, at its own compact sizes (K330, K406): the new line under Sides. */
+  .plan { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; width: max-content; max-width: 100%; display: grid; gap: 12px; font-size: 16px; box-sizing: border-box; }
+  .nums { display: flex; flex-wrap: wrap; gap: 8px 16px; } .nums div { display: grid; gap: 4px; font-weight: 600; }
+  .nums span { box-sizing: border-box; height: 36px; border: 1px solid var(--control-border); border-radius: 4px; padding: 0 10px; display: flex; align-items: center; font-weight: 400; width: 92px; } .nums div:last-child span { width: 120px; }
+  .ln { display: grid; grid-template-columns: 112px 1fr; gap: 6px 12px; align-items: center; font-weight: 600; }
+  .days { display: flex; flex-wrap: wrap; gap: 6px; }
+  .days button { font: 400 16px var(--font-sans); width: 44px; height: 36px; padding: 0; border: 1px solid var(--control-border); border-radius: 4px; background: var(--panel); color: var(--ink); cursor: pointer; }
+  .days button[aria-pressed="true"] { background: var(--tile-hover); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 600; }
+  @media (max-width: 700px) { .pane { padding: 12px 6px; } [data-live="wk"], [data-live="wk"] + br { display: none; } .colrow .ph .nm { display: none; } .colrow { gap: 4px; } }
+  @media (max-width: 560px) { .ln { grid-template-columns: 1fr; } .colrow { grid-template-columns: 1fr; } }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-28 · Tracker</p>
+    <h1 class="title-1">Recommended days: a coloured box until it’s done</h1>
+    <p class="body">An activity can have recommended days. Their empty boxes get a coloured border. The colour goes once that day is marked, or once the week’s goal is met, on any days. The colour is picked in Settings › Labs.</p>
+    <p class="body">Decided on 2026-12-28: coloured only, at the same thickness; Violet to start with, with two greens added; a passed day loses its colour; days are set in programmes and on each activity’s page.</p>
+  </header>
+
+  <section class="option" id="try" aria-labelledby="try-h">
+    <h2 class="title-2" id="try-h">Try it</h2>
+    <p class="body">Press the boxes. Mark Push-ups on any two days and its colour goes, Saturday’s too. The switches change this section only.</p>
+    <div class="bar" id="bar"></div>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light, laptop then phone</p><div class="stage" data-live="wk"></div><br><div class="stage" data-live="ph"></div></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark, laptop then phone</p><div class="stage" data-live="wk"></div><br><div class="stage" data-live="ph"></div></div>
+    </div>
+  </section>
+
+  <section class="option" id="q1a" data-recommended aria-labelledby="q1a-h">
+    <h2 class="title-2">1. The line (decided: B)</h2>
+    <div class="option-head"><h3 class="title-3" id="q1a-h" style="margin:0">A. Coloured and heavier</h3><span class="label option-tag">Option A</span></div>
+    <p class="body">The border takes the colour and goes from 1.75 to 2.5 units, about 4.5px to 6.5px on your laptop. The extra weight still shows the day to someone who can’t tell the colour from the grey.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still data-c="orange" data-w="heavy"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still data-c="orange" data-w="heavy"></div></div></div>
+  </section>
+  <section class="option" id="q1b" aria-labelledby="q1b-h">
+    <div class="option-head"><h3 class="title-3" id="q1b-h" style="margin:0">B. Coloured only</h3><span class="label option-tag">Option B</span></div>
+    <p class="body">The border takes the colour and keeps its weight. Quieter. In light, orange and amber are close to the grey in brightness, so only the hue tells them apart.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still data-c="orange" data-w="same"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still data-c="orange" data-w="same"></div></div></div>
+  </section>
+
+  <section class="option" id="q2" aria-labelledby="q2-h">
+    <h2 class="title-2" id="q2-h">2. The colours in Labs (decided: Violet first, two greens added)</h2>
+    <p class="body">Labs gets “Recommended days”: None, then these seven. Everyone starts with Violet. The two greens were added in round 2. Red is left out because it means too difficult.</p>
+    <div class="panes"><div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="cols" data-cols></div></div><div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="cols" data-cols></div></div></div>
+    <ul class="measures caption" id="ms"></ul>
+  </section>
+
+  <section class="option" id="q3a" data-recommended aria-labelledby="q3a-h">
+    <h2 class="title-2">3. A recommended day that has passed (decided: A)</h2>
+    <p class="body">Today is Thursday, and Wednesday was missed.</p>
+    <div class="option-head"><h3 class="title-3" id="q3a-h" style="margin:0">A. The colour goes</h3><span class="label option-tag">Option A</span></div>
+    <p class="body">Only today and the days ahead are coloured, so colour always means “still to do”. Past weeks have none.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still data-c="orange" data-w="heavy" data-today="3" data-past="off"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still data-c="orange" data-w="heavy" data-today="3" data-past="off"></div></div></div>
+  </section>
+  <section class="option" id="q3b" aria-labelledby="q3b-h">
+    <div class="option-head"><h3 class="title-3" id="q3b-h" style="margin:0">B. The colour stays all week</h3><span class="label option-tag">Option B</span></div>
+    <p class="body">Wednesday stays coloured until the goal is met, so a missed day is easy to see. Weeks that ended short keep their colour too.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still data-c="orange" data-w="heavy" data-today="3" data-past="on"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still data-c="orange" data-w="heavy" data-today="3" data-past="on"></div></div></div>
+  </section>
+
+  <section class="option" id="q4" aria-labelledby="q4-h">
+    <h2 class="title-2" id="q4-h">4. Setting the days (decided: both)</h2>
+    <p class="body">A programme carries its days, so everyone who copies it gets them. The activity’s page also gets a “Recommended” line in its plan, for any activity, in a programme or not. Press a day to add it or take it away.</p>
+    <div class="panes" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr))"><div class="pane" data-theme="light" data-plan></div><div class="pane" data-theme="dark" data-plan></div></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const BOX = '%BOX%', ZIG = '%ZIG%'
+  const D = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  const FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const ROWS = [
+    { n: 'Push-ups', a: '2 × 15', t: 'Warm up with crawls and a deep squat hold.', d: [2, 5], g: 2 },
+    { n: 'Hangs', a: '2 × 45 s', t: 'Pull-ups come next.', d: [2, 5], g: 2 },
+    { n: '5 km run', a: 'Run', t: 'Keep the distance steady this cycle.', d: [1, 3, 5], g: 3 },
+  ]
+  const narrow = matchMedia('(max-width: 700px)').matches
+  const draw = (el, s) => {
+    const kind = s.kind || (narrow ? 'ph' : 'wk')
+    const box = (r, i) => {
+      const done = s.marks[r].includes(i), row = ROWS[r]
+      const rec = s.c !== 'none' && !done && s.marks[r].length < row.g && row.d.includes(i) && (s.past === 'on' || i >= s.today)
+      return `<div class="c"><button type="button" class="bx${rec ? ' rec' : ''}" data-r="${r}" data-i="${i}" aria-pressed="${done}" aria-label="${row.n}, ${FULL[i]}${rec ? ', recommended' : ''}"><svg viewBox="0 0 36 36" aria-hidden="true">${done ? `<path class="m" fill-rule="evenodd" d="${ZIG}"/>` : ''}<path class="o" d="${BOX}"/></svg></button></div>`
+    }
+    const head = D.map((d, i) => `<div class="hd${i === s.today && s.showToday ? ' today' : ''}"><span>${d}</span></div>`).join('')
+    el.innerHTML = `<div class="${kind}">${kind === 'wk' ? '<div class="hd"></div>' : ''}${head}${(s.rows || [0, 1, 2]).map((r) => `<div class="nm"><b>${ROWS[r].n}<span>${ROWS[r].a}</span></b><i>${ROWS[r].t}</i></div>${D.map((_, i) => box(r, i)).join('')}`).join('')}</div>`
+  }
+  // Stills: Push-ups untouched, Hangs marked on Wednesday, the run's goal met on other days.
+  for (const el of document.querySelectorAll('[data-still]')) {
+    const today = Number(el.dataset.today || 2)
+    draw(el, { c: el.dataset.c, today, past: el.dataset.past || 'off', showToday: true, marks: today === 3 ? [[], [2], [1]] : [[], [2], [0, 1, 2]] })
+    el.querySelectorAll('button').forEach((b) => { b.disabled = true; b.style.cursor = 'default' })
+  }
+  const NAMES = { ink: 'Ink', orange: 'Orange', amber: 'Amber', blue: 'Blue', violet: 'Violet', 'dark-green': 'Dark green', 'light-green': 'Light green' }
+  for (const el of document.querySelectorAll('[data-cols]')) for (const c of ['violet', 'orange', 'amber', 'ink', 'blue', 'dark-green', 'light-green']) {
+    const row = document.createElement('div'); row.className = 'colrow'
+    row.innerHTML = `<span class="label">${NAMES[c]}</span><div class="stage" data-c="${c}" data-w="same"></div>`
+    el.append(row); draw(row.lastChild, { c, today: 0, marks: [[0], [], []], rows: [0] })
+    row.querySelectorAll('button').forEach((b) => { b.disabled = true; b.style.cursor = 'default' })
+  }
+  document.getElementById('ms').innerHTML = Object.entries(NAMES).map(([c, n]) => `<li data-fg="var(--candidate-${c})" data-bg="var(--canvas)" data-min="3">${n} on the page</li><li data-fg="var(--candidate-${c})" data-bg="var(--rest-band-sand)" data-min="3">${n} on a sand rest day</li>`).join('')
+
+  const s = { c: 'violet', w: 'same', past: 'off', today: 0, showToday: true, marks: [[], [], []] }
+  const live = () => document.querySelectorAll('[data-live]').forEach((el) => { el.dataset.c = s.c; el.dataset.w = s.w; draw(el, { ...s, kind: el.dataset.live }) })
+  const GROUPS = [['Colour', 'c', [...Object.entries(NAMES), ['none', 'None']]], ['Line', 'w', [['heavy', 'Heavier'], ['same', 'Same']]], ['Today', 'today', [[0, 'Mon'], [3, 'Thu'], [5, 'Sat']]], ['Passed days', 'past', [['off', 'Colour goes'], ['on', 'Colour stays']]]]
+  const bar = document.getElementById('bar')
+  const drawBar = () => { bar.innerHTML = GROUPS.map(([l, k, o]) => `<fieldset><legend>${l}</legend>${o.map(([v, n]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${n}</button>`).join('')}</fieldset>`).join('') + '<button type="button" data-k="clear">Clear the marks</button>' }
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    const { k, v } = b.dataset
+    if (k === 'clear') s.marks = [[], [], []]; else s[k] = k === 'today' ? Number(v) : v
+    drawBar(); live()
+    bar.querySelector(k === 'clear' ? '[data-k=clear]' : `[data-k="${k}"][data-v="${v}"]`).focus({ preventScroll: true })
+  })
+  document.getElementById('try').addEventListener('click', (e) => {
+    const b = e.target.closest('.bx'); if (!b) return
+    const r = Number(b.dataset.r), i = Number(b.dataset.i), m = s.marks[r], el = b.closest('[data-live]')
+    s.marks[r] = m.includes(i) ? m.filter((x) => x !== i) : [...m, i]
+    live(); el.querySelector(`[data-r="${r}"][data-i="${i}"]`).focus({ preventScroll: true })
+  })
+  drawBar(); live()
+
+  for (const el of document.querySelectorAll('[data-plan]')) {
+    el.innerHTML = `<p class="label pane-label">${el.dataset.theme === 'dark' ? 'Dark' : 'Light'}</p><div class="plan"><div class="nums"><div>Sets<span>2</span></div><div>Reps<span>15</span></div><div>Times a week<span>2</span></div></div><div class="ln">Recommended<div class="days" role="group" aria-label="Recommended days">${D.map((d, i) => `<button type="button" aria-label="${FULL[i]}" aria-pressed="${[2, 5].includes(i)}">${d}</button>`).join('')}</div></div></div>`
+    el.addEventListener('click', (e) => { const b = e.target.closest('.days button'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')) })
+  }
+})()
+</script>
+<!--MEASURES-->

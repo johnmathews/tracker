@@ -113,6 +113,7 @@ EXERCISE_DETAILS: dict[str, dict[str, object]] = {
         "notes": "Slow on the way down, **three seconds**, and keep the elbows in.\n\n"
         "On a bad day, do them against the kitchen counter.",
         "fields": {"equipment": "None", "works": "Chest, shoulders, triceps"},
+        "recommendedDays": ["mon", "wed", "sat"],
     },
 }
 CARDIO_DETAILS: dict[str, dict[str, object]] = {

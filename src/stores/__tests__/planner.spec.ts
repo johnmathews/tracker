@@ -313,6 +313,24 @@ describe('planner store', () => {
     expect([s.todayBorder, s.todayBorderKnown]).toEqual(['none', false])
   })
 
+  it('reads Recommended days’ colour as Violet until it is known, and never sends a stand-in (K416)', () => {
+    const s = usePlannerStore()
+    expect([s.recommendedColour, s.recommendedColourKnown]).toEqual(['violet', false])
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect('recommendedColour' in s.portableSettings()).toBe(false)
+    s.setRecommendedColour('violet')
+    expect(s.portableSettings()).toMatchObject({ recommendedColour: 'violet' })
+    s.setRecommendedColour('dark-green')
+    expect(s.savedSettings()).toMatchObject({ recommendedColour: 'dark-green' })
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect(s.recommendedColour).toBe('dark-green')
+    s.adopt({ accent: '#30d158', goals: '', limits: '', recommendedColour: 'none' })
+    expect(s.recommendedColour).toBe('none')
+    s.clear()
+    expect([s.recommendedColour, s.recommendedColourKnown]).toEqual(['violet', false])
+  })
+
   it('shows the text sizes at 90% and 75% until each is known, sends only a known one, and takes no size out of range (K391)', () => {
     const s = usePlannerStore()
     expect([s.nameSize, s.nameSizeKnown, s.sidebarSize, s.sidebarSizeKnown]).toEqual([

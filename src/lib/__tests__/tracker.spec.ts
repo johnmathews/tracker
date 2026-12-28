@@ -18,6 +18,7 @@ import {
   markOf,
   metDays,
   nextMark,
+  recommendedLeft,
   totalFor,
   type WeekLog,
 } from '@/lib/tracker'
@@ -27,8 +28,10 @@ import {
   MARK_KINDS,
   markDrawing,
   markKind,
+  WEEKDAYS,
   type Log,
   type Mark,
+  type Weekday,
 } from '@/lib/storage'
 
 const items = [
@@ -171,6 +174,54 @@ describe('tracker helpers', () => {
     const a = newId()
     expect(a).toMatch(/^x[0-9a-z]+$/)
     expect(newId()).not.toBe(a)
+  })
+})
+
+describe('recommendedLeft (K415)', () => {
+  const item = { id: 'pu', name: 'Push-ups', target: 2 }
+  const _ = null
+  /** The days still to do as their letters, "W S". */
+  const left = (
+    marks: (Mark | null)[],
+    { target = 2, rest = [] as boolean[], days = ['wed', 'sat'] as Weekday[] } = {},
+  ) =>
+    recommendedLeft({ ...item, target }, { pu: marks }, {}, days, rest)
+      .flatMap((on, i) => (on ? [WEEKDAYS[i]!] : []))
+      .join(' ')
+
+  it('is the recommended days without a mark', () => {
+    expect(left([_, _, _, _, _, _, _])).toBe('wed sat')
+    expect(left([_, _, 'great', _, _, _, _])).toBe('sat')
+  })
+
+  it('counts any mark as done: great, partly done or too difficult', () => {
+    for (const mark of ['partial', 'missed', 'great-solid'] as Mark[]) {
+      expect(left([_, _, mark, _, _, _, _])).toBe('sat')
+    }
+  })
+
+  it('has none once the week’s goal is met, on any days', () => {
+    expect(left(['great', 'great', _, _, _, _, _])).toBe('')
+    expect(left(['great', _, _, _, _, _, _])).toBe('wed sat')
+    expect(left(['great', 'great', _, _, _, _, _], { target: 3 })).toBe('wed sat')
+  })
+
+  it('has none for a goal of 0, on a rest day, or with no recommended days', () => {
+    expect(left([_, _, _, _, _, _, _], { target: 0 })).toBe('')
+    expect(left([_, _, _, _, _, _, _], { rest: [_, _, _, _, _, true, _].map(Boolean) })).toBe('wed')
+    expect(left([_, _, _, _, _, _, _], { days: [] })).toBe('')
+  })
+
+  it('reads a week with no log at all', () => {
+    expect(recommendedLeft(item, {}, {}, ['mon'])).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ])
   })
 })
 

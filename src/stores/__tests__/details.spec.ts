@@ -354,6 +354,38 @@ describe('details store', () => {
     expect(hidden).toEqual([false, true, false, false])
   })
 
+  it('sets recommended days from this week on, never on earlier ones, in week order (K415)', () => {
+    const details = useDetailsStore()
+    details.adopt({ exercise: { sq: { '2026-10-05': { notes: 'Knees out' } } } })
+    expect(details.recommendedDaysOf('exercise', 'sq', W)).toEqual([])
+    expect(details.setRecommendedDays('exercise', 'sq', W, ['sat', 'wed'])).toBe(true)
+    expect(details.recommendedDaysOf('exercise', 'sq', '2026-10-12')).toEqual([])
+    expect(details.recommendedDaysOf('exercise', 'sq', '2026-10-26')).toEqual(['wed', 'sat'])
+    expect(details.get('exercise', 'sq', W)).toEqual({
+      notes: 'Knees out',
+      recommendedDays: ['wed', 'sat'],
+    })
+    expect(details.takeEdits()).toEqual([
+      { section: 'exercise', item: 'sq', week: W, pins: [], current: W },
+    ])
+    // An edit of the notes keeps them; none chosen takes the key away.
+    details.setNotes('exercise', 'sq', W, 'Slow')
+    expect(details.recommendedDaysOf('exercise', 'sq', W)).toEqual(['wed', 'sat'])
+    details.setRecommendedDays('exercise', 'sq', W, [])
+    expect(details.get('exercise', 'sq', W)).toEqual({ notes: 'Slow' })
+  })
+
+  it('refuses recommended days for an id it can’t name, and adds a new item’s in one write', () => {
+    const details = useDetailsStore()
+    expect(details.setRecommendedDays('exercise', 'a/b', W, ['wed'])).toBe(false)
+    expect(details.add('exercise', 'ks', W, { notes: 'Hinge', recommendedDays: ['wed'] })).toBe(
+      true,
+    )
+    expect(details.rowsOf('exercise', 'ks')).toEqual({
+      [W]: { notes: 'Hinge', recommendedDays: ['wed'] },
+    })
+  })
+
   it('never lets a caller change the shared empty document or rows', () => {
     const details = useDetailsStore()
     expect(Object.isFrozen(details.get('exercise', 'none', W))).toBe(true)

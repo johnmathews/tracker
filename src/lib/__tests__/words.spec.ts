@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   changeSentence,
   countOf,
+  daysText,
   durationText,
   fromDayLine,
   fromDayOptions,
@@ -13,6 +14,16 @@ import {
   type DayPlan,
 } from '../words'
 import { APP_NAME } from '../app'
+
+describe('daysText (K415)', () => {
+  it('names recommended days in week order, with no comma before "and"', () => {
+    expect(daysText([])).toBe('')
+    expect(daysText(['sat'])).toBe('Sat')
+    expect(daysText(['sat', 'wed'])).toBe('Wed and Sat')
+    expect(daysText(['tue', 'thu', 'sat'])).toBe('Tue, Thu and Sat')
+    expect(daysText(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])).toBe('Every day')
+  })
+})
 
 describe('numberWord', () => {
   it('writes zero to ten as words and larger numbers as figures', () => {

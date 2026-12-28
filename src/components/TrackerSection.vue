@@ -9,7 +9,7 @@ import { useSyncStore } from '@/stores/sync'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
-import { isRecovery, metDays as daysMet } from '@/lib/tracker'
+import { isRecovery, metDays as daysMet, recommendedLeft } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
 import { MAX_TRACKER_NAME, showsIn, type TrackerInfo } from '@/lib/trackers'
 import { TRACKER_TYPES, changedDetails, type ChipText, type Item } from '@/lib/trackerTypes'
@@ -134,6 +134,32 @@ function recoveryFor(item: Tracked): boolean[] {
   return columnItems.value.map((on) =>
     isRecovery(type.value.id, on.get(item.id) as Item | undefined),
   )
+}
+
+/**
+ * The recommended days an item is still to be done on (K415), by column: today or later, in a week
+ * whose goal isn't met, each week by its own plan, marks and days. None while Settings › Labs ›
+ * Recommended days is None (K416).
+ */
+function recommendedFor(item: Tracked): boolean[] {
+  if (planner.recommendedColour === 'none') return planner.days.map(() => false)
+  const left = new Map(
+    planner.weeks.map((w) => {
+      const planned = trackers.itemsOf(id.value, w).find((it) => it.id === item.id)
+      return [
+        w,
+        planned &&
+          recommendedLeft(
+            planned,
+            trackers.weekOf(id.value, w),
+            trackers.daysOf(id.value, w),
+            details.recommendedDaysOf(id.value, item.id, w),
+            trackers.restDays(id.value, w),
+          ),
+      ]
+    }),
+  )
+  return planner.days.map((d) => (d.isToday || d.isFuture) && !!left.get(d.week)?.[d.index])
 }
 
 /** Each week on show's changes in its plan (K287), by item: none for a week the same every day. */
@@ -618,6 +644,7 @@ function onNameBlur(): void {
         :days="planner.days"
         :marks-for="marksFor"
         :counts-for="countsFor"
+        :recommended-for="recommendedFor"
         :sets-for="setsFor"
         :recovery-for="recoveryFor"
         :details-for="detailsFor"

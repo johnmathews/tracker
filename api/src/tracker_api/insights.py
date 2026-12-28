@@ -52,6 +52,7 @@ from .data import (
     load_trackers,
     load_week_days,
     notes_of,
+    recommended_days_of,
     shows_in,
 )
 from .types import CARDIO, MOBILITY, STRENGTH, TYPES, TypeId
@@ -69,6 +70,7 @@ from .validate import (
     Portable,
     Tracked,
     Tracker,
+    Weekday,
     day_items,
     is_recovery,
     is_steps,
@@ -259,6 +261,8 @@ class ItemWeek(TypedDict):
     group: NotRequired[str]
     #: "" when the item has none.
     notes: str
+    #: The days it is best done on (K415), in week order; left out when it has none.
+    recommended_days: NotRequired[list[Weekday]]
     #: Each day's mark kind, Monday first; the drawing is left out.
     marks: list[MarkKind | None]
     #: Every marked day, whatever its kind: what the goal counts.
@@ -340,6 +344,8 @@ class ItemHistory(TypedDict):
     #: points); "" when it has none. The readers of many items cut theirs at MAX_NOTES; read it
     #: here before writing one back.
     notes: str
+    #: As ItemWeek's, in the range's last week.
+    recommended_days: NotRequired[list[Weekday]]
     start: str
     end: str
     weeks: list[HistoryWeek]
@@ -358,6 +364,8 @@ class GoalItem(TypedDict):
     #: As ItemWeek's: steps or a run.
     measure: NotRequired[Measure]
     notes: str
+    #: As ItemWeek's.
+    recommended_days: NotRequired[list[Weekday]]
 
 
 class GoalTracker(TypedDict):
@@ -698,6 +706,11 @@ def _item_week(
         **({"group": item["group"]} if item.get("group") else {}),
         # The item's notes as the week shows them (its details), not the week's plan's.
         "notes": _cut_note(notes_of(details, item["id"])),
+        **(
+            {"recommended_days": days_on}
+            if (days_on := recommended_days_of(details, item["id"]))
+            else {}
+        ),
         "marks": marks,
         "done": done,
         "great": marks.count("great"),
@@ -918,6 +931,9 @@ def item_history(
     }
     if group:
         out["group"] = group
+    recommended = recommended_days_of(tracked["details"], item_id)
+    if recommended:
+        out["recommended_days"] = recommended
     return out
 
 
@@ -928,8 +944,10 @@ def _goal_tracker(
     tracked = load_tracked(conn, user_id, tracker["id"], week)
     # The week's own day values: its goal counts each day's (D3). A carried week has none.
     days = load_week_days(conn, user_id, tracker["id"], tracker["kind"], week)
-    items: list[GoalItem] = [
-        {
+    items: list[GoalItem] = []
+    for it in week_items(tracker["id"], tracked["plans"], week):
+        # A plain dict, as `_item_week` builds: mypy can't spread a partial TypedDict into it.
+        goal: dict[str, Any] = {
             "id": it["id"],
             "name": _cut(it["name"], MAX_NAME),
             "target": week_goal_of(it, days),
@@ -937,8 +955,10 @@ def _goal_tracker(
             **measure_of(it),
             "notes": _cut_note(notes_of(tracked["details"], it["id"])),
         }
-        for it in week_items(tracker["id"], tracked["plans"], week)
-    ]
+        recommended = recommended_days_of(tracked["details"], it["id"])
+        if recommended:
+            goal["recommended_days"] = recommended
+        items.append(cast(GoalItem, goal))
     return {
         "id": tracker["id"],
         "name": tracker["name"],

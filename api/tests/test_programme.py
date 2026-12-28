@@ -167,6 +167,21 @@ def test_a_cardio_programme_has_no_daily_target() -> None:
     assert parse_programme(load(FIXTURES / "valid" / "cardio.json")).daily_target is None
 
 
+def test_recommended_days_are_read_in_week_order_and_checked() -> None:
+    """K415: codes from mon to sun, each once; a document without them is as valid as before."""
+    raw = load(FIXTURES / "valid" / "format-example.json")
+    assert parse_programme(raw).activity("squat").recommended_days == ("mon", "wed", "fri")
+    assert parse_programme(raw).activity("plank").recommended_days == ()
+    raw["activities"][0]["recommendedDays"] = ["sat", "wed"]
+    assert parse_programme(raw).activity("squat").recommended_days == ("wed", "sat")
+    others: list[object] = [[], ["Wed"], ["wed", "wed"], ["wed", 3], "wed", None, {"wed": True}]
+    for other in others:
+        raw["activities"][0]["recommendedDays"] = other
+        (error,) = check_programme(raw)
+        assert error.path == "activities[0].recommendedDays", other
+        assert error.message.startswith("give a list of days, each once, from mon, tue"), other
+
+
 def test_activity_text_fields_are_kept() -> None:
     programme = parse_programme(load(FIXTURES / "valid" / "beginner-5x5.json"))
     assert programme.description is not None

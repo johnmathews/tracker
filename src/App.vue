@@ -873,6 +873,11 @@ watchEffect(() => {
 watchEffect(() => {
   document.documentElement.setAttribute('data-today-border', store.todayBorder)
 })
+// Settings › Labs › Recommended days (K416) on <html> the same way: main.css points a recommended
+// box's border at the colour. None colours nothing, since the week then names no day (TrackerSection).
+watchEffect(() => {
+  document.documentElement.setAttribute('data-recommended-colour', store.recommendedColour)
+})
 // Settings › Labs › Activity names and Sidebar text (K391) on <html>, each as a share of the size
 // the text had: main.css reads them on a laptop or desktop only.
 watchEffect(() => {

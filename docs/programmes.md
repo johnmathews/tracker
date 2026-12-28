@@ -101,6 +101,7 @@ Each activity has a `key` and a `name`, then the plan fields of its kind:
 | `name`     | 1 to 80 characters.                                                                            |
 | `notes`    | Optional markdown, up to 20,000 characters. It becomes the item's notes.                       |
 | `link`     | Optional, up to 500 characters. It becomes the item's Link field.                              |
+| `recommendedDays` | Optional: the days it is best done on, such as `["wed", "sat"]`, from `mon` to `sun`, each once (K418). The week colours their boxes until they are done. They have no effect on the goal. |
 | `target`   | Sessions a week, 0 to 7. Left out, 3.                                                          |
 | `sets`     | 1 to 20.                                                                                       |
 | `reps`     | 1 to 1,000. An activity has `reps` or `duration`, not both.                                    |
@@ -266,7 +267,7 @@ start makes a new tracker of the programme's kind, after the account's others:
 - its `startWeek` is the start date's Monday, and the start's calendar week is programme week 1;
 - its `endWeek` is the Monday after the run's last Sunday, so it shows in no later week;
 - its daily target is the programme's `dailyTarget`;
-- each activity's `notes` and `link` become its item's details;
+- each activity's `notes`, `link` and `recommendedDays` become its item's details;
 - every week of the run is written into the tracker's plans, so the week view, history, insights,
   Ask, the MCP read tools and the export read them as any tracker's.
 

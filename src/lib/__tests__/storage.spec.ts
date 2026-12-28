@@ -7,6 +7,9 @@ import {
   MAX_LIMITS,
   SETTINGS_KEY,
   TODAY_BORDERS,
+  normaliseWeekdays,
+  DEFAULT_RECOMMENDED_COLOUR,
+  RECOMMENDED_COLOURS,
   DEFAULT_NAME_SIZE,
   DEFAULT_SIDEBAR_SIZE,
   MAX_TEXT_SIZE,
@@ -487,6 +490,29 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
       expect(normalisePortableSettings({ ...base, todayBorder: other })).toEqual(base)
     }
   })
+
+  it('keeps recommendedColour only as None or one of the seven colours, Violet first (K416)', () => {
+    expect(RECOMMENDED_COLOURS).toEqual([
+      'none',
+      'violet',
+      'orange',
+      'amber',
+      'ink',
+      'blue',
+      'dark-green',
+      'light-green',
+    ])
+    expect(DEFAULT_RECOMMENDED_COLOUR).toBe('violet')
+    for (const colour of RECOMMENDED_COLOURS) {
+      expect(normalisePortableSettings({ ...base, recommendedColour: colour })).toEqual({
+        ...base,
+        recommendedColour: colour,
+      })
+    }
+    for (const other of [undefined, null, 'green', 'Violet', 'dark green', '', 1, true, [], {}]) {
+      expect(normalisePortableSettings({ ...base, recommendedColour: other })).toEqual(base)
+    }
+  })
 })
 
 describe('parsePressAnimation (K205)', () => {
@@ -635,6 +661,37 @@ describe('an item’s details, the notes switch (K335)', () => {
       expected: { data: { sections: { exercise: { details: unknown } } } }
     }
     const c = readFixture<Case>('parse/notes-hidden.json')
+    expect(normaliseDetailsByWeek(c.input.details.exercise)).toEqual(
+      c.expected.data.sections.exercise.details,
+    )
+  })
+})
+
+describe('recommendedDays in the details (K415)', () => {
+  it('keeps the days it knows, each once, in week order, and drops anything else', () => {
+    expect(normaliseWeekdays(['sat', 'mon', 'sat', 'Wed', 3, null])).toEqual(['mon', 'sat'])
+    for (const other of [undefined, null, 'wed', 3, {}, []]) {
+      expect(normaliseWeekdays(other)).toEqual([])
+    }
+    expect(normaliseDetails({ recommendedDays: [] })).toEqual({})
+  })
+
+  it('writes them last, as the API stores them', () => {
+    expect(
+      JSON.stringify(normaliseDetails({ recommendedDays: ['wed'], notesHidden: true, notes: 'a' })),
+    ).toBe('{"notes":"a","notesHidden":true,"recommendedDays":["wed"]}')
+  })
+
+  it('counts a document that only has them as a document, not an empty one', () => {
+    expect(isEmptyDetails({ recommendedDays: ['wed'] })).toBe(false)
+  })
+
+  it('reads the shared fixture as the API does (fixtures/transfer/parse/recommended-days.json)', () => {
+    type Case = {
+      input: { details: { exercise: unknown } }
+      expected: { data: { sections: { exercise: { details: unknown } } } }
+    }
+    const c = readFixture<Case>('parse/recommended-days.json')
     expect(normaliseDetailsByWeek(c.input.details.exercise)).toEqual(
       c.expected.data.sections.exercise.details,
     )

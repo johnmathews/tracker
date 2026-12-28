@@ -26,6 +26,8 @@ const props = defineProps<{
    */
   summaries: (GroupDay | null | undefined)[]
   markSet?: MarkSet
+  /** The days one of its items is still recommended on (K415): their empty boxes take the colour. */
+  recommended?: readonly boolean[]
   /** The days' rest flags (K218): their cells carry the band (main.css, K224). */
   rest?: boolean[]
   /** The heading's grip in Edit plan (K276), which carries the whole group. */
@@ -297,6 +299,7 @@ onBeforeUnmount(() => row.value?.removeEventListener('click', onClick))
               :count="summaries[i]?.count ?? 0"
               :set="markSet"
               :seed="`${group.key}|${day.key}`"
+              :recommended="recommended?.[i] ?? false"
               chip-count
               :class="FILL_DRAWING"
             />

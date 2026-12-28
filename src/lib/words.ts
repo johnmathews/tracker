@@ -1,3 +1,6 @@
+import { DAY_NAMES } from '@/lib/dates'
+import { WEEKDAYS, type Weekday } from '@/lib/storage'
+
 const WORDS = [
   'zero',
   'one',
@@ -11,6 +14,26 @@ const WORDS = [
   'nine',
   'ten',
 ]
+
+/** The days' full names, Monday first, for a control that shows three letters. */
+export const FULL_DAY_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const
+
+/** Recommended days in words (K415): "Wed and Sat", "Tue, Thu and Sat", "Every day"; "" for none. */
+export function daysText(days: readonly Weekday[]): string {
+  if (days.length === WEEKDAYS.length) return 'Every day'
+  const names = WEEKDAYS.flatMap((day, i) => (days.includes(day) ? [DAY_NAMES[i]!] : []))
+  return names.length < 2
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
 
 /**
  * A count as the voice writes it in a sentence (voice.md): small numbers as words ("two") and

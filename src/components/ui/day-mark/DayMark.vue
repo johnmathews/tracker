@@ -31,6 +31,11 @@ const props = withDefaults(
      * adds "locked", and a press does nothing. `aria-disabled` keeps it reachable and readable.
      */
     locked?: boolean
+    /**
+     * A recommended day still to do (K415): an empty box takes the Labs colour on its border, and
+     * the name adds "recommended". The week works out which days are (`recommendedLeft`).
+     */
+    recommended?: boolean
     /** How the mark is drawn: the device's mark set (K20). The squiggles by default. */
     set?: MarkSet
     /**
@@ -74,6 +79,7 @@ const props = withDefaults(
     today: false,
     note: false,
     locked: false,
+    recommended: false,
     set: 'squiggles',
     count: 0,
     sets: 0,
@@ -174,6 +180,7 @@ const on = pressHandlers((press) => {
         :count="count"
         :recovery="recovery"
         :seed="seed"
+        :recommended="recommended"
         chip-count
         :class="fill && FILL_DRAWING"
       />

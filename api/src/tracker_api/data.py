@@ -8,7 +8,7 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import Callable, Container, Mapping
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
@@ -89,6 +89,7 @@ from .validate import (
     TrackerChanges,
     TrackerInfo,
     Turn,
+    Weekday,
     WeekDetails,
     check_day,
     check_plan_days,
@@ -101,6 +102,7 @@ from .validate import (
     is_date,
     is_group_layout,
     is_press_animation,
+    is_recommended_colour,
     is_rest_colour,
     is_rest_look,
     is_section_look,
@@ -628,6 +630,12 @@ def this_week(when: When) -> str:
     return _monday(when.today).isoformat()
 
 
+def recommended_days_of(details: DetailsByItem, item_id: str) -> list[Weekday]:
+    """An item's recommended days (K415) from its section's details as one week shows them, in
+    week order; [] for none."""
+    return details.get(item_id, {}).get("recommendedDays", [])
+
+
 def notes_of(details: DetailsByItem, item_id: str) -> str:
     """An item's notes from its section's details as one week shows them; "" for none."""
     return details.get(item_id, {}).get("notes", "")
@@ -711,7 +719,7 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout, ui_size"
+        " item_sections, group_layout, ui_size, recommended_colour"
         " FROM settings"
         " WHERE user_id = ?",
         (user_id,),
@@ -752,6 +760,9 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         settings["nameTitle"] = bool(row["name_title"])
     if is_today_border(row["today_border"]):
         settings["todayBorder"] = row["today_border"]
+    # Recommended days' colour (K416) the same way: NULL is Violet, the app's own default.
+    if is_recommended_colour(row["recommended_colour"]):
+        settings["recommendedColour"] = row["recommended_colour"]
     if row["today_fill"] is not None:
         settings["todayFill"] = bool(row["today_fill"])
     # The text sizes (K391): NULL, or a size this version doesn't take, is not set.
@@ -1060,54 +1071,50 @@ def _weeks_from(week: str, weeks: int) -> str:
     return (date.fromisoformat(week) + timedelta(weeks=weeks)).isoformat()
 
 
-@dataclass(frozen=True)
-class NotesSet:
-    #: The item's notes before and after; "" for none.
-    before: str
-    after: str
-    #: The details' revision now: unchanged when the notes already read so.
-    rev: int
-
-
-def set_notes_locked(
+def set_details_locked(
     conn: sqlite3.Connection,
     user_id: int,
     section: str,
     item_id: str,
-    text: str,
     *,
     week: str,
     quota: int,
+    notes: str | None = None,
+    recommended_days: Sequence[str] | None = None,
     pin: bool = True,
-) -> NotesSet:
-    """Set an item's notes for `week`, or clear them with blank text, keeping the fields that week
-    shows: the details store's `setNotes` (src/stores/details.ts), for a caller already inside
+) -> Details:
+    """Set an item's notes (blank text clears them), its recommended days (K415, none clears
+    them) or both for `week`, keeping the rest of what that week shows: the details store's
+    `setNotes` and `setRecommendedDays` (src/stores/details.ts), for a caller already inside
     `transaction`. The week's own row is written; a week without one starts from the row it
     reads (`insights.details_source`), so the weeks after it that have no row follow it. Earlier
     weeks never change: when no row is earlier than `week`, the week before it is written with
     what it showed (a pin, `_pin_neighbours`, as `put_details` with `pin`), or the
-    earliest-row fallback would carry the note to every earlier week. A new item's note passes
+    earliest-row fallback would carry the edit to every earlier week. A new item's details pass
     `pin` false, as the details store's `add`: no plan before it holds the item.
 
     The document is validated as `put_details` validates it, at the week's stored revision, so
     the write never conflicts; it moves that revision on, so a device holding the older copy gets
-    a 409 on its next write and adopts this one. Raises DetailsTooLarge or QuotaExceeded."""
+    a 409 on its next write and adopts this one. Returns the week's document now, and writes
+    nothing when it already read so. Raises DetailsTooLarge or QuotaExceeded."""
     row = _details_row(conn, user_id, section, item_id, week)
     rows = _item_rows(conn, user_id, section, item_id)
     stored: Details = details_in({item_id: rows}, week).get(item_id, {})
-    details = normalise_details({**stored, "notes": text})
+    raw: dict[str, object] = {**stored}
+    if notes is not None:
+        raw["notes"] = notes
+    if recommended_days is not None:
+        raw["recommendedDays"] = list(recommended_days)
+    details = normalise_details(raw)
     assert details is not None  # an object
-    before, after = stored.get("notes", ""), details.get("notes", "")
-    current = 0 if row is None else int(row["rev"])
     if details == stored:
-        return NotesSet(before, after, current)
+        return details
     if not details_fit(details):
         raise DetailsTooLarge
     if pin:  # the week before alone: the asker's week is the current one, with nothing after
         _pin_neighbours(conn, user_id, section, item_id, week, rows, quota, None)
-    return NotesSet(
-        before, after, _write_details(conn, user_id, section, item_id, week, details, row, quota)
-    )
+    _write_details(conn, user_id, section, item_id, week, details, row, quota)
+    return details
 
 
 def _details_row(
@@ -1387,6 +1394,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # that isn't a boolean keeps the saved one as shadeWeeks does; unset reads as icons only.
     # A nameTitle or todayFill that isn't a boolean, or a todayBorder that isn't one of its
     # choices, keeps the saved one the same way, each on its own; unset reads as off, None and off.
+    # A recommendedColour (K416) that isn't one of its choices does too; unset reads as Violet.
     # A nameSize, sidebarSize or uiSize that isn't a whole percent in range keeps the saved one too.
     saved = load_settings(conn, user_id)
     if saved is not None:
@@ -1416,6 +1424,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "nameTitle": saved.get("nameTitle")}
         if not is_today_border(raw.get("todayBorder")):
             raw = {**raw, "todayBorder": saved.get("todayBorder")}
+        if not is_recommended_colour(raw.get("recommendedColour")):
+            raw = {**raw, "recommendedColour": saved.get("recommendedColour")}
         if not isinstance(raw.get("todayFill"), bool):
             raw = {**raw, "todayFill": saved.get("todayFill")}
         if not is_text_size(raw.get("nameSize")):
@@ -1442,8 +1452,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout, ui_size)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " item_sections, group_layout, ui_size, recommended_colour)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
@@ -1454,7 +1464,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " name_title = excluded.name_title, today_border = excluded.today_border,"
         " today_fill = excluded.today_fill, name_size = excluded.name_size,"
         " sidebar_size = excluded.sidebar_size, item_sections = excluded.item_sections,"
-        " group_layout = excluded.group_layout, ui_size = excluded.ui_size",
+        " group_layout = excluded.group_layout, ui_size = excluded.ui_size,"
+        " recommended_colour = excluded.recommended_colour",
         (
             user_id,
             settings["accent"],
@@ -1479,6 +1490,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
             settings.get("groupLayout"),
             settings.get("uiSize"),
+            settings.get("recommendedColour"),
         ),
     )
     # The `exercise` and `diet` trackers hold the daily targets now; a tab on older code still
@@ -2333,14 +2345,17 @@ def _write_weeks(
 def _write_activity_details(
     conn: sqlite3.Connection, user_id: int, tracker_id: str, activity: Activity, week: str
 ) -> None:
-    """An activity's notes and link as its item's details (§3.1) at `week`, unless the item has
-    some in any week. A start writes them at the run's first week, a change at its first week
-    (D9), so every later week reads them, and so does every week before."""
+    """An activity's notes, link and recommended days (K415) as its item's details (§3.1) at
+    `week`, unless the item has some in any week. A start writes them at the run's first week, a
+    change at its first week (D9), so every later week reads them, and so does every week
+    before."""
     raw: dict[str, Any] = {}
     if activity.notes:
         raw["notes"] = activity.notes
     if activity.link:
         raw["fields"] = {"link": activity.link}
+    if activity.recommended_days:
+        raw["recommendedDays"] = list(activity.recommended_days)
     details = normalise_details(raw)
     if details:
         item = (user_id, tracker_id, activity.key)

@@ -34,12 +34,14 @@ import {
   codePoints,
   type Cardio,
   type Exercise,
+  type Weekday,
 } from '@/lib/storage'
 import { MEASURE_LABELS, measureOf } from '@/lib/trackerTypes'
 import { DAY_FIELDS, dayValue } from '@/lib/plans'
 import { weekGoalFrom } from '@/lib/tracker'
 import {
   changeSentence,
+  daysText,
   fromDayLine,
   fromDayOptions,
   goalSentence,
@@ -73,6 +75,7 @@ import { NotesEditor } from '@/components/ui/notes-editor'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
 import { Tooltip } from '@/components/ui/tooltip'
+import { DaysField } from '@/components/ui/days-field'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { TitleField } from '@/components/ui/title-field'
 import { GroupField, groupMatesLine } from '@/components/ui/group-field'
@@ -499,6 +502,7 @@ const latestRows = computed<[string, string][]>(() => {
     if (c.distance) rows.push(['Distance in km', String(c.distance)])
   }
   rows.push(['Times a week', String(item.target)])
+  if (recommended.value.length) rows.push(['Recommended', daysText(recommended.value)])
   return rows
 })
 
@@ -782,6 +786,29 @@ function saveNotes(): void {
 }
 
 /*
+ * The days the activity is best done on (K415, K417), from the week the page shows on, as the notes
+ * are (editWeek): any activity's, a programme's too. Saved as each day is pressed; a new one's go
+ * in with it. An item not in the week shows its own, read-only, with its plan.
+ */
+const newDays = ref<readonly Weekday[]>([])
+const daysError = ref<string | undefined>()
+const recommended = computed<readonly Weekday[]>(() =>
+  itemId.value === null
+    ? newDays.value
+    : details.recommendedDaysOf(props.section, itemId.value, detailsWeek.value),
+)
+function onDays(days: readonly Weekday[]): void {
+  if (itemId.value === null) {
+    newDays.value = days
+    return
+  }
+  const saved = details.setRecommendedDays(props.section, itemId.value, detailsWeek.value, days)
+  daysError.value = saved
+    ? undefined
+    : (detailsIdProblem(itemId.value, 'details') ?? DETAILS_TOO_BIG)
+}
+
+/*
  * Show in the week (K335): whether the notes show as the row's second line, from the week the page
  * shows on, as the notes do (editWeek). Saved as it is pressed. An item not in the week, or a new
  * one, has no switch.
@@ -885,7 +912,11 @@ function add(): boolean {
     }),
   )
   // One write at the week on screen: a new item has no rows, so nothing is pinned (D5).
-  details.add(props.section, id, planner.weekKey, { notes: notesFit ? draft.value : '', fields })
+  details.add(props.section, id, planner.weekKey, {
+    notes: notesFit ? draft.value : '',
+    fields,
+    recommendedDays: [...newDays.value],
+  })
   createdId.value = id
   justAdded.value = true
   // The plan the form shows is the item's now: the item arriving reloads nothing.
@@ -1413,6 +1444,14 @@ const filled = computed(() =>
           <template v-else-if="key === 'plan' && programme">
             <div :class="BODY" :inert="arranging || undefined">
               <ItemProgramme :tracker="section" :activity="itemId!" />
+              <DaysField
+                v-if="!absent"
+                :model-value="recommended"
+                label="Recommended"
+                :error="daysError"
+                data-testid="item-days"
+                @update:model-value="onDays"
+              />
             </div>
           </template>
 
@@ -1448,6 +1487,16 @@ const filled = computed(() =>
                     </dd>
                   </template>
                 </dl>
+                <!-- The days it is best done on (K417): the details', not the plan's, so they follow
+                   no day. -->
+                <DaysField
+                  v-if="inWeek || isNew"
+                  :model-value="recommended"
+                  label="Recommended"
+                  :error="daysError"
+                  data-testid="item-days"
+                  @update:model-value="onDays"
+                />
                 <!-- The day a change counts from (K286), or the change in force in its place (K288),
                    ending in Change day; for a goal change, the week's goal under it. -->
                 <FromDay

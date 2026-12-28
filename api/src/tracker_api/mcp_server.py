@@ -38,7 +38,7 @@ from .config import Config
 from .db import connect
 from .programme import FORMAT, ProgrammeError, ProgrammeInvalid, programme_schema
 from .programme_replay import CHANGE_KEYS, CHANGE_TYPES
-from .validate import Mark, Section, Tracker
+from .validate import Mark, Section, Tracker, Weekday
 
 MCP_PATH = "/api/mcp"
 
@@ -573,6 +573,16 @@ NoteArg = Annotated[
         "read that with `item_history` first, since the other reads cut it at 500."
     ),
 ]
+#: Recommended days (K415), kept with the note and following its rule.
+RecommendedDaysArg = Annotated[
+    list[Weekday] | None,
+    Field(
+        description="The days of the week the item is best done on, each once: mon, tue, wed, "
+        "thu, fri, sat or sun. The app colours those days' boxes until each is marked or the "
+        "week's goal is met; they change no goal and no plan. From the current week on, as a "
+        "note; [] clears them."
+    ),
+]
 MARK_HELP = (
     "How the day went: `great` (done), `partial` (done in part) or `missed` (too "
     "difficult), each alone (the zigzag) or with `-solid` or `-hatch`, the drawings the app "
@@ -667,6 +677,7 @@ EXAMPLE: dict[str, Any] = {
             "key": "squat",
             "name": "Back squat",
             "notes": "Belt from week 5.",
+            "recommendedDays": ["mon", "wed", "fri"],
             "target": 3,
             "sets": 5,
             "reps": 5,
@@ -742,6 +753,9 @@ FORMAT_NOTES = [
     'counts its reps as steps (walking lunges, a bear crawl), and "run" is a run, with only '
     "`target` and `weight`: no sets, reps, duration or perSide. Its marked days count the days "
     "of recovery it needs. Left out, an activity counts reps, or time with a duration.",
+    "An activity may have `recommendedDays`, the days of the week it is best done on, such as "
+    '["wed", "sat"]. The week colours those days\' boxes until each is marked or the week\'s '
+    "target is met. Give them here rather than only in the notes; any day still counts.",
     "An override is an exception week. Its values replace the computed ones for the weeks it "
     "names, and the week after carries on as if it hadn't happened, as after a deload. A target "
     "of 0 is a rest: the activity has no sessions that week, its progression stops, and the week "
@@ -1220,6 +1234,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         times_a_week: TimesArg = None,
         group: GroupArg = None,
         note: NoteArg = None,
+        recommended_days: RecommendedDaysArg = None,
         section: SectionArg = None,
     ) -> edits.PlanEdit:
         fields = {
@@ -1234,6 +1249,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             "times_a_week": times_a_week,
             "group": group,
             "note": note,
+            "recommended_days": recommended_days,
         }
         ref, target = _ref(tracker, section), week or config.this_week()
         return _writing(config, lambda c, uid: edits.add_item(c, config, uid, ref, target, fields))
@@ -1243,12 +1259,14 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="Change one item in a week's plan: only the fields given change, and the "
         "item keeps its id and its marks. Use it to rename an item, change its goal "
         "(`times_a_week`), an exercise's measure, sets, reps, weight or group, a cardio item's "
-        "seconds or distance, or its note. A change to an amount or the goal counts from a day "
+        "seconds or distance, its note or its recommended days. A change to an amount or the "
+        "goal counts from a day "
         "(`from_date`), today by default in the current week: the days before it keep their "
         "values, as the reads' `changes` show, and `week_goal` in the result counts each day's "
         f"goal. {SHOWN_HELP} {CARRIED_HELP} "
         f"{NOTE_HELP} A note alone copies no week. {UNDO_HELP} {PROGRAMME_TRACKER_HELP} A note "
-        "alone is still taken there, since it changes no plan. Needs a write token.",
+        "or `recommended_days` alone is still taken there, since neither changes a plan. "
+        "Needs a write token.",
         annotations=SETTING,
     )
     def update_item(
@@ -1267,6 +1285,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         times_a_week: TimesArg = None,
         group: GroupArg = None,
         note: NoteArg = None,
+        recommended_days: RecommendedDaysArg = None,
         section: SectionArg = None,
     ) -> edits.ItemUpdate:
         fields = {
@@ -1281,6 +1300,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             "times_a_week": times_a_week,
             "group": group,
             "note": note,
+            "recommended_days": recommended_days,
         }
         ref, target = _ref(tracker, section), week or config.this_week()
         return _writing(

@@ -654,6 +654,34 @@
 }
 
 /*
+ * Recommended days' colour (K416). App sets `data-recommended-colour` on <html> from Settings › Labs
+ * › Recommended days, Violet by default, and these rules point `--recommended` (the border of an
+ * empty box still to do on a recommended day, K415) at the colour's token. A Labs swatch sets its
+ * own. None sets nothing: the week then marks no day as recommended.
+ */
+[data-recommended-colour='violet'] {
+  --recommended: var(--recommended-violet);
+}
+[data-recommended-colour='orange'] {
+  --recommended: var(--recommended-orange);
+}
+[data-recommended-colour='amber'] {
+  --recommended: var(--recommended-amber);
+}
+[data-recommended-colour='ink'] {
+  --recommended: var(--recommended-ink);
+}
+[data-recommended-colour='blue'] {
+  --recommended: var(--recommended-blue);
+}
+[data-recommended-colour='dark-green'] {
+  --recommended: var(--recommended-dark-green);
+}
+[data-recommended-colour='light-green'] {
+  --recommended: var(--recommended-light-green);
+}
+
+/*
  * A rest day's look (K218, K224). App sets `data-rest-look` on <html> from the account's Rest days.
  * Band paints the chosen band down the rest day's column (`--rest-paint`, below) and its name's
  * button takes the colour's `--rest-hover` under the pointer (set with the colour, above); Name
@@ -2009,6 +2037,9 @@ table[data-slide-copy] > tbody > tr > th {
      the nearest `data-today-border` (the root's, or a Labs swatch's own). */
   --color-today: var(--today-line);
   --color-today-on: var(--today-on);
+  /* A recommended day still to do (K415): its box's border, from the nearest
+     `data-recommended-colour` (the root's, or a Labs swatch's own). */
+  --color-recommended: var(--recommended);
 }
 
 /* Tailwind's text sizes on the type scale (K19): `text-base` is `body`, 18/26, as in buttons,

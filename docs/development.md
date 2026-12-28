@@ -234,6 +234,13 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   with no `todayFill` or `nameTitle`, and a reload keeps it; Fill today's name, "Today's border"
   and Tracker name as the title (K373) are gone; Labs shows the account's pick and sends nothing
   for an old `todayFill` or `nameTitle`.
+- `recommended-days.spec.ts`: recommended days (K415 to K417). In both themes each of the seven
+  colours draws an empty box's border on today and the days ahead, at the plain box's weight and at
+  3:1 or more on the page, computed in the test since axe doesn't measure an SVG's stroke; a day that
+  has passed and paper keep the plain box. A mark clears its day, and the week's goal clears them
+  all. Labs saves a colour and a reload keeps it. On the activity's page at 1280px and 375px the
+  seven days sit in one row, save as pressed and colour the week; on the phone each has a touch area
+  of 44px or more.
 - `group-layout.spec.ts`: Settings › Labs › Activity group (K407, K408). Name line is every
   account's until it picks; Section saves and is still picked after a reload, and each draws the
   group where it says. Name line: no Group label, a press on "Add to a group" puts the activity in a
@@ -661,7 +668,8 @@ listed in [api.md](api.md) §10):
   cardio (K90), `migrateKeyPrefix` moving `fitness-planner-` and
   `exercise-planner-` keys to `tracker-`, the newer name's copy winning (K44), and
   `normalisePortableSettings` keeping `shadeWeeks` only as a boolean (K301) and `todayBorder` only
-  as None or one of the five colours, Orange first, else each left out and read as off (K352), and
+  as None or one of the five colours, Orange first, else each left out and read as off (K352),
+  `recommendedColour` only as None or one of the seven (K416), and
   leaving `todayFill` and `nameTitle` out whatever they hold (K363, K373).
 - `src/lib/__tests__/plans.spec.ts`: which week's plan a week shows (own, carried forward, earliest,
   none) and plan copies; day values (K286): `changeFrom` counting a change from a day (reps and
@@ -711,6 +719,8 @@ listed in [api.md](api.md) §10):
   `notesHidden` (K335) kept beside the notes and fields, or alone, and only as `true`; a row or a
   version 6 document that only hides the notes stays; in a version 7 file each week keeps its own
   switch.
+- `fixtures/transfer/parse/recommended-days.json`: an item's `recommendedDays` (K415) kept as known
+  days, once each in week order, last in the document; anything else drops out.
 - `fixtures/transfer/merge/plan-days-follow-plans.json`: day values come in only with a week the
   merge adds.
 - `fixtures/transfer/merge/counts-follow-marks.json`: a day's count goes with its mark (K198). A
@@ -1155,7 +1165,8 @@ listed in [api.md](api.md) §10):
   Menu an icon alone named for a screen reader; Labs' Today's highlight (K363) after Names under
   the icons, None, filled swatches, no Fill today's name and no Tracker name as the title (K373),
   saving under `todayBorder` with no `todayFill`, a reload keeping it, and an account's saved
-  `todayFill` left unread, unsent and kept by the server; Daily goal, on by default, unknown until read
+  `todayFill` left unread, unsent and kept by the server; Labs' Recommended days (K416) after it,
+  Violet until picked, a pick saved and set on the root; Daily goal, on by default, unknown until read
   (K85); turned off it saves with the account, hides both steppers and every met day (exercises and
   foods), and back on the numbers return; an off read from the account goes with the next settings
   write. Week view (K243) saves with the account. Shade even weeks (K301) is a Switch under

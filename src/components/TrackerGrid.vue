@@ -52,6 +52,8 @@ const props = defineProps<{
    * day's own, so a change from a day of the week and each week of a rolling window read right.
    */
   setsFor?: (item: Tracked) => readonly number[]
+  /** The recommended days an item is still to be done on (K415), Monday first; none when not given. */
+  recommendedFor?: (item: Tracked) => readonly boolean[]
   /** Whether an item is a run on each day, whose counted days are days of recovery (K240). */
   recoveryFor?: (item: Tracked) => readonly boolean[]
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
@@ -331,6 +333,13 @@ function summaries(group: GroupBlock<Tracked>): (GroupDay | null | undefined)[] 
       })),
     )
   })
+}
+
+/** The days a folded group has an item still to do on a recommended day (K415). */
+function groupRecommended(group: GroupBlock<Tracked>): boolean[] | undefined {
+  if (!props.recommendedFor) return undefined
+  const members = group.members.map((m) => props.recommendedFor!(m))
+  return props.days.map((_, i) => members.some((on) => on[i]))
 }
 
 /** An empty tracker's Add (K338) takes the place of one row: `add` shows while there are none. */
@@ -933,6 +942,7 @@ watch(
             :sets="setsFor?.(row.item)"
             :amounts="amountsFor?.(row.item)"
             :recovery="recoveryFor?.(row.item)"
+            :recommended="recommendedFor?.(row.item)"
             :mark-set="markSet"
             :animation="animation"
             :locked="lockedDays"
@@ -958,6 +968,7 @@ watch(
             :open="row.open"
             :days="days"
             :summaries="row.open ? [] : summaries(row.group)"
+            :recommended="row.open ? undefined : groupRecommended(row.group)"
             :mark-set="markSet"
             :rest="restDays"
             :grip="

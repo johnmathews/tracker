@@ -113,6 +113,8 @@ const props = defineProps<{
    * or one per day in a rolling window (K243), where each paused week's days read its own.
    */
   paused?: PausedLine | null | (PausedLine | null)[]
+  /** The recommended days still to do (K415), Monday first: their empty boxes take the colour. */
+  recommended?: readonly boolean[]
   /** The days' rest flags (K218), Monday first: their cells carry the band (main.css, K224). */
   rest?: boolean[]
   /**
@@ -401,6 +403,7 @@ const off = (i: number): boolean => props.planned?.[i] === false
           :set="markSet"
           :animation="animation"
           :locked="locked?.[seg.i] ?? false"
+          :recommended="recommended?.[seg.i] ?? false"
           :seed="`${item.id}|${days[seg.i]!.key}`"
           fill
           @toggle="emit('toggle', seg.i, $event)"

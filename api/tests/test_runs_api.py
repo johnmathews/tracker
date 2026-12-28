@@ -857,6 +857,7 @@ def test_an_added_activity_gets_its_item_and_notes(client: TestClient, config: C
         "name": "Curl",
         "notes": "Slow.",
         "link": "https://example.com/curl",
+        "recommendedDays": ["sat", "wed"],
         "target": 2,
         "sets": 3,
         "reps": 10,
@@ -874,9 +875,14 @@ def test_an_added_activity_gets_its_item_and_notes(client: TestClient, config: C
         "target": 2,
     }
     assert item(written["2026-11-02"], "curl")["weight"] == 11
-    # Its notes and link go in at the change's first week (D9), which and every later week read.
+    # Its notes, link and recommended days (K415, in week order) go in at the change's first
+    # week (D9), which and every later week read.
     state = client.get("/api/state").json()
-    curl_details = {"notes": "Slow.", "fields": {"link": "https://example.com/curl"}}
+    curl_details = {
+        "notes": "Slow.",
+        "fields": {"link": "https://example.com/curl"},
+        "recommendedDays": ["wed", "sat"],
+    }
     assert state["detailsByWeek"][tracker]["curl"] == {NEXT_MONDAY: curl_details}
     assert state["details"][tracker]["curl"] == curl_details
 

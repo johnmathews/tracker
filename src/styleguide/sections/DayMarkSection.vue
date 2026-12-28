@@ -23,6 +23,7 @@ import StateExample from '../parts/StateExample.vue'
 // Each specimen steps through the marks on a press, as the card's do.
 const marks = reactive<Record<string, Mark | null>>({
   empty: null,
+  recommended: null,
   great: 'great',
   partial: 'partial',
   missed: 'missed',
@@ -137,6 +138,17 @@ const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
           date="Tuesday 20 October"
           :mark="marks.empty!"
           @toggle="(p: Press) => step('empty', p)"
+        />
+      </StateExample>
+      <StateExample state="Empty, on a recommended day still to do (K415)">
+        <DayMark
+          id="sg-day-mark-recommended"
+          data-recommended-colour="violet"
+          name="Push-ups"
+          date="Saturday 24 October"
+          :mark="marks.recommended!"
+          recommended
+          @toggle="(p: Press) => step('recommended', p)"
         />
       </StateExample>
       <StateExample state="Great">

@@ -200,6 +200,12 @@ type PlanDaysByWeek = dict[str, PlanDays]
 DAY_KEYS: tuple[str, ...] = ("0", "1", "2", "3", "4", "5")
 
 
+#: The days of the week by code, Monday first: an activity's recommended days (K415), in its
+#: details and in a programme's document. The app's WEEKDAYS.
+type Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+WEEKDAYS: tuple[Weekday, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
 class Details(TypedDict, total=False):
     """One item's details for one week (D1). A key is left out when blank, and `notesHidden`
     while the notes show, so `{}` is a week with none."""
@@ -211,6 +217,8 @@ class Details(TypedDict, total=False):
     #: The notes are hidden from the app's week (K335): kept only as true. The notes themselves
     #: stay, for the item's page, the export and an agent.
     notesHidden: Literal[True]
+    #: The days the item is best done on (K415), in week order, each once; left out for none.
+    recommendedDays: list[Weekday]
 
 
 #: Each item's details by item id, as one week shows them; an item with none (an empty document)
@@ -337,6 +345,22 @@ GROUP_LAYOUTS: tuple[GroupLayout, ...] = ("name", "section")
 #: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
 type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
 TODAY_BORDERS: tuple[TodayBorder, ...] = ("none", "orange", "pale-red", "ink", "violet", "sand")
+#: Recommended days' colour (the Labs tab, K416): None, or the border of a box still to do on one
+#: of its item's recommended days. Saved with the account; Violet until it is set. Only the app
+#: reads it.
+type RecommendedColour = Literal[
+    "none", "violet", "orange", "amber", "ink", "blue", "dark-green", "light-green"
+]
+RECOMMENDED_COLOURS: tuple[RecommendedColour, ...] = (
+    "none",
+    "violet",
+    "orange",
+    "amber",
+    "ink",
+    "blue",
+    "dark-green",
+    "light-green",
+)
 #: A text size (the Labs tab, K391): a whole percent of the size the text had, from 70 to 110.
 MIN_TEXT_SIZE = 70
 MAX_TEXT_SIZE = 110
@@ -396,6 +420,9 @@ class Portable(TypedDict):
     #: Today's border (the Labs tab, K352): None or one of its colours. Left out where it isn't
     #: known, which reads as None.
     todayBorder: NotRequired[TodayBorder]
+    #: Recommended days' colour (the Labs tab, K416). Left out where it isn't known, which reads
+    #: as Violet.
+    recommendedColour: NotRequired[RecommendedColour]
     #: Fill today's name (the Labs tab, K353): whether today's name is filled in the border's
     #: colour. Left out where it isn't known, which reads as off.
     todayFill: NotRequired[bool]
@@ -650,11 +677,20 @@ def normalise_fields(v: object) -> dict[str, str]:
     return fields
 
 
+def normalise_weekdays(v: object) -> list[Weekday]:
+    """Recommended days (K415): the codes in WEEKDAYS that a list holds, in week order, each once;
+    anything else drops out. As the app's `normaliseWeekdays`."""
+    if not isinstance(v, list):
+        return []
+    return [day for day in WEEKDAYS if day in v]
+
+
 def normalise_details(v: object) -> Details | None:
     """An item's details document, or None when `v` is not an object. Blank notes and an empty
     `fields` are left out, so an item with no details is `{}`. `notesHidden` stays only as true
     (K335): anything else is notes on show, and leaves it out. Other keys are dropped. The keys
-    come in the app's order, notes, fields, then notesHidden. The size cap is separate
+    come in the app's order, notes, fields, notesHidden, then recommendedDays (K415), which is
+    left out with no day in it. The size cap is separate
     (`details_fit`): normalising never refuses. The app's `normaliseDetails`."""
     if not isinstance(v, dict):
         return None
@@ -667,6 +703,9 @@ def normalise_details(v: object) -> Details | None:
         out["fields"] = fields
     if v.get("notesHidden") is True:
         out["notesHidden"] = True
+    days = normalise_weekdays(v.get("recommendedDays"))
+    if days:
+        out["recommendedDays"] = days
     return out
 
 
@@ -1610,6 +1649,10 @@ def is_today_border(v: object) -> TypeIs[TodayBorder]:
     return isinstance(v, str) and v in TODAY_BORDERS
 
 
+def is_recommended_colour(v: object) -> TypeIs[RecommendedColour]:
+    return isinstance(v, str) and v in RECOMMENDED_COLOURS
+
+
 def normalise_portable(v: dict[str, Any]) -> Portable:
     accent = v.get("accent")
     out: Portable = {
@@ -1673,6 +1716,9 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     today_border = v.get("todayBorder")
     if is_today_border(today_border):
         out["todayBorder"] = today_border
+    recommended_colour = v.get("recommendedColour")
+    if is_recommended_colour(recommended_colour):
+        out["recommendedColour"] = recommended_colour
     # The text sizes the same way, each on its own.
     name_size, sidebar_size = v.get("nameSize"), v.get("sidebarSize")
     if is_text_size(name_size):

@@ -19,6 +19,7 @@ import {
   isGroupLayout,
   isSectionLook,
   isTextSize,
+  isRecommendedColour,
   isTodayBorder,
   isWeekView,
   normalisePortableSettings,
@@ -759,6 +760,9 @@ export class FakeApi {
         iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
         // Today's highlight the same way, with no default.
         todayBorder: isTodayBorder(body.todayBorder) ? body.todayBorder : a.settings?.todayBorder,
+        recommendedColour: isRecommendedColour(body.recommendedColour)
+          ? body.recommendedColour
+          : a.settings?.recommendedColour,
         // The text sizes the same way (K391), with no default.
         nameSize: isTextSize(body.nameSize) ? body.nameSize : a.settings?.nameSize,
         sidebarSize: isTextSize(body.sidebarSize) ? body.sidebarSize : a.settings?.sidebarSize,

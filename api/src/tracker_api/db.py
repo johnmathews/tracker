@@ -668,6 +668,13 @@ MIGRATIONS = [
     """
     ALTER TABLE settings ADD COLUMN ui_size INTEGER;
     """,
+    # Recommended days' colour, saved with the account (the Labs tab, K416): `none` or a colour.
+    # NULL is not set, as every account already here reads: Violet. It has no CHECK, as
+    # `today_border` has none (K222). The days themselves are a key of `item_details`' documents
+    # (K415), which needs no step. It only adds a column, so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN recommended_colour TEXT;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

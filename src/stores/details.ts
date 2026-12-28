@@ -15,6 +15,7 @@ import {
   type DetailRows,
   type DetailsMap,
   type ItemDetails,
+  type Weekday,
 } from '@/lib/storage'
 /** Each tracker's details by item id and week, keyed by tracker id. */
 export type DetailsByTracker = Record<string, DetailsMap>
@@ -41,6 +42,8 @@ export function noDetails(): DetailsByTracker {
 const NONE: Readonly<ItemDetails> = Object.freeze({})
 /** What `rowsOf` returns for an item with no rows. Frozen: it is shared. */
 const NO_ROWS: Readonly<DetailRows> = Object.freeze({})
+/** What `recommendedDaysOf` returns for an item with none. Frozen: it is shared. */
+const NO_DAYS: readonly Weekday[] = Object.freeze([])
 /** A field key the API keeps (validate.py's FIELD_KEY_RE). */
 const FIELD_KEY = /^[a-z][a-z0-9_]{0,31}$/
 
@@ -105,6 +108,11 @@ export const useDetailsStore = defineStore('details', () => {
   /** Whether an item's notes are hidden from the week in `week` (K335). */
   function notesHiddenOf(section: string, id: string, week: string): boolean {
     return get(section, id, week).notesHidden === true
+  }
+
+  /** The days an item is best done on in `week` (K415), in week order; none when it has none. */
+  function recommendedDaysOf(section: string, id: string, week: string): readonly Weekday[] {
+    return get(section, id, week).recommendedDays ?? NO_DAYS
   }
 
   /** The document `next` makes, normalised, or null when it is over the API's size cap. */
@@ -213,8 +221,27 @@ export const useDetailsStore = defineStore('details', () => {
   }
 
   /**
-   * A new item's notes and fields, in one write at `week`, the week on screen: no plan before it
-   * holds the item, so nothing is pinned. False, and nothing changes, on any check `setNotes` or
+   * Set the days an item is best done on in `week`, the week on screen (K415); none clears them.
+   * They are part of the details, so they follow their rule (`editWeek`, D5), as the notes switch
+   * does. False, and nothing changes, for an id the details path can't name (`isDetailsId`) or a
+   * document over the size cap.
+   */
+  function setRecommendedDays(
+    section: string,
+    id: string,
+    week: string,
+    days: readonly Weekday[],
+  ): boolean {
+    if (!isDetailsId(id)) return false
+    const doc = make({ ...get(section, id, week), recommendedDays: [...days] })
+    if (!doc) return false
+    edit(section, id, week, doc)
+    return true
+  }
+
+  /**
+   * A new item's notes, fields and recommended days, in one write at `week`, the week on screen: no
+   * plan before it holds the item, so nothing is pinned. False, and nothing changes, on any check `setNotes` or
    * `setField` makes.
    */
   function add(section: string, id: string, week: string, next: ItemDetails): boolean {
@@ -267,10 +294,12 @@ export const useDetailsStore = defineStore('details', () => {
     notesOf,
     fieldOf,
     notesHiddenOf,
+    recommendedDaysOf,
     canSetNotes,
     setNotes,
     setField,
     setNotesHidden,
+    setRecommendedDays,
     add,
     takeEdits,
     adopt,

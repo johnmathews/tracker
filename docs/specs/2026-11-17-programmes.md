@@ -108,7 +108,8 @@ An activity takes the kind's plan fields, as today's items do (`validate.py`):
 - **mobility:** the same without `weight`;
 - **cardio:** `target`, `duration` (seconds), `distance` (km).
 
-It may also have `notes` (markdown), which become the item's notes, and a `link`.
+It may also have `notes` (markdown), which become the item's notes, a `link`, and `recommendedDays`
+([recommended days](2026-12-28-recommended-days.md)).
 
 ### 3.2 Values and progressions
 

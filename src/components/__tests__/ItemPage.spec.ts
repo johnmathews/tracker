@@ -505,6 +505,55 @@ describe('notes', () => {
   })
 })
 
+describe('Recommended days (K417)', () => {
+  const days = () => wrapper!.get('[data-testid="item-days"]')
+  const day = (name: string) =>
+    days()
+      .findAll('button')
+      .find((b) => b.get('.sr-only').text() === name)!
+  const of = (week: string) => useDetailsStore().recommendedDaysOf('exercise', 'ks', week)
+
+  it('sits in the plan section, under its fields, and saves each press from this week on', async () => {
+    mountPage()
+    expect(section('plan').element.contains(days().element)).toBe(true)
+    expect(days().get('[role="group"]').attributes('aria-labelledby')).toBeTruthy()
+    await day('Saturday').trigger('click')
+    await day('Wednesday').trigger('click')
+    expect(day('Wednesday').attributes('aria-pressed')).toBe('true')
+    expect(of(WEEK)).toEqual(['wed', 'sat'])
+    expect(of('2026-10-26')).toEqual(['wed', 'sat'])
+    expect(of('2026-10-12')).toEqual([])
+    // The notes stay, and the plan is untouched.
+    expect(useDetailsStore().notesOf('exercise', 'ks', WEEK)).toContain('Hinge')
+    expect(stored()).toEqual(KS)
+    await day('Saturday').trigger('click')
+    expect(of(WEEK)).toEqual(['wed'])
+  })
+
+  it('is there on a food’s and a cardio item’s page too', () => {
+    mountPage('diet', 'fish')
+    expect(days().findAll('button')).toHaveLength(7)
+    wrapper!.unmount()
+    mountPage('cardio', 'ru')
+    expect(days().findAll('button')).toHaveLength(7)
+  })
+
+  it('says why when the days can’t be saved', async () => {
+    mountPage()
+    vi.spyOn(useDetailsStore(), 'setRecommendedDays').mockReturnValue(false)
+    await day('Monday').trigger('click')
+    expect(days().get('[data-slot="days-field-hint"]').classes()).toContain('text-error-ink')
+    expect(day('Monday').attributes('aria-pressed')).toBe('false')
+  })
+
+  it('shows them in the plan’s rows, with nothing to press, for an item not in the week', () => {
+    useDetailsStore().setRecommendedDays('exercise', 'pl', '2026-10-05', ['wed', 'sat'])
+    mountPage('exercise', 'pl')
+    expect(wrapper!.find('[data-testid="item-days"]').exists()).toBe(false)
+    expect(pairsOf(section('plan').get('dl'))).toContainEqual(['Recommended', 'Wed and Sat'])
+  })
+})
+
 describe('Show in the week (K335)', () => {
   const shown = () => wrapper!.get('[data-testid="item-notes-shown"]')
 

@@ -55,7 +55,10 @@ from .validate import (
     MEASURES,
     MIN_DAILY_PICK,
     MIN_TARGET,
+    WEEKDAYS,
     Measure,
+    Weekday,
+    normalise_weekdays,
     whole,
 )
 
@@ -225,7 +228,7 @@ _TOP_KEYS = (
     "overrides",
 )
 _PARAM_KEYS = ("label", "unit", "default", "min", "max")
-_TEXT_KEYS = ("key", "name", "notes", "link")
+_TEXT_KEYS = ("key", "name", "notes", "link", "recommendedDays")
 _PROGRESSION_KEYS = ("start", "add", "rate", "every", "max", "step")
 _OVERRIDE_KEYS = ("weeks", "label", "activities")
 
@@ -328,6 +331,8 @@ class Activity:
     measure: Measure | None = None
     notes: str | None = None
     link: str | None = None
+    #: The days it is best done on (K415), in week order; none when the document gives none.
+    recommended_days: tuple[Weekday, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -572,6 +577,7 @@ class _Draft:
     measure: Measure | None = None
     notes: str | None = None
     link: str | None = None
+    recommended_days: tuple[Weekday, ...] = ()
 
     def activity(self) -> Activity:
         assert self.key is not None and self.name is not None
@@ -583,6 +589,7 @@ class _Draft:
             measure=self.measure,
             notes=self.notes,
             link=self.link,
+            recommended_days=self.recommended_days,
         )
 
 
@@ -792,6 +799,15 @@ class _Checker:
             draft.link = text_in(raw["link"], 0, MAX_FIELD)
             if draft.link is None:
                 self.error(f"{path}.link", f"give text of up to {MAX_FIELD:,} characters.")
+        if "recommendedDays" in raw:
+            given = raw["recommendedDays"]
+            days = normalise_weekdays(given)
+            if not isinstance(given, list) or not given or len(days) != len(given):
+                self.error(
+                    f"{path}.recommendedDays",
+                    f"give a list of days, each once, from {', '.join(WEEKDAYS)}, or leave it out.",
+                )
+            draft.recommended_days = tuple(days)
         left_out = self.measure(raw, path, kind, draft)
         if "perSide" in raw and kind in PER_SIDE_KINDS and "perSide" not in left_out:
             if isinstance(raw["perSide"], bool):
@@ -1325,6 +1341,15 @@ def _activity_schema(kind: Kind) -> dict[str, Any]:
         "name": _text_schema(1, MAX_NAME),
         "notes": _text_schema(0, MAX_DETAILS_NOTES),
         "link": _text_schema(0, MAX_FIELD),
+        "recommendedDays": {
+            "description": "The days of the week it is best done on. The week colours their boxes "
+            "until each is marked or the week's target is met. Left out: any day.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": len(WEEKDAYS),
+            "uniqueItems": True,
+            "items": {"enum": list(WEEKDAYS)},
+        },
     }
     if kind in PER_SIDE_KINDS:
         properties["perSide"] = {"type": "boolean"}

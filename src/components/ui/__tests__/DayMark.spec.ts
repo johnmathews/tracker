@@ -56,6 +56,28 @@ describe('DayMark', () => {
     expect(wrapper.emitted('toggle')).toHaveLength(1)
   })
 
+  it('colours an empty box’s border on a recommended day still to do, and says so (K415)', async () => {
+    const wrapper = mount(DayMark, { props: { ...PROPS, recommended: true } })
+    const box = () => wrapper.get('[data-slot="day-mark-outline"]')
+    expect(box().classes()).toContain('stroke-recommended')
+    // Paper keeps the plain border.
+    expect(box().classes()).toContain('print:stroke-control-border')
+    expect(box().classes()).not.toContain('stroke-control-border')
+    expect(box().attributes('data-recommended')).toBe('')
+    expect(wrapper.get('button').attributes('aria-label')).toBe(
+      'Squats, Thursday 22 October, recommended',
+    )
+    // The border keeps its weight.
+    const plain = mount(DayMark, { props: PROPS }).get('[data-slot="day-mark-outline"]')
+    expect(box().attributes('stroke-width')).toBe(plain.attributes('stroke-width'))
+    // Any mark puts the plain border back, and the name says the mark alone.
+    await wrapper.setProps({ mark: 'missed' })
+    expect(box().classes()).toContain('stroke-control-border')
+    expect(box().classes()).not.toContain('stroke-recommended')
+    expect(box().attributes('data-recommended')).toBeUndefined()
+    expect(wrapper.get('button').attributes('aria-label')).not.toContain('recommended')
+  })
+
   it('draws an empty hand-drawn box, and fills a marked one in its pen under the box', async () => {
     const wrapper = mount(DayMark, { props: PROPS })
     const box = () => wrapper.get('[data-slot="day-mark-box"]')

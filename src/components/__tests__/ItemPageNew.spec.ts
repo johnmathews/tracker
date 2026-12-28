@@ -83,6 +83,23 @@ async function add(): Promise<void> {
 const added = () => trackerView('exercise').items.at(0)!
 
 describe('the activity page for a new item (K104, K259)', () => {
+  it('keeps the recommended days picked before the name, and adds them with it (K417)', async () => {
+    mountPage()
+    const day = (name: string) =>
+      wrapper!
+        .findAll('[data-testid="item-days"] button')
+        .find((b) => b.get('.sr-only').text() === name)!
+    await day('Saturday').trigger('click')
+    await day('Wednesday').trigger('click')
+    expect(day('Wednesday').attributes('aria-pressed')).toBe('true')
+    await typeName('Rows')
+    await add()
+    const item = trackerView('exercise').items.find((e) => e.name === 'Rows')!
+    expect(useDetailsStore().rowsOf('exercise', item.id)).toEqual({
+      [WEEK]: { recommendedDays: ['wed', 'sat'] },
+    })
+  })
+
   it('is the item page, on an empty Name, one set of one rep three times a week; the week behind doesn’t move (W8)', () => {
     document.documentElement.scrollTop = 900
     mountPage()

@@ -10,6 +10,7 @@ One activity in the programme builder: closed, a card with its name and its rule
   - **Measure** (SegmentedControl): **Reps**, **Time**, **Steps**, **Run** or **None** (K242; "None" was "Neither", and the stored value stays `neither`). Reps keeps a Reps value, Time a Hold value, Steps a Steps value (counted as reps, K238), None leaves them out. **Run** (K239) leaves out Sets as well as Reps and Hold, and greys out Sides (SegmentedControl's Disabled state, K241): a run keeps Times a week and Weight. All five fit one row at 375px; narrower, the control wraps. Strength and mobility only.
   - **Sides** (SegmentedControl): **Per set** or **Each side**. Strength and mobility only.
   - **The values,** a ValueField line each: Times a week, Sets, then Reps or Hold (by Measure), then Weight (strength only). A cardio activity has Times a week, Time and Distance.
+  - **Recommended days** (DaysField, K417), under the values, with the hint "The week colours these days’ boxes until they are done." A started programme's activities take them.
   - **More: key, notes, link** (a disclosure link with a Lucide chevron), which opens **Key** (TextField; hint "Runs started from now use it as the item’s id. Lowercase letters, numbers and dashes."), **Notes** (TextArea, three lines; hint "Markdown. Each run’s item shows it.") and **Link** (TextField, `inputmode="url"`).
 - **The key** (spec F5): an activity added in this session takes its key from its name, and the key follows renames until the person edits it under More. A loaded activity keeps its key through any rename. When a key changes, the exception weeks' entries for it follow.
 - **The ⋯ menu:** an IconButton (Lucide `ellipsis`, named "More for Deadlift") at the right of the head, opening the Menu card with **Move up** (Lucide `arrow-up`), **Move down** (`arrow-down`) and **Remove** (`trash-2`). The first card has no Move up and the last no Move down. After a move, focus stays on the moved card's ⋯. **Remove** takes the activity out, with its entries in the exception weeks (spec F7), and focus moves to the next card, or to Add activity.
@@ -42,7 +43,7 @@ One activity in the programme builder: closed, a card with its name and its rule
 | --- | --- |
 | A card | `activity-card` with `data-activity="<key>"` |
 | Its problem | `activity-problem` |
-| The fields | `activity-name`, `activity-measure`, `activity-sides`, `activity-more`, `activity-key`, `activity-notes`, `activity-link`; each value is a ValueField's `value-line` |
+| The fields | `activity-name`, `activity-measure`, `activity-sides`, `activity-days`, `activity-more`, `activity-key`, `activity-notes`, `activity-link`; each value is a ValueField's `value-line` |
 | The menu | `activity-menu`, its items `activity-move-up`, `activity-move-down`, `activity-remove` |
 | Add activity | `activity-add` |
 

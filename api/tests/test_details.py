@@ -264,6 +264,25 @@ def test_the_notes_switch_fixture_reads_as_the_app_reads_it() -> None:
     assert expected["pu"]["2026-11-09"] == {"notesHidden": True}
 
 
+def test_recommended_days_are_codes_in_week_order_each_once() -> None:
+    """K415: the days an item is best done on come last in its details, and go with no day left."""
+    out = normalise_details({"recommendedDays": ["sat", "wed", "sat"], "notes": "x"})
+    assert out == {"notes": "x", "recommendedDays": ["wed", "sat"]}
+    assert list(out) == ["notes", "recommendedDays"]
+    others: list[object] = [None, [], "wed", ["Wed"], [2], [["wed"]], {"wed": True}, True]
+    for other in others:
+        assert normalise_details({"recommendedDays": other}) == {}, other
+    assert encode_details({"recommendedDays": ["wed"]}) == '{"recommendedDays":["wed"]}'
+
+
+def test_the_recommended_days_fixture_reads_as_the_app_reads_it() -> None:
+    """fixtures/transfer/parse/recommended-days.json, which the app's tests read too."""
+    case = read_fixture("parse/recommended-days.json")
+    rows = case["input"]["details"]["exercise"]
+    expected = case["expected"]["data"]["sections"]["exercise"]["details"]
+    assert normalise_details_by_week(rows) == expected
+
+
 def test_the_document_size_is_measured_as_stored() -> None:
     doc: Details = {"notes": "é" * MAX_DETAILS_NOTES}
     assert len(encode_details(doc).encode()) > MAX_DETAILS_BYTES

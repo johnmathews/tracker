@@ -26,11 +26,13 @@ import {
   GROUP_LAYOUTS,
   SECTION_LOOKS,
   TEXT_SIZE_STEP,
+  RECOMMENDED_COLOURS,
   TODAY_BORDERS,
   WEEK_VIEWS,
   isMarkSet,
   isGroupLayout,
   isSectionLook,
+  isRecommendedColour,
   isTodayBorder,
   isWeekTitle,
   type MarkSet,
@@ -38,6 +40,7 @@ import {
   type RestLook,
   type GroupLayout,
   type SectionLook,
+  type RecommendedColour,
   type TodayBorder,
   type WeekView,
 } from '@/lib/storage'
@@ -58,7 +61,12 @@ import AppPageHead from '@/components/AppPageHead.vue'
 import { Button } from '@/components/ui/button'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
 import { InlineMessage } from '@/components/ui/inline-message'
-import { RadioCard, RadioCardSwatch, RadioCardTodaySwatch } from '@/components/ui/radio-card'
+import {
+  RadioCard,
+  RadioCardRecommendedSwatch,
+  RadioCardSwatch,
+  RadioCardTodaySwatch,
+} from '@/components/ui/radio-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -299,6 +307,30 @@ const todayBorder = computed({
   get: () => store.todayBorder,
   set: (value: string) => {
     if (isTodayBorder(value)) store.setTodayBorder(value)
+  },
+})
+/**
+ * Labs › Recommended days (K416), saved with the account and synced like Today's highlight: None,
+ * then the seven colours, Violet first, each row ending in its swatch, an empty box in the colour.
+ */
+const RECOMMENDED_NAMES: Record<RecommendedColour, string> = {
+  none: 'None',
+  violet: 'Violet',
+  orange: 'Orange',
+  amber: 'Amber',
+  ink: 'Ink',
+  blue: 'Blue',
+  'dark-green': 'Dark green',
+  'light-green': 'Light green',
+}
+const RECOMMENDED_OPTIONS = RECOMMENDED_COLOURS.map((c) => ({
+  value: c,
+  label: RECOMMENDED_NAMES[c],
+}))
+const recommendedColour = computed({
+  get: () => store.recommendedColour,
+  set: (value: string) => {
+    if (isRecommendedColour(value)) store.setRecommendedColour(value)
   },
 })
 /**
@@ -858,6 +890,29 @@ async function confirmImport(data: ExportData): Promise<void> {
                   data-testid="today-border-hint"
                 >
                   Fills today’s day name with the colour. None keeps the week as it is.
+                </p>
+              </div>
+              <div class="flex min-w-0 flex-col gap-[calc(var(--u)*6)]">
+                <RadioCard
+                  v-model="recommendedColour"
+                  label="Recommended days"
+                  :options="RECOMMENDED_OPTIONS"
+                  columns
+                  data-testid="recommended-control"
+                >
+                  <template #picture="{ option }">
+                    <RadioCardRecommendedSwatch
+                      v-if="option.value !== 'none'"
+                      :colour="option.value as Exclude<RecommendedColour, 'none'>"
+                    />
+                  </template>
+                </RadioCard>
+                <p
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="recommended-hint"
+                >
+                  Colours the box on an activity’s recommended days, until it is done or the week’s
+                  goal is met. Pick the days on the activity’s page.
                 </p>
               </div>
             </div>

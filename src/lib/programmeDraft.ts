@@ -1,5 +1,5 @@
 import type { Field, ProgrammeKind } from '@/lib/programmes'
-import type { ExerciseMeasure } from '@/lib/storage'
+import type { ExerciseMeasure, Weekday } from '@/lib/storage'
 import { durationText } from '@/lib/words'
 
 /**
@@ -36,6 +36,8 @@ export type Activity = {
   name: string
   notes?: string
   link?: string
+  /** The days it is best done on (K415), in week order; absent for any day. */
+  recommendedDays?: Weekday[]
   target?: Value
   /** Steps or a run (K238, K239); absent for reps, a hold or neither. */
   measure?: ExerciseMeasure
@@ -128,6 +130,7 @@ const ACTIVITY_ORDER = [
   'name',
   'notes',
   'link',
+  'recommendedDays',
   'target',
   'measure',
   'sets',

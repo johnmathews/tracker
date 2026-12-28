@@ -57,7 +57,7 @@ Ask does in the app.
 | Tool                | Does                                                                        |
 | ------------------- | --------------------------------------------------------------------------- |
 | `add_item`          | Adds an item to the top of a week's plan, in any tracker (K275).            |
-| `update_item`       | Changes the fields given on one item, from a day of the week (`from_date`), or its note. |
+| `update_item`       | Changes the fields given on one item, from a day of the week (`from_date`), its note or its recommended days. |
 | `remove_item`       | Takes one item out of a week's plan.                                        |
 | `mark_day`          | Marks one item on one date, or clears the day.                              |
 | `set_rest_day`      | Makes one date a rest day in one tracker, or clears it.                     |
@@ -94,6 +94,11 @@ to 3, and the day is `great-solid` with that count. A run refuses `sets`, and an
 refuses `recovery_days`. `add_item` and `update_item` take `measure`: `reps`, `time`, `steps`
 (counted as reps, in steps, K238) or `run`. Setting `run` clears sets, reps, seconds and
 per-side, and refuses any of them given in the same call; `time` needs `seconds`.
+
+`add_item` and `update_item` take `recommended_days`, the days an item is best done on (K418): a list
+from `mon` to `sun`, or an empty list on `update_item` for none. The app colours those days' boxes until
+they are done. They are kept and dated as a note is, change no goal, and `week_summary`,
+`item_history` and `goals` return them when an item has some.
 
 `add_item` and `update_item` take `group` too, for a strength or mobility item (K277, K280): up
 to 40 characters. Items with the same group, case aside, fold together under its name in the
@@ -325,7 +330,7 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
 - `add_item`, `update_item` and `remove_item` refuse it and name `change_programme`, since its plan
   comes from its programme: `tracker: Beginner 5×5 is a programme tracker: its plan comes from its
   programme, so its items can't be added, changed or removed one week at a time. Use
-  change_programme instead …`. `update_item` still sets an item's note alone, since a note is no
+  change_programme instead …`. `update_item` still sets an item's note or its recommended days alone, since neither is
   part of a plan.
 - `set_rest_day` follows the same lock (K220): today's and yesterday's rest days can be set or
   cleared, and an earlier day's can't (`date: 2026-11-16 is locked. …`). A later day can be set.

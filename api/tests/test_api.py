@@ -15,7 +15,7 @@ from tracker_api import auth, data
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
-from tracker_api.validate import MARKS, Mark, first_week
+from tracker_api.validate import MARKS, RECOMMENDED_COLOURS, Mark, first_week
 
 from .conftest import ORIGIN, Clock
 from .fixtures import read_fixture
@@ -1403,6 +1403,35 @@ def test_group_layout_exports_and_imports_into_unsaved_settings_only(
         sign_up(carol, config, "carol@example.com")
         assert post_import(carol, older).json()["settings"] is True
         assert "groupLayout" not in carol.get("/api/state").json()["settings"]
+
+
+def test_settings_carry_the_recommended_colour_and_keep_it_when_none_is_sent(
+    client: TestClient, config: Config
+) -> None:
+    """Recommended days' colour (K416) is saved with the account. Until it is set the key is left
+    out, which the app reads as Violet; the state and the export carry it once set. A tab that
+    sends none, or a value that isn't one of the choices, keeps the saved one."""
+    sign_up(client, config)
+    mine = {"accent": "#30d158", "dailyPick": 5, "foodPick": 4, "goals": "", "limits": ""}
+    others: list[Any] = [None, "green", "Violet", "dark green", "", 1, True, [], {}]
+    assert "recommendedColour" not in client.put("/api/settings", json=mine).json()
+    for other in others:
+        put = client.put("/api/settings", json={**mine, "recommendedColour": other}).json()
+        assert "recommendedColour" not in put, other
+    for colour in RECOMMENDED_COLOURS:
+        put = client.put("/api/settings", json={**mine, "recommendedColour": colour}).json()
+        assert put["recommendedColour"] == colour
+        assert client.get("/api/state").json()["settings"]["recommendedColour"] == colour
+        assert client.get("/api/export").json()["settings"]["recommendedColour"] == colour
+    assert client.put("/api/settings", json=mine).json()["recommendedColour"] == "light-green"
+    for other in others:
+        put = client.put("/api/settings", json={**mine, "recommendedColour": other}).json()
+        assert put["recommendedColour"] == "light-green", other
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["recommendedColour"] == "light-green"
 
 
 def test_settings_carry_icon_names_left_out_until_it_is_set(

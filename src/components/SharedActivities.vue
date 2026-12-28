@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { renderNote } from '@/lib/markdown'
 import type { ProgrammeDoc } from '@/lib/programmes'
 import { activityChip, activityLink } from '@/lib/sharedLibrary'
+import { normaliseWeekdays } from '@/lib/storage'
+import { daysText } from '@/lib/words'
 import { Chip } from '@/components/ui/chip'
 import { TextLink } from '@/components/ui/text-link'
 
@@ -14,6 +16,7 @@ const activities = computed(() =>
     name: a.name,
     chip: activityChip(a),
     notes: typeof a.notes === 'string' && a.notes.trim() ? renderNote(a.notes) : null,
+    days: daysText(normaliseWeekdays(a.recommendedDays)),
     link: activityLink(a),
   })),
 )
@@ -21,7 +24,8 @@ const activities = computed(() =>
 
 <!--
   A shared programme's activities, as Publish's preview (S5) and the shared preview (K173) list
-  them: each name with its chip, its notes as a note shows them ("No notes." without), and its link.
+  them: each name with its chip, its recommended days (K415) when it has some, its notes as a note
+  shows them ("No notes." without), and its link.
 -->
 <template>
   <ol aria-label="Activities" class="border-t border-line">
@@ -35,6 +39,13 @@ const activities = computed(() =>
         class="flex flex-wrap items-center gap-x-2 gap-y-1 text-(length:--set-label) leading-[1.3] font-semibold"
         >{{ a.name }}<Chip v-if="a.chip">{{ a.chip }}</Chip></span
       >
+      <p
+        v-if="a.days"
+        class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+        data-testid="shared-days"
+      >
+        Recommended: {{ a.days }}
+      </p>
       <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
       <div
         v-if="a.notes"

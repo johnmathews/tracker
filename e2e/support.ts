@@ -35,6 +35,8 @@ export type Settings = {
    * no pick (None).
    */
   todayBorder?: 'none' | 'orange' | 'pale-red' | 'ink' | 'violet' | 'sand'
+  /** Settings › Labs › Recommended days (K416); left out while the account has no pick (Violet). */
+  recommendedColour?: string
   /**
    * The old Fill today's name (K353), gone from Settings since K363. The API still stores it, so an
    * account from before may hold it; the app reads it nowhere and never sends it.

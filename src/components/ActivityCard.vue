@@ -24,7 +24,9 @@ import {
   type Value,
 } from '@/lib/programmeDraft'
 import type { Field } from '@/lib/programmes'
+import type { Weekday } from '@/lib/storage'
 import ValueField, { type ValueProblem } from '@/components/ValueField.vue'
+import { DaysField } from '@/components/ui/days-field'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Menu, MenuItem } from '@/components/ui/menu'
@@ -145,6 +147,11 @@ const text = (field: 'notes' | 'link') =>
     get: () => activity.value[field] ?? '',
     set: (v: string) => setActivityField(activity.value, field, v === '' ? undefined : v),
   })
+const recommended = computed({
+  get: () => activity.value.recommendedDays ?? [],
+  set: (days: readonly Weekday[]) =>
+    setActivityField(activity.value, 'recommendedDays', days.length ? [...days] : undefined),
+})
 const notes = text('notes')
 const link = text('link')
 
@@ -328,6 +335,12 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
           @update="(v) => setValue(f, v)"
         />
       </ul>
+      <DaysField
+        v-model="recommended"
+        label="Recommended days"
+        hint="The week colours these days’ boxes until they are done."
+        data-testid="activity-days"
+      />
       <button
         type="button"
         :class="LINK"

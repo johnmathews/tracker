@@ -55,6 +55,7 @@ HEADER_LABS_STEP = "ADD COLUMN name_title"
 TEXT_SIZES_STEP = "ADD COLUMN name_size"
 GROUP_LAYOUT_STEP = "ADD COLUMN group_layout"
 UI_SIZE_STEP = "ADD COLUMN ui_size"
+RECOMMENDED_COLOUR_STEP = "ADD COLUMN recommended_colour"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -74,8 +75,8 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     sets, 22 the press animation, 23 who may ask, 24 guest accounts, 25 rest days, 26 the
     week view, 27 the plans' day values, 28 Shade even weeks, 29 the section look, 30 Names
     under the icons, 31 the header experiment's three Labs settings, 32 the text sizes, 33
-    the group layout and 34 the interface's size (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 34
+    the group layout, 34 the interface's size and 35 recommended days' colour (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 35
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -106,8 +107,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         TEXT_SIZES_STEP,
         GROUP_LAYOUT_STEP,
         UI_SIZE_STEP,
+        RECOMMENDED_COLOUR_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 35)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 36)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -2240,7 +2242,7 @@ def test_plan_days_migration_keeps_every_row_and_reads_each_plan_the_same_all_we
     plans_before = table_rows(c, "plans")["plans"]
     assert plans_before, "the production-shaped database has plans"
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
     assert (
         sorted(
@@ -2302,7 +2304,7 @@ def test_shade_weeks_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings"))  # noqa: S608
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
     assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings")) == (  # noqa: S608
         settings_before
@@ -2341,7 +2343,7 @@ def test_section_look_migration_leaves_saved_settings_unset(
     others = [n for n in names if n != "settings"]
     before = table_rows(c, *others)
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
     assert ("section_look", "TEXT", 0) in columns_of(c, "settings")
     assert [r[0] for r in c.execute("SELECT section_look FROM settings")] == [None, None]
@@ -2379,10 +2381,10 @@ def test_icon_names_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = table_rows(c, "settings")["settings"]
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
     # Every row and value as it was, the new column (and step 31's three after it) NULL on each.
-    assert [r[: len(r) - 8] for r in table_rows(c, "settings")["settings"]] == settings_before
+    assert [r[: len(r) - 9] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert ("icon_names", "INTEGER", 0) in columns_of(c, "settings")
     assert [r[0] for r in c.execute("SELECT icon_names FROM settings")] == [None, None]
     saved = load_settings(c, 1)
@@ -2444,12 +2446,12 @@ def test_header_labs_migration_keeps_every_saved_setting_and_leaves_the_new_ones
     settings_before = table_rows(c, "settings")["settings"]
     assert len(settings_before) == 2
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
     # Every row and value as it was, the three new columns (then steps 32's two, 33's and 34's)
     # NULL on each.
-    assert [r[:-7] for r in table_rows(c, "settings")["settings"]] == settings_before
-    assert columns_of(c, "settings")[-7:-4] == HEADER_LABS_COLUMNS
+    assert [r[:-8] for r in table_rows(c, "settings")["settings"]] == settings_before
+    assert columns_of(c, "settings")[-8:-5] == HEADER_LABS_COLUMNS
     new_columns = c.execute("SELECT name_title, today_border, today_fill FROM settings")
     assert [tuple(r) for r in new_columns] == [(None, None, None), (None, None, None)]
     saved = load_settings(c, 1)
@@ -2514,8 +2516,8 @@ def test_header_labs_migration_reruns_from_a_partial_state(
     assert table_rows(c, "settings")["settings"] == rows_before
     migrate(c)
     assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
-    assert columns_of(c, "settings")[-7:-4] == HEADER_LABS_COLUMNS
-    assert [r[:-7] for r in table_rows(c, "settings")["settings"]] == rows_before
+    assert columns_of(c, "settings")[-8:-5] == HEADER_LABS_COLUMNS
+    assert [r[:-8] for r in table_rows(c, "settings")["settings"]] == rows_before
     c.close()
 
 
@@ -2536,11 +2538,11 @@ def test_text_sizes_migration_keeps_every_saved_setting_and_leaves_the_sizes_uns
     settings_before = table_rows(c, "settings")["settings"]
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
-    # Every row and value as it was, the two new columns (then steps 33's and 34's) NULL on each.
-    assert [r[:-4] for r in table_rows(c, "settings")["settings"]] == settings_before
-    assert columns_of(c, "settings")[-4:-2] == [
+    # Every row and value as it was, the two new columns (then steps 33's to 35's) NULL on each.
+    assert [r[:-5] for r in table_rows(c, "settings")["settings"]] == settings_before
+    assert columns_of(c, "settings")[-5:-3] == [
         ("name_size", "INTEGER", 0),
         ("sidebar_size", "INTEGER", 0),
     ]
@@ -2573,10 +2575,10 @@ def test_group_layout_migration_keeps_every_saved_setting_and_leaves_the_layout_
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
-    assert [r[:-2] for r in table_rows(c, "settings")["settings"]] == settings_before
-    assert columns_of(c, "settings")[-2] == ("group_layout", "TEXT", 0)
+    assert [r[:-3] for r in table_rows(c, "settings")["settings"]] == settings_before
+    assert columns_of(c, "settings")[-3] == ("group_layout", "TEXT", 0)
     assert [r[0] for r in c.execute("SELECT group_layout FROM settings")] == [None, None]
     saved = load_settings(c, 1)
     assert saved is not None and "groupLayout" not in saved
@@ -2608,10 +2610,10 @@ def test_ui_size_migration_keeps_every_saved_setting_and_leaves_the_size_unset(
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 34
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
     assert table_rows(c, *others) == before
-    assert [r[:-1] for r in table_rows(c, "settings")["settings"]] == settings_before
-    assert columns_of(c, "settings")[-1] == ("ui_size", "INTEGER", 0)
+    assert [r[:-2] for r in table_rows(c, "settings")["settings"]] == settings_before
+    assert columns_of(c, "settings")[-2] == ("ui_size", "INTEGER", 0)
     saved = load_settings(c, 1)
     assert saved is not None and "uiSize" not in saved
     c.execute("UPDATE settings SET ui_size = 75 WHERE user_id = 1")
@@ -2620,6 +2622,41 @@ def test_ui_size_migration_keeps_every_saved_setting_and_leaves_the_size_unset(
     c.execute("UPDATE settings SET ui_size = 60 WHERE user_id = 1")
     outside = load_settings(c, 1)
     assert outside is not None and "uiSize" not in outside
+    c.close()
+
+
+def test_recommended_colour_migration_keeps_every_saved_setting_and_leaves_it_unset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 35 adds `settings.recommended_colour` (K416), nullable and with no CHECK. A database at
+    schema 34 keeps every row of every table, saved settings read with no `recommendedColour`
+    (Violet), each colour reads back once set, and one this version doesn't know is not set."""
+    from tracker_api.data import load_settings
+    from tracker_api.validate import RECOMMENDED_COLOURS
+
+    c = before_header_labs(tmp_path / "f.db", monkeypatch)
+    migrate_through(c, UI_SIZE_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 34
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    others = [n for n in names if n != "settings"]
+    before = table_rows(c, *others)
+    settings_before = table_rows(c, "settings")["settings"]
+    assert len(settings_before) == 2
+    migrate(c)
+    migrate(c)  # a second run changes nothing
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 35
+    assert table_rows(c, *others) == before
+    assert [r[:-1] for r in table_rows(c, "settings")["settings"]] == settings_before
+    assert columns_of(c, "settings")[-1] == ("recommended_colour", "TEXT", 0)
+    saved = load_settings(c, 1)
+    assert saved is not None and "recommendedColour" not in saved
+    for colour in RECOMMENDED_COLOURS:
+        c.execute("UPDATE settings SET recommended_colour = ? WHERE user_id = 1", (colour,))
+        picked = load_settings(c, 1)
+        assert picked is not None and picked["recommendedColour"] == colour
+    c.execute("UPDATE settings SET recommended_colour = 'teal' WHERE user_id = 1")
+    unknown = load_settings(c, 1)
+    assert unknown is not None and "recommendedColour" not in unknown
     c.close()
 
 

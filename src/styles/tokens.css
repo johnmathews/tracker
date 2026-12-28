@@ -44,6 +44,13 @@
   --today-violet-on: #faf8f3;
   --today-sand: #6b5a3e;
   --today-sand-on: #faf8f3;
+  --recommended-violet: #5a4aa0;
+  --recommended-orange: #b5530e;
+  --recommended-amber: #a86f00;
+  --recommended-ink: #1f1d1a;
+  --recommended-blue: #2f5f9e;
+  --recommended-dark-green: #1d5234;
+  --recommended-light-green: #4f8a1f;
   --scrim: #1f1d1a;
   --shadow-overlay: 0 1px 2px rgba(31,29,26,.06), 0 8px 24px rgba(31,29,26,.08);
 }
@@ -92,6 +99,13 @@
   --today-violet-on: #1b1a18;
   --today-sand: #d6c29a;
   --today-sand-on: #1b1a18;
+  --recommended-violet: #b9a9f2;
+  --recommended-orange: #ff9d57;
+  --recommended-amber: #ffc21a;
+  --recommended-ink: #ede9e2;
+  --recommended-blue: #9cc0f0;
+  --recommended-dark-green: #4fa06e;
+  --recommended-light-green: #a9e07a;
   --scrim: #000000;
   --shadow-overlay: none;
 }

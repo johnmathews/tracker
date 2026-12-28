@@ -1,8 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
-import { RadioCard, RadioCardSwatch, RadioCardTodaySwatch } from '@/components/ui/radio-card'
-import { MARK_KINDS, type MarkSet, type RestColour, type TodayBorder } from '@/lib/storage'
+import {
+  RadioCard,
+  RadioCardRecommendedSwatch,
+  RadioCardSwatch,
+  RadioCardTodaySwatch,
+} from '@/components/ui/radio-card'
+import {
+  MARK_KINDS,
+  type MarkSet,
+  type RecommendedColour,
+  type RestColour,
+  type TodayBorder,
+} from '@/lib/storage'
 import { PRESS_ANIMATION_CHOICES, PRESS_ANIMATION_NAMES } from '@/lib/pressAnimation'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
@@ -49,6 +60,17 @@ const BORDERS = [
 
 const chosen = ref('ticks')
 const border = ref('orange')
+const RECOMMENDED = [
+  { value: 'none', label: 'None' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'amber', label: 'Amber' },
+  { value: 'ink', label: 'Ink' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'dark-green', label: 'Dark green' },
+  { value: 'light-green', label: 'Light green' },
+]
+const recommended = ref('violet')
 const colour = ref('green')
 const animation = ref('pop')
 const focus = ref('squiggles')
@@ -124,6 +146,25 @@ const access = ref('read')
           <RadioCardTodaySwatch
             v-if="option.value !== 'none'"
             :colour="option.value as Exclude<TodayBorder, 'none'>"
+          />
+        </template>
+      </RadioCard>
+    </StateExample>
+    <StateExample
+      state="A recommended swatch in columns: Recommended days in Labs, Violet chosen, each swatch an empty box in its colour (K416)"
+    >
+      <RadioCard
+        id="sg-radio-card-recommended"
+        v-model="recommended"
+        label="Recommended days"
+        :options="RECOMMENDED"
+        columns
+        class="max-w-xl"
+      >
+        <template #picture="{ option }">
+          <RadioCardRecommendedSwatch
+            v-if="option.value !== 'none'"
+            :colour="option.value as Exclude<RecommendedColour, 'none'>"
           />
         </template>
       </RadioCard>

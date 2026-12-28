@@ -33,6 +33,8 @@ const props = withDefaults(
      * drawing centred in it (DayMark's button, a folded group's box).
      */
     chipCount?: boolean
+    /** A recommended day still to do (K415): the empty box's border takes the Labs colour. */
+    recommended?: boolean
   }>(),
   {
     set: 'squiggles',
@@ -41,6 +43,7 @@ const props = withDefaults(
     seed: undefined,
     recovery: false,
     chipCount: false,
+    recommended: false,
   },
 )
 
@@ -71,7 +74,9 @@ const look = computed(() =>
   day draws its days of recovery the same way, 0 to 3 (K240). With a `seed`, the marker drawing
   turns and tilts as that box's own (K203); the box, the count and a tick or face stay upright.
   The rest, being the drawing, scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
-  each set with it. An empty box darkens on hover of the enclosing `group`.
+  each set with it. An empty box darkens on hover of the enclosing `group`. An empty
+  box on a recommended day still to do has its border in the account's colour, at the same weight
+  (K415, K416); paper keeps the plain one.
 -->
 <template>
   <svg
@@ -133,10 +138,12 @@ const look = computed(() =>
     <path
       :d="BOX_PATH"
       data-slot="day-mark-outline"
+      :data-recommended="recommended && mark === null ? '' : undefined"
       stroke-width="1.75"
       :class="
         cn(
           'stroke-control-border motion-safe:transition-[stroke] motion-safe:duration-120 motion-safe:ease-out',
+          recommended && mark === null && 'stroke-recommended print:stroke-control-border',
           mark === null && 'group-hover:stroke-ink',
         )
       "

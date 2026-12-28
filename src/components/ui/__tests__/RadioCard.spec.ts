@@ -2,7 +2,12 @@ import { settle } from './setup'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { RadioCard, RadioCardTodaySwatch, radioCardVariants } from '@/components/ui/radio-card'
+import {
+  RadioCard,
+  RadioCardRecommendedSwatch,
+  RadioCardTodaySwatch,
+  radioCardVariants,
+} from '@/components/ui/radio-card'
 
 const marks = [
   { value: 'squiggles', label: 'Squiggles' },
@@ -161,6 +166,19 @@ describe('RadioCardTodaySwatch (K363)', () => {
     expect(el.classes()).toEqual(expect.arrayContaining(['bg-today', 'text-today-on']))
     // Today's highlight draws no line (K363), so neither does its swatch.
     expect(el.classes().some((c) => /^border(-|$)/.test(c))).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('RadioCardRecommendedSwatch (K416)', () => {
+  it('is an empty day’s box, its border in the colour, hidden from screen readers', () => {
+    const wrapper = mount(RadioCardRecommendedSwatch, { props: { colour: 'light-green' } })
+    const el = wrapper.get('[data-slot="radio-card-recommended-swatch"]')
+    expect(el.attributes('aria-hidden')).toBe('true')
+    // Its own `data-recommended-colour` points `--recommended` at its colour (main.css).
+    expect(el.attributes('data-recommended-colour')).toBe('light-green')
+    expect(el.get('[data-slot="day-mark-outline"]').classes()).toContain('stroke-recommended')
+    expect(el.find('[data-slot="day-mark-stroke"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

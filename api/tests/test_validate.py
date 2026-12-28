@@ -7,6 +7,7 @@ import pytest
 
 from tracker_api.types import CARDIO, MOBILITY, STRENGTH
 from tracker_api.validate import (
+    RECOMMENDED_COLOURS,
     TODAY_BORDERS,
     Invalid,
     PlanDaysInvalid,
@@ -258,6 +259,18 @@ def test_a_text_size_is_kept_only_as_a_whole_percent_in_range(key: str) -> None:
     file = {"format": "tracker-export", "version": 7, "settings": {key: 80}}
     sized = parse_export(json.dumps(file))["settings"]
     assert sized is not None and sized.get(key) == 80
+
+
+def test_recommended_colour_is_kept_only_as_one_of_its_choices() -> None:
+    """Recommended days' colour (K416): None or one of the seven colours, Violet first. Anything
+    else, or nothing, leaves the key out, which reads as Violet."""
+    choices = ["none", "violet", "orange", "amber", "ink", "blue", "dark-green", "light-green"]
+    assert list(RECOMMENDED_COLOURS) == choices
+    for choice in choices:
+        assert normalise_portable({"recommendedColour": choice})["recommendedColour"] == choice
+    others: list[Any] = [None, "green", "Violet", "dark green", "", 1, True, [], {}]
+    for other in others:
+        assert "recommendedColour" not in normalise_portable({"recommendedColour": other}), other
 
 
 def test_today_border_is_kept_only_as_one_of_its_choices() -> None:

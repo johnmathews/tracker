@@ -395,6 +395,7 @@ the settings.
 | `shadeWeeks`, `shadeWeeksKnown` | the sync store: server and per-user cache | Shade even weeks (K301): `false` by default and until the account's is read; sent only once known |
 | `iconNames`, `iconNamesKnown` | the sync store: server and per-user cache | Names under the icons (Settings › Labs, K336): `false` by default and until the account's is read, so Menu, Close and Save are icons alone, each name in a Tooltip; sent only once known. WeekHeader and AppNavbar pass it to Menu and Save, and AppSidebar to Close (IconButton's `name`) |
 | `todayBorder`, `todayBorderKnown` | the sync store: server and per-user cache | Today's highlight (Settings › Labs, K363; the key is K352's Today's border): `'none'` by default and until the account's is read, or `orange`, `pale-red`, `ink`, `violet` or `sand`; sent only once known. App sets it on the root as `data-today-border` |
+| `recommendedColour`, `recommendedColourKnown` | the sync store: server and per-user cache | Recommended days' colour (Settings › Labs, K416): `'violet'` by default and until the account's is read, or `none`, `orange`, `amber`, `ink`, `blue`, `dark-green` or `light-green`; sent only once known. App sets it on the root as `data-recommended-colour` |
 | `nameSize`, `nameSizeKnown`, `sidebarSize`, `sidebarSizeKnown` | the sync store: server and per-user cache | The activity names' and the sidebar's text on a laptop or desktop (Settings › Labs, K391): a whole percent of the size each had, 70 to 110, `90` and `75` by default and until the account's is read; each sent only once known. App sets them on the root as `--name-share` and `--side-share`, and main.css reads them |
 | `uiSize`, `uiSizeKnown` | the sync store: server and per-user cache | The whole interface's size on a laptop or desktop (Settings › Labs, K410): a whole percent, 70 to 110, `100` by default and until the account's is read; sent only once known. App sets it on the root as `--ui-share`, and main.css multiplies `--u` by it |
 | `groupLayout`, `groupLayoutKnown` | the sync store: server and per-user cache | Where the activity page shows an activity's group (Settings › Labs › Activity group, K407, K408): `'name'`, in brackets after its name, by default and until the account's is read, or `'section'`, a Group section of its own; sent only once known. ItemPage reads it |
@@ -577,9 +578,10 @@ It has no `notes`: they are the item's details.
 `useDetailsStore` (`src/stores/details.ts`) holds `docs`: each tracker's details by item id, then
 by week Monday (`DetailsMap` in `src/lib/storage.ts`), keyed by tracker id. A tracker with none may
 have no entry, and an item with none has no rows. One week's details are
-`{ notes?, fields?, notesHidden? }` (`ItemDetails`): the item's notes in markdown, its text fields
-by key, and `notesHidden: true` when the notes are hidden from the week (K335). A blank key is
-left out, and so is `notesHidden` while the notes show. A row of `{}` is a week whose details were
+`{ notes?, fields?, notesHidden?, recommendedDays? }` (`ItemDetails`): the item's notes in markdown,
+its text fields by key, `notesHidden: true` when the notes are hidden from the week (K335), and the
+days it is best done on, `mon` to `sun` in week order (K415). A blank key is
+left out, and so are `notesHidden` while the notes show and an empty `recommendedDays`. A row of `{}` is a week whose details were
 cleared. It is kept, so that week shows nothing,
 not an earlier week's details. The sync store fills it through `adopt` and saves its changes like
 the plans (§7). It caches and sends each row on its own, by item and week.
@@ -615,8 +617,8 @@ that current week (`takeEdits`) for the sync store.
 The store offers:
 
 - `get(section, id, week)` (a frozen `{}` when that week shows none), `notesOf(section, id, week)`,
-  `fieldOf(section, id, week, key)`, `notesHiddenOf(section, id, week)` and `rowsOf(section, id)`
-  (the item's rows by week);
+  `fieldOf(section, id, week, key)`, `notesHiddenOf(section, id, week)`,
+  `recommendedDaysOf(section, id, week)` and `rowsOf(section, id)` (the item's rows by week);
 - `canSetNotes(section, id, week, text)`, which the page asks of a new item's notes before it adds it
   (`id` null for an item not added yet);
 - `setNotes(section, id, week, text)` and `setField(section, id, week, key, text)`, which store the
@@ -626,7 +628,9 @@ The store offers:
 - `setNotesHidden(section, id, week, hidden)`, the item page's Show in the week (K335): the week's
   document with or without `notesHidden`, written through `editWeek` like a notes edit, so it
   holds from that week on and earlier weeks keep theirs. The notes and fields stay as they are;
-- `add(section, id, week, doc)`, a new item's notes and fields in one write at the week on screen,
+- `setRecommendedDays(section, id, week, days)`, the item page's Recommended (K417), written the same
+  way: from that week on, with the notes and fields as they are;
+- `add(section, id, week, doc)`, a new item's notes, fields and recommended days in one write at the week on screen,
   with the same checks. No plan before the week holds a new item, so nothing is pinned;
 - `adopt` (every tracker), `adoptItem(section, id, week, doc)` (one week's row, from a conflict;
   `null` removes the row, `{}` keeps it cleared) and `clear`.
@@ -635,6 +639,13 @@ Every reader passes the week on screen (`planner.weekKey`): the item page's Note
 print, the week row's note (`TrackerSection`'s `noteFor`, '' for a hidden note, and
 `hiddenNoteFor`, which gives a hidden note to the row's NoteMark) and a new item's add. The import
 summary reads every row (`docs`), since an import keeps an item with any.
+
+**Recommended days in the week** (K415). `TrackerSection`'s `recommendedFor(item)` gives the grid a
+flag for each column: a recommended day still to do. `recommendedLeft` (`src/lib/tracker.ts`) works
+out a week's seven: the item's recommended days without a mark, that aren't rest days, while its
+marks that week are below the week's goal. `recommendedFor` leaves out the days that have passed,
+reads each column's own week, and gives none while Labs has the colour on None. `TrackerGrid`
+passes the flags to a row's `DayMark`s, and to a folded group's boxes for any of its items.
 
 A page that saves as you type keeps its own draft of the text and calls a setter on each change,
 so a trailing space stays in the field while the stored copy is trimmed.
@@ -955,7 +966,9 @@ leaves it unset, which reads as None, and any other value is left out. `nameSize
 (K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75.
 `uiSize` (Interface size, K410) is kept the same way; left out, it reads as 100.
 `groupLayout` (Activity group, K407) is kept only when it is `name` or `section`; a file without it
-leaves it unset, which reads as the name line. A file's `todayFill` (K353)
+leaves it unset, which reads as the name line. `recommendedColour` (Recommended days, K416) is kept
+only when it is `none` or one of the seven colours; a file without it leaves it unset, which reads
+as Violet. A file's `todayFill` (K353)
 and `nameTitle` (K350) are always left out: since K363 and K373 the app reads them nowhere, and
 the server keeps the account's own.
 
@@ -1063,7 +1076,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds six rows, each with a hint under it and saved with the account like the others: Interface size (K410), a Stepper whose pick takes effect 600ms after the last press, so the page doesn't resize under the pointer; the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; and Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds seven rows, each with a hint under it and saved with the account like the others: Interface size (K410), a Stepper whose pick takes effect 600ms after the last press, so the page doesn't resize under the pointer; the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`); and Recommended days (K416), a RadioCard of None and seven colours, each with a box in the colour (`RadioCardRecommendedSwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1097,7 +1110,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   sections come in this order (K104 put the plan first):
   - the plan: its numbers a box each, its label over it (`PlanFields.vue`, K406; rows under 440px,
     K348), its other controls one to a line
-    beside their labels, and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
+    beside their labels, Recommended (a DaysField, K417: the details' days, so no day the plan
+    changes from applies to them; a programme's activity has it under its chart), and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
     week has work done (K332);
   - Group (K408), only in the Section layout and only where an item can be grouped (a strength or
     mobility item in the week, or a new one; never a programme's): first in the right column on a

@@ -1089,6 +1089,21 @@ describe('sync', () => {
       expect(api.calls.filter(PUT)).toHaveLength(1)
     })
 
+    it('sends Recommended days’ colour in one settings write and caches it; another device reads it (K416)', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setRecommendedColour('amber')
+      await settle()
+      expect(api.paths('PUT')).toEqual(['PUT /settings'])
+      expect(api.calls.at(-1)!.body).toMatchObject({ recommendedColour: 'amber' })
+      expect(cached().settings).toMatchObject({ recommendedColour: 'amber' })
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect(other.planner.recommendedColour).toBe('amber')
+      expect(api.calls.filter(PUT)).toHaveLength(1)
+    })
+
     it('neither caches nor sends an account’s todayFill (K363) or nameTitle (K373), which the server keeps', async () => {
       // An account from before K363 and K373, both still stored (the app's type has neither).
       const before = { ...PICKS, goals: '', limits: '', todayFill: true, nameTitle: true }
@@ -2337,6 +2352,16 @@ describe('diff', () => {
     expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
     const base = empty()
     base.settings.todayBorder = 'none'
+    expect(diff(base, on)).toEqual([{ kind: 'settings' }])
+    expect(diff(on, structuredClone(on))).toEqual([])
+  })
+
+  it('finds a changed Recommended days colour, and a first pick (K416)', () => {
+    const on = empty()
+    on.settings.recommendedColour = 'orange'
+    expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.recommendedColour = 'violet'
     expect(diff(base, on)).toEqual([{ kind: 'settings' }])
     expect(diff(on, structuredClone(on))).toEqual([])
   })

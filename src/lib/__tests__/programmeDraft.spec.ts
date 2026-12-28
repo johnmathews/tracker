@@ -124,6 +124,22 @@ describe('writing a field', () => {
     expect(act(doc, 'bench').sets).toBe(3)
   })
 
+  it('puts recommended days after the link, and takes them out again (K415)', () => {
+    const doc = fixture('beginner-5x5')
+    const bench = act(doc, 'bench')
+    setActivityField(bench, 'recommendedDays', ['wed', 'sat'])
+    setActivityField(bench, 'link', 'https://example.com')
+    expect(Object.keys(bench).slice(0, 5)).toEqual([
+      'key',
+      'name',
+      'link',
+      'recommendedDays',
+      'target',
+    ])
+    setActivityField(bench, 'recommendedDays', undefined)
+    expect('recommendedDays' in bench).toBe(false)
+  })
+
   it('adds a new key in the format’s order', () => {
     const doc = fixture('beginner-5x5')
     const bench = act(doc, 'bench')
