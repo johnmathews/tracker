@@ -184,5 +184,69 @@ for (const [size, viewport] of [
         .poll(() => coloured(page))
         .toEqual(['Back extensions, Saturday 24 October, recommended'])
     })
+
+    for (const [kind, id, goal] of [
+      ['an exercise', 'exercise/be', 'Times a week'],
+      ['a food', 'diet/veg', 'Days a week'],
+    ] as const) {
+      test(`a line says what the goal and the days mean while they differ, on ${kind} (K429)`, async ({
+        page,
+      }) => {
+        await openApp(page)
+        await page.goto(`/#/item/${id}`)
+        const field = page.getByTestId('item-days')
+        const line = field.locator('[data-slot="days-field-hint"]')
+        const day = (name: string) => field.getByRole('button', { name })
+        const box = page.getByRole('textbox', { name: goal, exact: true })
+        // The goal is saved, and the line follows it, on Enter or on leaving the box.
+        await box.fill('3')
+        await box.press('Enter')
+        await expect(line).toHaveCount(0)
+        for (const name of ['Monday', 'Wednesday']) await day(name).click()
+        await expect(line).toHaveText('These 2 days, and any 1 other.')
+        await day('Friday').click()
+        await expect(line).toHaveCount(0)
+        await day('Saturday').click()
+        await expect(line).toHaveText('Any 3 of these 4 days.')
+        await box.fill('6')
+        await box.press('Enter')
+        await expect(line).toHaveText('These 4 days, and any 2 others.')
+        await expect(field.getByRole('group')).toHaveAccessibleDescription(
+          'These 4 days, and any 2 others.',
+        )
+        await settle(page)
+        // Under the days and level with the first, not under the label.
+        const first = (await day('Monday').boundingBox())!
+        const words = await line.evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const { left, top } = range.getBoundingClientRect()
+          return { left, top }
+        })
+        expect(Math.abs(words.left - first.x)).toBeLessThanOrEqual(1)
+        expect(words.top).toBeGreaterThanOrEqual(first.y + first.height)
+        await expectNoSidewaysScroll(page)
+        await expectNoAxeViolations(page)
+      })
+    }
+  })
+}
+
+for (const width of [780, 1040, 2240]) {
+  test(`at ${width}px the line starts level with the days, beside the label or under it (K429)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: Math.round(width / 1.6) })
+    await openApp(page)
+    await page.goto('/#/item/exercise/be')
+    const field = page.getByTestId('item-days')
+    await field.getByRole('button', { name: 'Monday' }).click()
+    const line = field.locator('[data-slot="days-field-hint"]')
+    await expect(line).toHaveText('This day, and any 2 others.')
+    await settle(page)
+    const first = (await field.getByRole('button', { name: 'Monday' }).boundingBox())!
+    const words = (await line.boundingBox())!
+    expect(Math.abs(words.x - first.x)).toBeLessThanOrEqual(1)
+    expect(words.y).toBeGreaterThanOrEqual(first.y + first.height)
   })
 }

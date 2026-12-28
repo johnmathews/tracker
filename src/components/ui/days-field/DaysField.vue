@@ -11,7 +11,7 @@ import { dayButtonVariants } from '.'
 const props = defineProps<{
   /** The visible label: "Recommended". */
   label: string
-  /** One line under the days, tied to the group. */
+  /** One line under the days, never under the label beside them, tied to the group. */
   hint?: string
   /** Why the days can't be saved, in place of the hint. */
   error?: string
@@ -47,7 +47,7 @@ function onValue(value: unknown): void {
       cn(
         'flex max-w-full',
         beside
-          ? 'flex-row flex-wrap items-center gap-x-(--label-gap) gap-y-1'
+          ? 'flex-row flex-wrap items-baseline gap-x-(--label-gap) gap-y-1'
           : 'flex-col items-start gap-1',
         props.class,
       )
@@ -59,32 +59,39 @@ function onValue(value: unknown): void {
       :class="beside && 'shrink-0 grow-0 basis-(--label-col) folded:basis-full'"
       >{{ label }}</span
     >
-    <ToggleGroupRoot
-      type="multiple"
-      :model-value="[...model]"
-      :aria-labelledby="labelId"
-      :aria-describedby="error || hint ? hintId : undefined"
-      class="grid max-w-[max(344px,calc(var(--u)*344))] grid-cols-7 gap-[max(6px,calc(var(--u)*6))]"
-      :class="beside ? 'min-w-0 flex-[1_1_max(270px,calc(var(--u)*270))]' : 'w-full'"
-      @update:model-value="onValue"
+    <!-- The days and their line move as one: beside the label, or under it where there is no room. -->
+    <div
+      :class="
+        beside ? 'flex min-w-0 flex-[1_1_max(270px,calc(var(--u)*270))] flex-col gap-1' : 'contents'
+      "
+      data-slot="days-field-days"
     >
-      <ToggleGroupItem
-        v-for="(day, i) in WEEKDAYS"
-        :key="day"
-        :value="day"
-        :class="dayButtonVariants()"
-        ><span aria-hidden="true">{{ DAY_NAMES[i] }}</span
-        ><span class="sr-only">{{ FULL_DAY_NAMES[i] }}</span></ToggleGroupItem
+      <ToggleGroupRoot
+        type="multiple"
+        :model-value="[...model]"
+        :aria-labelledby="labelId"
+        :aria-describedby="error || hint ? hintId : undefined"
+        class="grid w-full max-w-[max(344px,calc(var(--u)*344))] grid-cols-7 gap-[max(6px,calc(var(--u)*6))]"
+        @update:model-value="onValue"
       >
-    </ToggleGroupRoot>
-    <p
-      v-if="error || hint"
-      :id="hintId"
-      class="caption basis-full text-(length:--set-caption) leading-[1.35]"
-      :class="error ? 'text-error-ink' : 'text-ink-secondary'"
-      data-slot="days-field-hint"
-    >
-      {{ error ?? hint }}
-    </p>
+        <ToggleGroupItem
+          v-for="(day, i) in WEEKDAYS"
+          :key="day"
+          :value="day"
+          :class="dayButtonVariants()"
+          ><span aria-hidden="true">{{ DAY_NAMES[i] }}</span
+          ><span class="sr-only">{{ FULL_DAY_NAMES[i] }}</span></ToggleGroupItem
+        >
+      </ToggleGroupRoot>
+      <p
+        v-if="error || hint"
+        :id="hintId"
+        class="caption text-(length:--set-caption) leading-[1.35]"
+        :class="error ? 'text-error-ink' : 'text-ink-secondary'"
+        data-slot="days-field-hint"
+      >
+        {{ error ?? hint }}
+      </p>
+    </div>
   </div>
 </template>

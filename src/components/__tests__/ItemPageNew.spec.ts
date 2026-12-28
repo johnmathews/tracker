@@ -92,6 +92,10 @@ describe('the activity page for a new item (K104, K259)', () => {
     await day('Saturday').trigger('click')
     await day('Wednesday').trigger('click')
     expect(day('Wednesday').attributes('aria-pressed')).toBe('true')
+    // A new exercise starts at three times a week (K429).
+    expect(wrapper!.get('[data-testid="item-days"] [data-slot="days-field-hint"]').text()).toBe(
+      'These 2 days, and any 1 other.',
+    )
     await typeName('Rows')
     await add()
     const item = trackerView('exercise').items.find((e) => e.name === 'Rows')!

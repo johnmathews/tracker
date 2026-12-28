@@ -1130,7 +1130,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   - the plan: its numbers a box each, its label over it (`PlanFields.vue`, K406; rows under 440px,
     K348), or a food's or a habit's goal as a sentence (K428), its other controls one to a line
     beside their labels, Recommended (a DaysField, K417: the details' days, so no day the plan
-    changes from applies to them; a programme's activity has it under its chart), and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
+    changes from applies to them; a programme's activity has it under its chart; when their number
+    differs from the goal, `goalDaysText` in `src/lib/words.ts` gives the line under them, K429), and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
     week has work done (K332);
   - Group (K408), only in the Section layout and only where an item can be grouped (a strength or
     mobility item in the week, or a new one; never a programme's): first in the right column on a

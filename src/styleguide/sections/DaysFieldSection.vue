@@ -7,6 +7,7 @@ import StateExample from '../parts/StateExample.vue'
 import LabelColumn from '../parts/LabelColumn.vue'
 
 const beside = ref<readonly Weekday[]>(['wed', 'sat'])
+const over = ref<readonly Weekday[]>(['mon', 'tue', 'wed', 'thu', 'fri', 'sat'])
 const none = ref<readonly Weekday[]>([])
 const hinted = ref<readonly Weekday[]>(['tue', 'thu', 'sat'])
 const failed = ref<readonly Weekday[]>(['mon'])
@@ -19,6 +20,16 @@ const failed = ref<readonly Weekday[]>(['mon'])
     <StateExample state="Beside its label, on an activity’s page: Wednesday and Saturday">
       <LabelColumn>
         <DaysField id="sg-days-field-beside" v-model="beside" label="Recommended" />
+      </LabelColumn>
+    </StateExample>
+    <StateExample state="More days than the goal, on an activity’s page">
+      <LabelColumn>
+        <DaysField
+          id="sg-days-field-goal"
+          v-model="over"
+          label="Recommended"
+          hint="Any 5 of these 6 days."
+        />
       </LabelColumn>
     </StateExample>
     <StateExample state="None chosen">

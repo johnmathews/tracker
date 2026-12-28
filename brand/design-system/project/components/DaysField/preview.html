@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=420 subtitle="The week's days as toggles, any number chosen: an activity's recommended days (K417)" -->
+<!-- @dsCard group="Forms" height=500 subtitle="The week's days as toggles, any number chosen: an activity's recommended days (K417)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -10,9 +10,9 @@
   .cell { min-width: 0; max-width: 100%; }
   .state { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
   .field { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; max-width: 100%; }
-  .field.beside { flex-flow: row wrap; align-items: center; gap: 4px 12px; }
+  .field.beside { flex-flow: row wrap; align-items: baseline; gap: 4px 12px; }
   .field.beside > .label { flex: 0 0 112px; }
-  .field.beside .days { flex: 1 1 270px; width: auto; max-width: 344px; }
+  .field.beside > .block { flex: 1 1 270px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
   .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; width: 344px; max-width: 100%; }
   .days button { position: relative; height: 36px; min-width: 0; padding: 0; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: 400 16px/1 var(--font-sans); cursor: pointer; }
   .days button:hover, .days button.is-hover { background: var(--tile); }
@@ -28,7 +28,9 @@
 <body>
 <div class="grid">
   <div class="cell"><p class="caption state">Beside its label, on an activity’s page: Wednesday and Saturday</p>
-    <div class="field beside"><span class="label" id="d1">Recommended</span><div class="days" role="group" aria-labelledby="d1" data-on="2 5"></div></div></div>
+    <div class="field beside"><span class="label" id="d1">Recommended</span><div class="block"><div class="days" role="group" aria-labelledby="d1" data-on="2 5"></div></div></div></div>
+  <div class="cell"><p class="caption state">More days than the goal of 5, on an activity’s page (K429)</p>
+    <div class="field beside"><span class="label" id="d5">Recommended</span><div class="block"><div class="days" role="group" aria-labelledby="d5" aria-describedby="h5" data-on="0 1 2 3 4 5"></div><p class="caption hint" id="h5">Any 5 of these 6 days.</p></div></div></div>
   <div class="cell"><p class="caption state">None chosen, hover on Tuesday, keyboard focus on Thursday</p>
     <div class="field"><span class="label" id="d2">Recommended</span><div class="days" role="group" aria-labelledby="d2" data-on="" data-hover="1" data-focus="3"></div></div></div>
   <div class="cell"><p class="caption state">With its hint, in the programme builder</p>

@@ -6,6 +6,7 @@ import {
   durationText,
   fromDayLine,
   fromDayOptions,
+  goalDaysText,
   goalSentence,
   numberWord,
   planValue,
@@ -22,6 +23,33 @@ describe('daysText (K415)', () => {
     expect(daysText(['sat', 'wed'])).toBe('Wed and Sat')
     expect(daysText(['tue', 'thu', 'sat'])).toBe('Tue, Thu and Sat')
     expect(daysText(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])).toBe('Every day')
+  })
+})
+
+describe('goalDaysText (K429)', () => {
+  it.each([
+    [5, 6, 'Any 5 of these 6 days.'],
+    [1, 3, 'Any 1 of these 3 days.'],
+    [5, 3, 'These 3 days, and any 2 others.'],
+    [4, 3, 'These 3 days, and any 1 other.'],
+    [2, 1, 'This day, and any 1 other.'],
+    [5, 1, 'This day, and any 4 others.'],
+    [7, 4, 'These 4 days, and the other 3.'],
+    [7, 6, 'These 6 days, and the other one.'],
+  ])('says what a goal of %i and %i days mean together', (goal, days, line) => {
+    expect(goalDaysText(goal, days)).toBe(line)
+  })
+
+  it('says nothing when they match, with no day chosen, or with a goal of 0', () => {
+    for (const [goal, days] of [
+      [5, 5],
+      [1, 1],
+      [7, 7],
+      [5, 0],
+      [0, 3],
+      [0, 0],
+    ] as const)
+      expect(goalDaysText(goal, days)).toBe('')
   })
 })
 

@@ -36,6 +36,21 @@ export function daysText(days: readonly Weekday[]): string {
 }
 
 /**
+ * What an activity's goal and its recommended days mean together (K429): "Any 5 of these 6 days." or
+ * "These 3 days, and any 2 others."; "" when the two match, when no day is chosen, or with a goal of
+ * 0. A goal of every day leaves no choice: "These 4 days, and the other 3." Figures, as the goal's
+ * box has.
+ */
+export function goalDaysText(goal: number, days: number): string {
+  if (!goal || !days || goal === days) return ''
+  if (days > goal) return `Any ${goal} of these ${days} days.`
+  const left = goal - days
+  const these = days === 1 ? 'This day' : `These ${days} days`
+  if (goal === WEEKDAYS.length) return `${these}, and the other ${left === 1 ? 'one' : left}.`
+  return `${these}, and any ${left} ${left === 1 ? 'other' : 'others'}.`
+}
+
+/**
  * A count as the voice writes it in a sentence (voice.md): small numbers as words ("two") and
  * figures from 11 up ("12"). `start` capitalises it to open a sentence ("Two"). Grids and totals
  * keep their figures and don't use this.

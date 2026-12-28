@@ -3,7 +3,7 @@
 > Purpose
 >
 > How an activity says which days of the week it is best done on, and how the week shows the ones
-> still to do. It is the authority for K415 to K418.
+> still to do. It is the authority for K415 to K418, and for K429.
 
 **Status:** approved by John on 2026-12-28, on the mockup
 [`261228-recommended-days`](../../brand/design-system/mockups/261228-recommended-days/README.md).
@@ -52,7 +52,9 @@ the plain box. A box's spoken name adds "recommended", so the colour is not the 
 ## 5. Where they are set
 
 - The activity's page: a **Recommended** line of seven day buttons under the plan, on every kind of
-  tracker, and under a programme activity's chart.
+  tracker, and under a programme activity's chart. When the number of days differs from the goal, a
+  line under them says what the two mean together (K429): "Any 5 of these 6 days." or "These 3 days,
+  and any 2 others." With a goal of 7: "These 4 days, and the other 3." There is none when they match, with no day chosen, or with a goal of 0.
 - The programme builder: the same line in each activity.
 - MCP: `recommended_days` on `add_item` and `update_item`, and in a programme's document.
 

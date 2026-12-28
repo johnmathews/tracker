@@ -51,6 +51,7 @@ import {
   daysText,
   fromDayLine,
   fromDayOptions,
+  goalDaysText,
   goalSentence,
   type DayPlan,
 } from '@/lib/words'
@@ -831,6 +832,11 @@ const recommended = computed<readonly Weekday[]>(() =>
     ? newDays.value
     : details.recommendedDaysOf(props.section, itemId.value, detailsWeek.value),
 )
+/** What the goal in the plan's fields and those days mean together, when they differ (K429). */
+const daysHint = computed(
+  () =>
+    goalDaysText(planItem.value?.target ?? newTarget.value, recommended.value.length) || undefined,
+)
 function onDays(days: readonly Weekday[]): void {
   if (itemId.value === null) {
     newDays.value = days
@@ -1482,6 +1488,7 @@ const filled = computed(() =>
                 v-if="!absent"
                 :model-value="recommended"
                 label="Recommended"
+                :hint="daysHint"
                 :error="daysError"
                 data-testid="item-days"
                 @update:model-value="onDays"
@@ -1535,6 +1542,7 @@ const filled = computed(() =>
                   v-if="inWeek || isNew"
                   :model-value="recommended"
                   label="Recommended"
+                  :hint="daysHint"
                   :error="daysError"
                   data-testid="item-days"
                   @update:model-value="onDays"

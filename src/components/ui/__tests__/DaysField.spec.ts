@@ -94,4 +94,18 @@ describe('DaysField (K417)', () => {
     wrapper = mount(Column, { attachTo: document.body })
     expect(wrapper.get('[data-slot="days-field"]').classes()).toContain('flex-row')
   })
+
+  it('keeps its hint in one block with the days, so it follows them under the label (K429)', () => {
+    const Column = defineComponent({
+      setup() {
+        provide(LABEL_COLUMN, true)
+        return () => h(DaysField, { label: 'Recommended', modelValue: [], hint: 'A line.' })
+      },
+    })
+    wrapper = mount(Column, { attachTo: document.body })
+    const block = wrapper.get('[data-slot="days-field-days"]')
+    expect(block.find('[role="group"]').exists()).toBe(true)
+    expect(block.get('[data-slot="days-field-hint"]').text()).toBe('A line.')
+    expect(block.text()).not.toContain('Recommended')
+  })
 })

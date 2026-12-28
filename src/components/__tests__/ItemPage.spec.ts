@@ -546,6 +546,29 @@ describe('Recommended days (K417)', () => {
     expect(days().findAll('button')).toHaveLength(7)
   })
 
+  it('says what the goal and the days mean together, only while they differ (K429)', async () => {
+    mountPage()
+    const line = () => days().find('[data-slot="days-field-hint"]')
+    // Three times a week, and no days: nothing to say.
+    expect(line().exists()).toBe(false)
+    await day('Monday').trigger('click')
+    expect(line().text()).toBe('This day, and any 2 others.')
+    expect(days().get('[role="group"]').attributes('aria-describedby')).toBe(
+      line().attributes('id'),
+    )
+    await day('Wednesday').trigger('click')
+    expect(line().text()).toBe('These 2 days, and any 1 other.')
+    await day('Friday').trigger('click')
+    expect(line().exists()).toBe(false)
+    await day('Saturday').trigger('click')
+    expect(line().text()).toBe('Any 3 of these 4 days.')
+    // It follows the goal too, and the days never change it.
+    expect(stored().target).toBe(3)
+    useTrackersStore().changeTarget('exercise', 'ks', 2, 2)
+    await nextTick()
+    expect(line().text()).toBe('These 4 days, and any 1 other.')
+  })
+
   it('says why when the days can’t be saved', async () => {
     mountPage()
     vi.spyOn(useDetailsStore(), 'setRecommendedDays').mockReturnValue(false)

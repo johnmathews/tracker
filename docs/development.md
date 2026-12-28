@@ -247,7 +247,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   has passed and paper keep the plain box. A mark clears its day, and the week's goal clears them
   all. Labs saves a colour and a reload keeps it. On the activity's page at 1280px and 375px the
   seven days sit in one row, save as pressed and colour the week; on the phone each has a touch area
-  of 44px or more.
+  of 44px or more. A line under the days says what they and the goal mean together while the two
+  differ, on an exercise and on a food, starting level with the first day (K429).
 - `group-layout.spec.ts`: Settings › Labs › Activity group (K407, K408). Name line is every
   account's until it picks; Section saves and is still picked after a reload, and each draws the
   group where it says. Name line: no Group label, a press on "Add to a group" puts the activity in a
