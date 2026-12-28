@@ -97,12 +97,6 @@ describe('a narrow page: the plan’s numbers are rows (K348)', () => {
       expect(unit.attributes('aria-hidden')).toBe('true')
   })
 
-  it('a food: one row, Times a week', () => {
-    mountPlan('food', true)
-    expect(visibleLabels()).toEqual(['Times a week'])
-    expect(wrapper!.find('[data-slot="plan-boxes"]').exists()).toBe(false)
-  })
-
   it('a run greys out the Sets and amount rows in place, disabled, at 40%', () => {
     mountPlan('exercise', true, (f) => f.onMeasure('run'))
     const [sets, reps, times] = rows()
@@ -141,6 +135,77 @@ describe('a narrow page: the plan’s numbers are rows (K348)', () => {
     expect(kg.classes()).toContain('min-w-16')
     expect(kg.classes()).not.toContain('flex-none')
     expect(wrapper!.get('[data-slot="plan-fields"]').attributes('data-narrow')).toBe('')
+  })
+})
+
+describe('a food’s or a habit’s goal: a sentence to fill in (K428)', () => {
+  const words = () => wrapper!.get('[data-slot="plan-goal-sentence"]').text().replace(/\s+/g, ' ')
+  const names = () =>
+    wrapper!.findAll('[data-testid="plan-goal"] input').map((i) => i.attributes('aria-label'))
+  const count = (_f: unknown, _c: unknown, m: ReturnType<typeof useMeasureForm>) =>
+    m.load({ id: 'w', name: 'Water', target: 7, measure: 'count', perDay: 5, unit: 'cups' })
+
+  for (const narrow of [false, true]) {
+    it(`Measure, then the goal, on a ${narrow ? 'narrow' : 'wide'} page, with no other boxes`, () => {
+      mountPlan('food', narrow)
+      expect(wrapper!.find('[data-slot="plan-boxes"]').exists()).toBe(false)
+      expect(wrapper!.find('[data-slot="plan-rows"]').exists()).toBe(false)
+      const all = wrapper!.findAll('[data-field="measure"], [data-testid="plan-goal"]')
+      expect(all.map((e) => e.attributes('data-field') ?? 'goal')).toEqual(['measure', 'goal'])
+      expect(words()).toBe('days a week')
+      expect(names()).toEqual(['Days a week'])
+      const goal = wrapper!.get('[data-testid="plan-goal"]')
+      expect(goal.attributes('role')).toBe('group')
+      const label = document.getElementById(goal.attributes('aria-labelledby')!)
+      expect(label!.textContent).toBe('Goal')
+    })
+
+    it(`a count asks for the number and what it counts too, ${narrow ? 'narrow' : 'wide'}`, () => {
+      mountPlan('food', narrow, count)
+      expect(words()).toBe('a day, on days a week')
+      expect(names()).toEqual(['Target a day', 'Unit', 'Days a week'])
+      const inputs = wrapper!.findAll<HTMLInputElement>('[data-testid="plan-goal"] input')
+      expect(inputs.map((i) => i.element.value)).toEqual(['5', 'cups', '3'])
+      // A phone's keyboard would write "Cups".
+      expect(inputs.map((i) => i.attributes('autocapitalize'))).toEqual([
+        undefined,
+        'none',
+        undefined,
+      ])
+    })
+  }
+
+  it('says “day a week” for 1, as it is typed', async () => {
+    mountPlan('food', false)
+    const days = wrapper!.get<HTMLInputElement>('input[data-field="target"]')
+    await days.setValue('1')
+    expect(words()).toBe('day a week')
+    expect(wrapper!.emitted('update:target')).toEqual([[1]])
+    await days.setValue('9')
+    expect(words()).toBe('days a week')
+    expect(wrapper!.text()).toContain('Enter 7 or fewer.')
+    expect(wrapper!.emitted('update:target')).toHaveLength(1)
+  })
+
+  it('ties a unit’s message to its box', async () => {
+    const { measureForm } = mountPlan('food', false, count)
+    await wrapper!.get<HTMLInputElement>('input[data-field="unit"]').setValue('3')
+    expect(measureForm.unitError()).toBe('Enter a word, such as cups.')
+    await wrapper!.setProps({ errors: { unit: measureForm.unitError() } })
+    const unit = wrapper!.get('input[data-field="unit"]')
+    const message = document.getElementById(unit.attributes('aria-describedby')!)
+    expect(message!.textContent).toContain('Enter a word, such as cups.')
+    // Another measure has no unit, so nothing is wrong with it.
+    measureForm.onMeasure('light')
+    expect(measureForm.unitError()).toBeUndefined()
+  })
+
+  it('an exercise and a cardio item have no goal sentence', () => {
+    for (const kind of ['exercise', 'cardio'] as const) {
+      mountPlan(kind, false)
+      expect(wrapper!.find('[data-testid="plan-goal"]').exists()).toBe(false)
+      wrapper!.unmount()
+    }
   })
 })
 

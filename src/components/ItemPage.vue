@@ -440,7 +440,8 @@ function loadPlan(): void {
   // A new exercise starts at one set of one rep, Reps, Per set, no weight (K104).
   else if (isNew.value) form.load()
   planErrors.sets = planErrors.reps = planErrors.weight = undefined
-  planErrors.minutes = planErrors.distance = planErrors.perDay = undefined
+  planErrors.minutes = planErrors.distance = undefined
+  planErrors.perDay = planErrors.unit = undefined
   planSeen = planJson()
 }
 watch(planJson, (now) => {
@@ -531,9 +532,11 @@ const latestRows = computed<[string, string][]>(() => {
     const f = item as Food
     const measure = logMeasureOf(f)
     rows.push(['Measure', LOG_OPTIONS.find((o) => o.value === measure)!.label])
-    if (measure === 'count') rows.push(['A day', `${f.perDay}${f.unit ? ` ${f.unit}` : ''}`])
-  }
-  rows.push(['Times a week', String(item.target)])
+    // The goal in the words its boxes are set in (K428).
+    const days = `${f.target} ${f.target === 1 ? 'day' : 'days'} a week`
+    const aDay = `${f.perDay}${f.unit ? ` ${f.unit}` : ''} a day`
+    rows.push(['Goal', measure === 'count' ? `${aDay}, on ${days}` : days])
+  } else rows.push(['Times a week', String(item.target)])
   if (recommended.value.length) rows.push(['Recommended', daysText(recommended.value)])
   return rows
 })

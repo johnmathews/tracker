@@ -530,8 +530,8 @@ PerDayArg = Annotated[
 UnitArg = Annotated[
     str | None,
     Field(
-        description="Only for a food or a habit whose `measure` is count: what is counted, such as "
-        "cups or hours, up to 20 characters. Empty clears it."
+        description="Only for a food or a habit whose `measure` is count: what is counted, a word "
+        "such as cups or hours, up to 20 characters. Empty clears it."
     ),
 ]
 SecondsArg = Annotated[

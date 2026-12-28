@@ -92,7 +92,7 @@ A food or a habit has a `measure` (K424), which `add_item` and `update_item` set
 | `count` | a number against `per_day` (1 to 20), of a `unit` such as cups | the number, as `sets`, with `mark` null |
 
 Other marks are refused, and so are `per_day` and `unit` without a count. The readers leave `measure`
-out for yes or no. On these two kinds only a `great` day counts towards a goal or a daily target
+out for yes or no. A `unit` is a word: "3" is refused (K428). On these two kinds only a `great` day counts towards a goal or a daily target
 (K425); on the others every mark counts. A change of measure keeps the marks and is the whole week's.
 
 `mark_day` can count sets (K198, K207), as a press does in the app. Give `sets`, 1 to 20, for an

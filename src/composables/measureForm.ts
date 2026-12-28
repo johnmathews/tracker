@@ -31,11 +31,12 @@ export function useMeasureForm() {
   function onUnitInput(ev: Event): void {
     unit.value = (ev.target as HTMLInputElement).value
   }
-  /** Left or Enter: an emptied number is the saved one again, and the unit is as it is stored. */
+  /** Left or Enter: an emptied number is the saved one again, and the unit is as it is stored,
+   * unless it is no word: that stays as typed, with its message. */
   function settle(): void {
     if (!perDay.value.trim()) perDay.value = String(savedPerDay)
     else if (perDayError() === undefined) savedPerDay = parseInt(perDay.value, 10)
-    unit.value = normaliseUnit(unit.value)
+    if (!unitError()) unit.value = normaliseUnit(unit.value)
   }
 
   /** What is wrong with a count's target for a day; nothing for the other measures. */
@@ -48,7 +49,15 @@ export function useMeasureForm() {
     )
   }
 
-  /** What the plan takes: a target for a day with an error goes in as the last good one. */
+  /** A count's unit is a word (K428): "3" beside "5 a day" would read as another number. */
+  function unitError(): string | undefined {
+    if (measure.value !== 'count' || !unit.value.trim() || normaliseUnit(unit.value))
+      return undefined
+    return 'Enter a word, such as cups.'
+  }
+
+  /** What the plan takes: a target for a day with an error goes in as the last good one, a
+   * unit with one as none. */
   function value(): Pick<NewItem, 'measure' | 'perDay' | 'unit'> {
     if (measure.value === 'yes') return {}
     if (measure.value === 'light') return { measure: 'light' }
@@ -79,6 +88,7 @@ export function useMeasureForm() {
     onUnitInput,
     settle,
     perDayError,
+    unitError,
     value,
     load,
   }

@@ -1,4 +1,4 @@
-// What a food or a habit records each day (K424 to K427, docs/specs/2026-12-28-measures.md): yes or no, a
+// What a food or a habit records each day (K424 to K428, docs/specs/2026-12-28-measures.md): yes or no, a
 // traffic light, or a count against a target for the day. The box's colours and symbols are read as
 // painted, in both themes; the measure is picked on the item's page, on a laptop and a phone; and
 // New tracker offers Habits. Today is Wednesday 21 October.
@@ -33,6 +33,9 @@ const box = (page: Page, name: string) =>
     .getByTestId('diet-grid')
     .first()
     .getByRole('button', { name: new RegExp(`^${name}, Wednesday 21 October, today`) })
+
+/** A food's or a habit's goal on its page: a sentence with boxes in it (K428). */
+const goal = (page: Page) => page.getByRole('group', { name: 'Goal' })
 
 /** The colour a design token paints in the theme on show. */
 const token = (page: Page, name: string) =>
@@ -130,9 +133,20 @@ for (const [where, viewport] of [
     expect(new Set(tops).size).toBe(1)
 
     await measure.getByRole('button', { name: 'Count' }).click()
-    await page.locator('input[data-field="perDay"]').fill('5')
-    await page.locator('input[data-field="unit"]').fill('cups')
-    await page.locator('input[data-field="unit"]').press('Tab')
+    await goal(page).getByRole('textbox', { name: 'Target a day' }).fill('5')
+    // The unit is a word: a number says so, and isn't saved.
+    const unit = goal(page).getByRole('textbox', { name: 'Unit' })
+    await expect(unit).toHaveAttribute('placeholder', 'e.g. cups')
+    await unit.fill('3')
+    await unit.press('Tab')
+    await expect(page.getByText('Enter a word, such as cups.')).toBeVisible()
+    await expect(unit).toHaveAccessibleDescription('Enter a word, such as cups.')
+    await settle(page)
+    await expectNoAxeViolations(page)
+    expect((kept.diet.plans as Record<string, object[]>)[MONDAY]?.[0]).not.toHaveProperty('unit')
+    await unit.fill('cups')
+    await unit.press('Tab')
+    await expect(page.getByText('Enter a word, such as cups.')).toHaveCount(0)
     await expect
       .poll(() => (kept.diet.plans as Record<string, object[]>)[MONDAY]?.[0])
       .toMatchObject({ id: 'fish', measure: 'count', perDay: 5, unit: 'cups' })
@@ -158,6 +172,46 @@ for (const [where, viewport] of [
     await settle(page)
     await expectNoSidewaysScroll(page)
     await expectNoAxeViolations(page)
+  })
+}
+
+/** A laptop, an iPad held upright, and the three phones the plan is drawn on (K348). */
+for (const [width, height] of [
+  [1280, 900],
+  [820, 1180],
+  [390, 844],
+  [375, 667],
+  [320, 693],
+] as const) {
+  test(`the goal reads as a sentence that breaks only between its halves, ${width} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await openApp(page, { seed: foods })
+    for (const [hash, parts, words] of [
+      ['/#/item/diet/water', 2, 'Goal a day, on days a week'],
+      ['/#/item/diet/veg', 1, 'Goal days a week'],
+      ['/#/new/diet', 1, 'Goal days a week'],
+    ] as const) {
+      await page.goto(hash)
+      await expect(goal(page)).toHaveText(words)
+      await page.evaluate(() => document.fonts.ready)
+      await settle(page)
+      // Measure comes first, since it decides what the goal asks for.
+      const measure = (await page.getByRole('group', { name: 'Measure' }).boundingBox())!
+      const at = (await goal(page).boundingBox())!
+      expect(at.y, hash).toBeGreaterThan(measure.y + measure.height)
+      // Each half is one line, and inside the tile.
+      const tile = (await page.getByTestId('item-plan').boundingBox())!
+      const halves = await goal(page).locator('[data-slot="plan-goal-part"]').all()
+      expect(halves, hash).toHaveLength(parts)
+      for (const half of halves) {
+        const b = (await half.boundingBox())!
+        expect(b.height, hash).toBeLessThan(50)
+        expect(b.x + b.width, hash).toBeLessThanOrEqual(tile.x + tile.width)
+      }
+      await expectNoSidewaysScroll(page)
+    }
   })
 }
 

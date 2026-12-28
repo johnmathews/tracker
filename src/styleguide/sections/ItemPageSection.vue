@@ -75,6 +75,7 @@ const dietPlans = {
   '2026-10-12': [
     { id: 'nuts', name: 'Nuts', target: 5 },
     { id: 'fish', name: 'Fish', target: 2 },
+    { id: 'water', name: 'Water', target: 7, measure: 'count' as const, perDay: 5, unit: 'cups' },
   ],
 }
 const dietLog = {
@@ -127,6 +128,14 @@ const PAGES = [
     state: 'A food with no notes',
     section: 'diet',
     item: 'nuts',
+  },
+  {
+    id: 'sg-item-page-food-count',
+    label: 'Count',
+    state:
+      'A food that is a count (K424): Measure, then its goal as a sentence to fill in, “5 cups a day, on 7 days a week” (K428). A unit of 3 says to enter a word',
+    section: 'diet',
+    item: 'water',
   },
   {
     id: 'sg-item-page-exercise-not-in-week',
@@ -273,7 +282,7 @@ const modalTitle = computed(() => {
       />
     </div>
     <StateExample
-      state="On a narrow page, under 440px of content (K348): the plan’s numbers are rows, each label beside a short box, its unit inside; In kg’s box keeps its line"
+      state="On a narrow page, under 440px of content (K348): the plan’s numbers are rows, each label beside a short box, its unit inside; In kg’s box keeps its line. A food’s goal is a sentence under its label (K428)"
       class="w-full"
     >
       <div

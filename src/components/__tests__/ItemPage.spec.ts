@@ -100,6 +100,14 @@ const tableHeads = () =>
     .findAll('[data-slot="plan-box-label"]')
     .map((l) => l.text())
 
+/** A food's or a habit's goal as it reads (K428), each box as its name: "[Days a week] days a week". */
+const goalWords = () => {
+  const line = section('plan').get('[data-slot="plan-goal-sentence"]').element.cloneNode(true)
+  for (const input of (line as HTMLElement).querySelectorAll('input'))
+    input.replaceWith(` [${input.getAttribute('aria-label')}] `)
+  return line.textContent!.replace(/\s+/g, ' ').trim()
+}
+
 /** A read-only list's rows (K321): each label and its value, dt beside dd. */
 function pairsOf(dl: { findAll(s: string): { text(): string }[] }): [string, string][] {
   const dts = dl.findAll('dt').map((d) => d.text())
@@ -1012,7 +1020,7 @@ describe('this week’s plan', async () => {
     expect(wrapper!.find('[data-testid="item-plan-line"]').exists()).toBe(false)
   })
 
-  it('has Times a week and a Measure for a food, through the food’s goal (K424)', async () => {
+  it('has a Measure and a goal in days a week for a food (K424, K428)', async () => {
     mountPage('diet', 'fish')
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('Food')
     expect(wrapper!.findAll('[data-testid="item-chip"]')).toHaveLength(0)
@@ -1020,8 +1028,9 @@ describe('this week’s plan', async () => {
     expect(plan.findAll('input[data-field]').map((i) => i.attributes('data-field'))).toEqual([
       'target',
     ])
-    // One box: Times a week (K406).
-    expect(tableHeads()).toEqual(['Times a week'])
+    // A sentence with one box in it, under Measure, and no row of boxes.
+    expect(tableHeads()).toEqual([])
+    expect(goalWords()).toBe('[Days a week] days a week')
     const measures = plan.findAll('[data-field="measure"] button')
     expect(measures.map((b) => [b.text(), b.attributes('aria-pressed')])).toEqual([
       ['Yes or no', 'true'],
@@ -1047,13 +1056,22 @@ describe('this week’s plan', async () => {
         .find((b) => b.text() === label)!
         .trigger('click')
     await measure('Count')
-    expect(tableHeads()).toEqual(['A day', 'Unit', 'Times a week'])
+    expect(goalWords()).toBe('[Target a day] [Unit] a day, on [Days a week] days a week')
+    expect(field('unit').attributes('placeholder')).toBe('e.g. cups')
     expect(fish()).toMatchObject({ measure: 'count', perDay: 1 })
     // The whole week's, from whatever day it was made: no earlier day keeps another target.
     expect(useTrackersStore().daysOf('diet')).toEqual({})
     await type(field('perDay'), '5')
     await type(field('unit'), ' cups ')
     expect(fish()).toMatchObject({ measure: 'count', perDay: 5, unit: 'cups' })
+    // A unit is a word (K428): "3" stays as typed, says so and saves nothing.
+    await type(field('unit'), '3')
+    expect(section('plan').text()).toContain('Enter a word, such as cups.')
+    expect(field('unit').attributes('aria-invalid')).toBe('true')
+    expect(field('unit').element.value).toBe('3')
+    expect(fish()).toMatchObject({ perDay: 5, unit: 'cups' })
+    await type(field('unit'), 'cups')
+    expect(section('plan').text()).not.toContain('Enter a word')
     // A wrong number says so and saves nothing; an emptied one takes the saved number back.
     await type(field('perDay'), '25')
     expect(section('plan').text()).toContain('Enter 20 or fewer.')
@@ -1070,7 +1088,7 @@ describe('this week’s plan', async () => {
       target: fish().target,
       measure: 'light',
     })
-    expect(tableHeads()).toEqual(['Times a week'])
+    expect(goalWords()).toBe('[Days a week] days a week')
     await measure('Count')
     expect(fish()).toMatchObject({ measure: 'count', perDay: 5, unit: 'cups' })
     await measure('Yes or no')
@@ -1420,7 +1438,30 @@ describe('an item not in the week', () => {
       section('plan')
         .findAll('dt')
         .map((d) => d.text()),
-    ).toEqual(['Measure', 'Times a week'])
+    ).toEqual(['Measure', 'Goal'])
+  })
+
+  it('says a food’s goal as its boxes read, a count’s with its target for a day (K428)', () => {
+    const goal = () =>
+      section('plan')
+        .findAll('dd')
+        .map((d) => d.text())
+        .at(-1)
+    const plan = trackerView('diet').plans['2026-10-12']!
+    plan.push(
+      { id: 'tea', name: 'Tea', target: 7, measure: 'count', perDay: 5, unit: 'cups' },
+      { id: 'fast', name: 'Fast', target: 1, measure: 'light' },
+      { id: 'read', name: 'Read', target: 3, measure: 'count', perDay: 2 },
+    )
+    for (const [id, words] of [
+      ['tea', '5 cups a day, on 7 days a week'],
+      ['fast', '1 day a week'],
+      ['read', '2 a day, on 3 days a week'],
+    ]) {
+      mountPage('diet', id)
+      expect(goal()).toBe(words)
+      wrapper!.unmount()
+    }
   })
 
   it('shows nothing once no plan holds it', async () => {

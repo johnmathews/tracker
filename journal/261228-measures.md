@@ -1,7 +1,7 @@
 # 2026-12-28: yes or no, a traffic light, or a count
 
 > Purpose: why a food now has a measure, what the new Habits kind is, and what was found while
-> building them. The decisions are K424 to K427, and the rules are in
+> building them. The decisions are K424 to K428, and the rules are in
 > [the spec](../docs/specs/2026-12-28-measures.md).
 
 ## 1. What John asked for
@@ -14,6 +14,12 @@ vegetables".
 
 From the mockup: a traffic light is its colour alone, only green counts, and the choice is there on
 "any new kind of tracker that isn't exercise". That last one brought the Habits kind.
+
+John then tried it on the laptop, typed A day 2, Unit 3, Times a week 7, and read it as 3 units, twice a
+day: "i think its unclear or nonsensical". Three labels side by side left the reader to join them up.
+A second mockup had the goal as a sentence and as three boxes with better labels, and John picked the
+sentence: "Goal [5] [cups] a day, on [7] days a week" (K428). A unit now has to be a word, since a
+number there was half of the confusion.
 
 ## 3. What was found on the way
 

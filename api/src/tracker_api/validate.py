@@ -905,12 +905,20 @@ def normalise_per_day(v: object) -> int:
     return clamp(int(n), MIN_PER_DAY, MAX_PER_DAY)
 
 
+def is_word(text: str) -> bool:
+    """Whether a unit is a word (K428): it has a letter. The app's `\\p{L}`, which is what
+    `isalpha` asks of a character."""
+    return any(c.isalpha() for c in text)
+
+
 def normalise_unit(v: object) -> str | None:
     """What a count counts (K424): text trimmed and cut to MAX_UNIT characters; None for anything
-    else or for nothing left. Trimmed again after the cut, so a stored unit reads as itself."""
+    else or for no letter left (K428). Trimmed again after the cut, so a stored unit reads as
+    itself."""
     if not isinstance(v, str):
         return None
-    return js_trim(js_trim(v)[:MAX_UNIT]) or None
+    unit = js_trim(js_trim(v)[:MAX_UNIT])
+    return unit if is_word(unit) else None
 
 
 def _normalise_answered(v: object, new_target: int) -> Item | None:
@@ -1275,8 +1283,8 @@ def _measure_problems(raw: Mapping[str, Any]) -> list[str]:
 
 def _answer_problems(raw: Mapping[str, Any]) -> list[str]:
     """What a food's or a habit's measure gets wrong (K424): a measure that is none, `perDay` or
-    `unit` without a count, `perDay` out of its range, and a unit that isn't text or is over
-    MAX_UNIT characters. A `perDay` or `unit` of None is one not given."""
+    `unit` without a count, `perDay` out of its range, and a unit that isn't text, is over
+    MAX_UNIT characters or is no word (K428). A `perDay` or `unit` of None is one not given."""
     measure = raw.get("measure")
     if measure is not None and measure != YES_MEASURE and measure not in ANSWER_MEASURES:
         return ["measure must be yes, light or count"]
@@ -1294,6 +1302,8 @@ def _answer_problems(raw: Mapping[str, Any]) -> list[str]:
         problems.append("unit must be text")
     elif unit is not None and len(js_trim(unit)) > MAX_UNIT:
         problems.append(f"unit is over {MAX_UNIT} characters")
+    elif unit is not None and js_trim(unit) and not is_word(unit):
+        problems.append("unit must be a word, such as cups")
     return problems
 
 

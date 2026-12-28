@@ -576,8 +576,9 @@ keys. Plan items differ by kind:
   weight is. Each is left out when not set, and an exercise's fields drop;
 - a food or a habit (K424, K426) is `{id, name, target, measure?, perDay?, unit?}`. `measure` is
   `light` (a traffic light) or `count`, and left out for yes or no. Only a count has `perDay`, a
-  whole number from 1 to 20 (1 when missing or not a whole number), and `unit`, 1 to 20 characters
-  once trimmed, left out for none. A longer unit is cut. An exercise's fields and measures drop.
+  whole number from 1 to 20 (1 when missing or not a whole number), and `unit`, a word of 1 to 20
+  characters once trimmed, left out for none. A longer unit is cut, and one with no letter in it is
+  dropped (K428). An exercise's fields and measures drop.
   `fixtures/measures.json` holds the app and the API to the same cases.
 
 `settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, uiSize?, wheelClicks?, groupLayout?, recommendedColour?, goals, limits, itemSections?}`, or null before any are saved.
@@ -1220,7 +1221,7 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
 - **A food's or a habit's `measure`** (K424) on `add_item` and `update_item`: `yes`, `light` or `count`.
   `per_day` and `unit` need a count and are refused by name on any other. A new count has
   `per_day` 1 unless one is given. `yes` and `light` take the number and the unit away. An empty
-  `unit` clears it.
+  `unit` clears it, and one with no letter in it is refused (K428).
 - **An exercise's `measure`** (K238, K239) on `add_item` and `update_item`: `reps`, `time`, `steps` or `run`.
   Steps keep reps; a run drops sets, reps, seconds and per-side and refuses them in the same
   call; `time` needs `seconds`. The item stores `measure` only for steps and a run.

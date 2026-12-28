@@ -129,6 +129,7 @@ from .validate import (
     is_mark,
     is_recovery,
     is_week,
+    is_word,
     js_trim,
     normalise_group,
     normalise_kind_items,
@@ -442,6 +443,8 @@ def _field(kind: TypeId, word: str, value: object) -> object:
         unit = js_trim(value)
         if len(unit) > MAX_UNIT:
             raise EditError(word, f"is over {MAX_UNIT} characters")
+        if unit and not is_word(unit):
+            raise EditError(word, "must be a word, such as cups")
         # Empty takes the unit off the count: None takes the key away.
         return unit or None
     if word == "measure" and kind in MEASURED_KINDS:

@@ -4,7 +4,7 @@
 3, Times a week 7" can't be read as 3 units twice a day. The measures, the box in the week and what
 counts stay as they are (K424, K425).
 
-**Status:** open
+**Status:** picked, A (K428)
 
 **Link:** https://claude.ai/artifact/BmgtLs2vFQNWQjV3St8d2M (slug `5738b14f-56b5-46dd-8555-34eba7c085c6`)
 
@@ -19,8 +19,8 @@ cups."
 
 ## Decision
 
-Pending. Already settled, from John on 2026-12-28 ("yes"): the sentence is worth mocking up, and the
-number keeps going past the target.
+**A**, John on 2026-12-28: "A - a sentence to fill in". Settled before it, on the same day ("yes"): the
+number keeps going past the target. Built as K428 in `src/components/PlanFields.vue`.
 
 ## Rounds
 

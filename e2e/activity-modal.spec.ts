@@ -774,7 +774,8 @@ const PHONES = [
   { width: 375, height: 667 },
   { width: 390, height: 844 },
 ] as const
-/** Each kind's plan, open and new, with its numbers' names and their visible labels (K348). */
+/** Each kind's plan, open and new, with its numbers' names and their visible labels (K348). A food's
+ * or a habit's is a sentence (K428), which measures.spec.ts holds to the same phones. */
 const KINDS = [
   {
     kind: 'strength',
@@ -787,12 +788,6 @@ const KINDS = [
     pages: ['/#/item/cardio/cy', '/#/new/cardio'],
     names: ['Time in minutes', 'Distance in km', 'Times a week'],
     words: ['Time', 'Distance', 'Times a week'],
-  },
-  {
-    kind: 'food',
-    pages: ['/#/item/diet/f0', '/#/new/diet'],
-    names: ['Times a week'],
-    words: ['Times a week'],
   },
 ] as const
 

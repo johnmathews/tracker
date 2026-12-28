@@ -38,9 +38,12 @@ export function cardioPlanErrors(form: ReturnType<typeof useCardioForm>): PlanEr
   }
 }
 
-/** A food's or a habit's plan fields with something wrong (K424): a count's target for a day. */
+/**
+ * A food's or a habit's plan fields with something wrong (K424, K428): a count's target
+ * for a day, and its unit.
+ */
 export function measurePlanErrors(form: ReturnType<typeof useMeasureForm>): PlanErrors {
-  return { perDay: form.perDayError() }
+  return { perDay: form.perDayError(), unit: form.unitError() }
 }
 
 /** Whether any field has a message. */

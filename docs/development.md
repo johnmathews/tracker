@@ -234,11 +234,13 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   with no `todayFill` or `nameTitle`, and a reload keeps it; Fill today's name, "Today's border"
   and Tracker name as the title (K373) are gone; Labs shows the account's pick and sends nothing
   for an old `todayFill` or `nameTitle`.
-- `measures.spec.ts`: what a food or a habit records each day (K424 to K426). In both themes a yes or no
+- `measures.spec.ts`: what a food or a habit records each day (K424 to K428). In both themes a yes or no
   steps tick, cross, empty, a traffic light green, yellow and red with no symbol, and a count of 5
   yellow to 4 and green at 5, the inks read as painted and each day's words in its name. At 1280px
-  and 375px the item's page makes a food a count of 5 cups, Measure on one line, and New tracker
-  offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day".
+  and 375px the item's page makes a food a count of 5 cups, Measure on one line, a unit of "3" refused, and New tracker
+  offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day". At five
+  widths from 320px to 1280px the goal's sentence sits under Measure, each half on one line inside
+  the tile (K428).
 - `recommended-days.spec.ts`: recommended days (K415 to K417). In both themes each of the seven
   colours draws an empty box's border on today and the days ahead, at the plain box's weight and at
   3:1 or more on the page, computed in the test since axe doesn't measure an SVG's stroke; a day that
@@ -1290,7 +1292,8 @@ listed in [api.md](api.md) §10):
   box each, its `<label for>` over it (`data-slot="plan-boxes"`); on a narrow page
   rows, each a label tied to its box (an exercise's Sets, its amount, whose label follows Measure,
   and Times a week; cardio's Time with "min" and Distance with "km", "Add" when empty, the names
-  keeping the unit; a food's one row), a run greying the Sets and amount rows at 40%, a typed
+  keeping the unit), a food's or a habit's goal as a sentence after Measure, its boxes named and its
+  unit's message tied to it (K428), a run greying the Sets and amount rows at 40%, a typed
   number saving on leaving (K259), a press on a box's edge or unit putting the cursor in it, and In
   kg's box shrinking to 64px rather than leave its line (K329); a wide page keeping the table, each
   box named by its heading.

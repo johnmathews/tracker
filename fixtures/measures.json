@@ -154,6 +154,98 @@
       }
     },
     {
+      "name": "a unit with no letter is none",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "3"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      }
+    },
+    {
+      "name": "a unit of signs alone is none",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": " %/- "
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      }
+    },
+    {
+      "name": "a unit with a number and a word is kept",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "250 ml glasses"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "250 ml glasses"
+      }
+    },
+    {
+      "name": "a unit in another alphabet is a word",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "чашки"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "чашки"
+      }
+    },
+    {
+      "name": "a unit whose letters are past the cut is none",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5,
+        "unit": "11111111111111111111cups"
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 5
+      }
+    },
+    {
       "name": "a count with no perDay is 1",
       "item": {
         "id": "w",

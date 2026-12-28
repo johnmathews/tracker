@@ -141,6 +141,7 @@ def test_a_foods_measure_is_never_a_run() -> None:
         ),
         ({"measure": "count", "unit": 3}, "unit must be text"),
         ({"measure": "count", "unit": "x" * 21}, "unit is over 20 characters"),
+        ({"measure": "count", "unit": " 3 "}, "unit must be a word, such as cups"),
     ],
 )
 def test_the_strict_check_names_what_is_wrong(fields: dict[str, Any], problem: str) -> None:
@@ -519,6 +520,7 @@ def test_a_new_measures_number_a_day_is_the_whole_weeks(
         ({"measure": "count", "per_day": 0}, "per_day: must be a whole number from 1 to 20"),
         ({"measure": "count", "per_day": 21}, "per_day: must be a whole number from 1 to 20"),
         ({"measure": "count", "unit": "x" * 21}, "unit: is over 20 characters"),
+        ({"measure": "count", "unit": "3"}, "unit: must be a word, such as cups"),
     ],
 )
 def test_an_agents_wrong_measure_is_refused_by_name(

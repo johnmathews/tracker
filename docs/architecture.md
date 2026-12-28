@@ -162,7 +162,9 @@ and Add's name (none for a programme tracker). The blank space under a grid take
 The item page, new item or not, draws the plan's controls with `PlanFields.vue`, which shows the
 fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. Measure offers
 Reps, Time, Steps and Run (`MEASURE_OPTIONS` in `trackerTypes.ts`, K238, K239): Steps names the
-amount "Steps", and a run disables Sets, the amount and Sides in place. It takes an
+amount "Steps", and a run disables Sets, the amount and Sides in place. A food or a habit has its
+Measure (`LOG_OPTIONS`) and then its goal, a sentence with the boxes in it (K428), whose state is
+`useMeasureForm`'s (`src/composables/measureForm.ts`). Every box is a `PlanBox.vue`. It takes an
 exercise's field state and input cleaning through
 `useExerciseForm` (`src/composables/exerciseForm.ts`) and the `PerSideToggle` segmented control,
 and a cardio item's Minutes and Distance in km through `useCardioForm`
@@ -242,7 +244,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   sit beside their labels (K321)
 │   ├── PlanFields.vue  the plan's controls: the numbers a box each, label over it (K406), then an exercise's
 │   │                   Measure, Sides and Weight with its kg box (K329); a mobility item's
-│   │                   without Weight
+│   │                   without Weight; a food's or a habit's Measure and its goal, a sentence (K428)
+│   ├── PlanBox.vue     one box of the plan: its value, its unit inside, and a press anywhere on it
+│   │                   putting the cursor in its input
 │   ├── RecentWeeks.vue the RecentWeeks card: up to eight weeks, newest first, a met week's count
 │   │                   in pen, a counted day with its number (DayMarkDrawing small, K199)
 │   ├── ItemWork.vue    a plain activity's Work at the foot of This week's plan (K289): its line,
@@ -513,7 +517,7 @@ A plan item is a strength item (`{ id, name, sets?, reps, duration?, perSide?, w
 a cardio item (`{ id, name, duration?, distance?, target }`: seconds in all and km) or a food or
 a habit (`{ id, name, target, measure?, perDay?, unit? }`), by the tracker's kind. A food's or a
 habit's `measure` (K424) is `"light"` or `"count"`, and none is yes or no; only a count has `perDay`,
-1 to 20, and `unit`, up to 20 characters.
+1 to 20, and `unit`, a word of up to 20 characters (K428).
 
 - **The trackers:** `ordered` (by position, then id), `shown` (the ones the visible week shows,
   `showsIn`, in that order), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
@@ -1124,7 +1128,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   unused. The
   sections come in this order (K104 put the plan first):
   - the plan: its numbers a box each, its label over it (`PlanFields.vue`, K406; rows under 440px,
-    K348), its other controls one to a line
+    K348), or a food's or a habit's goal as a sentence (K428), its other controls one to a line
     beside their labels, Recommended (a DaysField, K417: the details' days, so no day the plan
     changes from applies to them; a programme's activity has it under its chart), and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
     week has work done (K332);

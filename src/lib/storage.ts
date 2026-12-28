@@ -53,7 +53,7 @@ export type Food = {
   measure?: LogMeasure
   /** A count's target for a day, 1 to MAX_SETS; only with `measure: "count"`. */
   perDay?: number
-  /** What a count counts, "cups": 1 to MAX_UNIT characters, only with `measure: "count"`. */
+  /** What a count counts, "cups": a word (K428) of 1 to MAX_UNIT characters, only with `measure: "count"`. */
   unit?: string
 }
 
@@ -781,9 +781,14 @@ export function normaliseMobility(v: unknown): Exercise | null {
   return e
 }
 
-/** A count's unit as stored (K424): trimmed, at most MAX_UNIT characters; '' for none. */
+/**
+ * A count's unit as stored (K424): trimmed, at most MAX_UNIT characters; '' for none. It is a word
+ * (K428), so text with no letter in it is none.
+ */
 export function normaliseUnit(v: unknown): string {
-  return typeof v === 'string' ? [...v.trim()].slice(0, MAX_UNIT).join('').trim() : ''
+  if (typeof v !== 'string') return ''
+  const unit = [...v.trim()].slice(0, MAX_UNIT).join('').trim()
+  return /\p{L}/u.test(unit) ? unit : ''
 }
 
 /**

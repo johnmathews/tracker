@@ -5,6 +5,7 @@ import { wholeNumberError, wholeOnly, type useExerciseForm } from '@/composables
 import type { useCardioForm } from '@/composables/cardioForm'
 import type { useMeasureForm } from '@/composables/measureForm'
 import { LOG_OPTIONS, MEASURE_OPTIONS, type PlanKind } from '@/lib/trackerTypes'
+import PlanBox, { focusBox, type PlanBoxField } from '@/components/PlanBox.vue'
 import PerSideToggle from '@/components/PerSideToggle.vue'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -17,6 +18,7 @@ export type PlanErrors = {
   minutes?: string
   distance?: string
   perDay?: string
+  unit?: string
 }
 
 const props = withDefaults(
@@ -30,7 +32,7 @@ const props = withDefaults(
     cardioForm: ReturnType<typeof useCardioForm>
     /** A food's or a habit's measure, with a count's target for a day and unit (K424). */
     measureForm: ReturnType<typeof useMeasureForm>
-    /** Times a week. */
+    /** Times a week; a food's or a habit's days a week. */
     target: number
     errors: PlanErrors
     /** Prefix for the fields' ids, unique on the page. */
@@ -53,56 +55,37 @@ const emit = defineEmits<{
 }>()
 
 /**
- * The plan's numbers (K406, mockup 261223-calm-activity-modal, Q2 B; it replaced K328's table):
- * the kind's numbers as separate boxes, each with its label over it. An exercise's Sets, its
- * amount (Reps, Seconds or Steps, following Measure) and Times a week; a cardio item's Minutes,
- * Distance in km and Times a week; a food's or a habit's Times a week, after A day and Unit when it
- * is a count (K424). Each box is named by its
- * `<label for>`, drawn at the modal's label size. On a narrow page (K348) the same columns are
- * rows: `rowLabel` in the label column, the box with `unit` inside, `unitWords` finishing the
- * label for a screen reader, and `rowPlaceholder` in an empty one.
+ * The plan's numbers (K406, mockup 261223-calm-activity-modal, Q2 B; it replaced K328's table): an
+ * exercise's or a cardio item's numbers as separate boxes, each with its label over it. An
+ * exercise's Sets, its amount (Reps, Seconds or Steps, following Measure) and Times a week; a cardio
+ * item's Minutes, Distance in km and Times a week. Each box is named by its `<label for>`, drawn at
+ * the modal's label size. On a narrow page (K348) the same columns are rows: `rowLabel` in the label
+ * column, the box with `unit` inside, `unitWords` finishing the label for a screen reader, and
+ * `rowPlaceholder` in an empty one. A food's or a habit's are its goal (`goal`, below).
  */
-type Column = {
-  key: 'sets' | 'reps' | 'minutes' | 'distance' | 'perDay' | 'unit' | 'target'
-  label: string
-  value: string
-  inputmode: 'numeric' | 'decimal' | 'text'
-  maxlength: string
-  placeholder?: string
-  error?: string
-  disabled?: boolean
-  /** The box's width: a short number's, or room for the words and unit of an empty one. */
-  width: string
-  /** A row's label, when it isn't the heading: cardio's Time and Distance. */
-  rowLabel?: string
-  /** The unit inside a row's box, drawn only ("min", "km"). */
-  unit?: string
-  /** The unit in words after a row's label, for a screen reader: "in minutes". */
-  unitWords?: string
-  /** A row's empty box, when not the heading's hint: "Add". */
-  rowPlaceholder?: string
-  onInput: (ev: Event) => void
-  onChange: () => void
-}
 /** Sets and an amount: 92u, as In kg's box. */
 const NUM = 'w-[max(92px,calc(var(--u)*92))]'
 /** Minutes and Distance in km, whose words in an empty box are longer, and a unit sits inside. */
 const WIDE = 'w-[max(164px,calc(var(--u)*164))]'
-/** Times a week, and a count's unit: 120u. */
+/** Times a week: 120u. */
 const TIMES = 'w-[max(120px,calc(var(--u)*120))]'
-const columns = computed<Column[]>(() => {
-  const change = () => emit('change')
-  const times: Column = {
-    key: 'target',
-    label: 'Times a week',
-    value: timesDraft.value,
-    inputmode: 'numeric',
-    maxlength: '3',
-    error: timesError.value,
-    width: TIMES,
-    onInput: onTimesInput,
-    onChange: onTimesChange,
-  }
+/** The goal's numbers, one or two digits: 52u. */
+const DIGITS = 'w-[max(52px,calc(var(--u)*52))]'
+/** What a count counts: 112u. */
+const UNIT = 'w-[max(112px,calc(var(--u)*112))]'
+const change = () => emit('change')
+const times = computed<PlanBoxField>(() => ({
+  key: 'target',
+  label: 'Times a week',
+  value: timesDraft.value,
+  inputmode: 'numeric',
+  maxlength: '3',
+  error: timesError.value,
+  width: TIMES,
+  onInput: onTimesInput,
+  onChange: onTimesChange,
+}))
+const columns = computed<PlanBoxField[]>(() => {
   if (props.kind === 'exercise') {
     const f = props.form
     return [
@@ -130,7 +113,7 @@ const columns = computed<Column[]>(() => {
         onInput: f.onRepsInput,
         onChange: change,
       },
-      times,
+      times.value,
     ]
   }
   if (props.kind === 'cardio') {
@@ -168,41 +151,57 @@ const columns = computed<Column[]>(() => {
         onInput: c.onDistanceInput,
         onChange: change,
       },
-      times,
+      times.value,
     ]
   }
+  return []
+})
+/**
+ * A food's or a habit's goal (K428, mockup 261228-count-goal, A): a sentence with its boxes in it,
+ * "Goal [5] [cups] a day, on [7] days a week" on a count and "Goal [7] days a week" on the others.
+ * The words around a box are its label, so each has a name of its own for a screen reader.
+ */
+const goal = computed(() => {
+  if (props.kind !== 'food') return null
   const m = props.measureForm
-  if (m.measure.value !== 'count') return [times]
   const settle = () => {
     m.settle()
     change()
   }
-  return [
-    {
-      key: 'perDay',
-      label: 'A day',
-      value: m.perDay.value,
-      inputmode: 'numeric',
-      maxlength: '3',
-      error: props.errors.perDay,
-      width: NUM,
-      onInput: m.onPerDayInput,
-      onChange: settle,
-    },
-    {
-      key: 'unit',
-      label: 'Unit',
-      value: m.unit.value,
-      inputmode: 'text',
-      maxlength: String(m.maxUnit),
-      placeholder: 'cups',
-      width: TIMES,
-      onInput: m.onUnitInput,
-      onChange: settle,
-    },
-    times,
-  ]
+  const days: PlanBoxField = { ...times.value, label: 'Days a week', width: DIGITS }
+  const perDay: PlanBoxField = {
+    key: 'perDay',
+    label: 'Target a day',
+    value: m.perDay.value,
+    inputmode: 'numeric',
+    maxlength: '3',
+    error: props.errors.perDay,
+    width: DIGITS,
+    onInput: m.onPerDayInput,
+    onChange: settle,
+  }
+  const unit: PlanBoxField = {
+    key: 'unit',
+    label: 'Unit',
+    value: m.unit.value,
+    inputmode: 'text',
+    maxlength: String(m.maxUnit),
+    placeholder: 'e.g. cups',
+    error: props.errors.unit,
+    width: UNIT,
+    onInput: m.onUnitInput,
+    onChange: settle,
+  }
+  return {
+    count: m.measure.value === 'count' ? [perDay, unit] : null,
+    days,
+    daysWord: days.value.trim() === '1' ? 'day a week' : 'days a week',
+  }
 })
+/** Every box on show, for the messages under them. */
+const fields = computed(() =>
+  goal.value ? [...(goal.value.count ?? []), goal.value.days] : columns.value,
+)
 /** A line of the label column: a control's height. */
 const LINE = 'min-h-(--set-control)'
 function onMeasure(value: string): void {
@@ -216,12 +215,6 @@ function onLogMeasure(value: string): void {
 function onPerSide(value: boolean): void {
   props.form.onPerSide(value)
   emit('change')
-}
-/** A press on a box outside its number (its edge, its unit, its touch strip, K349) puts the cursor
- * in the number: a plan row's box, and In kg's. */
-function focusBox(ev: MouseEvent): void {
-  const input = (ev.currentTarget as HTMLElement).querySelector('input')
-  if (input && ev.target !== input && !input.disabled) input.focus()
 }
 /** Weight on a narrow page: the switch keeps its width, and In kg's box gives way down to 64px,
  * so it stays on In kg's line (K329) rather than wrap under it. */
@@ -282,20 +275,20 @@ function onKgBlur(): void {
 </script>
 
 <!-- This week's plan's controls (ItemPage card), as the activity page shows them, new or not
-     (K104, K259). The numbers are separate boxes (K406), each with its label over it: an
-     exercise's Sets, the amount and Times a week; a cardio item's Minutes, Distance in km and
-     Times a week (K90); a food's or a habit's Times a week, with A day and Unit before it on a
-     count, then Measure: Yes or no, Traffic light or Count (K424). On a narrow page (`narrow`: the page's
-     content under 440px, K348; mockup 261219-phone-plan-fields, Q1 A) the same numbers are rows
-     instead, each a `<label for>` in the label column beside a 96px box, its unit inside ("min",
-     "km"): a cardio item's read Time and Distance there, an empty box "Add"; a food's one row.
-     Numbers get boxes, which take whole numbers where a count is meant (K269). An exercise then has
-     Measure (Reps, Time, Steps or Run, K238, K239), Sides, and Weight: Bodyweight or In kg (K268),
+     (K104, K259). An exercise's and a cardio item's numbers are separate boxes (K406), each with its
+     label over it: Sets, the amount and Times a week; Minutes, Distance in km and Times a week (K90).
+     On a narrow page (`narrow`: the page's content under 440px, K348; mockup 261219-phone-plan-fields,
+     Q1 A) the same numbers are rows instead, each a `<label for>` in the label column beside a 96px
+     box, its unit inside ("min", "km"): a cardio item's read Time and Distance there, an empty box
+     "Add". Numbers get boxes, which take whole numbers where a count is meant (K269). An exercise then
+     has Measure (Reps, Time, Steps or Run, K238, K239), Sides, and Weight: Bodyweight or In kg (K268),
      which a mobility item hasn't (W8), each label beside its choice in the label column (K321);
      folded, each label over it. In kg has its number in a box right after it, "kg" inside the box
      (K329); on a narrow page the box gives way down to 64px rather than leave In kg's line. A run
      greys out Sets, the amount and Sides in place, empty (K239, K241), and keeps Weight and Times a
-     week. Folded, every box and choice is drawn 36px with a 44px touch area (K349, main.css). -->
+     week. A food or a habit has Measure first, Yes or no, Traffic light or Count (K424), since it
+     decides what the goal asks for, then its Goal, a sentence to fill in (K428). Folded, every box and
+     choice is drawn 36px with a 44px touch area (K349, main.css). -->
 <template>
   <div
     class="flex flex-col gap-(--item-line-gap,8px)"
@@ -305,7 +298,7 @@ function onKgBlur(): void {
     <!-- A narrow page (K348): a row to each number, its label in the label column, a 96px box
          beside it with its unit inside, 8px apart so the boxes' touch areas meet (K349). -->
     <div
-      v-if="narrow"
+      v-if="columns.length && narrow"
       :id="`${idBase}-plan-rows`"
       class="flex flex-col gap-2"
       data-slot="plan-rows"
@@ -327,43 +320,13 @@ function onKgBlur(): void {
           >{{ col.rowLabel ?? col.label
           }}<span v-if="col.unitWords" class="sr-only">{{ ` ${col.unitWords}` }}</span></label
         >
-        <!-- The box's edge, its unit and its touch strip (K349) are its number's: a press there
-             puts the cursor in it. The number is the keyboard's stop, so the box needs no key. -->
-        <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
-        <span
-          class="relative flex h-(--set-control) min-w-0 cursor-text items-center rounded-sm border border-control-border bg-panel px-2.5 text-(length:--set-text) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus has-[input:disabled]:cursor-not-allowed"
-          data-slot="plan-row-box"
-          @click="focusBox"
-        >
-          <input
-            :id="`${idBase}-${col.key}`"
-            :value="col.value"
-            :inputmode="col.inputmode"
-            :maxlength="col.maxlength"
-            :placeholder="col.rowPlaceholder ?? col.placeholder"
-            :disabled="col.disabled"
-            :aria-invalid="col.error ? 'true' : undefined"
-            :aria-describedby="col.error ? `${idBase}-${col.key}-error` : undefined"
-            :data-field="col.key"
-            data-slot="plan-row-input"
-            class="relative z-1 h-full w-0 min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink tabular-nums outline-none placeholder:text-ink-secondary disabled:cursor-not-allowed aria-invalid:underline aria-invalid:decoration-error-ink aria-invalid:decoration-2 aria-invalid:underline-offset-4"
-            @input="col.onInput"
-            @change="col.onChange"
-          />
-          <span
-            v-if="col.unit"
-            class="flex-none pl-1 text-ink-secondary"
-            aria-hidden="true"
-            data-slot="plan-row-unit"
-            >{{ col.unit }}</span
-          >
-        </span>
+        <PlanBox :field="col" :id-base="idBase" row />
       </div>
     </div>
     <!-- A wide page (K406, mockup 261223-calm-activity-modal, Q2 B): each number its own box with
          its label over it, drawn as In kg's box is. -->
     <div
-      v-else
+      v-else-if="columns.length"
       class="flex flex-wrap items-start gap-x-[max(16px,calc(var(--u)*16))] gap-y-2"
       data-slot="plan-boxes"
       data-testid="plan-boxes"
@@ -383,53 +346,66 @@ function onKgBlur(): void {
           data-slot="plan-box-label"
           >{{ col.label }}</label
         >
-        <!-- The box's edge and its unit are its number's: a press there puts the cursor in it. -->
-        <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
-        <span
-          class="relative flex h-(--set-control) cursor-text items-center rounded-sm border border-control-border bg-panel px-2.5 text-(length:--set-text) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus has-[input:disabled]:cursor-not-allowed"
-          :class="col.width"
-          data-slot="plan-box"
-          @click="focusBox"
-        >
-          <input
-            :id="`${idBase}-${col.key}`"
-            :value="col.value"
-            :inputmode="col.inputmode"
-            :maxlength="col.maxlength"
-            :placeholder="col.placeholder"
-            :disabled="col.disabled"
-            :aria-invalid="col.error ? 'true' : undefined"
-            :aria-describedby="col.error ? `${idBase}-${col.key}-error` : undefined"
-            :data-field="col.key"
-            data-slot="plan-box-input"
-            class="relative z-1 h-full w-0 min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink tabular-nums outline-none placeholder:text-ink-secondary disabled:cursor-not-allowed aria-invalid:underline aria-invalid:decoration-error-ink aria-invalid:decoration-2 aria-invalid:underline-offset-4"
-            @input="col.onInput"
-            @change="col.onChange"
-          />
-          <span
-            v-if="col.unit"
-            class="flex-none pl-1 text-ink-secondary"
-            aria-hidden="true"
-            data-slot="plan-box-unit"
-            >{{ col.unit }}</span
-          >
-        </span>
+        <PlanBox :field="col" :id-base="idBase" />
       </div>
     </div>
-    <template v-for="col in columns" :key="col.key">
-      <InlineMessage v-if="col.error" :id="`${idBase}-${col.key}-error`" tone="error">{{
-        col.error
+    <template v-if="goal">
+      <SegmentedControl
+        :model-value="measureForm.measure.value"
+        label="Measure"
+        :options="LOG_OPTIONS"
+        :class="LINE"
+        data-field="measure"
+        @update:model-value="onLogMeasure"
+      />
+      <!-- The goal (K428): its label in the label column, over the sentence on a narrow page. The
+           sentence wraps between its two halves, never inside one. -->
+      <div
+        role="group"
+        :aria-labelledby="`${idBase}-goal-label`"
+        class="flex gap-x-(--label-gap)"
+        :class="narrow ? 'flex-col gap-y-1' : 'items-start'"
+        data-slot="plan-goal"
+        data-testid="plan-goal"
+      >
+        <span
+          :id="`${idBase}-goal-label`"
+          class="label flex text-ink"
+          :class="!narrow && [LINE, 'flex-none basis-(--label-col) items-center']"
+          data-slot="plan-goal-label"
+          >Goal</span
+        >
+        <div
+          class="flex min-w-0 flex-wrap items-center gap-2 text-(length:--set-text) text-ink"
+          data-slot="plan-goal-sentence"
+        >
+          <span
+            v-if="goal.count"
+            class="inline-flex items-center gap-2 whitespace-nowrap"
+            data-slot="plan-goal-part"
+          >
+            <PlanBox
+              v-for="field in goal.count"
+              :key="field.key"
+              :field="field"
+              :id-base="idBase"
+              named
+            />
+            a day,
+          </span>
+          <span class="inline-flex items-center gap-2 whitespace-nowrap" data-slot="plan-goal-part">
+            <template v-if="goal.count">on</template>
+            <PlanBox :field="goal.days" :id-base="idBase" named />
+            {{ goal.daysWord }}
+          </span>
+        </div>
+      </div>
+    </template>
+    <template v-for="field in fields" :key="field.key">
+      <InlineMessage v-if="field.error" :id="`${idBase}-${field.key}-error`" tone="error">{{
+        field.error
       }}</InlineMessage>
     </template>
-    <SegmentedControl
-      v-if="kind === 'food'"
-      :model-value="measureForm.measure.value"
-      label="Measure"
-      :options="LOG_OPTIONS"
-      :class="LINE"
-      data-field="measure"
-      @update:model-value="onLogMeasure"
-    />
     <template v-if="kind === 'exercise'">
       <SegmentedControl
         :model-value="form.measureChoice.value"
