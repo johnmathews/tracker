@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-28T20:57:17Z",
+    "at": "2026-12-28T21:11:55Z",
     "via": "Claude Code",
-    "note": "K429: when an activity's goal and the number of its recommended days differ, a line under the days says what the two mean together (DaysField, ItemPage)."
+    "note": "K430: a box in an activity's plan left by a press is saved as that press lands, so nothing moves from under the pointer (ItemPage)."
   },
   "layout": "files",
   "libraries": [],

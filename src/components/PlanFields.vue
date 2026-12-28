@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { MAX_TARGET } from '@/lib/storage'
+import { useAfterPress } from '@/composables/afterPress'
 import { wholeNumberError, wholeOnly, type useExerciseForm } from '@/composables/exerciseForm'
 import type { useCardioForm } from '@/composables/cardioForm'
 import type { useMeasureForm } from '@/composables/measureForm'
@@ -48,7 +49,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   /**
    * A field changed and is to be saved: a typed one when it loses focus (or on Enter), a choice
-   * as it is pressed (K259). The form holds the new value as it is typed.
+   * as it is pressed (K259). The form holds the new value as it is typed. Left by a press
+   * elsewhere, a typed one is saved as that press lands (K430).
    */
   change: []
   'update:target': [value: number]
@@ -73,7 +75,9 @@ const TIMES = 'w-[max(120px,calc(var(--u)*120))]'
 const DIGITS = 'w-[max(52px,calc(var(--u)*52))]'
 /** What a count counts: 112u. */
 const UNIT = 'w-[max(112px,calc(var(--u)*112))]'
-const change = () => emit('change')
+/** A box left by a press waits for it to land: saving can move the page (K430). */
+const afterPress = useAfterPress()
+const change = () => afterPress(() => emit('change'))
 const times = computed<PlanBoxField>(() => ({
   key: 'target',
   label: 'Times a week',
@@ -83,7 +87,7 @@ const times = computed<PlanBoxField>(() => ({
   error: timesError.value,
   width: TIMES,
   onInput: onTimesInput,
-  onChange: onTimesChange,
+  onChange: () => afterPress(onTimesChange),
 }))
 const columns = computed<PlanBoxField[]>(() => {
   if (props.kind === 'exercise') {
@@ -164,10 +168,11 @@ const columns = computed<PlanBoxField[]>(() => {
 const goal = computed(() => {
   if (props.kind !== 'food') return null
   const m = props.measureForm
-  const settle = () => {
-    m.settle()
-    change()
-  }
+  const settle = () =>
+    afterPress(() => {
+      m.settle()
+      emit('change')
+    })
   const days: PlanBoxField = { ...times.value, label: 'Days a week', width: DIGITS }
   const perDay: PlanBoxField = {
     key: 'perDay',
@@ -270,7 +275,9 @@ function onKgInput(ev: Event): void {
   if (props.form.weight.value.trim()) kgEmpty.value = false
 }
 function onKgBlur(): void {
-  kgEmpty.value = props.form.inKg.value && !props.form.weight.value.trim()
+  afterPress(() => {
+    kgEmpty.value = props.form.inKg.value && !props.form.weight.value.trim()
+  })
 }
 </script>
 
@@ -459,7 +466,7 @@ function onKgBlur(): void {
               :aria-invalid="errors.weight || kgEmpty ? 'true' : undefined"
               :aria-describedby="errors.weight || kgEmpty ? `${idBase}-weight-error` : undefined"
               @input="onKgInput"
-              @change="emit('change')"
+              @change="change"
               @blur="onKgBlur"
             />
             <span class="flex-none pl-1 text-ink-secondary" aria-hidden="true">kg</span>

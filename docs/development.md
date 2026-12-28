@@ -241,6 +241,10 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day". At six
   widths from 320px to 2240px the goal's sentence sits under Measure, each half on one line inside
   the tile (K428).
+- `plan-press.spec.ts`: a press straight after typing in a plan's box (K430). On an exercise, a food and
+  a cardio item a day and Save don't move under the button held down, and both the press and the new
+  goal are kept. The same for Change day after the reps or the sets. A goal over its limit still says
+  so, and a press on the scrim still saves a good one.
 - `recommended-days.spec.ts`: recommended days (K415 to K417). In both themes each of the seven
   colours draws an empty box's border on today and the days ahead, at the plain box's weight and at
   3:1 or more on the page, computed in the test since axe doesn't measure an SVG's stroke; a day that

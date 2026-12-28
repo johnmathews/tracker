@@ -37,7 +37,8 @@ week."
 - A press on a day straight after typing a goal is lost on a laptop. Leaving the goal's box saves it, the
   text under the days grows, and the dialog, centred in the window, moves between the press and its
   release: 41px on an exercise and 97px on a food at 1280px. `main` without this change loses the press
-  too, 6 times out of 6 in the browser. The tests press Enter first.
+  too, 6 times out of 6 in the browser. The tests press Enter first. Fixed the same evening
+  ([a press that went nowhere](261228-lost-press.md)).
 
 ## 6. What is deliberately not done
 
