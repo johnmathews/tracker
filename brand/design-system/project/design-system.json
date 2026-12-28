@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-28T16:35:33Z",
+    "at": "2026-12-28T18:56:32Z",
     "via": "Claude Code",
-    "note": "K422 and K423: no Claude-speak. Lines that restated a label, said what doesn't change or reassured are cut or in plain words on 23 cards, with the rules in voice.md. Connections' Apps and Tokens headings are a step over the names under them (ConnectionsSection)."
+    "note": "K424 to K428: a food or a habit is yes or no, a traffic light or a count a day (DayMark, WeekGrid, RecentWeeks, Chip), its page has Measure and a goal written as a sentence (ItemPage), and New tracker offers Habits (NewTrackerPage)."
   },
   "layout": "files",
   "libraries": [],
