@@ -1,0 +1,162 @@
+<title>The goal and the recommended days</title>
+<meta name="claude:search" content="A design mockup of a line under the recommended days on an activity’s page in a weekly tracker. It says what the weekly goal and the chosen days mean together, such as any 5 of these 6 days. Change the goal and press the days, on a food and an exercise, in light and dark, at laptop and phone width.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .panes { align-items: start; }
+  .pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: start; }
+  .pane-label { margin: 0; }
+  .plan { box-sizing: border-box; width: 520px; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px 16px; display: grid; gap: 12px; font-size: 16px; line-height: 24px; }
+  .plan.phone { width: 343px; }
+  .plan h3 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+  .ln { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+  .ln > .k, .bx-l { font-weight: 600; }
+  .ln.goal { align-items: start; } .ln.goal .k { line-height: 36px; } .phone .ln.goal .k { line-height: 24px; }
+  .phone .ln { grid-template-columns: minmax(0, 1fr); }
+  .say { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .say span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .plan input { box-sizing: border-box; height: 36px; width: 52px; border: 1px solid var(--control-border); border-radius: 4px; padding: 0 10px; background: var(--panel); color: var(--ink); font: 400 16px var(--font-sans); }
+  .plan input.u { width: 112px; } .plan input::placeholder { color: var(--ink-secondary); opacity: 1; }
+  .plan input[aria-invalid="true"] { border-color: var(--error-ink); }
+  .phone input { height: 44px; }
+  .err { margin: 0; color: var(--error-ink); }
+  .nums { display: flex; flex-wrap: wrap; gap: 16px; } .nums label { display: grid; gap: 4px; font-weight: 600; } .nums input { width: 92px; } .nums input.t { width: 120px; }
+  .phone .nums { display: grid; gap: 8px; } .phone .nums label { grid-template-columns: 112px 96px; column-gap: 12px; align-items: center; } .phone .nums input { width: 96px; }
+  .plan input, .phone input { height: 36px; }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 344px; }
+  .days button { position: relative; height: 36px; padding: 0; border: 1px solid var(--control-border); border-radius: 4px; background: var(--panel); color: var(--ink); font: 400 16px var(--font-sans); cursor: pointer; }
+  .phone .days button::before { content: ''; position: absolute; inset: -5px 0; }
+  .days button[aria-pressed="true"] { background: var(--tile-hover); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .both { grid-column: 2; margin: 0; color: var(--ink-secondary); min-height: 0; } .phone .both { grid-column: 1; }
+  .from { margin: 0; color: var(--ink-secondary); } .from b { color: var(--ink); font-weight: 600; } .from u { color: var(--ink); text-underline-offset: 3px; }
+  @media (max-width: 700px) { .pane .lap { display: none !important; } .pane { padding: 12px 8px; } }
+  .words { border-collapse: collapse; margin-top: 8px; } .words caption { text-align: left; padding-bottom: 4px; } .words th, .words td { text-align: left; padding: 4px 24px 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; } .words th { font-weight: 600; }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-28 · Tracker</p>
+    <h1 class="title-1">The goal and the recommended days</h1>
+    <p class="body">The goal says how many days. The recommended days say which ones suit best. A line under the days says what the two mean together. Vegetables has a goal of 5 and 6 days; Kettlebell swings has 3 and 3. Change the numbers and press the days to try others.</p>
+    <table class="body words"><caption class="label">Every wording</caption><thead><tr><th scope="col">Goal</th><th scope="col">Days chosen</th><th scope="col">The line</th></tr></thead><tbody></tbody></table>
+  </header>
+
+  <section class="option" id="a" data-recommended aria-labelledby="a-h">
+    <div class="option-head"><h2 class="title-2" id="a-h">A. Only when the two differ</h2><span class="label option-tag">Option A</span></div>
+    <p class="body">With a goal of 5 and 5 days chosen there is nothing to explain, so there is no line. It comes in, and the page moves down a line, when you press a sixth day.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light" data-opt="A"></div>
+      <div class="pane" data-theme="dark" data-opt="A"></div>
+    </div>
+    <ul class="measures caption"><li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">The line</li></ul>
+  </section>
+  <section class="option" id="b" aria-labelledby="b-h">
+    <div class="option-head"><h2 class="title-2" id="b-h">B. Whenever days are chosen</h2><span class="label option-tag">Option B</span></div>
+    <p class="body">The line is there from the first day you press, and says “These 5 days.” when the two match. The page moves less, and there is one more line to read.</p>
+    <div class="panes">
+      <div class="pane" data-theme="light" data-opt="B"></div>
+      <div class="pane" data-theme="dark" data-opt="B"></div>
+    </div>
+    <ul class="measures caption"><li data-fg="var(--ink-secondary)" data-bg="var(--panel)" data-min="4.5">The line</li></ul>
+  </section>
+</main>
+
+<script>
+{
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  let s = { food: { goal: '5', days: [0, 1, 2, 3, 4, 5] }, ex: { goal: '3', days: [0, 2, 4] } }
+  // What the goal and the days mean together; '' when there is nothing to say.
+  const line = (goal, n, always) => {
+    if (!goal || !n) return ''
+    const these = n === 1 ? 'This day' : `These ${n} days`
+    if (n > goal) return `Any ${goal} of these ${n} days.`
+    if (n < goal) return `${these}, and any ${goal - n} ${goal - n === 1 ? 'other' : 'others'}.`
+    return always ? `${these}.` : ''
+  }
+  const goalOf = (k) => (/^[0-7]$/.test(s[k].goal) ? +s[k].goal : 0)
+  const input = (id, k, name, cls = '') => `<input id="${id}-goal" class="${cls}" data-k="${k}" inputmode="numeric" maxlength="1" aria-label="${name}" value="${s[k].goal}">`
+  const fields = (id, k) => k === 'food'
+    ? `<div class="ln goal"><span class="k">Goal</span><div class="say"><span>${input(id, k, 'Days a week')} days a week</span></div></div>`
+    : `<div class="nums"><label>Sets<input value="3" readonly></label><label>Reps<input value="15" readonly></label><label>Times a week${input(id, k, 'Times a week', 't')}</label></div>`
+  const plan = (o, id, k, phone) => `<div class="plan${phone ? ' phone' : ''}"><h3>${k === 'food' ? 'Vegetables' : 'Kettlebell swings'}</h3>${fields(id, k)}<div class="ln"><span class="k">Recommended</span><div class="days" role="group" aria-label="Recommended">${DAYS.map((d, i) => `<button type="button" id="${id}-d${i}" data-k="${k}" data-d="${i}" aria-label="${FULL[i]}">${d}</button>`).join('')}</div><p class="both" aria-live="polite" data-k="${k}" data-o="${o}"></p></div><p class="from">Changes count from today, <b>Mon 28 Dec</b>, the whole week. <u>Change day</u></p></div>`
+  const refresh = () => {
+    for (const i of document.querySelectorAll('.plan input[data-k]')) if (i !== document.activeElement) i.value = s[i.dataset.k].goal
+    for (const b of document.querySelectorAll('[data-d]')) b.setAttribute('aria-pressed', String(s[b.dataset.k].days.includes(+b.dataset.d)))
+    for (const p of document.querySelectorAll('.both')) { p.textContent = line(goalOf(p.dataset.k), s[p.dataset.k].days.length, p.dataset.o === 'B'); p.hidden = !p.textContent }
+  }
+  const draw = () => {
+    document.querySelector('.words tbody').innerHTML = [[5, 6], [1, 3], [5, 3], [4, 3], [2, 1], [5, 5], [5, 0]].map(([g, n]) => `<tr><td>${g}</td><td>${n}</td><td>${line(g, n) || (n ? 'None in A, “' + line(g, n, true) + '” in B' : 'None')}</td></tr>`).join('')
+    for (const p of document.querySelectorAll('[data-opt]')) {
+      const o = p.dataset.opt, id = `${o}-${p.dataset.theme}`
+      p.innerHTML = `<p class="label pane-label lap">${p.dataset.theme === 'light' ? 'Light' : 'Dark'}, laptop</p><div class="lap" style="max-width:100%;display:grid;gap:12px">${plan(o, id + '-f', 'food')}${plan(o, id + '-e', 'ex')}</div><p class="label pane-label">Phone</p>${plan(o, id + '-pf', 'food', true)}${plan(o, id + '-pe', 'ex', true)}`
+    }
+    refresh()
+  }
+  document.addEventListener('input', (e) => { const k = e.target.dataset?.k; if (k) { s[k].goal = e.target.value; refresh() } })
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-d]')
+    if (!b) return
+    const k = b.dataset.k, d = +b.dataset.d, has = s[k].days.includes(d)
+    s[k].days = has ? s[k].days.filter((x) => x !== d) : [...s[k].days, d]
+    refresh()
+  })
+  const hot = window.claude?.hot
+  hot?.snapshot?.(() => s)
+  if (hot?.ready) hot.ready((d) => { s = { ...s, ...d }; draw() }); else draw()
+}
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>
