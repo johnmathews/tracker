@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-28T13:27:08Z",
+    "at": "2026-12-28T13:36:43Z",
     "via": "Claude Code",
-    "note": "K410 and K411: the cards that give Settings' sizes, or the scale u, now name the smaller sizes in Settings' dialog and Interface size (Button, SegmentedControl, SettingsPage, Stepper, Tabs, TextField, WeekGrid)."
+    "note": "K415 to K418: an activity's recommended days have their empty boxes in a colour of their own, Violet by default (seven recommended- tokens, foundations, DayMark, WeekGrid, RadioCard, SettingsPage), and are picked with the new DaysField (ItemPage, ActivityCard)."
   },
   "layout": "files",
   "libraries": [],
