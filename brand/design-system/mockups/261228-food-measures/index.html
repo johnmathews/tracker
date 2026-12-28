@@ -1,0 +1,237 @@
+<title>Foods: yes or no, a traffic light, or a count</title>
+<meta name="claude:search" content="A design mockup of a weekly food tracker where each food is tracked as yes or no, a traffic light, or a count towards a daily target. Has a live week and plan to press, and options for the symbols and for what counts, in light and dark.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!-- Written by gen.py from page.html. The cross is the one new drawing; every colour is a token. -->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+
+  .panes { grid-template-columns: 1fr; }
+  .stage { overflow-x: auto; }
+  /* The week at John's window: rows 82px, the name 20px beside 18px, square boxes. */
+  .wk { --d: 80px; display: grid; grid-template-columns: 300px repeat(7, 112px); width: max-content; }
+  .wk .hd { height: 56px; border-bottom: 1px solid var(--ink); display: grid; place-items: center; font-size: 22px; font-weight: 600; }
+  .wk .nm { height: 82px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; min-width: 0; padding-right: 12px; }
+  .wk .c { height: 82px; border-bottom: 1px solid var(--line); display: grid; place-items: center; }
+  .nm button, .nm b { appearance: none; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); font: 600 20px/28px var(--font-sans); white-space: nowrap; }
+  .nm button { cursor: pointer; } .nm button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .nm span { font-size: 17px; font-weight: 400; color: var(--ink-secondary); margin-left: 8px; }
+  .hd.met span { color: var(--pen); text-decoration: underline 2px; text-underline-offset: 0.22em; }
+  .bx { appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; width: calc(var(--d) - 8px); height: calc(var(--d) - 8px); display: grid; place-items: center; border-radius: 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .bx:disabled { cursor: default; }
+  .bx > * { grid-area: 1 / 1; }
+  .bx svg { width: var(--d); height: var(--d); overflow: visible; }
+  .bx .o { fill: none; stroke: var(--control-border); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .bx .s { fill: none; stroke: var(--canvas); stroke-width: 3.25; stroke-linecap: round; stroke-linejoin: round; }
+  .bx .n { color: var(--canvas); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; z-index: 1; }
+  .bx .great { fill: var(--pen); } .bx .partial { fill: var(--pen-partial); } .bx .missed { fill: var(--pen-missed); }
+  /* The phone at 390 wide: the name on its own line. */
+  .ph { --d: 41px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 357px; max-width: 100%; }
+  .ph .hd { height: 34px; border-bottom: 1px solid var(--ink); display: grid; place-items: center; font-size: 18px; font-weight: 600; }
+  .ph .nm { grid-column: 1 / -1; padding: 8px 0 2px; min-width: 0; } .ph .nm button, .ph .nm b { font-size: 18px; min-height: 28px; } .ph .nm span { font-size: 16px; }
+  .ph .c { height: 48px; border-bottom: 1px solid var(--line); display: grid; place-items: center; }
+  .ph .bx { width: 44px; height: 44px; } .ph .bx .n { font-size: 16px; }
+  .sum { margin: 12px 0 0; color: var(--ink-secondary); font-size: 16px; line-height: 24px; } .sum b { color: var(--ink); font-weight: 600; }
+
+  /* The food's page, its plan at the modal's compact sizes (K330, K406). */
+  .plan { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 24px 20px; width: 560px; max-width: 100%; display: grid; gap: 12px; font-size: 16px; line-height: 24px; box-sizing: border-box; margin-top: 20px; }
+  .plan .ty { color: var(--ink-secondary); margin: 0; } .plan .tt { font: 600 28px/34px var(--font-serif); margin: 0; }
+  .plan h4 { font-size: 18px; line-height: 24px; margin: 8px 0 0; font-weight: 600; }
+  .nums { display: flex; flex-wrap: wrap; gap: 8px 16px; } .nums label { display: grid; gap: 4px; font-weight: 600; }
+  .nums input { box-sizing: border-box; height: 36px; border: 1px solid var(--control-border); border-radius: 4px; padding: 0 10px; font: 400 16px var(--font-sans); width: 92px; background: var(--panel); color: var(--ink); } .nums .w input { width: 120px; }
+  .ln { display: grid; grid-template-columns: 112px 1fr; gap: 6px 12px; align-items: center; font-weight: 600; }
+  .seg { display: inline-flex; flex-wrap: wrap; justify-self: start; border: 1px solid var(--control-border); border-radius: 6px; background: var(--panel); }
+  .seg button { height: 34px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 600 16px var(--font-sans); cursor: pointer; white-space: nowrap; }
+  .seg button:hover { background: var(--tile); } .seg button[aria-pressed="true"] { background: var(--tile-hover); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .hint { margin: 0; color: var(--ink-secondary); }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+  .bar fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .bar legend { float: left; margin-right: 8px; font-weight: 600; }
+  .bar button { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 4px; background: var(--panel); color: var(--ink); cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--tile-hover); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  @media (max-width: 700px) { .pane { padding: 12px 6px; } .plan { padding: 14px 14px 18px; } .seg button { height: 44px; padding: 0 10px; } .nums input { height: 44px; } [data-live="wk"], [data-live="wk"] + br { display: none; } }
+  @media (max-width: 560px) { .ln { grid-template-columns: 1fr; } }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-28 · Tracker</p>
+    <h1 class="title-1">Foods: yes or no, a traffic light, or a count</h1>
+    <p class="body">Each food’s page gets a Measure choice, as an exercise has. Yes or no is a tick or a cross. Traffic light is good, in between or bad. Count is a number a day with a target, such as 5 cups.</p>
+    <p class="body">The foods you have now start as Yes or no and keep their marks. An empty box still means nothing was logged.</p>
+  </header>
+
+  <section class="option" id="try" aria-labelledby="try-h">
+    <h2 class="title-2" id="try-h">Try it</h2>
+    <p class="body">Press a box to step it on. Hold it to step back. Press a food’s name to open its plan under the week, then change its Measure. The daily goal here is 2 foods, and a day that meets it turns green.</p>
+    <div class="bar" id="bar"></div>
+    <div class="panes">
+      <div class="pane" data-theme="light"><p class="label pane-label">Light</p><div class="stage" data-live="wk"></div><br><div class="stage" data-live="ph"></div><div data-plan></div></div>
+      <div class="pane" data-theme="dark"><p class="label pane-label">Dark</p><div class="stage" data-live="wk"></div><br><div class="stage" data-live="ph"></div><div data-plan></div></div>
+    </div>
+  </section>
+
+  <section class="option" id="q1a" data-recommended aria-labelledby="q1a-h">
+    <h2 class="title-2">1. The traffic light’s box</h2>
+    <div class="option-head"><h3 class="title-3" id="q1a-h" style="margin:0">A. A colour and a symbol</h3><span class="label option-tag">Option A</span></div>
+    <p class="body">Good has a tick, in between a wave, bad a cross. The day still reads without the colour, in print or for someone who can’t tell red from green.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still="look" data-sym="on"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still="look" data-sym="on"></div></div></div>
+  </section>
+  <section class="option" id="q1b" aria-labelledby="q1b-h">
+    <div class="option-head"><h3 class="title-3" id="q1b-h" style="margin:0">B. The colour alone</h3><span class="label option-tag">Option B</span></div>
+    <p class="body">Closer to a real traffic light, and it looks different from Yes or no. The three days differ by colour only.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still="look" data-sym="off"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still="look" data-sym="off"></div></div></div>
+    <ul class="measures caption">
+      <li data-fg="var(--canvas)" data-bg="var(--pen)" data-min="3">Symbol on green</li>
+      <li data-fg="var(--canvas)" data-bg="var(--pen-partial)" data-min="1.5">Symbol on yellow (the app’s limit for a stamped mark, K23)</li>
+      <li data-fg="var(--canvas)" data-bg="var(--pen-missed)" data-min="3">Symbol on red</li>
+    </ul>
+  </section>
+
+  <section class="option" id="q2a" data-recommended aria-labelledby="q2a-h">
+    <h2 class="title-2">2. What counts towards the goals</h2>
+    <p class="body">The same week, counted two ways. A cross or a red day never counts.</p>
+    <div class="option-head"><h3 class="title-3" id="q2a-h" style="margin:0">A. Only green</h3><span class="label option-tag">Option A</span></div>
+    <p class="body">A tick, a good day, or a count that reached its target. “Vegetables 7 times a week” then means seven good days.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still="count" data-rule="green"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still="count" data-rule="green"></div></div></div>
+  </section>
+  <section class="option" id="q2b" aria-labelledby="q2b-h">
+    <div class="option-head"><h3 class="title-3" id="q2b-h" style="margin:0">B. Green and yellow</h3><span class="label option-tag">Option B</span></div>
+    <p class="body">An in-between day counts too, and so does 1 cup of 5. It is kinder, and the target matters less.</p>
+    <div class="panes"><div class="pane" data-theme="light"><div class="stage" data-still="count" data-rule="amber"></div></div><div class="pane" data-theme="dark"><div class="stage" data-still="count" data-rule="amber"></div></div></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const BOX = 'M6.5 4.8C12.5 4.3 23.5 4.6 30.2 4.9C31.4 5 31.6 6.1 31.5 7.2C31.2 13.5 31.4 22.5 31.2 29.4C31.2 30.6 30.3 31.3 29.1 31.3C22.5 31.6 13 31.2 6.6 31.4C5.4 31.4 4.7 30.6 4.7 29.4C4.6 22.8 4.9 13 4.6 6.8C4.6 5.6 5.4 4.9 6.5 4.8Z', SOLID = 'M5.8 33.2C5.2 33 4.9 32.7 4.9 32.4C4.9 31.9 4.6 31.8 3.3 31.7C2 31.6 1.9 31.6 1.6 31.1C1.4 30.8 1.3 30.2 1.3 29.7C1.2 29.4 1.6 29.1 2.2 29C2.5 29 2.7 29 2.8 28.9C2.9 28.8 3.1 28.7 3.2 28.7C3.6 28.7 3.7 28.5 3.5 27.6C3.4 26.8 3.5 23.7 3.6 23.3C3.6 23.3 3.7 23 3.7 22.7C3.8 22.2 3.8 22 3.9 21.3C4 20.8 4.1 20.7 4.3 20.6C4.4 20.5 4.5 20.4 4.5 20.1C4.5 19.8 4.5 19.7 4.8 19.6C5.2 19.4 5.2 17.9 4.8 17.3C4.7 17.1 4.6 16.2 4.6 16C4.7 15.9 4.7 15.8 4.6 15.7C4.6 15.5 4.6 15.2 4.6 14C4.6 12.5 4.5 12.3 4.3 12.3C4 12.3 3.4 9.5 3.5 8.4C3.5 8.2 3.5 7.9 3.4 7.2C3.3 6.3 3.3 6 3.5 5.6C3.7 5 4.1 4.8 4.5 5C4.8 5.3 6 5.3 6.2 5C6.4 4.9 6.4 4.9 6.7 4.8C6.9 4.8 7 4.8 7.2 4.7C7.4 4.6 7.4 4.6 7.9 4.6C8.2 4.6 9 4.7 9.7 4.7C10.3 4.7 11 4.7 11.2 4.7C11.4 4.7 11.9 4.8 12.3 4.8C12.7 4.8 13.3 4.8 13.6 4.8C14 4.9 14.4 4.9 14.9 4.9C15.6 4.8 16.1 4.9 16.3 5.1C16.4 5.1 16.6 5.2 16.7 5.2C16.9 5.2 17 5.3 17.1 5.3C17.4 5.5 18.1 5.5 18.3 5.3C18.6 5.1 18.8 5.1 19.1 5.3C19.4 5.5 21.7 5.5 23.8 5.2C25.2 5.1 25.5 5.1 26.9 5.1C27.8 5.1 28.9 5.1 29.5 5.1C30.5 5.1 30.5 5.1 30.8 5.2C30.9 5.3 31.1 5.4 31.2 5.4C31.2 5.3 31.4 5.4 31.5 5.5C31.6 5.6 31.7 5.8 31.8 5.8C32.1 6 32.2 6.9 32.1 7.6C31.9 8.1 31.9 8.3 32 8.6C32.1 8.6 32.2 8.9 32.3 9.1C32.7 9.9 33.2 12.2 33.1 13.3C33.1 13.8 33 14.8 33 15.4C32.9 16.1 32.9 16.7 32.9 16.9C32.8 17 32.8 17.6 32.7 18.1C32.6 18.7 32.6 19.2 32.5 19.3C32.5 19.4 32.4 20.2 32.3 21C32.2 21.9 32.1 22.6 32.1 22.7C32.1 22.8 32 23.3 32 23.8C32 24.2 31.9 24.7 31.9 24.8C31.8 25 31.7 25.5 31.7 26.1C31.6 26.5 31.6 26.8 31.5 27C31.2 27.7 31.2 27.7 31 27.8C30.6 27.9 30.5 28.6 30.7 29.1C31.1 29.8 31 31.1 30.5 31.1C30.4 31.1 30.3 31.3 30.2 31.5C30.2 31.6 30 32.1 29.9 32.2C29.4 32.5 27.6 32.4 26.2 32.1C25.9 32 25.6 32 25.4 31.9C24.5 31.8 24.3 31.8 23.8 31.8C23.4 31.7 23 31.7 22.9 31.7C22.7 31.6 22.3 31.6 22 31.6C21.6 31.6 21.2 31.5 21.1 31.5C20.9 31.4 20.8 31.4 20.3 31.5C19.9 31.5 19.7 31.5 19.4 31.5C18.9 31.3 18.7 31.3 18.1 31.4C17.3 31.5 17.2 31.5 16.8 31.3C16.5 31.2 16.5 31.2 15.6 31.2C14.4 31.3 14.4 31.3 14.2 31.1C14 31 12.6 30.9 11.6 31.1C11.3 31.1 10.7 31.1 10.3 31.2C9.3 31.2 8.9 31.2 8.6 31.4C8.5 31.4 8.3 31.5 8.2 31.5C8 31.5 8 31.5 7.7 31.8C7.7 31.9 7.6 31.9 7.6 32C7.6 32 7.5 32.1 7.5 32.2C7.4 32.6 7.1 33 6.7 33.2C6.3 33.4 6.3 33.4 5.8 33.2Z'
+  const SYM = { great: 'M8.6 18.2C10.6 19.9 12.6 22.4 14.6 25.9C15 26.6 15.6 26.6 16 25.9C19.4 19.2 24.6 11.6 31.6 5.2', partial: 'M8.2 20.6C9.6 15.2 13.8 14.4 17.4 18C21 21.6 25.6 21.8 27.8 15.6', missed: 'M10.2 10.4C14.8 14.6 20.8 20.6 26 26.2M26.2 9.8C21 14.8 15 20.8 9.8 26' }
+  const D = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  const FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const MEASURES = [['yes', 'Yes or no'], ['light', 'Traffic light'], ['count', 'Count']]
+  const CYCLE = { yes: ['great', 'missed'], light: ['great', 'partial', 'missed'] }
+  const SAY = { yes: { great: 'yes', missed: 'no' }, light: { great: 'good', partial: 'in between', missed: 'bad' } }
+  const HINT = { yes: 'A press gives a tick, then a cross, then empty.', light: 'A press gives good, in between, bad, then empty.', count: 'Each press adds one. The box is yellow until the target, then green.' }
+  const G = 'great', P = 'partial', X = 'missed', _ = null
+  const foods = () => [
+    { n: 'Vegetables', m: 'light', goal: 7, day: 3, unit: 'portions', v: [G, P, _, _, _, _, _] },
+    { n: 'Water', m: 'count', goal: 7, day: 5, unit: 'cups', v: [5, 3, _, _, _, _, _] },
+    { n: 'Fish', m: 'yes', goal: 2, day: 1, unit: 'portions', v: [X, G, _, _, _, _, _] },
+  ]
+  const still = () => { const f = foods(); f[0].v = [G, P, G, X, P, G, _]; f[1].v = [5, 5, 3, 6, 5, 2, _]; f[2].v = [X, G, X, X, G, X, _]; return f }
+  const kindOf = (f, v) => (v === null ? null : f.m === 'count' ? (v >= f.day ? G : P) : v)
+  const counts = (f, v, rule) => { const k = kindOf(f, v); return k === G || (k === P && rule === 'amber') }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const narrow = matchMedia('(max-width: 700px)').matches
+
+  const draw = (el, fs, o) => {
+    const kind = o.kind || (narrow ? 'ph' : 'wk')
+    const met = D.map((_d, i) => fs.filter((f) => counts(f, f.v[i], o.rule)).length >= 2)
+    const box = (f, r, i) => {
+      const v = f.v[i], k = kindOf(f, v)
+      const sym = k && f.m !== 'count' && (f.m === 'yes' || o.sym === 'on')
+      const say = v === null ? 'empty' : f.m === 'count' ? `${v} of ${f.day} ${f.unit}` : SAY[f.m][v]
+      return `<div class="c"><button type="button" class="bx" data-r="${r}" data-i="${i}"${o.live ? '' : ' disabled'} aria-label="${esc(`${f.n}, ${FULL[i]}, ${say}`)}"><svg viewBox="0 0 36 36" aria-hidden="true">${k ? `<path class="${k}" fill-rule="evenodd" d="${SOLID}"/>` : ''}${sym ? `<path class="s" d="${SYM[k]}"/>` : ''}<path class="o" d="${BOX}"/></svg>${k && f.m === 'count' ? `<span class="n">${v}</span>` : ''}</button></div>`
+    }
+    const head = D.map((d, i) => `<div class="hd${met[i] ? ' met' : ''}"><span>${d}</span></div>`).join('')
+    const chip = (f) => (f.m === 'count' ? `<span>${f.day} ${esc(f.unit)} a day</span>` : '')
+    const name = (f, r) => (o.live ? `<div><button type="button" data-open="${r}">${esc(f.n)}</button>${chip(f)}</div>` : `<div><b>${esc(f.n)}</b>${chip(f)}</div>`)
+    el.innerHTML = `<div class="${kind}">${kind === 'wk' ? '<div class="hd"></div>' : ''}${head}${fs.map((f, r) => `<div class="nm">${name(f, r)}</div>${D.map((_d, i) => box(f, r, i)).join('')}`).join('')}</div>` + (o.sum ? `<p class="sum">${fs.map((f) => `${esc(f.n)} <b>${f.v.filter((v) => counts(f, v, o.rule)).length} of ${f.goal}</b>`).join(' · ')} · Days that met the daily goal: <b>${met.filter(Boolean).length}</b></p>` : '')
+  }
+
+  for (const el of document.querySelectorAll('[data-still]')) draw(el, still(), { rule: el.dataset.rule || 'green', sym: el.dataset.sym || 'on', sum: el.dataset.still === 'count' })
+
+  const s = { sym: 'on', rule: 'green', open: 1, fs: foods() }
+  const live = () => document.querySelectorAll('[data-live]').forEach((el) => draw(el, s.fs, { ...s, kind: el.dataset.live, live: true, sum: true }))
+  const plans = () => document.querySelectorAll('[data-plan]').forEach((el) => {
+    const f = s.fs[s.open]
+    const num = (k, l, c = '') => `<label class="${c}">${l}<input data-f="${k}" ${k === 'unit' ? 'maxlength="20"' : 'inputmode="numeric" maxlength="2"'} value="${esc(f[k])}"></label>`
+    el.innerHTML = `<div class="plan"><div><p class="ty">Food</p><p class="tt">${esc(f.n)}</p></div><h4>This week’s plan</h4><div class="nums">${f.m === 'count' ? num('day', 'A day') + num('unit', 'Unit', 'w') : ''}${num('goal', 'Times a week', 'w')}</div><div class="ln">Measure<div class="seg" role="group" aria-label="Measure">${MEASURES.map(([v, l]) => `<button type="button" data-m="${v}" aria-pressed="${f.m === v}">${l}</button>`).join('')}</div></div><p class="hint">${HINT[f.m]}</p></div>`
+  })
+  const GROUPS = [['Traffic light', 'sym', [['on', 'With symbols'], ['off', 'Colour alone']]], ['Counts', 'rule', [['green', 'Only green'], ['amber', 'Green and yellow']]]]
+  const bar = document.getElementById('bar')
+  const drawBar = () => { bar.innerHTML = GROUPS.map(([l, k, o]) => `<fieldset><legend>${l}</legend>${o.map(([v, n]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${s[k] === v}">${n}</button>`).join('')}</fieldset>`).join('') }
+  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const { k, v } = b.dataset; s[k] = v; drawBar(); live(); bar.querySelector(`[data-k="${k}"][data-v="${v}"]`).focus({ preventScroll: true }) })
+
+  const step = (r, i, way) => {
+    const f = s.fs[r], v = f.v[i]
+    if (f.m === 'count') { const n = (v || 0) + way; f.v[i] = n < 1 ? null : Math.min(n, 20) }
+    else { const c = [null, ...CYCLE[f.m]]; f.v[i] = c[(c.indexOf(v) + way + c.length) % c.length] }
+  }
+  const root = document.getElementById('try')
+  let timer = 0, held = false
+  const press = (b, way) => { const el = b.closest('[data-live]'), { r, i } = b.dataset; step(Number(r), Number(i), way); live(); el.querySelector(`.bx[data-r="${r}"][data-i="${i}"]`).focus({ preventScroll: true }) }
+  root.addEventListener('pointerdown', (e) => { held = false; clearTimeout(timer); const b = e.target.closest('.bx'); if (b) timer = setTimeout(() => { held = true; press(b, -1) }, 500) })
+  for (const t of ['pointerup', 'pointercancel']) root.addEventListener(t, () => clearTimeout(timer))
+  root.addEventListener('contextmenu', (e) => { if (e.target.closest('.bx')) e.preventDefault() })
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('.bx')
+    if (b) { if (held) { held = false; return } press(b, 1); return }
+    const o = e.target.closest('[data-open]')
+    if (o) { s.open = Number(o.dataset.open); plans(); o.closest('.pane').querySelector('.plan').scrollIntoView({ block: 'nearest' }); return }
+    const m = e.target.closest('[data-m]')
+    if (m) {
+      const f = s.fs[s.open], at = m.closest('[data-plan]'), was = f.m, now = m.dataset.m
+      f.v = f.v.map((v) => { if (v === null || was === now) return v; const k = kindOf(f, v); return now === 'count' ? (k === G ? f.day : null) : now === 'yes' && k === P ? null : k })
+      f.m = now; plans(); live(); at.querySelector(`[data-m="${now}"]`).focus({ preventScroll: true })
+    }
+  })
+  root.addEventListener('keydown', (e) => { const b = e.target.closest('.bx'); if (b && e.key === 'Backspace') { e.preventDefault(); press(b, -1) } })
+  root.addEventListener('change', (e) => { const k = e.target.dataset.f; if (!k) return; const f = s.fs[s.open]; if (k === 'unit') f.unit = e.target.value.trim() || f.unit; else { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= (k === 'goal' ? 7 : 20)) f[k] = n } plans(); live() })
+  drawBar(); live(); plans()
+})()
+</script>
+<script>
+  // Measures: for each <li data-fg data-bg data-min>, the WCAG contrast of the two colours in each
+  // theme, resolved inside the option (so --candidate-* values apply), written after the label.
+  (() => {
+    const rgb = (value, scope, theme) => {
+      const probe = document.createElement('span')
+      probe.dataset.theme = theme
+      probe.style.color = value
+      scope.append(probe)
+      const parts = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)
+      probe.remove()
+      return parts.slice(0, 3)
+    }
+    const lum = ([r, g, b]) => [r, g, b]
+      .map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+    for (const li of document.querySelectorAll('.measures li[data-fg]')) {
+      const scope = li.closest('.option') || document.body
+      const min = Number(li.dataset.min || 0)
+      const results = ['light', 'dark'].map((theme) => {
+        const r = ratio(rgb(li.dataset.fg, scope, theme), rgb(li.dataset.bg, scope, theme))
+        return { theme, r, ok: !min || r >= min }
+      })
+      li.dataset.pass = results.every((x) => x.ok) ? 'yes' : 'no'
+      li.append(`: ${results.map((x) => `${x.theme} ${x.r.toFixed(1)}:1${x.ok ? '' : ' (below ' + min + ':1)'}`).join(', ')}`)
+    }
+  })()
+</script>
+
