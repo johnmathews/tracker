@@ -45,7 +45,9 @@ import {
   DEFAULT_NAME_SIZE,
   DEFAULT_SIDEBAR_SIZE,
   DEFAULT_UI_SIZE,
+  DEFAULT_WHEEL_CLICKS,
   isTextSize,
+  isWheelClicks,
   type WeekView,
   parsePressAnimation,
 } from '@/lib/storage'
@@ -199,6 +201,9 @@ export const usePlannerStore = defineStore('planner', () => {
   /** The whole interface's size on a laptop or desktop (Settings › Labs, K410), the same way. */
   const uiSize = ref(DEFAULT_UI_SIZE)
   const uiSizeKnown = ref(false)
+  /** The wheel clicks that move on to the next tracker (Settings › Labs, K420), the same way. */
+  const wheelClicks = ref(DEFAULT_WHEEL_CLICKS)
+  const wheelClicksKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
@@ -587,6 +592,10 @@ export const usePlannerStore = defineStore('planner', () => {
       uiSize.value = settings.uiSize
       uiSizeKnown.value = true
     }
+    if (settings?.wheelClicks !== undefined) {
+      wheelClicks.value = settings.wheelClicks
+      wheelClicksKnown.value = true
+    }
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -632,6 +641,8 @@ export const usePlannerStore = defineStore('planner', () => {
     sidebarSizeKnown.value = false
     uiSize.value = DEFAULT_UI_SIZE
     uiSizeKnown.value = false
+    wheelClicks.value = DEFAULT_WHEEL_CLICKS
+    wheelClicksKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -758,6 +769,13 @@ export const usePlannerStore = defineStore('planner', () => {
     uiSizeKnown.value = true
     settingsSaved.value = true
   }
+  /** The wheel clicks that move on to the next tracker, from Settings › Labs (K420); it syncs. */
+  function setWheelClicks(next: number): void {
+    if (!isWheelClicks(next) || (wheelClicksKnown.value && next === wheelClicks.value)) return
+    wheelClicks.value = next
+    wheelClicksKnown.value = true
+    settingsSaved.value = true
+  }
   function setTheme(next: Theme): void {
     theme.value = next
   }
@@ -797,6 +815,7 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(nameSizeKnown.value ? { nameSize: nameSize.value } : {}),
       ...(sidebarSizeKnown.value ? { sidebarSize: sidebarSize.value } : {}),
       ...(uiSizeKnown.value ? { uiSize: uiSize.value } : {}),
+      ...(wheelClicksKnown.value ? { wheelClicks: wheelClicks.value } : {}),
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -890,7 +909,10 @@ export const usePlannerStore = defineStore('planner', () => {
     setSidebarSize,
     uiSize,
     uiSizeKnown,
+    wheelClicks,
+    wheelClicksKnown,
     setUiSize,
+    setWheelClicks,
     otherWeek,
     windowLength,
     rolling,

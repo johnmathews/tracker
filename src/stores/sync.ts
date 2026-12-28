@@ -753,6 +753,7 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
     bs.nameSize !== ls.nameSize ||
     bs.sidebarSize !== ls.sidebarSize ||
     bs.uiSize !== ls.uiSize ||
+    bs.wheelClicks !== ls.wheelClicks ||
     bs.goals !== ls.goals ||
     bs.limits !== ls.limits ||
     // No key and `{}` are both every page as it comes (K66).
@@ -1025,6 +1026,10 @@ export const useSyncStore = defineStore('sync', () => {
   function recommendedColour(): Pick<KnownSettings, 'recommendedColour'> {
     return planner.recommendedColourKnown ? { recommendedColour: planner.recommendedColour } : {}
   }
+  /** The wheel clicks that change tracker to send and compare (K420), once known. */
+  function wheelClicks(): Pick<KnownSettings, 'wheelClicks'> {
+    return planner.wheelClicksKnown ? { wheelClicks: planner.wheelClicks } : {}
+  }
   /** The text sizes (K391) and the interface's (K410) to send and compare, each once known. */
   function sizes(): Pick<KnownSettings, 'nameSize' | 'sidebarSize' | 'uiSize'> {
     return {
@@ -1074,6 +1079,7 @@ export const useSyncStore = defineStore('sync', () => {
         ...headerLabs(),
         ...recommendedColour(),
         ...sizes(),
+        ...wheelClicks(),
         goals: planner.goals,
         limits: planner.limits,
         itemSections: planner.itemSections,
@@ -1422,6 +1428,7 @@ export const useSyncStore = defineStore('sync', () => {
       ...headerLabs(),
       ...recommendedColour(),
       ...sizes(),
+      ...wheelClicks(),
       ...(planner.goalsKnown ? { goals: planner.goals } : {}),
       ...(planner.limitsKnown ? { limits: planner.limits } : {}),
     })
@@ -1967,6 +1974,8 @@ export const useSyncStore = defineStore('sync', () => {
         planner.sidebarSizeKnown,
         planner.uiSize,
         planner.uiSizeKnown,
+        planner.wheelClicks,
+        planner.wheelClicksKnown,
         planner.goals,
         planner.limits,
         planner.itemSections,

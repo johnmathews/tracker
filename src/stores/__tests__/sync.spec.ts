@@ -998,6 +998,23 @@ describe('sync', () => {
     })
   })
 
+  describe('Wheel clicks (K420)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+
+    it('sends the clicks once picked and caches them; another device then reads them', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setWheelClicks(2)
+      await settle()
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, wheelClicks: 2, itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, wheelClicks: 2 })
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect(other.planner.wheelClicks).toBe(2)
+    })
+  })
+
   describe('Interface size (K410)', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
 
@@ -2362,6 +2379,16 @@ describe('diff', () => {
     expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
     const base = empty()
     base.settings.recommendedColour = 'violet'
+    expect(diff(base, on)).toEqual([{ kind: 'settings' }])
+    expect(diff(on, structuredClone(on))).toEqual([])
+  })
+
+  it('finds changed wheel clicks, and a first pick (K420)', () => {
+    const on = empty()
+    on.settings.wheelClicks = 2
+    expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.wheelClicks = 3
     expect(diff(base, on)).toEqual([{ kind: 'settings' }])
     expect(diff(on, structuredClone(on))).toEqual([])
   })

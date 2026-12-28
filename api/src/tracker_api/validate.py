@@ -364,6 +364,9 @@ RECOMMENDED_COLOURS: tuple[RecommendedColour, ...] = (
 #: A text size (the Labs tab, K391): a whole percent of the size the text had, from 70 to 110.
 MIN_TEXT_SIZE = 70
 MAX_TEXT_SIZE = 110
+#: The clicks of a mouse wheel that move on to the next tracker (K420), the app's range.
+MIN_WHEEL_CLICKS = 1
+MAX_WHEEL_CLICKS = 6
 
 
 class Portable(TypedDict):
@@ -434,6 +437,9 @@ class Portable(TypedDict):
     #: The size of the whole interface on a laptop or desktop (the Labs tab, K410): a whole percent,
     #: in the text sizes' range. Left out where it isn't known: the app then uses 100.
     uiSize: NotRequired[int]
+    #: How many clicks of a mouse wheel, at a tracker's edge, move on to the next (the Labs tab,
+    #: K420): a whole number, 1 to 6. Left out where it isn't known: the app then uses 3.
+    wheelClicks: NotRequired[int]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]
 
@@ -1645,6 +1651,13 @@ def is_text_size(v: object) -> TypeIs[int]:
     return isinstance(v, int) and not isinstance(v, bool) and MIN_TEXT_SIZE <= v <= MAX_TEXT_SIZE
 
 
+def is_wheel_clicks(v: object) -> TypeIs[int]:
+    """A whole number from MIN_WHEEL_CLICKS to MAX_WHEEL_CLICKS; a boolean is not a number here."""
+    return (
+        isinstance(v, int) and not isinstance(v, bool) and MIN_WHEEL_CLICKS <= v <= MAX_WHEEL_CLICKS
+    )
+
+
 def is_today_border(v: object) -> TypeIs[TodayBorder]:
     return isinstance(v, str) and v in TODAY_BORDERS
 
@@ -1728,6 +1741,9 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     ui_size = v.get("uiSize")
     if is_text_size(ui_size):
         out["uiSize"] = ui_size
+    wheel_clicks = v.get("wheelClicks")
+    if is_wheel_clicks(wheel_clicks):
+        out["wheelClicks"] = wheel_clicks
     item_sections = normalise_item_sections(v.get("itemSections"))
     if item_sections:
         out["itemSections"] = item_sections

@@ -20,6 +20,7 @@ import {
   isGroupLayout,
   isSectionLook,
   isTextSize,
+  isWheelClicks,
   isRecommendedColour,
   isTodayBorder,
   isWeekView,
@@ -769,6 +770,8 @@ export class FakeApi {
         sidebarSize: isTextSize(body.sidebarSize) ? body.sidebarSize : a.settings?.sidebarSize,
         // The interface's size the same way (K410).
         uiSize: isTextSize(body.uiSize) ? body.uiSize : a.settings?.uiSize,
+        // The wheel's clicks the same way (K420).
+        wheelClicks: isWheelClicks(body.wheelClicks) ? body.wheelClicks : a.settings?.wheelClicks,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

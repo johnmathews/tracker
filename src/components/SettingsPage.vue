@@ -22,7 +22,9 @@ import {
   REST_COLOURS,
   REST_LOOKS,
   MAX_TEXT_SIZE,
+  MAX_WHEEL_CLICKS,
   MIN_TEXT_SIZE,
+  MIN_WHEEL_CLICKS,
   GROUP_LAYOUTS,
   SECTION_LOOKS,
   TEXT_SIZE_STEP,
@@ -370,6 +372,14 @@ function applyUiSize(): void {
   waitingUiSize.value = null
 }
 onBeforeUnmount(applyUiSize)
+/**
+ * Wheel clicks to change tracker (K420): how many clicks of a mouse wheel, at a tracker's edge, move
+ * on to the next, saved with the account and in use at the next click.
+ */
+const wheelClicks = computed({
+  get: () => store.wheelClicks,
+  set: (clicks: number) => store.setWheelClicks(clicks),
+})
 /**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
  * RadioCard gives only its options' values, as Theme's SegmentedControl does.
@@ -769,8 +779,8 @@ async function confirmImport(data: ExportData): Promise<void> {
               Labs
             </h2>
             <!-- Designs still being tried: the interface's size on a laptop (K410), and the names'
-                 and the sidebar's shares of it (K391); the activity page's sections, in one of three
-                 looks, and its group; then names under the bar's and the band's icons (K336) and
+                 and the sidebar's shares of it (K391); a mouse wheel's clicks to the next tracker
+                 (K420); the activity page's sections, in one of three looks, and its group; then names under the bar's and the band's icons (K336) and
                  today's highlight (K363), each on its own. -->
             <div class="flex min-w-0 flex-col gap-(--set-gap)">
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
@@ -823,6 +833,24 @@ async function confirmImport(data: ExportData): Promise<void> {
                   data-testid="text-size-hint"
                 >
                   A share of the size they had: 100% is the old size. On a laptop or desktop only.
+                </p>
+              </div>
+              <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+                <Stepper
+                  v-model="wheelClicks"
+                  label="Wheel clicks to change tracker"
+                  lower-label="Fewer wheel clicks"
+                  raise-label="More wheel clicks"
+                  :min="MIN_WHEEL_CLICKS"
+                  :max="MAX_WHEEL_CLICKS"
+                  data-testid="wheel-clicks"
+                />
+                <p
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="wheel-clicks-hint"
+                >
+                  How far to turn a mouse wheel at a tracker’s top or foot before the next or
+                  previous one comes. A trackpad and a touch screen don’t change.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">

@@ -1,4 +1,5 @@
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
+import { DEFAULT_WHEEL_CLICKS } from '@/lib/storage'
 
 /*
  * Edge push (K345), on every tracker, the wrap round included (K92), and in Edit plan (K99). A
@@ -9,7 +10,8 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type Ref } fro
  * runs: the next push takes a new swipe (SwipeWatch: one after a silence, or one begun inside the
  * last one's coasting, never in its first SWIPE_MIN_MS) or a mouse wheel's click (John: "a minimum
  * delay … between swipes for the second swipe to register as a second swipe"). A push is
- * forgotten after EDGE_RESET_MS without one, or when the wheel turns back. A gesture that moves on
+ * forgotten after EDGE_RESET_MS without one, or when the wheel turns back. A mouse wheel's push is
+ * a number of clicks, Settings › Labs › Wheel clicks to change tracker (K420). A gesture that moves on
  * never also scrolls the tracker it lands on. There is no hint: the page just holds while the push
  * builds (John: "a good ui should not require hints"). The wheel's push (a mouse or a trackpad) is
  * useScreenSprint's onWheel. A finger's pull, on a touch screen where the browser snaps (K98), is
@@ -19,8 +21,6 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type Ref } fro
  * taken scrolls its tracker and never leaves it, unless it left the page a pull's distance past the
  * tracker's edge as the finger lifted (overrun).
  */
-/** A mouse wheel's clicks from the edge that move on (K345). */
-export const EDGE_CLICKS = 4
 /** A trackpad's push from the edge that moves on, as a share of the window under the band (K345). */
 export const EDGE_WHEEL_SHARE = 0.3
 /**
@@ -81,10 +81,19 @@ export function slideEase(k: number): number {
   return k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2
 }
 /**
- * A wheel step of this many pixels or more after CLICK_GAP_MS of silence is a mouse wheel's click
- * (K345), as is any step in lines. A trackpad's steps come every frame and are smaller.
+ * A wheel step of CLICK_PX or more, CLICK_QUIET_MS or more after the last, is a mouse wheel's click
+ * (K345, K421), as is any step in lines. John's mouse on a Mac sends one step a click, of 12px
+ * or 13px unless it is turned hard, 33ms apart at the closest (fixtures/mouse-wheel.json). The
+ * trackpad's steps come every 8ms; of the 1255 recorded, each of those 20ms or more after the last
+ * was 4px or less (fixtures/trackpad-swipes.json).
  */
-export const CLICK_PX = 50
+export const CLICK_PX = 10
+export const CLICK_QUIET_MS = 25
+/**
+ * A click under this many pixels may yet be a trackpad swipe's first step (K421): a step of the
+ * same swipe right after it says so, and its pixels then count towards the swipe's push.
+ */
+const SWIPE_START_PX = 50
 
 /** How long the page must stay still before it counts as come to rest. */
 export const REST_MS = 120
@@ -286,16 +295,19 @@ export type EdgeStep = {
   now: number
   /** The window under the band, in pixels. */
   room: number
+  /** The mouse wheel's clicks that move on (K420). */
+  clicks: number
 }
 
 /**
  * A push past a screen's edge (K345), fed the wheel steps that meet an edge. A swipe that moved
  * the page has arrived at the edge (`arrive`): what is left of it, its coasting or a fast spin, is
  * held there and counts for nothing, however it runs. A push starts with a step of another swipe
- * (SwipeWatch), or with a mouse wheel's click (CLICK_PX after CLICK_GAP_MS, or lines), each a
- * push of its own. A push counts a mouse wheel's clicks towards EDGE_CLICKS and a
+ * (SwipeWatch), or with a mouse wheel's click (CLICK_PX after CLICK_QUIET_MS, or lines), each a
+ * push of its own. A push counts a mouse wheel's clicks towards the step's `clicks` (K420) and a
  * trackpad's pixels towards EDGE_WHEEL_SHARE of the window under the band (a click's pixels count
- * only as a click). It moves on once either is reached. A push is forgotten after EDGE_RESET_MS
+ * only as a click, unless it turns out to be a swipe's first step). It moves on once either is
+ * reached. A push is forgotten after EDGE_RESET_MS
  * without a step, when the wheel turns the other way, at another screen's edge, when the gesture
  * moves the page, and once it has moved on.
  */
@@ -307,6 +319,8 @@ export class EdgePush {
   private at = -Infinity
   private sum = 0
   private clicks = 0
+  /** The last step's size if it was a click that may be a swipe's first step, or 0 (K421). */
+  private start = 0
 
   /** Swipe `swipe` moved the page: the rest of it is held at the edge. */
   arrive(swipe: number): void {
@@ -324,6 +338,7 @@ export class EdgePush {
     this.way = 0
     this.sum = 0
     this.clicks = 0
+    this.start = 0
   }
 
   /** One step at an edge, the way past it; true when the push has gone far enough to move on. */
@@ -338,10 +353,21 @@ export class EdgePush {
       this.way = step.way
       this.screen = step.screen
     }
+    const gap = step.now - this.at
     this.at = step.now
-    if (step.click) this.clicks++
-    else this.sum += step.size
-    if (this.clicks < EDGE_CLICKS && this.sum < EDGE_WHEEL_SHARE * step.room) return false
+    if (step.click) {
+      this.clicks++
+      this.start = step.size < SWIPE_START_PX ? step.size : 0
+    } else {
+      this.sum += step.size
+      if (this.start > 0 && gap < CLICK_QUIET_MS) {
+        // The click before was this swipe's first step: pixels, like the rest of it.
+        this.clicks--
+        this.sum += this.start
+      }
+      this.start = 0
+    }
+    if (this.clicks < step.clicks && this.sum < EDGE_WHEEL_SHARE * step.room) return false
     this.forget()
     return true
   }
@@ -992,7 +1018,7 @@ const EVERY_SCREEN = '[data-planner-screen], [data-snap-copy], [data-wrap-copy]'
  * tracker to be invisible … Once a scroll passes resistance and the new tracker becomes the
  * "current tracker" the it should become visible and the previous one become invisible"). The
  * current tracker is the one the band names. A move the script makes commits to the tracker it
- * goes to as it starts (sprintTo: a pull lifting past its threshold, the wheel's fourth click, the
+ * goes to as it starts (sprintTo: a pull lifting past its threshold, the wheel's last click, the
  * swipe that moves on, the arrows, a wrap; glide: the browser's own smooth scroll after a touch),
  * and that tracker stays current until the move lands or stops. Any other scroll (a scrollbar
  * drag, the keyboard, a touch scroll) leaves the tracker on show current (trackerInView), so it
@@ -1521,7 +1547,7 @@ export function sprinting(): boolean {
  * The planner's screens never rest side by side (K38): while `enabled`, the page moves between
  * them in sprints. With a mouse or a trackpad, the edge push (K345): the wheel scrolls inside a
  * screen as usual but stops at its edge, and moves on only on a fresh push from the edge, of
- * EDGE_CLICKS clicks or EDGE_WHEEL_SHARE of the window (EdgePush, edgeOf). At either end the same
+ * `clicks` clicks (K420) or EDGE_WHEEL_SHARE of the window (EdgePush, edgeOf). At either end the same
  * push wraps round to the screen at the other end (K92). A scroll the wheel didn't make (a fling
  * after a finger lifts, a step the browser sent uncancellable) sprints as soon as the line between
  * two screens is a step inside (K45), while it is still moving; a finger on the screen waits until
@@ -1537,7 +1563,10 @@ export function sprinting(): boolean {
  * screen, unless it leaves the page a pull's distance past that screen's edge as it lifts. The
  * screens are the elements matching `[data-planner-screen]`.
  */
-export function useScreenSprint(enabled: Ref<boolean>) {
+export function useScreenSprint(
+  enabled: Ref<boolean>,
+  clicks: Readonly<Ref<number>> = ref(DEFAULT_WHEEL_CLICKS),
+) {
   // The app's screens start afresh: no tracker is current until one shows (K356).
   forgetCurrent()
   let last = 0
@@ -2050,8 +2079,11 @@ export function useScreenSprint(enabled: Ref<boolean>) {
     if (way === 0) return
     const down = way > 0 ? 1 : -1
     // A mouse wheel's click is a push of its own, so each click at an edge pushes; so does each
-    // step of another swipe (EdgePush sees to both).
-    const click = event.deltaMode === 1 || (gap >= CLICK_GAP_MS && size >= CLICK_PX)
+    // step of another swipe (EdgePush sees to both). A spin that scrolled the page is held at the
+    // edge (K345): in lines its clicks still count, in pixels only once it has paused, a new swipe.
+    const click =
+      event.deltaMode === 1 ||
+      (size >= CLICK_PX && gap >= CLICK_QUIET_MS && !edge.holds(swipes.swipe))
     const band = bandHeight()
     const screens = reach(band)
     const y = window.scrollY
@@ -2069,8 +2101,8 @@ export function useScreenSprint(enabled: Ref<boolean>) {
       // At the edge: a push, which moves on once it is big enough.
       const room = window.innerHeight - band
       const swipe = swipes.swipe
-      if (edge.push({ screen: to.screen, way: down, size, click, swipe, now, room }))
-        moveOn(screens, to.screen, down)
+      const step = { screen: to.screen, way: down, size, click, swipe, now, room } as const
+      if (edge.push({ ...step, clicks: clicks.value })) moveOn(screens, to.screen, down)
     }
   }
 

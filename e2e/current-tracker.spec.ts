@@ -582,9 +582,9 @@ test.describe('a laptop, 1280×800', () => {
     await page.mouse.move(640, 400)
   })
 
-  /** One push past an edge (K345): four clicks of a mouse wheel 200ms apart, each tagged. */
+  /** One push past an edge (K345): three clicks of a mouse wheel 200ms apart, each tagged. */
   async function push(page: Page, dy: number): Promise<void> {
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 3; i++) {
       await tag(page, `click ${i}`)
       await page.mouse.wheel(0, dy)
       await page.waitForTimeout(200)
@@ -605,7 +605,7 @@ test.describe('a laptop, 1280×800', () => {
     return look
   }
 
-  test('the wheel’s fourth click moves on: the next tracker shows as the sprint starts, and the old fades during it (K356)', async ({
+  test('the wheel’s third click moves on: the next tracker shows as the sprint starts, and the old fades during it (K356)', async ({
     page,
   }) => {
     await restsOn(page, 'exercise')
@@ -613,9 +613,9 @@ test.describe('a laptop, 1280×800', () => {
     await push(page, 100)
     await still(page)
     const seen = await looks(page)
-    expect(seen.filter((l) => l.tag !== 'click 4').every((l) => l.name === 'exercise')).toBe(true)
+    expect(seen.filter((l) => l.tag !== 'click 3').every((l) => l.name === 'exercise')).toBe(true)
     const look = await switched(page, seen, 'cardio')
-    expect(look.tag).toBe('click 4')
+    expect(look.tag).toBe('click 3')
     expect(seen.some((l) => l.fading.includes('exercise'))).toBe(true)
     expect(others(seen)).toEqual([])
     await restsOn(page, 'cardio')
@@ -634,7 +634,7 @@ test.describe('a laptop, 1280×800', () => {
     await restsOn(page, 'cardio')
   })
 
-  test('round the wrap the copy of the first tracker shows, current from the fourth click (K92, K356)', async ({
+  test('round the wrap the copy of the first tracker shows, current from the third click (K92, K356)', async ({
     page,
   }) => {
     await page.getByTestId('to-cardio').click()
@@ -647,7 +647,7 @@ test.describe('a laptop, 1280×800', () => {
     await still(page)
     const seen = await looks(page)
     const look = seen.find((l) => l.name === 'exercise')!
-    expect(look.tag).toBe('click 4')
+    expect(look.tag).toBe('click 3')
     expect(others(seen)).toEqual([])
     await restsOn(page, 'exercise')
   })

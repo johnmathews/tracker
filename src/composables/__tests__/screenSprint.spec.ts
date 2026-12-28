@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import {
   CLICK_GAP_MS,
-  EDGE_CLICKS,
   EDGE_RESET_MS,
   EDGE_TOUCH_SHARE,
   EDGE_WHEEL_SHARE,
@@ -62,6 +61,8 @@ import {
   turnTarget,
   useScreenSprint,
 } from '@/composables/screenSprint'
+import { MAX_WHEEL_CLICKS, MIN_WHEEL_CLICKS } from '@/lib/storage'
+import mouse from './fixtures/mouse-wheel.json'
 import recording from './fixtures/trackpad-swipes.json'
 import phone from './fixtures/phone-touches.json'
 
@@ -666,12 +667,14 @@ describe('MomentumWatch (K95)', () => {
 describe('EdgePush (K345)', () => {
   // An 800px window with no band: a trackpad's push moves on at 240px.
   const room = 800
+  /** The mouse wheel's clicks that move on (K420), three unless a test says. */
+  let needed = 3
   let now = 0
 
   /** A mouse wheel's click at the screen's foot, `wait` ms after the last step. */
   function click(push: EdgePush, wait = 200, way: 1 | -1 = 1, screen = 0): boolean {
     now += wait
-    return push.push({ screen, way, size: 100, click: true, swipe: 1, now, room })
+    return push.push({ screen, way, size: 100, click: true, swipe: 1, now, room, clicks: needed })
   }
   /**
    * A trackpad's steps of swipe `swipe`, `size` px each, 16ms apart; the index of the one that
@@ -680,19 +683,26 @@ describe('EdgePush (K345)', () => {
   function pixels(push: EdgePush, steps: number[], swipe = 1, way: 1 | -1 = 1): number {
     return steps.findIndex((size) => {
       now += 16
-      return push.push({ screen: 0, way, size, click: false, swipe, now, room })
+      return push.push({ screen: 0, way, size, click: false, swipe, now, room, clicks: needed })
     })
   }
 
   beforeEach(() => {
     now = 0
+    needed = 3
   })
 
-  it('moves on at the fourth click of a mouse wheel', () => {
-    const push = new EdgePush()
-    expect([click(push), click(push), click(push)]).toEqual([false, false, false])
-    expect(click(push)).toBe(true)
-    expect(EDGE_CLICKS).toBe(4)
+  it('moves on at the click of a mouse wheel Labs says, from the first to the sixth (K420)', () => {
+    for (needed = MIN_WHEEL_CLICKS; needed <= MAX_WHEEL_CLICKS; needed++) {
+      const push = new EdgePush()
+      const moved = Array.from({ length: needed }, () => click(push))
+      expect(moved.indexOf(true), `${needed} clicks`).toBe(needed - 1)
+    }
+  })
+
+  it('needs as much of a trackpad however many clicks a mouse wheel does (K420)', () => {
+    for (needed of [MIN_WHEEL_CLICKS, MAX_WHEEL_CLICKS])
+      expect(pixels(new EdgePush(), Array<number>(20).fill(20))).toBe(11)
   })
 
   it('moves on once a trackpad has pushed 0.30 of the window under the band', () => {
@@ -704,35 +714,52 @@ describe('EdgePush (K345)', () => {
 
   it('counts a click’s pixels only as a click, so clicks and pixels never add up', () => {
     const push = new EdgePush()
-    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false) // 3 clicks, 300px
+    for (let i = 0; i < 2; i++) expect(click(push)).toBe(false) // 2 clicks, 200px
     expect(pixels(push, [100, 100])).toBe(-1) // 200px of a trackpad's 240
+  })
+
+  it('counts a click that turns out to be a swipe’s first step as pixels (K421)', () => {
+    const push = new EdgePush()
+    const step = { screen: 0, way: 1, size: 20, swipe: 1, room } as const
+    expect(push.push({ ...step, click: true, now: 0, clicks: 2 })).toBe(false)
+    now = 0
+    // 20px a step: the first counted too, 240px is reached at the 12th step in all.
+    expect(pixels(push, Array<number>(20).fill(20))).toBe(10)
+  })
+
+  it('keeps a click when the next step isn’t right behind it (K421)', () => {
+    const push = new EdgePush()
+    const step = { screen: 0, way: 1, swipe: 1, room, clicks: 2 } as const
+    expect(push.push({ ...step, size: 13, click: true, now: 0 })).toBe(false)
+    expect(push.push({ ...step, size: 4, click: false, now: 200 })).toBe(false)
+    expect(push.push({ ...step, size: 13, click: true, now: 400 })).toBe(true)
   })
 
   it('forgets a push after 650ms without a step', () => {
     const push = new EdgePush()
     expect(EDGE_RESET_MS).toBe(650)
     for (let i = 0; i < 6; i++) expect(click(push, 700)).toBe(false)
-    // 650ms apart is still one push: the last click above, and three more.
-    for (let i = 0; i < 2; i++) expect(click(push, EDGE_RESET_MS)).toBe(false)
+    // 650ms apart is still one push: the last click above, and two more.
+    expect(click(push, EDGE_RESET_MS)).toBe(false)
     expect(click(push, EDGE_RESET_MS)).toBe(true)
   })
 
   it('forgets a push when the wheel turns back, or at another screen’s edge', () => {
     const push = new EdgePush()
-    for (let i = 0; i < 3; i++) click(push)
+    for (let i = 0; i < 2; i++) click(push)
     expect(click(push, 200, -1)).toBe(false) // up: the first click of a push up
-    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false)
+    for (let i = 0; i < 2; i++) expect(click(push)).toBe(false)
     expect(click(push, 200, 1, 1)).toBe(false) // the next screen's edge: a push of its own
     expect(click(push)).toBe(false)
   })
 
   it('starts afresh once it has moved on, or when the gesture moves the page', () => {
     const push = new EdgePush()
-    for (let i = 0; i < 3; i++) click(push)
+    for (let i = 0; i < 2; i++) click(push)
     expect(click(push)).toBe(true)
-    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false)
+    for (let i = 0; i < 2; i++) expect(click(push)).toBe(false)
     push.arrive(1) // the page moved
-    for (let i = 0; i < 3; i++) expect(click(push)).toBe(false)
+    for (let i = 0; i < 2; i++) expect(click(push)).toBe(false)
     expect(click(push)).toBe(true)
   })
 
@@ -758,7 +785,7 @@ describe('EdgePush (K345)', () => {
     push.arrive(1)
     pixels(push, Array<number>(10).fill(40))
     expect(click(push, CLICK_GAP_MS)).toBe(false)
-    for (let i = 0; i < 2; i++) expect(click(push)).toBe(false)
+    expect(click(push)).toBe(false)
     expect(click(push)).toBe(true)
   })
 })
@@ -997,11 +1024,11 @@ describe('useScreenSprint', () => {
   }
 
   const mounted: { unmount(): void }[] = []
-  function holder(enabled = ref(true)) {
+  function holder(enabled = ref(true), clicks?: Ref<number>) {
     const wrapper = mount(
       defineComponent({
         setup() {
-          useScreenSprint(enabled)
+          useScreenSprint(enabled, clicks)
           return () => h('div')
         },
       }),
@@ -2988,10 +3015,10 @@ describe('useScreenSprint', () => {
         wrapper.unmount()
       })
 
-      it('from the foot, three clicks hold and the fourth moves on; a screen that fits needs four too', () => {
+      it('from the foot, two clicks hold and the third moves on; a screen that fits needs three too', () => {
         const wrapper = holder()
         scrollToY(500)
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 2; i++) {
           expect(click().defaultPrevented).toBe(true)
           expect(window.scrollY).toBe(500)
         }
@@ -3000,9 +3027,24 @@ describe('useScreenSprint', () => {
         expect(landed()).toBe(1300)
         const sprints = scrollTo.mock.calls.length
         vi.advanceTimersByTime(EDGE_RESET_MS)
-        for (let i = 0; i < 3; i++) click()
+        for (let i = 0; i < 2; i++) click()
         expect(scrollTo.mock.calls.length).toBe(sprints)
         expect(window.scrollY).toBe(1300)
+        click()
+        expect(landed()).toBe(2100)
+        wrapper.unmount()
+      })
+
+      it('takes as many clicks as Labs says, a change counting from the next click (K420)', () => {
+        const clicks = ref(5)
+        const wrapper = holder(ref(true), clicks)
+        scrollToY(500)
+        for (let i = 0; i < 4; i++) click()
+        expect(scrollTo).not.toHaveBeenCalled()
+        click()
+        expect(landed()).toBe(1300)
+        clicks.value = 1
+        vi.advanceTimersByTime(EDGE_RESET_MS)
         click()
         expect(landed()).toBe(2100)
         wrapper.unmount()
@@ -3020,10 +3062,10 @@ describe('useScreenSprint', () => {
         expect(scrollTo).not.toHaveBeenCalled()
         expect(scrollBy).not.toHaveBeenCalled()
         expect(window.scrollY).toBe(500)
-        // Closed, the wheel is the screens' again: a push of four moves on.
+        // Closed, the wheel is the screens' again: a push of three moves on.
         ask.remove()
         vi.advanceTimersByTime(EDGE_RESET_MS)
-        for (let i = 0; i < 4; i++) click()
+        for (let i = 0; i < 3; i++) click()
         expect(landed()).toBe(1300)
         wrapper.unmount()
       })
@@ -3031,9 +3073,9 @@ describe('useScreenSprint', () => {
       it('starts the count again after a pause of more than 650ms', () => {
         const wrapper = holder()
         scrollToY(1300)
-        for (let i = 0; i < 3; i++) click()
-        click(100, EDGE_RESET_MS + 50) // the first click of a new push
         for (let i = 0; i < 2; i++) click()
+        click(100, EDGE_RESET_MS + 50) // the first click of a new push
+        click()
         expect(scrollTo).not.toHaveBeenCalled()
         click()
         expect(landed()).toBe(2100)
@@ -3043,9 +3085,9 @@ describe('useScreenSprint', () => {
       it('starts the count again when the wheel turns back', () => {
         const wrapper = holder()
         scrollToY(1300)
-        for (let i = 0; i < 3; i++) click()
+        for (let i = 0; i < 2; i++) click()
         click(-100) // up: the first click of a push up
-        for (let i = 0; i < 3; i++) click()
+        for (let i = 0; i < 2; i++) click()
         expect(scrollTo).not.toHaveBeenCalled()
         click()
         expect(landed()).toBe(2100)
@@ -3058,7 +3100,7 @@ describe('useScreenSprint', () => {
         swipe(Array<number>(12).fill(30)) // to the foot, and held there
         expect(window.scrollY).toBe(500)
         click(100, CLICK_GAP_MS + 20) // still inside the gesture's WHEEL_MS, but a click
-        for (let i = 0; i < 2; i++) click()
+        click()
         expect(scrollTo).not.toHaveBeenCalled()
         click()
         expect(landed()).toBe(1300)
@@ -3289,6 +3331,63 @@ describe('useScreenSprint', () => {
           restAt(0)
           expect(replay([...single[0]!, ...single[1]!])).toBe(2)
           expect(window.scrollY).toBe(tops[2])
+          wrapper.unmount()
+        })
+      })
+
+      it('takes no step of a swipe for a mouse wheel’s click, at one click a tracker (K421)', () => {
+        for (const swipe of [...bad, ...single]) {
+          const wrapper = holder(ref(true), ref(1))
+          layout(HEIGHT + 500)
+          restAt(0)
+          // Held at the foot it reaches, as at any count: a click there would move on.
+          expect(replay(swipe)).toBe(0)
+          expect(window.scrollY).toBe(500)
+          wrapper.unmount()
+        }
+      })
+
+      describe('John’s mouse, replayed (K421)', () => {
+        const wheel = mouse.trials as unknown as Record<'slow' | 'normal' | 'push', Step[]>
+
+        it('moves on once for the three clicks John changes tracker with', () => {
+          const wrapper = holder()
+          const tops = layout(HEIGHT)
+          restAt(tops[2]!)
+          expect(replay(wheel.normal.slice(0, 2))).toBe(0)
+          vi.advanceTimersByTime(EDGE_RESET_MS)
+          expect(replay(wheel.normal)).toBe(1)
+          expect(window.scrollY).toBe(tops[1])
+          wrapper.unmount()
+        })
+
+        it('moves on once, and no further, for a hard push of seven', () => {
+          const wrapper = holder()
+          const tops = layout(HEIGHT)
+          restAt(tops[2]!)
+          expect(replay(wheel.push)).toBe(1)
+          expect(window.scrollY).toBe(tops[1])
+          wrapper.unmount()
+        })
+
+        it('counts each click as Labs says, from one to three', () => {
+          for (const needed of [1, 2, 3]) {
+            const wrapper = holder(ref(true), ref(needed))
+            const tops = layout(HEIGHT)
+            restAt(tops[2]!)
+            expect(replay(wheel.normal.slice(0, needed)), `${needed} clicks`).toBe(1)
+            wrapper.unmount()
+          }
+        })
+
+        it('holds a fast spin that scrolled the tracker at its edge, as before', () => {
+          const wrapper = holder(ref(true), ref(1))
+          layout(HEIGHT + 20)
+          restAt(20)
+          // Clicks 50ms apart: the second reaches the top, and the rest of the spin stays there.
+          const spin = Array.from({ length: 12 }, (_, i): Step => [i * 50, -13])
+          expect(replay(spin)).toBe(0)
+          expect(window.scrollY).toBe(0)
           wrapper.unmount()
         })
       })
@@ -3669,8 +3768,8 @@ describe('useScreenSprint', () => {
     it('takes a new gesture after the wheel was still as the next push (K94)', () => {
       const wrapper = holder()
       at(1300)
-      // Four clicks of a mouse wheel: a push past the end (K345).
-      for (let i = 0; i < 3; i++) {
+      // Three clicks of a mouse wheel: a push past the end (K345, K420).
+      for (let i = 0; i < 2; i++) {
         vi.advanceTimersByTime(200)
         wheel(100)
       }
@@ -3722,14 +3821,14 @@ describe('useScreenSprint', () => {
       wrapper.unmount()
     })
 
-    it('counts a wheel’s clicks in lines, and wraps up from the top at the fourth', () => {
+    it('counts a wheel’s clicks in lines, and wraps up from the top at the third', () => {
       const wrapper = holder()
       at(0)
       const line = () =>
         window.dispatchEvent(
           new WheelEvent('wheel', { deltaY: -3, deltaMode: 1, cancelable: true }),
         )
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         vi.advanceTimersByTime(200)
         line()
       }

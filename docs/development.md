@@ -540,7 +540,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   offline before the account has loaded (F17); on a phone both stay pages with the way back by the tracker's name.
 - `current-tracker.spec.ts`: only the current tracker shows (K356, K357), every frame sampled in
   Chromium and WebKit. At rest only the tracker the band names shows, its copies too, and the
-  others take no taps; through a pull, the wheel's fourth click, an arrow and a wrap at no frame are
+  others take no taps; through a pull, the wheel's third click, an arrow and a wrap at no frame are
   two trackers above opacity 0.5 or two rows of day names showing under the band; a pull swaps at
   the threshold with the finger down, back under it and again, a flick from its shorter distance,
   and never for a short pull; a pull's move on and an arrow's slide are eased in and out over half
@@ -557,10 +557,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   foot and its top, never rests showing part of both, and reaches Food (K38, K345); a rotation (and back, and a phone on
   its side) never leaves it resting across two screens (K40); a short trackpad fling reaches
   Cardio before the fling has ended (K45); each resting place is measured from the fixed week's foot
-  (K88). Edge push (K345): a click past a tall tracker's foot rests at the foot; from there three
-  clicks hold and the fourth moves on, and a short tracker needs four too; a pause of more than
-  650ms between clicks, or a wheel turned back, starts the count again; four clicks move once and
-  eight twice, a click made mid-sprint let go (K96); each push the same way moves one screen and
+  (K88). Edge push (K345, K420): a click past a tall tracker's foot rests at the foot; from there two
+  clicks hold and the third moves on, and a short tracker needs three too; Labs' Wheel clicks to
+  change tracker sets the count, kept over a reload; clicks of 13px count too (K421); a pause of more than
+  650ms between clicks, or a wheel turned back, starts the count again; three clicks move once and
+  six twice, a click made mid-sprint let go (K96); each push the same way moves one screen and
   keeps going round (K94); a push the other way at an end wraps back, never swallowed (K89, K92);
   and two swipes move twice, the second made while the first still coasts.
   In Edit plan each screen is at least the window less the bar, a mouse wheel's notches never rest
@@ -861,8 +862,9 @@ listed in [api.md](api.md) §10):
   element in the middle, never across two) and `focusOnScreen` resting the page before focusing
   with `preventScroll`; `screenInView` and `restOnScreen`; `tallAbove`, and a touch from a screen's
   top freeing a tall screen above until the page rests, and the sprint waiting while the page
-  eases under the Edit plan bar (`pageEasing`). Edge push (K345): `EdgePush` moving on at a mouse
-  wheel's fourth click or a trackpad's 0.30 of the window, clicks and pixels never adding up,
+  eases under the Edit plan bar (`pageEasing`). Edge push (K345): `EdgePush` moving on at the mouse
+  wheel's click Labs says, from the first to the sixth (K420), or a trackpad's 0.30 of the window,
+  a swipe's first step never kept as a click, John's mouse (`mouse-wheel.json`) replayed (K421), clicks and pixels never adding up,
   forgetting a push after 650ms, when the wheel turns back or at another screen's edge, holding
   what is left of a gesture that arrived and arming again for a new swipe or a click inside it;
   `SwipeWatch` finding the 13 swipes of John's MacBook recording
@@ -873,7 +875,8 @@ listed in [api.md](api.md) §10):
   between two screens; `pullTarget` at 0.32 of the window (0.12 for a flick of 0.5px/ms), `pullReach` keeping a swap 8px
   longer, `slideEase` and `slideMs` (500ms, longer past about 1.7 windows, K357) and `rubberBand`
   at 0.55 at first; `stuckAt` and the day names over a grid's rows (K344); the
-  composable scrolling a step only to the edge, three clicks held and the fourth moving on, the
+  composable scrolling a step only to the edge, two clicks held and the third moving on, a new
+  count taken from the next click (K420), the
   wrap at 0.30 of the window, and a wheel turned round as a wrap lands taken as a push back; on a
   touch screen the first move past an edge taken and the screens following it damped, the stuck
   day names held, a short pull springing back over 400ms, a pull of 0.32 moving on, up to the top of the
@@ -1173,7 +1176,8 @@ listed in [api.md](api.md) §10):
   Appearance, off by default, with its hint; turned on it saves with the account and survives a
   reload, and an on in the cache shows while the server is out of reach. Labs' Interface size (K410)
   is first, at 100%; each press shows at once and the page resizes 600ms after the last, in one write;
-  closing Settings applies a press still waiting, unless the account has changed. Then Export and Import with Ask's history (the server's conversations in the file, none
+  closing Settings applies a press still waiting, unless the account has changed. Labs' Wheel clicks
+  to change tracker (K420) is at 3, saves each press, and stops at 1 and 6. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,

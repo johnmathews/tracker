@@ -47,6 +47,8 @@ export type Settings = {
   sidebarSize?: number
   /** Settings › Labs › Interface size (K410); left out while unpicked (100). */
   uiSize?: number
+  /** Settings › Labs › Wheel clicks to change tracker (K420); left out while unpicked (3). */
+  wheelClicks?: number
 }
 
 /** The account's settings with Names under the icons on (K336), for `openApp`'s `seed`. */

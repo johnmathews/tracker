@@ -366,6 +366,23 @@ describe('planner store', () => {
     ])
   })
 
+  it('has three wheel clicks until the account’s are known, sends only known ones, and takes none out of range (K420)', () => {
+    const s = usePlannerStore()
+    expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([3, false])
+    expect('wheelClicks' in s.portableSettings()).toBe(false)
+    s.setWheelClicks(2)
+    expect(s.savedSettings()).toMatchObject({ wheelClicks: 2 })
+    for (const other of [0, 7, 2.5, NaN]) s.setWheelClicks(other)
+    expect(s.wheelClicks).toBe(2)
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect(s.wheelClicks).toBe(2)
+    s.adopt({ accent: '#30d158', goals: '', limits: '', wheelClicks: 5 })
+    expect(s.wheelClicks).toBe(5)
+    s.clear()
+    expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([3, false])
+  })
+
   it('has the interface at 100% until the account’s size is known, sends only a known one, and takes none out of range (K410)', () => {
     const s = usePlannerStore()
     expect([s.uiSize, s.uiSizeKnown]).toEqual([100, false])

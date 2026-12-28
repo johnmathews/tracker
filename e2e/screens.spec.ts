@@ -2,10 +2,18 @@
 // as usual, but the page never comes to rest showing part of two sections at once. There are
 // one per tracker; a new account's are Strength, Cardio and Food (K90, K123).
 import { expect, test, type Page } from '@playwright/test'
-import { closeActivity, openApp, openSidebar, settle, sidebarSettled } from './support'
+import {
+  closeActivity,
+  expectNoAxeViolations,
+  openApp,
+  openSidebar,
+  settle,
+  sidebarSettled,
+  type MockState,
+} from './support'
 
 test.use({ viewport: { width: 1280, height: 800 } })
-// Wheel clicks 700ms apart, each left to settle, and pushes of four clicks (K345).
+// Wheel clicks 700ms apart, each left to settle, and pushes of three clicks (K345, K420).
 test.setTimeout(90_000)
 
 /**
@@ -90,9 +98,9 @@ async function clicks(page: Page, n: number, dy: number, every = 300): Promise<n
   return at
 }
 
-/** One push past an edge (K345): four clicks 200ms apart, then the sprint's landing. */
+/** One push past an edge (K345): three clicks 200ms apart, then the sprint's landing. */
 async function push(page: Page, dy: number): Promise<number> {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     await page.mouse.wheel(0, dy)
     await page.waitForTimeout(200)
   }
@@ -189,7 +197,7 @@ test('a click past a tall tracker’s foot rests at the foot (K345)', async ({ p
   expect(next).toBeGreaterThanOrEqual(-1)
 })
 
-test('from a tall tracker’s foot, three clicks hold and the fourth moves on (K345)', async ({
+test('from a tall tracker’s foot, two clicks hold and the third moves on (K345, K420)', async ({
   page,
 }) => {
   await openApp(page, { moreExercises: 10 })
@@ -198,22 +206,64 @@ test('from a tall tracker’s foot, three clicks hold and the fourth moves on (K
   const cardio = await reach(page, 'cardio')
   await clicks(page, Math.ceil(ex.foot / 100), 100)
   expect(await scrollTop(page)).toBe(ex.foot)
-  expect(await clicks(page, 3, 100)).toEqual([ex.foot, ex.foot, ex.foot])
+  expect(await clicks(page, 2, 100)).toEqual([ex.foot, ex.foot])
   await clicks(page, 1, 100)
   await page.waitForTimeout(500)
   expect(await scrollTop(page)).toBe(cardio.rest)
 })
 
-test('a short tracker needs four clicks too (K345)', async ({ page }) => {
+test('a short tracker needs three clicks too (K345, K420)', async ({ page }) => {
   await openApp(page)
   await page.mouse.move(640, 400)
   const ex = await reach(page, 'exercise')
   const cardio = await reach(page, 'cardio')
   expect(ex.foot).toBe(ex.rest)
-  expect(await clicks(page, 3, 100)).toEqual([ex.rest, ex.rest, ex.rest])
+  expect(await clicks(page, 2, 100)).toEqual([ex.rest, ex.rest])
   await clicks(page, 1, 100)
   await page.waitForTimeout(500)
   expect(await scrollTop(page)).toBe(cardio.rest)
+})
+
+test('Settings › Labs › Wheel clicks to change tracker sets the count, kept over a reload (K420)', async ({
+  page,
+}) => {
+  const s = (await openApp(page)) as MockState
+  await page.goto('/#/settings/labs')
+  await settle(page)
+  const count = page.getByRole('spinbutton', { name: 'Wheel clicks to change tracker' })
+  await expect(count).toHaveValue('3')
+  await page.getByRole('button', { name: 'Fewer wheel clicks' }).click()
+  await expect(count).toHaveValue('2')
+  await expect.poll(() => s.settings).toMatchObject({ wheelClicks: 2 })
+  await expectNoAxeViolations(page)
+
+  await page.goto('/')
+  await page.reload()
+  await settle(page)
+  await page.mouse.move(640, 400)
+  const ex = await reach(page, 'exercise')
+  const cardio = await reach(page, 'cardio')
+  expect(await clicks(page, 1, 100)).toEqual([ex.rest])
+  await clicks(page, 1, 100)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(cardio.rest)
+})
+
+test('a mouse on a Mac, 13px a click, needs three clicks too, down and up (K421)', async ({
+  page,
+}) => {
+  await openApp(page)
+  await page.mouse.move(640, 400)
+  const ex = await reach(page, 'exercise')
+  const cardio = await reach(page, 'cardio')
+  expect(await clicks(page, 2, 13)).toEqual([ex.rest, ex.rest])
+  await clicks(page, 1, 13)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(cardio.rest)
+  expect(await clicks(page, 2, -13)).toEqual([cardio.rest, cardio.rest])
+  await clicks(page, 1, -13)
+  await page.waitForTimeout(500)
+  expect(await scrollTop(page)).toBe(ex.rest)
 })
 
 test('a pause of more than 650ms between clicks starts the count again (K345)', async ({
@@ -223,9 +273,9 @@ test('a pause of more than 650ms between clicks starts the count again (K345)', 
   await page.mouse.move(640, 400)
   const ex = await reach(page, 'exercise')
   const cardio = await reach(page, 'cardio')
-  await clicks(page, 3, 100)
+  await clicks(page, 2, 100)
   await page.waitForTimeout(700) // with the last click's 300ms, a second without a click
-  expect(await clicks(page, 3, 100)).toEqual([ex.rest, ex.rest, ex.rest])
+  expect(await clicks(page, 2, 100)).toEqual([ex.rest, ex.rest])
   await clicks(page, 1, 100)
   await page.waitForTimeout(500)
   expect(await scrollTop(page)).toBe(cardio.rest)
@@ -236,10 +286,10 @@ test('a wheel turned back starts the count again (K345)', async ({ page }) => {
   await page.mouse.move(640, 400)
   const ex = await reach(page, 'exercise')
   const cardio = await reach(page, 'cardio')
-  await clicks(page, 3, 100)
+  await clicks(page, 2, 100)
   // Up: the first click of a push up, round the top (K92).
   expect(await clicks(page, 1, -100)).toEqual([ex.rest])
-  expect(await clicks(page, 3, 100)).toEqual([ex.rest, ex.rest, ex.rest])
+  expect(await clicks(page, 2, 100)).toEqual([ex.rest, ex.rest])
   await clicks(page, 1, 100)
   await page.waitForTimeout(500)
   expect(await scrollTop(page)).toBe(cardio.rest)
@@ -421,7 +471,7 @@ test('the screens wrap round: past the last the first comes up, above the first 
   await openApp(page)
   await page.mouse.move(640, 400)
   const [, cardio] = await rests(page)
-  // A push of four clicks a screen (K345).
+  // A push of three clicks a screen (K345, K420).
   for (const expected of [cardio, 'foot'] as const) {
     await push(page, 120)
     const at = await place(page)
@@ -483,7 +533,7 @@ test('a wrap turns straight back too: a push the other way at an end wraps back,
   await openApp(page)
   await page.mouse.move(640, 400)
   const top = () => page.evaluate(() => Math.round(window.scrollY))
-  // Up past Exercises: a push of four clicks wraps to Food, the page's foot (K345).
+  // Up past Exercises: a push of three clicks wraps to Food, the page's foot (K345).
   await push(page, -120)
   const food = await top()
   expect(food).toBe((await place(page)).max)
@@ -504,7 +554,7 @@ test('each push the same way moves one screen, and keeps going round (K94, K345)
   await openApp(page)
   await page.mouse.move(640, 400)
   const [ex, cardio, food] = await rests(page)
-  // A push of four clicks of a mouse wheel, 200ms apart: a screen each.
+  // A push of three clicks of a mouse wheel, 200ms apart: a screen each.
   const down: number[] = []
   for (let i = 0; i < 4; i++) down.push(await push(page, 120))
   expect(down).toEqual([cardio, food, ex, cardio])
@@ -538,7 +588,7 @@ test('two swipes move twice, the second made while the first still coasts (K95)'
   expect(cardio).toBeGreaterThan(ex)
 })
 
-test('four clicks of a mouse wheel move once, eight twice; one made mid-sprint is let go (K96, K345)', async ({
+test('three clicks of a mouse wheel move once, six twice; one made mid-sprint is let go (K96, K345)', async ({
   page,
 }) => {
   await openApp(page)
@@ -546,16 +596,16 @@ test('four clicks of a mouse wheel move once, eight twice; one made mid-sprint i
   const [ex, cardio, food] = await rests(page)
   expect(await push(page, 100)).toBe(cardio)
   expect(await push(page, 100)).toBe(food)
-  // Four clicks up, and a fifth 80ms after the fourth: it lands mid-sprint and is let go, so it
-  // counts for nothing, and three more after it hold.
-  for (let i = 0; i < 4; i++) {
+  // Three clicks up, and a fourth 80ms after the third: it lands mid-sprint and is let go, so it
+  // counts for nothing, and two more after it hold.
+  for (let i = 0; i < 3; i++) {
     await page.mouse.wheel(0, -100)
-    await page.waitForTimeout(i < 3 ? 200 : 80)
+    await page.waitForTimeout(i < 2 ? 200 : 80)
   }
   await page.mouse.wheel(0, -100)
   await page.waitForTimeout(500)
   expect(await scrollTop(page)).toBe(cardio)
-  expect(await clicks(page, 3, -100, 200)).toEqual([cardio, cardio, cardio])
+  expect(await clicks(page, 2, -100, 200)).toEqual([cardio, cardio])
   expect(ex).toBe(0)
 })
 
@@ -841,8 +891,8 @@ test('Edit plan is one tracker per screen too, each resting under the sticky bar
     expect(at.across).toBe(false)
     expect(at.tops[1]!).toBeGreaterThanOrEqual(800 - 1)
   }
-  // Four clicks close together: on to Cardio, under the bar.
-  for (let i = 0; i < 4; i++) {
+  // Three clicks close together: on to Cardio, under the bar.
+  for (let i = 0; i < 3; i++) {
     await page.mouse.wheel(0, 120)
     await page.waitForTimeout(200)
   }

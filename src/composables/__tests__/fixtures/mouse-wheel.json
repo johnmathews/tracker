@@ -1,0 +1,26 @@
+{
+  "source": "John's Logitech mouse, its wheel clicking, Chrome on macOS, recorded 2026-12-28 (devicePixelRatio 2, window 1145px tall). Each step: t (ms, performance.now), dy (deltaY px, deltaMode 0): one step a click. slow = 5 clicks about one a second; normal = 3 at the pace John changes tracker; push = as hard as John had to push to change tracker. The wheel turns the page up (dy below 0).",
+  "trials": {
+    "slow": [
+      [4797.1, -12],
+      [5459.5, -13],
+      [6006.3, -13],
+      [6655.5, -13],
+      [7267.8, -13]
+    ],
+    "normal": [
+      [21988.6, -13],
+      [22207.9, -13],
+      [22472.9, -13]
+    ],
+    "push": [
+      [28394.8, -12],
+      [28455.2, -13],
+      [28571.7, -13],
+      [28622.2, -13],
+      [28705.5, -13],
+      [28738.9, -80],
+      [28847.1, -13]
+    ]
+  }
+}

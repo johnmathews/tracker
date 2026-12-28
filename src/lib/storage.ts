@@ -334,6 +334,20 @@ export function isTextSize(v: unknown): v is number {
 }
 
 /**
+ * How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs,
+ * K420): the edge push's size for a mouse (K345). The range is the API's MIN_WHEEL_CLICKS and
+ * MAX_WHEEL_CLICKS. Three until the account's is known; it was four for everyone before K420.
+ */
+export const MIN_WHEEL_CLICKS = 1
+export const MAX_WHEEL_CLICKS = 6
+export const DEFAULT_WHEEL_CLICKS = 3
+export function isWheelClicks(v: unknown): v is number {
+  return (
+    Number.isInteger(v) && (v as number) >= MIN_WHEEL_CLICKS && (v as number) <= MAX_WHEEL_CLICKS
+  )
+}
+
+/**
  * A rest day's colour (K218): one of the four measured pairs of ink and band (K225), each the
  * tokens `rest-<colour>` and `rest-band-<colour>`. Saved with the account; the API's REST_COLOURS.
  */
@@ -1036,6 +1050,12 @@ export type PortableSettings = Pick<
    * the text sizes are. Left out where it isn't known: it then reads as DEFAULT_UI_SIZE.
    */
   uiSize?: number
+  /**
+   * How many clicks of a mouse wheel move on to the next tracker (Labs, K420), saved with the
+   * account as the sizes are. Left out where it isn't known: it then reads as
+   * DEFAULT_WHEEL_CLICKS.
+   */
+  wheelClicks?: number
   /** Each type's item-page arrangement (K66, P29); left out while every page has the default. */
   itemSections?: ItemSections
 }
@@ -1096,6 +1116,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(isTextSize(v.nameSize) ? { nameSize: v.nameSize } : {}),
     ...(isTextSize(v.sidebarSize) ? { sidebarSize: v.sidebarSize } : {}),
     ...(isTextSize(v.uiSize) ? { uiSize: v.uiSize } : {}),
+    ...(isWheelClicks(v.wheelClicks) ? { wheelClicks: v.wheelClicks } : {}),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

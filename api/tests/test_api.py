@@ -1681,6 +1681,33 @@ def test_settings_carry_the_interface_size_and_keep_the_saved_one(
     assert client.get("/api/state").json()["settings"]["uiSize"] == 75
 
 
+def test_settings_carry_the_wheel_clicks_and_keep_the_saved_ones(
+    client: TestClient, config: Config
+) -> None:
+    """The mouse wheel's clicks to the next tracker (the Labs tab, K420) are saved with the account.
+    Unset, the key is left out; a body without it, or with a count out of range, keeps the saved
+    one; the export carries it and an import applies it only where no settings are saved."""
+    sign_up(client, config)
+    old_tab = {"accent": "#0a84ff", "dailyPick": 6, "foodPick": 2}
+    assert "wheelClicks" not in client.put("/api/settings", json=old_tab).json()
+    put = client.put("/api/settings", json={**old_tab, "wheelClicks": 2}).json()
+    assert put["wheelClicks"] == 2
+    others: list[Any] = [None, 0, 7, 2.5, "3", True]
+    for other in others:
+        put = client.put("/api/settings", json={**old_tab, "wheelClicks": other}).json()
+        assert put["wheelClicks"] == 2, other
+    assert client.put("/api/settings", json=old_tab).json()["wheelClicks"] == 2
+    assert client.get("/api/state").json()["settings"]["wheelClicks"] == 2
+    file = client.get("/api/export").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["settings"] is True
+        assert bob.get("/api/state").json()["settings"]["wheelClicks"] == 2
+    file["settings"]["wheelClicks"] = 5
+    assert post_import(client, file).json()["settings"] is False
+    assert client.get("/api/state").json()["settings"]["wheelClicks"] == 2
+
+
 def test_settings_carry_the_week_view_mon_to_sun_by_default(
     client: TestClient, config: Config
 ) -> None:

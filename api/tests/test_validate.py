@@ -261,6 +261,20 @@ def test_a_text_size_is_kept_only_as_a_whole_percent_in_range(key: str) -> None:
     assert sized is not None and sized.get(key) == 80
 
 
+def test_wheel_clicks_are_kept_only_as_a_whole_number_in_range() -> None:
+    """The mouse wheel's clicks to the next tracker (K420): a whole number from 1 to 6. Anything
+    else, or nothing, leaves the key out, which the app reads as 3. A file carries it through."""
+    for clicks in range(1, 7):
+        assert normalise_portable({"wheelClicks": clicks}).get("wheelClicks") == clicks
+    assert "wheelClicks" not in normalise_portable({})
+    others: list[Any] = [None, 0, 7, -1, 2.5, "3", True, False, "", [], {}]
+    for other in others:
+        assert "wheelClicks" not in normalise_portable({"wheelClicks": other}), other
+    file = {"format": "tracker-export", "version": 7, "settings": {"wheelClicks": 2}}
+    kept = parse_export(json.dumps(file))["settings"]
+    assert kept is not None and kept.get("wheelClicks") == 2
+
+
 def test_recommended_colour_is_kept_only_as_one_of_its_choices() -> None:
     """Recommended days' colour (K416): None or one of the seven colours, Violet first. Anything
     else, or nothing, leaves the key out, which reads as Violet."""

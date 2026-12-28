@@ -11,6 +11,9 @@ import {
   DEFAULT_RECOMMENDED_COLOUR,
   RECOMMENDED_COLOURS,
   DEFAULT_NAME_SIZE,
+  DEFAULT_WHEEL_CLICKS,
+  MAX_WHEEL_CLICKS,
+  MIN_WHEEL_CLICKS,
   DEFAULT_SIDEBAR_SIZE,
   MAX_TEXT_SIZE,
   MIN_TEXT_SIZE,
@@ -488,6 +491,19 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
     for (const other of [undefined, null, 'green', 'Orange', 'pale red', '', 1, true, [], {}]) {
       expect(normalisePortableSettings({ ...base, todayBorder: other })).toEqual(base)
+    }
+  })
+
+  it('keeps wheelClicks only as a whole number from 1 to 6, three by default (K420)', () => {
+    expect([MIN_WHEEL_CLICKS, DEFAULT_WHEEL_CLICKS, MAX_WHEEL_CLICKS]).toEqual([1, 3, 6])
+    for (const clicks of [1, 2, 3, 4, 5, 6]) {
+      expect(normalisePortableSettings({ ...base, wheelClicks: clicks })).toEqual({
+        ...base,
+        wheelClicks: clicks,
+      })
+    }
+    for (const other of [undefined, null, 0, 7, -1, 2.5, NaN, '3', true, [], {}]) {
+      expect(normalisePortableSettings({ ...base, wheelClicks: other })).toEqual(base)
     }
   })
 

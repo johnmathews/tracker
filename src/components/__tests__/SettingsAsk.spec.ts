@@ -731,6 +731,35 @@ describe('Text sizes in Labs (K391)', () => {
   })
 })
 
+describe('Wheel clicks to change tracker in Labs (K420)', () => {
+  const clicks = () => doc().get('[data-testid="wheel-clicks"]')
+  const shown = () => (clicks().get('input').element as HTMLInputElement).value
+  const button = (name: string) => clicks().get(`button[aria-label="${name}"]`)
+
+  it('is at 3, with its hint, and sends nothing until a press', async () => {
+    await openSettings({ tab: 'labs' })
+    expect(shown()).toBe('3')
+    expect(doc().get('[data-testid="wheel-clicks-hint"]').text()).toBe(
+      'How far to turn a mouse wheel at a tracker’s top or foot before the next or previous one comes. A trackpad and a touch screen don’t change.',
+    )
+    expect(puts()).toEqual([])
+  })
+
+  it('takes one click a press, saved with the account, and stops at 1 and 6', async () => {
+    await openSettings({ tab: 'labs' })
+    await button('Fewer wheel clicks').trigger('click')
+    await settle()
+    expect(shown()).toBe('2')
+    expect(puts().at(-1)).toMatchObject({ wheelClicks: 2 })
+    for (let i = 0; i < 3; i++) await button('Fewer wheel clicks').trigger('click')
+    expect(usePlannerStore().wheelClicks).toBe(1)
+    for (let i = 0; i < 8; i++) await button('More wheel clicks').trigger('click')
+    await settle()
+    expect(shown()).toBe('6')
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ wheelClicks: 6 })
+  })
+})
+
 describe('Interface size in Labs (K410)', () => {
   const size = () => doc().get('[data-testid="ui-size"]')
   const shown = () => (size().get('input').element as HTMLInputElement).value

@@ -149,7 +149,7 @@
   week, "Week 51 ⌄", which brings the week's arrows down, then the green tick, Save. The sidebar there
   is wider, a column per group, so every item is in sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:
   every row is one height, two lines tall. Scrolling brings
-  each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: four clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the
+  each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: three clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the
   foot of a screen leads to the next one, and an arrow at the top back to the one before. The
   screens wrap round: scrolling on past the last brings the first up from below, and scrolling up
   past the first brings the last down from above. Held upright, a phone or an iPad folds the week: each row's name
@@ -163,7 +163,8 @@
   which turns the daily targets and green days on or off on every device. It also holds export and
   import, and the Claude connections. **Labs** holds designs still being tried: Interface size makes
   the text, buttons and dialogs smaller or larger on a laptop or desktop and leaves the day boxes as
-  they are, Activity names and Sidebar text set the size of each there, Activity sections
+  they are, Activity names and Sidebar text set the size of each there, Wheel clicks to change tracker sets how
+  far a mouse wheel turns before the next tracker comes, Activity sections
   picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, Today's highlight fills today's day name in a colour of your choice, and Recommended days picks the colour of the boxes on an activity's recommended days, or none. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`.

@@ -705,8 +705,12 @@ const editScreens = computed(
     store.configMode,
 )
 watchEffect(() => document.documentElement.classList.toggle('edit-screens', editScreens.value))
-// The page never rests showing part of two screens: it sprints from one to the next (K38, K99).
-useScreenSprint(computed(() => screens.value || editScreens.value))
+// The page never rests showing part of two screens: it sprints from one to the next (K38, K99),
+// with a mouse after as many clicks as Settings › Labs says (K420).
+useScreenSprint(
+  computed(() => screens.value || editScreens.value),
+  computed(() => store.wheelClicks),
+)
 // Another week keeps the tracker on show, its top under the band (K234): the band changes height
 // with "View current week" (K130) and the screens with the week's rows. Noted before the change,
 // rested on once the new week is drawn.
