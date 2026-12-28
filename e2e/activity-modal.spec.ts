@@ -564,8 +564,8 @@ test.describe('the foot: Add another and Remove (K332, K333)', () => {
       // Under the pointer the fill deepens, and the tooltip says how far it reaches, over it.
       await page.getByTestId('item-remove-button').hover()
       const tip = page.locator('[data-slot="tooltip-content"]')
-      await expect(tip).toContainText('Takes it off this week and the weeks after.')
-      await expect(tip).toContainText('Earlier weeks keep it, with its marks and notes.')
+      await expect(tip).toContainText('Removes it from this week on.')
+      await expect(tip).toContainText('Earlier weeks keep it.')
       // One sentence a line: two lines of 14px at a 1.35 line height, inside 340px.
       const tipBox = (await tip.boundingBox())!
       expect(tipBox.height).toBeGreaterThan(2 * 14 * 1.3)
