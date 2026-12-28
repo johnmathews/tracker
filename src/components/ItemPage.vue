@@ -1452,6 +1452,13 @@ const filled = computed(() =>
                 data-testid="item-days"
                 @update:model-value="onDays"
               />
+              <!-- Not in the week: its days read-only, as a row of the plan (K417). -->
+              <dl v-else-if="recommended.length" :class="PAIRS" data-testid="item-days-read">
+                <dt class="label text-(length:--set-label) leading-snug text-ink">Recommended</dt>
+                <dd class="body text-(length:--set-text) leading-normal text-ink">
+                  {{ daysText(recommended) }}
+                </dd>
+              </dl>
             </div>
           </template>
 

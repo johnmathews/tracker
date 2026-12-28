@@ -62,6 +62,7 @@ from .validate import (
     MAX_TRACKER_NAME,
     MAX_TRACKERS,
     SECTIONS,
+    WEEKDAYS,
     Conversation,
     CountLog,
     Counts,
@@ -986,6 +987,9 @@ def put_details(
     DetailsTooLarge for a document over MAX_DETAILS_BYTES, QuotaExceeded past the quota, and
     NoTracker when the user has no tracker `section`.
 
+    A document without a `recommendedDays` key comes from a tab on code older than K415, which
+    drops the days it read: the write keeps the days the week shows. An empty list clears them.
+
     With `pin` (the app's edits, K194), a write that saves also writes, in the same transaction,
     the pins that keep the other weeks as they showed (`_pin_neighbours`), from the server's rows
     before the edit and by `current_week`: the week the edit was made in as the device showed
@@ -996,18 +1000,21 @@ def put_details(
     row is written, as an older tab expects."""
     if pin and current_week is None:
         raise ValueError("pinning needs the server's current_week")
-    details = normalise_details(raw)
-    assert details is not None  # `raw` is an object
-    if not details_fit(details):
-        raise DetailsTooLarge
     with transaction(conn):
         tracker_kind(conn, user_id, section)
         row = _details_row(conn, user_id, section, item_id, week)
+        rows = _item_rows(conn, user_id, section, item_id)
+        if "recommendedDays" not in raw:
+            shown = details_in({item_id: rows}, week).get(item_id, {})
+            raw = {**raw, "recommendedDays": shown.get("recommendedDays")}
+        details = normalise_details(raw)
+        assert details is not None  # `raw` is an object
+        if not details_fit(details):
+            raise DetailsTooLarge
         current = 0 if row is None else int(row["rev"])
         if rev == current:
             pins: dict[str, PinnedRow] = {}
             if pin:
-                rows = _item_rows(conn, user_id, section, item_id)
                 pins = _pin_neighbours(
                     conn, user_id, section, item_id, week, rows, quota, current_week
                 )
@@ -2442,6 +2449,19 @@ def _back_on(week: WeekPlan, key: str) -> date | None:
     return next((day for day, state in dated[last + 1 :] if state == "running"), None)
 
 
+def _off_days(week: WeekPlan, key: str, last_day: date | None) -> list[str]:
+    """The days of a week an activity isn't running, as its goal leaves them out (`week_goal`,
+    K163): before it starts, paused, ended, or after the run's last day. The app draws no
+    recommended colour on them (K415)."""
+    return [
+        WEEKDAYS[d.date.weekday()]
+        for d in week.days
+        if key not in d.activities
+        or d.activities[key].state != "running"
+        or (last_day is not None and d.date > last_day)
+    ]
+
+
 def _week_json(
     rp: Replay, week: WeekPlan, today: date, log: Log, last_day: date | None
 ) -> dict[str, Any]:
@@ -2462,6 +2482,8 @@ def _week_json(
         cells[activity.key] = _cell_json(
             days, splits, marks, counted, back_on=_back_on(week, activity.key)
         )
+        if off := _off_days(week, activity.key, last_day):
+            cells[activity.key]["off"] = off
     labels = [d.label for d in week.days if d.label is not None]
     return {
         "monday": week.monday.isoformat(),

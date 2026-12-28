@@ -35,17 +35,20 @@
     "exercise": {
       "plans": {},
       "log": {},
-      "revs": {}
+      "revs": {},
+      "rest": {}
     },
     "cardio": {
       "plans": {},
       "log": {},
-      "revs": {}
+      "revs": {},
+      "rest": {}
     },
     "diet": {
       "plans": {},
       "log": {},
-      "revs": {}
+      "revs": {},
+      "rest": {}
     }
   },
   "detailsByWeek": {
@@ -72,6 +75,7 @@
     "plans": {},
     "log": {},
     "revs": {},
+    "rest": {},
     "details": {},
     "detailRevs": {}
   },
@@ -79,6 +83,7 @@
     "plans": {},
     "log": {},
     "revs": {},
+    "rest": {},
     "details": {},
     "detailRevs": {}
   },
@@ -86,6 +91,7 @@
     "plans": {},
     "log": {},
     "revs": {},
+    "rest": {},
     "details": {},
     "detailRevs": {}
   },

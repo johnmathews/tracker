@@ -227,7 +227,8 @@
                 "hand": {},
                 "until": null,
                 "reason": null,
-                "marks": [null, null, null, null, null, null, null]
+                "marks": [null, null, null, null, null, null, null],
+                "off": ["mon", "tue", "wed"]
               },
               "bench": {
                 "state": "running",
@@ -243,7 +244,8 @@
                 "hand": {},
                 "until": null,
                 "reason": null,
-                "marks": [null, null, null, null, null, null, null]
+                "marks": [null, null, null, null, null, null, null],
+                "off": ["mon", "tue", "wed"]
               },
               "row": {
                 "state": "running",
@@ -259,7 +261,8 @@
                 "hand": {},
                 "until": null,
                 "reason": null,
-                "marks": [null, null, null, null, null, null, null]
+                "marks": [null, null, null, null, null, null, null],
+                "off": ["mon", "tue", "wed"]
               },
               "deadlift": {
                 "state": "running",
@@ -275,7 +278,8 @@
                 "hand": {},
                 "until": null,
                 "reason": null,
-                "marks": [null, null, null, null, null, null, null]
+                "marks": [null, null, null, null, null, null, null],
+                "off": ["mon", "tue", "wed"]
               },
               "plank": {
                 "state": "running",
@@ -290,7 +294,8 @@
                 "hand": {},
                 "until": null,
                 "reason": null,
-                "marks": [null, null, null, null, null, null, null]
+                "marks": [null, null, null, null, null, null, null],
+                "off": ["mon", "tue", "wed"]
               }
             }
           },

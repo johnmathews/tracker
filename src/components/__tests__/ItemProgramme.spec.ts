@@ -9,6 +9,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import type { ChangePreview, Run, Work } from '@/lib/programmes'
 import type { Tracker } from '@/lib/trackers'
+import { useDetailsStore } from '@/stores/details'
+import { usePlannerStore } from '@/stores/planner'
+import { useTrackersStore } from '@/stores/trackers'
 import { USER, emptySection, emptyState, signedIn } from '@/lib/__tests__/signedIn'
 import { withProgrammes, type Call, type Route } from './programmesApi'
 import RUN_JSON from '@/lib/__tests__/programmes/run.json'
@@ -133,6 +136,23 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   history.replaceState(null, '', '/')
+})
+
+describe('Recommended days on a programme’s activity (K417)', () => {
+  it('are toggles in a week with the activity, and words in a week without it', async () => {
+    await openItem()
+    useDetailsStore().setRecommendedDays('t1', 'row', WEEK, ['wed', 'sat'])
+    await settle()
+    expect(byTestId('item-days').findAll('[aria-pressed="true"]')).toHaveLength(2)
+    expect(page().find('[data-testid="item-days-read"]').exists()).toBe(false)
+    // The next week has no plan with the row in it.
+    useTrackersStore().adoptWeek('t1', '2026-11-16', [])
+    usePlannerStore().nextWeek()
+    await settle()
+    expect(page().find('[data-testid="item-days"]').exists()).toBe(false)
+    expect(byTestId('item-days-read').get('dt').text()).toBe('Recommended')
+    expect(byTestId('item-days-read').get('dd').text()).toBe('Wed and Sat')
+  })
 })
 
 describe('the Programme row (K145)', () => {

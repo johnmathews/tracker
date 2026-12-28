@@ -318,6 +318,33 @@ def test_details_revisions_and_conflicts(client: TestClient, config: Config) -> 
     assert s["exercise"]["detailRevs"] == {"pu": 2}
 
 
+def test_a_write_without_the_days_key_keeps_the_days_the_week_shows(
+    client: TestClient, config: Config
+) -> None:
+    """K419: a tab on code older than recommended days reads them, drops them and sends the rest.
+    Its note is saved and the days stay, in the week's own row and in a later week's first row.
+    An empty list clears them."""
+    sign_up(client, config)
+    days = {"notes": "Slow.", "recommendedDays": ["wed", "sat"]}
+    assert client.put(PU_WEEK, json={"details": days, "rev": 0}).json() == {"rev": 1}
+    r = client.put(PU_WEEK, json={"details": {"notes": "Slower."}, "rev": 1})
+    assert r.json() == {"rev": 2}
+    kept = {"notes": "Slower.", "recommendedDays": ["wed", "sat"]}
+    assert by_week(client) == {"pu": {WEEK: kept}}
+    # A repeat of that write on a stale revision is still the same write.
+    r = client.put(PU_WEEK, json={"details": {"notes": "Slower."}, "rev": 1})
+    assert (r.status_code, r.json()) == (200, {"rev": 2})
+    r = client.put(f"{PU}/{NEXT_WEEK}", json={"details": {"notes": "Next."}, "rev": 0})
+    assert r.json() == {"rev": 1}
+    assert by_week(client)["pu"][NEXT_WEEK] == {
+        "notes": "Next.",
+        "recommendedDays": ["wed", "sat"],
+    }
+    cleared = {"notes": "Slower.", "recommendedDays": []}
+    assert client.put(PU_WEEK, json={"details": cleared, "rev": 2}).json() == {"rev": 3}
+    assert by_week(client)["pu"][WEEK] == {"notes": "Slower."}
+
+
 def test_a_stale_rev_for_missing_details_conflicts_with_none(
     client: TestClient, config: Config
 ) -> None:

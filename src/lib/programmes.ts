@@ -1,5 +1,5 @@
 import type { ApiError, Problem } from '@/lib/api'
-import { isExerciseMeasure, isRecord, type ExerciseMeasure } from '@/lib/storage'
+import { isExerciseMeasure, isRecord, type ExerciseMeasure, type Weekday } from '@/lib/storage'
 import { goalMet } from '@/lib/tracker'
 import { countOf, durationText, numberWord } from '@/lib/words'
 
@@ -116,6 +116,9 @@ export type Cell = {
   hand: Record<string, { change: number; madeOn: string; rule: number }>
   until: string | null
   reason: string | null
+  /** The days it isn't running, which the goal leaves out: not started, paused, ended or after the
+   * run's end (K163). Left out when it runs all seven. */
+  off?: Weekday[]
   /** Monday to Sunday's marks; left out of the weeks after an open pause. */
   marks?: (string | null)[]
   /**

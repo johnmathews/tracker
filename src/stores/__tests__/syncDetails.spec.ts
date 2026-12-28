@@ -182,6 +182,72 @@ describe('sync of item details', () => {
     expect(api.paths().at(-1)).toBe(`PUT /details/exercise/sq/${WEEK}`)
   })
 
+  describe('the recommended days in a write (K419)', () => {
+    const sent = () => (detailsPuts().at(-1)!.body as { details: unknown }).details
+
+    it('go as `[]` only when they were cleared here', async () => {
+      seedEarlier()
+      const { details } = await start()
+      details.setRecommendedDays('exercise', 'sq', WEEK, ['wed'])
+      await settle()
+      expect(sent()).toEqual({ notes: 'Earlier', recommendedDays: ['wed'] })
+      details.setRecommendedDays('exercise', 'sq', WEEK, [])
+      await settle()
+      expect(sent()).toEqual({ notes: 'Earlier', recommendedDays: [] })
+      expect(rowsOn('exercise', 'sq')![WEEK]!.doc).toEqual({ notes: 'Earlier' })
+      details.setNotes('exercise', 'sq', WEEK, 'Slow')
+      await settle()
+      expect(sent()).toEqual({ notes: 'Slow' })
+    })
+
+    it('clear the days a week shows from an earlier week’s row', async () => {
+      const rows = (api.accounts.get(USER)!.details.exercise.sq = {})
+      Object.assign(rows, { [EARLY]: { doc: { recommendedDays: ['sat'] }, rev: 1 } })
+      const { details } = await start()
+      details.setRecommendedDays('exercise', 'sq', WEEK, [])
+      await settle()
+      expect(sent()).toEqual({ recommendedDays: [] })
+      expect(rowsOn('exercise', 'sq')![WEEK]!.doc).toEqual({})
+      expect(rowsOn('exercise', 'sq')![EARLY]!.doc).toEqual({ recommendedDays: ['sat'] })
+    })
+
+    it('stay cleared through a later edit queued in the same write', async () => {
+      seedEarlier()
+      const { details } = await start()
+      details.setRecommendedDays('exercise', 'sq', WEEK, ['wed'])
+      await settle()
+      api.offline = true
+      details.setRecommendedDays('exercise', 'sq', WEEK, [])
+      await settle()
+      details.setNotes('exercise', 'sq', WEEK, 'Slow')
+      await settle()
+      expect(outbox()).toMatchObject([{ kind: 'details', week: WEEK, daysCleared: true }])
+      api.offline = false
+      await reload()
+      await settle()
+      expect(rowsOn('exercise', 'sq')![WEEK]!.doc).toEqual({ notes: 'Slow' })
+    })
+
+    it('are kept by the server when a cache from older code never held them', async () => {
+      const cache = emptyState()
+      cache.sections.exercise.details = { sq: { [WEEK]: { notes: 'Edited offline' } } }
+      cache.sections.exercise.detailRevs = { sq: { [WEEK]: 1 } }
+      api.accounts.get(USER)!.details.exercise.sq = {
+        [WEEK]: { doc: { notes: 'Before', recommendedDays: ['wed', 'sat'] }, rev: 1 },
+      }
+      localStorage.setItem(
+        OUTBOX_PREFIX + USER,
+        JSON.stringify([{ kind: 'details', section: 'exercise', item: 'sq', week: WEEK, id: 'a' }]),
+      )
+      const { details } = await start(cache)
+      await settle()
+      expect(sent()).toEqual({ notes: 'Edited offline' })
+      const kept = { notes: 'Edited offline', recommendedDays: ['wed', 'sat'] }
+      expect(rowsOn('exercise', 'sq')![WEEK]!.doc).toEqual(kept)
+      expect(details.recommendedDaysOf('exercise', 'sq', WEEK)).toEqual(['wed', 'sat'])
+    })
+  })
+
   it('sends a food’s details under the diet section, and an id as a path segment', async () => {
     const { details } = await start(emptyState())
     details.setField('diet', 'a b?#', WEEK, 'serving', 'A handful')

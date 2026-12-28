@@ -414,6 +414,7 @@ def test_the_grid_has_a_cell_per_activity_and_week(client: TestClient, config: C
         "until": None,
         "reason": None,
         "marks": [None] * 7,
+        "off": ["mon", "tue", "wed", "thu"],
     }
     assert run["grid"]["activities"][0] == {
         "key": "squat",
@@ -1724,6 +1725,41 @@ def test_johns_squat_paused_on_wednesday_reads_2_of_1(
     after = run_of(client, tracker)
     assert week_of(after, NEXT_MONDAY)["cells"]["squat"]["target"] == 1
     assert item(plans(client, tracker)[NEXT_MONDAY], "squat")["target"] == 1
+
+
+def off_days(run: dict[str, Any], monday: str, key: str = "squat") -> list[str] | None:
+    found: list[str] | None = week_of(run, monday)["cells"][key].get("off")
+    return found
+
+
+def test_a_cell_names_the_days_its_activity_isnt_running(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """K419: the days the goal leaves out, which the app gives no recommended colour. A week it
+    runs all through names none."""
+    made = started(client, config)
+    tracker = made["tracker"]["id"]
+    go_to(clock, "2026-10-27")
+    assert off_days(run_of(client, tracker), NEXT_MONDAY) is None
+    run = apply(client, tracker, PAUSE_SQUAT_FROM_WED, WEDNESDAY, reason="Knee")["run"]
+    assert off_days(run, NEXT_MONDAY) == ["wed", "thu", "fri", "sat", "sun"]
+    assert off_days(run, "2026-11-02") == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    # It comes back on Wednesday 11 November.
+    assert off_days(run, "2026-11-09") == ["mon", "tue"]
+    assert off_days(run, NEXT_MONDAY, "bench") is None
+
+
+def test_a_cell_names_the_days_before_a_start_and_after_an_end(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """K419: a start on Wednesday leaves out Monday and Tuesday, and End programme from Friday
+    leaves out Friday on."""
+    made = started(client, config, on=WEDNESDAY)
+    tracker = made["tracker"]["id"]
+    assert off_days(run_of(client, tracker), NEXT_MONDAY) == ["mon", "tue"]
+    go_to(clock, "2026-10-29")
+    run = end_from(client, tracker, "2026-10-30")
+    assert off_days(run, NEXT_MONDAY) == ["mon", "tue", "fri", "sat", "sun"]
 
 
 def test_a_resume_mid_week_ends_the_weeks_pause_on_its_day(

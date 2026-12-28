@@ -194,7 +194,9 @@ export type Op =
    * sent with `pin: true` so the server writes the edit's pins from its own rows (JOH-9); the
    * weeks it pinned here, none perhaps, whose rows the server's pins replace. `current`: this
    * device's current week when the edit was made, sent with it, so the server pins by the week
-   * the screen showed, however late the write arrives (K195).
+   * the screen showed, however late the write arrives (K195). `daysCleared`: the recommended days
+   * were taken off here, sent as `[]`. The API keeps the days of a write that doesn't name them,
+   * since code older than K415 drops the days it reads (K419).
    */
   | {
       kind: 'details'
@@ -204,6 +206,7 @@ export type Op =
       lifted?: true
       pins?: string[]
       current?: string
+      daysCleared?: true
     }
   | { kind: 'settings' }
   /** A tracker made here: sent with its id, so sending it again is safe. */
@@ -419,11 +422,13 @@ function isQueued(v: unknown): v is Queued {
     const liftedOk = v.lifted === undefined || v.lifted === true
     const pinsOk = v.pins === undefined || (Array.isArray(v.pins) && v.pins.every(isMonday))
     const currentOk = v.current === undefined || isMonday(v.current)
+    const clearedOk = v.daysCleared === undefined || v.daysCleared === true
     return (
       sectionOk &&
       liftedOk &&
       pinsOk &&
       currentOk &&
+      clearedOk &&
       typeof v.item === 'string' &&
       isItemId(v.item) &&
       isMonday(v.week)
@@ -715,7 +720,16 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
       const known = Object.hasOwn(b.details, item) ? b.details[item]! : {}
       for (const week of Object.keys(rows).sort()) {
         if (JSON.stringify(rows[week]) !== JSON.stringify(known[week])) {
-          ops.push({ kind: 'details', section, item, week })
+          const source = detailsSource(known, week)
+          const had = source !== null && known[source]!.recommendedDays !== undefined
+          const daysCleared = had && rows[week]!.recommendedDays === undefined
+          ops.push({
+            kind: 'details',
+            section,
+            item,
+            week,
+            ...(daysCleared ? { daysCleared: true as const } : {}),
+          })
         }
       }
     }
@@ -1082,16 +1096,19 @@ export const useSyncStore = defineStore('sync', () => {
    * Add operations, each replacing any queued one for the same plan, cell, details, settings or
    * tracker change. A details write that replaces a lifted one is lifted too: it still has the old
    * note to replace. One that replaces a write asking for pins asks for them too, the weeks of
-   * both (JOH-9): the server has yet to write them. It keeps the newer edit's `current` (K195).
+   * both (JOH-9): the server has yet to write them. It keeps the newer edit's `current` (K195),
+   * and one that replaces a write clearing the days clears them too (K419), unless days are back.
    */
   function enqueue(ops: Op[]): void {
     const keys = new Set(ops.map(opKey))
     const outbox = readOutbox()
     const lifted = new Set<string>()
+    const cleared = new Set<string>()
     const pinned = new Map<string, { pins: string[]; current?: string }>()
     for (const op of outbox) {
       if (op.kind !== 'details') continue
       if (op.lifted) lifted.add(opKey(op))
+      if (op.daysCleared) cleared.add(opKey(op))
       if (op.pins) pinned.set(opKey(op), { pins: op.pins, current: op.current })
     }
     const queued = ops.map((op): Queued => {
@@ -1101,6 +1118,7 @@ export const useSyncStore = defineStore('sync', () => {
       return {
         ...op,
         ...(lifted.has(key) ? { lifted: true as const } : {}),
+        ...(cleared.has(key) ? { daysCleared: true as const } : {}),
         ...(before || op.pins ? { pins: union(before?.pins ?? [], op.pins ?? []) } : {}),
         ...((op.current ?? before?.current) ? { current: op.current ?? before?.current } : {}),
         id: newId(),
@@ -1311,7 +1329,8 @@ export const useSyncStore = defineStore('sync', () => {
       'PUT',
       `/details/${section}/${encodeURIComponent(item)}/${week}`,
       {
-        details: rows[week],
+        // Without the days' key the API keeps the saved ones (K419), so clearing them says so.
+        details: op.daysCleared ? { recommendedDays: [], ...rows[week] } : rows[week],
         rev,
         ...(op.pins ? { pin: true, ...(op.current ? { current: op.current } : {}) } : {}),
       },

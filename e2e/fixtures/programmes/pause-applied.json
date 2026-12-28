@@ -305,7 +305,8 @@
               "hand": {},
               "until": "2026-11-26",
               "reason": "Knee",
-              "marks": [null, null, null, null, null, null, null]
+              "marks": [null, null, null, null, null, null, null],
+              "off": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
             },
             "bench": {
               "state": "running",
@@ -321,7 +322,8 @@
               "hand": {},
               "until": null,
               "reason": null,
-              "marks": [null, null, null, null, null, null, null]
+              "marks": [null, null, null, null, null, null, null],
+              "off": ["mon", "tue", "wed"]
             },
             "row": {
               "state": "running",
@@ -337,7 +339,8 @@
               "hand": {},
               "until": null,
               "reason": null,
-              "marks": [null, null, null, null, null, null, null]
+              "marks": [null, null, null, null, null, null, null],
+              "off": ["mon", "tue", "wed"]
             },
             "deadlift": {
               "state": "running",
@@ -353,7 +356,8 @@
               "hand": {},
               "until": null,
               "reason": null,
-              "marks": [null, null, null, null, null, null, null]
+              "marks": [null, null, null, null, null, null, null],
+              "off": ["mon", "tue", "wed"]
             },
             "plank": {
               "state": "running",
@@ -368,7 +372,8 @@
               "hand": {},
               "until": null,
               "reason": null,
-              "marks": [null, null, null, null, null, null, null]
+              "marks": [null, null, null, null, null, null, null],
+              "off": ["mon", "tue", "wed"]
             }
           }
         },
@@ -437,7 +442,8 @@
               "hand": {},
               "until": "2026-11-26",
               "reason": "Knee",
-              "marks": [null, null, null, null, null, null, null]
+              "marks": [null, null, null, null, null, null, null],
+              "off": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
             },
             "bench": {
               "state": "running",
@@ -569,7 +575,8 @@
               "hand": {},
               "until": "2026-11-26",
               "reason": "Knee",
-              "marks": [null, null, null, null, null, null, null]
+              "marks": [null, null, null, null, null, null, null],
+              "off": ["mon", "tue", "wed"]
             },
             "bench": {
               "state": "running",

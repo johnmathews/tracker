@@ -11,8 +11,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
+import { useDetailsStore } from '@/stores/details'
 import { useSyncStore } from '@/stores/sync'
 import type { Run } from '@/lib/programmes'
+import type { Weekday } from '@/lib/storage'
 import type { Tracker } from '@/lib/trackers'
 import { USER, emptySection, emptyState, signedIn } from '@/lib/__tests__/signedIn'
 import { showScreen } from '@/lib/__tests__/showScreen'
@@ -239,6 +241,37 @@ describe('locked days (spec §8)', () => {
     await mountWeek(RUN, '2026-11-13')
     const locked = heads('t1').map((h) => h.attributes('data-locked') !== undefined)
     expect(locked).toEqual([true, true, true, false, false, false, false])
+  })
+})
+
+describe('Recommended days on a programme (K415, K419)', () => {
+  const left = () =>
+    marks('t1', 'Deadlift')
+      .filter((b) => b.find('[data-recommended]').exists())
+      .map((b) => b.attributes('aria-label')!.split(' ')[1])
+
+  /** The week with the deadlift recommended every day, and not running on `off` this week. */
+  async function mountWith(off?: Weekday[]): Promise<void> {
+    const run = structuredClone(RUN)
+    const cell = run.grid.weeks.find((w) => w.monday === WEEK)!.cells.deadlift!
+    if (off) cell.off = off
+    else delete cell.off
+    await mountWeek(run)
+    useDetailsStore().adoptItem('t1', 'deadlift', WEEK, {
+      recommendedDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+    })
+    await settle()
+  }
+
+  it('colours every day from today on in a week it runs all through', async () => {
+    await mountWith()
+    expect(left()).toEqual(['Thursday', 'Friday', 'Saturday', 'Sunday'])
+  })
+
+  it('leaves out the days the activity isn’t running', async () => {
+    await mountWith(['fri', 'sat', 'sun'])
+    expect(left()).toEqual(['Thursday'])
+    expect(marks('t1', 'Deadlift')[4]!.attributes('aria-label')).not.toContain('recommended')
   })
 })
 

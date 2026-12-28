@@ -13,6 +13,7 @@ import {
   normaliseDetails,
   normaliseGoals,
   normaliseLimits,
+  isRecord,
   isRestColour,
   isRestLook,
   isWeekTitle,
@@ -828,7 +829,14 @@ export class FakeApi {
     if (method === 'PUT' && m) {
       const week = m[3] ?? dateKey(mondayOf(new Date()))
       const all = (mapOf(a.details, m[1]!)[decodeURIComponent(m[2]!)] ??= {})
-      const doc = normaliseDetails(body.details)
+      // As the API: a write without the days, from a tab on older code, keeps those the week shows.
+      const sent = body.details
+      const shown = shownIn(all, week)
+      const doc = normaliseDetails(
+        isRecord(sent) && !Object.hasOwn(sent, 'recommendedDays')
+          ? { ...sent, recommendedDays: shown?.recommendedDays }
+          : sent,
+      )
       if (!doc || typeof body.rev !== 'number' || !isMonday(week)) return error(400, 'invalid')
       if (body.pin !== undefined && typeof body.pin !== 'boolean') return error(400, 'invalid')
       if (

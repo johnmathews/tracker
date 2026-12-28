@@ -96,7 +96,8 @@
                 "hand": {},
                 "until": null,
                 "reason": null,
-                "marks": [null, null, null, null, null, null, null]
+                "marks": [null, null, null, null, null, null, null],
+                "off": ["mon", "tue", "wed"]
               }
             }
           },

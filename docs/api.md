@@ -149,10 +149,10 @@ The readers each return a dict:
 | Reader                                                        | Returns                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trackers(conn, user_id, today)`                              | every tracker, ended ones too, in the week's order: `id`, `name`, `kind`, `daily_target`, `start_week`, `end_week`, `shows_this_week`; and `daily_goal`                                                                                                             |
-| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`, `rest`); the `items` (`id`, `name`, `target` (the week's goal), the amounts and `changes` when they change during the week, `notes`, `group` when the item has one, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` (marks only: a rest day isn't counted, K219) |
+| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`, `rest`); the `items` (`id`, `name`, `target` (the week's goal), the amounts and `changes` when they change during the week, `notes`, `group` when the item has one, `recommended_days` when it has some, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` (marks only: a rest day isn't counted, K219) |
 | `weeks(conn, user_id, tracker, start, end, today)`            | `tracker` (its id), `start`, `end`, and `week_summary` for each week from `start` to `end` that shows the tracker, oldest first, at most 26                                                                                                                         |
-| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, its `group` when it has one, and per week `in_plan`, `target`, the amounts and `changes` as in `week_summary`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
-| `goals(conn, user_id, today)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal for the week, by `week_goal_of`); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
+| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, its `group` when it has one, its `recommended_days` when it has some, and per week `in_plan`, `target`, the amounts and `changes` as in `week_summary`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
+| `goals(conn, user_id, today)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal for the week, by `week_goal_of`, and its `recommended_days` when it has some); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
 | `consistency(conn, user_id, tracker, weeks, today)`           | over the last `weeks` weeks that show the tracker: the days up to today, how many were met or rest days (`days_met`) and the rate; the goals of the finished weeks, how many were met and the rate; the current runs of met days and of weeks with every goal met; and `rest_days`, the rest days among those days |
 
 Every reader keeps these rules:
@@ -830,6 +830,9 @@ saves. The rules follow plans:
 - A stale `rev` gets 409 `{"error": "conflict", "details": d, "rev": n}`, where `d` is that week's
   stored copy, `{}` once cleared, or null when the week has no row. A stale write of a document
   equal to the stored one after validation succeeds with the current `rev`, as P7 does for plans.
+- A document with no `recommendedDays` key keeps the days that week shows, since a tab on code
+  older than K415 drops the ones it read (K419). `[]` clears them, and the app sends it only when
+  they were taken off on that device.
 - An empty document is stored rather than deleted, so the revision keeps counting and a device
   holding an older copy still conflicts (P27 in [decisions.md](decisions.md)).
 - `details` that is not an object, a `rev` that is not a whole number from 0, an unknown section,
@@ -1657,8 +1660,8 @@ documents count towards the quota (§3).
   `params.x`.
 - `name` is the tracker's, 1 to 60 characters, the programme's when left out.
 
-The start writes every week of the run into `plans`, gives each activity's notes and link to its
-item's details, sets the tracker's `startWeek` and `endWeek` to the run's, and seals the start
+The start writes every week of the run into `plans`, gives each activity's notes, link and
+recommended days to its item's details, sets the tracker's `startWeek` and `endWeek` to the run's, and seals the start
 week's days before today. `POST /programmes/{id}/preview` takes `{params?, start?}`, checks them as
 a start does, and returns what a start would write, writing nothing: `{start, end, weeks, params,
 endsShort, grid}`.
@@ -1696,13 +1699,15 @@ A day's `status` is `before-start`, `running` or `paused`, and an activity's `st
   `locked` is true once the week's Sunday is past. `days` holds its seven days as `{date, status,
   programmeWeek, sealed}`.
 - `cells` maps each activity key to `{state, activityWeek, values, target, splits, hand, until,
-  reason, marks}`. `values` and `target` are what the week's plan holds: Sunday's values, or the
+  reason, marks, off}`. `values` and `target` are what the week's plan holds: Sunday's values, or the
   last the activity ran with, and the week's goal, which counts its days (K163). `splits` maps a
   field whose value changes during the week to its `[{from, value}]`. `hand` maps a hand-edited
   field to `{change, madeOn, rule}`, `rule` being what the rule gives. `until` and `reason`
   describe a pause. `until` is the day the activity runs again: a resume later in the same week
   ends the pause on its day, though the sealed paused day keeps the date it was planned with.
-  `marks` is the item's seven marks.
+  `marks` is the item's seven marks. `off` lists the days the activity isn't running (`mon` to
+  `sun`): before it starts, paused, ended or after the run's last day. It is left out when there
+  are none. The app gives those days no recommended colour (K419).
 - `whenResumed` holds the weeks after an open-ended pause, as they will run when resumed:
   `{programmeWeek, label, cells}`, with no dates.
 
@@ -1768,7 +1773,7 @@ left out.
 - **An apply** is the same body with `preview: false` and the preview's `rev`. It returns
   `{preview: false, change, run}`: the new log entry and the run. It appends the change, marks an
   undone change's `undone_by`, deletes an activity ended before it had a day (and its details),
-  gives an added activity's notes and link to its item, rewrites today's calendar week and every
+  gives an added activity's notes, link and recommended days to its item, rewrites today's calendar week and every
   later one from the replay, and moves the tracker's `endWeek` to the run's end. Any other `rev`
   gets 409 `{"error": "conflict", "rev": r, "preview": p}`: the log changed since the preview,
   the change, `from` or `reason` isn't the one previewed, or the `rev` is the run's own. `p` is

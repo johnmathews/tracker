@@ -45,17 +45,20 @@
     "exercise": {
       "plans": {},
       "log": {},
-      "revs": {}
+      "revs": {},
+      "rest": {}
     },
     "cardio": {
       "plans": {},
       "log": {},
-      "revs": {}
+      "revs": {},
+      "rest": {}
     },
     "diet": {
       "plans": {},
       "log": {},
-      "revs": {}
+      "revs": {},
+      "rest": {}
     },
     "xmwdbhk000001": {
       "plans": {
@@ -406,7 +409,8 @@
         "2026-12-14": 1,
         "2026-12-21": 1,
         "2026-12-28": 1
-      }
+      },
+      "rest": {}
     }
   },
   "detailsByWeek": {
@@ -465,6 +469,7 @@
     "plans": {},
     "log": {},
     "revs": {},
+    "rest": {},
     "details": {},
     "detailRevs": {}
   },
@@ -472,6 +477,7 @@
     "plans": {},
     "log": {},
     "revs": {},
+    "rest": {},
     "details": {},
     "detailRevs": {}
   },
@@ -479,6 +485,7 @@
     "plans": {},
     "log": {},
     "revs": {},
+    "rest": {},
     "details": {},
     "detailRevs": {}
   },

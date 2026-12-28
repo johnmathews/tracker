@@ -22,7 +22,9 @@ recommended colour when all of these hold:
 - it is today or later;
 - the week's goal is not met: the marks in that week, on any days, are fewer than the goal;
 - the goal is above 0, so an exception week's rest has none;
-- the day is not marked as a rest day.
+- the day is not marked as a rest day;
+- on a programme, the activity runs that day: not before the start, while paused, or after an end
+  (K419). The run's grid names the other days in `off`.
 
 Any mark counts as done, as it does for the goal. A mark on another day counts too: two marks on
 Monday and Tuesday meet a goal of 2, so Wednesday and Saturday lose their colour. Each column of
@@ -40,7 +42,8 @@ the plain box. A box's spoken name adds "recommended", so the colour is not the 
 
 - **An activity's details** hold `recommendedDays`, a list of `mon` to `sun` in week order, beside its
   notes. They follow the notes' rule: an edit counts from the week on screen, and earlier weeks keep
-  theirs. No table changes for this.
+  theirs. No table changes for this. A write that doesn't name the days keeps them, so a tab on
+  older code can't wipe them; an empty list clears them (K419).
 - **A programme's activity** may have `recommendedDays`. Starting a programme, or adding an activity
   to a run, copies them into the activity's details as it copies notes. A document without the key
   is as valid as before.

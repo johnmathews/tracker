@@ -10,7 +10,7 @@ import { sprintToScreen } from '@/composables/screenSprint'
 import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
 import { isRecovery, metDays as daysMet, recommendedLeft } from '@/lib/tracker'
-import { MAX_DAILY_PICK, MIN_DAILY_PICK, type Mark } from '@/lib/storage'
+import { MAX_DAILY_PICK, MIN_DAILY_PICK, WEEKDAYS, type Mark } from '@/lib/storage'
 import { MAX_TRACKER_NAME, showsIn, type TrackerInfo } from '@/lib/trackers'
 import { TRACKER_TYPES, changedDetails, type ChipText, type Item } from '@/lib/trackerTypes'
 import { planChanges } from '@/lib/plans'
@@ -138,7 +138,8 @@ function recoveryFor(item: Tracked): boolean[] {
 
 /**
  * The recommended days an item is still to be done on (K415), by column: today or later, in a week
- * whose goal isn't met, each week by its own plan, marks and days. None while Settings › Labs ›
+ * whose goal isn't met, each week by its own plan, marks and days. A programme's activity has none on
+ * a day it isn't running: before the start, paused, ended (K419). None while Settings › Labs ›
  * Recommended days is None (K416).
  */
 function recommendedFor(item: Tracked): boolean[] {
@@ -159,7 +160,12 @@ function recommendedFor(item: Tracked): boolean[] {
       ]
     }),
   )
-  return planner.days.map((d) => (d.isToday || d.isFuture) && !!left.get(d.week)?.[d.index])
+  const run = programmes.byTracker[id.value]
+  return planner.days.map((d) => {
+    if (!(d.isToday || d.isFuture) || !left.get(d.week)?.[d.index]) return false
+    const off = run ? weekOf(run.grid, d.key)?.cells[item.id]?.off : undefined
+    return !off?.includes(WEEKDAYS[d.index]!)
+  })
 }
 
 /** Each week on show's changes in its plan (K287), by item: none for a week the same every day. */
