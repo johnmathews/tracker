@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-24T22:19:57Z",
+    "at": "2026-12-28T12:23:45Z",
     "via": "Claude Code",
-    "note": "K409: a keyboard shortcut never brings up the focus outline or an icon's tooltip; the next Tab or arrow does, and text fields keep theirs (foundations, Tooltip)."
+    "note": "K410 and K411: Settings › Labs › Interface size scales everything but the rows and day boxes on a laptop or desktop, and Settings has the activity modal's text and control sizes there (SettingsPage, Dialog, Stepper)."
   },
   "layout": "files",
   "libraries": [],
