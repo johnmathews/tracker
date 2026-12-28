@@ -80,7 +80,7 @@ test.describe('on a laptop', () => {
     await expect(control.getByText('Activity group', { exact: true })).toBeVisible()
     await expect(segment('Name line')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('group-layout-hint')).toHaveText(
-      'Where an activity’s group shows: in brackets after its name, or as a section of its own.',
+      'Name line shows the group in brackets after the name.',
     )
 
     // Name line, as every account starts: the group after the name, no Group section.

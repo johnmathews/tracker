@@ -38,7 +38,7 @@ describe('ProgrammeBuilderSection', () => {
     )
     expect(limited(page.element)).toEqual(['6', '7', '8'])
     expect(wrapper.get('#sg-programme-builder-kept').text()).toBe(
-      'The weeks show the last version with no problems.',
+      'These weeks are from the last version without problems.',
     )
     await page.get('[data-activity="plank"] [data-slot="activity-toggle"]').trigger('click')
     expect(page.get('[data-activity="plank"] [role="group"]').attributes('aria-label')).toBe(

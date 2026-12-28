@@ -257,7 +257,7 @@ describe('the activity page for a new item (K104, K259)', () => {
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('Exercise')
     expect(nameField().text()).toBe('Goblet squats')
     expect(wrapper!.get('[data-testid="item-week-line"]').text()).toBe(
-      'Added to this week’s plan. An edit carries on into the weeks after it.',
+      'Added to this week’s plan. Changes also apply to later weeks.',
     )
     // Recent weeks and the Work chart stay hidden while they have no marks (K332).
     expect(headings()).toEqual(['This week’s plan', 'Notes', 'Details'])

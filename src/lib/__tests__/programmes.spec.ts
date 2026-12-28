@@ -9,7 +9,6 @@ import {
   startLine,
   type StartPreview,
   barSentence,
-  calmLine,
   changeBody,
   copyName,
   dayText,
@@ -428,21 +427,6 @@ describe('changes in sentences', () => {
     expect(barSentence(body, '2026-12-21', NAMES, [])).toBe('Barbell row at 45 kg from Mon 21 Dec.')
     expect(barSentence({ type: 'end-activity', activity: 'row' }, '2026-12-21', NAMES, [])).toBe(
       'Barbell row ended, from Mon 21 Dec.',
-    )
-  })
-
-  it('says what doesn’t change', () => {
-    expect(calmLine({ type: 'set-value' }, '2026-12-21', 8)).toBe(
-      'Nothing before Mon 21 Dec changes.',
-    )
-    expect(calmLine({ type: 'edit-week', week: 5 }, '2026-12-21', 8)).toBe(
-      'Weeks 6 to 8 stay as they are. Nothing before Mon 21 Dec changes.',
-    )
-    expect(calmLine({ type: 'edit-week', week: 7 }, '2026-12-21', 8)).toBe(
-      'Week 8 stays as it is. Nothing before Mon 21 Dec changes.',
-    )
-    expect(calmLine({ type: 'edit-week', week: 8 }, '2026-12-21', 8)).toBe(
-      'Nothing before Mon 21 Dec changes.',
     )
   })
 })

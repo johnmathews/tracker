@@ -225,7 +225,7 @@ const TWO =
               >Step {{ step }} of 2</DialogDescription
             >
             <DialogDescription v-else as="p" class="sr-only"
-              >Nothing changes until you cancel the end.</DialogDescription
+              >Check the dates, then confirm.</DialogDescription
             >
             <div class="flex items-start justify-between gap-2">
               <DialogTitle
@@ -261,7 +261,7 @@ const TWO =
               <TextField
                 v-model="form.reason"
                 label="Reason"
-                hint="It shows in Changes."
+                hint="Shown in Changes."
                 :error="errors.reason"
                 autocomplete="off"
                 data-testid="run-reason"
@@ -319,7 +319,6 @@ const TWO =
                   }}</span>
                 </li>
               </ol>
-              <p :class="HINT" data-testid="run-unchanged">{{ words.calm }}</p>
             </section>
             <InlineMessage v-if="stale" tone="info" data-testid="run-stale"
               >The plan changed since this preview. Check it, then confirm.</InlineMessage

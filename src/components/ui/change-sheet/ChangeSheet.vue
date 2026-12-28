@@ -22,7 +22,6 @@ import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
 import {
   FIELD_WORDS,
   barSentence,
-  calmLine,
   changeBody,
   changeWords,
   dayText,
@@ -294,7 +293,7 @@ const blocking = computed(() =>
   shown.value!.blocking.filter((b) => !dropped.value.some((d) => d.change === b.change)),
 )
 function droppedLine(b: Blocking): string {
-  return `The ${valueText(b.field, b.value)} set by hand on ${madeOnText(b.madeOn)} goes too.`
+  return `The ${valueText(b.field, b.value)} set by hand on ${madeOnText(b.madeOn)} will be removed too.`
 }
 const summary = computed(() => {
   const change = shown.value!.change
@@ -400,7 +399,7 @@ const TWO =
               <TextField
                 v-model="form.add.name"
                 label="Name"
-                hint="It starts at its own week 1."
+                hint="Starts at week 1."
                 :error="errors['add-name']"
                 autocomplete="off"
                 data-testid="change-add-name"
@@ -435,7 +434,7 @@ const TWO =
                 v-if="form.kind === 'pause-activity' || form.kind === 'pause-programme'"
                 v-model="form.weeks"
                 label="Weeks"
-                hint="Leave it empty to pause until you resume it."
+                hint="Leave empty to pause until you resume."
                 :error="errors.weeks"
                 inputmode="numeric"
                 autocomplete="off"
@@ -481,7 +480,7 @@ const TWO =
             <TextField
               v-model="form.reason"
               label="Reason"
-              hint="It shows in Changes."
+              hint="Shown in Changes."
               :error="errors.reason"
               autocomplete="off"
               data-testid="change-reason"
@@ -564,9 +563,6 @@ const TWO =
                 data-testid="change-ends-short"
                 >{{ e.message }}</InlineMessage
               >
-              <p :class="HINT" data-testid="change-unchanged">
-                {{ calmLine(shown.change.change, shown.change.from, run.weeks) }}
-              </p>
             </section>
             <p class="text-(length:--set-text)">
               <TextLink href="#" data-testid="change-show-in-plan" @click.prevent="showInPlan"

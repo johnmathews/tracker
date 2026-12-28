@@ -136,7 +136,7 @@ describe('keeping the demo account', () => {
     const dialog = modal('dialog')!
     expect(dialog.get('h2').text()).toBe('Keep this account')
     expect(dialog.text()).toContain(
-      'Add your email and a password. Your weeks stay as they are, and the account is no longer deleted.',
+      'Add your email and a password to keep this account and its weeks.',
     )
     expect(dialog.findAll('label').map((l) => l.text())).toEqual([
       'Email',

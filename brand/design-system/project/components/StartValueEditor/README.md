@@ -7,9 +7,9 @@ A value chosen at start in the programme builder, such as a squat's starting wei
 - **Open:** in place, in the ActivityCard's open frame (2px `ink`, `radius-lg`), its head reading "Squat start" over "40 kg by default, from 20 to 200 kg"; pressing the head closes it. The fields:
   - **Label** (TextField).
   - **Unit** (TextField, 110u) and **Default** on one row; the default's unit follows Unit.
-  - **Lowest** and **Highest** on one row, then the hint "Lowest and highest are optional. The start asks for a value between them."
+  - **Lowest** and **Highest** on one row, then the hint "Lowest and highest are optional."
   - **The Used by line** in `caption` `ink`: "Used by Back squat’s weight."
-  - **More: key**, a disclosure that opens **Key** (TextField; hint "A start through Claude names the value by it. Lowercase letters, numbers and dashes."). A value added in this session takes its key from its label until the key is edited; a loaded one keeps its key (spec F5). A changed key follows into every field that uses it.
+  - **More: key**, a disclosure that opens **Key** (TextField; hint "Lowercase letters, numbers and dashes."). A value added in this session takes its key from its label until the key is edited; a loaded one keeps its key (spec F5). A changed key follows into every field that uses it.
   - **Remove** (quiet, Lucide `trash-2`). While a field uses the value, Remove is refused (spec F7): an InlineMessage (error) under it names the field: "Back squat’s weight uses Squat start. Give that field a number first, then remove it." Unused, it removes the value at once and focus moves to Add a value.
 - **A problem** shows under its field, as TextField's error (a default outside lowest and highest, a key in use).
 - **Sizes:** at u = 1, labels and text 19u, fields 60u, the number fields 140u wide. **Folded**, the system's n sizes: labels 16n, text 18n, fields 48px.

@@ -32,7 +32,7 @@ describe('the shared library’s words (shared library spec §7)', () => {
 
   it('names the shared copy a publish again replaces', () => {
     expect(replacesLine({ id: 's1', updatedAt: new Date(2026, 10, 17, 9).getTime() / 1000 })).toBe(
-      'It replaces the shared copy from Tue 17 Nov. Copies people have made stay as they are.',
+      'It replaces the shared copy from Tue 17 Nov. Copies people have made don’t change.',
     )
   })
 
@@ -73,7 +73,7 @@ describe('the shared library’s words (shared library spec §7)', () => {
   it('asks before a copy, and warns when the library already has that name (K172)', () => {
     expect(copyQuestion('Base miles', [{ name: 'Beginner 5×5' }])).toEqual({
       title: 'Copy Base miles to your library?',
-      message: 'The copy is yours to change and start.',
+      message: 'You can change it before you start it.',
       confirmLabel: 'Copy',
     })
     // Case and spaces aside, the same name.
@@ -85,10 +85,8 @@ describe('the shared library’s words (shared library spec §7)', () => {
   it('says a shared preview’s plan is at the programme’s own values, with its week labels (K173)', () => {
     const plan = START_JSON as unknown as StartPreview
     const line = planLine(plan)
-    expect(line.startsWith('Eight weeks, at the programme’s own values.')).toBe(true)
+    expect(line.startsWith('Eight weeks, at the default values.')).toBe(true)
     expect(line).toContain('Deload in weeks 4 and 8.')
-    expect(
-      line.endsWith('You choose your own values and start day when you start your copy.'),
-    ).toBe(true)
+    expect(line.endsWith('You choose the values and the start day when you start it.')).toBe(true)
   })
 })

@@ -175,13 +175,13 @@ const question = computed(() => {
     return {
       title: 'Remove all conversations?',
       message:
-        'Every question and answer in your history goes, on every device. This can’t be undone.',
+        'This deletes every question and answer in your history, on all your devices. It can’t be undone.',
       verb: 'Remove all',
     }
   }
   return {
     title: `Remove “${target?.title ?? ''}”?`,
-    message: 'Its questions and answers go, on every device. This can’t be undone.',
+    message: 'This deletes its questions and answers, on all your devices. It can’t be undone.',
     verb: 'Remove',
   }
 })

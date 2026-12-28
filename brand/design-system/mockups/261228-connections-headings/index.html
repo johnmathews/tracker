@@ -1,0 +1,76 @@
+<title>Larger headings in Connections</title>
+<meta name="claude:search" content="A design mockup of the Settings › Connections tab in Tracker, a weekly training planner. It compares three larger sizes for the headings Connections, Apps and Tokens, on a laptop and a phone, in light and dark, beside the look today.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css">
+<!-- Captures of the real app with the proposed sizes applied; README.md says how they were made. -->
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .mockup-page { max-width: 1720px; }
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-lg, 10px); }
+  .pane { border: 0; padding: 0; background: none; }
+  .panes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); }
+  .phones { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); }
+  .phones figure { margin: 0; width: min(100%, 390px); }
+  .scroller { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: bottom; padding: 8px 24px 8px 0; border-bottom: 1px solid var(--line); }
+  @media (width < 600px) { table { font-size: 14px; } th, td { padding-right: 12px; } }
+</style>
+
+<main class="mockup-page">
+  <header class="mockup-head">
+    <p class="caption mockup-meta">Mockup · 2026-12-28 · Tracker</p>
+    <h1 class="title-1">Larger headings in Connections</h1>
+    <p class="body">How much larger the headings in Settings › Connections get. Today Apps and Tokens are the same size as the names under them on a laptop, and smaller than those names on a phone.</p>
+    <p class="body mockup-meta">The pictures are the real app with each size applied. The line under Tokens is already gone from all of them. Laptop sizes grow with the window.</p>
+  </header>
+  <div class="scroller"><table class="body"><thead><tr><th>Size</th><th>Apps, Tokens<br>laptop</th><th>Connections<br>laptop</th><th>Apps, Tokens<br>phone</th><th>Connections<br>phone</th></tr></thead><tbody><tr><td>Today</td><td>16</td><td>20</td><td>16</td><td>22</td></tr><tr><td>A</td><td>18</td><td>20</td><td>20</td><td>22</td></tr><tr><td>B</td><td>20</td><td>20</td><td>22</td><td>22</td></tr><tr><td>C</td><td>20</td><td>24</td><td>22</td><td>26</td></tr></tbody></table></div>
+  <section class="option" id="a" data-recommended aria-labelledby="a-h">
+    <div class="option-head"><h2 class="title-2" id="a-h">Apps and Tokens one step up</h2><span class="label option-tag">Option A</span></div>
+    <p class="body" style="max-width:75ch">Apps and Tokens are larger than the names under them and still smaller than Connections. No other tab changes.</p>
+    <div class="panes"><div class="pane"><p class="label pane-label">Laptop, light</p><img class="shot" src="laptop-a-light.webp" alt="Option A on a laptop, light"></div><div class="pane"><p class="label pane-label">Laptop, dark</p><img class="shot" src="laptop-a-dark.webp" alt="Option A on a laptop, dark"></div></div>
+    <div class="phones"><figure><figcaption class="label pane-label">Phone, light</figcaption><img class="shot" src="phone-a-light.webp" alt="Option A on a phone, light" loading="lazy"></figure><figure><figcaption class="label pane-label">Phone, dark</figcaption><img class="shot" src="phone-a-dark.webp" alt="Option A on a phone, dark" loading="lazy"></figure></div>
+  </section>
+  <section class="option" id="b" aria-labelledby="b-h">
+    <div class="option-head"><h2 class="title-2" id="b-h">Apps and Tokens as large as Connections</h2><span class="label option-tag">Option B</span></div>
+    <p class="body" style="max-width:75ch">All three headings are the same size. No other tab changes.</p>
+    <div class="panes"><div class="pane"><p class="label pane-label">Laptop, light</p><img class="shot" src="laptop-b-light.webp" alt="Option B on a laptop, light"></div><div class="pane"><p class="label pane-label">Laptop, dark</p><img class="shot" src="laptop-b-dark.webp" alt="Option B on a laptop, dark"></div></div>
+    <div class="phones"><figure><figcaption class="label pane-label">Phone, light</figcaption><img class="shot" src="phone-b-light.webp" alt="Option B on a phone, light" loading="lazy"></figure><figure><figcaption class="label pane-label">Phone, dark</figcaption><img class="shot" src="phone-b-dark.webp" alt="Option B on a phone, dark" loading="lazy"></figure></div>
+  </section>
+  <section class="option" id="c" aria-labelledby="c-h">
+    <div class="option-head"><h2 class="title-2" id="c-h">Every heading larger</h2><span class="label option-tag">Option C</span></div>
+    <p class="body" style="max-width:75ch">Apps and Tokens are the size Connections has today, and Connections goes up too. The headings on the other Settings tabs grow with it, so the tabs still match.</p>
+    <div class="panes"><div class="pane"><p class="label pane-label">Laptop, light</p><img class="shot" src="laptop-c-light.webp" alt="Option C on a laptop, light"></div><div class="pane"><p class="label pane-label">Laptop, dark</p><img class="shot" src="laptop-c-dark.webp" alt="Option C on a laptop, dark"></div></div>
+    <div class="phones"><figure><figcaption class="label pane-label">Phone, light</figcaption><img class="shot" src="phone-c-light.webp" alt="Option C on a phone, light" loading="lazy"></figure><figure><figcaption class="label pane-label">Phone, dark</figcaption><img class="shot" src="phone-c-dark.webp" alt="Option C on a phone, dark" loading="lazy"></figure></div>
+  </section>
+  <section class="option" id="now" aria-labelledby="now-h">
+    <div class="option-head"><h2 class="title-2" id="now-h">As it is now</h2><span class="label option-tag">Today</span></div>
+    <p class="body" style="max-width:75ch">For comparison, without the line under Tokens.</p>
+    <div class="panes"><div class="pane"><p class="label pane-label">Laptop, light</p><img class="shot" src="laptop-now-light.webp" alt="Option now on a laptop, light"></div><div class="pane"><p class="label pane-label">Laptop, dark</p><img class="shot" src="laptop-now-dark.webp" alt="Option now on a laptop, dark"></div></div>
+    <div class="phones"><figure><figcaption class="label pane-label">Phone, light</figcaption><img class="shot" src="phone-now-light.webp" alt="Option now on a phone, light" loading="lazy"></figure><figure><figcaption class="label pane-label">Phone, dark</figcaption><img class="shot" src="phone-now-dark.webp" alt="Option now on a phone, dark" loading="lazy"></figure></div>
+  </section>
+</main>

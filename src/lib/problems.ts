@@ -30,7 +30,7 @@ export type ConnectProblem = {
 export function describeConnectProblem(p: ConnectProblem): string {
   switch (p.code) {
     case 'too-many':
-      return `You have ${numberWord(MAX_CONNECTIONS)} connections, the most there can be. Remove one in Settings › Connections, then try again.`
+      return `You have ${numberWord(MAX_CONNECTIONS)} connections, the maximum. Remove one in Settings › Connections, then try again.`
     case 'no-request':
       return 'This link has expired. Go back to the app and connect again.'
     case 'disabled':

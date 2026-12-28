@@ -199,12 +199,12 @@ watch(
   { immediate: true },
 )
 
-/** "Up to 90 s. Rounds to 5 s.", "No most. Rounds to 0.5 kg." */
+/** "Up to 90 s. Rounds to 5 s.", "No limit. Rounds to 0.5 kg." */
 const limitsHint = computed(() => {
   const p = progression.value!
   const say = (n: number) =>
     minutes.value ? durationText(n) : WHOLE.includes(props.field) ? String(n) : `${n} ${unit.value}`
-  const most = p.max === undefined ? 'No most.' : `Up to ${say(p.max)}.`
+  const most = p.max === undefined ? 'No limit.' : `Up to ${say(p.max)}.`
   return `${most} Rounds to ${say(p.step ?? STEP[props.field])}.`
 })
 
@@ -407,7 +407,7 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
             :id="`${id}-${slot}-hint`"
             class="caption text-(length:--set-caption) text-ink-secondary"
           >
-            Chosen when the programme starts. A number works too.
+            Chosen when the programme starts.
           </p>
           <InlineMessage
             v-if="slot === 'start' && problemFor('start')"
@@ -571,7 +571,7 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
           <div class="flex items-end gap-2.5">
             <TextField
               label="Most"
-              hint="Left empty, no most."
+              hint="Leave empty for no limit."
               :model-value="text('max', progression.max)"
               inputmode="decimal"
               :error="bad.max ?? problemFor('max')"

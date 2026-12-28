@@ -55,8 +55,8 @@ onMounted(check)
   <AuthCard :title="title">
     <template v-if="address">
       <p class="body text-ink-secondary" data-testid="confirm-done">
-        Password resets for <strong class="font-semibold text-ink">{{ address }}</strong> will reach
-        you there.
+        Password resets for <strong class="font-semibold text-ink">{{ address }}</strong> will be
+        sent to this address.
       </p>
       <p class="body mt-6">
         <TextLink href="/" @click.prevent="emit('leave')">{{ onward }}</TextLink>

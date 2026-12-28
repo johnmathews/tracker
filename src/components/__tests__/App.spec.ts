@@ -409,7 +409,7 @@ describe('App', () => {
     await askRemove('exercise', 'sq')
     expect(confirmation()!.get('h2').text()).toBe('Remove Squats?')
     expect(confirmation()!.text()).toContain(
-      'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
+      'This removes it from this week on. Earlier weeks keep it.',
     )
     await answer('Cancel')
     expect(confirmation()).toBeNull()

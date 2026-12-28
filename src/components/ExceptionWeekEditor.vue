@@ -531,7 +531,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
       <TextField
         v-model="labelText"
         label="Label"
-        hint="Optional. The grid shows it over each of these weeks."
+        hint="Optional. Shown above these weeks."
         :error="problemFor('label')"
         data-testid="exception-label"
       />
@@ -571,7 +571,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
           </li>
         </ul>
         <p class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary">
-          A rested activity has no sessions in these weeks.
+          No sessions in these weeks.
         </p>
       </div>
 
@@ -667,7 +667,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
           v-if="key !== EVERY"
           class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary"
         >
-          {{ groupName(key) }}’s own value beats the value for every activity.
+          {{ groupName(key) }}’s value replaces the one for every activity.
         </p>
       </div>
 

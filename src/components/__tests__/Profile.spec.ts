@@ -122,7 +122,7 @@ describe('the Profile page (K106)', () => {
     await openProfile()
     const [goals, limits] = page().findAll('[data-slot="text-area"]')
     expect(goals!.get('label').text()).toBe('What you’re working towards')
-    expect(goals!.text()).toContain('Ask and your connected apps read this. Nothing else does.')
+    expect(goals!.text()).toContain('Ask and your connected apps read this.')
     expect(limits!.get('label').text()).toBe('What you have to work around')
     expect(limits!.text()).toContain(
       'Injuries, equipment, time and food. Ask and your connected apps read this too.',

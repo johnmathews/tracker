@@ -247,8 +247,7 @@ const CONTROL =
         :id="`${barId}-words`"
         class="min-w-0 flex-[1_1_320px] text-(length:--set-text) leading-[1.45] text-ink"
       >
-        <b class="font-semibold">Previewing a change.</b> {{ shownChange!.sentence }} Nothing is
-        saved yet.
+        <b class="font-semibold">Previewing a change.</b> {{ shownChange!.sentence }} Not saved yet.
       </p>
       <div
         class="flex flex-wrap gap-3 folded:grid folded:basis-full folded:grid-cols-2 folded:gap-2"

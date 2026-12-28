@@ -220,7 +220,7 @@ describe('starting a programme, opened in place (K147)', () => {
     const name = byTestId('start-name').element as HTMLInputElement
     expect(name.value).toBe('Beginner 5×5')
     expect(document.activeElement).toBe(name)
-    expect(form.text()).toContain('Its tracker’s name. You can change it later.')
+    expect(form.text()).toContain('You can change it later.')
     const start = byTestId('start-date').element as HTMLInputElement
     expect(start.value).toBe('2026-11-12')
     expect(start.min).toBe('2026-11-12')
@@ -230,7 +230,7 @@ describe('starting a programme, opened in place (K147)', () => {
     const params = form.findAll('[data-testid="start-param"]')
     expect(params.map((p) => p.attributes('data-param'))).toEqual(['squat', 'rate'])
     expect(form.text()).toContain('Squat start in kg')
-    expect(form.text()).toContain('The programme’s own: 40.')
+    expect(form.text()).toContain('Default: 40.')
     expect(form.text()).toContain('Weekly increase in %')
     // Its own actions give way to the form.
     expect(page().find('[data-testid="library-start"]').exists()).toBe(false)
@@ -365,7 +365,7 @@ describe('the library’s other actions', () => {
     await settle()
     const dialog = new DOMWrapper(document.querySelector<HTMLElement>('[role="alertdialog"]')!)
     expect(dialog.text()).toContain('Remove Beginner 5×5?')
-    expect(dialog.text()).toContain('Runs started from it keep their own copy.')
+    expect(dialog.text()).toContain('Trackers started from it stay.')
     await dialog
       .findAll('button')
       .find((b) => b.text() === 'Remove')!
@@ -647,9 +647,7 @@ describe('the shared library on the Reference tab (K171, K177)', () => {
     await openPage({ 'GET /shared-programmes': { body: SHARED_JSON } })
     await openTab('reference')
     const shared = byTestId('shared-library')
-    expect(shared.text()).toContain(
-      'Programmes anyone with an account can copy. A copy is yours to change and start.',
-    )
+    expect(shared.text()).toContain('Copy a programme to your library to change it or start it.')
     expect(shared.get('ul').attributes('aria-label')).toBe('Reference')
     const rows = shared.findAll('[data-testid="shared-programme"]')
     expect(rows.map((r) => r.attributes('data-shared'))).toEqual(
@@ -781,7 +779,7 @@ describe('the shared library on the Reference tab (K171, K177)', () => {
     await byTestId('shared-copy').trigger('click')
     await settle()
     expect(question()!.textContent).toContain('Copy Strength 5×5 to your library?')
-    expect(question()!.textContent).toContain('The copy is yours to change and start.')
+    expect(question()!.textContent).toContain('You can change it before you start it.')
     await answer('Cancel')
     expect(calls.some((c) => c.path === `/shared-programmes/${SID}/copy`)).toBe(false)
     expect(byTestId('shared-copy').text()).toBe('Copy to library')
@@ -841,7 +839,7 @@ describe('the shared library on the Reference tab (K171, K177)', () => {
     expect(d.get('h2').text()).toBe('Strength 5×5')
     expect(d.text()).toContain('Strength · 8 weeks · 5 activities')
     expect(d.get('[data-testid="shared-preview-line"]').text()).toBe(
-      'Eight weeks, at the programme’s own values. Deload in weeks 4 and 8. You choose your own values and start day when you start your copy.',
+      'Eight weeks, at the default values. Deload in weeks 4 and 8. You choose the values and the start day when you start it.',
     )
     expect(d.get('th[data-week="1"]').text()).not.toMatch(/Oct|Nov/)
     // The fixed activity column sits on the dialog's panel, not the page's canvas.
@@ -1100,7 +1098,7 @@ describe('publishing, for an admin (K171, option 2B)', () => {
     const d = dialog()!
     expect(d.get('h2').text()).toBe('Publish Beginner 5×5 again')
     expect(d.get('[data-testid="publish-replaces"]').text()).toBe(
-      'It replaces the shared copy from Tue 17 Nov. Copies people have made stay as they are.',
+      'It replaces the shared copy from Tue 17 Nov. Copies people have made don’t change.',
     )
     expect(d.get('[data-testid="publish-confirm"]').text()).toBe('Publish again')
     // The Dialog's own Close shuts it, publishing nothing.
@@ -1200,7 +1198,9 @@ describe('publishing, for an admin (K171, option 2B)', () => {
     await more()
     await choose('Unpublish')
     expect(asked().text()).toContain('Unpublish Beginner 5×5?')
-    expect(asked().text()).toContain('It leaves Reference. Copies people have made stay theirs.')
+    expect(asked().text()).toContain(
+      'This removes it from Reference. Copies people have made stay.',
+    )
     await answer(asked(), 'Cancel')
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
     await more()

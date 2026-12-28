@@ -29,7 +29,7 @@ const failed = ref<readonly Weekday[]>(['mon'])
         id="sg-days-field-hint"
         v-model="hinted"
         label="Recommended days"
-        hint="The week colours these days’ boxes until they are done."
+        hint="Their boxes are coloured in the week."
       />
     </StateExample>
     <StateExample state="Not saved">

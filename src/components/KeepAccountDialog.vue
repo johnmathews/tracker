@@ -99,7 +99,7 @@ async function submit(): Promise<void> {
   <Dialog
     v-model:open="open"
     title="Keep this account"
-    description="Add your email and a password. Your weeks stay as they are, and the account is no longer deleted."
+    description="Add your email and a password to keep this account and its weeks."
   >
     <form id="keep-form" class="flex flex-col gap-4" @submit.prevent="submit">
       <!-- `username` rather than `email`, so password managers save the new password against it:

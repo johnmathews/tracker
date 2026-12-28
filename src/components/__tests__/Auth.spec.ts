@@ -177,8 +177,7 @@ describe('signing in', () => {
 })
 
 describe('the visitor demo on the sign-in page', () => {
-  const CAPTION =
-    'Sample weeks in an account of your own. No email needed. It’s deleted after a day.'
+  const CAPTION = 'Sample weeks, no email needed. Deleted after a day.'
 
   it('offers Try the demo under the form, after an “or” rule, with what it is under it', async () => {
     api = signedOut()

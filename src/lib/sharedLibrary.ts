@@ -22,17 +22,16 @@ const KIND_NAMES: Record<ProgrammeKind, string> = {
 }
 
 /** The line under the section's heading. */
-export const SHARED_LEAD =
-  'Programmes anyone with an account can copy. A copy is yours to change and start.'
+export const SHARED_LEAD = 'Copy a programme to your library to change it or start it.'
 /**
- * The shared preview's line over its grid (K173): "Eight weeks, at the programme's own values.
- * Deload in weeks 4 and 8. You choose your own values and start day when you start your copy."
+ * The shared preview's line over its grid (K173): "Eight weeks, at the default values.
+ * Deload in weeks 4 and 8. You choose the values and the start day when you start it."
  */
 export function planLine(plan: StartPreview): string {
   return [
-    `${numberWord(plan.weeks, true)} weeks, at the programme’s own values.`,
+    `${numberWord(plan.weeks, true)} weeks, at the default values.`,
     ...labelLines(plan.grid),
-    'You choose your own values and start day when you start your copy.',
+    'You choose the values and the start day when you start it.',
   ].join(' ')
 }
 
@@ -53,7 +52,7 @@ export function copyQuestion(
     title: `Copy ${name} to your library?`,
     message: have
       ? `Your library already has a programme called ${name}. Copying adds another one.`
-      : 'The copy is yours to change and start.',
+      : 'You can change it before you start it.',
     confirmLabel: 'Copy',
   }
 }
@@ -79,7 +78,7 @@ export function stampDay(seconds: number): string {
 
 /** Publish again's line: what it replaces, and that copies stay (S3, S4). */
 export function replacesLine(replaces: SharedRef): string {
-  return `It replaces the shared copy from ${stampDay(replaces.updatedAt)}. Copies people have made stay as they are.`
+  return `It replaces the shared copy from ${stampDay(replaces.updatedAt)}. Copies people have made don’t change.`
 }
 
 /** The publish dialog's title: "Publish Strength 5×5", or "… again" when it replaces a copy. */

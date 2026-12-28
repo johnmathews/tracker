@@ -206,9 +206,9 @@ describe('ValueField, growing', () => {
 
   it('says there is no most, and the field’s own rounding, when they are left out', () => {
     const w = field({ field: 'weight', value: { start: 60, add: 5 }, optional: true })
-    expect(w.text()).toContain('No most. Rounds to 0.5 kg.')
+    expect(w.text()).toContain('No limit. Rounds to 0.5 kg.')
     const sets = field({ field: 'sets', value: { start: 3, add: 1 }, optional: true })
-    expect(sets.text()).toContain('No most. Rounds to 1.')
+    expect(sets.text()).toContain('No limit. Rounds to 1.')
   })
 
   it('opens the most and the rounding; an emptied field leaves its key out', async () => {
@@ -218,7 +218,7 @@ describe('ValueField, growing', () => {
     await more.trigger('click')
     expect(more.attributes('aria-expanded')).toBe('true')
     expect(w.text()).not.toContain('Up to 90 s.')
-    expect(w.text()).toContain('Left empty, no most.')
+    expect(w.text()).toContain('Leave empty for no limit.')
     expect(input(w, 'value-max').element.value).toBe('90')
     expect(input(w, 'value-step').element.value).toBe('')
     await input(w, 'value-step').setValue('10')
@@ -276,7 +276,7 @@ describe('ValueField, a value chosen at start', () => {
     expect(pick.attributes('aria-haspopup')).toBe('menu')
     expect(pick.text()).toContain('Squat start')
     expect(pick.text()).toContain('40 kg')
-    expect(w.text()).toContain('Chosen when the programme starts. A number works too.')
+    expect(w.text()).toContain('Chosen when the programme starts.')
     await press(pick.element)
     const items = [...document.querySelectorAll('[data-slot="menu-item"]')]
     expect(items.map((i) => i.textContent?.trim())).toEqual(['Squat start · 40 kg', 'Use a number'])
@@ -352,7 +352,7 @@ describe('ValueField, a cardio session’s time', () => {
     expect(input(w, 'value-start').element.value).toBe('60')
     expect(input(w, 'value-amount').element.value).toBe('10')
     expect(w.text()).toContain('min')
-    expect(w.text()).toContain('No most. Rounds to 5 s.')
+    expect(w.text()).toContain('No limit. Rounds to 5 s.')
     await input(w, 'value-start').setValue('45')
     expect(updates(w).at(-1)).toEqual({ start: 2700, add: 600, every: 2 })
   })

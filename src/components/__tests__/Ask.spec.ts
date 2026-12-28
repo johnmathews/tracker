@@ -603,7 +603,7 @@ describe('the history panel', () => {
     expect(api.paths('DELETE')).toEqual(['DELETE /ask/conversations'])
     expect(items()).toHaveLength(0)
     expect(document.activeElement!.textContent).toContain('New conversation')
-    expect(wrapper.find('[data-slot="history-empty"]').text()).toBe('Past conversations show here.')
+    expect(wrapper.find('[data-slot="history-empty"]').text()).toBe('No conversations yet.')
   })
 
   it('hides to a strip with New conversation, and the device remembers it', async () => {

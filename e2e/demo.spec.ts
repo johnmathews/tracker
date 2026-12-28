@@ -13,7 +13,7 @@ import {
 
 test.use({ viewport: { width: 375, height: 800 } })
 
-const CAPTION = 'Sample weeks in an account of your own. No email needed. It’s deleted after a day.'
+const CAPTION = 'Sample weeks, no email needed. Deleted after a day.'
 
 test('Try the demo lands in the week as a demo account, which can then be kept', async ({
   page,

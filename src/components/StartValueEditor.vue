@@ -343,7 +343,7 @@ const UNIT_AFTER =
           </div>
         </div>
         <p class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary">
-          Lowest and highest are optional. The start asks for a value between them.
+          Lowest and highest are optional.
         </p>
       </div>
       <p
@@ -367,7 +367,7 @@ const UNIT_AFTER =
         <TextField
           :model-value="keyTyped ?? key"
           label="Key"
-          hint="A start through Claude names the value by it. Lowercase letters, numbers and dashes."
+          hint="Lowercase letters, numbers and dashes."
           :error="keyError ?? problemFor('key')"
           spellcheck="false"
           autocapitalize="none"

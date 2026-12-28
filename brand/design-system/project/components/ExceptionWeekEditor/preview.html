@@ -161,7 +161,7 @@
   let uid = 0
   const id = (p) => `${p}${++uid}`
 
-  const head = `<h2>Exception weeks</h2><p class="lead">A week whose values differ, such as a deload or a rest. After a deload the plan carries on as planned. After a rest, an activity picks up where it stopped.</p>`
+  const head = `<h2>Exception weeks</h2><p class="lead">A week with different values, such as a deload or a rest. After a rest, an activity continues from where it stopped.</p>`
   const addBtn = `<div><button type="button" class="btn" data-testid="exception-add">${ic('plus')}Add exception week</button></div>`
   const closedRow = `<ul class="rows" aria-label="Exception weeks"><li data-testid="exception-week"><span class="txt"><span class="nm">Weeks 4 and 8 · Deload</span><span class="ln">Every activity: 3 sets, 90% of the weight.</span><span class="ln">Deadlift: 1 set.</span></span><button type="button" class="ib" aria-label="Change weeks 4 and 8" aria-expanded="false" data-testid="exception-open">${ic('pencil')}</button></li></ul>`
 
@@ -172,7 +172,7 @@
 
   // Rest these activities: Every activity, then each activity in the programme's order.
   const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P.check + '</svg>'
-  const restList = (on) => { const h = id('r'); return `<div class="rest" role="group" aria-labelledby="${h}" data-testid="exception-rest"><span class="lbl" id="${h}">Rest these activities</span><ul class="cbl">${[['*', 'Every activity'], ['squat', 'Back squat'], ['bench', 'Bench press'], ['row', 'Barbell row'], ['deadlift', 'Deadlift'], ['plank', 'Plank']].map(([k, n]) => `<li><button type="button" class="cb" role="checkbox" aria-checked="${on.includes(k)}" data-testid="exception-rest-row" data-rest="${k}"><span class="box" aria-hidden="true">${tick}</span>${n}</button></li>`).join('')}</ul><p class="hint">A rested activity has no sessions in these weeks.</p></div>` }
+  const restList = (on) => { const h = id('r'); return `<div class="rest" role="group" aria-labelledby="${h}" data-testid="exception-rest"><span class="lbl" id="${h}">Rest these activities</span><ul class="cbl">${[['*', 'Every activity'], ['squat', 'Back squat'], ['bench', 'Bench press'], ['row', 'Barbell row'], ['deadlift', 'Deadlift'], ['plank', 'Plank']].map(([k, n]) => `<li><button type="button" class="cb" role="checkbox" aria-checked="${on.includes(k)}" data-testid="exception-rest-row" data-rest="${k}"><span class="box" aria-hidden="true">${tick}</span>${n}</button></li>`).join('')}</ul><p class="hint">No sessions in these weeks.</p></div>` }
 
   const body = (o = {}) => {
     const w = id('w'), l = id('l')
@@ -181,18 +181,18 @@
       : `<input class="tf" id="${w}" value="4, 8" inputmode="numeric" aria-describedby="${w}-h" data-testid="exception-weeks"><p class="hint" id="${w}-h">Week numbers from 1 to 8, with commas.</p>`
     if (o.rest) {
       return `<div class="field"><label class="lbl" for="${w}">Weeks</label><input class="tf" id="${w}" value="3" inputmode="numeric" aria-describedby="${w}-h" data-testid="exception-weeks"><p class="hint" id="${w}-h">Week numbers from 1 to 8, with commas.</p></div>
-      <div class="field"><label class="lbl" for="${l}">Label</label><input class="tf" id="${l}" value="Legs rest" aria-describedby="${l}-h" data-testid="exception-label"><p class="hint" id="${l}-h">Optional. The grid shows it over each of these weeks.</p></div>
+      <div class="field"><label class="lbl" for="${l}">Label</label><input class="tf" id="${l}" value="Legs rest" aria-describedby="${l}-h" data-testid="exception-label"><p class="hint" id="${l}-h">Optional. Shown above these weeks.</p></div>
       ${restList(['squat', 'deadlift'])}
       ${group('Every activity', '*', '', addValue(false))}
-      ${group('Deadlift', 'deadlift', exr('Sets', 'Set to', '1', '', 'sets'), addValue(false) + '<p class="hint">Deadlift’s own value beats the value for every activity.</p>')}
+      ${group('Deadlift', 'deadlift', exr('Sets', 'Set to', '1', '', 'sets'), addValue(false) + '<p class="hint">Deadlift’s value replaces the one for every activity.</p>')}
       <div><button type="button" class="btn" aria-haspopup="menu" data-testid="exception-group-add">${ic('plus')}Add values for one activity</button></div>
       <div><button type="button" class="btn quiet" data-testid="exception-remove">${ic('trash')}Remove exception week</button></div>`
     }
     return `<div class="field"><label class="lbl" for="${w}">Weeks</label>${weeks}</div>
-      <div class="field"><label class="lbl" for="${l}">Label</label><input class="tf" id="${l}" value="Deload" aria-describedby="${l}-h" data-testid="exception-label"><p class="hint" id="${l}-h">Optional. The grid shows it over each of these weeks.</p></div>
+      <div class="field"><label class="lbl" for="${l}">Label</label><input class="tf" id="${l}" value="Deload" aria-describedby="${l}-h" data-testid="exception-label"><p class="hint" id="${l}-h">Optional. Shown above these weeks.</p></div>
       ${restList([])}
       ${group('Every activity', '*', exr('Sets', 'Set to', '3', '', 'sets') + exr('Weight', '% of planned', '90', '%', 'weight'), addValue(false))}
-      ${group('Deadlift', 'deadlift', exr('Sets', 'Set to', '1', '', 'sets'), addValue(!!o.menu) + '<p class="hint">Deadlift’s own value beats the value for every activity.</p>')}
+      ${group('Deadlift', 'deadlift', exr('Sets', 'Set to', '1', '', 'sets'), addValue(!!o.menu) + '<p class="hint">Deadlift’s value replaces the one for every activity.</p>')}
       <div><button type="button" class="btn" aria-haspopup="menu" data-testid="exception-group-add">${ic('plus')}Add values for one activity</button></div>
       <div><button type="button" class="btn quiet" data-testid="exception-remove">${ic('trash')}Remove exception week</button></div>`
   }

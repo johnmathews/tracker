@@ -577,8 +577,8 @@ function askLeave(): Promise<boolean> {
   return confirm({
     title: 'Leave without saving?',
     message: named
-      ? `Your changes to ${named} are not saved anywhere.`
-      : 'This programme is not saved anywhere.',
+      ? `Your changes to ${named} haven’t been saved.`
+      : 'This programme hasn’t been saved.',
     confirmLabel: 'Leave',
   })
 }
@@ -656,9 +656,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
       >
         Edit programme<template v-if="hasRun"
           >.
-          <span data-testid="builder-runs"
-            >Runs already started keep their own copy.</span
-          ></template
+          <span data-testid="builder-runs">Programmes already started don’t change.</span></template
         >
       </p>
     </AppPageHead>
@@ -683,7 +681,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
           <TextArea
             v-model="description"
             label="Description"
-            hint="Markdown. Anyone who copies the programme sees it."
+            hint="Anyone who copies the programme can read it. Markdown works."
             :error="fieldError('description')"
             rows="3"
             data-testid="builder-description"
@@ -764,8 +762,8 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
         >
           <h2 :id="ids.exceptions" :class="H2" tabindex="-1">Exception weeks</h2>
           <p :class="LEAD">
-            A week whose values differ, such as a deload or a rest. After a deload the plan carries
-            on as planned. After a rest, an activity picks up where it stopped.
+            A week with different values, such as a deload or a rest. After a rest, an activity
+            continues from where it stopped.
           </p>
           <InlineMessage v-for="p in sectionErrors('override')" :key="p.text" tone="error">{{
             p.text
@@ -802,9 +800,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
           data-testid="builder-params"
         >
           <h2 :id="ids.params" :class="H2" tabindex="-1">Values chosen at start</h2>
-          <p :class="LEAD">
-            Each one is asked for when the programme starts, with its default filled in.
-          </p>
+          <p :class="LEAD">You enter these when you start the programme.</p>
           <InlineMessage v-for="p in sectionErrors('param')" :key="p.text" tone="error">{{
             p.text
           }}</InlineMessage>
@@ -844,11 +840,10 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
         </h2>
         <p :class="HINT">
           Weeks by number, at the default values.
-          <span class="lg:hidden">Swipe for later weeks.</span
-          ><span class="hidden lg:inline">It updates a moment after each change.</span>
+          <span class="lg:hidden">Swipe for later weeks.</span>
         </p>
         <InlineMessage v-if="kept || !plan" tone="info" data-testid="builder-kept"
-          >The weeks show the last version with no problems.</InlineMessage
+          >These weeks are from the last version without problems.</InlineMessage
         >
         <ProgrammeGrid
           v-if="plan"
@@ -878,7 +873,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
         data-testid="builder-check"
       >
         <CloudOff :stroke-width="1.5" class="mt-0.5 size-5 shrink-0" aria-hidden="true" /><span
-          >Offline. Saving needs the server.</span
+          >You’re offline. Reconnect to save.</span
         >
       </p>
       <p
@@ -965,7 +960,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
   <Dialog
     v-model:open="conflictOpen"
     :title="`${loadedName} changed since you opened it`"
-    description="It was saved somewhere else. Load the saved version to see it, or save yours over it."
+    description="This programme was changed somewhere else. Load the saved version, or save yours over it."
   >
     <template #actions>
       <Button data-testid="conflict-load" @click="loadSaved">Load the saved version</Button>

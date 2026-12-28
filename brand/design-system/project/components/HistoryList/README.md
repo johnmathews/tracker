@@ -10,7 +10,7 @@ The past conversations inside the SidePanel on the Ask page: "New conversation",
   - The open conversation: `aria-current="true"`, a `tile` fill and weight 600.
   - The bin: an IconButton (Lucide `trash-2` at 18px, `ink-secondary`, `ink` on a `canvas` fill on hover) named `Remove “Is my diet good enough?”`. It shows on the open item, on hover and on focus, and always on a touch screen. It stays a 44px target, the item's own height.
 - **The foot:** a 1px `line` rule, 8u, then "Remove all conversations", a text button in `ink-secondary` at 16px, underlined, turning `ink` on hover. Shown only when there is a conversation.
-- **Empty:** New conversation, then one line in `caption` `ink-secondary`: "Past conversations show here."
+- **Empty:** New conversation, then one line in `caption` `ink-secondary`: "No conversations yet."
 - Removing asks first. The page confirms with a ConfirmDialog, as Edit plan's Remove does: the list only says which was pressed.
 
 ## States
@@ -21,7 +21,7 @@ The past conversations inside the SidePanel on the Ask page: "New conversation",
 | One open | Its item on a `tile`, bold, the bin showing. |
 | Hover or focus | The item on a `tile`, its bin showing. |
 | Touch screen | Every bin showing. |
-| Empty | New conversation and "Past conversations show here." |
+| Empty | New conversation and "No conversations yet." |
 
 ## Accessibility
 

@@ -84,11 +84,11 @@ async function addToAccount(log: ExportData): Promise<void> {
     data-noprint
   >
     <h2 id="import-prompt-title" class="title-2 text-ink">
-      {{ added ? 'Added to your account' : 'Data from before accounts' }}
+      {{ added ? 'Added to your account' : 'Older log found' }}
     </h2>
     <template v-if="added">
       <InlineMessage tone="success" class="mt-2">
-        This browser’s earlier log is now part of your account, on every device.
+        The log from this browser is now in your account.
       </InlineMessage>
       <div class="mt-4 flex justify-end">
         <Button @click="added = false">Close</Button>
@@ -96,8 +96,8 @@ async function addToAccount(log: ExportData): Promise<void> {
     </template>
     <template v-else-if="data">
       <p class="body mt-2 text-ink-secondary">
-        This browser holds a log saved before accounts existed. If it’s yours, add it to your
-        account. {{ summary.describe(data) }}
+        This browser has a log that isn’t in any account. If it’s yours, add it to your account.
+        {{ summary.describe(data) }}
       </p>
       <InlineMessage v-if="problem" tone="error" class="mt-4">{{ problem }}</InlineMessage>
       <div class="mt-4 flex flex-wrap justify-end gap-3">

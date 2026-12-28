@@ -40,7 +40,6 @@ describe('the run sheet’s words (K168)', () => {
     const words = previewWords('reopen', preview, RUN)
     expect(words.summary).toBe('Carries on from Thu 12 Nov.')
     expect(words.rows.map((r) => r.value)).toEqual(['Thu 12 Nov', 'No day', 'No last day'])
-    expect(words.calm).toBe('Nothing before Thu 12 Nov changes.')
   })
 
   it('reads the controls from the status, the end and canReopen, not the status alone (F8)', () => {

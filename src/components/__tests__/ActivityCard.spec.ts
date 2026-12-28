@@ -239,7 +239,7 @@ describe('ActivityCard, More', () => {
     expect(wrapper.get<HTMLInputElement>('input[data-testid="activity-key"]').element.value).toBe(
       'squat',
     )
-    expect(wrapper.text()).toContain('Runs started from now use it as the item’s id.')
+    expect(wrapper.text()).toContain('Lowercase letters, numbers and dashes.')
     expect(
       wrapper.get<HTMLTextAreaElement>('textarea[data-testid="activity-notes"]').element.value,
     ).toBe('Belt from week 5.')
@@ -364,7 +364,7 @@ describe('ActivityCard, recommended days (K417)', () => {
     const { wrapper, doc } = card(0)
     const days = wrapper.get('[data-testid="activity-days"]')
     expect(days.text()).toContain('Recommended days')
-    expect(days.text()).toContain('The week colours these days’ boxes until they are done.')
+    expect(days.text()).toContain('Their boxes are coloured in the week.')
     const press = async (name: string) => {
       await days
         .findAll('button')

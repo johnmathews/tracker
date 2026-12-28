@@ -68,9 +68,7 @@ test('Names under the icons, turned on, shows every name in the band and the bar
   await page.goto('/#/settings/labs')
   const names = page.getByRole('switch', { name: 'Names under the icons' })
   await expect(names).toHaveAttribute('aria-checked', 'false')
-  await expect(names).toHaveAccessibleDescription(
-    'Shows each icon’s name under it: Menu, Close and Save. Off, an icon shows its name when you point at it.',
-  )
+  await expect(names).toHaveAccessibleDescription('For Menu, Close and Save.')
   const saved = page.waitForResponse(
     (r) =>
       r.url().endsWith('/api/settings') &&
@@ -134,7 +132,7 @@ test('Labs saves Today’s highlight on its own, and a reload keeps it', async (
   ])
   await expect(highlight.getByRole('radio', { name: 'None' })).toBeChecked()
   await expect(page.getByTestId('today-border-hint')).toHaveText(
-    'Fills today’s day name with the colour. None keeps the week as it is.',
+    'The colour behind today’s name in the week.',
   )
   // The old names are gone (K363), and Tracker name as the title (K373).
   await expect(page.getByRole('switch', { name: 'Fill today’s name' })).toHaveCount(0)

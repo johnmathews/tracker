@@ -153,7 +153,7 @@
   const seg = (label, opts, on, tid) => { const h = id('g'); return `<div class="field"><span class="lbl" id="${h}">${label}</span><div class="seg" role="group" aria-labelledby="${h}" data-testid="${tid}">${opts.map((o) => `<button type="button" aria-pressed="${o === on}">${o}</button>`).join('')}</div></div>` }
   const line = (key, label, value, none) => `<li class="vr" data-testid="value-line" data-field="${key}"><button type="button" class="vr-btn" aria-expanded="false"><span class="vr-txt"><span class="vr-l">${label}</span><span class="vr-v${none ? ' none' : ''}">${value}</span></span>${ic('right')}</button></li>`
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const days = (on) => { const h = id('d'); return `<div class="field"><span class="lbl" id="${h}">Recommended days</span><div class="dfield" role="group" aria-labelledby="${h}" aria-describedby="${h}-h" data-testid="activity-days">${DAYS.map((d, i) => `<button type="button" tabindex="${i ? -1 : 0}" aria-pressed="${on.includes(i)}"><span aria-hidden="true">${d.slice(0, 3)}</span><span class="dvh">${d}</span></button>`).join('')}</div><p class="hint" id="${h}-h">The week colours these days’ boxes until they are done.</p></div>` }
+  const days = (on) => { const h = id('d'); return `<div class="field"><span class="lbl" id="${h}">Recommended days</span><div class="dfield" role="group" aria-labelledby="${h}" aria-describedby="${h}-h" data-testid="activity-days">${DAYS.map((d, i) => `<button type="button" tabindex="${i ? -1 : 0}" aria-pressed="${on.includes(i)}"><span aria-hidden="true">${d.slice(0, 3)}</span><span class="dvh">${d}</span></button>`).join('')}</div><p class="hint" id="${h}-h">Their boxes are coloured in the week.</p></div>` }
   const more = (w, open) => `<button type="button" class="more" aria-expanded="${open}" data-testid="activity-more">${ic(open ? 'down' : 'right')}${w}</button>`
 
   const ACTS = [
@@ -181,8 +181,8 @@
     ${days([0, 4])}
     ${more('More: key, notes, link', moreOpen)}
     ${moreOpen ? `<div class="morebody">
-      ${field('Key', tf('plank', ' spellcheck="false" autocapitalize="none" aria-describedby="%ID%-h"'), '<p class="hint" id="%ID%-h">Runs started from now use it as the item’s id. Lowercase letters, numbers and dashes.</p>', 'activity-key')}
-      ${field('Notes', '<textarea class="ta" id="%ID%" rows="3" aria-describedby="%ID%-h" data-testid="%TID%">Hips level. Breathe.</textarea>', '<p class="hint" id="%ID%-h">Markdown. Each run’s item shows it.</p>', 'activity-notes')}
+      ${field('Key', tf('plank', ' spellcheck="false" autocapitalize="none" aria-describedby="%ID%-h"'), '<p class="hint" id="%ID%-h">Lowercase letters, numbers and dashes.</p>', 'activity-key')}
+      ${field('Notes', '<textarea class="ta" id="%ID%" rows="3" aria-describedby="%ID%-h" data-testid="%TID%">Hips level. Breathe.</textarea>', '<p class="hint" id="%ID%-h">Shown on the activity’s page. Markdown works.</p>', 'activity-notes')}
       ${field('Link', tf('', ' inputmode="url" spellcheck="false" autocapitalize="none"'), '', 'activity-link')}
     </div>` : ''}`
   const rideBody = `${field('Name', tf('Long ride'), '', 'activity-name')}

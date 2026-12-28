@@ -315,9 +315,7 @@ describe('Shade even weeks in Settings', () => {
     expect(shade().text()).toBe('Shade even weeks')
     expect(shade().attributes('aria-checked')).toBe('false')
     const hint = document.getElementById(shade().attributes('aria-describedby')!)!
-    expect(hint.textContent).toContain(
-      'In Last 7 days and Last 14 days, even weeks get a darker background, so you can see where a week starts.',
-    )
+    expect(hint.textContent).toContain('In Last 7 days and Last 14 days only.')
     expect(usePlannerStore().shadeWeeksKnown).toBe(false)
     expect(puts()).toEqual([])
   })
@@ -371,9 +369,6 @@ describe('Labs in Settings', () => {
         .map((b) => b.text()),
     ).toEqual(['Tiles', 'Dividers', 'Bands'])
     expect(segment('Tiles').attributes('aria-pressed')).toBe('true')
-    expect(page.get('[data-testid="section-look-hint"]').text()).toBe(
-      'How the activity page sets its sections apart. Try each one on an activity.',
-    )
     // Unknown until the server says or the person picks: nothing is sent for it.
     expect(usePlannerStore().sectionLookKnown).toBe(false)
     expect(puts()).toEqual([])
@@ -434,7 +429,7 @@ describe('Activity group in Settings › Labs (K407, K408)', () => {
     ).toEqual(['Name line', 'Section'])
     expect(segment('Name line').attributes('aria-pressed')).toBe('true')
     expect(doc().get('[data-testid="group-layout-hint"]').text()).toBe(
-      'Where an activity’s group shows: in brackets after its name, or as a section of its own.',
+      'Name line shows the group in brackets after the name.',
     )
     const looks = doc().get('[data-testid="section-look-control"]').element
     expect(
@@ -479,9 +474,7 @@ describe('Names under the icons in Settings › Labs (K336)', () => {
     expect(names().text()).toBe('Names under the icons')
     expect(names().attributes('aria-checked')).toBe('false')
     const hint = document.getElementById(names().attributes('aria-describedby')!)!
-    expect(hint.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Shows each icon’s name under it: Menu, Close and Save. Off, an icon shows its name when you point at it.',
-    )
+    expect(hint.textContent!.replace(/\s+/g, ' ').trim()).toBe('For Menu, Close and Save.')
     // After Activity sections, in the page's order.
     const control = doc().get('[data-testid="section-look-control"]').element
     expect(
@@ -575,7 +568,7 @@ describe('Today’s highlight in Settings › Labs (K363)', () => {
     // The root says None from the start.
     expect(root()).toEqual(['none', null])
     expect(doc().get('[data-testid="today-border-hint"]').text().replace(/\s+/g, ' ')).toBe(
-      'Fills today’s day name with the colour. None keeps the week as it is.',
+      'The colour behind today’s name in the week.',
     )
     // The switch is gone (K363), and nothing on the page names it, nor Tracker name as the title
     // (K373): that header is everyone's.
@@ -676,7 +669,7 @@ describe('Recommended days in Settings › Labs (K416)', () => {
     ])
     expect(row('None').find('[data-slot="radio-card-recommended-swatch"]').exists()).toBe(false)
     expect(doc().get('[data-testid="recommended-hint"]').text().replace(/\s+/g, ' ')).toBe(
-      'Colours the box on an activity’s recommended days, until it is done or the week’s goal is met. Pick the days on the activity’s page.',
+      'The colour of the boxes on an activity’s recommended days. Pick the days on the activity’s page.',
     )
     const today = doc().get('[data-testid="today-border-control"]').element
     expect(
@@ -710,9 +703,7 @@ describe('Text sizes in Labs (K391)', () => {
     await openSettings({ tab: 'labs' })
     expect([shown('name-size'), shown('sidebar-size')]).toEqual(['90%', '75%'])
     expect([share('--name-share'), share('--side-share')]).toEqual(['0.9', '0.75'])
-    expect(doc().get('[data-testid="text-size-hint"]').text()).toBe(
-      'A share of the size they had: 100% is the old size. On a laptop or desktop only.',
-    )
+    expect(doc().get('[data-testid="text-size-hint"]').text()).toBe('On a laptop or desktop only.')
     expect(puts()).toEqual([])
   })
 
@@ -739,9 +730,7 @@ describe('Wheel clicks to change tracker in Labs (K420)', () => {
   it('is at 3, with its hint, and sends nothing until a press', async () => {
     await openSettings({ tab: 'labs' })
     expect(shown()).toBe('3')
-    expect(doc().get('[data-testid="wheel-clicks-hint"]').text()).toBe(
-      'How far to turn a mouse wheel at a tracker’s top or foot before the next or previous one comes. A trackpad and a touch screen don’t change.',
-    )
+    expect(doc().get('[data-testid="wheel-clicks-hint"]').text()).toBe('For a mouse wheel only.')
     expect(puts()).toEqual([])
   })
 
@@ -776,7 +765,7 @@ describe('Interface size in Labs (K410)', () => {
     expect(doc().findAll('[data-slot="stepper"]')[0]!.attributes('data-testid')).toBe('ui-size')
     expect([shown(), share()]).toEqual(['100%', '1'])
     expect(doc().get('[data-testid="ui-size-hint"]').text()).toBe(
-      'The text, buttons and dialogs on every page. The day boxes keep their size. On a laptop or desktop only.',
+      'Text, buttons and dialogs, on a laptop or desktop only.',
     )
     expect(puts()).toEqual([])
   })

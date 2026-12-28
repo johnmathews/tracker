@@ -274,7 +274,7 @@
       : `<input class="tf" id="${n}" value="Beginner 5×5" data-testid="builder-name">`
     return `<section class="sect" aria-labelledby="${n}-h" data-testid="builder-programme"><h2 id="${n}-h">The programme</h2>
       <div class="field"><label class="lbl" for="${n}">Name</label>${name}</div>
-      ${field('Description', '<textarea class="ta" id="%ID%" rows="3" aria-describedby="%ID%-h" data-testid="builder-description">Three full-body sessions a week, adding weight each week, with a deload in weeks 4 and 8.</textarea>', '<p class="hint" id="%ID%-h">Markdown. Anyone who copies the programme sees it.</p>')}
+      ${field('Description', '<textarea class="ta" id="%ID%" rows="3" aria-describedby="%ID%-h" data-testid="builder-description">Three full-body sessions a week, adding weight each week, with a deload in weeks 4 and 8.</textarea>', '<p class="hint" id="%ID%-h">Anyone who copies the programme can read it. Markdown works.</p>')}
       ${seg('Kind', ['Strength', 'Mobility', 'Cardio'], 'Strength', 'builder-kind')}
       ${stepper('Weeks', '8', 'Fewer weeks', 'More weeks', 'builder-weeks')}
     </section>`
@@ -297,10 +297,10 @@
       <ul class="acts" aria-labelledby="${h}">${acts.map((a) => card(a, o.open === a.key ? squatBody : '')).join('')}</ul>
       <div>${btn('plus', 'Add activity', '', ' data-testid="activity-add"')}</div></section>`
   }
-  const exceptions = () => { const h = id('x'); return `<section class="sect" aria-labelledby="${h}" data-testid="builder-exceptions"><h2 id="${h}">Exception weeks</h2><p class="lead">A week whose values differ, such as a deload or a rest. After a deload the plan carries on as planned. After a rest, an activity picks up where it stopped.</p>
+  const exceptions = () => { const h = id('x'); return `<section class="sect" aria-labelledby="${h}" data-testid="builder-exceptions"><h2 id="${h}">Exception weeks</h2><p class="lead">A week with different values, such as a deload or a rest. After a rest, an activity continues from where it stopped.</p>
     <ul class="rows" aria-labelledby="${h}"><li><span class="txt"><span class="nm">Weeks 4 and 8 · Deload</span><span class="ln">Every activity: 3 sets, 90% of the weight.</span><span class="ln">Deadlift: 1 set.</span></span><button type="button" class="ib" aria-label="Change weeks 4 and 8">${ic('pencil')}</button></li></ul>
     <div>${btn('plus', 'Add exception week')}</div></section>` }
-  const params = () => { const h = id('p'); return `<section class="sect" aria-labelledby="${h}" data-testid="builder-params"><h2 id="${h}">Values chosen at start</h2><p class="lead">Each one is asked for when the programme starts, with its default filled in.</p>
+  const params = () => { const h = id('p'); return `<section class="sect" aria-labelledby="${h}" data-testid="builder-params"><h2 id="${h}">Values chosen at start</h2><p class="lead">You enter these when you start the programme.</p>
     <ul class="rows" aria-labelledby="${h}"><li><span class="txt"><span class="nm">Squat start</span><span class="ln">40 kg by default</span><span class="ln2">Used by Back squat’s weight</span></span><button type="button" class="ib" aria-label="Change Squat start">${ic('pencil')}</button></li><li><span class="txt"><span class="nm">Weekly increase</span><span class="ln">5% by default</span><span class="ln2">Used by Back squat’s weight</span></span><button type="button" class="ib" aria-label="Change Weekly increase">${ic('pencil')}</button></li></ul>
     <div>${btn('plus', 'Add a value')}</div></section>` }
 
@@ -321,10 +321,10 @@
     const phone = !!o.phone
     const t = id('t')
     const headTxt = o.edit
-      ? `<h1 id="${t}">Beginner 5×5</h1><p class="runs" data-testid="builder-runs">Edit programme. Runs already started keep their own copy.</p>`
+      ? `<h1 id="${t}">Beginner 5×5</h1><p class="runs" data-testid="builder-runs">Edit programme. Programmes already started don’t change.</p>`
       : `<h1 id="${t}">New programme</h1>`
-    const kept = o.kept ? `<p class="im info" data-testid="builder-kept">${ic('info')}<span>The weeks show the last version with no problems.</span></p>` : ''
-    const pvHint = phone ? 'Weeks by number, at the default values. Swipe for later weeks.' : 'Weeks by number, at the default values. It updates a moment after each change.'
+    const kept = o.kept ? `<p class="im info" data-testid="builder-kept">${ic('info')}<span>These weeks are from the last version without problems.</span></p>` : ''
+    const pvHint = phone ? 'Weeks by number, at the default values. Swipe for later weeks.' : 'Weeks by number, at the default values.'
     const pv = `<aside class="pv" aria-labelledby="${t}-pv"${o.scrollPv ? ' data-scroll-to' : ''}><h2 id="${t}-pv">${phone ? 'Preview' : 'The weeks'}</h2><p class="hint">${pvHint}</p>${kept}${grid(o.acts, 'The weeks, at the default values', o.fromWeek)}</aside>`
     const form = `<div class="form">${basics(o)}${activities(o.acts, o)}${exceptions()}${params()}</div>`
     return `<main class="page" aria-labelledby="${t}" data-testid="programme-builder"><div class="col"><div class="ph-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><a class="back" href="#" aria-label="Back to Programmes" data-testid="builder-back">${ic('left')}<span>Programmes</span></a></div>${headTxt}<div class="two">${form}${pv}</div></div></main>${bar(o)}`

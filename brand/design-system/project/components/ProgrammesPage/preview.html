@@ -1129,10 +1129,10 @@
           id,
         ) => `<div class="xp" role="group" aria-labelledby="${id}-hip" data-testid="programme-start">
       <div class="row2">
-        <div class="field"><label class="label" for="${id}-name">Name</label><input class="tf" id="${id}-name" value="Hip mobility" aria-describedby="${id}-name-h" data-testid="start-name"><p class="hint" id="${id}-name-h">Its tracker's name. You can change it later.</p></div>
+        <div class="field"><label class="label" for="${id}-name">Name</label><input class="tf" id="${id}-name" value="Hip mobility" aria-describedby="${id}-name-h" data-testid="start-name"><p class="hint" id="${id}-name-h">You can change it later.</p></div>
         <div class="field"><span class="label" id="${id}-from">Start</span><button type="button" class="pick" aria-labelledby="${id}-from ${id}-from-v" aria-describedby="${id}-from-h" data-testid="start-date"><span id="${id}-from-v">Mon 21 Dec</span>${ic('cal')}</button><p class="hint" id="${id}-from-h">Today, Wed 16 Dec, or any later day. Week 1 starts on its Monday.</p></div>
-        <div class="field"><label class="label" for="${id}-hold">Hold start in seconds</label><input class="tf num" id="${id}-hold" inputmode="numeric" value="30" aria-describedby="${id}-hold-h" data-testid="start-param" data-param="hold"><p class="hint" id="${id}-hold-h">The programme's own: 30.</p></div>
-        <div class="field"><label class="label" for="${id}-add">Hold increase in seconds a week</label><input class="tf num" id="${id}-add" inputmode="numeric" value="10" aria-describedby="${id}-add-h" data-testid="start-param" data-param="holdIncrease"><p class="hint" id="${id}-add-h">The programme's own: 10.</p></div>
+        <div class="field"><label class="label" for="${id}-hold">Hold start in seconds</label><input class="tf num" id="${id}-hold" inputmode="numeric" value="30" aria-describedby="${id}-hold-h" data-testid="start-param" data-param="hold"><p class="hint" id="${id}-hold-h">Default: 30.</p></div>
+        <div class="field"><label class="label" for="${id}-add">Hold increase in seconds a week</label><input class="tf num" id="${id}-add" inputmode="numeric" value="10" aria-describedby="${id}-add-h" data-testid="start-param" data-param="holdIncrease"><p class="hint" id="${id}-add-h">Default: 10.</p></div>
       </div>
       <div class="spv" data-testid="start-preview"><h3 id="${id}-pv">Preview</h3><p class="pm">Six weeks, Mon 21 Dec to Sun 31 Jan. Week 6 is lighter.</p>${grid(id)}</div>
       <div class="acts end"><button type="button" class="btn" data-close data-testid="start-cancel">Cancel</button><button type="button" class="btn primary" data-testid="start-confirm">Start programme</button></div>
@@ -1149,7 +1149,7 @@
           }</span>`
         const reference = (
           copied,
-        ) => `<div data-testid="shared-library"><p class="lead">Programmes anyone with an account can copy. A copy is yours to change and start.</p>
+        ) => `<div data-testid="shared-library"><p class="lead">Copy a programme to your library to change it or start it.</p>
     <ul class="plist" aria-label="Reference">${SHARED.map((p) => `<li class="lib" data-testid="shared-programme" data-shared="${p.id}"><div><h2 class="pn">${p.name}</h2><p class="pm">${p.meta}</p><p class="pd">${p.desc}</p></div><div class="acts pa two"><button type="button" class="btn" data-testid="shared-preview-open" aria-haspopup="dialog">${ic('eye')}Preview</button><button type="button" class="btn" data-testid="shared-copy"${copied && p.id === 's55' ? ' data-copied="true">' + ic('check') + 'Added to library' : '>' + ic('copyplus') + 'Copy to library'}</button></div></li>`).join('')}</ul></div>`
         const library = (s, id) =>
           s.empty
@@ -1176,7 +1176,7 @@
           const errs = s.errors
             ? `<div class="errs" id="${id}-errs" data-testid="add-errors"><p class="im err" role="alert">${ic('alert')}<span>This programme has three problems. Fix them, then check it again.</span></p><ul class="errlist">${ERRORS.map(([path, text]) => `<li data-testid="add-error" data-path="${path}"><span class="path">${path}:</span> ${text}</li>`).join('')}</ul></div>`
             : ''
-          return `<div class="addtab" data-testid="programme-add"><div class="build"><a class="btn primary" href="#/programmes/new" data-testid="add-build">Build a programme</a></div><div class="field"><label class="label" for="${id}-json">Programme JSON</label><textarea class="area" id="${id}-json" rows="7" spellcheck="false" aria-describedby="${id}-json-h${s.errors ? ` ${id}-errs` : ''}"${s.errors ? ' aria-invalid="true"' : ''} data-testid="add-json">${JSON_TEXT}</textarea><p class="hint" id="${id}-json-h">Paste a programme in the tracker-programme/1 format, or choose a file. Claude can add one for you through your connection.</p></div>
+          return `<div class="addtab" data-testid="programme-add"><div class="build"><a class="btn primary" href="#/programmes/new" data-testid="add-build">Build a programme</a></div><div class="field"><label class="label" for="${id}-json">Programme JSON</label><textarea class="area" id="${id}-json" rows="7" spellcheck="false" aria-describedby="${id}-json-h${s.errors ? ` ${id}-errs` : ''}"${s.errors ? ' aria-invalid="true"' : ''} data-testid="add-json">${JSON_TEXT}</textarea><p class="hint" id="${id}-json-h">Paste a programme in the tracker-programme/1 format, or choose a file.</p></div>
       ${errs}<div class="acts"><button type="button" class="btn" data-testid="add-choose-file">${ic('upload')}Choose file</button><button type="button" class="btn primary" data-check data-testid="add-check">Check and add</button></div></div>`
         }
 

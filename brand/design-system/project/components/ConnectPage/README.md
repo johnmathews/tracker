@@ -23,7 +23,7 @@ The screen Claude sends you to when it asks to connect to your tracker: the sign
 | Signed in | Email filled, the hint under Password |
 | Wrong email or password | both fields `aria-invalid`, then an error InlineMessage under them: "Wrong email or password. Check them and try again." Focus returns to Password. |
 | Too many tries | "Too many attempts. Try again in 15 minutes." (the sign-in lockout's words) |
-| Too many connections | "You have ten connections, the most there can be. Remove one in Settings › Connections, then try again." |
+| Too many connections | "You have ten connections, the maximum. Remove one in Settings › Connections, then try again." |
 | Busy | Connect reads "Connecting…" (Cancel, "Cancelling…"), `aria-busy`, full colour; a second press does nothing |
 | Expired | the card titled "This link has expired": "It was already used, or it’s more than ten minutes old. Go back to the app and connect again.", then "Go to the week" (signed in) or "Go to sign in" (signed out). No form. |
 | Can't check | offline or a server fault while loading: "Couldn’t check the link", the reason, and "Try again" |

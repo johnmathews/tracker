@@ -123,7 +123,7 @@ describe('ChangeSheet, step 1 (K144)', () => {
     expect(q('change-scope').textContent).toContain('From then on')
     expect(
       q<HTMLInputElement>('change-reason').closest('[data-slot="text-field"]')!.textContent,
-    ).toContain('It shows in Changes.')
+    ).toContain('Shown in Changes.')
   })
 
   it('offers the activity’s changes, named for its fields', async () => {
@@ -194,7 +194,6 @@ describe('ChangeSheet, step 2: nothing applies before Confirm (spec P2, §7.3)',
     expect(weeks[0]!.textContent).toContain('23–29 Nov')
     expect(weeks[0]!.textContent).toContain('42.5 → 47.5 kg')
     expect(weeks[2]!.textContent).toContain('7–13 Dec, deload')
-    expect(q('change-unchanged').textContent).toBe('Nothing before Mon 16 Nov changes.')
     expect(
       document.querySelector('[data-testid="change-sheet"] [data-slot="inline-message"]')!
         .textContent,
@@ -207,7 +206,9 @@ describe('ChangeSheet, step 2: nothing applies before Confirm (spec P2, §7.3)',
     await click('change-drop-hand-edit')
     expect(preview).toHaveBeenCalledTimes(2)
     expect(preview.mock.calls[1]![0].change).toMatchObject({ dropHandEdits: [1] })
-    expect(q('change-hand-edit').textContent).toContain('The 35 kg set by hand on 23 Oct goes too.')
+    expect(q('change-hand-edit').textContent).toContain(
+      'The 35 kg set by hand on 23 Oct will be removed too.',
+    )
     expect(document.activeElement).toBe(q('change-keep-hand-edit'))
     await click('change-keep-hand-edit')
     expect(preview).toHaveBeenCalledTimes(3)
@@ -411,7 +412,7 @@ describe('ChangeSheet, each change it sends', () => {
       await choose('Pause activity')
       expect(has('change-value')).toBe(false)
       expect(q('change-weeks').closest('[data-slot="text-field"]')!.textContent).toContain(
-        'Leave it empty to pause until you resume it.',
+        'Leave empty to pause until you resume.',
       )
       await type('change-weeks', '2')
     })

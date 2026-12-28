@@ -13,7 +13,7 @@ The app's cases, rewritten in voice:
 
 | Where | Today (`window.confirm`) | ConfirmDialog |
 | --- | --- | --- |
-| `ItemPage.vue`, the modal's Remove (K120, K127, K332, K384) | "Remove Push-ups?" | **Remove Push-ups?** It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes. · Cancel · Remove |
+| `ItemPage.vue`, the modal's Remove (K120, K127, K332, K384) | "Remove Push-ups?" | **Remove Push-ups?** This removes it from this week on. Earlier weeks keep it. · Cancel · Remove |
 | `ProfilePage.vue`, Sign out | "2 changes haven't synced yet. Sign out anyway?" | **Sign out now?** Two changes on this device haven't reached the server yet. Signing out now loses them. · Cancel · Sign out |
 | `ProfilePage.vue`, Sign out of a visitor demo (5A, `mockups/261205-visitor-demo`) | (new with the visitor demo) | **End the demo?** This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead. · Cancel · End demo |
 

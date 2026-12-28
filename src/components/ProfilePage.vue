@@ -128,7 +128,7 @@ function signOutTarget(): HTMLElement | null {
       <TextArea
         v-model="goals.draft.value"
         label="What you’re working towards"
-        hint="Ask and your connected apps read this. Nothing else does."
+        hint="Ask and your connected apps read this."
         rows="4"
         :maxlength="MAX_GOALS"
         :disabled="!goals.editable.value"

@@ -250,7 +250,7 @@ describe('Settings › Connections', () => {
     await section().get('[data-testid="token-form"]').trigger('submit')
     await settle()
     expect(section().get('[data-testid="token-problem"]').text()).toBe(
-      'You have 20 tokens, the most there can be. Remove one you don’t use, then create this one.',
+      'You have 20 tokens, the maximum. Remove one you don’t use, then create this one.',
     )
     expect(section().find('[data-testid="token-form"]').exists()).toBe(true)
   })

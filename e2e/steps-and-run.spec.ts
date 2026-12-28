@@ -49,7 +49,7 @@ test('the new item page opens with Notes ready to type in, and a run greys out S
   await page.getByTestId('item-name-field').press('Enter')
   await expect(page).toHaveURL(/#\/item\/exercise\/[^/]+$/)
   await expect(page.getByTestId('item-week-line')).toHaveText(
-    'Added to this week’s plan. An edit carries on into the weeks after it.',
+    'Added to this week’s plan. Changes also apply to later weeks.',
   )
   // The way back to the week (K319): Escape, the modal has no × on a laptop (K404).
   await closeActivity(page)

@@ -107,9 +107,7 @@ describe('StartValueEditor, open', () => {
     expect(input(wrapper, 'start-value-default').element.value).toBe('40')
     expect(input(wrapper, 'start-value-min').element.value).toBe('20')
     expect(input(wrapper, 'start-value-max').element.value).toBe('200')
-    expect(wrapper.text()).toContain(
-      'Lowest and highest are optional. The start asks for a value between them.',
-    )
+    expect(wrapper.text()).toContain('Lowest and highest are optional.')
     expect(wrapper.get('[data-testid="start-value-used"]').text()).toBe(
       'Used by Back squat’s weight.',
     )
@@ -190,9 +188,7 @@ describe('StartValueEditor, open', () => {
       true,
     )
     expect(key.element.value).toBe('squat')
-    expect(wrapper.text()).toContain(
-      'A start through Claude names the value by it. Lowercase letters, numbers and dashes.',
-    )
+    expect(wrapper.text()).toContain('Lowercase letters, numbers and dashes.')
     await key.setValue('rate')
     expect(describedText(key)).toBe('Another value has the key rate.')
     expect(Object.keys(doc.params!)).toEqual(['squat', 'rate'])

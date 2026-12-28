@@ -616,4 +616,4 @@ K191).
   Save waits for a check with no problems, and is off while offline.
 - **Runs are untouched.** The builder never reads or writes a run. Each run keeps its own copy of
   the document (§7), so a saved edit reaches only runs started after it. A programme with a run
-  says so under its title: "Runs already started keep their own copy."
+  says so under its title: "Programmes already started don’t change."

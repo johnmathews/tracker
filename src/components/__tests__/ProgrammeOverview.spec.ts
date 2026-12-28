@@ -282,7 +282,6 @@ describe('Re-open, Restart and Cancel the end (K168)', () => {
       ['Paused', 'The days since it ended count as a pause', 'Mon 9 to Wed 11 Nov'],
       ['Last day', 'Week 8, as planned', 'Sun 20 Dec'],
     ])
-    expect(inDoc('run-unchanged')!.textContent).toBe('Nothing before Mon 9 Nov changes.')
     expect(reopenCalls()).toHaveLength(1)
     expect(inDoc('run-confirm')!.textContent!.trim()).toBe('Re-open programme')
     await click(inDoc('run-confirm'))
@@ -369,9 +368,6 @@ describe('Re-open, Restart and Cancel the end (K168)', () => {
       ['Week 1', '', '16–22 Nov'],
       ['Last day', '8 weeks', 'Sun 10 Jan'],
     ])
-    expect(inDoc('run-unchanged')!.textContent).toBe(
-      'This run has ended and stays as it is, with its weeks, marks, notes and changes.',
-    )
     expect(inDoc('run-confirm')!.textContent!.trim()).toBe('Restart programme')
     await click(inDoc('run-confirm'))
     expect(restarts()[1]!.body).toEqual({
@@ -411,7 +407,6 @@ describe('Re-open, Restart and Cancel the end (K168)', () => {
       ['Paused', '', 'No day'],
       ['Last day', 'Week 8, as planned', 'Sun 20 Dec'],
     ])
-    expect(inDoc('run-unchanged')!.textContent).toBe('Nothing before Mon 30 Nov changes.')
     await click(inDoc('run-keep'))
     expect(inDoc('run-sheet')).toBeNull()
     expect(reopenCalls()).toHaveLength(1)
@@ -553,7 +548,7 @@ describe('Show it in the plan (K148)', () => {
     const bar = inDoc('change-preview-bar')!
     expect(bar.getAttribute('role')).toBe('region')
     expect(bar.textContent).toContain(
-      'Previewing a change. Barbell row at 45 kg from Mon 16 Nov. Nothing is saved yet.',
+      'Previewing a change. Barbell row at 45 kg from Mon 16 Nov. Not saved yet.',
     )
     expect(document.activeElement).toBe(bar)
   })

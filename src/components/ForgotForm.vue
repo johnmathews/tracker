@@ -59,7 +59,7 @@ async function submit(): Promise<void> {
     </p>
     <template v-else>
       <p class="body mb-6 text-ink-secondary">
-        Enter the email you signed up with, and a link to choose a new password goes there.
+        Enter your email to get a link to choose a new password.
       </p>
       <form class="flex flex-col gap-4" @submit.prevent="submit">
         <TextField

@@ -45,7 +45,7 @@ const rest = reactive([
             <Checkbox v-model="row.on" :label="row.name" class="w-full" />
           </li>
         </ul>
-        <p class="caption text-ink-secondary">A rested activity has no sessions in these weeks.</p>
+        <p class="caption text-ink-secondary">No sessions in these weeks.</p>
       </div>
     </StateExample>
   </ExampleGroup>

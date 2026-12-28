@@ -28,7 +28,7 @@ export function useDeleteTracker(): (
     let next: HTMLElement | null = null
     const yes = await confirm({
       title: `Remove ${tracker.name}?`,
-      message: 'It comes off this week and the weeks after. Earlier weeks keep it.',
+      message: 'This removes it from this week on. Earlier weeks keep it.',
       confirmLabel: 'Remove',
       removes: true,
       returnFocus: () => (button?.isConnected ? button : next),

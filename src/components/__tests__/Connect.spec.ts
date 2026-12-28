@@ -197,7 +197,7 @@ describe('the consent screen (#/connect/<id>)', () => {
     await button('Connect').trigger('click')
     await flushPromises()
     expect(wrapper.get('#connect-problem').text()).toBe(
-      'You have ten connections, the most there can be. Remove one in Settings › Connections, then try again.',
+      'You have ten connections, the maximum. Remove one in Settings › Connections, then try again.',
     )
     expect(field('connect-password').attributes('aria-invalid')).toBeUndefined()
   })

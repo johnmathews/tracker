@@ -7,8 +7,7 @@ type Props = InstanceType<typeof ConfirmDialog>['$props']
 
 const removePushUps = {
   title: 'Remove Push-ups?',
-  message:
-    'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
+  message: 'This removes it from this week on. Earlier weeks keep it.',
   confirmLabel: 'Remove',
 }
 

@@ -68,9 +68,7 @@ function toggle(i: number): void {
           >
             The weeks
           </h3>
-          <p class="caption text-ink-secondary">
-            Weeks by number, at the default values. It updates a moment after each change.
-          </p>
+          <p class="caption text-ink-secondary">Weeks by number, at the default values.</p>
           <ProgrammeGrid
             class="mt-2"
             :grid="LIMIT_GRID"
@@ -87,7 +85,7 @@ function toggle(i: number): void {
       class="w-full"
     >
       <InlineMessage id="sg-programme-builder-kept" tone="info"
-        >The weeks show the last version with no problems.</InlineMessage
+        >These weeks are from the last version without problems.</InlineMessage
       >
     </StateExample>
   </ExampleGroup>

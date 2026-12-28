@@ -76,7 +76,7 @@ describe('the first-login import prompt', () => {
     recordBeforeAccounts()
     api = signedIn()
     await mountApp()
-    expect(prompt().get('h2').text()).toBe('Data from before accounts')
+    expect(prompt().get('h2').text()).toBe('Older log found')
     expect(prompt().text()).toContain(
       'Adds one weekly plan and three marked days, plus the exercises and foods a day. Existing plans and marks stay as they are.',
     )
@@ -100,7 +100,7 @@ describe('the first-login import prompt', () => {
       limits: '',
     })
     expect(prompt().get('h2').text()).toBe('Added to your account')
-    expect(prompt().get('[role="status"]').text()).toContain('now part of your account')
+    expect(prompt().get('[role="status"]').text()).toContain('now in your account')
     // The earlier week and the settings show at once, from the server's merged state.
     await wrapper.get('button[aria-label="Previous week"]').trigger('click')
     expect(wrapper.findAll('button[aria-label^="Squats,"]')[0]!.attributes('aria-pressed')).toBe(

@@ -24,7 +24,7 @@ const TABS = [
   {
     value: 'connections',
     label: 'Connections',
-    text: 'Let Claude or ChatGPT read your weeks and, if you allow it, mark days and edit your plans.',
+    text: 'Connect Claude or ChatGPT to read your weeks, mark days and edit your plans.',
   },
 ]
 

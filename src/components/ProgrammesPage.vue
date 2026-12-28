@@ -208,7 +208,7 @@ async function remove(p: ProgrammeSummary): Promise<void> {
   libraryNote.value = null
   const yes = await confirm({
     title: `Remove ${p.name}?`,
-    message: 'It leaves the library. Runs started from it keep their own copy.',
+    message: 'This removes it from your library. Trackers started from it stay.',
     confirmLabel: 'Remove',
     removes: true,
   })
@@ -373,7 +373,7 @@ async function unpublish(p: ProgrammeSummary): Promise<void> {
   libraryNote.value = null
   const yes = await confirm({
     title: `Unpublish ${p.name}?`,
-    message: 'It leaves Reference. Copies people have made stay theirs.',
+    message: 'This removes it from Reference. Copies people have made stay.',
     confirmLabel: 'Unpublish',
     returnFocus: () => moreButton(p.id),
   })
@@ -630,7 +630,7 @@ const TWO =
                   <TextField
                     v-model="startForm.name"
                     label="Name"
-                    hint="Its tracker’s name. You can change it later."
+                    hint="You can change it later."
                     :error="startErrors.name"
                     autocomplete="off"
                     data-testid="start-name"
@@ -653,7 +653,7 @@ const TWO =
                     :key="key"
                     v-model="startForm.params[key]"
                     :label="`${param.label} in ${param.unit}`"
-                    :hint="`The programme’s own: ${param.default}.`"
+                    :hint="`Default: ${param.default}.`"
                     :error="startErrors[key]"
                     inputmode="decimal"
                     autocomplete="off"
@@ -772,8 +772,7 @@ const TWO =
               data-testid="add-json"
             />
             <p :id="ids.jsonHint" :class="HINT">
-              Paste a programme in the tracker-programme/1 format, or choose a file. Claude can add
-              one for you through your connection.
+              Paste a programme in the tracker-programme/1 format, or choose a file.
             </p>
           </div>
           <div

@@ -405,9 +405,7 @@ const weekLine = computed(() => {
     return `${shown.value!.name} isn’t in ${where}. Its plan, notes and details are from the week of ${from}.`
   }
   const earlier = planner.weekKey < planner.currentWeekKey
-  const reach = earlier
-    ? 'An edit changes only that week.'
-    : 'An edit carries on into the weeks after it.'
+  const reach = earlier ? 'Changes apply to that week only.' : 'Changes also apply to later weeks.'
   if (justAdded.value) return `Added to ${plan}. ${reach}`
   return earlier ? `Notes and details for the week of ${weekName.value}. ${reach}` : ''
 })
@@ -662,8 +660,7 @@ async function remove(ev: MouseEvent): Promise<void> {
   const week = planner.weekKey
   const yes = await confirm({
     title: `Remove ${shown.value!.name}?`,
-    message:
-      'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
+    message: 'This removes it from this week on. Earlier weeks keep it.',
     confirmLabel: 'Remove',
     removes: true,
     returnFocus: () => (button.isConnected ? button : null),
@@ -699,8 +696,7 @@ async function finish(): Promise<void> {
 }
 
 /** Remove's tooltip (K332): how far it reaches, one sentence a line. */
-const REMOVE_TIP =
-  'Takes it off this week and the weeks after.\nEarlier weeks keep it, with its marks and notes.'
+const REMOVE_TIP = 'Removes it from this week on.\nEarlier weeks keep it.'
 const anotherButton = useTemplateRef<InstanceType<typeof Button>>('anotherButton')
 
 /* ---- Recent weeks ---- */

@@ -170,7 +170,7 @@
       ${o.error ? err(o.error, `${g}-ge`) : ''}
     </div>`
   const hold = (limitsOpen) => (g) => growsGroup(g, { label: 'Hold', shapes: ['Stays the same', 'Grows'], from: '30', unit: 's', by: 's', amount: '5', every: '2 weeks', limits: 'Up to 90 s. Rounds to 5 s.', limitsOpen })
-  const limitsBody = `<div class="row">${field('Most', unit('90', 's', 'value-max'), hint('Left empty, no most.'))}${field('Round to', unit('5', 's', 'value-step'))}</div>`
+  const limitsBody = `<div class="row">${field('Most', unit('90', 's', 'value-max'), hint('Leave empty for no limit.'))}${field('Round to', unit('5', 's', 'value-step'))}</div>`
   const plankLines = (open) => [
     line('target', 'Times a week', '3'),
     line('sets', 'Sets', '3', open === 'sets' ? { group: (g) => `<div class="grp" role="group" aria-label="Sets" id="${g}">${seg('Sets', ['None', 'Stays the same', 'Grows'], 'Stays the same', true, 'value-shape')}${field('Value', '<input class="tf num" id="%ID%" value="3" inputmode="numeric" data-testid="value-start">')}<button type="button" class="lnk" data-testid="value-use-param">Use a value chosen at start</button></div>` } : {}),
@@ -180,14 +180,14 @@
 
   const rideStart = (g) => `<div class="field"><span class="lbl" id="${g}-sl">Starts at</span><div class="anchor"><button type="button" class="pick" aria-labelledby="${g}-sl ${g}-sv" aria-haspopup="menu" aria-expanded="true" aria-describedby="${g}-sh" data-testid="value-param-pick"><span id="${g}-sv"><b>Long ride</b> · 20 km</span>${ic('down')}</button>
       <div class="menu" role="menu" aria-label="Starts at"><button type="button" class="item" role="menuitemradio" aria-checked="true" data-highlighted>${ic('check')}Long ride · 20 km</button><button type="button" class="item" role="menuitemradio" aria-checked="false">${ic('hash')}Use a number</button></div></div>
-      <p class="hint" id="${g}-sh">Chosen when the programme starts. A number works too.</p></div>`
+      <p class="hint" id="${g}-sh">Chosen when the programme starts.</p></div>`
 
   const deadLines = (open) => [
     line('target', 'Times a week', '3'),
     line('sets', 'Sets', '1'),
     line('reps', 'Reps', '5'),
     line('weight', 'Weight', '70 kg, +90 kg a week', open
-      ? { group: (g) => growsGroup(g, { label: 'Weight', shapes: ['None', 'Stays the same', 'Grows'], from: '70', unit: 'kg', by: 'kg', amount: '90', every: '1 week', limits: 'No most. Rounds to 2.5 kg.', error: 'Week 6 comes to 520 kg. The most is 500.' }) }
+      ? { group: (g) => growsGroup(g, { label: 'Weight', shapes: ['None', 'Stays the same', 'Grows'], from: '70', unit: 'kg', by: 'kg', amount: '90', every: '1 week', limits: 'No limit. Rounds to 2.5 kg.', error: 'Week 6 comes to 520 kg. The most is 500.' }) }
       : { error: 'Week 6 comes to 520 kg. The most is 500.' }),
   ]
 
@@ -200,7 +200,7 @@
     param: () => list('Long ride', [
       line('target', 'Times a week', '1'),
       line('duration', 'Time', '60 min, +10 min every 2 weeks'),
-      line('distance', 'Distance', '20 km chosen at start, +10% a week', { group: (g) => growsGroup(g, { label: 'Distance', shapes: ['None', 'Stays the same', 'Grows'], start: rideStart(g), unit: 'km', by: '%', amount: '10', every: '1 week', limits: 'No most. Rounds to 0.1 km.' }) }),
+      line('distance', 'Distance', '20 km chosen at start, +10% a week', { group: (g) => growsGroup(g, { label: 'Distance', shapes: ['None', 'Stays the same', 'Grows'], start: rideStart(g), unit: 'km', by: '%', amount: '10', every: '1 week', limits: 'No limit. Rounds to 0.1 km.' }) }),
     ]),
     'error-closed': () => list('Deadlift', deadLines(false)),
     'error-open': () => list('Deadlift', deadLines(true)),

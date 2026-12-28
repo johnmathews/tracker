@@ -123,7 +123,7 @@
   const field = (label, control, after = '') => { const f = id('f'); return `<div class="field"><label class="lbl" for="${f}">${label}</label>${control.replaceAll('%ID%', f)}${after.replaceAll('%ID%', f)}</div>` }
   const unit = (value, u, tid) => `<span class="withunit"><input class="tf num" id="%ID%" value="${value}" inputmode="decimal" data-testid="${tid}"><span>${u}</span></span>`
 
-  const head = `<h2>Values chosen at start</h2><p class="lead">Each one is asked for when the programme starts, with its default filled in.</p>`
+  const head = `<h2>Values chosen at start</h2><p class="lead">You enter these when you start the programme.</p>`
   const row = (key, name, def, used) => `<li data-testid="start-value" data-param="${key}"><span class="txt"><span class="nm">${name}</span><span class="ln">${def}</span><span class="ln2">${used}</span></span><button type="button" class="ib" aria-label="Change ${name}" aria-expanded="false" data-testid="start-value-open">${ic('pencil')}</button></li>`
   const addBtn = `<div><button type="button" class="btn" data-testid="start-value-add">${ic('plus')}Add a value</button></div>`
 
@@ -132,10 +132,10 @@
     return `${field('Label', '<input class="tf" id="%ID%" value="Squat start" data-testid="start-value-label">')}
       <div class="row">${field('Unit', '<input class="tf sm" id="%ID%" value="kg" data-testid="start-value-unit">')}${field('Default', unit('40', 'kg', 'start-value-default'))}</div>
       <div class="row">${field('Lowest', unit('20', 'kg', 'start-value-min'))}${field('Highest', unit('200', 'kg', 'start-value-max'))}</div>
-      <p class="hint">Lowest and highest are optional. The start asks for a value between them.</p>
+      <p class="hint">Lowest and highest are optional.</p>
       <p class="used" data-testid="start-value-used">Used by Back squat’s weight.</p>
       <button type="button" class="more" aria-expanded="${!!o.more}" data-testid="start-value-more">${ic(o.more ? 'down' : 'right')}More: key</button>
-      ${o.more ? field('Key', '<input class="tf" id="%ID%" value="squat" spellcheck="false" autocapitalize="none" aria-describedby="%ID%-h" data-testid="start-value-key">', '<p class="hint" id="%ID%-h">A start through Claude names the value by it. Lowercase letters, numbers and dashes.</p>') : ''}
+      ${o.more ? field('Key', '<input class="tf" id="%ID%" value="squat" spellcheck="false" autocapitalize="none" aria-describedby="%ID%-h" data-testid="start-value-key">', '<p class="hint" id="%ID%-h">Lowercase letters, numbers and dashes.</p>') : ''}
       <div class="rm"><button type="button" class="btn quiet" data-testid="start-value-remove"${o.refused ? ` aria-describedby="${r}"` : ''}>${ic('trash')}Remove</button>${o.refused ? `<p class="im" id="${r}" role="alert" data-testid="start-value-refused">${ic('alert')}<span>Back squat’s weight uses Squat start. Give that field a number first, then remove it.</span></p>` : ''}</div>`
   }
   const open = (o) => { const c = id('sv'); return `<ul class="ac-list" aria-label="Values chosen at start"><li class="ac" data-testid="start-value" data-param="squat"><div class="ac-head"><button type="button" class="ac-toggle" aria-expanded="true" aria-controls="${c}">${ic('down')}<span><span class="ac-name">Squat start</span><span class="ac-sum">40 kg by default, from 20 to 200&nbsp;kg</span></span></button></div><div class="ac-body" id="${c}" role="group" aria-label="Squat start">${body(o)}</div></li></ul>` }

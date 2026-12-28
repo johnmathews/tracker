@@ -77,7 +77,7 @@ describe('connections', () => {
 
   it('words the consent screen’s refusals', () => {
     expect(describeConnectProblem({ code: 'too-many' })).toBe(
-      'You have ten connections, the most there can be. Remove one in Settings › Connections, then try again.',
+      'You have ten connections, the maximum. Remove one in Settings › Connections, then try again.',
     )
     expect(describeConnectProblem({ code: 'no-request' })).toBe(
       'This link has expired. Go back to the app and connect again.',

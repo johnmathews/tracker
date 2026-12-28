@@ -171,7 +171,7 @@ describe('ExceptionWeekEditor, open', () => {
   it('writes the label, and leaves an emptied one out', async () => {
     const { wrapper, doc } = editor({ doc: withOverride({ weeks: [4], activities: {} }) })
     const label = wrapper.get('input[data-testid="exception-label"]')
-    expect(wrapper.text()).toContain('Optional. The grid shows it over each of these weeks.')
+    expect(wrapper.text()).toContain('Optional. Shown above these weeks.')
     await label.setValue('Deload')
     expect(Object.keys(doc.overrides![0]!)).toEqual(['weeks', 'label', 'activities'])
     await label.setValue('')
@@ -183,7 +183,7 @@ describe('ExceptionWeekEditor, open', () => {
     const groups = wrapper.findAll('[data-testid="exception-group"]')
     expect(groups.map((g) => g.attributes('data-activity'))).toEqual(['*', 'deadlift'])
     expect(groups.map((g) => g.attributes('aria-label'))).toEqual(['Every activity', 'Deadlift'])
-    expect(groups[1]!.text()).toContain('Deadlift’s own value beats the value for every activity.')
+    expect(groups[1]!.text()).toContain('Deadlift’s value replaces the one for every activity.')
     expect(groups[0]!.text()).not.toContain('own value beats')
     const rows = groups[0]!.findAll('[data-testid="exception-value"]')
     expect(rows.map((r) => r.attributes('data-field'))).toEqual(['sets', 'weight'])
@@ -492,7 +492,7 @@ describe('ExceptionWeekEditor’s rest list (K191)', () => {
       'deadlift',
       'plank',
     ])
-    expect(list.text()).toContain('A rested activity has no sessions in these weeks.')
+    expect(list.text()).toContain('No sessions in these weeks.')
     expect(ticked(wrapper)).toEqual([])
     const label = wrapper.get('input[data-testid="exception-label"]').element
     const firstGroup = wrapper.get('[data-testid="exception-group"]').element

@@ -40,7 +40,7 @@ const LIST_FAILED = {
 const CREATE_FAILED = {
   offline: 'Can’t reach the server, so no token was created. Try again when you’re online.',
   server: 'The server had a problem, so no token was created. Try again in a while.',
-  tooMany: `You have ${MAX_TOKENS} tokens, the most there can be. Remove one you don’t use, then create this one.`,
+  tooMany: `You have ${MAX_TOKENS} tokens, the maximum. Remove one you don’t use, then create this one.`,
 }
 const REMOVE_FAILED = {
   offline: 'Can’t reach the server, so nothing was removed. Try again when you’re online.',
@@ -274,7 +274,7 @@ async function confirmRemove(): Promise<void> {
     </div>
 
     <p class="body max-w-[62ch] text-(length:--set-text) leading-[1.45] text-ink-secondary">
-      Let Claude or ChatGPT read your weeks and, if you allow it, mark days and edit your plans.
+      Connect Claude or ChatGPT to read your weeks, mark days and edit your plans.
     </p>
 
     <div class="grid gap-[calc(var(--u)*10)]" data-testid="connect-how">
@@ -300,7 +300,7 @@ async function confirmRemove(): Promise<void> {
         class="max-w-[70ch] text-(length:--set-label) leading-normal text-ink-secondary [&_b]:font-semibold [&_b]:text-ink"
       >
         <b>Claude (claude.ai, desktop and phone):</b> in Claude’s Settings › Connectors, choose Add
-        custom connector and paste this address. Claude opens this page to ask for your password.
+        custom connector and paste this address. Then enter your Tracker password.
       </p>
       <p
         class="max-w-[70ch] text-(length:--set-label) leading-normal text-ink-secondary [&_b]:font-semibold [&_b]:text-ink"
@@ -314,7 +314,7 @@ async function confirmRemove(): Promise<void> {
         class="max-w-[70ch] text-(length:--set-label) leading-normal text-ink-secondary [&_b]:font-semibold [&_b]:text-ink"
       >
         <b>ChatGPT (on the web):</b> in ChatGPT’s Plugins, choose + then Add custom MCP server,
-        paste this address and choose OAuth. ChatGPT opens this page to ask for your password.
+        paste this address and choose OAuth. Then enter your Tracker password.
       </p>
     </div>
     <span aria-live="polite" class="sr-only" data-testid="copy-status">{{
@@ -336,7 +336,7 @@ async function confirmRemove(): Promise<void> {
         :id="ids.apps"
         ref="appsHeading"
         tabindex="-1"
-        class="text-(length:--set-label) leading-[1.3] font-semibold text-ink focus:outline-none"
+        class="text-(length:--set-h3) leading-[1.3] font-semibold text-ink focus:outline-none"
       >
         Apps
       </h3>
@@ -390,14 +390,10 @@ async function confirmRemove(): Promise<void> {
         :id="ids.tokens"
         ref="tokensHeading"
         tabindex="-1"
-        class="text-(length:--set-label) leading-[1.3] font-semibold text-ink focus:outline-none"
+        class="text-(length:--set-h3) leading-[1.3] font-semibold text-ink focus:outline-none"
       >
         Tokens
       </h3>
-      <p class="max-w-[62ch] text-(length:--set-text) leading-[1.45] text-ink-secondary">
-        For Claude Code, Claude Desktop and scripts. A token works until you remove it.
-      </p>
-
       <div
         v-if="shown"
         ref="shownBox"

@@ -227,7 +227,7 @@ describe('confirming an email', () => {
     await go('#/confirm/tok_c')
     expect(heading()).toBe('Email confirmed')
     expect(wrapper.get('[data-testid="confirm-done"]').text()).toBe(
-      'Password resets for sam@example.com will reach you there.',
+      'Password resets for sam@example.com will be sent to this address.',
     )
     expect(location.hash).toBe('')
     await link('Go to the week')!.trigger('click')

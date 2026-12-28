@@ -577,8 +577,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   :id="shadeWeeksHint"
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                 >
-                  In Last 7 days and Last 14 days, even weeks get a darker background, so you can
-                  see where a week starts.
+                  In Last 7 days and Last 14 days only.
                 </p>
               </div>
               <RadioCard v-model="markSet" label="Marks" :options="MARK_SET_OPTIONS">
@@ -799,8 +798,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                   data-testid="ui-size-hint"
                 >
-                  The text, buttons and dialogs on every page. The day boxes keep their size. On a
-                  laptop or desktop only.
+                  Text, buttons and dialogs, on a laptop or desktop only.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
@@ -832,7 +830,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                   data-testid="text-size-hint"
                 >
-                  A share of the size they had: 100% is the old size. On a laptop or desktop only.
+                  On a laptop or desktop only.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
@@ -849,8 +847,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                   data-testid="wheel-clicks-hint"
                 >
-                  How far to turn a mouse wheel at a tracker’s top or foot before the next or
-                  previous one comes. A trackpad and a touch screen don’t change.
+                  For a mouse wheel only.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
@@ -860,12 +857,6 @@ async function confirmImport(data: ExportData): Promise<void> {
                   :options="SECTION_LOOK_OPTIONS"
                   data-testid="section-look-control"
                 />
-                <p
-                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-                  data-testid="section-look-hint"
-                >
-                  How the activity page sets its sections apart. Try each one on an activity.
-                </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
                 <SegmentedControl
@@ -878,8 +869,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                   data-testid="group-layout-hint"
                 >
-                  Where an activity’s group shows: in brackets after its name, or as a section of
-                  its own.
+                  Name line shows the group in brackets after the name.
                 </p>
               </div>
               <div class="flex flex-col items-start gap-[calc(var(--u)*6)]">
@@ -894,8 +884,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   :id="iconNamesHint"
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                 >
-                  Shows each icon’s name under it: Menu, Close and Save. Off, an icon shows its name
-                  when you point at it.
+                  For Menu, Close and Save.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col gap-[calc(var(--u)*6)]">
@@ -917,7 +906,7 @@ async function confirmImport(data: ExportData): Promise<void> {
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                   data-testid="today-border-hint"
                 >
-                  Fills today’s day name with the colour. None keeps the week as it is.
+                  The colour behind today’s name in the week.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col gap-[calc(var(--u)*6)]">
@@ -939,8 +928,8 @@ async function confirmImport(data: ExportData): Promise<void> {
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
                   data-testid="recommended-hint"
                 >
-                  Colours the box on an activity’s recommended days, until it is done or the week’s
-                  goal is met. Pick the days on the activity’s page.
+                  The colour of the boxes on an activity’s recommended days. Pick the days on the
+                  activity’s page.
                 </p>
               </div>
             </div>

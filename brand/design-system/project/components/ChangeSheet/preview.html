@@ -341,12 +341,6 @@
         margin-top: 5px;
         color: var(--ink-secondary);
       }
-      .calm {
-        margin: 0;
-        color: var(--ink-secondary);
-        font-size: 16px;
-        line-height: 22px;
-      }
       /* Cancel the end's description (K168): read with the title, not shown. */
       .vh {
         position: absolute;
@@ -579,7 +573,6 @@
               ><span class="chg">Sun 17 Jan</span>
             </li>
           </ol>
-          <p class="calm" data-testid="run-unchanged">Nothing before Mon 14 Dec changes.</p>
         </section>
         <div class="actions">
           <button type="button" class="btn" data-testid="run-back">
@@ -662,9 +655,6 @@
               ><span class="chg">Sun 14 Feb</span>
             </li>
           </ol>
-          <p class="calm" data-testid="run-unchanged">
-            This run has ended and stays as it is, with its weeks, marks, notes and changes.
-          </p>
         </section>
         <div class="actions">
           <button type="button" class="btn" data-testid="run-back">
@@ -711,7 +701,7 @@
         data-testid="run-sheet"
         data-step="2"
       >
-        <p class="vh" id="ce-d">Nothing changes until you cancel the end.</p>
+        <p class="vh" id="ce-d">Check the dates, then confirm.</p>
         <div class="dlg-head">
           <h2 id="ce-h">Cancel the end of Beginner 5×5</h2>
           <button type="button" class="ib" aria-label="Close" data-testid="run-close">
@@ -748,7 +738,6 @@
               ><span class="chg">Sun 17 Jan</span>
             </li>
           </ol>
-          <p class="calm" data-testid="run-unchanged">Nothing before Mon 28 Dec changes.</p>
         </section>
         <div class="actions">
           <button type="button" class="btn" data-testid="run-keep">Keep the end</button
@@ -790,13 +779,9 @@
             s.scope === 'once'
               ? ''
               : s.dropped
-                ? `<div class="block" data-testid="change-hand-edit"><p>${ic('pencil')}<span>The 35 kg set by hand on 12 Dec goes too.</span></p><button type="button" class="btn sm" data-drop="0" data-testid="change-keep-hand-edit">Keep it</button></div>`
+                ? `<div class="block" data-testid="change-hand-edit"><p>${ic('pencil')}<span>The 35 kg set by hand on 12 Dec will be removed too.</span></p><button type="button" class="btn sm" data-drop="0" data-testid="change-keep-hand-edit">Keep it</button></div>`
                 : `<div class="block" data-testid="change-hand-edit"><p>${ic('pencil')}<span>Week 6 keeps the 35 kg set on 12 Dec.</span></p><button type="button" class="btn sm" data-drop="1" data-testid="change-drop-hand-edit">Drop it too</button></div>`
-          const calm =
-            s.scope === 'once'
-              ? 'Weeks 6 to 8 stay as they are. Nothing before Mon 21 Dec changes.'
-              : 'Nothing before Mon 21 Dec changes.'
-          return `<section class="pv" aria-labelledby="${id}-pv"><h3 id="${id}-pv">What changes</h3><ol data-testid="change-preview">${rows}</ol>${block}<p class="calm" data-testid="change-unchanged">${calm}</p></section>`
+          return `<section class="pv" aria-labelledby="${id}-pv"><h3 id="${id}-pv">What changes</h3><ol data-testid="change-preview">${rows}</ol>${block}</section>`
         }
 
         function fields(s, id) {
@@ -804,7 +789,7 @@
       <div class="row2"><div class="field"><label class="label" for="${id}-kg">Weight in kg</label><input class="tf num" id="${id}-kg" inputmode="decimal" value="45" aria-describedby="${id}-kg-h" data-testid="change-value"><p class="hint" id="${id}-kg-h">Week 5 is 40 kg now.</p></div>
       <div class="field"><span class="label" id="${id}-from">From</span><button type="button" class="pick" aria-labelledby="${id}-from ${id}-from-v" aria-describedby="${id}-from-h" data-testid="change-from"><span id="${id}-from-v">Mon 21 Dec</span>${ic('cal')}</button><p class="hint" id="${id}-from-h">Today, Wed 16 Dec, or any later day.</p></div></div>
       <div class="field"><span class="label" id="${id}-for">For</span><div class="seg" role="group" aria-labelledby="${id}-for" data-testid="change-scope"><button type="button" aria-pressed="${s.scope === 'on'}" data-scope="on">From then on</button><button type="button" aria-pressed="${s.scope === 'once'}" data-scope="once">That week only</button></div></div>
-      <div class="field"><label class="label" for="${id}-why">Reason</label><input class="tf" id="${id}-why" value="Rows feel light" aria-describedby="${id}-why-h" data-testid="change-reason"><p class="hint" id="${id}-why-h">It shows in Changes.</p></div>`
+      <div class="field"><label class="label" for="${id}-why">Reason</label><input class="tf" id="${id}-why" value="Rows feel light" aria-describedby="${id}-why-h" data-testid="change-reason"><p class="hint" id="${id}-why-h">Shown in Changes.</p></div>`
         }
 
         function sheet(s, id) {

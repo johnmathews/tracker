@@ -396,7 +396,7 @@ test('a second account copies from the shared library, and sees no publishing', 
   const copyButton = shared.getByTestId('shared-copy')
   await copyButton.click()
   const question = page.getByRole('alertdialog', { name: `Copy ${SHARED.name} to your library?` })
-  await expect(question).toContainText('The copy is yours to change and start.')
+  await expect(question).toContainText('You can change it before you start it.')
   await question.getByRole('button', { name: 'Cancel' }).click()
   await expect(question).toBeHidden()
   await copyButton.click()
@@ -449,7 +449,7 @@ test('Preview opens a shared programme in a Dialog, and copies from there (K173)
   expect(box.width).toBeGreaterThan(page.viewportSize()!.width - 96 - 2)
   await expect(dialog).toContainText('Strength · 8 weeks · 5 activities')
   await expect(dialog.getByTestId('shared-preview-line')).toContainText(
-    'Eight weeks, at the programme’s own values.',
+    'Eight weeks, at the default values.',
   )
   // The plan by programme week, with no dates: a copy takes its own start day.
   const grid = dialog.getByTestId('programme-grid')

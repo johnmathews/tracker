@@ -338,7 +338,7 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
       <DaysField
         v-model="recommended"
         label="Recommended days"
-        hint="The week colours these days’ boxes until they are done."
+        hint="Their boxes are coloured in the week."
         data-testid="activity-days"
       />
       <button
@@ -357,7 +357,7 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
         <TextField
           :model-value="keyTyped ?? activity.key"
           label="Key"
-          hint="Runs started from now use it as the item’s id. Lowercase letters, numbers and dashes."
+          hint="Lowercase letters, numbers and dashes."
           :error="keyError ?? problemFor('key')"
           spellcheck="false"
           autocapitalize="none"
@@ -367,7 +367,7 @@ const ERROR_LINE = 'caption flex items-start gap-2 text-(length:--set-caption) t
         <TextArea
           v-model="notes"
           label="Notes"
-          hint="Markdown. Each run’s item shows it."
+          hint="Shown on the activity’s page. Markdown works."
           :error="problemFor('notes')"
           rows="3"
           data-testid="activity-notes"

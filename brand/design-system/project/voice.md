@@ -12,6 +12,9 @@ Plain, calm and brief, in the second person. Facts first, then the next step. Th
 - **Notes belong to the person.** The app never prompts for one and never quotes one back as advice. Ask's answers may (see Ask).
 - **Errors say what happened and what to do:** "That password didn't match. Try again, or ask for a new invite."
 - **Sentence case everywhere**, including buttons and labels. No uppercase eyebrows.
+- **A line under a control adds a fact** the label leaves out: a limit, a format, a place to go next. When the label says it all, there is no line.
+- **Leave out reassurance.** Say what an action changes. What stays the same is worth a line only when the person could lose something, as in “Earlier weeks keep it.”
+- **Ordinary words and full sentences.** “Leave empty for no limit.”, never “Left empty, no most.”
 
 ## Examples
 
@@ -22,6 +25,9 @@ Plain, calm and brief, in the second person. Facts first, then the next step. Th
 | Sync failed!! | Not synced. Your changes are saved on this device and will sync when you're back online. |
 | Invalid link | This link has expired or was already used. Ask for a new one. (Then, on its own line, a "Go to sign in" link.) |
 | Accounts are by invitation. | New here? Create an account ("Create an account" is the link, with no full stop after it) |
+| How the activity page sets its sections apart. Try each one on an activity. | (Nothing: the label is Activity sections, and its choices are Tiles, Dividers and Bands) |
+| Ask and your connected apps read this. Nothing else does. | Ask and your connected apps read this. |
+| Its questions and answers go, on every device. | This deletes its questions and answers, on all your devices. |
 | Email address invalid | Enter an email address, like name@example.com. |
 | Account already exists | There’s already an account for that email. Go to sign in. |
 | Registration disabled | New accounts are closed for now. Ask whoever runs this planner for an invite. |
@@ -33,17 +39,17 @@ Plain, calm and brief, in the second person. Facts first, then the next step. Th
 
 Every account is an email: people who sign up type theirs, and an invite names one. The sign-in field is "Email". A failed sign-in names both and blames neither: "Wrong email or password. Check them and try again." The app never says "username". Creating an account asks only for an email and a password, twice; the button says "Create account", and the card's last line is a "Go to sign in" link. Where the planner sends email, the new account is signed in at once and gets one email, to confirm the address; the word is "confirm", never "verify". Until then a neutral banner over the week says "Confirm your email. The link is in the email sent to sam@example.com." with a "Send it again" button. A planner that sends no email says none of this.
 
-"Forgot your password?" sits on its own line under the sign-in form, only where the planner sends email. Its card is "Reset your password": "Enter the email you signed up with, and a link to choose a new password goes there.", one Email field, and "Send link" ("Sending link…"). Afterwards it says the same whether or not there is an account, so it gives nothing away: "If there’s an account for sam@example.com, a link to choose a new password is on its way. It works for one hour."
+"Forgot your password?" sits on its own line under the sign-in form, only where the planner sends email. Its card is "Reset your password": "Enter your email to get a link to choose a new password.", one Email field, and "Send link" ("Sending link…"). Afterwards it says the same whether or not there is an account, so it gives nothing away: "If there’s an account for sam@example.com, a link to choose a new password is on its way. It works for one hour."
 
-The confirm link opens "Email confirmed": "Password resets for sam@example.com will reach you there." A used or expired one says "This link has expired or was already used. Sign in and choose “Send it again” for a new one." ("Choose “Send it again”…" to someone signed in).
+The confirm link opens "Email confirmed": "Password resets for sam@example.com will be sent to this address." A used or expired one says "This link has expired or was already used. Sign in and choose “Send it again” for a new one." ("Choose “Send it again”…" to someone signed in).
 
 ## The visitor demo
 
 A visitor can try Tracker without an account: "Try the demo" makes one of their own, filled with sample weeks, and deletes it after a day. The words call it "the demo" and "a demo account", never "guest", "trial" or "sandbox", and never show its made-up name. Every line says plainly that the account is deleted, and when.
 
-- **The way in,** under the sign-in form after an "or" rule: "Try the demo" ("Starting the demo…"), then "Sample weeks in an account of your own. No email needed. It’s deleted after a day."
+- **The way in,** under the sign-in form after an "or" rule: "Try the demo" ("Starting the demo…"), then "Sample weeks, no email needed. Deleted after a day."
 - **Inside the demo,** one line under the header: "Demo account, deleted tomorrow at 21:40. Keep this account" (the visitor's local time, "today at 09:15" on the last day).
-- **Keeping it:** "Keep this account", "Add your email and a password. Your weeks stay as they are, and the account is no longer deleted.", then "Cancel" and "Keep account" ("Keeping…"). The fields' errors are sign-up's, except a taken email.
+- **Keeping it:** "Keep this account", "Add your email and a password to keep this account and its weeks.", then "Cancel" and "Keep account" ("Keeping…"). The fields' errors are sign-up's, except a taken email.
 - **Signing out of it** always asks: "End the demo?", "This deletes the demo account and its weeks. To keep them, choose “Keep this account” instead.", "Cancel", "End demo".
 - **When it has ended,** the sign-in card's intro: "Your demo has ended, and its account was deleted. Try it again, or create an account to keep your weeks."
 
@@ -102,4 +108,4 @@ The page's own words, from the mockup:
 | Save failed: storage full | Your account is full, so this answer wasn’t saved. |
 | Disclaimer: AI can make mistakes | Answers come from an AI and can be wrong. They aren’t medical advice. |
 
-On the Profile page, Your goals is "What you’re working towards", with "Ask and your connected apps read this. Nothing else does." under it, and Your limits is "What you have to work around", with "Injuries, equipment, time and food. Ask and your connected apps read this too." With no goals, Ask says "Your goals in Profile are empty, so answers can only compare you with the times a week you set." and links "Add your goals". Removing history asks first and names the thing: "Remove “Is my diet good enough?”?", Remove; "Remove all conversations?", Remove all.
+On the Profile page, Your goals is "What you’re working towards", with "Ask and your connected apps read this." under it, and Your limits is "What you have to work around", with "Injuries, equipment, time and food. Ask and your connected apps read this too." With no goals, Ask says "Your goals in Profile are empty, so answers can only compare you with the times a week you set." and links "Add your goals". Removing history asks first and names the thing: "Remove “Is my diet good enough?”?", Remove; "Remove all conversations?", Remove all.

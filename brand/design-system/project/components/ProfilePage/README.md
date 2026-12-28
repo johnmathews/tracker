@@ -8,7 +8,7 @@ Profile, at `#/profile`: on a laptop a narrow dialog over the page it opened fro
 - **The page's layout, folded:** the SettingsPage's frame, exactly: in the page's centred column, 960u wide on the page's own 24u margins (K176, K381), every size from the PlannerScreen's `u` (main.css's `--set-*` sizes); the page's top line (PageHead card, K397) with "Profile" as its title, then a row per section, its `<h2>` in the 320u left column and its content to the right, a 1px `line` rule above each. **Folded**, the heading sits over its content in one column at the system's sizes on `n`.
 - **Contents, in order:**
   1. **Account:** "Signed in as" and the email in `body` `ink-secondary` (the email in 600 `ink`), and beside it a secondary Button "Sign out" (`log-out`), wrapping under the words when the row is narrow (K53). Sign out with unsent changes asks first with a ConfirmDialog; a refusal shows as an InlineMessage under the row.
-  2. **Your goals:** a TextArea, "What you’re working towards", hint "Ask and your connected apps read this. Nothing else does." (F1).
+  2. **Your goals:** a TextArea, "What you’re working towards", hint "Ask and your connected apps read this." (F1).
   3. **Your limits:** a TextArea, "What you have to work around", hint "Injuries, equipment, time and food. Ask and your connected apps read this too."
 - Both TextAreas are at most 900u wide, four rows tall, hold up to 1,000 characters each, have no placeholder, and save when typing pauses (600ms) or when the box loses focus. There is no Save.
 - A box takes typing only once its note is known (read from the server or a cache that carried it, or a new account with nothing saved), so a stand-in never writes over a saved note (F1).

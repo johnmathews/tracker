@@ -110,7 +110,7 @@ const groups = computed(() => groupHistory(props.items, props.now))
       data-slot="history-empty"
       class="caption px-[calc(var(--u)*8)] text-(length:--set-caption) text-ink-secondary"
     >
-      Past conversations show here.
+      No conversations yet.
     </p>
   </div>
 </template>

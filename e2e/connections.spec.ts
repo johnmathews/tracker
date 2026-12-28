@@ -167,6 +167,26 @@ test.describe('Settings › Connections', () => {
     })
   }
 
+  // Apps and Tokens stand over the names in their lists, and under the tab's own heading (K422).
+  for (const [name, width, height] of [
+    ['a laptop', 1280, 900],
+    ['a phone', 375, 812],
+  ] as const) {
+    test(`sizes the list headings between the tab’s and the names on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await openConnections(page)
+      const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize)
+      const section = page.getByTestId('connections-section')
+      const tab = await page.getByRole('heading', { level: 2, name: 'Connections' }).evaluate(size)
+      const row = await section.locator('[data-slot="connection-name"]').first().evaluate(size)
+      for (const list of ['Apps', 'Tokens']) {
+        const heading = await section.getByRole('heading', { level: 3, name: list }).evaluate(size)
+        expect(heading).toBeGreaterThan(row)
+        expect(heading).toBeLessThan(tab)
+      }
+    })
+  }
+
   test('folds to a phone without sideways scroll', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await openConnections(page)

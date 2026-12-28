@@ -346,7 +346,7 @@ describe('changing an activity from its page (spec §7.3)', () => {
     expect(page().find('[data-testid="activity-controls"]').exists()).toBe(false)
     const bar = inDoc('change-preview-bar')!
     expect(bar.textContent).toContain(
-      'Previewing a change. Barbell row at 45 kg from Mon 16 Nov. Nothing is saved yet.',
+      'Previewing a change. Barbell row at 45 kg from Mon 16 Nov. Not saved yet.',
     )
     // Once the sheet has gone and handed focus back, the bar takes it.
     await vi.waitFor(() => expect(document.activeElement).toBe(bar))

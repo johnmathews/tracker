@@ -200,6 +200,8 @@
   --bar-group-gap: max(24px, calc(var(--u) * 32));
   /* The Settings page at the week's size (K51): headings like the row names, the rest at 19u. */
   --set-h2: max(22px, calc(var(--u) * 27));
+  /* A list's heading inside a section (Connections' Apps and Tokens): over the names under it. */
+  --set-h3: max(20px, calc(var(--u) * 22));
   --set-label: max(16px, calc(var(--u) * 19));
   --set-text: max(18px, calc(var(--u) * 19));
   --set-control: max(44px, calc(var(--u) * 60));
@@ -538,6 +540,7 @@
     --this-week-text: calc(var(--n) * 16);
     --this-week-gap: 4px;
     --set-h2: calc(var(--n) * 22);
+    --set-h3: calc(var(--n) * 20);
     --set-label: calc(var(--n) * 16);
     --set-text: calc(var(--n) * 18);
     --set-control: 48px;
@@ -1386,6 +1389,7 @@ table[data-slide-copy] > tbody > tr > th {
   screen and (hover: hover) and (pointer: fine) and (width >= 1000px) {
   [data-slot='page-dialog'][data-split] {
     --set-h2: max(20px, calc(var(--u) * 20));
+    --set-h3: max(18px, calc(var(--u) * 18));
     --set-label: max(16px, calc(var(--u) * 16));
     --set-text: max(16px, calc(var(--u) * 16));
     --set-caption: max(14px, calc(var(--u) * 14));

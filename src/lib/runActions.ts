@@ -93,8 +93,8 @@ function weeksText(n: number): string {
 
 /** One line of the preview's "What it does": the thing, a hint under it, and its value. */
 export type PreviewRow = { name: string; hint: string; value: string }
-/** The preview in words: the sentence on its tile, its reason, the list, and the calm line. */
-export type PreviewWords = { summary: string; reason: string; rows: PreviewRow[]; calm: string }
+/** The preview in words: the sentence on its tile, its reason and the list. */
+export type PreviewWords = { summary: string; reason: string; rows: PreviewRow[] }
 
 function weekOn(day: string, week: number | null): string {
   return week === null ? dayText(day) : `${dayText(day)}, week ${week}`
@@ -127,7 +127,6 @@ function reopenWords(preview: ReopenPreview, run: Run, cancelEnd: boolean): Prev
         value: end ? dayText(end) : 'No last day',
       },
     ],
-    calm: `Nothing before ${dayText(paused?.from ?? from)} changes.`,
   }
 }
 
@@ -146,9 +145,6 @@ function restartWords(preview: RestartPreview): PreviewWords {
     summary: `A new ${name}, from week 1 on ${dayText(start)}.`,
     reason: '',
     rows,
-    calm: oldEndsFrom
-      ? `This run ends from ${dayText(oldEndsFrom)} and keeps its weeks, marks, notes and changes.`
-      : 'This run has ended and stays as it is, with its weeks, marks, notes and changes.',
   }
 }
 

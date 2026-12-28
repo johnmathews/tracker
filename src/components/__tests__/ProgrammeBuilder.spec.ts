@@ -250,7 +250,7 @@ describe('a new programme (spec B1)', () => {
     }
     // A rest picks up where it stopped (K192); a deload carries on as planned.
     expect(wrapper.get('[data-testid="builder-exceptions"] p').text()).toBe(
-      'A week whose values differ, such as a deload or a rest. After a deload the plan carries on as planned. After a rest, an activity picks up where it stopped.',
+      'A week with different values, such as a deload or a rest. After a rest, an activity continues from where it stopped.',
     )
     expect(wrapper.get<HTMLInputElement>('input[data-testid="builder-name"]').element.value).toBe(
       '',
@@ -260,7 +260,7 @@ describe('a new programme (spec B1)', () => {
     expect(drafts()).toHaveLength(1)
     expect(save().text()).toBe('Save to library')
     expect(wrapper.get('[data-testid="builder-kept"]').text()).toBe(
-      'The weeks show the last version with no problems.',
+      'These weeks are from the last version without problems.',
     )
     expect(wrapper.find('[data-testid="programme-grid"]').exists()).toBe(false)
   })
@@ -448,7 +448,7 @@ describe('a new programme (spec B1)', () => {
     await wrapper.get('input[data-testid="builder-name"]').setValue('')
     await checked()
     expect(wrapper.get('[data-testid="builder-kept"]').text()).toBe(
-      'The weeks show the last version with no problems.',
+      'These weeks are from the last version without problems.',
     )
     expect(wrapper.find('[data-testid="programme-grid"]').exists()).toBe(true)
     expect(checkLine()).toBe('One problem, in the programme’s name. Fix it to save.')
@@ -858,7 +858,7 @@ describe('a library programme (spec B2, B3)', () => {
     expect(JSON.stringify(saved)).toBe(JSON.stringify({ ...doc, name: 'Beginner 5×5, two a day' }))
   })
 
-  it('says runs keep their own copy when the programme has a run (F10)', async () => {
+  it('says programmes already started don’t change when the programme has a run (F10)', async () => {
     await openEdit(
       {},
       {
@@ -876,7 +876,7 @@ describe('a library programme (spec B2, B3)', () => {
       },
     )
     expect(wrapper.get('[data-testid="builder-runs"]').text()).toBe(
-      'Runs already started keep their own copy.',
+      'Programmes already started don’t change.',
     )
   })
 
@@ -915,7 +915,7 @@ describe('saving (F8)', () => {
     await settle()
     expect(anyDialog()!.textContent).toContain('Beginner 5×5 changed since you opened it')
     expect(anyDialog()!.textContent).toContain(
-      'It was saved somewhere else. Load the saved version to see it, or save yours over it.',
+      'This programme was changed somewhere else. Load the saved version, or save yours over it.',
     )
     anyDialogButton('Save mine over it').click()
     await settle()
@@ -1055,12 +1055,12 @@ describe('saving (F8)', () => {
     await openEdit()
     window.dispatchEvent(new Event('offline'))
     await settle()
-    expect(checkLine()).toBe('Offline. Saving needs the server.')
+    expect(checkLine()).toBe('You’re offline. Reconnect to save.')
     expect(save().element.disabled).toBe(true)
     await wrapper.get('input[data-testid="builder-name"]').setValue('Beginner 5×5, offline')
     await checked()
     const before = drafts().length
-    expect(checkLine()).toBe('Offline. Saving needs the server.')
+    expect(checkLine()).toBe('You’re offline. Reconnect to save.')
     window.dispatchEvent(new Event('online'))
     await settle()
     expect(drafts().length).toBe(before + 1)
@@ -1286,7 +1286,7 @@ describe('leaving (F9)', () => {
     await settle()
     expect(confirmDialog()!.textContent).toContain('Leave without saving?')
     expect(confirmDialog()!.textContent).toContain(
-      'Your changes to Beginner 5×5, changed are not saved anywhere.',
+      'Your changes to Beginner 5×5, changed haven’t been saved.',
     )
     dialogButton('Cancel').click()
     await settle()
@@ -1321,7 +1321,7 @@ describe('leaving (F9)', () => {
     await wrapper.get('[data-testid="activity-add"]').trigger('click')
     await wrapper.get('[data-testid="builder-cancel"]').trigger('click')
     await settle()
-    expect(confirmDialog()!.textContent).toContain('This programme is not saved anywhere.')
+    expect(confirmDialog()!.textContent).toContain('This programme hasn’t been saved.')
   })
 
   it('asks on a hash change away, and keeps the page until the answer', async () => {

@@ -141,7 +141,7 @@ describe('HistoryList', () => {
     expect(list.find('[data-slot="history-foot"]').exists()).toBe(false)
     expect(list.findAll('button').map((b) => b.text())).toEqual(['New conversation'])
     const empty = list.get('[data-slot="history-empty"]')
-    expect(empty.text()).toBe('Past conversations show here.')
+    expect(empty.text()).toBe('No conversations yet.')
     expect(empty.classes()).toEqual(expect.arrayContaining(['caption', 'text-ink-secondary']))
   })
 })

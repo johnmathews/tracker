@@ -702,7 +702,7 @@ describe('the line saying whose notes and details the page shows (option B, 2611
     usePlannerStore().prevWeek()
     mountPage()
     expect(line()).toBe(
-      'Notes and details for the week of 12 October. An edit changes only that week.',
+      'Notes and details for the week of 12 October. Changes apply to that week only.',
     )
   })
 
@@ -1827,9 +1827,7 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257,
     expect(button.classes()).toEqual(expect.arrayContaining(['bg-danger-fill', 'text-error-ink']))
     expect(button.find('svg.lucide-trash-2, svg.lucide-trash2-icon').exists()).toBe(true)
     const tip = wrapper!.findComponent(Tooltip)
-    expect(tip.props('text')).toBe(
-      'Takes it off this week and the weeks after.\nEarlier weeks keep it, with its marks and notes.',
-    )
+    expect(tip.props('text')).toBe('Removes it from this week on.\nEarlier weeks keep it.')
     expect(tip.props('side')).toBe('top')
     // Not one of the arranged sections, and on paper it stays off.
     expect(section('foot').attributes('data-noprint')).toBeDefined()
@@ -2063,7 +2061,7 @@ describe('the name as its field, and Remove, the same in both modes (K120, K257,
     const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]')!
     expect(dialog.querySelector('h2')!.textContent).toBe('Remove Kettlebell swings?')
     expect(dialog.querySelector('p')!.textContent).toBe(
-      'It comes off this week and the weeks after. Earlier weeks keep it, with its marks and notes.',
+      'This removes it from this week on. Earlier weeks keep it.',
     )
     // The question's own Remove is the modal's red button too (K384).
     const yes = [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Remove')!

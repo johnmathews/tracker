@@ -707,22 +707,6 @@ export function barSentence(change: Change, from: string, names: Names, log: Log
   return logSentence(change, from, names, log)
 }
 
-/** The line that calms, under the preview: what the change leaves as it is. */
-export function calmLine(
-  change: { type: string; week?: unknown },
-  from: string,
-  weeks: number,
-): string {
-  const before = `Nothing before ${dayText(from)} changes.`
-  if (change.type !== 'edit-week' || typeof change.week !== 'number' || change.week >= weeks) {
-    return before
-  }
-  const next = change.week + 1
-  const after =
-    next === weeks ? `Week ${weeks} stays as it is.` : `Weeks ${next} to ${weeks} stay as they are.`
-  return `${after} ${before}`
-}
-
 // -- the change a sheet sends --
 
 /** One choice in the sheet's Change menu: a kind of change, and the field for a Set. */

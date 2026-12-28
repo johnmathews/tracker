@@ -171,7 +171,7 @@ test.describe('desktop', () => {
     await moveWeek(page, 'ArrowLeft')
     await nameOf(page, 'Push-ups').click()
     await expect(page.getByTestId('item-week-line')).toHaveText(
-      /^Notes and details for the week of .+\. An edit changes only that week\.$/,
+      /^Notes and details for the week of .+\. Changes apply to that week only\.$/,
     )
     await page.getByRole('textbox', { name: 'Notes' }).fill('Last week, on the knees.')
     await closeSheet(page)

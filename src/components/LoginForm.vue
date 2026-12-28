@@ -129,7 +129,7 @@ async function submit(): Promise<void> {
         {{ describeDemoProblem(demoProblem) }}
       </InlineMessage>
       <p v-else id="login-demo-caption" class="caption mt-2 text-ink-secondary">
-        Sample weeks in an account of your own. No email needed. It’s deleted after a day.
+        Sample weeks, no email needed. Deleted after a day.
       </p>
     </template>
     <p class="body mt-6 text-ink-secondary">

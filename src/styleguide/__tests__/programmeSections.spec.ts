@@ -195,9 +195,8 @@ describe('ChangeSheetSection', () => {
       await settle()
       expect(weeks()).toEqual(['5', '6', '7', '8'])
       expect(q('change-hand-edit')!.textContent).toContain(
-        'The 35 kg set by hand on 12 Dec goes too.',
+        'The 35 kg set by hand on 12 Dec will be removed too.',
       )
-      expect(q('change-unchanged')!.textContent).toContain('Nothing before Mon 21 Dec changes.')
 
       await press(q('change-confirm'))
       await vi.advanceTimersByTimeAsync(1000)

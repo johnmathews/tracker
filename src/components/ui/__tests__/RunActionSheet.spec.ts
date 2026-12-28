@@ -111,7 +111,7 @@ describe('RunActionSheet (the ChangeSheet card, K168)', () => {
     expect(document.activeElement).toBe(q('run-from'))
     expect(q<HTMLInputElement>('run-from').min).toBe(RUN.today)
     expect(dialog.textContent).toContain('Today, Thu 12 Nov, or any later day.')
-    expect(dialog.textContent).toContain('It shows in Changes.')
+    expect(dialog.textContent).toContain('Shown in Changes.')
     expect(preview).not.toHaveBeenCalled()
   })
 
@@ -184,9 +184,6 @@ describe('RunActionSheet (the ChangeSheet card, K168)', () => {
       'Last day | 8 weeks | Sun 24 Jan',
       'The run now |  | Ends Sun 29 Nov',
     ])
-    expect(q('run-unchanged').textContent).toBe(
-      'This run ends from Mon 30 Nov and keeps its weeks, marks, notes and changes.',
-    )
     await click('run-confirm')
     expect(confirm).toHaveBeenCalledWith({ name: 'Beginner 5×5', start: '2026-11-30' }, 'r1')
     expect(wrapper.emitted('done')).toEqual([[RUN]])
@@ -200,7 +197,7 @@ describe('RunActionSheet (the ChangeSheet card, K168)', () => {
     expect(has('run-from')).toBe(false)
     const dialog = q('run-sheet')
     expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent).toBe(
-      'Nothing changes until you cancel the end.',
+      'Check the dates, then confirm.',
     )
     expect(document.activeElement).toBe(q('run-summary'))
     expect(q('run-confirm').textContent!.trim()).toBe('Cancel the end')
