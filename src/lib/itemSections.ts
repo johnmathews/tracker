@@ -46,6 +46,7 @@ const TYPE_IDS: Readonly<Record<TrackerTypeId, true>> = {
   cardio: true,
   food: true,
   mobility: true,
+  habit: true,
 }
 export const ITEM_SECTION_TYPES = Object.keys(TYPE_IDS) as readonly TrackerTypeId[]
 

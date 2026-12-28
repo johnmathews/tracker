@@ -486,11 +486,12 @@ UNDO_HELP = (
 #: update_item's day (W6): the change counts from it, and the days before keep their values.
 FROM_DATE_HELP = (
     "The day the change counts from, YYYY-MM-DD, a day of `week`. The fields given that follow "
-    "the day (sets, reps, seconds, per_side, weight_kg, distance_km, times_a_week) take their new "
-    "values from it to Sunday, and the days before keep theirs: 15 reps from today, a "
+    "the day (sets, reps, seconds, per_side, weight_kg, distance_km, per_day, times_a_week) take "
+    "their new values from it to Sunday, and the days before keep theirs: 15 reps from today, a "
     "Wednesday, leaves Monday's and Tuesday's 12. Monday changes the whole week. Defaults to "
-    "today in the current week and to Monday in any other week. A name, group or measure is the "
-    "week's whatever the day, and a note goes to the current week."
+    "today in the current week and to Monday in any other week. A name, group, measure or unit "
+    "is the week's whatever the day, and so is the `per_day` of an item whose measure changes. A "
+    "note goes to the current week."
 )
 ItemIdArg = Annotated[str, Field(description="The item's `id`, from `week_summary` or `goals`.")]
 SetsArg = Annotated[
@@ -504,16 +505,33 @@ RepsArg = Annotated[
         "item whose `measure` is steps. Giving reps clears `seconds`. A run has none."
     ),
 ]
-#: What an exercise counts (K238-K241).
+#: What an exercise counts (K238-K241), or how a food or a habit is answered (K424).
 MeasureArg = Annotated[
-    Literal["reps", "time", "steps", "run"] | None,
+    Literal["reps", "time", "steps", "run", "yes", "light", "count"] | None,
     Field(
-        description="Strength and mobility only: what the exercise counts. `reps` (the "
-        "default) and `time` (give `seconds`) are as before; `steps` is reps in every way, sets "
-        "and per-side included, but counts steps a set (give them as `reps`), for walking "
-        "lunges or a bear crawl; `run` has no sets, reps, seconds or per-side, and setting it "
-        "clears them: its day counts recovery days (`mark_day`'s `recovery_days`). Left out, "
-        "the item keeps its measure."
+        description="Not for cardio. On a food or a habit, how a day is answered: `yes` (the "
+        "default) is yes or no; `light` is a traffic light, good, in between or bad; `count` is a "
+        "number against a target, `per_day`, such as 5 cups of water a day. On a strength or "
+        "mobility item, what the exercise counts: `reps` (the default) and `time` (give "
+        "`seconds`) are as before; `steps` is reps in every way, sets and per-side included, but "
+        "counts steps a set (give them as `reps`), for walking lunges or a bear crawl; `run` has "
+        "no sets, reps, seconds or per-side, and setting it clears them: its day counts recovery "
+        "days (`mark_day`'s `recovery_days`). Left out, the item keeps its measure."
+    ),
+]
+#: A count's number a day and its unit (K424).
+PerDayArg = Annotated[
+    int | None,
+    Field(
+        description="Only for a food or a habit whose `measure` is count: the number that makes a "
+        "day good, 1 to 20. A new count has 1 unless it is given."
+    ),
+]
+UnitArg = Annotated[
+    str | None,
+    Field(
+        description="Only for a food or a habit whose `measure` is count: what is counted, such as "
+        "cups or hours, up to 20 characters. Empty clears it."
     ),
 ]
 SecondsArg = Annotated[
@@ -586,10 +604,11 @@ RecommendedDaysArg = Annotated[
 MARK_HELP = (
     "How the day went: `great` (done), `partial` (done in part) or `missed` (too "
     "difficult), each alone (the zigzag) or with `-solid` or `-hatch`, the drawings the app "
-    "offers; null clears the day. Strength, cardio and mobility trackers take any of them. A "
-    "food takes "
-    "only `great`, `great-solid` or `great-hatch`. Always give it. With `sets` or "
-    "`recovery_days`, send null: the count sets the mark."
+    "offers; null clears the day. Strength, cardio and mobility trackers take any of them. A food "
+    "or a habit takes the marks its `measure` has: yes or no takes `great` (yes) and `missed` "
+    "(no); `light` takes `great` (good), `partial` (in between) and `missed` (bad); `count` takes "
+    "its number in `sets` instead. Always give it. With `sets` or `recovery_days`, send null: the "
+    "count sets the mark."
 )
 #: What the week reads say about rest days (K218, K219).
 REST_HELP = (
@@ -597,12 +616,26 @@ REST_HELP = (
     "recover, which is not a missed day. A day's `met` and `days_met` count marks only; "
     "`consistency` counts a rest day as met."
 )
-#: What the readers say about counted sets (K198).
+#: What the readers say about which days count (K425).
+DONE_HELP = (
+    "`done` is the days that count towards the goal, and a day's `count` the items that do. On "
+    "strength, cardio and mobility trackers every mark counts, `partial` and `missed` ones too. On "
+    "food and habit trackers only a `great` day counts."
+)
+#: What the reads say about a food's and a habit's measure (K424).
+ANSWERS_HELP = (
+    "A food's or a habit's `measure` is `light` for a traffic light (great is good, partial in "
+    "between, missed bad) or `count` for a number a day, with `per_day`, the number that makes the "
+    "day great, and `unit`, what is counted, when it has one. Without `measure` it is yes or no "
+    "(great is yes, missed is no)."
+)
+#: What the readers say about counted sets (K198) and a count's numbers (K424).
 COUNTS_HELP = (
     "An item whose sets were counted has `counts`: the sets done each day, Monday first, 0 for a "
     "day without a count. An exercise's `measure` is `steps` when its reps are steps, and `run` "
     "for a run, which has `recovery_days` instead of `counts`: the days of recovery the run "
-    "needs, 0 (an easy run) to 3, Monday first, null for a day without."
+    "needs, 0 (an easy run) to 3, Monday first, null for a day without. A food or a habit that "
+    f"is a count has its number each day in `counts`, such as cups. {ANSWERS_HELP} {DONE_HELP}"
 )
 #: What the reads of a week say about an item's amounts and a plan changed mid-week (W5, D7).
 AMOUNTS_HELP = (
@@ -610,18 +643,19 @@ AMOUNTS_HELP = (
     "an exercise's `sets`, then `seconds` (a set's) for a timed exercise or a hold, `steps` for "
     "one whose `measure` is steps (a set's; `update_item` takes them as `reps`) or else `reps`, "
     "then `per_side` and `weight_kg` (a run has only its weight); a cardio item's `seconds` (the "
-    "whole session's) and `distance_km`. A plan can change during the week from a chosen day, "
-    "and the earlier days keep their own values: then the item has `changes`, each stretch of "
-    "days in a row, `from` and `to` (dates), with the values that change, such as `reps` 12 from "
-    "Monday to Tuesday and 15 from Wednesday to Sunday. A stretch's `target` is the "
-    "times-a-week goal those days count at, and the item's `target` is the week's, their sum "
-    "over 7, rounded up. A week whose values hold all week has no `changes`."
+    "whole session's) and `distance_km`; a count's `per_day`. A plan can change during the week "
+    "from a chosen day, and the earlier days keep their own values: then the item has `changes`, "
+    "each stretch of days in a row, `from` and `to` (dates), with the values that change, such "
+    "as `reps` 12 from Monday to Tuesday and 15 from Wednesday to Sunday. A stretch's `target` "
+    "is the times-a-week goal those days count at, and the item's `target` is the week's, their "
+    "sum over 7, rounded up. A week whose values hold all week has no `changes`."
 )
 SETS_HELP = (
-    "How many sets were done that day, 1 to 20 (K198). Only for a strength or mobility item "
-    "with 1 or more sets in that week's plan, steps included, and never a run. It sets the "
-    "mark: `great-solid` once the count reaches the item's sets, `partial-solid` below them. A "
-    "`mark` sent beside it must be that mark. Left out, the day keeps no count."
+    "How many sets were done that day, 1 to 20 (K198), for a strength or mobility item "
+    "with 1 or more sets in that week's plan, steps included, and never a run. For a food or a "
+    "habit whose `measure` is count, the day's number, such as 3 cups. It sets the mark: "
+    "`great-solid` once the count reaches the item's sets or `per_day`, `partial-solid` below "
+    "them. A `mark` sent beside it must be that mark. Left out, the day keeps no count."
 )
 RECOVERY_HELP = (
     "A run's days of recovery after that day's run, 0 (an easy run) to 3 (K238-K241). Only for "
@@ -633,9 +667,11 @@ DailyArg = Annotated[int | None, Field(description="1 to 8. Left as it is when n
 TRACKERS_HELP = (
     "The person keeps their own trackers, each with an id, a name and a kind: `strength` "
     "(exercises with sets, reps, seconds or steps, and weight; or a run), `cardio` (sessions "
-    "with a time and a distance, and no daily target), `food` (foods eaten) or `mobility` "
-    "(stretches and holds with sets, reps, seconds or steps, and no weight; or a run). A run "
-    "counts the days of recovery it needs, not sets. Call `list_trackers` to see them."
+    "with a time and a distance, and no daily target), `food` (foods eaten), `mobility` "
+    "(stretches and holds with sets, reps, seconds or steps, and no weight; or a run) or `habit` "
+    "(sleep, reading and the like). A run counts the days of recovery it needs, not sets. A food "
+    "or a habit is yes or no, a traffic light, or a count such as 5 cups a day. Call "
+    "`list_trackers` to see them."
 )
 #: What the instructions say about programmes (programmes spec §11.3).
 PROGRAMMES_HELP = (
@@ -974,7 +1010,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="Several weeks of one tracker side by side, oldest first, each shaped like "
         "`week_summary`: call it to compare weeks or see a trend over a month or two. At most 26 "
         "weeks. Defaults to the last 4 weeks ending this week. Weeks the tracker doesn't show in "
-        f"are left out. {AMOUNTS_HELP} {REST_HELP} {NOTES_CUT}",
+        f"are left out. {AMOUNTS_HELP} {ANSWERS_HELP} {DONE_HELP} {REST_HELP} {NOTES_CUT}",
         annotations=READ_ONLY,
     )
     def weeks(
@@ -1041,7 +1077,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         title="Goals",
         description="What this week asks for, per tracker this week shows (`trackers`, in the "
         "week's order): each tracker's `id`, `name`, `kind` and `daily_target`, and its items "
-        "with their times-a-week goals (a cardio item with its `seconds` and `distance_km`). An "
+        "with their times-a-week goals (a cardio item with its `seconds` and `distance_km`, a food "
+        f"or a habit with its measure). {ANSWERS_HELP} An "
         "item's goal is this week's: when it changes during the week, it counts each day's goal, "
         "their sum over 7, rounded up. An exercise's sets, reps and weight are in `week_summary`. "
         "Then `daily_goal`, the 'My goals' note (`note`) and the limits note (`limits`: what the "
@@ -1211,11 +1248,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="Add an item to the top of a week's plan in one tracker, with a new id: an "
         "exercise to "
         "a strength or mobility tracker, a session to a cardio tracker, a food to a food "
-        "tracker. An exercise counts reps, seconds or steps (`measure`), or is a run, which has "
-        "no sets, reps or seconds; a mobility item has no weight. A cardio item has `seconds` "
-        "(the whole "
-        "session), `distance_km`, either, both or neither. A new item's goal is 3 times a week "
-        "unless `times_a_week` is given. An exercise given a `group` the week has goes to the "
+        "tracker, a habit to a habit tracker. An exercise counts reps, seconds or steps "
+        "(`measure`), or is a run, which has no sets, reps or seconds; a mobility item has no "
+        "weight. A cardio item has `seconds` (the whole session), `distance_km`, either, both or "
+        "neither. A food or a habit is yes or no unless `measure` makes it a traffic light "
+        "(`light`) or a `count`, which has `per_day` and `unit`. A new item's goal is 3 times a "
+        "week, and a new habit's 7, unless `times_a_week` is given. An exercise given a `group` "
+        "the week has goes to the "
         f"top of that group instead. {SHOWN_HELP} {CARRIED_HELP} {NOTE_HELP} {UNDO_HELP} "
         f"{PROGRAMME_TRACKER_HELP} Needs a write token.",
         annotations=ADDING,
@@ -1231,6 +1270,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         per_side: PerSideArg = None,
         weight_kg: WeightArg = None,
         distance_km: DistanceArg = None,
+        per_day: PerDayArg = None,
+        unit: UnitArg = None,
         times_a_week: TimesArg = None,
         group: GroupArg = None,
         note: NoteArg = None,
@@ -1246,6 +1287,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             "per_side": per_side,
             "weight_kg": weight_kg,
             "distance_km": distance_km,
+            "per_day": per_day,
+            "unit": unit,
             "times_a_week": times_a_week,
             "group": group,
             "note": note,
@@ -1259,7 +1302,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         description="Change one item in a week's plan: only the fields given change, and the "
         "item keeps its id and its marks. Use it to rename an item, change its goal "
         "(`times_a_week`), an exercise's measure, sets, reps, weight or group, a cardio item's "
-        "seconds or distance, its note or its recommended days. A change to an amount or the "
+        "seconds or distance, a food's or a habit's measure, number a day or unit, its note or its "
+        "recommended days. A new measure keeps the item's marks. A change to an amount or the "
         "goal counts from a day "
         "(`from_date`), today by default in the current week: the days before it keep their "
         "values, as the reads' `changes` show, and `week_goal` in the result counts each day's "
@@ -1282,6 +1326,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         per_side: PerSideArg = None,
         weight_kg: WeightArg = None,
         distance_km: DistanceArg = None,
+        per_day: PerDayArg = None,
+        unit: UnitArg = None,
         times_a_week: TimesArg = None,
         group: GroupArg = None,
         note: NoteArg = None,
@@ -1297,6 +1343,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             "per_side": per_side,
             "weight_kg": weight_kg,
             "distance_km": distance_km,
+            "per_day": per_day,
+            "unit": unit,
             "times_a_week": times_a_week,
             "group": group,
             "note": note,
@@ -1339,7 +1387,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         "only today and yesterday can be marked: an earlier day is locked, and yesterday's mark "
         "is recorded as late (`late`, in the result only there). On a strength or mobility "
         "item with 1 or more sets that week, `sets` records how many sets were done; the mark "
-        "then follows from it, and the result's `counts` has the week's counted sets. On a run, "
+        "then follows from it, and the result's `counts` has the week's counted sets. A food or a "
+        "habit that is a count takes its number the same way, in `sets`. On a run, "
         "`recovery_days` records the days of recovery it needs, 0 to 3, instead; the day is "
         "then `great-solid`, and the result has the week's `recovery_days`. Needs a write token.",
         annotations=SETTING,
@@ -1405,13 +1454,12 @@ def _add_tools(server: MCPServer, config: Config) -> None:
 
     @server.tool(
         title="Set daily targets",
-        description="Set how many items a day make a day count as met, for one strength, food or "
-        "mobility "
-        "tracker: give `tracker` and `daily_target`, 1 to 8. The older form still works: "
-        "`exercises_a_day` sets the `exercise` tracker's and `foods_a_day` the `diet` "
-        "tracker's. The result has each target `before` and `after`, and `daily_goal`. While "
-        "Daily goal is off (`daily_goal` false) the numbers are saved but count only once it is "
-        "back on, which only the app can do. A cardio tracker has no daily target. Needs a "
+        description="Set how many items a day make a day count as met, for one strength, food, "
+        "mobility or habit tracker: give `tracker` and `daily_target`, 1 to 8. The older form "
+        "still works: `exercises_a_day` sets the `exercise` tracker's and `foods_a_day` the "
+        "`diet` tracker's. The result has each target `before` and `after`, and `daily_goal`. "
+        "While Daily goal is off (`daily_goal` false) the numbers are saved but count only once "
+        "it is back on, which only the app can do. A cardio tracker has no daily target. Needs a "
         "write token.",
         annotations=SETTING,
     )

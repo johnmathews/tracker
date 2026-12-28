@@ -826,7 +826,8 @@ describe('counting sets (K198, K207)', () => {
   it('leaves foods and cardio to their cycles', () => {
     const t = store()
     t.toggle('diet', 'veg', 0)
-    expect(t.markOf('diet', 'veg', 0)).toBe('great')
+    expect(t.markOf('diet', 'veg', 0)).toBe('great-solid')
+    expect(t.countOf('diet', 'veg', 0)).toBe(0)
     const run = t.addItem('cardio', { name: 'Run', distance: 5, sets: 3 })!
     t.toggle('cardio', run, 0)
     expect(t.markOf('cardio', run, 0)).toBe('great')
@@ -1081,24 +1082,91 @@ describe('the food tracker', () => {
     expect(t.goalsMet(D)).toBe(0)
   })
 
-  it('marks a food eaten in each drawing, then clears it; once in a tick set', () => {
+  it('marks a food yes, then no, then clears it, the same in every mark set (K424, K425)', () => {
     const t = store()
     t.toggle(D, 'fish', 0)
     t.toggle(D, 'fish', 3)
     t.toggle(D, 'veg', 3)
-    expect(t.markOf(D, 'fish', 3)).toBe('great')
+    expect(t.markOf(D, 'fish', 3)).toBe('great-solid')
     expect(t.totalFor(D, 'fish')).toBe(2)
     expect(t.dayCounts(D)).toEqual([1, 0, 0, 2, 0, 0, 0])
     expect(t.goalsMet(D)).toBe(1)
     t.toggle(D, 'fish', 3)
-    expect(t.markOf(D, 'fish', 3)).toBe('great-hatch')
+    expect(t.markOf(D, 'fish', 3)).toBe('missed-solid')
+    // A no is an answer, but it doesn't count.
+    expect(t.isDone(D, 'fish', 3)).toBe(true)
+    expect(t.totalFor(D, 'fish')).toBe(1)
+    expect(t.dayCounts(D)).toEqual([1, 0, 0, 1, 0, 0, 0])
+    expect(t.goalsMet(D)).toBe(0)
     t.toggle(D, 'fish', 3)
     expect(t.markOf(D, 'fish', 3)).toBeNull()
     usePlannerStore().markSet = 'ticks'
     t.toggle(D, 'nuts', 0)
-    expect(t.markOf(D, 'nuts', 0)).toBe('great')
-    t.toggle(D, 'nuts', 0)
-    expect(t.markOf(D, 'nuts', 0)).toBeNull()
+    expect(t.markOf(D, 'nuts', 0)).toBe('great-solid')
+  })
+
+  it('counts to a target for the day, and past it, each day by its own (K424)', () => {
+    const t = store()
+    const water = t.addItem(D, {
+      name: 'Water',
+      measure: 'count',
+      perDay: 2,
+      unit: ' cups ',
+      target: 7,
+    })!
+    expect(t.itemsOf(D)[0]).toEqual({
+      id: water,
+      name: 'Water',
+      target: 7,
+      measure: 'count',
+      perDay: 2,
+      unit: 'cups',
+    })
+    const day = (d: number) => [t.markOf(D, water, d), t.countOf(D, water, d)]
+    t.toggle(D, water, 0)
+    expect(day(0)).toEqual(['partial-solid', 1])
+    expect(t.totalFor(D, water)).toBe(0)
+    t.toggle(D, water, 0)
+    expect(day(0)).toEqual(['great-solid', 2])
+    expect(t.totalFor(D, water)).toBe(1)
+    t.toggle(D, water, 0)
+    expect(day(0)).toEqual(['great-solid', 3])
+    t.toggle(D, water, 0, 'back')
+    t.toggle(D, water, 0, 'back')
+    expect(day(0)).toEqual(['partial-solid', 1])
+    // Three a day from Friday: Friday's count reads against 3, Monday's still against 2.
+    t.updateItem(D, water, { ...t.itemsOf(D)[0]!, perDay: 3 } as never, 4)
+    expect([t.setsOf(D, water, 0), t.setsOf(D, water, 4)]).toEqual([2, 3])
+  })
+
+  it('keeps the marks when the measure changes, and a rename keeps the measure (K424)', () => {
+    const t = store()
+    t.toggle(D, 'veg', 0)
+    t.updateItem(D, 'veg', { name: 'Vegetables', measure: 'light' })
+    expect(t.markOf(D, 'veg', 0)).toBe('great-solid')
+    t.toggle(D, 'veg', 0)
+    expect(t.markOf(D, 'veg', 0)).toBe('partial-solid')
+    t.renameItem(D, 'veg', 'Greens')
+    expect(t.itemsOf(D).find((f) => f.id === 'veg')).toMatchObject({
+      name: 'Greens',
+      measure: 'light',
+    })
+    // A count given a day's mark from before it counted: the next press empties it.
+    t.updateItem(D, 'veg', { name: 'Greens', measure: 'count', perDay: 5 })
+    t.toggle(D, 'veg', 0)
+    expect(t.markOf(D, 'veg', 0)).toBeNull()
+  })
+
+  it('holds habits by the same rules (K426)', () => {
+    const t = store()
+    const id = t.createTracker({ name: 'Evenings', kind: 'habit' })!
+    expect(t.dailyTarget(id)).toBe(2)
+    const read = t.addItem(id, { name: 'Reading' })!
+    expect(t.itemsOf(id)).toEqual([{ id: read, name: 'Reading', target: 7 }])
+    t.toggle(id, read, 0)
+    t.toggle(id, read, 1)
+    t.toggle(id, read, 1)
+    expect(t.dayCounts(id)).toEqual([1, 0, 0, 0, 0, 0, 0])
   })
 
   it('renames a food and sets its goal, clamped, keeping its id and marks', () => {
@@ -1121,7 +1189,7 @@ describe('the food tracker', () => {
     t.toggle(D, 'nuts', 0)
     t.removeItem(D, 'nuts')
     expect(t.itemsOf(D).map((f) => f.id)).not.toContain('nuts')
-    expect(t.logOf(D)[WEEK]?.nuts?.[0]).toBe('great')
+    expect(t.logOf(D)[WEEK]?.nuts?.[0]).toBe('great-solid')
   })
 
   it('never reads or writes the diet keys from before accounts', async () => {

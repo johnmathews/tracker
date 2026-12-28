@@ -283,11 +283,11 @@ describe('a plan’s day values through sync', () => {
 })
 
 describe('the cache and outbox names (K14)', () => {
-  it('are -v11 now, with -v10 the newest old name', () => {
-    expect(CACHE_PREFIX).toBe('tracker-cache-v11:')
-    expect(OUTBOX_PREFIX).toBe('tracker-outbox-v11:')
-    expect(OLD_CACHE_PREFIXES[0]).toBe('tracker-cache-v10:')
-    expect(OLD_OUTBOX_PREFIXES[0]).toBe('tracker-outbox-v10:')
+  it('are -v12 now, with -v11 the newest old name', () => {
+    expect(CACHE_PREFIX).toBe('tracker-cache-v12:')
+    expect(OUTBOX_PREFIX).toBe('tracker-outbox-v12:')
+    expect(OLD_CACHE_PREFIXES[0]).toBe('tracker-cache-v11:')
+    expect(OLD_OUTBOX_PREFIXES[0]).toBe('tracker-outbox-v11:')
   })
 })
 

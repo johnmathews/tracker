@@ -83,11 +83,13 @@ from .insights import (
     rest_in,
     week_items,
 )
-from .types import CARDIO, FOOD, MOBILITY, STRENGTH, TYPES, TypeId
+from .types import CARDIO, FOOD, HABIT, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
+    ANSWER_MEASURES,
     BLANK,
     COUNTED_KINDS,
     DAY_FIELDS,
+    MARK_KINDS,
     MAX_CARDIO_DURATION,
     MAX_COUNT,
     MAX_DAILY_PICK,
@@ -96,25 +98,32 @@ from .validate import (
     MAX_DURATION,
     MAX_GROUP,
     MAX_ITEM_ID,
+    MAX_PER_DAY,
     MAX_RECOVERY_COUNT,
     MAX_SETS,
     MAX_TARGET,
+    MAX_UNIT,
     MAX_WEIGHT,
+    MEASURED_KINDS,
     MEASURES,
     MIN_DAILY_PICK,
+    MIN_PER_DAY,
     MIN_TARGET,
     RECOVERY_MAX,
     WEEKDAYS,
+    YES_MEASURE,
     Counts,
     Days,
     DayValues,
     Details,
     Item,
     Mark,
+    MarkKind,
     PlanDays,
     Tracked,
     Tracker,
     Weekday,
+    counted_sets,
     day_items,
     day_value,
     is_mark,
@@ -142,6 +151,8 @@ WORDS: dict[str, str] = {
     "per_side": "perSide",
     "weight_kg": "weight",
     "distance_km": "distance",
+    "per_day": "perDay",
+    "unit": "unit",
     "times_a_week": "target",
     "group": "group",
     "note": "notes",
@@ -150,26 +161,38 @@ WORDS: dict[str, str] = {
 #: The fields kept in an item's details, not in the week's plan.
 DETAIL_WORDS = ("note", "recommended_days")
 KEYS: dict[str, str] = {key: word for word, key in WORDS.items()}
-#: The fields a food has.
-FOOD_WORDS = ("name", "times_a_week", *DETAIL_WORDS)
+#: The fields a food or a habit has (K424): `per_day` and `unit` only when its measure is a count.
+ANSWERED_WORDS = ("name", "measure", "per_day", "unit", "times_a_week", *DETAIL_WORDS)
 #: The fields a cardio item has (K90): `seconds` is the whole session's, not a set's.
 CARDIO_WORDS = ("name", "seconds", "distance_km", "times_a_week", *DETAIL_WORDS)
+#: The fields an exercise has: a mobility item's are these without `weight_kg`.
+EXERCISE_WORDS = tuple(w for w in WORDS if w not in ("distance_km", "per_day", "unit"))
 #: Each type's fields, and the words its refusals use for one item of it.
 TYPE_WORDS: dict[TypeId, tuple[str, ...]] = {
-    STRENGTH.id: tuple(w for w in WORDS if w != "distance_km"),
+    STRENGTH.id: EXERCISE_WORDS,
     CARDIO.id: CARDIO_WORDS,
-    FOOD.id: FOOD_WORDS,
-    MOBILITY.id: tuple(w for w in WORDS if w not in ("weight_kg", "distance_km")),
+    FOOD.id: ANSWERED_WORDS,
+    MOBILITY.id: tuple(w for w in EXERCISE_WORDS if w != "weight_kg"),
+    HABIT.id: ANSWERED_WORDS,
 }
 AN_ITEM: dict[TypeId, str] = {
     STRENGTH.id: "an exercise",
     CARDIO.id: "a cardio item",
     FOOD.id: "a food",
     MOBILITY.id: "a mobility item",
+    HABIT.id: "a habit",
 }
 #: What an exercise counts, in the tools' words (K238-K241): reps and time are stored as no
 #: `measure` at all, time read from the seconds; steps and run as their `measure`.
 TOOL_MEASURES = ("reps", "time", "steps", "run")
+#: How a food or a habit is answered, in the tools' words (K424): yes or no is stored as no
+#: `measure` at all.
+TOOL_ANSWERS = (YES_MEASURE, *ANSWER_MEASURES)
+#: The mark kinds a food's or a habit's measure has, besides a count's, which takes a number.
+ANSWER_MARKS: dict[str, tuple[MarkKind, ...]] = {
+    YES_MEASURE: ("great", "missed"),
+    "light": MARK_KINDS,
+}
 #: The app's Reps field takes four digits.
 MAX_REPS = 9999
 #: Whole-number fields and their bounds: the app's forms allow no more. 0 clears sets and seconds.
@@ -177,10 +200,9 @@ WHOLE: dict[str, tuple[int, int]] = {
     "sets": (0, MAX_SETS),
     "reps": (0, MAX_REPS),
     "seconds": (0, MAX_DURATION),
+    "per_day": (MIN_PER_DAY, MAX_PER_DAY),
     "times_a_week": (MIN_TARGET, MAX_TARGET),
 }
-#: A food is eaten or not: the app marks one only `great`, in each drawing (src/lib/tracker.ts).
-FOOD_MARKS: tuple[Mark, ...] = ("great", "great-solid", "great-hatch")
 #: How many times a plan edit runs before a run of conflicts makes it give up.
 MAX_TRIES = 3
 _BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -255,8 +277,8 @@ class MarkEdit(TypedDict):
     copied_from: str | None
     #: A programme tracker's mark only: whether it was entered the day after the day it marks.
     late: NotRequired[bool]
-    #: The item's sets counted each day of the week (K198), Monday first, 0 for none; only when
-    #: a day has a count, and never for a run.
+    #: The item's sets counted each day of the week (K198), or a count's number (K424), Monday
+    #: first, 0 for none; only when a day has a count, and never for a run.
     counts: NotRequired[Counts]
     #: A run's recovery days each day of the week (K238-K241), Monday first, None for a day
     #: without; in place of `counts`.
@@ -414,6 +436,19 @@ def _field(kind: TypeId, word: str, value: object) -> object:
             raise EditError(word, f"is over {MAX_GROUP} characters")
         # Empty takes the item out of its group: None takes the key away.
         return name or None
+    if word == "unit":
+        if not isinstance(value, str):
+            raise EditError(word, "must be text, or empty for no unit")
+        unit = js_trim(value)
+        if len(unit) > MAX_UNIT:
+            raise EditError(word, f"is over {MAX_UNIT} characters")
+        # Empty takes the unit off the count: None takes the key away.
+        return unit or None
+    if word == "measure" and kind in MEASURED_KINDS:
+        if value not in TOOL_ANSWERS:
+            raise EditError(word, f"must be one of {', '.join(TOOL_ANSWERS)} for {AN_ITEM[kind]}")
+        # Yes or no is no measure at all: None takes the item's away.
+        return value if value in ANSWER_MEASURES else None
     if word == "measure":
         if value not in TOOL_MEASURES:
             raise EditError(word, f"must be one of {', '.join(TOOL_MEASURES)}")
@@ -457,7 +492,9 @@ def _changes(kind: TypeId, fields: Mapping[str, object]) -> Item:
             has = ", ".join(TYPE_WORDS[kind])
             raise EditError(word, f"{AN_ITEM[kind]} has no {word}; it has {has}")
         out[WORDS[word]] = _field(kind, word, value)
-    if "measure" in out:
+    if "measure" in out and kind in MEASURED_KINDS:
+        _answer_changes(fields["measure"], out)
+    elif "measure" in out:
         _measure_changes(fields["measure"], out)
     # An exercise counts reps or seconds: giving one sets the other aside, as the app's form does.
     if kind in (STRENGTH.id, MOBILITY.id):
@@ -487,6 +524,17 @@ def _measure_changes(measure: object, out: Item) -> None:
         if out.get("duration"):
             raise EditError("seconds", f"{measure} take no seconds; leave seconds out")
         out["duration"] = 0
+
+
+def _answer_changes(measure: object, out: Item) -> None:
+    """A food's or a habit's new measure's changes to its number a day and unit (K424): only a
+    count has them, so yes or no and a traffic light refuse new ones and take the old away."""
+    if measure == "count":
+        return
+    given = [KEYS[k] for k in ("perDay", "unit") if out.get(k) is not None]
+    if given:
+        raise EditError(given[0], f"only a count has {' and '.join(given)}: set measure to count")
+    out |= {"perDay": None, "unit": None}
 
 
 def _not_programme(conn: sqlite3.Connection, user_id: int, tracker: Tracker) -> None:
@@ -884,7 +932,9 @@ def _change_from(
     takes the new value from `day` to Sunday, so into the item, which is Sunday's; the days before
     keep the values they had. Every other field keeps each day's own value, so a change made from
     another day stays. From Monday a change is the whole week's and clears that field's day
-    values. The name, group and measure are the week's.
+    values. The name, group, measure and unit are the week's, and so is a food's or a habit's
+    number a day when its measure changes (K424): a day from before it was a count had none, and
+    would read as 1.
 
     The app's form shows every field, so it moves only the fields whose value differs on that day;
     a tool names its fields, so a field given at the value it has on that day still runs to
@@ -908,9 +958,12 @@ def _change_from(
     item = _strict(kind, raw)
     out = [*items[:index], item, *items[index + 1 :]]
     after: dict[str, dict[str, DayValues]] = {key: dict(each) for key, each in days.items()}
+    new_measure = kind in MEASURED_KINDS and item.get("measure") != sunday.get("measure")
     for d in range(6):
         values: DayValues = {}
         for f in fields:
+            if f == "perDay" and new_measure:
+                continue
             value = day_value(item, f) if f in moved and d >= day else day_value(week[d], f)
             if value != day_value(item, f):
                 values[f] = value
@@ -961,6 +1014,9 @@ def mark_day(
     None. Without `sets` the day keeps no count, as a press on such an item in the app before
     K198 left none.
 
+    A food or a habit takes the marks its measure has (`_answer_mark`, K424): yes or no takes
+    great and missed, a traffic light all three, and a count only its number, as `sets`.
+
     `recovery` is a run's recovery days, 0 to RECOVERY_MAX (K238-K241), stored as the day's
     count + 1; the mark follows from it as from `sets`. A run refuses `sets`, and any other item
     `recovery`.
@@ -976,8 +1032,6 @@ def mark_day(
             "must be one of great, partial, missed, each alone or with "
             "-solid or -hatch, or null to clear the day",
         )
-    if found["kind"] == FOOD.id and mark is not None and mark not in FOOD_MARKS:
-        raise EditError("mark", f"a food is marked {', '.join(FOOD_MARKS)}, or null")
     week = _shown_week(found, monday_of(day).isoformat(), "date")
     weekday = day.weekday()
     tracked = load_tracked(conn, user_id, tracker_id, week)
@@ -987,6 +1041,8 @@ def mark_day(
     on_day = day_items(
         items, data.load_week_days(conn, user_id, tracker_id, found["kind"], week), weekday
     )[index]
+    if found["kind"] in MEASURED_KINDS and sets is None and recovery is None:
+        _answer_mark(on_day, mark)
     sets = _day_count(found, on_day, sets, recovery)
     if sets is not None:
         mark = counted_mark(found, on_day, sets, mark)
@@ -1033,7 +1089,7 @@ def mark_day(
         "copied_from": owned["copied_from"],
     }
     if any(counts):
-        if is_recovery(on_day):
+        if found["kind"] in COUNTED_KINDS and is_recovery(on_day):
             edit["recovery_days"] = recovery_days(counts)
         else:
             edit["counts"] = counts
@@ -1095,6 +1151,34 @@ def set_rest_day(
     }
 
 
+def _answer_mark(item: Item, mark: Mark | None) -> None:
+    """EditError naming `mark` for a mark a food's or a habit's measure doesn't have (K424), in
+    any drawing, or naming `sets` for a count's mark sent without its number. None clears any."""
+    if mark is None:
+        return
+    measure = item.get("measure", YES_MEASURE)
+    if measure == "count":
+        raise EditError(
+            "sets",
+            f"{item['name']} is a count, {_a_day(item)}: send the day's number as `sets`, 1 to "
+            f"{MAX_COUNT}, and `mark` as null",
+        )
+    kinds = ANSWER_MARKS[measure]
+    if mark.split("-")[0] not in kinds:
+        what = "a traffic light" if measure == "light" else "yes or no"
+        raise EditError(
+            "mark",
+            f"{item['name']} is {what}, marked {' or '.join(kinds)}, or null to clear the day; "
+            f"not {mark}",
+        )
+
+
+def _a_day(item: Item) -> str:
+    """A count's target as its chip says it (K424): "5 cups a day", or "5 a day" with no unit."""
+    unit = item.get("unit")
+    return f"{item['perDay']} {unit} a day" if unit else f"{item['perDay']} a day"
+
+
 def _day_count(tracker: Tracker, item: Item, sets: int | None, recovery: object) -> int | None:
     """The day's count from `mark_day`'s `sets` or `recovery_days` (K238-K241): a run's recovery
     days + 1, or the sets as given; None for neither. A run refuses `sets`, and any other item
@@ -1119,8 +1203,9 @@ def _day_count(tracker: Tracker, item: Item, sets: int | None, recovery: object)
 
 def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) -> Mark:
     """The mark a day with `sets` counted takes (K198): `great-solid` once the count reaches the
-    item's sets, `partial-solid` below them. Only a strength or mobility item with 1 or more sets
-    counts sets (K207). A `mark` sent beside the count must be that mark.
+    item's sets, or a count's number a day (K424), and `partial-solid` below them. Only a strength
+    or mobility item with 1 or more sets counts sets (K207), and only a food or a habit that is a
+    count counts its number. A `mark` sent beside the count must be that mark.
 
     A run's count is its recovery days + 1, 1 to MAX_RECOVERY_COUNT, and its day is always
     `great-solid` (K238-K241)."""
@@ -1136,11 +1221,21 @@ def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) 
         return "great-solid"
     if type(sets) is not int or not 1 <= sets <= MAX_COUNT:
         raise EditError("sets", f"must be a whole number from 1 to {MAX_COUNT}")
-    if tracker["kind"] not in COUNTED_KINDS:
+    answered = tracker["kind"] in MEASURED_KINDS
+    if tracker["kind"] not in COUNTED_KINDS and not answered:
         raise EditError(
-            "sets", "only a strength or mobility tracker counts sets; send `mark` alone"
+            "sets",
+            "only a strength or mobility tracker counts sets, and only a food or a habit that is "
+            "a count takes a number; send `mark` alone",
         )
-    planned = int(item.get("sets", 0))
+    planned = counted_sets(tracker["kind"], item)
+    if planned < 1 and answered:
+        what = "a traffic light" if item.get("measure") == "light" else "yes or no"
+        raise EditError(
+            "sets",
+            f"{item['name']} is {what}, and only a count takes a number; send `mark` alone, or "
+            "set its measure to count with update_item",
+        )
     if planned < 1:
         raise EditError(
             "sets",
@@ -1150,9 +1245,10 @@ def counted_mark(tracker: Tracker, item: Item, sets: object, mark: Mark | None) 
     counted: Mark = "great-solid" if sets >= planned else "partial-solid"
     if mark is not None and mark != counted:
         noun = "set" if planned == 1 else "sets"
+        of = _a_day(item) if answered else f"{planned} {noun}"
         raise EditError(
             "mark",
-            f"{sets} of {planned} {noun} is marked {counted}, not {mark}. Send `mark` as null and "
+            f"{sets} of {of} is marked {counted}, not {mark}. Send `mark` as null and "
             "the count sets it",
         )
     return counted

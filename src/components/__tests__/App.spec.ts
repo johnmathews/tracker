@@ -11,7 +11,6 @@ import { showScreen } from '@/lib/__tests__/showScreen'
 import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { CACHE_PREFIX, OLD_CACHE_PREFIXES, type SyncState } from '@/stores/sync'
 import {
-  DRAWINGS,
   MARKS,
   defaultExercises,
   markDrawing,
@@ -247,13 +246,17 @@ describe('App', () => {
     expect(exTotal(0)).toBe('0 of 4')
   })
 
-  it('marks a food eaten in each drawing, then clears it', async () => {
+  it('marks a food yes, then no, then clears it (K424)', async () => {
     mountApp()
     const cell = rowCells('Fish')[0]!
-    for (const drawing of DRAWINGS.filter((d) => d !== 'solid')) {
+    for (const [mark, word] of [
+      ['great', 'yes'],
+      ['missed', 'no'],
+    ]) {
       await cell.trigger('click')
-      expect(cell.find('[data-mark="great"]').exists()).toBe(true)
-      expect(cell.find(`[data-drawing="${drawing}"]`).exists()).toBe(true)
+      expect(cell.find(`[data-mark="${mark}"]`).exists()).toBe(true)
+      expect(cell.find('[data-slot="day-mark-symbol"]').attributes('data-stamped')).toBe('true')
+      expect(cell.attributes('aria-label')).toMatch(new RegExp(`, ${word}$`))
     }
     await cell.trigger('click')
     expect(cell.attributes('aria-pressed')).toBe('false')

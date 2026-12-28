@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { cn } from '@/lib/utils'
 import { markKind, type Mark, type MarkSet } from '@/lib/storage'
 import { recoveryDays } from '@/lib/tracker'
+import type { LogChoice } from '@/lib/trackerTypes'
 import { BOX_PATH, FACE_EYES, MARK_DRAWINGS, MARK_PENS, markLook, markVariation } from '.'
 
 const STAMP_PATH = MARK_DRAWINGS.solid
@@ -27,6 +28,8 @@ const props = withDefaults(
     seed?: string
     /** A run's day (K240): the count drawn is its days of recovery, one less than it stores. */
     recovery?: boolean
+    /** What a food's or a habit's day records (K424), which decides its look in every set. */
+    measure?: LogChoice
     /**
      * The count at the pill's size (K342): HTML text over the drawing at `--detail-text`, in place of
      * the drawing's own, which could only scale with the drawing. The parent is `relative`, with the
@@ -42,6 +45,7 @@ const props = withDefaults(
     small: false,
     seed: undefined,
     recovery: false,
+    measure: undefined,
     chipCount: false,
     recommended: false,
   },
@@ -55,7 +59,7 @@ const counted = computed(() => props.mark !== null && props.count > 0)
 /** The number on a counted day: its sets, or a run's days of recovery (K240), 0 for an easy run. */
 const shown = computed(() => (props.recovery ? recoveryDays(props.count) : props.count))
 const look = computed(() =>
-  props.mark ? markLook(counted.value ? 'filled' : props.set, props.mark) : null,
+  props.mark ? markLook(counted.value ? 'filled' : props.set, props.mark, props.measure) : null,
 )
 </script>
 
@@ -72,7 +76,8 @@ const look = computed(() =>
   of the drawing's height (K199). With `chipCount` (DayMark, a folded group's box) the count is a
   span over the drawing at the pill's size, `--detail-text` (K342), not part of the drawing. A run's
   day draws its days of recovery the same way, 0 to 3 (K240). With a `seed`, the marker drawing
-  turns and tilts as that box's own (K203); the box, the count and a tick or face stay upright.
+  turns and tilts as that box's own (K203). A food's or a habit's day (`measure`, K424) is the
+  solid fill in any set, with a paper tick for yes and a paper cross for no. The box, the count and a tick, cross or face stay upright.
   The rest, being the drawing, scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
   each set with it. An empty box darkens on hover of the enclosing `group`. An empty
   box on a recommended day still to do has its border in the account's colour, at the same weight

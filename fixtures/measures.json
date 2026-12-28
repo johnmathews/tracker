@@ -221,6 +221,23 @@
       }
     },
     {
+      "name": "perDay that isn't a whole number is 1",
+      "item": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 2.5
+      },
+      "stored": {
+        "id": "w",
+        "name": "Water",
+        "target": 7,
+        "measure": "count",
+        "perDay": 1
+      }
+    },
+    {
       "name": "a traffic light keeps no count's fields",
       "item": {
         "id": "w",

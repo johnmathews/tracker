@@ -11,6 +11,7 @@ import {
   type PressAnimation,
 } from '@/lib/pressAnimation'
 import { shownCount, type Press } from '@/lib/tracker'
+import type { LogChoice } from '@/lib/trackerTypes'
 import { FILL_BUTTON, FILL_DRAWING, dayMarkLabel } from '.'
 import DayMarkDrawing from './DayMarkDrawing.vue'
 
@@ -55,6 +56,10 @@ const props = withDefaults(
      * "0" and "Easy run, 0 days of recovery" for a count of 1.
      */
     recovery?: boolean
+    /** What a food's or a habit's day records (K424): yes or no, a traffic light or a count. */
+    measure?: LogChoice
+    /** A count's unit, which the name says: "3 of 5 cups". */
+    unit?: string
     /**
      * What the marker drawing's turn and tilt follow (K203): the row and the day, such as
      * "<item id>|<date>", so a box keeps its scribble. None draws it upright, as the card does.
@@ -84,6 +89,8 @@ const props = withDefaults(
     count: 0,
     sets: 0,
     recovery: false,
+    measure: undefined,
+    unit: undefined,
     amount: undefined,
     seed: undefined,
     fill: false,
@@ -179,6 +186,7 @@ const on = pressHandlers((press) => {
         :set="set"
         :count="count"
         :recovery="recovery"
+        :measure="measure"
         :seed="seed"
         :recommended="recommended"
         chip-count

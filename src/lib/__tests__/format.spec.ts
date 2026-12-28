@@ -169,6 +169,19 @@ const FORMATS: Record<string, Format> = {
     cachedItem: ['2026-10-19'],
     tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
   },
+  // Measures (K424, K427): a food or a habit may keep a `measure`, with a count's target and unit,
+  // which an older tab would strip.
+  'tracker-cache-v12:': {
+    marks: MARK_NAMES,
+    exercise: ['duration', 'id', 'measure', 'name', 'perSide', 'reps', 'sets', 'target', 'weight'],
+    cardio: ['distance', 'duration', 'id', 'name', 'target'],
+    food: ['id', 'measure', 'name', 'perDay', 'target', 'unit'],
+    sections: ['sections', 'settings', 'trackers'],
+    section: ['counts', 'days', 'detailRevs', 'details', 'log', 'plans', 'rest', 'revs'],
+    details: ['fields', 'notes'],
+    cachedItem: ['2026-10-19'],
+    tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
+  },
 }
 
 /**
@@ -185,6 +198,8 @@ function keptFields(normalise: (v: unknown) => object | null, measures: string[]
     perSide: true,
     weight: 12,
     distance: 5,
+    perDay: 5,
+    unit: 'cups',
     target: 3,
     notes: 'a note',
     probe: 'not a field',
@@ -228,7 +243,7 @@ describe('the stored format (K14)', () => {
       marks: [...MARKS],
       exercise: keptFields(normaliseExercise, ['steps', 'run']),
       cardio: keptFields(normaliseCardio),
-      food: keptFields(normaliseFood),
+      food: keptFields(normaliseFood, ['light', 'count']),
       sections: Object.keys(state).sort(),
       section: Object.keys(state.sections.exercise!).sort(),
       details: Object.keys(details ?? {}).sort(),

@@ -21,7 +21,13 @@ import { useItemSource } from '@/composables/itemSource'
 import { useExerciseForm } from '@/composables/exerciseForm'
 import { useCardioForm } from '@/composables/cardioForm'
 import { useConfirm } from '@/composables/useConfirm'
-import { cardioPlanErrors, exercisePlanErrors, hasPlanErrors } from '@/composables/planErrors'
+import { useMeasureForm } from '@/composables/measureForm'
+import {
+  cardioPlanErrors,
+  exercisePlanErrors,
+  hasPlanErrors,
+  measurePlanErrors,
+} from '@/composables/planErrors'
 import { dayMonth } from '@/lib/dates'
 import { itemHistory, latestPlanWith, weekMonday } from '@/lib/history'
 import { renderNote } from '@/lib/markdown'
@@ -34,9 +40,10 @@ import {
   codePoints,
   type Cardio,
   type Exercise,
+  type Food,
   type Weekday,
 } from '@/lib/storage'
-import { MEASURE_LABELS, measureOf } from '@/lib/trackerTypes'
+import { LOG_OPTIONS, MEASURE_LABELS, logMeasureOf, measureOf } from '@/lib/trackerTypes'
 import { DAY_FIELDS, dayValue } from '@/lib/plans'
 import { weekGoalFrom } from '@/lib/tracker'
 import {
@@ -188,6 +195,8 @@ const type = computed(() => trackers.typeOf(props.section))
 /** A strength or mobility item: an exercise's plan fields (a mobility item's without weight). */
 const isExercise = computed(() => type.value.plan === 'exercise')
 const isCardio = computed(() => type.value.plan === 'cardio')
+/** A food or a habit, whose plan has a measure (K424). */
+const isFood = computed(() => type.value.plan === 'food')
 const src = computed(() => source(props.section))
 /** An activity of a programme tracker: its plan is the programme's (spec §9.4). */
 const programme = computed(() => trackers.isProgramme(props.section))
@@ -249,6 +258,7 @@ const changeWords = computed(() =>
   dayPlans.value
     ? changeSentence(dayPlans.value, planner.monday, todayIndex.value, {
         steps: (inWeek.value as Exercise).measure === 'steps',
+        unit: (inWeek.value as Food).unit,
       })
     : null,
 )
@@ -413,6 +423,8 @@ const weekLine = computed(() => {
 const form = useExerciseForm()
 /** A cardio item's time and distance (K90). */
 const cardioForm = useCardioForm()
+/** A food's or a habit's measure (K424). */
+const measureForm = useMeasureForm()
 const planKind = computed(() => type.value.plan)
 const planErrors = reactive<PlanErrors>({})
 /** A new item's Times a week, until it is added (the kind's starting goal). */
@@ -423,11 +435,12 @@ const planJson = () => JSON.stringify(planItem.value)
 
 function loadPlan(): void {
   if (planItem.value && isCardio.value) cardioForm.load(planItem.value as Cardio)
+  else if (isFood.value) measureForm.load((planItem.value as Food | null) ?? undefined)
   else if (planItem.value) form.load(planItem.value as Exercise)
   // A new exercise starts at one set of one rep, Reps, Per set, no weight (K104).
   else if (isNew.value) form.load()
   planErrors.sets = planErrors.reps = planErrors.weight = undefined
-  planErrors.minutes = planErrors.distance = undefined
+  planErrors.minutes = planErrors.distance = planErrors.perDay = undefined
   planSeen = planJson()
 }
 watch(planJson, (now) => {
@@ -450,6 +463,20 @@ function applyCardio(): void {
   planSeen = planJson()
 }
 
+/** The food's or habit's controls changed: this week's plan takes them, unless a number isn't valid. */
+function applyMeasure(): void {
+  Object.assign(planErrors, measurePlanErrors(measureForm))
+  if (hasPlanErrors(planErrors) || isNew.value) return
+  const item = planItem.value!
+  trackers.updateItem(
+    props.section,
+    item.id,
+    { ...measureForm.value(), name: item.name, target: item.target },
+    fromDay.value,
+  )
+  planSeen = planJson()
+}
+
 /** The exercise's controls changed: this week's plan takes them, unless a number isn't valid. */
 function applyPlan(): void {
   Object.assign(planErrors, exercisePlanErrors(form))
@@ -467,6 +494,7 @@ function applyPlan(): void {
 function onPlanChange(): void {
   if (isCardio.value) applyCardio()
   else if (isExercise.value) applyPlan()
+  else applyMeasure()
 }
 /** Times a week, through the dialog's goal action, counted from the day the page edits from. */
 function onTarget(value: number): void {
@@ -498,6 +526,12 @@ const latestRows = computed<[string, string][]>(() => {
     const c = item as Cardio
     if (c.duration) rows.push(['Minutes', String(Math.round((c.duration / 60) * 100) / 100)])
     if (c.distance) rows.push(['Distance in km', String(c.distance)])
+  }
+  if (isFood.value) {
+    const f = item as Food
+    const measure = logMeasureOf(f)
+    rows.push(['Measure', LOG_OPTIONS.find((o) => o.value === measure)!.label])
+    if (measure === 'count') rows.push(['A day', `${f.perDay}${f.unit ? ` ${f.unit}` : ''}`])
   }
   rows.push(['Times a week', String(item.target)])
   if (recommended.value.length) rows.push(['Recommended', daysText(recommended.value)])
@@ -703,6 +737,7 @@ const anotherButton = useTemplateRef<InstanceType<typeof Button>>('anotherButton
 
 const weeks = computed(() =>
   itemHistory({
+    kind: type.value.id,
     plans: src.value.plans,
     log: src.value.log,
     counts: src.value.counts,
@@ -896,7 +931,7 @@ function add(): boolean {
     const start = useExerciseForm()
     start.load()
     plan = hasPlanErrors(exercisePlanErrors(form)) ? start.value() : form.value()
-  }
+  } else if (isFood.value) plan = measureForm.value()
   const id = trackers.addItem(props.section, { ...plan, name, target: newTarget.value })
   // A programme's plan comes from its programme: no item is added here.
   if (id === null) return false
@@ -1473,6 +1508,7 @@ const filled = computed(() =>
                   :weighted="type.weighted"
                   :form="form"
                   :cardio-form="cardioForm"
+                  :measure-form="measureForm"
                   :target="planItem ? planItem.target : newTarget"
                   :errors="planErrors"
                   :id-base="ids.form"

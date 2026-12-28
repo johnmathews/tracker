@@ -7,6 +7,7 @@ import {
 } from '@/lib/storage'
 import { wholeNumberError, type useExerciseForm } from '@/composables/exerciseForm'
 import type { useCardioForm } from '@/composables/cardioForm'
+import type { useMeasureForm } from '@/composables/measureForm'
 import type { PlanErrors } from '@/components/PlanFields.vue'
 
 /** "This is 25 sets. Enter 20 or fewer.", or nothing when within the limit. */
@@ -35,6 +36,11 @@ export function cardioPlanErrors(form: ReturnType<typeof useCardioForm>): PlanEr
     minutes: overLimit(form.minutesValue(), MAX_CARDIO_DURATION / 60, 'minutes'),
     distance: overLimit(form.distanceValue(), MAX_DISTANCE, 'km'),
   }
+}
+
+/** A food's or a habit's plan fields with something wrong (K424): a count's target for a day. */
+export function measurePlanErrors(form: ReturnType<typeof useMeasureForm>): PlanErrors {
+  return { perDay: form.perDayError() }
 }
 
 /** Whether any field has a message. */

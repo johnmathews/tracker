@@ -152,7 +152,8 @@ describe('insights fixtures', () => {
     // Only a week's own plan has day values; a carried week reads its items all week.
     const days = c.days?.[c.week] ?? {}
 
-    const counts = dayCounts(items, week)
+    const kind = SECTIONS[c.section].id
+    const counts = dayCounts(kind, items, week)
     expect(counts).toEqual(c.expected.dayCounts)
     const met = metFor(counts, c.dailyTarget)
     expect(met).toEqual(c.expected.metDays)
@@ -161,11 +162,11 @@ describe('insights fixtures', () => {
     // are (K219): `metDays` above matches the fixture's, which leaves rest-only days unmet; the
     // grid shows rest over met.
     expect(restIn(c)).toEqual(c.expected.rest ?? Array(7).fill(false))
-    expect(goalsMet(items, week, days)).toBe(c.expected.goalsMet)
+    expect(goalsMet(kind, items, week, days)).toBe(c.expected.goalsMet)
     expect(
       items.map((it) => {
         const marks = week[it.id] ?? []
-        const done = totalFor(week, it.id)
+        const done = totalFor(kind, week, it.id)
         return {
           id: it.id,
           name: it.name,

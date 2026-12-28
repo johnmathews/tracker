@@ -288,7 +288,9 @@ def test_adds_steps_and_a_run_to_an_account_from_before_them(
         "SELECT week, items_json FROM plans WHERE user_id = ? AND section = 'exercise'", (uid,)
     ).fetchall()
     for row in rows:
-        items = [it for it in json.loads(row["items_json"]) if it["id"] not in seed.NEW_EXERCISES]
+        items = [
+            it for it in json.loads(row["items_json"]) if it["id"] not in ("lunges", "parkrun")
+        ]
         conn.execute(
             "UPDATE plans SET items_json = ? WHERE user_id = ? AND section = 'exercise'"
             " AND week = ?",
@@ -311,6 +313,44 @@ def test_adds_steps_and_a_run_to_an_account_from_before_them(
     assert seed.seed(conn, local, seed.DEMO_EMAIL, None)["ticks"] == 0
     after = tracked(conn, local, uid, "exercise")["plans"][week]
     assert [it["id"] for it in after] == [it["id"] for it in this_week]
+
+
+def test_the_demos_food_shows_each_measure(local: Config, conn: sqlite3.Connection) -> None:
+    """K424: water is a count of 5 cups, green at 5 and yellow below; vegetables a traffic light;
+    the rest yes or no. Each water count sits beside the mark the count sets."""
+    seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    food = tracked(conn, local, user_id(conn, seed.DEMO_EMAIL), "diet")
+    week = min(food["plans"])
+    items = {it["id"]: it for it in food["plans"][week]}
+    water = {"measure": "count", "perDay": 5, "unit": "cups"}
+    assert items["water"] == {"id": "water", "name": "Water", "target": 7, **water}
+    assert items["veg"]["measure"] == "light"
+    assert [i for i, it in items.items() if "measure" not in it] == ["fruit", "fish", "nuts"]
+    for at, rows in food["counts"].items():
+        for n, mark in zip(rows["water"], food["log"][at]["water"], strict=True):
+            assert mark == (None if n == 0 else "great-solid" if n >= 5 else "partial-solid")
+
+
+def test_adds_water_to_an_account_from_before_it_and_leaves_its_vegetables(
+    local: Config, conn: sqlite3.Connection
+) -> None:
+    """An account seeded before K424 gains the water in its own demo weeks, with its counts. The
+    vegetables it has stay yes or no: a seed never changes an item the account has."""
+    seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    uid = user_id(conn, seed.DEMO_EMAIL)
+    before = [{"id": "veg", "name": "Vegetables", "target": 7}]
+    conn.execute(
+        "UPDATE plans SET items_json = ? WHERE user_id = ? AND section = 'diet'",
+        (json.dumps(before), uid),
+    )
+    conn.execute("DELETE FROM ticks WHERE item_id = 'water'")
+    again = seed.seed(conn, local, seed.DEMO_EMAIL, None)
+    assert (again["weeks"], again["ticks"] > 0) == (0, True)
+    food = tracked(conn, local, uid, "diet")
+    for items in food["plans"].values():
+        assert (items[:-1], items[-1]["id"]) == (before, "water")
+    assert food["counts"][min(food["plans"])]["water"] == [5, 3, 5, 0, 6, 5, 2]
+    assert seed.seed(conn, local, seed.DEMO_EMAIL, None)["ticks"] == 0
 
 
 def test_cli_prints_the_login_and_what_it_added(

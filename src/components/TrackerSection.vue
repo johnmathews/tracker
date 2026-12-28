@@ -9,10 +9,17 @@ import { useSyncStore } from '@/stores/sync'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
-import { isRecovery, metDays as daysMet, recommendedLeft } from '@/lib/tracker'
+import { countedSets, isRecovery, metDays as daysMet, recommendedLeft } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, WEEKDAYS, type Mark } from '@/lib/storage'
 import { MAX_TRACKER_NAME, showsIn, type TrackerInfo } from '@/lib/trackers'
-import { TRACKER_TYPES, changedDetails, type ChipText, type Item } from '@/lib/trackerTypes'
+import {
+  TRACKER_TYPES,
+  changedDetails,
+  dayLogOf,
+  type ChipText,
+  type DayLog,
+  type Item,
+} from '@/lib/trackerTypes'
 import { planChanges } from '@/lib/plans'
 import { durationText } from '@/lib/words'
 import type { Exercise } from '@/lib/storage'
@@ -122,11 +129,22 @@ const columnItems = computed(() =>
   ),
 )
 
-/** An item's sets on each column's day, which that day's count reads against: "1 of 2 sets" (K198). */
+/**
+ * An item's sets on each column's day, which that day's count reads against: "1 of 2 sets" (K198),
+ * or a food's or a habit's target for the day, "3 of 5 cups" (K424).
+ */
 function setsFor(item: Tracked): number[] {
-  return columnItems.value.map(
-    (on) => (on.get(item.id) as { sets?: number } | undefined)?.sets ?? 0,
-  )
+  const food = type.value.plan === 'food'
+  return columnItems.value.map((on) => {
+    const it = on.get(item.id) as Item | undefined
+    return food ? countedSets(type.value.id, it) : ((it as Exercise | undefined)?.sets ?? 0)
+  })
+}
+
+/** What an item of a food or habit tracker records on each column's day (K424), as its week has it. */
+function logsFor(item: Tracked): (DayLog | undefined)[] | undefined {
+  if (type.value.plan !== 'food') return undefined
+  return columnItems.value.map((on) => dayLogOf(on.get(item.id) ?? item))
 }
 
 /** Whether an item is a run on each column's day, whose counted days are days of recovery (K240). */
@@ -151,6 +169,7 @@ function recommendedFor(item: Tracked): boolean[] {
         w,
         planned &&
           recommendedLeft(
+            type.value.id,
             planned,
             trackers.weekOf(id.value, w),
             trackers.daysOf(id.value, w),
@@ -653,6 +672,7 @@ function onNameBlur(): void {
         :recommended-for="recommendedFor"
         :sets-for="setsFor"
         :recovery-for="recoveryFor"
+        :logs-for="logsFor"
         :details-for="detailsFor"
         :amounts-for="amountsFor"
         :note-for="noteFor"

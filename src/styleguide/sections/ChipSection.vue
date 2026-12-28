@@ -15,6 +15,8 @@ const FORMS = [
   { state: 'Sets and time', text: '3 × 45 s', id: 'sets-time' },
   { state: 'Time only, each side', text: '1 min 30 s each side', id: 'time-side' },
   { state: 'Weight', text: '16 kg', id: 'weight' },
+  { state: 'A count a day', text: '5 cups a day', id: 'per-day' },
+  { state: 'A count a day, no unit', text: '5 a day', id: 'per-day-plain' },
 ]
 
 const PU: Exercise = { id: 'pu', name: 'Push Ups', sets: 2, reps: 12, target: 3 }

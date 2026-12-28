@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { addDays, dayMonth } from '@/lib/dates'
 import { metPhrase, weekCount, weekMet, type RecentWeek } from '@/lib/history'
-import { markKind, type MarkSet } from '@/lib/storage'
-import { DayMarkDrawing, MARK_WORDS, countWords } from '@/components/ui/day-mark'
+import type { MarkSet } from '@/lib/storage'
+import { DayMarkDrawing, countWords, markWord, perDayWords } from '@/components/ui/day-mark'
 
 const props = defineProps<{
   /** Up to eight weeks, newest first (`itemHistory`). */
@@ -30,7 +30,8 @@ function shortDate(d: Date): string {
  * What the drawings show, for a screen reader: "Marked Monday, Wednesday (partly done)…". A
  * counted day (K198) says its count in the kind's place, against that day's own sets: "Monday (2 of
  * 3 sets)", and a run's day
- * its days of recovery (K240): "Monday (1 day of recovery)".
+ * its days of recovery (K240): "Monday (1 day of recovery)". A food's or a habit's day says its
+ * answer (K424): "Monday (yes)", "Tuesday (3 of 5 cups)".
  */
 function marked(week: RecentWeek): string {
   const days = week.marks.flatMap((mark, d) => {
@@ -38,7 +39,11 @@ function marked(week: RecentWeek): string {
     const day = addDays(week.monday, d).toLocaleDateString('en-GB', { weekday: 'long' })
     const count = week.counts?.[d] ?? 0
     const kind =
-      count > 0 ? countWords(count, week.sets?.[d] ?? 0, week.recovery) : MARK_WORDS[markKind(mark)]
+      count <= 0
+        ? markWord(mark, week.measure)
+        : week.measure
+          ? perDayWords(count, week.sets?.[d] ?? 0, week.unit)
+          : countWords(count, week.sets?.[d] ?? 0, week.recovery)
     return [kind ? `${day} (${kind})` : day]
   })
   return days.length ? `Marked ${listed(days)}.` : 'Nothing marked.'
@@ -105,6 +110,7 @@ function count(week: RecentWeek): string {
               :set="markSet"
               :count="week.counts?.[d] ?? 0"
               :recovery="week.recovery"
+              :measure="week.measure"
               small
             />
           </span>

@@ -62,7 +62,7 @@ import type { Tracked } from '@/lib/tracker'
 import { Chip } from '@/components/ui/chip'
 import { DayMark } from '@/components/ui/day-mark'
 import type { Press } from '@/lib/tracker'
-import { chipText, type ChipText } from '@/lib/trackerTypes'
+import { chipText, type ChipText, type DayLog } from '@/lib/trackerTypes'
 import { Popover } from '@/components/ui/popover'
 import { RowGrip } from '@/components/ui/row-grip'
 import { renderNote, renderNoteLine } from '@/lib/markdown'
@@ -102,6 +102,8 @@ const props = defineProps<{
   amounts?: readonly (string | undefined)[]
   /** Whether the item is a run on each day (K240): its counted days are days of recovery. */
   recovery?: readonly boolean[]
+  /** What each day records on a food or a habit (K424), with a count's unit; none for an exercise. */
+  logs?: readonly (DayLog | undefined)[]
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
@@ -400,6 +402,8 @@ const off = (i: number): boolean => props.planned?.[i] === false
           :sets="sets?.[seg.i] ?? 0"
           :amount="amounts?.[seg.i]"
           :recovery="recovery?.[seg.i] ?? false"
+          :measure="logs?.[seg.i]?.measure"
+          :unit="logs?.[seg.i]?.unit"
           :set="markSet"
           :animation="animation"
           :locked="locked?.[seg.i] ?? false"

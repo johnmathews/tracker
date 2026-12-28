@@ -5,6 +5,7 @@ import {
   NEW_CARDIO_TARGET,
   NEW_EXERCISE_TARGET,
   NEW_FOOD_TARGET,
+  NEW_HABIT_TARGET,
   defaultExercises,
   defaultFoods,
   markDrawing,
@@ -12,11 +13,13 @@ import {
   normaliseCardio,
   normaliseExercise,
   normaliseFood,
+  normaliseHabit,
   normaliseMobility,
   type Cardio,
   type Exercise,
   type ExerciseMeasure,
   type Food,
+  type LogMeasure,
   type Mark,
   type MarkSet,
   type PortableSettings,
@@ -33,7 +36,7 @@ import { durationText } from '@/lib/words'
  */
 
 /** A kind's id. `strength` was `exercise` before trackers were the account's own (K123). */
-export type TrackerTypeId = 'strength' | 'cardio' | 'food' | 'mobility'
+export type TrackerTypeId = 'strength' | 'cardio' | 'food' | 'mobility' | 'habit'
 
 /** A plan item of any kind. */
 export type Item = Exercise | Cardio | Food
@@ -43,7 +46,7 @@ export type PickKey = Extract<keyof PortableSettings, 'dailyPick' | 'foodPick'>
 
 /**
  * The plan fields an item of the kind has (PlanFields.vue): an exercise's sets, then reps or time,
- * each side and weight; cardio's time and distance; or a food's Times a week alone.
+ * each side and weight; cardio's time and distance; or a food's or a habit's measure (K424).
  */
 export type PlanKind = 'exercise' | 'cardio' | 'food'
 
@@ -69,8 +72,13 @@ export type TrackerType = {
   plan: PlanKind
   /** Whether an item with an exercise's plan has a weight: mobility's has none (W8). */
   weighted: boolean
-  /** The marks a press steps through in the device's mark set. */
-  cycle: (set: MarkSet) => readonly Mark[]
+  /**
+   * Whether only a great day counts towards the goals (K425): a food's or a habit's. An exercise's
+   * every mark counts, a red one too, since it was done and too difficult.
+   */
+  greatOnly: boolean
+  /** The marks a press steps through: an exercise's by the device's mark set, a food's by its measure. */
+  cycle: (set: MarkSet, item?: Tracked) => readonly Mark[]
   /** The chips under an item's name; none for a type without them. */
   details: (item: Tracked) => string[]
   /** The item page's fields, in order. */
@@ -92,33 +100,73 @@ export type TrackerType = {
 /**
  * The marks a press steps through in the squiggles, after an empty day and back to it (DayMark
  * card, K17, K141), drawing first: an exercise goes great, partial and missed in the zigzag, then
- * in the hatch; a food is eaten or not, so it goes great in each drawing.
+ * in the hatch.
  */
 export const EXERCISE_CYCLE: readonly Mark[] = MARKS.filter((m) => markDrawing(m) !== 'solid')
-export const FOOD_CYCLE: readonly Mark[] = EXERCISE_CYCLE.filter((m) => markKind(m) === 'great')
 
-/** The Filled in set's (K141): the solid fill alone, great, partial and missed, or great for a food. */
+/** The Filled in set's (K141): the solid fill alone, great, partial and missed. */
 export const EXERCISE_FILLED_CYCLE: readonly Mark[] = MARKS.filter(
   (m) => markDrawing(m) === 'solid',
 )
-export const FOOD_FILLED_CYCLE: readonly Mark[] = ['great-solid']
 
-/** The cycle a set gives an exercise (strength, cardio, mobility) or a food. */
+/**
+ * A food's or a habit's marks (K424), the solid fill whatever the mark set: yes and no, or a
+ * traffic light's good, in between and bad. A count steps its number instead (`countedSets`).
+ */
+export const YES_CYCLE: readonly Mark[] = ['great-solid', 'missed-solid']
+export const LIGHT_CYCLE: readonly Mark[] = EXERCISE_FILLED_CYCLE
+
+/** The cycle a set gives an exercise (strength, cardio, mobility). */
 function exerciseCycle(set: MarkSet): readonly Mark[] {
   if (set === 'squiggles') return EXERCISE_CYCLE
   return set === 'filled' ? EXERCISE_FILLED_CYCLE : EXERCISE_KIND_CYCLE
 }
-function foodCycle(set: MarkSet): readonly Mark[] {
-  if (set === 'squiggles') return FOOD_CYCLE
-  return set === 'filled' ? FOOD_FILLED_CYCLE : FOOD_KIND_CYCLE
+function foodCycle(_set: MarkSet, item?: Tracked): readonly Mark[] {
+  return logMeasureOf(item) === 'yes' ? YES_CYCLE : LIGHT_CYCLE
 }
 
 /**
  * The cycles for a tick or face set (K21): one symbol per kind, so a press steps through the plain
- * kinds once, great, partial and missed for an exercise and great for a food.
+ * kinds once, great, partial and missed.
  */
 export const EXERCISE_KIND_CYCLE: readonly Mark[] = MARK_KINDS
-export const FOOD_KIND_CYCLE: readonly Mark[] = ['great']
+
+/** What a food or a habit logs, as its Measure control names it (K424). */
+export type LogChoice = 'yes' | LogMeasure
+
+export function logMeasureOf(item: object | undefined): LogChoice {
+  const measure = (item as Partial<Food> | undefined)?.measure
+  return measure === 'light' || measure === 'count' ? measure : 'yes'
+}
+
+/** What a food's or a habit's day records, as its box draws and names it (K424). */
+export type DayLog = { measure: LogChoice; unit?: string }
+
+export function dayLogOf(item: object | undefined): DayLog {
+  const unit = (item as Partial<Food> | undefined)?.unit
+  return { measure: logMeasureOf(item), ...(unit ? { unit } : {}) }
+}
+
+/** The Measure control's options on a food or a habit, in its order (K424). */
+export const LOG_OPTIONS: readonly { value: LogChoice; label: string }[] = [
+  { value: 'yes', label: 'Yes or no' },
+  { value: 'light', label: 'Traffic light' },
+  { value: 'count', label: 'Count' },
+]
+
+/** A count's target as its chip and its changes say it (K424): "5 cups a day", "5 a day". */
+export function perDayText(perDay: number, unit?: string): string {
+  return `${perDay}${unit ? ` ${unit}` : ''} a day`
+}
+
+/** The chip under a food's or a habit's name: a count's target; none for the others. */
+export function foodDetails(item: Food): string[] {
+  return foodChips(item).filter((chip) => chip !== null)
+}
+
+function foodChips(item: Food): [string | null] {
+  return [item.measure === 'count' ? perDayText(item.perDay ?? 1, item.unit) : null]
+}
 
 /**
  * The chips under a cardio item's name (K90): its time, "30 min" or "1 min 30 s" as an exercise's,
@@ -213,7 +261,7 @@ const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 function chipPlaces(kind: TrackerTypeId, item: Tracked): (string | null)[] {
   if (TRACKER_TYPES[kind].plan === 'exercise') return exerciseChips(item as Exercise)
   if (TRACKER_TYPES[kind].plan === 'cardio') return cardioChips(item as Cardio)
-  return []
+  return foodChips(item as Food)
 }
 
 /** What a place says when it has no chip: an exercise's weight is bodyweight; else "none". */
@@ -290,6 +338,7 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     plan: 'exercise',
     weighted: true,
     cycle: exerciseCycle,
+    greatOnly: false,
     // An exercise section holds only exercises.
     details: (item) => exerciseDetails(item as Exercise),
     fields: [
@@ -313,6 +362,7 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     weighted: false,
     // Marked like an exercise: done well, in part, or too difficult (K90).
     cycle: exerciseCycle,
+    greatOnly: false,
     details: (item) => cardioDetails(item as Cardio),
     fields: [
       { key: 'route', label: 'Route', placeholder: 'Add a route' },
@@ -326,14 +376,15 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
   food: {
     id: 'food',
     label: 'Food',
-    settings: 'Log portions.',
+    settings: 'Log yes or no, a traffic light or a count.',
     itemLabel: 'Food',
     itemsLabel: 'Foods',
     addLabel: 'Add food',
     plan: 'food',
     weighted: false,
     cycle: foodCycle,
-    details: () => [],
+    greatOnly: true,
+    details: (item) => foodDetails(item as Food),
     fields: [
       { key: 'serving', label: 'A serving', placeholder: 'Add a serving' },
       { key: 'examples', label: 'Examples', placeholder: 'Add examples' },
@@ -355,6 +406,7 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     plan: 'exercise',
     weighted: false,
     cycle: exerciseCycle,
+    greatOnly: false,
     details: (item) => exerciseDetails(item as Exercise),
     fields: [
       { key: 'equipment', label: 'Equipment', placeholder: 'Add equipment' },
@@ -365,6 +417,25 @@ export const TRACKER_TYPES: Readonly<Record<TrackerTypeId, TrackerType>> = {
     newTarget: NEW_EXERCISE_TARGET,
     dailyTarget: DEFAULT_SETTINGS.dailyPick,
     normalise: normaliseMobility,
+  },
+  // Anything else worth a mark (K426): sleep, reading, mood. A food's plan, measures and rules.
+  habit: {
+    id: 'habit',
+    label: 'Habits',
+    settings: 'Log yes or no, a traffic light or a count.',
+    itemLabel: 'Habit',
+    itemsLabel: 'Habits',
+    addLabel: 'Add habit',
+    plan: 'food',
+    weighted: false,
+    cycle: foodCycle,
+    greatOnly: true,
+    details: (item) => foodDetails(item as Food),
+    fields: [{ key: 'link', label: 'Link', placeholder: 'Add a link' }],
+    pickKey: null,
+    newTarget: NEW_HABIT_TARGET,
+    dailyTarget: DEFAULT_SETTINGS.foodPick,
+    normalise: normaliseHabit,
   },
 }
 

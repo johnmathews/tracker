@@ -15,6 +15,7 @@ A small quiet tag under an exercise name that says how much: sets × reps or tim
   | sets and time | "3 × 45 s", "3 × 2 min" |
   | time only, each side | "1 min 30 s each side" |
   | weight | "16 kg" (a second chip) |
+  | a count's target for a day (K424) | "5 cups a day", or "5 a day" with no unit |
   | nothing | no chip (not a dash) |
   | a run (K239) | no amount chip, only its weight's, if it has one (K354) |
 

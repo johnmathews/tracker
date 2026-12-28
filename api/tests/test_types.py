@@ -28,6 +28,7 @@ def test_types_have_the_web_apps_fields_pick_and_goal() -> None:
             "pickKey": t.pick_key,
             "newTarget": t.new_target,
             "dailyTarget": t.daily_target,
+            "greatOnly": t.great_only,
             "fields": [{"key": f.key, "label": f.label} for f in t.fields],
         }
         for t in TYPES.values()
@@ -62,6 +63,7 @@ def test_validate_reads_the_registry() -> None:
         "cardio": validate.normalise_cardio,
         "food": validate.normalise_food,
         "mobility": validate.normalise_mobility,
+        "habit": validate.normalise_habit,
     } == validate.KIND_NORMALISERS
     # A file reads as trackers and their data by id, plus settings and Ask's conversations.
     assert set(validate.ExportData.__annotations__) == {
@@ -82,7 +84,7 @@ def test_cardio_has_no_daily_pick() -> None:
 
 def test_the_exercise_kind_is_strength() -> None:
     """K123: the old `exercise` type is the `strength` kind; the tracker keeps its id."""
-    assert list(TYPES) == ["strength", "cardio", "food", "mobility"]
+    assert list(TYPES) == ["strength", "cardio", "food", "mobility", "habit"]
     assert SECTION_TYPES["exercise"].id == "strength"
 
 

@@ -13,9 +13,7 @@ import {
   EXERCISE_CYCLE,
   EXERCISE_FILLED_CYCLE,
   EXERCISE_KIND_CYCLE,
-  FOOD_CYCLE,
-  FOOD_FILLED_CYCLE,
-  FOOD_KIND_CYCLE,
+  YES_CYCLE,
   cycleFor,
 } from '@/lib/tracker'
 import {
@@ -48,6 +46,7 @@ type Expected = {
       pickKey: string | null
       newTarget: number
       dailyTarget: number | null
+      greatOnly: boolean
       fields: { key: string; label: string }[]
     }
   >
@@ -77,6 +76,7 @@ describe('the tracker-type registry', () => {
           pickKey: t.pickKey,
           newTarget: t.newTarget,
           dailyTarget: t.dailyTarget,
+          greatOnly: t.greatOnly,
           // The API has each field's key and label; the empty field's hint is the page's (K262).
           fields: t.fields.map(({ key, label }) => ({ key, label })),
         },
@@ -104,7 +104,7 @@ describe('the tracker-type registry', () => {
     expect(words(SECTIONS.diet)).toEqual(['Food', 'Food', 'Foods', 'Add food'])
     expect(words(SECTIONS.cardio)).toEqual(['Cardio', 'Cardio', 'Cardio', 'Add cardio'])
     expect(SECTIONS.cardio.settings).toBe('Log time and distance.')
-    expect(SECTIONS.diet.settings).toBe('Log portions.')
+    expect(SECTIONS.diet.settings).toBe('Log yes or no, a traffic light or a count.')
   })
 
   it('gives cardio no daily target, and the others theirs (K90)', () => {
@@ -114,18 +114,18 @@ describe('the tracker-type registry', () => {
 
   it('steps each type through its own cycle, which cycleFor reads', () => {
     expect(TRACKER_TYPES.strength.cycle('squiggles')).toBe(EXERCISE_CYCLE)
-    expect(TRACKER_TYPES.food.cycle('squiggles')).toBe(FOOD_CYCLE)
     // Cardio is marked like an exercise (K90).
     expect(TRACKER_TYPES.cardio.cycle('squiggles')).toBe(EXERCISE_CYCLE)
     expect(TRACKER_TYPES.strength.cycle('filled')).toBe(EXERCISE_FILLED_CYCLE)
     expect(TRACKER_TYPES.cardio.cycle('filled')).toBe(EXERCISE_FILLED_CYCLE)
-    expect(TRACKER_TYPES.food.cycle('filled')).toBe(FOOD_FILLED_CYCLE)
     for (const set of MARK_SETS.filter((s) => s !== 'squiggles' && s !== 'filled')) {
       expect(TRACKER_TYPES.strength.cycle(set)).toBe(EXERCISE_KIND_CYCLE)
       expect(TRACKER_TYPES.cardio.cycle(set)).toBe(EXERCISE_KIND_CYCLE)
-      expect(TRACKER_TYPES.food.cycle(set)).toBe(FOOD_KIND_CYCLE)
     }
+    // A food's and a habit's marks are the same in every set (K424).
     for (const set of MARK_SETS) {
+      expect(TRACKER_TYPES.food.cycle(set)).toBe(YES_CYCLE)
+      expect(TRACKER_TYPES.habit.cycle(set)).toBe(YES_CYCLE)
       for (const type of Object.values(TRACKER_TYPES)) {
         expect(cycleFor(type.id, set)).toBe(type.cycle(set))
       }
@@ -153,7 +153,7 @@ describe('the tracker-type registry', () => {
   it('lists the kinds in the registry’s order, and knows one from anything else', () => {
     expect(TRACKER_KINDS).toEqual(Object.keys(EXPECTED.types))
     expect(TRACKER_KINDS.every(isTrackerKind)).toBe(true)
-    expect(TRACKER_KINDS).toEqual(['strength', 'cardio', 'food', 'mobility'])
+    expect(TRACKER_KINDS).toEqual(['strength', 'cardio', 'food', 'mobility', 'habit'])
     for (const v of ['exercise', 'yoga', 'Mobility', 'toString', '__proto__', '', 1, null]) {
       expect(isTrackerKind(v)).toBe(false)
     }

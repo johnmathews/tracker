@@ -61,6 +61,7 @@ from .validate import (
     MAX_REASON,
     MAX_TRACKER_NAME,
     MAX_TRACKERS,
+    MEASURED_KINDS,
     SECTIONS,
     WEEKDAYS,
     Conversation,
@@ -113,6 +114,8 @@ from .validate import (
     is_week_view,
     is_wheel_clicks,
     keep_counted,
+    keep_measures,
+    keep_per_day,
     keeps_count,
     masks_to_days,
     merge_conversations,
@@ -897,11 +900,20 @@ def put_plan(
     quota: int,
     raw_days: Mapping[str, object] | None = None,
 ) -> PlanSaved | PlanConflict:
-    """Store a week's plan if `rev` is current. A stale `rev` conflicts unless the items match,
-    and the day values too when they are sent."""
+    """Store a week's plan as a client sent it, if `rev` is current. A stale `rev` conflicts
+    unless the items match, and the day values too when they are sent. An item with no `measure`
+    key keeps its saved one, since a tab on code from before measures sends none (K427)."""
     with transaction(conn):
         return put_plan_locked(
-            conn, user_id, section, week, raw_items, rev, quota=quota, raw_days=raw_days
+            conn,
+            user_id,
+            section,
+            week,
+            raw_items,
+            rev,
+            quota=quota,
+            raw_days=raw_days,
+            from_client=True,
         )
 
 
@@ -920,6 +932,7 @@ def put_plan_locked(
     *,
     quota: int,
     raw_days: Mapping[str, object] | None = None,
+    from_client: bool = False,
 ) -> PlanSaved | PlanConflict:
     """`put_plan` for a caller already inside `transaction`, so that one transaction can hold
     more writes (edits.py: a plan and an item's notes). The items are validated by the tracker's
@@ -933,10 +946,21 @@ def put_plan_locked(
     a week) keeps the saved ones, read again against the new items, so an item the write removes
     loses its day values (D4, F9). A stale `rev` with the stored items is no conflict only when
     the day values sent, if any, are the stored ones too (F10); a conflict carries the stored
-    ones. Only a write that saves checks the quota, day values included (F18)."""
+    ones. Only a write that saves checks the quota, day values included (F18).
+
+    `from_client` is a write from the app (`put_plan`), which may be a tab on older code: a food
+    or a habit with no `measure` key keeps the measure, number a day and unit the week shows for
+    it (`keep_measures`, K427), and its saved numbers by day when `raw_days` is sent. Everything
+    after reads the kept items, the conflict's comparison included. The MCP's edits send whole
+    items, where no `measure` is yes or no."""
     kind = tracker_kind(conn, user_id, section)
     if has_run(conn, user_id, section):
         raise ProgrammeTracker
+    if from_client and kind in MEASURED_KINDS:
+        shown, shown_days = _shown_plan(conn, user_id, section, kind, week)
+        raw_items, kept = keep_measures(kind, raw_items, shown)
+        if raw_days is not None:
+            raw_days = keep_per_day(raw_days, shown_days, kept)
     items = normalise_kind_items(kind, raw_items)
     sent_days = None if raw_days is None else check_plan_days(kind, items, raw_days)
     encoded = json.dumps(items)
@@ -1182,9 +1206,18 @@ def _week_item(
     day: int,
     item_id: str,
 ) -> Item | None:
-    """The item as the plan `week` shows has it on `day` (`plan_source`'s rule, read in SQL, and
-    `day_items` with the week's own day values, D6), or None when that plan lacks it or nothing
-    is planned (the defaults have no sets). A week carried forward has no day values."""
+    """The item as the plan `week` shows has it on `day` (`_shown_plan`, and `day_items` with the
+    week's own day values, D6), or None when that plan lacks it or nothing is planned (the
+    defaults have no sets)."""
+    items, days = _shown_plan(conn, user_id, section, kind, week)
+    return next((it for it in day_items(items, days, day) if it["id"] == item_id), None)
+
+
+def _shown_plan(
+    conn: sqlite3.Connection, user_id: int, section: str, kind: TypeId, week: str
+) -> tuple[list[Item], PlanDays]:
+    """The plan `week` shows, by `plan_source`'s rule read in SQL, and the week's own day values:
+    a week carried forward has none. Nothing planned is no items, not the defaults."""
     row = (
         conn.execute(
             "SELECT week, items_json, days_json FROM plans"
@@ -1198,10 +1231,9 @@ def _week_item(
         ).fetchone()
     )
     if row is None:
-        return None
+        return [], {}
     items = stored_items(row["items_json"])
-    days = _week_days(row, kind, items) if row["week"] == week else {}
-    return next((it for it in day_items(items, days, day) if it["id"] == item_id), None)
+    return items, _week_days(row, kind, items) if row["week"] == week else {}
 
 
 def set_tick(
@@ -1223,8 +1255,8 @@ def set_tick(
 
     `sets` is the day's counted sets (K198), 1 to 20 beside a mark, or 0 for none. It replaces
     the day's count, so a tick without one clears it, and clearing the mark clears it too. It is
-    kept only on an item that counts sets on that day in the plan the week shows (`counted_sets`,
-    by the day's own sets, D6), and on a
+    kept only on an item that counts on that day in the plan the week shows (`counted_sets`, by
+    the day's own sets, D6, or a food's or habit's number a day, K424), and on a
     run only from 1 to 4, its recovery days + 1 (`keeps_count`, K238-K241): on any other item,
     or above that on a run, the mark is saved and the count dropped (JOH-15).
 

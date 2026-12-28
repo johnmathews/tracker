@@ -3,7 +3,7 @@ import type { Day, StripMove } from '@/stores/planner'
 import type { Mark, MarkSet } from '@/lib/storage'
 import type { PressAnimation } from '@/lib/pressAnimation'
 import type { Press, Tracked } from '@/lib/tracker'
-import type { ChipText } from '@/lib/trackerTypes'
+import type { ChipText, DayLog } from '@/lib/trackerTypes'
 import { showsRing } from '@/composables/focusRing'
 import { useGridNav } from '@/composables/gridNav'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
@@ -56,6 +56,8 @@ const props = defineProps<{
   recommendedFor?: (item: Tracked) => readonly boolean[]
   /** Whether an item is a run on each day, whose counted days are days of recovery (K240). */
   recoveryFor?: (item: Tracked) => readonly boolean[]
+  /** What each day records on a food or a habit (K424); none on an exercise tracker. */
+  logsFor?: (item: Tracked) => readonly (DayLog | undefined)[] | undefined
   /** How the marks are drawn: the device's mark set. The squiggles when not given. */
   markSet?: MarkSet
   /** What a press that adds a set plays (K204): the account's press animation (K206). None when not given. */
@@ -942,6 +944,7 @@ watch(
             :sets="setsFor?.(row.item)"
             :amounts="amountsFor?.(row.item)"
             :recovery="recoveryFor?.(row.item)"
+            :logs="logsFor?.(row.item)"
             :recommended="recommendedFor?.(row.item)"
             :mark-set="markSet"
             :animation="animation"

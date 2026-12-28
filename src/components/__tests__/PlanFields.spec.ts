@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import PlanFields from '@/components/PlanFields.vue'
 import { useExerciseForm } from '@/composables/exerciseForm'
 import { useCardioForm } from '@/composables/cardioForm'
+import { useMeasureForm } from '@/composables/measureForm'
 import type { PlanKind } from '@/lib/trackerTypes'
 
 // The plan's numbers on a narrow page (K348, mockup 261219-phone-plan-fields, Q1 A): rows, each
@@ -22,16 +23,18 @@ function mountPlan(
   setUp: (
     f: ReturnType<typeof useExerciseForm>,
     c: ReturnType<typeof useCardioForm>,
+    m: ReturnType<typeof useMeasureForm>,
   ) => void = () => {},
 ) {
   const form = useExerciseForm()
   const cardioForm = useCardioForm()
-  setUp(form, cardioForm)
+  const measureForm = useMeasureForm()
+  setUp(form, cardioForm, measureForm)
   wrapper = mount(PlanFields, {
-    props: { kind, form, cardioForm, target: 3, errors: {}, idBase: 'pf', narrow },
+    props: { kind, form, cardioForm, measureForm, target: 3, errors: {}, idBase: 'pf', narrow },
     attachTo: document.body,
   })
-  return { form, cardioForm }
+  return { form, cardioForm, measureForm }
 }
 
 const rows = () => wrapper!.findAll('[data-slot="plan-row"]')

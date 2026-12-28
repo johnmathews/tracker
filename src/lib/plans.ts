@@ -90,11 +90,21 @@ export const DAY_FIELDS: Readonly<Record<TrackerTypeId, readonly string[]>> = {
   strength: ['sets', 'reps', 'duration', 'perSide', 'weight', 'target'],
   mobility: ['sets', 'reps', 'duration', 'perSide', 'target'],
   cardio: ['duration', 'distance', 'target'],
-  food: ['target'],
+  food: ['perDay', 'target'],
+  habit: ['perDay', 'target'],
 }
 
 /** Every field that follows the day, of any kind, in the stored order. */
-const ALL_DAY_FIELDS = ['sets', 'reps', 'duration', 'perSide', 'weight', 'distance', 'target']
+const ALL_DAY_FIELDS = [
+  'sets',
+  'reps',
+  'duration',
+  'perSide',
+  'weight',
+  'distance',
+  'perDay',
+  'target',
+]
 
 /** The day keys a week's day values may hold: Monday (`"0"`) to Saturday (`"5"`). */
 const DAY_KEYS = ['0', '1', '2', '3', '4', '5']
@@ -207,7 +217,8 @@ export function normalisePlanDaysByWeek(
  * before keep the value they had. A field `next` leaves as it was on `fromDay` keeps every day's
  * value, so a split made on another day stays. From Monday a change is the whole week's, and
  * clears that field's day values. The name, group and measure are the week's: they come from
- * `next` and never split. Reps and seconds move together, so no day holds both. An item the week
+ * `next` and never split. A food's or a habit's target for a day belongs to its measure, so when
+ * that changes it is the week's too (K424). Reps and seconds move together, so no day holds both. An item the week
  * lacks, or one the kind refuses, changes nothing.
  * Neither `items` nor `days` is changed: the result is new objects.
  */
@@ -241,6 +252,10 @@ export function changeFrom<T extends { id: string }>(
     else delete raw[f]
   }
   const item = (TRACKER_TYPES[kind].normalise(raw) as T | null) ?? target
+  // A new measure is the whole week's, and its target for a day with it (K424): no earlier day
+  // keeps one from before it was a count.
+  const wholeWeek =
+    fields.includes('perDay') && (item as { measure?: unknown }).measure !== sunday.measure
   const nextItems = items.map((it, i) => (i === index ? item : { ...it }))
   const nextDays: PlanDays = {}
   for (const key of DAY_KEYS) {
@@ -248,6 +263,7 @@ export function changeFrom<T extends { id: string }>(
     const onDay: Record<string, DayValues> = { ...days[key] }
     const values: DayValues = {}
     for (const f of fields) {
+      if (f === 'perDay' && wholeWeek) continue
       const value = changed.has(f) && d >= from ? dayValue(item, f) : dayValue(week[d]!, f)
       if (value !== dayValue(item, f)) values[f] = value
     }

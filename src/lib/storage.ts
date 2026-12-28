@@ -40,11 +40,21 @@ export type Exercise = {
   group?: string
 }
 
+/** What a day of a food or a habit records (K424) besides yes or no, which stores no measure. */
+export type LogMeasure = 'light' | 'count'
+
+/** An item that isn't exercise (K424): a food, or a habit (K426). */
 export type Food = {
   id: string
   name: string
   /** Weekly goal in days, 0–7. */
   target: number
+  /** A traffic light, or a count; absent for yes or no. */
+  measure?: LogMeasure
+  /** A count's target for a day, 1 to MAX_SETS; only with `measure: "count"`. */
+  perDay?: number
+  /** What a count counts, "cups": 1 to MAX_UNIT characters, only with `measure: "count"`. */
+  unit?: string
 }
 
 /**
@@ -386,6 +396,10 @@ export const MAX_SETS = 20
 export const RECOVERY_MAX = 3
 export const MAX_DURATION = 3600
 export const NEW_FOOD_TARGET = 3
+/** A habit's starting goal (K426): every day. */
+export const NEW_HABIT_TARGET = 7
+/** The longest unit a count takes (K424). */
+export const MAX_UNIT = 20
 export const NEW_CARDIO_TARGET = 3
 /** A cardio item's time in seconds (a day) and its distance in km, as the API's. */
 export const MAX_CARDIO_DURATION = 86_400
@@ -767,12 +781,39 @@ export function normaliseMobility(v: unknown): Exercise | null {
   return e
 }
 
+/** A count's unit as stored (K424): trimmed, at most MAX_UNIT characters; '' for none. */
+export function normaliseUnit(v: unknown): string {
+  return typeof v === 'string' ? [...v.trim()].slice(0, MAX_UNIT).join('').trim() : ''
+}
+
+/**
+ * A food or a habit (K424, K426): `perDay` and `unit` only on a count, and yes or no as no
+ * measure. As the API's normaliser; `fixtures/measures.json` holds the two to the same cases.
+ */
 export function normaliseFood(v: unknown): Food | null {
+  return normaliseLogged(v, NEW_FOOD_TARGET)
+}
+
+/** A habit (K426): a food's rules, with every day as its goal when it has none. */
+export function normaliseHabit(v: unknown): Food | null {
+  return normaliseLogged(v, NEW_HABIT_TARGET)
+}
+
+function normaliseLogged(v: unknown, newTarget: number): Food | null {
   if (!isRecord(v) || typeof v.id !== 'string' || typeof v.name !== 'string') return null
+  const unit = v.measure === 'count' ? normaliseUnit(v.unit) : ''
   return {
     id: v.id,
     name: v.name,
-    target: clamp(toInt(v.target, NEW_FOOD_TARGET), MIN_TARGET, MAX_TARGET),
+    target: clamp(toInt(v.target, newTarget), MIN_TARGET, MAX_TARGET),
+    ...(v.measure === 'light' ? { measure: 'light' as const } : {}),
+    ...(v.measure === 'count'
+      ? {
+          measure: 'count' as const,
+          perDay: clamp(Number.isInteger(v.perDay) ? Number(v.perDay) : 1, 1, MAX_SETS),
+          ...(unit ? { unit } : {}),
+        }
+      : {}),
   }
 }
 

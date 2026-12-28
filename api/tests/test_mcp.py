@@ -469,8 +469,10 @@ def test_week_summary_for_food_with_marks(
     load_tracked(conn, uid, diet=diet)
     out = tool(agent, token, "week_summary", section="diet", week=THIS_WEEK)
     [veg] = out["items"]
-    assert (veg["done"], veg["great"], veg["partial"], veg["goal_met"]) == (2, 1, 1, True)
-    assert out["goals_met"] == 1
+    # Only the great day counts on a food (K425); the partial one still shows.
+    assert (veg["done"], veg["great"], veg["partial"], veg["goal_met"]) == (1, 1, 1, False)
+    assert out["goals_met"] == 0
+    assert [d["count"] for d in out["days"]] == [1, 0, 0, 0, 0, 0, 0]
 
 
 def test_a_carried_week_reports_the_source_weeks_items(
@@ -1115,6 +1117,10 @@ def test_mark_day_with_sets_on_a_mobility_tracker(
         ({"item_id": "pu", "sets": 1, "mark": None}, "Push-ups has no sets planned"),
         (
             {"item_id": "veg", "sets": 1, "section": "diet", "mark": None},
+            "Vegetables is yes or no, and only a count takes a number",
+        ),
+        (
+            {"item_id": "cy", "sets": 1, "section": "cardio", "mark": None},
             "only a strength or mobility",
         ),
     ],
@@ -1133,6 +1139,8 @@ def test_mark_day_refuses_a_count_it_cannot_keep(
         {"id": "pu", "name": "Push-ups", "reps": 10, "target": 4},
     ]
     data.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)
+    cycling = {"id": "cy", "name": "Cycling", "target": 2}
+    data.put_plan(conn, uid, "cardio", THIS_WEEK, [cycling], 0, quota=10**9)
     before = conn.execute("SELECT count(*) FROM ticks").fetchone()[0]
     assert words in write_error(agent, writer, "mark_day", arguments)
     assert conn.execute("SELECT count(*) FROM ticks").fetchone()[0] == before

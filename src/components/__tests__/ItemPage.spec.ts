@@ -1012,7 +1012,7 @@ describe('this week’s plan', async () => {
     expect(wrapper!.find('[data-testid="item-plan-line"]').exists()).toBe(false)
   })
 
-  it('has Times a week alone for a food, through the food’s goal', async () => {
+  it('has Times a week and a Measure for a food, through the food’s goal (K424)', async () => {
     mountPage('diet', 'fish')
     expect(wrapper!.get('[data-testid="item-type"]').text()).toBe('Food')
     expect(wrapper!.findAll('[data-testid="item-chip"]')).toHaveLength(0)
@@ -1022,7 +1022,12 @@ describe('this week’s plan', async () => {
     ])
     // One box: Times a week (K406).
     expect(tableHeads()).toEqual(['Times a week'])
-    expect(plan.find('[data-slot="segmented-control"]').exists()).toBe(false)
+    const measures = plan.findAll('[data-field="measure"] button')
+    expect(measures.map((b) => [b.text(), b.attributes('aria-pressed')])).toEqual([
+      ['Yes or no', 'true'],
+      ['Traffic light', 'false'],
+      ['Count', 'false'],
+    ])
     await type(field('target'), '1')
     expect(trackerView('diet').plans['2026-10-19']![0]!.target).toBe(1)
     expect(
@@ -1031,6 +1036,45 @@ describe('this week’s plan', async () => {
         .map((l) => l.text()),
     ).toEqual(['A serving', 'Examples'])
     expect(wrapper!.find('[data-testid="item-link-open"]').exists()).toBe(false)
+  })
+
+  it('makes a food a count, with a target for the day and a unit (K424)', async () => {
+    mountPage('diet', 'fish')
+    const fish = () => trackerView('diet').plans['2026-10-19']!.find((f) => f.id === 'fish')!
+    const measure = (label: string) =>
+      section('plan')
+        .findAll('[data-field="measure"] button')
+        .find((b) => b.text() === label)!
+        .trigger('click')
+    await measure('Count')
+    expect(tableHeads()).toEqual(['A day', 'Unit', 'Times a week'])
+    expect(fish()).toMatchObject({ measure: 'count', perDay: 1 })
+    // The whole week's, from whatever day it was made: no earlier day keeps another target.
+    expect(useTrackersStore().daysOf('diet')).toEqual({})
+    await type(field('perDay'), '5')
+    await type(field('unit'), ' cups ')
+    expect(fish()).toMatchObject({ measure: 'count', perDay: 5, unit: 'cups' })
+    // A wrong number says so and saves nothing; an emptied one takes the saved number back.
+    await type(field('perDay'), '25')
+    expect(section('plan').text()).toContain('Enter 20 or fewer.')
+    expect(fish()).toMatchObject({ perDay: 5 })
+    await type(field('perDay'), '0')
+    expect(section('plan').text()).toContain('Enter 1 or more.')
+    await type(field('perDay'), '')
+    expect(field('perDay').element.value).toBe('5')
+    // A traffic light keeps neither, but the form does, so Count again brings them back.
+    await measure('Traffic light')
+    expect(fish()).toEqual({
+      id: 'fish',
+      name: fish().name,
+      target: fish().target,
+      measure: 'light',
+    })
+    expect(tableHeads()).toEqual(['Times a week'])
+    await measure('Count')
+    expect(fish()).toMatchObject({ measure: 'count', perDay: 5, unit: 'cups' })
+    await measure('Yes or no')
+    expect(fish()).toEqual({ id: 'fish', name: fish().name, target: fish().target })
   })
 })
 
@@ -1356,7 +1400,7 @@ describe('an item not in the week', () => {
     )
   })
 
-  it('leaves out an exercise’s missing amount, and has only the goal for a food', () => {
+  it('leaves out an exercise’s missing amount, and has the measure and goal for a food', () => {
     trackerView('exercise').plans['2026-10-12']!.push({
       id: 'st',
       name: 'Stretch',
@@ -1376,7 +1420,7 @@ describe('an item not in the week', () => {
       section('plan')
         .findAll('dt')
         .map((d) => d.text()),
-    ).toEqual(['Times a week'])
+    ).toEqual(['Measure', 'Times a week'])
   })
 
   it('shows nothing once no plan holds it', async () => {

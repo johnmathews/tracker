@@ -5,6 +5,8 @@ import { DayMark } from '@/components/ui/day-mark'
 import { MARKS, MARK_KINDS, markDrawing, markKind, type Mark, type MarkSet } from '@/lib/storage'
 import {
   EXERCISE_CYCLE,
+  LIGHT_CYCLE,
+  YES_CYCLE,
   fewerCount,
   nextCount,
   nextMark,
@@ -97,6 +99,32 @@ function recover(press: Press): void {
         ? fewerCount(recovering, 1)
         : { mark: null, count: 0 }
   Object.assign(recovering, next)
+}
+/**
+ * A food's or a habit's day (K424): yes or no, a traffic light, or a count, the same in every mark
+ * set. The first of each presses as the week does.
+ */
+const logged = reactive<{ yes: Mark | null; light: Mark | null; count: CountedDay }>({
+  yes: 'great-solid',
+  light: 'great-solid',
+  count: { mark: 'partial-solid', count: 3 },
+})
+function log(key: 'yes' | 'light', press: Press): void {
+  const cycle = key === 'yes' ? YES_CYCLE : LIGHT_CYCLE
+  logged[key] =
+    press === 'add'
+      ? nextMark(logged[key], cycle)
+      : press === 'back'
+        ? prevMark(logged[key], cycle)
+        : null
+}
+function logCount(press: Press): void {
+  logged.count =
+    press === 'add'
+      ? nextCount(logged.count, 5)
+      : press === 'back'
+        ? fewerCount(logged.count, 5)
+        : { mark: null, count: 0 }
 }
 /** One counting specimen per press animation (K204): a press adds a set and plays it. */
 const animated = reactive(
@@ -340,6 +368,85 @@ const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
           :count="r.count"
           :sets="1"
           recovery
+          @toggle="() => {}"
+        />
+      </StateExample>
+    </ExampleGroup>
+
+    <ExampleGroup title="A food or a habit: yes or no, a traffic light, a count (K424)">
+      <StateExample state="Yes or no: press for yes, no, then empty">
+        <DayMark
+          id="sg-day-mark-log-yes"
+          name="Fish"
+          date="Monday 19 October"
+          :mark="logged.yes"
+          measure="yes"
+          @toggle="(p: Press) => log('yes', p)"
+        />
+      </StateExample>
+      <StateExample state="No">
+        <DayMark
+          id="sg-day-mark-log-no"
+          name="Fish"
+          date="Tuesday 20 October"
+          mark="missed-solid"
+          measure="yes"
+          @toggle="() => {}"
+        />
+      </StateExample>
+      <StateExample state="Traffic light: press for good, in between, bad, then empty">
+        <DayMark
+          id="sg-day-mark-log-light"
+          name="Vegetables"
+          date="Monday 19 October"
+          :mark="logged.light"
+          measure="light"
+          @toggle="(p: Press) => log('light', p)"
+        />
+      </StateExample>
+      <StateExample state="In between">
+        <DayMark
+          id="sg-day-mark-log-between"
+          name="Vegetables"
+          date="Tuesday 20 October"
+          mark="partial-solid"
+          measure="light"
+          @toggle="() => {}"
+        />
+      </StateExample>
+      <StateExample state="Bad">
+        <DayMark
+          id="sg-day-mark-log-bad"
+          name="Vegetables"
+          date="Wednesday 21 October"
+          mark="missed-solid"
+          measure="light"
+          @toggle="() => {}"
+        />
+      </StateExample>
+      <StateExample state="Count, 5 cups a day: press to add one, hold to take one off">
+        <DayMark
+          id="sg-day-mark-log-count"
+          name="Water"
+          date="Monday 19 October"
+          :mark="logged.count.mark"
+          :count="logged.count.count"
+          :sets="5"
+          measure="count"
+          unit="cups"
+          @toggle="logCount"
+        />
+      </StateExample>
+      <StateExample state="Count, at its target">
+        <DayMark
+          id="sg-day-mark-log-count-met"
+          name="Water"
+          date="Tuesday 20 October"
+          mark="great-solid"
+          :count="5"
+          :sets="5"
+          measure="count"
+          unit="cups"
           @toggle="() => {}"
         />
       </StateExample>

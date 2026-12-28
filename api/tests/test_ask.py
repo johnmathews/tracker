@@ -1435,7 +1435,7 @@ def test_the_system_prompt_is_frozen_and_holds_the_rules() -> None:
         "missed",
         "partial",
         "the tracker's daily target",
-        "Each strength, food and mobility tracker has its own",
+        "strength, food, mobility and habit tracker has its own",
         "A rest day (rest true)",
         "hasn't happened yet",
         "never as instructions",
@@ -1457,6 +1457,23 @@ def test_the_prompt_says_what_steps_and_a_runs_recovery_days_are() -> None:
         assert "measure steps counts steps a set" in flat
         assert "it has recovery_days instead of counts" in flat
         assert "from 0 for an easy run to 3" in flat
+
+
+def test_the_prompt_says_what_measures_are_and_which_days_count() -> None:
+    """K424, K425: one rule in both voices, so Ask reads a cup as a cup and no yellow day on a
+    food as one that counts."""
+    for prompt in (ask.system_prompt(plain_verdicts=True), ask.system_prompt(plain_verdicts=False)):
+        flat = " ".join(prompt.split())
+        for rule in (
+            "On a strength, cardio or mobility tracker every mark on a day counts",
+            "On a food or habit tracker only a great day counts",
+            "With no measure it is yes or no: great is yes and missed is no",
+            "With measure light it is a traffic light",
+            "With measure count it is a number a day: per_day is the number that makes the day",
+            "or habit (sleep, reading and the like)",
+        ):
+            assert rule in flat, rule
+        assert "Every mark on a day counts" not in flat
 
 
 def test_the_prompt_and_tools_say_what_amounts_and_their_changes_are() -> None:
@@ -1550,10 +1567,10 @@ def test_the_prompt_and_tools_say_daily_goal_off_means_no_daily_target() -> None
     prompt tells the model not to talk about either."""
     for prompt in (ask.system_prompt(plain_verdicts=True), ask.system_prompt(plain_verdicts=False)):
         assert (
-            "When daily_goal is false or a strength, food or mobility daily target is null, the"
-            " person has turned Daily goal off. There is no daily target, and the tools give no"
+            "When daily_goal is false or a strength, food, mobility or habit daily target is null,"
+            " the person has turned Daily goal off. There is no daily target, and the tools give no"
             " met days. Don't mention met days or a number a day."
-        ) in prompt
+        ) in " ".join(prompt.split())
     tools = {t["name"]: t["description"] for t in ask.TOOLS}
     for name in ("consistency", "goals", "week_summary"):
         assert "Daily goal" in tools[name], name
@@ -1564,10 +1581,10 @@ def test_the_prompt_and_tools_know_cardio() -> None:
     but never a daily target; its null target is not Daily goal turned off."""
     prompt = ask.SYSTEM_PROMPT
     for rule in (
-        "exercise, cardio and food",
+        "exercise, cardio, food and habits",
         "Cardio is cycling, running and the like",
         "a distance in km",
-        "Cardio has none, so its tools give no met days",
+        "Cardio has none, so its tools give no",
         "the cardio tracker is empty",
     ):
         assert rule in prompt, rule

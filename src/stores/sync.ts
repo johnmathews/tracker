@@ -50,6 +50,7 @@ import {
   SECTIONS,
   SECTION_NAMES,
   TRACKER_TYPES,
+  logMeasureOf,
   type Item,
   type TrackerTypeId,
 } from '@/lib/trackerTypes'
@@ -82,8 +83,8 @@ import { useTrackersStore, type TrackerData } from '@/stores/trackers'
  * is waiting to go out, so a refresh can never undo an edit that hasn't reached the server yet.
  */
 
-export const CACHE_PREFIX = 'tracker-cache-v11:'
-export const OUTBOX_PREFIX = 'tracker-outbox-v11:'
+export const CACHE_PREFIX = 'tracker-cache-v12:'
+export const OUTBOX_PREFIX = 'tracker-outbox-v12:'
 /**
  * The server's today and the runs, as `/api/state` last gave them (programmes spec §8): kept
  * apart from the cache, so its format stays as it is, and read at start so a device offline still
@@ -92,7 +93,8 @@ export const OUTBOX_PREFIX = 'tracker-outbox-v11:'
  */
 export const RUNS_PREFIX = 'tracker-runs-v1:'
 /**
- * The names of earlier formats, newest first (K14): `-v10` from before a plan's day values
+ * The names of earlier formats, newest first (K14): `-v11` from before measures (K427), whose foods
+ * have none, and which an older tab would write back without them; `-v10` from before a plan's day values
  * (docs/architecture.md §2), whose sections have none, and which an older tab would write back
  * without them, so this tab's next plan write would clear them on the server; `-v9` from before
  * Steps and Run (K238, K239), whose exercises have no `measure`; `-v8` from before rest days
@@ -110,6 +112,7 @@ export const RUNS_PREFIX = 'tracker-runs-v1:'
  * (`migrateKeyPrefix`), so the earlier versions are found under the new prefix.
  */
 export const OLD_CACHE_PREFIXES = [
+  'tracker-cache-v11:',
   'tracker-cache-v10:',
   'tracker-cache-v9:',
   'tracker-cache-v8:',
@@ -122,6 +125,7 @@ export const OLD_CACHE_PREFIXES = [
   'tracker-cache-v1:',
 ] as const
 export const OLD_OUTBOX_PREFIXES = [
+  'tracker-outbox-v11:',
   'tracker-outbox-v10:',
   'tracker-outbox-v9:',
   'tracker-outbox-v8:',
@@ -134,11 +138,13 @@ export const OLD_OUTBOX_PREFIXES = [
   'tracker-outbox-v1:',
 ] as const
 /**
- * The caches in the current format, short of what came after them, which read as none: `-v10` from
+ * The caches in the current format, short of what came after them, which read as none: `-v11` from
+ * before measures (K427), `-v10` from
  * before a plan's day values, `-v9` from before Steps and Run (K238, K239) too, `-v8` from before
  * rest days (K218) too, and `-v7` from before counted sets (K198) as well.
  */
 const CURRENT_SHAPE: readonly string[] = [
+  'tracker-cache-v11:',
   'tracker-cache-v10:',
   'tracker-cache-v9:',
   'tracker-cache-v8:',
@@ -146,11 +152,15 @@ const CURRENT_SHAPE: readonly string[] = [
 ]
 /** The cache from before details belonged to weeks: it holds the trackers already (K123). */
 const V6_CACHE = 'tracker-cache-v6:'
+/** The outboxes from after day values (K290): a plan write there says itself whether to keep them. */
+const WITH_DAYS: readonly string[] = ['tracker-outbox-v11:']
 /**
  * The earlier formats that hold item details already (D2): they lift nothing from plan notes. The
  * documents of those before `-v7` have no week, so each moves to its tracker's first week (D3).
  */
 const WITH_DETAILS: readonly string[] = [
+  'tracker-cache-v11:',
+  'tracker-outbox-v11:',
   'tracker-cache-v10:',
   'tracker-outbox-v10:',
   'tracker-cache-v9:',
@@ -175,8 +185,10 @@ export type Op =
   /**
    * A week's plan. `keepDays` marks a write queued by code from before day values (K290): it goes
    * without `days`, so the server keeps its own (D4), since that code's cache had dropped them.
+   * `keepMeasure` marks one from before measures (K427), whose foods go without theirs, so the
+   * server keeps those too.
    */
-  | { kind: 'plan'; section: string; week: string; keepDays?: true }
+  | { kind: 'plan'; section: string; week: string; keepDays?: true; keepMeasure?: true }
   /** One day's mark, and with `sets` the sets counted on it (K198); without, the day has none. */
   | {
       kind: 'tick'
@@ -436,7 +448,12 @@ function isQueued(v: unknown): v is Queued {
   }
   const weekOk = typeof v.week === 'string' && WEEK_KEY.test(v.week)
   if (v.kind === 'plan')
-    return sectionOk && weekOk && (v.keepDays === undefined || v.keepDays === true)
+    return (
+      sectionOk &&
+      weekOk &&
+      (v.keepDays === undefined || v.keepDays === true) &&
+      (v.keepMeasure === undefined || v.keepMeasure === true)
+    )
   if (v.kind === 'tracker-end') return sectionOk && weekOk
   return (
     v.kind === 'tick' &&
@@ -1239,6 +1256,16 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   /**
+   * A week's items as they are sent (K427): on a food or habit tracker, one that is yes or no says
+   * so. The API reads an item with no `measure` as an older tab's and keeps the saved one, so
+   * leaving it out could never change a count back to yes or no.
+   */
+  function withMeasure(section: string, items: readonly Item[]): object[] {
+    if (trackers.typeOf(section).plan !== 'food') return [...items]
+    return items.map((it) => ({ ...it, measure: logMeasureOf(it) }))
+  }
+
+  /**
    * A week's plan and its day values as they are now, with the revision last seen; a 409 brings
    * the server's in. `days` always goes, `{}` for none: the API keeps the saved ones when the key
    * is missing, so leaving it out could never clear them (D4).
@@ -1252,7 +1279,7 @@ export const useSyncStore = defineStore('sync', () => {
     // Gone from the stores (another tab's state, a damaged cache): sending [] would wipe it.
     if (!Object.hasOwn(plans, week)) return 'done'
     const res = await call<{ rev: number }>('PUT', `/plans/${section}/${week}`, {
-      items: plans[week],
+      items: op.keepMeasure ? plans[week] : withMeasure(section, plans[week]!),
       ...(op.keepDays ? {} : { days: trackers.daysOf(section, week) }),
       rev: revsFor(revs, section)[week] ?? 0,
     })
@@ -1824,7 +1851,7 @@ export const useSyncStore = defineStore('sync', () => {
       if (oldCache === null) continue
       const lift = !WITH_DETAILS.includes(prefix)
       const raw = parseJson(oldCache)
-      // `-v10` is this format without day values, `-v9` without Steps and Run too, `-v8` without
+      // `-v11` is this format without measures (K427), `-v10` without day values too, `-v9` without Steps and Run too, `-v8` without
       // rest days and `-v7` without counts too, which read as none; `-v6` has no weeks on details.
       const state = CURRENT_SHAPE.includes(prefix)
         ? readState(raw)
@@ -1856,8 +1883,16 @@ export const useSyncStore = defineStore('sync', () => {
         const moved: Queued[] = []
         for (const raw of oldOps.map(upgradeQueued)) {
           const dated = datedQueued(raw, weekOf)
-          // Every old outbox is from before day values (K290).
-          const op = isRecord(dated) && dated.kind === 'plan' ? { ...dated, keepDays: true } : dated
+          // Every old outbox is from before measures (K427), and all but `-v11` from before day
+          // values (K290).
+          const op =
+            isRecord(dated) && dated.kind === 'plan'
+              ? {
+                  ...dated,
+                  ...(WITH_DAYS.includes(prefix) ? {} : { keepDays: true }),
+                  keepMeasure: true,
+                }
+              : dated
           if (!isQueued(op)) continue
           moved.push(op)
           if (op !== raw && op.kind === 'details') undated.push(op)

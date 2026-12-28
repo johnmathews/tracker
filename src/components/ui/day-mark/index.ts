@@ -1,3 +1,4 @@
+import type { LogChoice } from '@/lib/trackerTypes'
 import {
   markDrawing,
   markKind,
@@ -122,6 +123,11 @@ export const MARK_SYMBOLS: Record<'ticks' | 'faces', Record<MarkKind, MarkSymbol
     missed: { path: 'M11 23.2C15.4 22.6 20.4 23.6 25 22.8', eyes: true },
   },
 }
+/** A no's cross (K424), on a food or a habit only: an exercise's red day is never one. */
+export const CROSS: MarkSymbol = {
+  path: 'M10.2 10.4C14.8 14.6 20.8 20.6 26 26.2M26.2 9.8C21 14.8 15 20.8 9.8 26',
+  eyes: false,
+}
 /** The faces' eyes: centres on the 36-unit square. */
 export const FACE_EYES = [
   [12.8, 13.4],
@@ -131,13 +137,23 @@ export const FACE_EYES = [
 /**
  * How a set draws a mark: a squiggle set fills the mark's own drawing; a tick or face set strokes
  * its symbol in the pen at a marker's width, or, stamped, fills the box solid in the pen and draws
- * the symbol in paper a little thinner, so the paper between strokes stays open.
+ * the symbol in paper a little thinner, so the paper between strokes stays open. A food's or a
+ * habit's day (`measure`, K424) is the solid fill in any set: yes and no carry a paper tick and
+ * cross, and a traffic light and a count are the colour alone (a count's number is drawn over it).
  */
 export type MarkLook =
   | { type: 'drawing'; drawing: Drawing; path: string }
   | { type: 'symbol'; symbol: MarkSymbol; stamped: boolean; width: number; eye: number }
 
-export function markLook(set: MarkSet, mark: Mark): MarkLook {
+export function markLook(set: MarkSet, mark: Mark, measure?: LogChoice): MarkLook {
+  if (measure) {
+    const kind = markKind(mark)
+    if (measure !== 'yes' || kind === 'partial') {
+      return { type: 'drawing', drawing: 'solid', path: MARK_DRAWINGS.solid }
+    }
+    const symbol = kind === 'great' ? MARK_SYMBOLS.ticks.great : CROSS
+    return { type: 'symbol', symbol, stamped: true, width: 3.25, eye: 0 }
+  }
   // Each set decides the look (K141): the squiggles draw a solid fill as the zigzag, and Filled
   // in draws every mark solid.
   if (set === 'squiggles' || set === 'filled') {
@@ -170,6 +186,27 @@ export const MARK_WORDS: Record<MarkKind, string | null> = {
   missed: 'too difficult',
 }
 
+/**
+ * What a food's or a habit's mark adds to the name (K424), which says every answer: "yes", or a
+ * traffic light's "good". A count says its number (`countWords`), and one with no number, marked
+ * before it was a count, its colour's word.
+ */
+const LOG_WORDS: Record<LogChoice, Record<MarkKind, string>> = {
+  yes: { great: 'yes', partial: 'in between', missed: 'no' },
+  light: { great: 'good', partial: 'in between', missed: 'bad' },
+  count: { great: 'good', partial: 'in between', missed: 'bad' },
+}
+
+/** The word for a day's mark: an exercise's, or by a food's or a habit's measure. */
+export function markWord(mark: Mark, measure?: LogChoice): string | null {
+  return measure ? LOG_WORDS[measure][markKind(mark)] : MARK_WORDS[markKind(mark)]
+}
+
+/** A food's or a habit's counted day (K424): "3 of 5 cups", or "3 of 5" with no unit. */
+export function perDayWords(count: number, perDay: number, unit?: string): string {
+  return `${count}${perDay ? ` of ${perDay}` : ''}${unit ? ` ${unit}` : ''}`
+}
+
 /** What a DayMark is told about its day; `name` is the row (an exercise or a food). */
 export interface DayMarkDay {
   name: string
@@ -188,6 +225,10 @@ export interface DayMarkDay {
   sets?: number
   /** A run's day (K240): its count is days of recovery, said as such. */
   recovery?: boolean
+  /** What a food's or a habit's day records (K424); absent for an exercise. */
+  measure?: LogChoice
+  /** A count's unit, "cups". */
+  unit?: string
   /**
    * The day's amount in a week whose amount changed on a day (K287), said after a counted day's
    * sets: "2 of 2 sets of 12 reps". None in a week without such a change.
@@ -224,7 +265,8 @@ export function countWords(count: number, sets = 0, recovery = false, amount?: s
  * aria-pressed's to say; the name adds only a partial or missed day's kind:
  * "Squats, Thursday 22 October, today, partly done". A counted day (K198) says its count in the
  * kind's place: "Push-ups, Thursday 22 October, today, 1 of 2 sets", and a run's its days of
- * recovery (K240): "Run, Thursday 22 October, 1 day of recovery".
+ * recovery (K240): "Run, Thursday 22 October, 1 day of recovery". A food's or a habit's day always
+ * says its answer (K424): "Fish, Thursday 22 October, yes", "Water, …, 3 of 5 cups".
  */
 export function dayMarkLabel({
   name,
@@ -237,6 +279,8 @@ export function dayMarkLabel({
   count = 0,
   sets = 0,
   recovery = false,
+  measure,
+  unit,
   amount,
 }: DayMarkDay): string {
   return [
@@ -245,7 +289,12 @@ export function dayMarkLabel({
     locked && 'locked',
     recommended && !mark && 'recommended',
     note && 'has a note',
-    mark && (count > 0 ? countWords(count, sets, recovery, amount) : MARK_WORDS[markKind(mark)]),
+    mark &&
+      (count <= 0
+        ? markWord(mark, measure)
+        : measure
+          ? perDayWords(count, sets, unit)
+          : countWords(count, sets, recovery, amount)),
   ]
     .filter(Boolean)
     .join(', ')

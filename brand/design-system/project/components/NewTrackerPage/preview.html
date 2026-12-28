@@ -131,7 +131,7 @@
         <section class="kind-sec" aria-labelledby="a-kind">
           <h3 id="a-kind">Kind</h3>
           <div class="kind">
-            <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="false" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="true" data-kind="mobility">Mobility</button></div>
+            <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="false" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="true" data-kind="mobility">Mobility</button><button type="button" aria-pressed="false" data-kind="habit">Habits</button></div>
             <p class="kind-line" aria-live="polite">Log sets, reps, steps or hold time, each side, and runs.</p>
           </div>
         </section>
@@ -170,7 +170,7 @@
         <section class="kind-sec" aria-labelledby="b-kind">
           <h3 id="b-kind">Kind</h3>
           <div class="kind">
-            <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button></div>
+            <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button><button type="button" aria-pressed="false" data-kind="habit">Habits</button></div>
             <p class="kind-line" aria-live="polite">Log sets, reps, steps, time, runs and weight.</p>
           </div>
         </section>
@@ -199,7 +199,7 @@
     <section class="row" aria-labelledby="c-kind">
       <h2 id="c-kind">Kind</h2>
       <div class="kind">
-        <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button></div>
+        <div class="seg" role="group" aria-label="Kind"><button type="button" aria-pressed="true" data-kind="strength">Strength</button><button type="button" aria-pressed="false" data-kind="cardio">Cardio</button><button type="button" aria-pressed="false" data-kind="food">Food</button><button type="button" aria-pressed="false" data-kind="mobility">Mobility</button><button type="button" aria-pressed="false" data-kind="habit">Habits</button></div>
         <p class="kind-line" aria-live="polite">Log sets, reps, steps, time, runs and weight.</p>
       </div>
     </section>
@@ -221,10 +221,11 @@
   const LINES = {
     strength: 'Log sets, reps, steps, time, runs and weight.',
     cardio: 'Log time and distance.',
-    food: 'Log portions.',
+    food: 'Log yes or no, a traffic light or a count.',
     mobility: 'Log sets, reps, steps or hold time, each side, and runs.',
+    habit: 'Log yes or no, a traffic light or a count.',
   }
-  const LABELS = { strength: 'Strength', cardio: 'Cardio', food: 'Food', mobility: 'Mobility' }
+  const LABELS = { strength: 'Strength', cardio: 'Cardio', food: 'Food', mobility: 'Mobility', habit: 'Habits' }
   for (const scope of document.querySelectorAll('[data-tracker]')) {
     const line = scope.querySelector('.kind-line')
     const fresh = scope.querySelector('.fresh')

@@ -11,6 +11,8 @@
  */
 import {
   normaliseDetails,
+  normaliseFood,
+  type Food,
   normaliseGoals,
   normaliseLimits,
   isRecord,
@@ -49,7 +51,7 @@ import {
   type PlanDays,
   type PlanDaysByWeek,
 } from '@/lib/plans'
-import { TRACKER_TYPES, isTrackerKind, type Section } from '@/lib/trackerTypes'
+import { TRACKER_TYPES, isTrackerKind, type Section, type TrackerTypeId } from '@/lib/trackerTypes'
 import {
   MAX_TRACKERS,
   firstTrackers,
@@ -299,6 +301,23 @@ function setBit(
 ): void {
   const w = (masks[week] ??= {})
   w[id] = on ? (w[id] ?? 0) | bit : (w[id] ?? 0) & ~bit
+}
+
+/**
+ * A plan write's items as the API stores them (K427): a food or a habit with no `measure` key, from
+ * an older tab, keeps the saved item's measure, target for a day and unit; `yes` stores none.
+ */
+function withKeptMeasures(
+  kind: TrackerTypeId,
+  items: object[],
+  saved: readonly object[] | null | undefined,
+): object[] {
+  if (TRACKER_TYPES[kind].plan !== 'food') return items
+  return items.map((it) => {
+    const old = saved?.find((o) => (o as { id: string }).id === (it as { id: string }).id)
+    const { measure, perDay, unit } = (old ?? {}) as Partial<Food>
+    return normaliseFood(Object.hasOwn(it, 'measure') ? it : { ...it, measure, perDay, unit }) ?? it
+  })
 }
 
 export class FakeApi {
@@ -807,7 +826,15 @@ export class FakeApi {
       const current = plans[m[2]!]
       const rev = current?.rev ?? 0
       const kind = a.trackers.find((t) => t.id === m![1])!.kind
-      const items = body.items as object[]
+      // The plan the week shows: its own, or the latest before it.
+      const shownWeek = Object.keys(plans)
+        .sort()
+        .findLast((w) => w <= m![2]!)
+      const items = withKeptMeasures(
+        kind,
+        body.items as object[],
+        shownWeek === undefined ? null : (plans[shownWeek]!.items as object[]),
+      )
       // As the API (D4): sent day values replace the saved ones; left out, the saved ones stay,
       // read again against the new items, so an item the write removes loses its own.
       const sent = body.days === undefined ? undefined : normalisePlanDays(kind, items, body.days)
@@ -820,7 +847,7 @@ export class FakeApi {
       // The same items at a stale rev are no conflict only with the same day values too (F10).
       if (
         current &&
-        JSON.stringify(current.items) === JSON.stringify(body.items) &&
+        JSON.stringify(current.items) === JSON.stringify(items) &&
         (sent === undefined || JSON.stringify(sent) === JSON.stringify(stored))
       ) {
         return Response.json({ rev })

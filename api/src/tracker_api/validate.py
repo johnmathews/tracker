@@ -20,7 +20,7 @@ from typing import Any, Literal, NotRequired, TypedDict, TypeIs, cast
 from .item_sections import ItemSections, normalise_item_sections
 
 # Re-exported: the rest of the API reads the sections from here, beside the normalisers.
-from .types import CARDIO, FOOD, MOBILITY, SECTION_TYPES, STRENGTH, TYPES, TypeId
+from .types import CARDIO, FOOD, HABIT, MOBILITY, SECTION_TYPES, STRENGTH, TYPES, TypeId
 from .types import SECTIONS as SECTIONS
 from .types import Section as Section
 
@@ -71,6 +71,7 @@ MIN_DAILY_PICK, MAX_DAILY_PICK = 1, 8
 NEW_EXERCISE_TARGET = STRENGTH.new_target
 NEW_CARDIO_TARGET = CARDIO.new_target
 NEW_FOOD_TARGET = FOOD.new_target
+NEW_HABIT_TARGET = HABIT.new_target
 MAX_WEIGHT = 500
 MAX_SETS = 20
 MAX_DURATION = 3600
@@ -90,6 +91,8 @@ MAX_NAME = 80
 MAX_ITEM_ID = 128
 #: A group's name (K277), in characters once trimmed: as the app's `MAX_GROUP_NAME`.
 MAX_GROUP = 40
+#: What a count counts (K424), in characters once trimmed: "cups".
+MAX_UNIT = 20
 #: An item's details: its notes in code points, each field's text in code points, how many fields,
 #: and the whole document as stored (compact JSON, UTF-8) in bytes.
 MAX_DETAILS_NOTES = 20_000
@@ -180,6 +183,16 @@ MEASURES: tuple[Measure, ...] = ("steps", "run")
 #: means no count: 1 to MAX_RECOVERY_COUNT.
 RECOVERY_MAX = 3
 MAX_RECOVERY_COUNT = RECOVERY_MAX + 1
+#: How a food or a habit is answered each day (K424), kept apart from an exercise's `Measure`:
+#: `light` is good, in between or bad, and `count` a number against the item's `perDay`. Absent,
+#: the item is yes or no.
+type AnswerMeasure = Literal["light", "count"]
+ANSWER_MEASURES: tuple[AnswerMeasure, ...] = ("light", "count")
+#: Yes or no as a client writes it (K427). It is stored as no `measure`; a plan write whose item
+#: has no `measure` key at all keeps the saved one (`keep_measures`).
+YES_MEASURE = "yes"
+#: A count's number a day: 1 to a day's largest count.
+MIN_PER_DAY, MAX_PER_DAY = 1, MAX_COUNT
 #: A tracker's rest days (K218): each Monday to a 7-bit mask of its rest days, Monday in bit 0,
 #: as `rest_days` stores them. A week with no rest day is left out.
 type RestLog = dict[str, int]
@@ -883,15 +896,52 @@ def normalise_mobility(v: object) -> Item | None:
     return item
 
 
-def normalise_food(v: object) -> Item | None:
+def normalise_per_day(v: object) -> int:
+    """A count's number a day (K424): a whole number from MIN_PER_DAY to MAX_PER_DAY, past them
+    the nearest end, and 1 for anything that isn't a whole number."""
+    n = as_number(v)
+    if n is None or not n.is_integer():
+        return MIN_PER_DAY
+    return clamp(int(n), MIN_PER_DAY, MAX_PER_DAY)
+
+
+def normalise_unit(v: object) -> str | None:
+    """What a count counts (K424): text trimmed and cut to MAX_UNIT characters; None for anything
+    else or for nothing left. Trimmed again after the cut, so a stored unit reads as itself."""
+    if not isinstance(v, str):
+        return None
+    return js_trim(js_trim(v)[:MAX_UNIT]) or None
+
+
+def _normalise_answered(v: object, new_target: int) -> Item | None:
+    """A food's or a habit's item (K424): its goal, and its `measure` unless it is yes or no.
+    Only a count keeps `perDay` and `unit`. An exercise's measure is none here, and its other
+    fields drop out. Both sides are held to fixtures/measures.json."""
     if (
         not isinstance(v, dict)
         or not isinstance(v.get("id"), str)
         or not isinstance(v.get("name"), str)
     ):
         return None
-    target = clamp(to_int(v.get("target"), NEW_FOOD_TARGET), MIN_TARGET, MAX_TARGET)
-    return {"id": v["id"], "name": v["name"], "target": target}
+    target = clamp(to_int(v.get("target"), new_target), MIN_TARGET, MAX_TARGET)
+    out: Item = {"id": v["id"], "name": v["name"], "target": target}
+    measure = v.get("measure")
+    if measure in ANSWER_MEASURES:
+        out["measure"] = measure
+    if measure == "count":
+        out["perDay"] = normalise_per_day(v.get("perDay"))
+        unit = normalise_unit(v.get("unit"))
+        if unit is not None:
+            out["unit"] = unit
+    return out
+
+
+def normalise_food(v: object) -> Item | None:
+    return _normalise_answered(v, NEW_FOOD_TARGET)
+
+
+def normalise_habit(v: object) -> Item | None:
+    return _normalise_answered(v, NEW_HABIT_TARGET)
 
 
 type Normaliser = Callable[[object], Item | None]
@@ -902,6 +952,7 @@ KIND_NORMALISERS: dict[TypeId, Normaliser] = {
     CARDIO.id: normalise_cardio,
     FOOD.id: normalise_food,
     MOBILITY.id: normalise_mobility,
+    HABIT.id: normalise_habit,
 }
 #: Each of the first three trackers' item normaliser, through its kind.
 NORMALISERS: dict[Section, Normaliser] = {
@@ -1157,7 +1208,8 @@ def strict_kind_item(kind: TypeId, raw: object) -> StrictItem:
 
     Follows the web app's rules (`src/stores/planner.ts`): names are trimmed and may not be empty,
     and an exercise (strength or mobility) counts reps or seconds, not both, and has a group of
-    at most MAX_GROUP characters, or none. It also caps names at `MAX_NAME`.
+    at most MAX_GROUP characters, or none. A food's or a habit's `perDay` and `unit` need a count
+    (K424). It also caps names at `MAX_NAME`.
     """
     if not isinstance(raw, dict):
         return StrictItem(None, ["item is not an object"])
@@ -1176,6 +1228,8 @@ def strict_kind_item(kind: TypeId, raw: object) -> StrictItem:
     if kind in (STRENGTH.id, MOBILITY.id):
         problems += _measure_problems(raw)
         problems += _group_problems(raw.get("group"))
+    if TYPES[kind].great_only:
+        problems += _answer_problems(raw)
     if problems:
         return StrictItem(None, problems)
     item = KIND_NORMALISERS[kind]({**raw, "name": name})
@@ -1217,6 +1271,30 @@ def _measure_problems(raw: Mapping[str, Any]) -> list[str]:
     if reps > 0 and duration > 0:
         return ["give reps or seconds, not both"]
     return []
+
+
+def _answer_problems(raw: Mapping[str, Any]) -> list[str]:
+    """What a food's or a habit's measure gets wrong (K424): a measure that is none, `perDay` or
+    `unit` without a count, `perDay` out of its range, and a unit that isn't text or is over
+    MAX_UNIT characters. A `perDay` or `unit` of None is one not given."""
+    measure = raw.get("measure")
+    if measure is not None and measure != YES_MEASURE and measure not in ANSWER_MEASURES:
+        return ["measure must be yes, light or count"]
+    per_day, unit = raw.get("perDay"), raw.get("unit")
+    if measure != "count":
+        given = {"per_day": per_day is not None, "unit": unit is not None}
+        has = [word for word, yes in given.items() if yes]
+        return [f"only a count has {' and '.join(has)}: set measure to count"] if has else []
+    problems: list[str] = []
+    if per_day is not None and (
+        type(per_day) is not int or not MIN_PER_DAY <= per_day <= MAX_PER_DAY
+    ):
+        problems.append(f"per_day must be a whole number from {MIN_PER_DAY} to {MAX_PER_DAY}")
+    if unit is not None and not isinstance(unit, str):
+        problems.append("unit must be text")
+    elif unit is not None and len(js_trim(unit)) > MAX_UNIT:
+        problems.append(f"unit is over {MAX_UNIT} characters")
+    return problems
 
 
 def is_mark(v: object) -> TypeIs[Mark]:
@@ -1325,12 +1403,27 @@ def week_goal_of(item: Mapping[str, Any], days: Mapping[str, Mapping[str, DayVal
     return week_goal_from([*targets, own])
 
 
-#: The tracker kinds whose items count sets (K198).
+#: The kinds whose items have a measure (K424): food and habits.
+MEASURED_KINDS: tuple[TypeId, ...] = tuple(t.id for t in TYPES.values() if t.great_only)
+
+
+def mark_counts(kind: TypeId, mark: str | None) -> bool:
+    """Whether a day's mark counts towards a goal (K425): only a great one, in any drawing, on
+    food and habits, and every mark on the other kinds. The kind decides, not the item's measure.
+    A day that doesn't count is still answered when it has a mark: ask `mark is not None`."""
+    if mark is None:
+        return False
+    return not TYPES[kind].great_only or mark.split("-")[0] == "great"
+
+
+#: The tracker kinds whose items count sets (K198). A food's or a habit's count is no set, and a
+#: run is only on these kinds.
 COUNTED_KINDS: tuple[TypeId, ...] = (STRENGTH.id, MOBILITY.id)
 
 
 def is_recovery(item: Mapping[str, object] | None) -> bool:
-    """Whether `item` is a run (K238-K241), whose day's count is recovery days + 1."""
+    """Whether `item`, an exercise, is a run (K238-K241), whose day's count is recovery days + 1.
+    Ask only of COUNTED_KINDS."""
     return item is not None and item.get("measure") == "run"
 
 
@@ -1340,12 +1433,17 @@ def is_steps(item: Mapping[str, object] | None) -> bool:
 
 
 def counted_sets(kind: str, item: Mapping[str, object] | None) -> int:
-    """The sets a day of `item` counts against (K198, K207): its sets when it has 1 or more on a
-    strength or mobility tracker, timed, by reps or by steps, else 0, as the app's `countedSets`
-    (`fixtures/counted-sets.json` holds both to the same cases). 0 means the item never keeps a
-    count. A run counts 1 (K238-K241), so its day is always `great-solid`, and its count is
-    recovery days + 1 (`recovery_days`)."""
-    if kind not in COUNTED_KINDS or item is None:
+    """The number a day of `item` counts against (K198, K207): its sets when it has 1 or more on a
+    strength or mobility tracker, timed, by reps or by steps, and a count's `perDay` on a food or
+    habit tracker (K424), else 0, as the app's `countedSets` (`fixtures/counted-sets.json` and
+    `fixtures/measures.json` hold both to the same cases). 0 means the item never keeps a count.
+    A run counts 1 (K238-K241), so its day is always `great-solid`, and its count is recovery
+    days + 1 (`recovery_days`)."""
+    if item is None:
+        return 0
+    if kind in MEASURED_KINDS:
+        return normalise_per_day(item.get("perDay")) if item.get("measure") == "count" else 0
+    if kind not in COUNTED_KINDS:
         return 0
     if is_recovery(item):
         return 1
@@ -1360,7 +1458,8 @@ def keeps_count(kind: str, item: Mapping[str, object] | None, count: int) -> boo
         return True
     if not counted_sets(kind, item):
         return False
-    return count <= (MAX_RECOVERY_COUNT if is_recovery(item) else MAX_COUNT)
+    run = kind in COUNTED_KINDS and is_recovery(item)
+    return count <= (MAX_RECOVERY_COUNT if run else MAX_COUNT)
 
 
 def recovery_days(counts: Sequence[int]) -> list[int | None]:
@@ -1468,13 +1567,58 @@ def normalise_plans(kind: TypeId, v: object) -> Plans:
 
 
 #: The fields that follow the day (D2), by kind, in the order the stored form keeps them. An
-#: item's name, group and measure, and which items the week has, stay the same all week.
+#: item's name, group, measure and unit, and which items the week has, stay the same all week.
 DAY_FIELDS: dict[TypeId, tuple[str, ...]] = {
     STRENGTH.id: ("sets", "reps", "duration", "perSide", "weight", "target"),
     MOBILITY.id: ("sets", "reps", "duration", "perSide", "target"),
     CARDIO.id: ("duration", "distance", "target"),
-    FOOD.id: ("target",),
+    FOOD.id: ("perDay", "target"),
+    HABIT.id: ("perDay", "target"),
 }
+
+
+def keep_measures(
+    kind: TypeId, raw_items: Sequence[Any], shown: Sequence[Item]
+) -> tuple[list[Any], frozenset[str]]:
+    """A client's items with the measures an older tab would erase (K427), and the ids kept.
+
+    Code from before measures drops `measure`, `perDay` and `unit`, so a food or a habit sent
+    with no `measure` key takes all three from the item of its id in `shown`, the items the week
+    shows, whatever `perDay` or `unit` it has itself. One sent with `measure` is as sent, `yes`
+    included, and one `shown` lacks is yes or no. An exercise's items are as sent."""
+    if not TYPES[kind].great_only:
+        return list(raw_items), frozenset()
+    saved = {it["id"]: it for it in shown if it.get("measure") in ANSWER_MEASURES}
+    out: list[Any] = []
+    kept: set[str] = set()
+    for raw in raw_items:
+        if isinstance(raw, dict) and "measure" not in raw and isinstance(raw.get("id"), str):
+            item = saved.get(raw["id"])
+            if item is not None:
+                rest = {k: v for k, v in raw.items() if k not in ("perDay", "unit")}
+                raw = rest | {k: item[k] for k in ("measure", "perDay", "unit") if k in item}
+                kept.add(item["id"])
+        out.append(raw)
+    return out, frozenset(kept)
+
+
+def keep_per_day(
+    raw_days: Mapping[str, object], saved: PlanDays, kept: frozenset[str]
+) -> dict[str, object]:
+    """A client's day values with the saved `perDay` of each item in `kept` (`keep_measures`,
+    K427): the code that dropped the item's `perDay` dropped its days' too. A `perDay` sent stays
+    as sent."""
+    out: dict[str, object] = dict(raw_days)
+    for day, entries in saved.items():
+        for item_id, values in entries.items():
+            if item_id not in kept or "perDay" not in values:
+                continue
+            on_day = out.get(day, {})
+            sent = on_day.get(item_id, {}) if isinstance(on_day, dict) else None
+            if isinstance(on_day, dict) and isinstance(sent, dict):
+                out[day] = {**on_day, item_id: {"perDay": values["perDay"], **sent}}
+    return out
+
 
 #: A key a JSON path names after a dot; any other is quoted, as `programme.json_path` does.
 _PLAIN_KEY_RE = re.compile(r"[A-Za-z0-9_*-]+")

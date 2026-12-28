@@ -12,9 +12,8 @@ import {
   EXERCISE_CYCLE,
   EXERCISE_FILLED_CYCLE,
   EXERCISE_KIND_CYCLE,
-  FOOD_CYCLE,
-  FOOD_FILLED_CYCLE,
-  FOOD_KIND_CYCLE,
+  LIGHT_CYCLE,
+  YES_CYCLE,
   markOf,
   metDays,
   nextMark,
@@ -53,13 +52,13 @@ describe('tracker helpers', () => {
     expect(isDone(week, 'a', 1)).toBe(true)
     expect(isDone(week, 'a', 2)).toBe(false)
     expect(isDone(week, 'c', 0)).toBe(false)
-    expect(totalFor(week, 'a')).toBe(2)
-    expect(totalFor(week, 'c')).toBe(0)
+    expect(totalFor('strength', week, 'a')).toBe(2)
+    expect(totalFor('strength', week, 'c')).toBe(0)
   })
 
   it('counts per day and in total over listed items only', () => {
-    expect(dayCounts(items, week)).toEqual([2, 1, 0, 0, 0, 0, 0])
-    expect(grandTotal(items, week)).toBe(3)
+    expect(dayCounts('strength', items, week)).toEqual([2, 1, 0, 0, 0, 0, 0])
+    expect(grandTotal('strength', items, week)).toBe(3)
   })
 
   it('meets a goal only when it is above zero and reached', () => {
@@ -67,12 +66,12 @@ describe('tracker helpers', () => {
     expect(goalMet(3, 2)).toBe(true)
     expect(goalMet(1, 2)).toBe(false)
     expect(goalMet(1, 0)).toBe(false)
-    expect(goalsMet(items, week)).toBe(1)
+    expect(goalsMet('strength', items, week)).toBe(1)
   })
 
   it('meets a day when its count reaches the day’s target (K30, K57)', () => {
     expect(metDays([0, 1, 2, 3, 4, 0, 2], 2)).toEqual([false, false, true, true, true, false, true])
-    expect(metDays(dayCounts(items, week), 1)).toEqual([
+    expect(metDays(dayCounts('strength', items, week), 1)).toEqual([
       true,
       true,
       false,
@@ -102,7 +101,7 @@ describe('tracker helpers', () => {
     ])
   })
 
-  it('steps exercises through each squiggle’s three kinds, and foods through green in each', () => {
+  it('steps exercises through each squiggle’s three kinds', () => {
     // Drawing first (K17): green, yellow and red in the zigzag, then the hatch (K141).
     expect(EXERCISE_CYCLE).toEqual(MARKS.filter((m) => markDrawing(m) !== 'solid'))
     expect(nextMark(null, EXERCISE_CYCLE)).toBe('great')
@@ -111,54 +110,37 @@ describe('tracker helpers', () => {
     // A solid fill from before the split shows as the zigzag, and steps on from its kind.
     expect(nextMark('great-solid', EXERCISE_CYCLE)).toBe('partial')
     expect(nextMark('missed-solid', EXERCISE_CYCLE)).toBe('great-hatch')
-    expect(FOOD_CYCLE).toEqual(['great', 'great-hatch'])
-    expect(nextMark(null, FOOD_CYCLE)).toBe('great')
-    expect(nextMark('great', FOOD_CYCLE)).toBe('great-hatch')
-    expect(nextMark('great-hatch', FOOD_CYCLE)).toBeNull()
-    // A food marked another way (an import, say) clears on the next press.
-    expect(nextMark('partial', FOOD_CYCLE)).toBeNull()
   })
 
   it('steps Filled in through the solid fill’s kinds once (K141)', () => {
     expect(EXERCISE_FILLED_CYCLE).toEqual(['great-solid', 'partial-solid', 'missed-solid'])
-    expect(FOOD_FILLED_CYCLE).toEqual(['great-solid'])
     expect(nextMark(null, EXERCISE_FILLED_CYCLE)).toBe('great-solid')
     expect(nextMark('partial-solid', EXERCISE_FILLED_CYCLE)).toBe('missed-solid')
     expect(nextMark('missed-solid', EXERCISE_FILLED_CYCLE)).toBeNull()
     // A squiggle steps on from its kind: it is drawn filled in already.
     expect(nextMark('great', EXERCISE_FILLED_CYCLE)).toBe('partial-solid')
     expect(nextMark('partial-hatch', EXERCISE_FILLED_CYCLE)).toBe('missed-solid')
-    expect(nextMark(null, FOOD_FILLED_CYCLE)).toBe('great-solid')
-    expect(nextMark('great-hatch', FOOD_FILLED_CYCLE)).toBeNull()
   })
 
   it('steps a tick or face set through the plain kinds once (K21)', () => {
     expect(EXERCISE_KIND_CYCLE).toEqual(['great', 'partial', 'missed'])
-    expect(FOOD_KIND_CYCLE).toEqual(['great'])
     expect(nextMark(null, EXERCISE_KIND_CYCLE)).toBe('great')
     expect(nextMark('great', EXERCISE_KIND_CYCLE)).toBe('partial')
     expect(nextMark('partial', EXERCISE_KIND_CYCLE)).toBe('missed')
     expect(nextMark('missed', EXERCISE_KIND_CYCLE)).toBeNull()
-    expect(nextMark(null, FOOD_KIND_CYCLE)).toBe('great')
-    expect(nextMark('great', FOOD_KIND_CYCLE)).toBeNull()
   })
 
   it('steps a squiggle drawing on from its kind in a symbol set', () => {
     expect(nextMark('great-solid', EXERCISE_KIND_CYCLE)).toBe('partial')
     expect(nextMark('partial-hatch', EXERCISE_KIND_CYCLE)).toBe('missed')
     expect(nextMark('missed-solid', EXERCISE_KIND_CYCLE)).toBeNull()
-    expect(nextMark('great-hatch', FOOD_KIND_CYCLE)).toBeNull()
-    expect(nextMark('partial', FOOD_KIND_CYCLE)).toBeNull()
   })
 
   it('picks the cycle for the item and the mark set', () => {
     expect(cycleFor('strength', 'squiggles')).toBe(EXERCISE_CYCLE)
-    expect(cycleFor('food', 'squiggles')).toBe(FOOD_CYCLE)
     expect(cycleFor('strength', 'filled')).toBe(EXERCISE_FILLED_CYCLE)
-    expect(cycleFor('food', 'filled')).toBe(FOOD_FILLED_CYCLE)
     for (const set of ['ticks', 'stamped-ticks', 'faces', 'stamped-faces'] as const) {
       expect(cycleFor('strength', set)).toBe(EXERCISE_KIND_CYCLE)
-      expect(cycleFor('food', set)).toBe(FOOD_KIND_CYCLE)
     }
   })
 
@@ -185,7 +167,7 @@ describe('recommendedLeft (K415)', () => {
     marks: (Mark | null)[],
     { target = 2, rest = [] as boolean[], days = ['wed', 'sat'] as Weekday[] } = {},
   ) =>
-    recommendedLeft({ ...item, target }, { pu: marks }, {}, days, rest)
+    recommendedLeft('strength', { ...item, target }, { pu: marks }, {}, days, rest)
       .flatMap((on, i) => (on ? [WEEKDAYS[i]!] : []))
       .join(' ')
 
@@ -213,7 +195,7 @@ describe('recommendedLeft (K415)', () => {
   })
 
   it('reads a week with no log at all', () => {
-    expect(recommendedLeft(item, {}, {}, ['mon'])).toEqual([
+    expect(recommendedLeft('strength', item, {}, {}, ['mon'])).toEqual([
       true,
       false,
       false,

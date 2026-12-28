@@ -26,7 +26,7 @@ from tracker_api.data import (
     put_settings,
     set_tick,
 )
-from tracker_api.types import TypeId
+from tracker_api.types import SECTION_TYPES, TypeId
 from tracker_api.validate import (
     MAX_NOTES,
     ExportData,
@@ -177,7 +177,8 @@ def test_fixture_rules(name: str, case: dict[str, Any]) -> None:
     # Only a week's own plan has day values; a carried week reads its items all week.
     days = case.get("days", {}).get(case["week"], {})
 
-    counts = insights.day_counts(items, week_log)
+    kind = SECTION_TYPES[section].id
+    counts = insights.day_counts(kind, items, week_log)
     assert counts == expected["dayCounts"]
     # A section with no daily target (cardio, K90) meets no day, as its screen shows none green.
     target = case["dailyTarget"]
@@ -187,16 +188,16 @@ def test_fixture_rules(name: str, case: dict[str, Any]) -> None:
     # The week's rest days (K218) from its mask; met stays marks-only, whatever they are (K219).
     rest = insights.rest_in(case.get("rest", {}).get(case["week"], 0))
     assert rest == expected.get("rest", [False] * 7)
-    assert insights.goals_met(items, week_log, days) == expected["goalsMet"]
+    assert insights.goals_met(kind, items, week_log, days) == expected["goalsMet"]
     assert [
         {
             "id": it["id"],
             "name": it["name"],
             # The week's goal from its days' targets (D3); an item's own with no day values.
             "target": week_goal_of(it, days),
-            "done": insights.total_for(week_log, it["id"]),
+            "done": insights.total_for(kind, week_log, it["id"]),
             "goalMet": insights.goal_met(
-                insights.total_for(week_log, it["id"]), week_goal_of(it, days)
+                insights.total_for(kind, week_log, it["id"]), week_goal_of(it, days)
             ),
             # The week's own note, by the details source rule (D2), never the plan's.
             "notes": fixture_notes(case, it["id"]),
@@ -641,8 +642,8 @@ def test_default_items_match_the_web_app() -> None:
 
 def test_a_short_days_list_counts_its_days_only() -> None:
     items = [{"id": "a", "name": "A", "target": 1}]
-    assert insights.day_counts(items, {"a": ["great"]}) == [1, 0, 0, 0, 0, 0, 0]
-    assert insights.total_for({}, "a") == 0
+    assert insights.day_counts("strength", items, {"a": ["great"]}) == [1, 0, 0, 0, 0, 0, 0]
+    assert insights.total_for("strength", {}, "a") == 0
 
 
 @pytest.mark.parametrize(

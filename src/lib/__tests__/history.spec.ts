@@ -42,6 +42,7 @@ const LOG: Log = {
 
 function history(id = 'ks', week = '2026-10-26', fallback: Tracked[] = []): RecentWeek[] {
   return itemHistory({
+    kind: 'strength',
     plans: PLANS,
     log: LOG,
     id,
@@ -135,6 +136,7 @@ describe('itemHistory', () => {
       '2026-10-12': { pu: [G, _, _, _, _, _, _] },
     }
     const weeks = itemHistory({
+      kind: 'strength',
       plans,
       log,
       // A count on an empty day (Tuesday) is not drawn.
@@ -164,6 +166,7 @@ describe('itemHistory', () => {
       '2026-10-19': { pu: [_, _, G, G, G, G, _] },
     }
     const weeks = itemHistory({
+      kind: 'strength',
       plans,
       log,
       days,
@@ -182,6 +185,7 @@ describe('itemHistory', () => {
     // 2 sets on Monday and Tuesday, 3 from Wednesday.
     const days = { '2026-10-19': { '0': { pu: { sets: 2 } }, '1': { pu: { sets: 2 } } } }
     const weeks = itemHistory({
+      kind: 'strength',
       plans,
       log: {
         '2026-10-26': { pu: ['partial-solid', _, _, _, _, _, _] },
@@ -205,6 +209,7 @@ describe('itemHistory', () => {
   it('marks a run’s counted week as days of recovery, and a week of reps not (K240)', () => {
     const run = { id: 'rn', name: 'Run', measure: 'run', reps: 0, target: 3 } as Tracked
     const weeks = itemHistory({
+      kind: 'strength',
       plans: { '2026-10-19': [run] },
       log: { '2026-10-19': { rn: ['great-solid', _, 'great-solid', 'great-solid', _, _, _] } },
       counts: { '2026-10-19': { rn: [1, 0, 4, 9, 0, 0, 0] } },
@@ -219,6 +224,7 @@ describe('itemHistory', () => {
       recovery: true,
     })
     const reps = itemHistory({
+      kind: 'strength',
       plans: { '2026-10-19': [{ ...PU, sets: 2 } as Tracked] },
       log: { '2026-10-19': { pu: ['great-solid', _, _, _, _, _, _] } },
       counts: { '2026-10-19': { pu: [2, 0, 0, 0, 0, 0, 0] } },
@@ -232,6 +238,7 @@ describe('itemHistory', () => {
 
   it('shows a week with no log as seven empty boxes', () => {
     const weeks = itemHistory({
+      kind: 'strength',
       plans: PLANS,
       log: {},
       id: 'pu',
@@ -246,6 +253,7 @@ describe('itemHistory', () => {
   it('shows only the weeks since the item first appeared in a plan', () => {
     const plans = { '2026-10-12': [PU], '2026-10-19': [KS, PU] }
     const weeks = itemHistory({
+      kind: 'strength',
       plans,
       log: LOG,
       id: 'ks',
@@ -258,6 +266,7 @@ describe('itemHistory', () => {
 
   it('reads the default plan when no week has a plan of its own', () => {
     const weeks = itemHistory({
+      kind: 'strength',
       plans: {},
       log: {},
       id: 'pu',

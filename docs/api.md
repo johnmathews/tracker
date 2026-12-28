@@ -80,7 +80,8 @@ that shows the item. They are in the edit tools' words, each only when the item 
   or else `reps`; `per_side`, true for one done on each side; and `weight_kg`. A run has only its
   `weight_kg`, as its row shows only its weight, with no amount chip (K354).
 - A cardio item: its session, `seconds` and `distance_km`, as above.
-- A food has none.
+- A food or a habit: `per_day` when it is a count (K424), beside its `measure` and `unit`. Yes or no
+  and a traffic light have none.
 
 They are the values on the week's last day, Sunday's, which are the week's items. A week whose
 amounts or goals change during the week (§3, Day values) also gives `changes` (`changes_of`): the
@@ -129,8 +130,10 @@ The rules are ports of the web app's:
   else the latest earlier one, else the earliest (§3, item details). A row holding `{}` is the
   week's own. Its cases are in `fixtures/insights/details-source/`.
 - `total_for`, `day_counts`, `goal_met`, `goals_met` and `met_days` are `src/lib/tracker.ts`'s.
-  Every mark counts towards a goal, a missed day included. A goal of 0 is never met. Only the
-  items the week shows count. A day is met when its count reaches the tracker's daily target.
+  The tracker's kind decides which marks count (`validate.mark_counts`, K425). On strength, cardio
+  and mobility every mark counts towards a goal, a missed day included. On food and habits
+  (`great_only` in `types.py`) only a great day counts, in any drawing. A goal of 0 is never met.
+  Only the items the week shows count. A day is met when its count reaches the tracker's daily target.
 - `validate.day_items` is `dayItems` (`src/lib/plans.ts`): the week's items as they stand on a
   day, 0 (Monday) to 6, with the week's day values (§3, Day values) laid over them. Sunday's are
   the items themselves. A week that shows another week's plan (carried forward) has no day values
@@ -170,7 +173,12 @@ Every reader keeps these rules:
   read each week's own. `goals` reads today's week's. `item_history` gives the note of its range's
   last week, which is today's.
 - A reader reads only `user_id`'s rows and writes nothing.
-- A `missed` day counts in `done` and shows in `missed`. Read `goal_met` beside the kind counts.
+- `done` is the days that count (K425). A `missed` day counts in `done` on strength, cardio and
+  mobility, and not on food or habits. It shows in `missed` on every kind. A day's `count`, `met`
+  and the met-day fields follow the same rule. Read `goal_met` beside the kind counts.
+- A food's or a habit's `measure` is `light` or `count`, and a count has `per_day` and, when it has
+  one, `unit` (K424). Without `measure` it is yes or no. `week_summary`, `weeks`, `goals` and each
+  week of `item_history` give them. A count's numbers are in `counts`.
 
 ## 2. Data model
 
@@ -212,7 +220,8 @@ working cookie or link. Times are Unix seconds. The theme is not stored: it belo
 **Marks.** Each day of a tick row is empty or holds one mark: a kind (`great`, `partial` or
 `missed`) in one of three drawings. The zigzag is the plain kind; the solid and the hatch add
 theirs: `great-solid`, `missed-hatch` (K17). `days` has a bit for every marked day, so it alone
-says which days count. `partial` and `missed` are disjoint subsets of it, and a day in neither is
+says which days are marked. Which marks count towards a goal depends on the tracker's kind (§1.1).
+`partial` and `missed` are disjoint subsets of it, and a day in neither is
 `great`; `solid` and `hatch` are disjoint subsets too, and a day in neither is the zigzag.
 
 **Counted sets** (K198, K207). On a strength or mobility tracker, a press on an item with 1 or
@@ -225,6 +234,13 @@ mid-week (§3, Day values) judges Monday by Monday's sets (`validate.day_items`)
 write, `mark_day` and the import alike. The tick write and the import drop any other count and keep the
 mark. Every reader of marks reads the masks alone, so the count changes nothing they see.
 
+**A count's number** (K424). A food or a habit whose `measure` is `count` is a counted day too. Its
+`perDay` stands in for the sets: `partial-solid` below it, `great-solid` at it. `counted_sets`
+gives `perDay` for such an item and 0 for every other food and habit. The number is in `counts`,
+by the same rules. A change of `measure` keeps the marks. The item lives inside
+`plans.items_json` and a tracker's `kind` has no CHECK, so measures and the `habit` kind needed no
+migration.
+
 **A run's days of recovery** (K240). A run (`measure: "run"`) counts as one set, so its day is
 always `great-solid`. Its count is the days of recovery plus one, 1 to 4, since 0 is no count;
 `validate.recovery_days` takes the one away for every reader, and a count above 4 is dropped
@@ -233,7 +249,7 @@ with the mark kept. **Steps** (`measure: "steps"`, K238) count sets exactly as r
 **Groups** (K277). A strength or mobility item may carry `group`, 1 to 40 characters once trimmed
 (`validate.normalise_group`, `MAX_GROUP`), which folds the items that share it, case aside, under
 one row in the app's week. It lives in the item, inside `plans.items_json`, so it needed no
-migration. Cardio and food items drop it, and a blank, over-long or non-text group drops out as the
+migration. Cardio, food and habit items drop it, and a blank, over-long or non-text group drops out as the
 app drops it. A group's items stay together in the plan: the moves that make a group keep them so.
 
 The schema version lives in `PRAGMA user_version`, and `db.migrate` applies each step in order at
@@ -524,7 +540,7 @@ settings, today, runs}`, plus the keys of the version 5 state, below:
   carry `notes`. `revs` maps each planned week to its revision. `rest` maps each Monday with a rest
   day to its mask, 1 to 127, Monday in bit 0 (K218): `{"2026-10-19": 4}` makes Wednesday a rest
   day. A week with none is absent, and a tracker with none has `{}`. `counts` maps each week, then
-  item id, to its seven counted sets (K198), 0 for a day without one. Only rows with a count are
+  item id, to its seven counted sets (K198) or a count's numbers (K424), 0 for a day without one. Only rows with a count are
   in it, and a tracker with none has no `counts` key. `days` maps each week with day values to
   them, in the shape `PUT /plans` takes (Plans, below), read against the week's items. A week
   with none is absent, and a tracker with none has no `days` key.
@@ -558,17 +574,21 @@ keys. Plan items differ by kind:
 - a cardio item (K90) is `{id, name, duration?, distance?, target}`. `duration` is the whole
   session in seconds, 1 to 86,400. `distance` is km, 0.01 to 1,000, rounded to two places as a
   weight is. Each is left out when not set, and an exercise's fields drop;
-- a food is `{id, name, target}`.
+- a food or a habit (K424, K426) is `{id, name, target, measure?, perDay?, unit?}`. `measure` is
+  `light` (a traffic light) or `count`, and left out for yes or no. Only a count has `perDay`, a
+  whole number from 1 to 20 (1 when missing or not a whole number), and `unit`, 1 to 20 characters
+  once trimmed, left out for none. A longer unit is cut. An exercise's fields and measures drop.
+  `fixtures/measures.json` holds the app and the API to the same cases.
 
 `settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, uiSize?, wheelClicks?, groupLayout?, recommendedColour?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
 
-- `kind` is `strength`, `cardio`, `food` or `mobility` (`types.py`). It is set once.
+- `kind` is `strength`, `cardio`, `food`, `mobility` or `habit` (`types.py`). It is set once.
 - `name` is 1 to 60 characters, trimmed, and need not be unique.
 - `position` is a sort key from 0 to 10,000. The week shows trackers by position, then by id.
-- `dailyTarget` is 1 to 8 for a kind with a daily goal (strength, food, mobility) and null for
+- `dailyTarget` is 1 to 8 for a kind with a daily goal (strength, food, mobility, habit) and null for
   cardio.
 - `startWeek` is the Monday of the week the tracker was created in, null for the first three.
   `endWeek` is the first week it no longer shows in, null while it is live.
@@ -579,7 +599,7 @@ A tracker shows in the week whose Monday is W when `startWeek <= W` (or it is nu
 view, the Claude tools and Ask. Each account has at most 100 trackers, ended ones included.
 
 `POST /trackers` takes `{name, kind}`. The tracker goes after the account's others, empty, with
-its kind's default daily target (3 for strength and mobility, 2 for food) and `startWeek` the
+its kind's default daily target (3 for strength and mobility, 2 for food and habit) and `startWeek` the
 Monday of
 `week` (any day of it, `YYYY-MM-DD`), or of today's week in `TIMEZONE` without one. A client that
 makes the id itself (`newId`: 1 to 64 letters, digits, `-` or `_`, not `__proto__`) sends it as
@@ -749,8 +769,8 @@ at 3 × 12 on Monday and Tuesday and 3 × 15 from Wednesday is:
 
 - The fields that follow the day are a strength item's `sets`, `reps`, `duration`, `perSide`,
   `weight` and `target`; a mobility item's, the same without `weight`; a cardio item's
-  `duration`, `distance` and `target`; and a food's `target`. An item's name, group and measure,
-  and which items the week has, stay the same all week.
+  `duration`, `distance` and `target`; and a food's or a habit's `perDay` and `target`. An item's
+  name, group, measure and unit, and which items the week has, stay the same all week.
 - A field the item leaves out is 0 on a day, or `false` for `perSide`: `{"weight": 0}` is a day
   without weight, and `{"sets": 0}` a day without sets.
 - Each value is a number, or true or false for `perSide`. It is normalised as the item's own field
@@ -763,7 +783,8 @@ at 3 × 12 on Monday and Tuesday and 3 × 15 from Wednesday is:
   `add_item` and `remove_item`, can't erase them. They are read again against the new items: an
   item the write removes loses its day values, and a value now equal to the item's drops out. The
   MCP's `update_item` sends `days` with its change (§3.1).
-- A body with `days` replaces them, and `{}` clears them.
+- A body with `days` replaces them, and `{}` clears them. A `perDay` is the exception on an item
+  whose measure the server kept (Measures and older tabs, below).
 - A `days` that isn't an object (null included), a day other than `"0"` to `"5"`, an item id the
   week's items lack, a field the item's kind doesn't change by day, or a value of the wrong type
   gets 400 `{"error": "invalid", "errors": [{"path": "days.6", "message": "…"}]}`, each problem
@@ -773,21 +794,48 @@ at 3 × 12 on Monday and Tuesday and 3 × 15 from Wednesday is:
   so a value the items no longer take is not read. A programme tracker's rows never hold day
   values.
 
+**Measures and older tabs** (K427). A tab on code from before measures drops `measure`, `perDay` and
+`unit`, so its next plan write would erase them. The server keeps them (`validate.keep_measures`):
+
+- A food or a habit sent with no `measure` key keeps the saved `measure`, `perDay` and `unit` of the
+  item with its id. They come from the week's own plan, else from the plan the week shows. A
+  `perDay` or `unit` sent without `measure` is not read.
+- When such a body has `days`, the item's saved `perDay` by day is kept too, unless the body gives
+  that day a `perDay`.
+- `"measure": "yes"` makes the item yes or no. It is stored as no `measure`. So a client that knows
+  measures sends `measure` on every food and habit.
+- An item the week doesn't show is new, and is yes or no without `measure`.
+- The conflict check compares the items after this step.
+- Only `PUT /plans` does this. In an import, and in the MCP's edits, no `measure` is yes or no.
+
+The same food in each measure, as sent and then as `GET /state` gives it:
+
+```json
+{ "id": "w", "name": "Water", "target": 7, "measure": "yes" }
+{ "id": "w", "name": "Water", "target": 7 }
+
+{ "id": "w", "name": "Water", "target": 7, "measure": "light" }
+{ "id": "w", "name": "Water", "target": 7, "measure": "light" }
+
+{ "id": "w", "name": "Water", "target": 7, "measure": "count", "perDay": 5, "unit": "cups" }
+{ "id": "w", "name": "Water", "target": 7, "measure": "count", "perDay": 5, "unit": "cups" }
+```
+
 **Ticks** set or clear one day for one item (an item id of 1 to 128 characters), so two devices
 marking different days never collide. `day` is 0 (Monday) to 6. The body is `{"mark": m}`, where
 `m` is one of the nine marks (`great`, `partial-solid`, `missed-hatch` …) or null (clear the
-day). An optional `sets`, a whole number from 1 to 20, is the day's counted sets (K198). Sent
+day). An optional `sets`, a whole number from 1 to 20, is the day's counted sets (K198), or a count's number (K424). Sent
 beside a mark, it replaces the day's count. Left out or null, it clears the day's count, and so
 does a null mark. A `sets` beside a null mark, or one that is not a whole number from 1 to 20 (a
 boolean included), gets 400 `invalid`. The server keeps a count only on a strength or mobility item with 1 or more
-sets on that day in the plan its week shows (its day values included, Day values above), or on a run from 1 to 4 (K200, K207, K240): any other `sets` is dropped and the mark kept, with no
+sets on that day in the plan its week shows (its day values included, Day values above), on a run from 1 to 4, or on a food or a habit that is a count (K200, K207, K240, K424): any other `sets` is dropped and the mark kept, with no
 error. The response is
 `{"days": [...], "counts": [...]}`: the item's seven marks and its seven counts, 0 for a day
 without one. A run's counts are as stored, days of recovery plus one. The old `{"done": bool}` body, from a
 tab or a queued write from before marks had kinds, still works: true is `great`, false clears.
 A `mark` key is read first; any other value of it, or a `done` that is not a boolean, gets 400
 `invalid`. The app sends both keys (`{"mark": m, "done": m !== null}`), so an API from
-before marks had kinds, still running during a deploy, saves the day as done rather than refusing it. The server stores any mark in either section; only the client keeps foods to `great`.
+before marks had kinds, still running during a deploy, saves the day as done rather than refusing it. The server stores any mark on any kind; the client and `mark_day` keep a food or a habit to the marks its measure has.
 On a programme tracker the lock applies (§3.4): a day before yesterday gets 409
 `{"error": "locked-day", "date": "2026-11-16"}`, yesterday's mark is recorded as late, and each
 mark also goes into `mark_events`, with the day's count in `sets` (NULL for none).
@@ -1135,9 +1183,10 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   9999), `seconds` (0 to 3600), `per_side`, `weight_kg` (0 to 500), `times_a_week` (0 to 7),
   `group` (up to 40 characters, K277) and `note` (up to 20,000 characters). A mobility item (K126) has the same without `weight_kg`;
   its `seconds` is a hold's. A cardio item (K90) has `name`, `seconds` (the whole
-  session's, 0 to 86,400), `distance_km` (0 to 1,000), `times_a_week` and `note`. A food has
-  `name`, `times_a_week` and `note`. They are stored as `name`, `sets`, `reps`, `duration`,
-  `perSide`, `weight`, `distance`, `target`, `group` and `notes`; `edits.WORDS` holds that mapping, and
+  session's, 0 to 86,400), `distance_km` (0 to 1,000), `times_a_week` and `note`. A food or a habit has
+  `name`, `measure`, `per_day` (1 to 20), `unit` (up to 20 characters), `times_a_week` and `note`
+  (K424). They are stored as `name`, `sets`, `reps`, `duration`,
+  `perSide`, `weight`, `distance`, `perDay`, `unit`, `target`, `group` and `notes`; `edits.WORDS` holds that mapping, and
   `edits.TYPE_WORDS` each kind's fields. A field another kind has is refused by name, as
   `reps: a cardio item has no reps; it has name, seconds, distance_km, times_a_week, note`. A 0,
   or an empty `note`, clears the field.
@@ -1153,7 +1202,8 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   exercise (strength or mobility) counts reps or
   seconds, not both: giving `seconds` to an exercise with reps sets its reps to 0, and giving
   `reps` drops its seconds. Names are trimmed, may not be empty, and are capped at 80 characters.
-  A new exercise's `times_a_week` is 3, as is a new cardio item's and a new food's.
+  A new exercise's `times_a_week` is 3, as is a new cardio item's and a new food's. A new habit's
+  is 7.
 - **`mark_day` counts sets** (K198, K207). `sets`, 1 to 20, is for a strength or mobility item
   with 1 or more sets on that day in that week's plan; any other item refuses it by name. The count sets the mark:
   `great-solid` once it reaches the item's sets that day (§3, Day values), `partial-solid` below them. `mark` may then be
@@ -1162,20 +1212,30 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
 - **`mark_day` counts a run's days of recovery** (K240). `recovery_days`, 0 to 3, is for a run
   alone, stored plus one; a run refuses `sets`. The readers give a run's `recovery_days` in place
   of `counts`.
-- **`measure`** (K238, K239) on `add_item` and `update_item`: `reps`, `time`, `steps` or `run`.
+- **`mark_day` takes the marks a food's or a habit's measure has** (K424). Yes or no takes `great` and
+  `missed`. A traffic light takes `great`, `partial` and `missed`. Each may have any drawing. A
+  count takes its number in `sets`, 1 to 20, by the rules of counted sets with `per_day` for the
+  sets, and refuses a mark without a number. A mark the measure doesn't have is refused, and so is a
+  number on an item that is no count. Null clears any day.
+- **A food's or a habit's `measure`** (K424) on `add_item` and `update_item`: `yes`, `light` or `count`.
+  `per_day` and `unit` need a count and are refused by name on any other. A new count has
+  `per_day` 1 unless one is given. `yes` and `light` take the number and the unit away. An empty
+  `unit` clears it.
+- **An exercise's `measure`** (K238, K239) on `add_item` and `update_item`: `reps`, `time`, `steps` or `run`.
   Steps keep reps; a run drops sets, reps, seconds and per-side and refuses them in the same
   call; `time` needs `seconds`. The item stores `measure` only for steps and a run.
 - **`update_item` counts a change from a day** (§3, Day values). `from_date`, `YYYY-MM-DD`, is a
   day of `week`: by default today in the current week, and Monday in any other week. The fields
-  the call gives that follow the day (sets, reps, seconds, per-side, weight, distance and
-  `times_a_week`) take their new values from that day to Sunday, Sunday's in the week's items.
+  the call gives that follow the day (sets, reps, seconds, per-side, weight, distance, `per_day`
+  and `times_a_week`) take their new values from that day to Sunday, Sunday's in the week's items.
   The days before keep the values they had, stored as the week's day values. Monday changes the
   whole week and clears those fields' day values. A field the call leaves out keeps each day's
   own value, so a change made earlier from another day stays. A field the call gives runs to
   Sunday even when the day already has that value; the app's `changeFrom` (src/lib/plans.ts)
   moves only the fields whose value differs, since its form shows them all. Otherwise the two
-  make the same change. The name, group and measure stay the week's whatever the day, and a note
-  goes to the current week (above). The write sends the week's day values with its items, so the
+  make the same change. The name, group, measure and unit stay the week's whatever the day, and a note
+  goes to the current week (above). When a food's or a habit's measure changes, its `per_day` is the
+  whole week's too (K424): an earlier day had none, and would read as 1. The write sends the week's day values with its items, so the
   stored days are exactly that change. Giving `reps` still sets seconds to 0 from that day, and
   `seconds` sets reps to 0, so no day has both. A date outside the week is refused with the
   week's dates: `from_date: 2026-10-26 is not in the week of 2026-10-19 to 2026-10-25; give a
@@ -1189,7 +1249,7 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
 - **`group`** (K277, K280) on `add_item` and `update_item`, for a strength or mobility item: up to 40
   characters. Joining a group puts the item at the top of it, spelled as the group already is; a
   group the week doesn't have yet starts where the item is (a new item goes on top). On
-  `update_item`, an empty `group` takes the item out of its group, to just after it. A food or a
+  `update_item`, an empty `group` takes the item out of its group, to just after it. A food, a habit or a
   cardio item refuses it, and so does a group over 40 characters. `week_summary` and `weeks` give
   each item's `group` when it has one, and `item_history` gives the latest group of the weeks it
   reads.
@@ -1197,8 +1257,8 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   four random base-36 characters. An id already used in the tracker is never reused.
 - **`mark_day`** marks one item on one date. The week is that date's Monday and the day its
   weekday. It may be in the future, as on screen. `mark` is one of the nine marks
-  (§2), or null to clear the day. An exercise, a mobility item and a cardio item take any of them. A food takes
-  only `great`, `great-solid` or `great-hatch`, the marks the app gives a food. An item the week does not show is refused.
+  (§2), or null to clear the day. An exercise, a mobility item and a cardio item take any of them. A food
+  or a habit takes the marks its measure has (above). An item the week does not show is refused.
 - **`set_rest_day`** makes one date a rest day in one tracker (`rest` true), or clears it (`rest`
   false), as pressing the day's name does in the app (K218, K221). `rest` is required and must be
   a boolean. The week is the date's Monday and must show the tracker, refused by `date` as for
@@ -1209,7 +1269,7 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   `architecture.md` §8): today and yesterday can be set or cleared, an earlier day is refused with `date: 2026-11-16
   is locked. …`. A full account refuses with `quota`. A `read` token gets the read-only tool
   error, as for every write tool.
-- **`set_daily_targets`** sets a strength, food or mobility tracker's daily target, 1 to 8: `tracker` and
+- **`set_daily_targets`** sets a strength, food, mobility or habit tracker's daily target, 1 to 8: `tracker` and
   `daily_target` together. The older form still works: `exercises_a_day` sets the `exercise`
   tracker's, `foods_a_day` the `diet` tracker's, and either can join the new form in one call. A
   cardio tracker has no daily target, and a tracker given twice is refused. Every target is
@@ -1236,7 +1296,7 @@ table):
 | Tool                 | Returns                                                                                                                                                                 |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the three item tools | `tracker`, `week`, `item` (the item added, updated or removed), `before` and `after` (the week's items, in the app's words, each with its current week's `note`), `rev`, `copied_from`; `update_item` also gives `from` (the day its change counts from) and `week_goal` (the item's goal for the week: each day's, their sum over 7, rounded up), and its `item`, `before` and `after` are as they stand on `from` |
-| `mark_day`           | `tracker`, `date`, `week`, `day` (0 is Monday), `item_id`, `before` and `after` (the day's mark or null), `days` (the item's seven marks), `rev`, `copied_from`; `counts` (the item's seven counted sets) when a day has one; on a programme tracker also `late` |
+| `mark_day`           | `tracker`, `date`, `week`, `day` (0 is Monday), `item_id`, `before` and `after` (the day's mark or null), `days` (the item's seven marks), `rev`, `copied_from`; `counts` (the item's seven counted sets, or a count's numbers) when a day has one; on a programme tracker also `late` |
 | `set_rest_day`       | `tracker`, `date`, `week`, `day` (0 is Monday), `before` and `after` (whether the day was and is a rest day), `rest` (the week's seven days, Monday first, true for each rest day) |
 | `set_daily_targets`  | `targets`, each `{tracker, name, before, after}` in the order given, and `daily_goal`                                                                                   |
 
@@ -1403,10 +1463,11 @@ for no names or emails in that field. Guests cannot ask, and nothing calls Claud
 signed-in member, so no request goes without an id.
 
 **The prompt.** The system prompt is one constant: the role, the person's own trackers and their
-kinds (strength, cardio, food, mobility), the rules from §1.1 (a plan carries forward, only the `exercise`
+kinds (strength, cardio, food, mobility, habit), the rules from §1.1 (a plan carries forward, only the `exercise`
 and `diet` trackers have defaults, a deleted tracker leaves the weeks from its end on, every mark
-counts towards a goal, missed and partial days are reported as such, met days use each strength,
-food and mobility tracker's own daily target, future days don't count, and how a rest day counts: it
+counts towards a goal on strength, cardio and mobility and only a great one on food and habits
+(K425), the three measures of a food or a habit (K424), missed and partial days are reported as such,
+met days use each strength, food, mobility and habit tracker's own daily target, future days don't count, and how a rest day counts: it
 is a day to recover and not a gap, `consistency` counts it as met while `week_summary`'s `met` and
 `days_met` count marks only, K221), what cardio is (a duration and a
 distance, a weekly goal, no daily target and no defaults, K90), an exercise's amounts and a plan
@@ -1751,7 +1812,7 @@ shape, with these differences:
 - A week reads the plan it shows, its own or one carried forward, and each day its own values
   (`validate.day_items`), so a change from Wednesday plans and counts from Wednesday. An activity
   has a week only when it is in that week's plan. A timed item's stored `reps: 0` is not reps, so a
-  weighted hold counts seconds. A food tracker has no activities.
+  weighted hold counts seconds. A food or a habit tracker has no activities.
 - A rest day (K218) changes nothing: its sessions stay planned, and its marks count.
 - `total` is in kg when any activity counts `work`, else in reps, and null when no activity counts
   that measure. `leftOut` names every other activity, a run included.
@@ -2141,7 +2202,9 @@ and 3 of 3 on Tuesday and Friday, each beside the mark the count sets. A day aft
 mark and no count, and a day the account has marked keeps its mark with no count. Walking lunges
 (3 × 20 steps, K238) and a Park run (K239) join the strength tracker, with marks and a run's days
 of recovery (K240); an account seeded before them gets the two added to the demo weeks' plans,
-unless the tracker has had them before. Push-ups,
+unless the tracker has had them before. The food shows each measure (K424): Water is a count of 5
+cups, with its numbers, Vegetables a traffic light and the rest yes or no. An account seeded before
+them gains Water in the same way, and its own Vegetables stay as they are. Push-ups,
 Running and Fish get details, so the item page has something to show.
 It stays local-only because it makes a fixed, confirmed account with a known password, which must
 never exist on a public host. A visitor to a public host uses Try the demo instead (§4, guest
@@ -2359,10 +2422,14 @@ and expects the items on each day (`day_items`, `dayItems`), each item's week go
 the day's item), the mark each count gives (`edits.counted_mark`, and the app's presses through
 `nextCount`), and the counts a write keeps. The cases cover a goal raised and lowered mid-week,
 sets raised and lowered mid-week with counts on both sides of the change, a day without sets or
-weight, a cardio session and a food's goal by day, a change from Monday (the whole week, so no
+weight, a cardio session and a food's goal by day, a count's number a day raised mid-week, a change from Monday (the whole week, so no
 day values) and a week with none. `tests/test_parity.py` also runs each through `keep_counted`
 (import), `set_tick` and `edits.mark_day` over a real database;
 `src/lib/__tests__/plan-days-parity.spec.ts` runs the same files.
+
+`fixtures/measures.json` holds a food's and a habit's measures to one set of rules (K424, K425): each
+item as stored, the number a day counts against, and which marks count by kind.
+`tests/test_measures.py` runs it, and so does the web app.
 
 Two inputs that JavaScript parses are refused on purpose as `json`. One is nesting deep enough to
 exhaust Python's recursion limit. The other is a string holding a lone surrogate, which SQLite
@@ -2472,9 +2539,15 @@ Tests sit in `api/tests/`:
   `validate.py` reading it, the `strength` kind, cardio having no daily pick or target, and
   mobility as strength without weight (a hold and reps, the weight dropped, reps or seconds not
   both).
+- `test_measures.py`: the cases of `fixtures/measures.json`, a food's or a habit's plan from an older
+  tab keeping its measures (the week's own plan, a carried week, a new item, `yes` clearing them,
+  the conflict check, the days' numbers), imports, ticks, a habit tracker, the readers counting
+  only great days while an exercise's numbers stay, and the MCP's `measure`, `per_day`, `unit` and
+  marks.
 - `test_seed.py`: `seed-demo` only on a local stack, a confirmed account, three weeks of every mark
   in each tracker, details for three items, an account's own marks and details kept, a second run
-  adding nothing, Cardio added to an account seeded before it, and what the CLI prints. For
+  adding nothing, Cardio and Water added to an account seeded before them, each measure in the food,
+  and what the CLI prints. For
   programmes: the library programme and a run started weeks back, a second run adding no run, an
   account from before it getting both, a deleted library programme put back without a second run,
   and the CLI printing the run's overview address. For the shared library: one programme added to

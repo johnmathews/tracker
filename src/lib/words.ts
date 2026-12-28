@@ -131,7 +131,11 @@ export function fromDayLine(monday: Date, day: number, today: number | null): Wo
 export type DayPlan = Readonly<Record<string, number | boolean>>
 
 /** How an item's amount reads: steps under their own word (K238). */
-export type PlanWords = { steps?: boolean }
+export type PlanWords = {
+  steps?: boolean
+  /** A count's unit (K424), "cups". */
+  unit?: string
+}
 
 /** `n` and its noun, singular for one: "1 set", "3 sets". */
 function counted(n: number, one: string, many: string): string {
@@ -157,6 +161,8 @@ export function planValue(field: string, value: number | boolean, how: PlanWords
       return n ? `${n} kg` : 'bodyweight'
     case 'distance':
       return n ? `${n} km` : 'no distance'
+    case 'perDay':
+      return `${n}${how.unit ? ` ${how.unit}` : ''} a day`
     case 'target':
       return n === 1 ? 'once a week' : `${n} times a week`
     default:

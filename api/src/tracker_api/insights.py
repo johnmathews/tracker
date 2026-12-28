@@ -32,9 +32,14 @@ marks only, as the screen's met days do; `consistency` keeps a day that is met o
 
 An item's amounts (W5, JOH-18) are in `week_summary`, `weeks` and `item_history`, in the edit
 tools' words, as the row's chips show them (`amounts_of`), and as they stand on the week's last
-day. A week whose plan changes during the week (D7) adds `changes`: each stretch of days in a row
-with the same values, and the values that change (`changes_of`). Only those weeks carry it, so
-Ask's 8-week `weeks` stays under its 20 KB cap (F11).
+day. A food's or a habit's measure (K424) is there too, with a count's number a day and unit
+(`measure_of`). A week whose plan changes during the week (D7) adds `changes`: each stretch of
+days in a row with the same values, and the values that change (`changes_of`). Only those weeks
+carry it, so Ask's 8-week `weeks` stays under its 20 KB cap (F11).
+
+What counts depends on the tracker's kind (`validate.mark_counts`, K425): every mark on strength,
+cardio and mobility, and only a great one on food and habits. Goals, met days and every run of
+them follow it. `marks`, `great`, `partial` and `missed` give each day as it was marked.
 """
 
 import copy
@@ -57,7 +62,10 @@ from .data import (
 )
 from .types import CARDIO, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
+    COUNTED_KINDS,
     MAX_NOTES,
+    MEASURED_KINDS,
+    AnswerMeasure,
     Counts,
     Details,
     DetailsByItem,
@@ -75,6 +83,7 @@ from .validate import (
     is_recovery,
     is_steps,
     is_week,
+    mark_counts,
     recovery_days,
     week_goal_of,
 )
@@ -130,25 +139,29 @@ def _mark(week: WeekLog, item_id: str, day: int) -> str | None:
     return days[day] if day < len(days) else None
 
 
-def total_for(week: WeekLog, item_id: str) -> int:
-    """The item's marked days. Any mark counts: a partial day and a missed one too."""
-    return sum(1 for m in week.get(item_id, ()) if m is not None)
+def total_for(kind: TypeId, week: WeekLog, item_id: str) -> int:
+    """The item's days that count towards its goal, by its tracker's kind (`mark_counts`, K425):
+    every marked day, partial and missed ones too, but only the great ones of a food or a habit."""
+    return sum(1 for m in week.get(item_id, ()) if mark_counts(kind, m))
 
 
-def day_counts(items: Sequence[Item], week: WeekLog) -> list[int]:
-    """How many of `items` are marked on each day. Marks for items not in `items` don't count."""
-    return [sum(1 for it in items if _mark(week, it["id"], i) is not None) for i in range(7)]
+def day_counts(kind: TypeId, items: Sequence[Item], week: WeekLog) -> list[int]:
+    """How many of `items` have a mark that counts (`mark_counts`) on each day. Marks for items
+    not in `items` don't count."""
+    return [sum(1 for it in items if mark_counts(kind, _mark(week, it["id"], i))) for i in range(7)]
 
 
 def goal_met(total: int, target: int) -> bool:
     return target > 0 and total >= target
 
 
-def goals_met(items: Sequence[Item], week: WeekLog, days: PlanDays | None = None) -> int:
+def goals_met(
+    kind: TypeId, items: Sequence[Item], week: WeekLog, days: PlanDays | None = None
+) -> int:
     """The items whose week's goal is met: each one's goal counts its days (`week_goal_of`, D3)
     when the week has day values `days`, its own; else it is the item's target."""
     return sum(
-        1 for it in items if goal_met(total_for(week, it["id"]), week_goal_of(it, days or {}))
+        1 for it in items if goal_met(total_for(kind, week, it["id"]), week_goal_of(it, days or {}))
     )
 
 
@@ -193,7 +206,8 @@ class InsightsError(ValueError):
 
 class Day(TypedDict):
     date: str
-    #: The shown items marked on the day.
+    #: The shown items whose mark on the day counts: any mark, but only a great one on a food or a
+    #: habit tracker (K425).
     count: int
     #: `count` reaches the daily target: the day's name is green on screen. None while Daily
     #: goal is off (K85).
@@ -221,6 +235,8 @@ Stretch = TypedDict(
         "distance_km": NotRequired[int | float],
         "weight_kg": NotRequired[int | float],
         "per_side": NotRequired[bool],
+        #: A count's number a day (K424).
+        "per_day": NotRequired[int],
         #: The times-a-week goal these days count at; the item's `target` is the week's.
         "target": NotRequired[int],
     },
@@ -236,7 +252,8 @@ class ItemWeek(TypedDict):
     """One item in one week. Its amounts are as they stand on the week's last day, each only when
     it has one: an exercise's `sets`, then `seconds` (a set's), `steps` or `reps`, `per_side`
     and `weight_kg` (a run has only its weight); a cardio item's `seconds` (the session's) and
-    `distance_km`. When they or the goal change mid-week, `changes` lists each stretch of days with
+    `distance_km`; a food's or a habit's `per_day` when it is a count, beside its `measure` and
+    `unit`. When they or the goal change mid-week, `changes` lists each stretch of days with
     its own values, and `target` is the week's goal, which counts each day's."""
 
     id: str
@@ -253,10 +270,15 @@ class ItemWeek(TypedDict):
     distance_km: NotRequired[int | float]
     weight_kg: NotRequired[int | float]
     per_side: NotRequired[bool]
+    #: A food or a habit that is a count (K424): the number a day counts against, and what it
+    #: counts, when it says.
+    per_day: NotRequired[int]
+    unit: NotRequired[str]
     #: Only on a week whose values change during the week (D7): each stretch, Monday first.
     changes: NotRequired[list[Stretch]]
-    #: An exercise that counts steps or is a run (K238-K241); left out for reps or time.
-    measure: NotRequired[Measure]
+    #: An exercise that counts steps or is a run (K238-K241); left out for reps or time. A food or
+    #: a habit that is a traffic light or a count (K424); left out for yes or no.
+    measure: NotRequired[Measure | AnswerMeasure]
     #: The group an exercise folds under in the week (K277); left out when it has none.
     group: NotRequired[str]
     #: "" when the item has none.
@@ -265,14 +287,15 @@ class ItemWeek(TypedDict):
     recommended_days: NotRequired[list[Weekday]]
     #: Each day's mark kind, Monday first; the drawing is left out.
     marks: list[MarkKind | None]
-    #: Every marked day, whatever its kind: what the goal counts.
+    #: The days the goal counts: every marked day, whatever its mark, but only the great ones on a
+    #: food or a habit tracker (K425).
     done: int
     great: int
     partial: int
     missed: int
     goal_met: bool
-    #: The sets counted each day (K198), Monday first, 0 for a day without a count; only when a
-    #: day has one, and never for a run.
+    #: The sets counted each day (K198), or a count's number (K424), Monday first, 0 for a day
+    #: without a count; only when a day has one, and never for a run.
     counts: NotRequired[Counts]
     #: A run's recovery days each day (K238-K241), Monday first, None for a day without; only
     #: when a day has some, in place of `counts`.
@@ -319,6 +342,10 @@ class HistoryWeek(TypedDict):
     distance_km: NotRequired[int | float]
     weight_kg: NotRequired[int | float]
     per_side: NotRequired[bool]
+    #: A food's or a habit's measure (K424), as ItemWeek's; an exercise's isn't given here.
+    measure: NotRequired[AnswerMeasure]
+    per_day: NotRequired[int]
+    unit: NotRequired[str]
     changes: NotRequired[list[Stretch]]
     marks: list[MarkKind | None]
     done: int
@@ -361,8 +388,11 @@ class GoalItem(TypedDict):
     #: As ItemWeek's: a cardio item's session, when it has them.
     seconds: NotRequired[int]
     distance_km: NotRequired[int | float]
-    #: As ItemWeek's: steps or a run.
-    measure: NotRequired[Measure]
+    #: As ItemWeek's: steps or a run, or a food's or a habit's measure with a count's number a day
+    #: and unit.
+    measure: NotRequired[Measure | AnswerMeasure]
+    per_day: NotRequired[int]
+    unit: NotRequired[str]
     notes: str
     #: As ItemWeek's.
     recommended_days: NotRequired[list[Weekday]]
@@ -565,16 +595,25 @@ def session_of(kind: TypeId, item: Item) -> Session:
 
 
 class MeasureOf(TypedDict, total=False):
-    """An exercise's measure (K238-K241), when it counts steps or is a run."""
+    """An exercise's measure (K238-K241), when it counts steps or is a run; or a food's or a
+    habit's (K424), when it is a traffic light or a count."""
 
-    measure: Measure
+    measure: Measure | AnswerMeasure
+    #: A count's number a day, and what it counts when it says.
+    per_day: int
+    unit: str
 
 
 def measure_of(item: Item) -> MeasureOf:
-    """The item's `measure` when it has one; reps and time give nothing, as the item stores."""
+    """The item's `measure` when it has one, with a count's number a day and unit; reps, time and
+    yes or no give nothing, as the item stores."""
     out: MeasureOf = {}
     if "measure" in item:
         out["measure"] = item["measure"]
+    if "perDay" in item:
+        out["per_day"] = item["perDay"]
+    if "unit" in item:
+        out["unit"] = item["unit"]
     return out
 
 
@@ -590,6 +629,8 @@ class Amounts(TypedDict, total=False):
     distance_km: int | float
     weight_kg: int | float
     per_side: bool
+    #: A count's number a day (K424).
+    per_day: int
 
 
 def amounts_of(kind: TypeId, item: Item) -> Amounts:
@@ -597,8 +638,8 @@ def amounts_of(kind: TypeId, item: Item) -> Amounts:
     src/lib/trackerTypes.ts), in the edit tools' words, each only when it has one. An exercise
     (strength or mobility) gives `sets`; then `seconds` (a set's) when it is timed, else `steps`
     or `reps` by its measure; `per_side`; and `weight_kg`. A run gives only its weight: its row
-    shows "Run" and its kg. A cardio item gives its session, `seconds` and `distance_km` (K90),
-    and a food nothing (W5, JOH-18)."""
+    shows "Run" and its kg. A cardio item gives its session, `seconds` and `distance_km` (K90).
+    A food or a habit gives `per_day` when it is a count (K424), and else nothing (W5, JOH-18)."""
     out: Amounts = {}
     if kind == CARDIO.id:
         if "duration" in item:
@@ -606,6 +647,8 @@ def amounts_of(kind: TypeId, item: Item) -> Amounts:
         if "distance" in item:
             out["distance_km"] = item["distance"]
         return out
+    if kind in MEASURED_KINDS and "perDay" in item:
+        out["per_day"] = item["perDay"]
     if kind not in (STRENGTH.id, MOBILITY.id):
         return out
     if not is_recovery(item):
@@ -637,6 +680,7 @@ STRETCH_FIELDS: dict[str, int | bool] = {
     "distance_km": 0,
     "weight_kg": 0,
     "per_side": False,
+    "per_day": 0,
     "target": 0,
 }
 
@@ -687,12 +731,12 @@ def _item_week(
     monday: date,
 ) -> ItemWeek:
     """One item in the week of `monday`: `week` is that week's log, `details` the details it
-    shows, `counts` its counted sets by item id (K198), and `days` the week's own day values. Its
+    shows, `counts` its counts by item id (K198, K424), and `days` the week's own day values. Its
     `target` and `goal_met` read the week's goal, which counts its days (`week_goal_of`, D3): the
     item's own target in a week without day values. Its amounts are the item's own, the week's
     last day's, and `changes` comes only with a week whose values change (`changes_of`, D7)."""
     marks = [_kind(_mark(week, item["id"], i)) for i in range(7)]
-    done = total_for(week, item["id"])
+    done = total_for(kind, week, item["id"])
     goal = week_goal_of(item, days)
     changes = changes_of(kind, item, days, monday)
     # Built as a plain dict: mypy can't spread `Amounts` into a TypedDict with a key it lacks.
@@ -721,7 +765,7 @@ def _item_week(
     counted = counts.get(item["id"])
     if counted is not None and any(counted):
         # A run's count is its recovery days + 1 (K238-K241): read as recovery days.
-        if is_recovery(item):
+        if kind in COUNTED_KINDS and is_recovery(item):
             out["recovery_days"] = recovery_days(counted)
         else:
             out["counts"] = list(counted)
@@ -746,7 +790,7 @@ def _summary(
     items = week_items(tracker["id"], tracked["plans"], week)
     log = tracked["log"].get(week, {})
     days = plan_days.get(week, {})
-    counts = day_counts(items, log)
+    counts = day_counts(tracker["kind"], items, log)
     # No target, no met days: each is None rather than False (K85).
     met: list[bool | None] = [None] * 7 if target is None else list(met_days(counts, target))
     rest = rest_in(tracked["rest"].get(week, 0))
@@ -772,7 +816,7 @@ def _summary(
             )
             for it in items
         ],
-        "goals_met": goals_met(items, log, days),
+        "goals_met": goals_met(tracker["kind"], items, log, days),
         "days_met": None if target is None else sum(1 for m in met if m),
     }
 
@@ -907,6 +951,7 @@ def item_history(
             "in_plan": True,
             "target": shown["target"],
             **{k: v for k, v in shown.items() if k in HISTORY_AMOUNTS},
+            **(measure_of(item) if found["kind"] in MEASURED_KINDS else {}),
             "marks": shown["marks"],
             "done": shown["done"],
             "great": shown["great"],

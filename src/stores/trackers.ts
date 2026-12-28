@@ -11,11 +11,13 @@ import {
   MIN_TARGET,
   clamp,
   normaliseDistance,
+  normaliseFood,
   normaliseWeight,
   type Counts,
   type Exercise,
   type ExerciseMeasure,
   type Log,
+  type LogMeasure,
   type Mark,
   type Rest,
 } from '@/lib/storage'
@@ -72,7 +74,7 @@ export type TrackerData = {
 /**
  * What an Add or Edit form gives, for an item of any kind: a name and a weekly goal, and the
  * fields its kind records. A strength item reads sets, reps or a time, each side and a weight; a
- * cardio item a time and a distance; a food the name and goal alone. The rest are ignored.
+ * cardio item a time and a distance; a food or a habit its measure (K424). The rest are ignored.
  */
 export type NewItem = {
   name: string
@@ -82,7 +84,10 @@ export type NewItem = {
    * A strength or mobility item's Steps or Run (K238, K239); left out for reps, or time with a
    * `duration`. Steps keeps reps' fields; a run keeps only its weight and goal.
    */
-  measure?: ExerciseMeasure
+  measure?: ExerciseMeasure | LogMeasure
+  /** A food's or a habit's count (K424): its target for a day, and its unit. */
+  perDay?: number
+  unit?: string
   sets?: number
   /** Reps per set; ignored when `duration` is set. */
   reps?: number
@@ -135,7 +140,7 @@ function exerciseFields(input: NewItem, name: string): Omit<Exercise, 'id' | 'ta
  * The item as stored for a tracker of `kind`, or null when the trimmed name is empty: a cardio
  * item's whole seconds and km within their limits, each left out when not set; a strength or
  * mobility item's fields as `exerciseFields` cleans them, a mobility item's without a weight; a
- * food's name and goal.
+ * food's or a habit's measure, with a count's target and unit.
  */
 function buildItem(kind: TrackerTypeId, id: string, input: NewItem, goal: number): Item | null {
   const name = input.name.trim()
@@ -146,7 +151,10 @@ function buildItem(kind: TrackerTypeId, id: string, input: NewItem, goal: number
     const fields = exerciseFields(type.weighted ? input : { ...input, weight: undefined }, name)
     return { id, ...fields, target }
   }
-  if (type.plan === 'food') return { id, name, target }
+  if (type.plan === 'food') {
+    const { measure, perDay, unit } = input
+    return normaliseFood({ id, name, target, measure, perDay, unit })
+  }
   const duration = Math.round(input.duration ?? 0)
   const distance = normaliseDistance(input.distance)
   return {
@@ -363,21 +371,21 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   function totalFor(id: string, item: string): number {
-    return tracker.totalFor(weekOf(id), item)
+    return tracker.totalFor(kindOf(id), weekOf(id), item)
   }
 
-  /** How many of the week's items are marked on each day; `week`'s, for a window's column. */
+  /** How many of the week's items count on each day (K425); `week`'s, for a window's column. */
   function dayCounts(id: string, week = planner.weekKey): number[] {
-    return tracker.dayCounts(itemsOf(id, week), weekOf(id, week))
+    return tracker.dayCounts(kindOf(id), itemsOf(id, week), weekOf(id, week))
   }
 
   function grandTotal(id: string): number {
-    return tracker.grandTotal(itemsOf(id), weekOf(id))
+    return tracker.grandTotal(kindOf(id), itemsOf(id), weekOf(id))
   }
 
   /** How many of the visible week's items met their goal, each the week's by its days' (D3). */
   function goalsMet(id: string): number {
-    return tracker.goalsMet(itemsOf(id), weekOf(id), daysOf(id))
+    return tracker.goalsMet(kindOf(id), itemsOf(id), weekOf(id), daysOf(id))
   }
 
   /**
@@ -407,8 +415,8 @@ export const useTrackersStore = defineStore('trackers', () => {
 
   /**
    * Steps the day to its next mark in the kind's cycle: great, partial and missed in each drawing
-   * for strength and cardio, eaten in each drawing for food, then empty; in a tick or face set,
-   * the kinds once (K21). On an item with 1 set or more on a strength or mobility tracker, a press
+   * for strength and cardio, then empty; in a tick or face set, the kinds once (K21). A food or a
+   * habit steps by its measure (K424): yes and no, a traffic light's three, or one more counted. On an item with 1 set or more on a strength or mobility tracker, a press
    * counts one set instead (K198, K207): empty → 1 → … → its sets and on past them, up to 20. A
    * run counts days of recovery (K240): empty → 0 → … → 3 days → empty, stored as the days plus
    * one. `press` says which press it was (K201): a press (`add`), a long press (`back`: the mark
@@ -433,7 +441,8 @@ export const useTrackersStore = defineStore('trackers', () => {
       tracker.countDay(section.log, section.counts, week, item, day, sets, press, recovery)
       return
     }
-    const cycle = tracker.cycleFor(kindOf(id), planner.markSet)
+    const onDay = dayItemsOf(id, day, week).find((it) => it.id === item)
+    const cycle = tracker.cycleFor(kindOf(id), planner.markSet, onDay)
     tracker.cycleDay(section.log, week, item, day, cycle, press)
     // A count left from when the item had sets goes with the press that steps its mark.
     if (section.counts) tracker.setCount(section.counts, week, item, day, 0)

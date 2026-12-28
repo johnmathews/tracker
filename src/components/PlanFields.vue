@@ -3,7 +3,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { MAX_TARGET } from '@/lib/storage'
 import { wholeNumberError, wholeOnly, type useExerciseForm } from '@/composables/exerciseForm'
 import type { useCardioForm } from '@/composables/cardioForm'
-import { MEASURE_OPTIONS, type PlanKind } from '@/lib/trackerTypes'
+import type { useMeasureForm } from '@/composables/measureForm'
+import { LOG_OPTIONS, MEASURE_OPTIONS, type PlanKind } from '@/lib/trackerTypes'
 import PerSideToggle from '@/components/PerSideToggle.vue'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -15,17 +16,20 @@ export type PlanErrors = {
   weight?: string
   minutes?: string
   distance?: string
+  perDay?: string
 }
 
 const props = withDefaults(
   defineProps<{
-    /** What the item is: an exercise has sets, reps and weight; cardio time and distance; a food
-     * only Times a week (the kind's `plan`, src/lib/trackerTypes.ts). */
+    /** What the item is: an exercise has sets, reps and weight; cardio time and distance; a
+     * food or a habit its measure (the kind's `plan`, src/lib/trackerTypes.ts). */
     kind: PlanKind
     /** An exercise's Weight; false for a mobility item, which has none (W8). */
     weighted?: boolean
     form: ReturnType<typeof useExerciseForm>
     cardioForm: ReturnType<typeof useCardioForm>
+    /** A food's or a habit's measure, with a count's target for a day and unit (K424). */
+    measureForm: ReturnType<typeof useMeasureForm>
     /** Times a week. */
     target: number
     errors: PlanErrors
@@ -52,16 +56,17 @@ const emit = defineEmits<{
  * The plan's numbers (K406, mockup 261223-calm-activity-modal, Q2 B; it replaced K328's table):
  * the kind's numbers as separate boxes, each with its label over it. An exercise's Sets, its
  * amount (Reps, Seconds or Steps, following Measure) and Times a week; a cardio item's Minutes,
- * Distance in km and Times a week; a food's Times a week alone. Each box is named by its
+ * Distance in km and Times a week; a food's or a habit's Times a week, after A day and Unit when it
+ * is a count (K424). Each box is named by its
  * `<label for>`, drawn at the modal's label size. On a narrow page (K348) the same columns are
  * rows: `rowLabel` in the label column, the box with `unit` inside, `unitWords` finishing the
  * label for a screen reader, and `rowPlaceholder` in an empty one.
  */
 type Column = {
-  key: 'sets' | 'reps' | 'minutes' | 'distance' | 'target'
+  key: 'sets' | 'reps' | 'minutes' | 'distance' | 'perDay' | 'unit' | 'target'
   label: string
   value: string
-  inputmode: 'numeric' | 'decimal'
+  inputmode: 'numeric' | 'decimal' | 'text'
   maxlength: string
   placeholder?: string
   error?: string
@@ -83,7 +88,7 @@ type Column = {
 const NUM = 'w-[max(92px,calc(var(--u)*92))]'
 /** Minutes and Distance in km, whose words in an empty box are longer, and a unit sits inside. */
 const WIDE = 'w-[max(164px,calc(var(--u)*164))]'
-/** Times a week: 120u. */
+/** Times a week, and a count's unit: 120u. */
 const TIMES = 'w-[max(120px,calc(var(--u)*120))]'
 const columns = computed<Column[]>(() => {
   const change = () => emit('change')
@@ -166,12 +171,46 @@ const columns = computed<Column[]>(() => {
       times,
     ]
   }
-  return [times]
+  const m = props.measureForm
+  if (m.measure.value !== 'count') return [times]
+  const settle = () => {
+    m.settle()
+    change()
+  }
+  return [
+    {
+      key: 'perDay',
+      label: 'A day',
+      value: m.perDay.value,
+      inputmode: 'numeric',
+      maxlength: '3',
+      error: props.errors.perDay,
+      width: NUM,
+      onInput: m.onPerDayInput,
+      onChange: settle,
+    },
+    {
+      key: 'unit',
+      label: 'Unit',
+      value: m.unit.value,
+      inputmode: 'text',
+      maxlength: String(m.maxUnit),
+      placeholder: 'cups',
+      width: TIMES,
+      onInput: m.onUnitInput,
+      onChange: settle,
+    },
+    times,
+  ]
 })
 /** A line of the label column: a control's height. */
 const LINE = 'min-h-(--set-control)'
 function onMeasure(value: string): void {
   props.form.onMeasure(value)
+  emit('change')
+}
+function onLogMeasure(value: string): void {
+  props.measureForm.onMeasure(value)
   emit('change')
 }
 function onPerSide(value: boolean): void {
@@ -245,7 +284,8 @@ function onKgBlur(): void {
 <!-- This week's plan's controls (ItemPage card), as the activity page shows them, new or not
      (K104, K259). The numbers are separate boxes (K406), each with its label over it: an
      exercise's Sets, the amount and Times a week; a cardio item's Minutes, Distance in km and
-     Times a week (K90); a food's Times a week alone. On a narrow page (`narrow`: the page's
+     Times a week (K90); a food's or a habit's Times a week, with A day and Unit before it on a
+     count, then Measure: Yes or no, Traffic light or Count (K424). On a narrow page (`narrow`: the page's
      content under 440px, K348; mockup 261219-phone-plan-fields, Q1 A) the same numbers are rows
      instead, each a `<label for>` in the label column beside a 96px box, its unit inside ("min",
      "km"): a cardio item's read Time and Distance there, an empty box "Add"; a food's one row.
@@ -381,6 +421,15 @@ function onKgBlur(): void {
         col.error
       }}</InlineMessage>
     </template>
+    <SegmentedControl
+      v-if="kind === 'food'"
+      :model-value="measureForm.measure.value"
+      label="Measure"
+      :options="LOG_OPTIONS"
+      :class="LINE"
+      data-field="measure"
+      @update:model-value="onLogMeasure"
+    />
     <template v-if="kind === 'exercise'">
       <SegmentedControl
         :model-value="form.measureChoice.value"

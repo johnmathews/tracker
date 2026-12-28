@@ -247,7 +247,7 @@ function trackerReply(s: MockState, method: string, path: string, body: unknown)
       name: String(b.name).trim(),
       kind,
       position: Math.max(...s.trackers.map((t) => t.position)) + 1,
-      dailyTarget: kind === 'cardio' ? null : kind === 'food' ? 2 : 3,
+      dailyTarget: kind === 'cardio' ? null : kind === 'food' || kind === 'habit' ? 2 : 3,
       startWeek: mondayOf(String(b.week ?? MONDAY)),
       endWeek: null,
       rev: 1,
@@ -491,7 +491,7 @@ export async function openApp(
       if (sessionStorage.getItem('e2e-seeded')) return
       sessionStorage.setItem('e2e-seeded', '1')
       localStorage.setItem('tracker-session-v1', JSON.stringify({ user: 'alice' }))
-      localStorage.setItem('tracker-cache-v11:alice', JSON.stringify(st))
+      localStorage.setItem('tracker-cache-v12:alice', JSON.stringify(st))
       localStorage.setItem('tracker-settings-v1', JSON.stringify({ theme }))
     },
     [cacheOf(s), theme] as const,
@@ -503,7 +503,7 @@ export async function openApp(
 }
 
 /**
- * The app's cache as it writes it (`tracker-cache-v11`, K290): the state with each tracker's data
+ * The app's cache as it writes it (`tracker-cache-v12`, K290): the state with each tracker's data
  * whole, its rest days as seven flags per week (K218) and its day values as `days` (K286), so the
  * app opens on a warm cache, as on a return visit.
  */

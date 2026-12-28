@@ -130,6 +130,8 @@ def test_words_map_to_the_stored_keys_and_back() -> None:
         "per_side": "perSide",
         "weight_kg": "weight",
         "distance_km": "distance",
+        "per_day": "perDay",
+        "unit": "unit",
         "times_a_week": "target",
         "group": "group",
         "note": "notes",
@@ -777,7 +779,8 @@ def test_add_refuses_exercise_fields_on_a_food(
     assert e.value.field == "reps"
     assert (
         str(e.value)
-        == "reps: a food has no reps; it has name, times_a_week, note, recommended_days"
+        == "reps: a food has no reps; it has name, measure, per_day, unit, times_a_week, note, "
+        "recommended_days"
     )
     # An exercise field left out (None) is no field at all, as the tools send it.
     out = add(conn, config, uid, section="diet", name="Beans", reps=None, seconds=None)
@@ -945,7 +948,7 @@ def test_a_refused_mark_does_not_copy_the_week(
         ("exercise", "sq", "done", "mark"),
         ("exercise", "sq", "GREAT", "mark"),
         ("diet", "veg", "partial", "mark"),
-        ("diet", "veg", "missed-solid", "mark"),
+        ("diet", "veg", "partial-solid", "mark"),
         ("exercise", "", "great", "item_id"),
         ("exercise", "x" * 129, "great", "item_id"),
     ],
@@ -1403,12 +1406,13 @@ def test_add_and_mark_on_a_new_tracker_by_id_and_by_name(
     out = edits.add_item(conn, config, uid, "SNACKS", WEEK, {"name": "Dates"})
     assert out["tracker"] == "xsnack1"
     assert [it["name"] for it in out["after"]] == ["Dates", "Nuts"]
-    # A food tracker's kind: no sets, and only `great` marks.
+    # A food tracker's kind: no sets, and no `partial` marks on a yes or no (K424).
     with pytest.raises(edits.EditError) as e:
         edits.add_item(conn, config, uid, "Snacks", WEEK, {"name": "Figs", "sets": 2})
     assert error(e) == (
         "sets",
-        "sets: a food has no sets; it has name, times_a_week, note, recommended_days",
+        "sets: a food has no sets; it has name, measure, per_day, unit, times_a_week, note, "
+        "recommended_days",
     )
     with pytest.raises(edits.EditError) as e:
         edits.mark_day(conn, config, uid, "snacks", FRIDAY, nuts["id"], "partial")

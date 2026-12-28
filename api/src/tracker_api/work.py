@@ -36,7 +36,7 @@ from typing import Any, Literal
 
 from .programme import Activity, Kind, PlanValues
 from .programme_replay import ActivityDay, DayPlan, Replay, WeekPlan
-from .validate import NO_COUNTS, CountLog, Item, Log, PlanDays, day_items
+from .validate import MEASURED_KINDS, NO_COUNTS, CountLog, Item, Log, PlanDays, day_items
 
 type Measure = Literal["work", "reps", "steps", "seconds", "distance", "time"]
 #: Each measure's unit, as the reply names it.
@@ -297,8 +297,9 @@ def plain_values(item: Mapping[str, Any]) -> PlanValues:
 
 
 def plain_measure(kind: str, item: Mapping[str, Any]) -> Measure | None:
-    """What a plain item's chart counts, by `measure_of`'s rule. A food item counts nothing."""
-    if kind == "food":
+    """What a plain item's chart counts, by `measure_of`'s rule. A food or a habit counts
+    nothing: its `measure` (K424) is no exercise's."""
+    if kind in MEASURED_KINDS:
         return None
     return _measure(kind, plain_values(item).keys(), item.get("measure"))
 

@@ -1,0 +1,112 @@
+{
+  "description": "A count of 5 cups a day on Monday and Tuesday, then 6 from Wednesday (K424): each day's number reads against that day's target, and the unit is the whole week's",
+  "kind": "food",
+  "week": "2026-12-14",
+  "items": [
+    {
+      "id": "w",
+      "name": "Water",
+      "target": 7,
+      "measure": "count",
+      "perDay": 6,
+      "unit": "cups"
+    }
+  ],
+  "days": {
+    "0": {
+      "w": {
+        "perDay": 5
+      }
+    },
+    "1": {
+      "w": {
+        "perDay": 5
+      }
+    }
+  },
+  "counts": {
+    "w": [5, 6, 5, 6, 0, 0, 0]
+  },
+  "expected": {
+    "dayItems": [
+      [
+        {
+          "id": "w",
+          "name": "Water",
+          "target": 7,
+          "measure": "count",
+          "perDay": 5,
+          "unit": "cups"
+        }
+      ],
+      [
+        {
+          "id": "w",
+          "name": "Water",
+          "target": 7,
+          "measure": "count",
+          "perDay": 5,
+          "unit": "cups"
+        }
+      ],
+      [
+        {
+          "id": "w",
+          "name": "Water",
+          "target": 7,
+          "measure": "count",
+          "perDay": 6,
+          "unit": "cups"
+        }
+      ],
+      [
+        {
+          "id": "w",
+          "name": "Water",
+          "target": 7,
+          "measure": "count",
+          "perDay": 6,
+          "unit": "cups"
+        }
+      ],
+      [
+        {
+          "id": "w",
+          "name": "Water",
+          "target": 7,
+          "measure": "count",
+          "perDay": 6,
+          "unit": "cups"
+        }
+      ],
+      [
+        {
+          "id": "w",
+          "name": "Water",
+          "target": 7,
+          "measure": "count",
+          "perDay": 6,
+          "unit": "cups"
+        }
+      ],
+      [
+        {
+          "id": "w",
+          "name": "Water",
+          "target": 7,
+          "measure": "count",
+          "perDay": 6,
+          "unit": "cups"
+        }
+      ]
+    ],
+    "items": {
+      "w": {
+        "goal": 7,
+        "countedSets": [5, 5, 6, 6, 6, 6, 6],
+        "marks": ["great-solid", "great-solid", "partial-solid", "great-solid", null, null, null],
+        "kept": [5, 6, 5, 6, 0, 0, 0]
+      }
+    }
+  }
+}

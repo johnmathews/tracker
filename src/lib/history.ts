@@ -2,8 +2,17 @@ import { addDays, dateKey } from '@/lib/dates'
 import { dayItems, planSource, type PlanDaysByWeek, type Plans } from '@/lib/plans'
 import type { Counts, Log, Mark } from '@/lib/storage'
 import {
+  TRACKER_TYPES,
+  dayLogOf,
+  type Item,
+  type LogChoice,
+  type TrackerTypeId,
+} from '@/lib/trackerTypes'
+import {
   countOf,
+  countedSets,
   goalMet,
+  markCounts,
   isRecoveryItem,
   markOf,
   shownCount,
@@ -47,6 +56,13 @@ export type RecentWeek = {
    * plus one; absent with `counts`, and for an item that isn't one.
    */
   recovery?: true
+  /**
+   * What a food's or a habit's days record that week (K424), which says how they are drawn and
+   * named; only a great one counts (K425). Absent for exercise, whose every mark counts.
+   */
+  measure?: LogChoice
+  /** A count's unit that week, "cups". */
+  unit?: string
 }
 
 /** A week key as its local Monday at midnight. */
@@ -92,6 +108,7 @@ export function latestPlanWith<T extends Tracked>(
  * days of recovery (K240).
  */
 export function itemHistory<T extends Tracked>({
+  kind,
   plans,
   log,
   id,
@@ -101,6 +118,8 @@ export function itemHistory<T extends Tracked>({
   counts = {},
   days = {},
 }: {
+  /** The tracker's kind, which says what its days record and which count. */
+  kind: TrackerTypeId
   plans: Plans<T>
   log: Log
   /** The tracker's counted sets (K198), by week and item. */
@@ -138,12 +157,15 @@ export function itemHistory<T extends Tracked>({
       current: key === currentWeek,
       marks,
       goal: item ? weekGoal(item, ownDays) : null,
+      ...(TRACKER_TYPES[kind].plan === 'food' ? dayLogOf(item) : {}),
       ...(counted.some((n) => n > 0)
         ? {
             counts: counted,
             sets: Array.from({ length: 7 }, (_, d) => {
               const onDay = dayItems(planned, ownDays, d).find((it) => it.id === id)
-              return (onDay as { sets?: number } | undefined)?.sets ?? 0
+              return recovery
+                ? ((onDay as { sets?: number } | undefined)?.sets ?? 0)
+                : countedSets(kind, onDay as Item | undefined)
             }),
             ...(recovery ? { recovery: true as const } : {}),
           }
@@ -153,9 +175,10 @@ export function itemHistory<T extends Tracked>({
   return weeks
 }
 
-/** The days marked in a week: every kind of mark counts, as in the week. */
+/** The days that count in a week, as the week counts them (K425). */
 export function weekCount(week: RecentWeek): number {
-  return week.marks.filter((m) => m !== null).length
+  const kind = week.measure ? 'food' : 'strength'
+  return week.marks.filter((m) => markCounts(kind, m)).length
 }
 
 /** Whether a week met its goal: a goal above 0 that its count reaches. */

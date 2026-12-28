@@ -16,6 +16,7 @@ import ItemPage from '@/components/ItemPage.vue'
 import PlanFields from '@/components/PlanFields.vue'
 import { useExerciseForm } from '@/composables/exerciseForm'
 import { useCardioForm } from '@/composables/cardioForm'
+import { useMeasureForm } from '@/composables/measureForm'
 import { H2, SECTION } from '@/lib/itemPage'
 import { Button } from '@/components/ui/button'
 import { PageDialog } from '@/components/ui/dialog'
@@ -203,6 +204,9 @@ const parkRun = useExerciseForm()
 parkRun.onMeasure('run')
 const cycling = useCardioForm()
 cycling.minutes.value = '30'
+// Water, a count of 5 cups a day (K424); its Measure switches here as on the page.
+const water = useMeasureForm()
+water.load({ id: 'water', name: 'Water', target: 7, measure: 'count', perDay: 5, unit: 'cups' })
 const narrowTargets = reactive<Record<string, number>>({ exercise: 3, cardio: 2, food: 7, run: 2 })
 const narrowPlan = computed(() => {
   const k = narrowKind.value
@@ -288,6 +292,7 @@ const modalTitle = computed(() => {
             :kind="narrowPlan.kind"
             :form="narrowPlan.form"
             :cardio-form="cycling"
+            :measure-form="water"
             :target="narrowTargets[narrowKind]!"
             :errors="{}"
             id-base="sg-item-page-narrow"

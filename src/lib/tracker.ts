@@ -6,12 +6,13 @@ import {
   markKind,
   type Counts,
   type Days,
+  type Food,
   type Log,
   type Mark,
   type MarkSet,
   type Weekday,
 } from '@/lib/storage'
-import { TRACKER_TYPES, type Item, type TrackerTypeId } from '@/lib/trackerTypes'
+import { TRACKER_TYPES, logMeasureOf, type Item, type TrackerTypeId } from '@/lib/trackerTypes'
 import type { PlanDays } from '@/lib/plans'
 
 /**
@@ -30,22 +31,38 @@ export function markOf(week: WeekLog, id: string, day: number): Mark | null {
   return week[id]?.[day] ?? null
 }
 
-/** Any mark counts as done: a partial day and a day that was too difficult count towards the goal. */
+/**
+ * Whether a day has an answer, of any kind: a recommended day is still to do until it has one. It
+ * is not whether the day counts towards a goal, which `markCounts` says.
+ */
 export function isDone(week: WeekLog, id: string, day: number): boolean {
   return markOf(week, id, day) !== null
 }
 
-export function totalFor(week: WeekLog, id: string): number {
-  return (week[id] ?? []).filter((m) => m !== null).length
+/**
+ * Whether a mark counts towards the goals (K425): any mark of an exercise, a partial day and one
+ * that was too difficult too; only a great one, in any drawing, of a food or a habit. As the API's
+ * rule; `fixtures/measures.json` holds the two to the same cases.
+ */
+export function markCounts(kind: TrackerTypeId, mark: Mark | null): boolean {
+  if (mark === null) return false
+  return !TRACKER_TYPES[kind].greatOnly || markKind(mark) === 'great'
 }
 
-/** How many of `items` are ticked on each day. Log entries for removed items don't count. */
-export function dayCounts(items: Tracked[], week: WeekLog): number[] {
-  return DAY_NAMES.map((_, i) => items.filter((it) => isDone(week, it.id, i)).length)
+/** The days of the week that count for an item. */
+export function totalFor(kind: TrackerTypeId, week: WeekLog, id: string): number {
+  return (week[id] ?? []).filter((m) => markCounts(kind, m)).length
 }
 
-export function grandTotal(items: Tracked[], week: WeekLog): number {
-  return items.reduce((sum, it) => sum + totalFor(week, it.id), 0)
+/** How many of `items` count on each day. Log entries for removed items don't. */
+export function dayCounts(kind: TrackerTypeId, items: Tracked[], week: WeekLog): number[] {
+  return DAY_NAMES.map(
+    (_, i) => items.filter((it) => markCounts(kind, markOf(week, it.id, i))).length,
+  )
+}
+
+export function grandTotal(kind: TrackerTypeId, items: Tracked[], week: WeekLog): number {
+  return items.reduce((sum, it) => sum + totalFor(kind, week, it.id), 0)
 }
 
 export function goalMet(total: number, target: number): boolean {
@@ -56,8 +73,13 @@ export function goalMet(total: number, target: number): boolean {
  * The items whose week's goal is met: each one's goal counts its days (`weekGoal`, D3) when the
  * week has day values `days`, its own; else it is the item's target.
  */
-export function goalsMet(items: Tracked[], week: WeekLog, days: Readonly<PlanDays> = {}): number {
-  return items.filter((it) => goalMet(totalFor(week, it.id), weekGoal(it, days))).length
+export function goalsMet(
+  kind: TrackerTypeId,
+  items: Tracked[],
+  week: WeekLog,
+  days: Readonly<PlanDays> = {},
+): number {
+  return items.filter((it) => goalMet(totalFor(kind, week, it.id), weekGoal(it, days))).length
 }
 
 /**
@@ -86,18 +108,19 @@ export function weekGoal(item: Tracked, days: Readonly<PlanDays>): number {
 
 /**
  * The days of a week an item is still to be done on (K415), Monday first: its recommended days
- * without a mark, that aren't rest days, while the week's goal isn't met. Marks on other days count
- * towards the goal, so they clear a recommended day too. A goal of 0 has none. The caller leaves
+ * without a mark, that aren't rest days, while the week's goal isn't met. Other days that count
+ * towards the goal (`markCounts`) clear a recommended day too. A goal of 0 has none. The caller leaves
  * out the days that have passed.
  */
 export function recommendedLeft(
+  kind: TrackerTypeId,
   item: Tracked,
   week: WeekLog,
   days: Readonly<PlanDays>,
   recommended: readonly Weekday[],
   rest: readonly boolean[] = [],
 ): boolean[] {
-  const open = recommended.length > 0 && totalFor(week, item.id) < weekGoal(item, days)
+  const open = recommended.length > 0 && totalFor(kind, week, item.id) < weekGoal(item, days)
   return WEEKDAYS.map(
     (day, i) => open && recommended.includes(day) && !rest[i] && !isDone(week, item.id, i),
   )
@@ -116,14 +139,13 @@ export {
   EXERCISE_CYCLE,
   EXERCISE_FILLED_CYCLE,
   EXERCISE_KIND_CYCLE,
-  FOOD_CYCLE,
-  FOOD_FILLED_CYCLE,
-  FOOD_KIND_CYCLE,
+  LIGHT_CYCLE,
+  YES_CYCLE,
 } from '@/lib/trackerTypes'
 
-/** The cycle a press steps through for an item of a type, in the device's mark set. */
-export function cycleFor(type: TrackerTypeId, set: MarkSet): readonly Mark[] {
-  return TRACKER_TYPES[type].cycle(set)
+/** The cycle a press steps through for `item`, of a type, in the device's mark set. */
+export function cycleFor(type: TrackerTypeId, set: MarkSet, item?: Tracked): readonly Mark[] {
+  return TRACKER_TYPES[type].cycle(set, item)
 }
 
 /**
@@ -213,11 +235,17 @@ export function shownCount(count: number, recovery: boolean): number {
 /**
  * The sets a press counts on an item (K198, K207): its sets, when it has 1 or more on a strength
  * or mobility tracker, timed or by reps; 1 for a run (K240), whose day is always met; 0 otherwise,
- * where a press steps the marks as it always has (cardio, a food, an exercise with no sets).
- * `fixtures/counted-sets.json` holds the API's `counted_sets` to the same cases.
+ * where a press steps the marks as it always has (cardio, an exercise with no sets). A food or a
+ * habit that is a count counts to its target for the day, `perDay` (K424), and the others 0.
+ * `fixtures/counted-sets.json` and `fixtures/measures.json` hold the API's `counted_sets` to the
+ * same cases.
  */
 export function countedSets(type: TrackerTypeId, item: Item | undefined): number {
-  if (TRACKER_TYPES[type].plan !== 'exercise' || !item) return 0
+  if (!item) return 0
+  if (TRACKER_TYPES[type].plan === 'food') {
+    return logMeasureOf(item) === 'count' ? ((item as Food).perDay ?? 1) : 0
+  }
+  if (TRACKER_TYPES[type].plan !== 'exercise') return 0
   if (isRecoveryItem(item)) return 1
   const sets: unknown = (item as { sets?: unknown }).sets
   return typeof sets === 'number' && Number.isInteger(sets) && sets >= 1 ? sets : 0
