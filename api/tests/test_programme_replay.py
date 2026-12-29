@@ -1230,6 +1230,10 @@ def test_a_set_value_over_the_progressions_max_is_refused() -> None:
     assert old.values is not None and old.values["duration"] == 90
 
 
+X1 = {"activity": "x1"}
+SQUAT = {"activity": "squat"}
+
+
 def new_activity(n: int) -> dict[str, Any]:
     new = {"key": f"x{n}", "name": f"X {n}", "sets": 3, "reps": 10, "target": 2}
     return {"type": "add-activity", "activity": new}
@@ -1306,6 +1310,69 @@ def test_most_at_once_counts_the_fullest_day() -> None:
     assert most_at_once(replay(run, log)) == have + 2
     log.append(change(3, d("2026-12-23"), {"type": "end-activity", "activity": "x1"}))
     assert most_at_once(replay(run, log)) == have + 1
+
+
+def test_a_replay_can_stop_at_the_first_day_past_a_number_of_activities() -> None:
+    """A file's run is replayed before anybody knows how many it holds at once."""
+    run, on = plain_run(), d("2026-12-16")
+    have = len(run.programme.activities)
+    log = [change(1, on, new_activity(1)), change(2, on, {"type": "end-activity", **X1})]
+    log.append(change(3, d("2026-12-23"), new_activity(2)))
+    assert replay(run, log, most=have + 1) == replay(run, log)
+    with pytest.raises(ValueError, match=f"more than {have} activities on 2026-12-23"):
+        replay(run, log, most=have)
+
+
+def test_an_activity_that_never_appears_is_no_part_of_the_most() -> None:
+    """Ended before its own week 1, it is on no day at all, so it takes nobody's room."""
+    run, on, later = plain_run(), d("2026-12-21"), d("2026-12-28")
+    have = len(run.programme.activities)
+    log = [
+        change(1, on, new_activity(1)),
+        change(2, on, {"type": "go-to-week", "week": 1}),  # X 1 waits for its week 1
+    ]
+    assert replay(run, log).day(on).activities["x1"].state == "not-started"
+    log += [change(3, later, {"type": "end-activity", **X1}), change(4, on, new_activity(2))]
+    assert most_at_once(replay(run, log)) == have + 1
+    assert replay(run, log, most=have + 1) == replay(run, log)
+
+
+def test_the_latest_hand_edit_in_force_wins_however_many_there_are() -> None:
+    """Looked up by activity, field and week, so a long log costs no more each day."""
+    run, on = plain_run(), d("2026-12-16")
+    log = [
+        change(n, on, {"type": "edit-week", "week": 5, **SQUAT, "field": "sets", "value": n})
+        for n in range(1, 5)
+    ]
+    week_5 = d("2026-12-21")
+
+    def sets(*more: Change) -> object:
+        values = replay(run, [*log, *more]).day(week_5).activities["squat"].values
+        return None if values is None else values["sets"]
+
+    assert sets() == 4
+    drop = {"type": "set-value", **SQUAT, "field": "sets", "value": 9}
+    assert sets(change(9, on, {**drop, "dropHandEdits": [4]})) == 3
+    assert sets(change(9, on, {**drop, "dropHandEdits": [1, 2, 3, 4]})) == 9
+
+
+def test_a_day_reads_only_its_own_hand_edits(monkeypatch: pytest.MonkeyPatch) -> None:
+    run, on = plain_run(), d("2026-12-16")
+    log = [
+        change(n, on, {"type": "edit-week", "week": 8, **SQUAT, "field": "sets", "value": 3})
+        for n in range(1, 301)
+    ]
+    read = 0
+    plain = programme_replay._Hand.applies
+
+    def counted(hand: programme_replay._Hand, day: date) -> bool:
+        nonlocal read
+        read += 1
+        return plain(hand, day)
+
+    monkeypatch.setattr(programme_replay._Hand, "applies", counted)
+    replay(run, log)
+    assert 0 < read < 2_000
 
 
 def test_a_run_has_at_most_200_activities_in_all() -> None:

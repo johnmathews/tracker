@@ -2164,9 +2164,11 @@ class _Loaded:
     ending: _Ending | None
     #: The status last stored: what the run read as at its last write or seal.
     stored_status: str
+    #: For a file's run: a replay raises on the first day with more activities at once.
+    most: int | None = None
 
     def replay(self, until: date | None = None) -> Replay:
-        return replay(self.run, self.changes, sealed=self.sealed, until=until)
+        return replay(self.run, self.changes, sealed=self.sealed, until=until, most=self.most)
 
     @property
     def ended_after(self) -> date | None:
@@ -4130,21 +4132,22 @@ def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
     log_rows = run["changes"]
     dates = [run["start"], *(c["from"] for c in log_rows), *(d["date"] for d in run["days"])]
     if not all(first <= day <= last for day in dates):
+        log.info("a run in an import has a date no run can have, so it is passed over")
         return None
     try:
         if sum(1 + len(c["change"].get("dropHandEdits") or ()) for c in log_rows) > MAX_RUN_LOG:
-            return None
+            raise ValueError
         started = _stored_run(run["doc"], run["params"], run["start"])
         programme = started.programme
         if programme.kind != kind or not _reopens_fit(log_rows):
-            return None
+            raise ValueError
         if not all(_change_fits(c["change"], programme.weeks) for c in log_rows):
-            return None
+            raise ValueError
         sealed = {date.fromisoformat(d["date"]): day_from_json(d["plan"]) for d in run["days"]}
         for d in run["days"]:
             plan = sealed[date.fromisoformat(d["date"])]
             if plan.programme_week != d["programmeWeek"] or plan.date.isoformat() != d["date"]:
-                return None
+                raise ValueError
         changes = tuple(
             Change(
                 seq=c["seq"],
@@ -4168,12 +4171,13 @@ def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
             sealed=sealed,
             ending=_ending_of(changes),
             stored_status="running",
+            most=MAX_ACTIVITIES,
         )
         days = _unsealed(loaded, when)
         loaded = _with_days(loaded, days)
         rp = loaded.replay(until=when.today)
         if most_at_once(rp) > MAX_ACTIVITIES:
-            return None
+            raise ValueError
         weeks = _run_weeks(rp, when.today, ended_after=loaded.ended_after)
         return _FileRun(run, loaded.status(rp, when.today), days, weeks)
     except Exception as e:  # whatever a file holds, a run that doesn't read costs only itself

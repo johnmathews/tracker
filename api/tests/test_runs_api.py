@@ -2701,6 +2701,31 @@ def test_programmes_are_worked_out_one_request_at_a_time(
     assert max(most) == 1
 
 
+def test_a_files_run_stops_at_the_first_day_past_30_activities(
+    client: TestClient, config: Config, clock: Clock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """It isn't worked out to its end first, and the log says why it was passed over."""
+    alices_run(client, config, clock)
+    file = client.get("/api/export").json()
+    file["runs"][0].update(days=[], marks=[], changes=added(26))
+    days = 0
+    settle = programme_replay._Sim._settle
+
+    def counted(sim: programme_replay._Sim, day: date) -> None:
+        nonlocal days
+        days += 1
+        settle(sim, day)
+
+    with pytest.MonkeyPatch.context() as patch, other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        patch.setattr(programme_replay._Sim, "_settle", counted)
+        with caplog.at_level("INFO", logger="tracker_api.data"):
+            assert post_import(bob, file).json()["runs"] == 0
+    first = date.fromisoformat(file["runs"][0]["start"])
+    assert days <= 2 * ((date.fromisoformat(NEXT_MONDAY) - first).days + 1)
+    assert "passed over" in caplog.text
+
+
 @pytest.mark.parametrize("asks", ["app", "agent"])
 def test_an_account_waits_for_at_most_5_large_answers(
     client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch, asks: str

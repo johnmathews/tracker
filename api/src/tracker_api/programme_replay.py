@@ -456,6 +456,9 @@ class _Hand:
     made_on: date
     dropped_on: date | None = None
 
+    def applies(self, day: date) -> bool:
+        return self.dropped_on is None or day < self.dropped_on
+
 
 def _reopened(changes: Sequence[Change]) -> dict[int, date]:
     """Each End programme a re-open lifts, by its seq, with the re-open's day (K165): the latest
@@ -504,6 +507,8 @@ class _Sim:
         self.end: date | None = None
         self.horizon: date | None = None
         self.hands: list[_Hand] = []
+        #: The same hand-edits by activity, field and programme week: every day reads some.
+        self.cells: dict[tuple[str, str, int], list[_Hand]] = {}
         self.days: list[DayPlan] = []
         self.first = _monday(run.start)
         #: The day being stepped, or the last one stepped.
@@ -522,10 +527,18 @@ class _Sim:
 
     # -- running --
 
-    def run_days(self, *, until: date | None = None, stop: date | None = None) -> date:
+    def _shown(self) -> int:
+        """How many activities have appeared and not ended. One yet to appear isn't counted: End
+        activity can still take it out of every day (`_Act.deleted`)."""
+        return sum(1 for a in self.acts.values() if a.appeared and a.today[0] != "ended")
+
+    def run_days(
+        self, *, until: date | None = None, stop: date | None = None, most: int | None = None
+    ) -> date:
         """Step day by day to the run's end, or to the run's last week while it is paused with
         no resume date (at least to `until`). With `stop`, return after that day. Returns the
-        first day not stepped. Raises ValueError past MAX_REPLAY_DAYS."""
+        first day not stepped. Raises ValueError past MAX_REPLAY_DAYS, and on the first day with
+        over `most` activities that have appeared and not ended (`most_at_once` counts them all)."""
         day = self.first
         while True:
             if day.weekday() == 0 and day > self.first and self._done(day, until):
@@ -536,6 +549,8 @@ class _Sim:
             if len(self.days) >= MAX_REPLAY_DAYS:
                 raise ValueError("the run is longer than twenty years.")
             self._settle(day)
+            if most is not None and self._shown() > most:
+                raise ValueError(f"the run has more than {most} activities on {day}.")
             self.days.append(self._emit(day))
             if stop is not None and day >= stop:
                 return day + timedelta(days=1)
@@ -792,17 +807,17 @@ class _Sim:
         elif kind == "set-parameter" and body.get("param") in self.params:
             self._set_parameter(str(body["param"]), Decimal(str(body["value"])), day)
         elif kind == "edit-week" and act is not None:
-            self.hands.append(
-                _Hand(
-                    change.seq,
-                    act.key,
-                    int(body["week"]),
-                    name,
-                    Decimal(str(body["value"])),
-                    day,
-                    change.made_at.date(),
-                )
+            hand = _Hand(
+                change.seq,
+                act.key,
+                int(body["week"]),
+                name,
+                Decimal(str(body["value"])),
+                day,
+                change.made_at.date(),
             )
+            self.hands.append(hand)
+            self.cells.setdefault((hand.key, hand.field, hand.programme_week), []).append(hand)
         for seq in body.get("dropHandEdits") or ():
             for hand in self.hands:
                 if hand.seq == seq and hand.dropped_on is None:
@@ -819,6 +834,9 @@ class _Sim:
         if self.acts.pop(activity.key, None) is not None:
             # A deleted activity's key, used again: nothing of the old one stays.
             self.hands = [hand for hand in self.hands if hand.key != activity.key]
+            self.cells = {
+                cell: kept for cell, kept in self.cells.items() if cell[0] != activity.key
+            }
         self.acts[activity.key] = _Act(
             key=activity.key,
             activity=activity,
@@ -850,15 +868,8 @@ class _Sim:
 
     def _hand_at(self, act: _Act, name: Field, day: date, week: int | None = None) -> _Hand | None:
         """The hand-edit of a field in force on `day` for programme `week`, this one if None."""
-        for hand in reversed(self.hands):
-            if (
-                hand.key == act.key
-                and hand.field == name
-                and hand.programme_week == (self.pw if week is None else week)
-                and (hand.dropped_on is None or day < hand.dropped_on)
-            ):
-                return hand
-        return None
+        cell = (act.key, name, self.pw if week is None else week)
+        return next((h for h in reversed(self.cells.get(cell, ())) if h.applies(day)), None)
 
     def _values(self, act: _Act, week: int) -> PlanValues:
         """The rule's values for an activity week: no override, no hand-edit."""
@@ -1038,9 +1049,10 @@ def _simulate(
     sealed: Mapping[date, DayPlan] | None,
     *,
     until: date | None = None,
+    most: int | None = None,
 ) -> tuple[_Sim, Replay]:
     sim = _Sim(run, changes, sealed or {})
-    after = sim.run_days(until=until)
+    after = sim.run_days(until=until, most=most)
     final = sim
     projected: list[ProjectedWeek] = []
     open_pause = None
@@ -1122,11 +1134,12 @@ def replay(
     *,
     sealed: Mapping[date, DayPlan] | None = None,
     until: date | None = None,
+    most: int | None = None,
 ) -> Replay:
     """Every day of the run from its log (§5). `sealed` holds the sealed days by date, which
     replace the computed ones. `until` keeps an open-ended pause's paused weeks going to at
-    least that day."""
-    return _simulate(run, changes, sealed, until=until)[1]
+    least that day. Raises ValueError on the first day with over `most` activities at once."""
+    return _simulate(run, changes, sealed, until=until, most=most)[1]
 
 
 # ---- Checking a change ----
