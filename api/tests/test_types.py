@@ -1,11 +1,13 @@
 """The tracker-type registry: the same as src/lib/trackerTypes.ts, through a shared fixture."""
 
 import json
+import sqlite3
 from pathlib import Path
 from typing import Any, get_args
 
-from tracker_api import validate
-from tracker_api.types import SECTION_NAMES, SECTION_TYPES, SECTIONS, TYPES, Section
+from tracker_api import auth, data, validate
+from tracker_api.config import Config
+from tracker_api.types import SECTION_TYPES, SECTIONS, TYPES, Section
 
 #: The registry both sides must match: src/lib/__tests__/trackerTypes.spec.ts reads it too.
 EXPECTED: dict[str, Any] = json.loads(
@@ -18,8 +20,16 @@ EXPECTED: dict[str, Any] = json.loads(
 def test_sections_map_to_types_as_the_web_app_does() -> None:
     assert {s: t.id for s, t in SECTION_TYPES.items()} == EXPECTED["sections"]
     assert SECTIONS == ("exercise", "cardio", "diet")
-    # The first three trackers' names (K123: the Exercises tracker reads "Strength").
-    assert EXPECTED["names"] == SECTION_NAMES
+
+
+def test_a_new_account_starts_with_the_web_app_s_three_trackers(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    """Their names (K123: the Exercises tracker reads "Strength") and kinds, in order."""
+    uid = auth.signup(conn, config, "new@example.com", "correct horse battery")
+    trackers = data.load_trackers(conn, uid)
+    assert {t["id"]: t["name"] for t in trackers} == EXPECTED["names"]
+    assert [(t["id"], t["kind"]) for t in trackers] == list(EXPECTED["sections"].items())
 
 
 def test_types_have_the_web_apps_fields_pick_and_goal() -> None:

@@ -1,10 +1,13 @@
-"""`tracker-admin seed-demo`: a demo account with three weeks of plausible marks, for a local stack
-only (docs/api.md §5). It goes through the same parser and merge as Settings → Import, so it
-adds a week's plan only where the account has none, fills only empty days, and gives details only
-to items with no rows, a cleared row counting as the account's own: a second run changes nothing,
-and nothing the person wrote, cleared or marked by hand is ever overwritten. The one addition to
-a plan the account has is NEW_ITEMS, the steps and the run (K238-K241) and the water (K424): each
-goes on the end of the demo weeks' own plans when the tracker has never had it.
+"""The demo data: three weeks of plausible marks and a running programme. Production fills every
+visitor demo with it (`seed_guest`, docs/api.md §4), so a change here changes what visitors see.
+
+`tracker-admin seed-demo` gives a named account the same, on a local stack only (§5). It goes
+through the same parser and merge as Settings → Import, so it adds a week's plan only where the
+account has none, fills only empty days, and gives details only to items with no rows, a cleared row
+counting as the account's own: a second run changes nothing, and nothing the person wrote, cleared
+or marked by hand is ever overwritten. The one addition to a plan the account has is NEW_ITEMS, the
+steps and the run (K238-K241) and the water (K424): each goes on the end of the demo weeks' own
+plans when the tracker has never had it.
 
 It also gives the account a running programme (docs/programmes.md): the beginner programme of
 `fixtures/programmes/valid/beginner-5x5.json` in the library, and a run of it that started three
@@ -21,8 +24,7 @@ When the shared library is empty, it gains one programme, `fixtures/programmes/v
 (docs/specs/2026-11-19-shared-library.md §9), so its section has something to show. A shared
 library with any programme is left as it is.
 
-`seed_guest` fills a new guest account, the visitor demo (docs/api.md §4), with the same weeks
-and run, on any origin, and leaves the shared library alone."""
+`seed_guest` works on any origin and leaves the shared library alone."""
 
 import json
 import sqlite3

@@ -38,7 +38,7 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `oauth_api.py`     | OAuth's HTTP routes: discovery, authorize, the consent screen's calls, token, revoke, Connections (§3.3)               |
 | `backup.py`        | the `VACUUM INTO` copies: one a day, and one before a migration                                                       |
 | `cli.py`           | `tracker-admin`                                                                                                       |
-| `seed.py`          | `tracker-admin seed-demo`: a demo account, three weeks of marks, three items' details and a running programme, locally |
+| `seed.py`          | the demo data, three weeks of marks, three items' details and a running programme: for every visitor demo in production (§4), and for `tracker-admin seed-demo` on a local stack |
 
 ### 1.1 Insights
 

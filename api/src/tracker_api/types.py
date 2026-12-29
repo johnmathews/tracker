@@ -108,5 +108,3 @@ TYPES: dict[TypeId, TrackerType] = {t.id: t for t in (STRENGTH, CARDIO, FOOD, MO
 #: The kind of each of the first three trackers, in the order the week first showed them.
 SECTION_TYPES: dict[Section, TrackerType] = {"exercise": STRENGTH, "cardio": CARDIO, "diet": FOOD}
 SECTIONS: tuple[Section, ...] = tuple(SECTION_TYPES)
-#: The names the first three trackers start with (K123: the Exercises tracker reads "Strength").
-SECTION_NAMES: dict[Section, str] = {"exercise": "Strength", "cardio": "Cardio", "diet": "Food"}
