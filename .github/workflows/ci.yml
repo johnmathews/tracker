@@ -19,6 +19,9 @@ jobs:
       # npm 10.9 (bundled with Node 22) crashes resolving this tree; see docs/development.md.
       - run: npm install -g npm@11
       - run: npm ci
+      # Only what the app ships: a fault in a development tool never reaches anyone who uses it.
+      - name: Audit dependencies
+        run: npm audit --omit=dev
       # ESLint carries the Tailwind class rules (no palette or arbitrary colours) and the template
       # accessibility rules (eslint.config.ts).
       - run: npm run lint
