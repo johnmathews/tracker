@@ -3,8 +3,10 @@ preview a run, read it, preview and apply changes with `rev`, the weeks written 
 lock on past days, sealing, mark evidence, ending a run, and export and import."""
 
 import copy
+import gc
 import json
 import sqlite3
+import weakref
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -2453,6 +2455,98 @@ def test_an_import_stops_at_the_run_the_account_has_no_room_for(
         sign_up(bob, config, "bob@example.com")
         assert post_import(bob, file).status_code == 413
     assert checked == [tracker["id"]]
+
+
+def future_runs(client: TestClient, config: Config, clock: Clock, n: int) -> dict[str, Any]:
+    """An export with `n` runs that start next month, each on a tracker of its own."""
+    alices_run(client, config, clock)
+    file: dict[str, Any] = client.get("/api/export").json()
+    [run] = file["runs"]
+    tracker = next(t for t in file["trackers"] if t["id"] == run["tracker"])
+    run = {**run, "start": "2026-11-30", "changes": [], "days": [], "marks": []}
+    file["trackers"] = [{**tracker, "id": f"run{i}", "position": i} for i in range(n)]
+    file["sections"] = {}
+    file["runs"] = [{**run, "tracker": f"run{i}"} for i in range(n)]
+    return file
+
+
+def test_an_import_counts_the_weeks_ahead_before_it_reads_the_next_run(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that starts next month has no past days, and its weeks count all the same."""
+    file = future_runs(client, config, clock, 4)
+    read = data._file_run
+    sizes: list[int] = []
+
+    def counted(*args: Any) -> Any:
+        found = read(*args)
+        assert found is not None
+        sizes.append(found.size)
+        return found
+
+    monkeypatch.setattr(data, "_file_run", counted)
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["runs"] == 4
+        conn = connect(config.db_path)
+        stored = conn.execute(
+            "SELECT sum(length(CAST(items_json AS BLOB))) FROM plans WHERE section LIKE 'run%'"
+        ).fetchone()[0]
+        conn.close()
+    assert sum(sizes) == stored > 0
+    size = sizes[0]
+    sizes.clear()
+    small = replace(config, user_quota_bytes=size * 2 - 1)
+    with TestClient(
+        create_app(small, run_backups=False), base_url=ORIGIN, headers={"Origin": ORIGIN}
+    ) as carol:
+        sign_up(carol, config, "carol@example.com")
+        assert post_import(carol, file).status_code == 413
+    assert len(sizes) == 2
+
+
+def test_an_import_keeps_no_replay_while_it_reads_the_next_run(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One replay at a time is in memory, however many runs a file has."""
+    file = future_runs(client, config, clock, 4)
+    replay = programme_replay.replay
+    made: list[weakref.ref[Any]] = []
+    alive: list[int] = []
+
+    def watched(*args: Any, **kwargs: Any) -> Any:
+        gc.collect()
+        alive.append(sum(ref() is not None for ref in made))
+        found = replay(*args, **kwargs)
+        made.append(weakref.ref(found))
+        return found
+
+    monkeypatch.setattr(data, "replay", watched)
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["runs"] == 4
+    assert alive == [0, 0, 0, 0]
+
+
+def test_a_run_whose_tracker_doesnt_fit_costs_the_import_nothing(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its tracker is over the account's most, so it is neither replayed nor counted."""
+    file = future_runs(client, config, clock, 4)
+    read = data._file_run
+    checked: list[str] = []
+
+    def counted(run: Any, *args: Any) -> Any:
+        checked.append(run["tracker"])
+        return read(run, *args)
+
+    monkeypatch.setattr(data, "_file_run", counted)
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        monkeypatch.setattr(data, "MAX_TRACKERS", len(bob.get("/api/state").json()["trackers"]) + 1)
+        r = post_import(bob, file).json()
+        assert (r["trackers"], r["runs"]) == (1, 1)
+    assert checked == ["run0"]
 
 
 def test_a_file_brings_at_most_max_trackers_programmes_and_runs(

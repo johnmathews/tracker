@@ -8,7 +8,7 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import Callable, Container, Mapping, Sequence
+from collections.abc import Callable, Collection, Container, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
@@ -2373,13 +2373,17 @@ def _seal(conn: sqlite3.Connection, user_id: int, loaded: _Loaded, when: When) -
     return _with_days(loaded, days)
 
 
+def _set_status(conn: sqlite3.Connection, user_id: int, tracker_id: str, status: str) -> None:
+    conn.execute(
+        "UPDATE programme_runs SET status = ? WHERE user_id = ? AND tracker_id = ?",
+        (status, user_id, tracker_id),
+    )
+
+
 def _store_status(
     conn: sqlite3.Connection, user_id: int, loaded: _Loaded, rp: Replay, today: date
 ) -> None:
-    conn.execute(
-        "UPDATE programme_runs SET status = ? WHERE user_id = ? AND tracker_id = ?",
-        (loaded.status(rp, today), user_id, loaded.tracker_id),
-    )
+    _set_status(conn, user_id, loaded.tracker_id, loaded.status(rp, today))
 
 
 def _sealed_run(
@@ -2442,6 +2446,65 @@ def _run_ids(conn: sqlite3.Connection, user_id: int) -> list[str]:
     ]
 
 
+@dataclass(frozen=True)
+class _Weeks:
+    """What `plans` holds of a run from the week `first`: each week's items as JSON. Weeks from
+    `stop` on, when there is one, are not the run's to write."""
+
+    first: str
+    stop: str | None
+    items: Mapping[str, str]
+
+
+def _run_weeks(
+    rp: Replay, today: date, *, ended_after: date | None = None, hidden: date | None = None
+) -> _Weeks:
+    """Today's calendar week and every later week of the run, from the replay (§5), never an
+    earlier one. After End programme, `ended_after` is the day before its day: the days after it
+    count 0 in a goal (K163), and only the weeks up to it are written; the weeks after them stay
+    as they are (K122). A re-open (K165) passes `hidden`, the first week the end hid: the weeks
+    from it are written too, since no reader showed them."""
+    first = _monday(today if hidden is None else min(today, hidden)).isoformat()
+    stop = None if ended_after is None else _week_after(ended_after)
+    ids = {a.key: a.key for a in rp.activities}
+    items = {
+        week: json.dumps(week_items(rp, w, ids, last=ended_after))
+        for w in rp.weeks
+        if (week := w.monday.isoformat()) >= first and (stop is None or week < stop)
+    }
+    return _Weeks(first, stop, items)
+
+
+def _store_weeks(conn: sqlite3.Connection, user_id: int, tracker_id: str, weeks: _Weeks) -> None:
+    """Write the run's weeks into `plans`. A week whose items read as stored keeps its rev. A
+    later week the run no longer has (it now ends sooner) is deleted. Inside the caller's
+    transaction."""
+    stored: dict[str, tuple[str, int]] = {
+        r["week"]: (r["items_json"], int(r["rev"]))
+        for r in conn.execute(
+            "SELECT week, items_json, rev FROM plans WHERE user_id = ? AND section = ?"
+            " AND week >= ?",
+            (user_id, tracker_id, weeks.first),
+        )
+        if weeks.stop is None or r["week"] < weeks.stop
+    }
+    for week, text in weeks.items.items():
+        old = stored.get(week)
+        if old is not None and (old[0] == text or json.loads(old[0]) == json.loads(text)):
+            continue
+        conn.execute(
+            "INSERT INTO plans (user_id, section, week, items_json, rev) VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT (user_id, section, week)"
+            " DO UPDATE SET items_json = excluded.items_json, rev = excluded.rev",
+            (user_id, tracker_id, week, text, 1 if old is None else old[1] + 1),
+        )
+    for week in stored.keys() - weeks.items.keys():
+        conn.execute(
+            "DELETE FROM plans WHERE user_id = ? AND section = ? AND week = ?",
+            (user_id, tracker_id, week),
+        )
+
+
 def _write_weeks(
     conn: sqlite3.Connection,
     user_id: int,
@@ -2452,45 +2515,9 @@ def _write_weeks(
     ended_after: date | None = None,
     hidden: date | None = None,
 ) -> None:
-    """Write today's calendar week and every later week of the run into `plans` from the replay
-    (§5), never an earlier one. A week whose items read as stored keeps its rev. A later week the
-    run no longer has (it now ends sooner) is deleted. After End programme, `ended_after` is the
-    day before its day: the days after it count 0 in a goal (K163), and only the weeks up to it are
-    written; the weeks after them stay as they are (K122). A re-open (K165) passes `hidden`, the
-    first week the end hid: the weeks from it are written too, since no reader showed them. Inside
-    the caller's transaction."""
-    first = _monday(today if hidden is None else min(today, hidden)).isoformat()
-    stop = None if ended_after is None else _week_after(ended_after)
-    ids = {a.key: a.key for a in rp.activities}
-    wanted = {
-        w.monday.isoformat(): week_items(rp, w, ids, last=ended_after)
-        for w in rp.weeks
-        if w.monday.isoformat() >= first and (stop is None or w.monday.isoformat() < stop)
-    }
-    stored: dict[str, tuple[Any, int]] = {
-        r["week"]: (json.loads(r["items_json"]), int(r["rev"]))
-        for r in conn.execute(
-            "SELECT week, items_json, rev FROM plans WHERE user_id = ? AND section = ?"
-            " AND week >= ?",
-            (user_id, tracker_id, first),
-        )
-        if stop is None or r["week"] < stop
-    }
-    for week, items in wanted.items():
-        old = stored.get(week)
-        if old is not None and old[0] == items:
-            continue
-        conn.execute(
-            "INSERT INTO plans (user_id, section, week, items_json, rev) VALUES (?, ?, ?, ?, ?)"
-            " ON CONFLICT (user_id, section, week)"
-            " DO UPDATE SET items_json = excluded.items_json, rev = excluded.rev",
-            (user_id, tracker_id, week, json.dumps(items), 1 if old is None else old[1] + 1),
-        )
-    for week in stored.keys() - wanted.keys():
-        conn.execute(
-            "DELETE FROM plans WHERE user_id = ? AND section = ? AND week = ?",
-            (user_id, tracker_id, week),
-        )
+    """Store the weeks `_run_weeks` finds in the replay. Inside the caller's transaction."""
+    weeks = _run_weeks(rp, today, ended_after=ended_after, hidden=hidden)
+    _store_weeks(conn, user_id, tracker_id, weeks)
 
 
 def _write_activity_details(
@@ -4070,18 +4097,20 @@ def _reopens_fit(changes: list[RunChangeFile]) -> bool:
 
 @dataclass(frozen=True)
 class _FileRun:
-    """A file's run that passed `_file_run`, with all its import writes worked out."""
+    """A file's run that passed `_file_run`, with the rows an import writes for it. It holds
+    their text and never the replay they come from, which is many times larger."""
 
     run: RunFile
-    #: The run with its past days sealed, its replay to today, and the days that sealed it.
-    loaded: _Loaded
-    replay: Replay
+    status: str
+    #: The past days the import seals.
     days: Mapping[date, tuple[int | None, str]]
+    weeks: _Weeks
 
     @property
     def size(self) -> int:
-        """The new days' share of the quota, as `usage` counts them."""
-        return sum(len(text.encode()) + RUN_ROW_BYTES for _, text in self.days.values())
+        """The new days' and the weeks' share of the quota, as `usage` counts them."""
+        days = sum(len(text.encode()) + RUN_ROW_BYTES for _, text in self.days.values())
+        return days + sum(len(text.encode()) for text in self.weeks.items.values())
 
 
 def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
@@ -4135,7 +4164,9 @@ def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
         )
         days = _unsealed(loaded, when)
         loaded = _with_days(loaded, days)
-        return _FileRun(run, loaded, loaded.replay(until=when.today), days)
+        rp = loaded.replay(until=when.today)
+        weeks = _run_weeks(rp, when.today, ended_after=loaded.ended_after)
+        return _FileRun(run, loaded.status(rp, when.today), days, weeks)
     except Exception as e:  # whatever a file holds, a run that doesn't read costs only itself
         # The error's class alone: its message can quote the file.
         log.info("a run in an import doesn't read (%s), so it is passed over", type(e).__name__)
@@ -4143,20 +4174,20 @@ def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
 
 
 def _file_runs(
-    runs: list[RunFile], kinds: Mapping[str, str], taken: Container[str], when: When, quota: int
+    runs: list[RunFile], kinds: Mapping[str, str], when: When, quota: int
 ) -> list[_FileRun]:
-    """A file's runs ready to store, for the trackers of `kinds` that aren't `taken`. Raises
-    QuotaExceeded as soon as their past days alone are over the quota, so the runs after that are
-    never replayed."""
+    """A file's runs ready to store, for the trackers of `kinds`. Raises QuotaExceeded as soon as
+    their days and weeks alone are over the quota, so the runs after that are never replayed."""
     out: list[_FileRun] = []
+    size = 0
     for run in runs:
-        tracker = run["tracker"]
-        if tracker in taken or tracker not in kinds:
+        if run["tracker"] not in kinds:
             continue
-        ready = _file_run(run, kinds[tracker], when)
+        ready = _file_run(run, kinds[run["tracker"]], when)
         if ready is not None:
             out.append(ready)
-            _check_growth(0, sum(r.size for r in out), quota)
+            size += ready.size
+            _check_growth(0, size, quota)
     return out
 
 
@@ -4472,6 +4503,13 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
     return file
 
 
+def _new_trackers(have: Collection[str], data: ExportData) -> list[TrackerInfo]:
+    """The file's trackers that an account with the ids `have` takes: those it has no id for, in
+    the file's order, up to MAX_TRACKERS in all."""
+    new = [t for t in data["trackers"] if t["id"] not in have]
+    return sorted(new, key=lambda t: t["position"])[: max(0, MAX_TRACKERS - len(have))]
+
+
 def _add_trackers(conn: sqlite3.Connection, user_id: int, data: ExportData) -> dict[str, TypeId]:
     """Add the file's trackers the user has no id for, after the user's own in the file's order,
     up to MAX_TRACKERS; each keeps its name, kind, daily target, weeks and colour. A
@@ -4479,9 +4517,7 @@ def _add_trackers(conn: sqlite3.Connection, user_id: int, data: ExportData) -> d
     user now has."""
     have = {t["id"]: t["kind"] for t in load_trackers(conn, user_id)}
     position = _next_position(conn, user_id)
-    for t in sorted(data["trackers"], key=lambda t: t["position"]):
-        if t["id"] in have or len(have) >= MAX_TRACKERS:
-            continue
+    for t in _new_trackers(have, data):
         _insert_tracker(conn, user_id, {**t, "position": position})
         have[t["id"]] = t["kind"]
         position += 1
@@ -4534,7 +4570,8 @@ def import_data(
     kinds.update({t["id"]: t["kind"] for t in data["trackers"]})
     full = cast(ImportData, data)
     ours = {t["id"] for t in load_trackers(conn, user_id)}
-    ready = _file_runs(full.get("runs", []), kinds, ours, when, quota)
+    new = {t["id"]: t["kind"] for t in _new_trackers(ours, data)}
+    ready = _file_runs(full.get("runs", []), new, when, quota)
     with transaction(conn):
         before = usage(conn, user_id)
         had = {t["id"] for t in load_trackers(conn, user_id)}
@@ -4668,9 +4705,8 @@ def import_data(
                     "UPDATE plans SET days_json = NULL WHERE user_id = ? AND section = ?",
                     (user_id, tracker),
                 )
-                rp, ended_after = found.replay, found.loaded.ended_after
-                _store_status(conn, user_id, found.loaded, rp, when.today)
-                _write_weeks(conn, user_id, tracker, rp, when.today, ended_after=ended_after)
+                _set_status(conn, user_id, tracker, found.status)
+                _store_weeks(conn, user_id, tracker, found.weeks)
                 result["runs"] += 1
         # Raising inside the transaction rolls the whole merge back.
         _check_growth(before, usage(conn, user_id), quota)
