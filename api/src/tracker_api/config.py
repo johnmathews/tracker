@@ -194,7 +194,8 @@ class Config:
             data_dir=Path(env.get("DATA_DIR", "/data")),
             public_origin=origin,
             cookie_secure=_flag(env, "COOKIE_SECURE", True),
-            backup_keep=int(env.get("BACKUP_KEEP", "7")),
+            # At least one: 0 would keep every copy for ever, and -1 would delete them all.
+            backup_keep=_count(env, "BACKUP_KEEP", 7, least=1),
             max_users=_count(env, "MAX_USERS", 50),
             max_guests=_count(env, "MAX_GUESTS", 20),
             # At least one: MAX_GUESTS turns the demo off, and 0 would refuse every guest.

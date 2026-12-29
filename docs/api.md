@@ -2264,7 +2264,7 @@ shared library with any programme in it is left as it is.
 | `DATA_DIR`          | `/data`               | holds `fitness.db` and `backup/`                                          |
 | `PUBLIC_ORIGIN`     | (required)            | e.g. `https://tracker.itsa-pizza.com`; checked on writes, used in links   |
 | `COOKIE_SECURE`     | `true`                | `false` for plain-http local runs; the cookie is then `session`           |
-| `BACKUP_KEEP`       | `7`                   | daily copies kept in `$DATA_DIR/backup/`                                  |
+| `BACKUP_KEEP`       | `7`                   | daily copies kept in `$DATA_DIR/backup/`, 1 or more (§7)                  |
 | `MAX_USERS`         | `50`                  | sign-up closes once this many accounts exist; `0` turns sign-up off       |
 | `RESEND_API_KEY`    | (unset)               | turns mail on (§4.1); a key with sending access is enough. Never logged   |
 | `MAIL_FROM`         | (required with a key) | the From line, `Name <address>` on a domain verified in Resend            |
