@@ -98,14 +98,15 @@ const SWIPE_START_PX = 50
 /**
  * Whether a wheel step of `size` px, too soon after the last to be a click by CLICK_QUIET_MS, is the
  * next click of a quick spin all the same (K437): exactly the last click's size, `notch`, or a whole
- * number of them, sent as one step. John's mouse on Windows sends 80px a click, most of a spin's
+ * number of them, sent as one step; or one click after a first step that held several. John's mouse on Windows sends 80px a click, most of a spin's
  * 13ms to 23ms apart (fixtures/mouse-wheel-windows.json), so those didn't count, and moving on took
  * five or six. Only from a click of SWIPE_START_PX: no swipe of the trackpad's recording starts
  * with one, and a swipe's steps change size as it goes.
  */
 export function spinClick(size: number, notch: number): boolean {
-  const clicks = size / notch
-  return notch >= SWIPE_START_PX && clicks > 0.99 && Math.abs(clicks - Math.round(clicks)) < 0.01
+  const one = Math.min(size, notch)
+  const clicks = Math.max(size, notch) / one
+  return one >= SWIPE_START_PX && Math.abs(clicks - Math.round(clicks)) < 0.01
 }
 
 /** How long the page must stay still before it counts as come to rest. */
@@ -2141,7 +2142,7 @@ export function useScreenSprint(
     // Clicks of a quick spin come closer than CLICK_QUIET_MS, each the size of the one before (K437).
     const clicked = size >= CLICK_PX && (gap >= CLICK_QUIET_MS || spinClick(size, notch))
     if (!clicked) notch = 0
-    else if (gap >= CLICK_QUIET_MS) notch = size
+    else notch = gap >= CLICK_QUIET_MS ? size : Math.min(size, notch)
     const click = event.deltaMode === 1 || (clicked && !edge.holds(swipes.swipe))
     const band = bandHeight()
     const screens = reach(band)

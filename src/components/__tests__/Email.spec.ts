@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
+import { usePlannerStore } from '@/stores/planner'
 import { SESSION_KEY } from '@/stores/session'
 import { describeProblem } from '@/lib/problems'
 import { FakeApi } from '@/lib/__tests__/fakeApi'
@@ -175,6 +176,21 @@ describe('confirming an email', () => {
     expect(wrapper.get('[data-testid="email-status"]').text()).toContain(
       'A new link is on its way to new@example.com.',
     )
+    expect(button('Send it again')).toBeUndefined()
+  })
+
+  it('still says a new link was sent once the banner moves to another screen (K432)', async () => {
+    api = signedInAs(SAM)
+    mountApp()
+    await flushPromises()
+    await button('Send it again')!.trigger('click')
+    await flushPromises()
+    const before = wrapper.get('[data-testid="email-status"]').element
+    usePlannerStore().prevWeek()
+    await flushPromises()
+    const banner = wrapper.get('[data-testid="email-status"]')
+    expect(banner.element).not.toBe(before)
+    expect(banner.text()).toContain('A new link is on its way to')
     expect(button('Send it again')).toBeUndefined()
   })
 

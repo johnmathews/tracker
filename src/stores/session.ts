@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { request, type ApiError } from '@/lib/api'
 import { isRecord, parseJson, readKey, removeKey, writeKey } from '@/lib/storage'
@@ -317,14 +317,26 @@ export const useSessionStore = defineStore('session', () => {
     return { username: res.data.username }
   }
 
+  /**
+   * Where "Send it again" stands. Kept here, not in the banner, which changes screens with the
+   * week (K432).
+   */
+  const resend = reactive({ busy: false, sent: false, problem: null as AuthProblem | null })
+  // A different account starts afresh.
+  watch(user, () => Object.assign(resend, { busy: false, sent: false, problem: null }))
+
   /** Send the signed-in account a new confirmation link. */
-  async function resendConfirmation(): Promise<AuthProblem | null> {
+  async function resendConfirmation(): Promise<void> {
+    if (resend.busy) return
+    const name = user.value
+    resend.busy = true
     const res = await request('POST', '/auth/confirm/resend', {})
-    if (res.ok) return null
-    const p = problem(res.error)
+    // Signed out, or in as someone else, meanwhile: this answer isn't theirs.
+    if (user.value !== name) return
+    const p = res.ok ? null : problem(res.error)
     // Confirmed meanwhile, in another tab or on another device: the banner can go.
-    if (p.code === 'confirmed') confirmed.value = true
-    return p
+    if (p?.code === 'confirmed') confirmed.value = true
+    Object.assign(resend, { busy: false, sent: p === null, problem: p })
   }
 
   /**
@@ -381,6 +393,7 @@ export const useSessionStore = defineStore('session', () => {
     askOff,
     forgot,
     confirmEmail,
+    resend,
     resendConfirmation,
     logout,
     onStorage,

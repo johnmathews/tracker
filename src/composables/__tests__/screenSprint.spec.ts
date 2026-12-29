@@ -3446,6 +3446,19 @@ describe('useScreenSprint', () => {
             }
         })
 
+        it('counts a spin whose first step holds two clicks sent as one', () => {
+          const wrapper = holder(ref(true), ref(2))
+          layout(HEIGHT)
+          restAt(0)
+          expect(
+            replay([
+              [0, 160],
+              [16, 80],
+            ]),
+          ).toBe(1)
+          wrapper.unmount()
+        })
+
         it('still holds a quick spin that scrolled the tracker at its edge', () => {
           const wrapper = holder(ref(true), ref(1))
           layout(HEIGHT + 100)

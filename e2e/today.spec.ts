@@ -218,6 +218,22 @@ test.describe('a laptop, 1280×800', () => {
     await expect(bandName(page)).toHaveText('Today')
   })
 
+  test('H from another page, opened from Edit plan, goes to Today and out of Edit plan', async ({
+    page,
+  }) => {
+    await openApp(page, { today: true, seed: planToday })
+    await page.keyboard.press('e')
+    await settle(page)
+    await expect(page.locator('html.edit-screens')).toHaveCount(1)
+    await page.keyboard.press('p')
+    await expect(page.getByTestId('back-to-week')).toBeVisible()
+    await page.keyboard.press('h')
+    await settle(page)
+    await expect(page.locator('html.edit-screens')).toHaveCount(0)
+    await expect(bandName(page)).toHaveText('Today')
+    expect(await under(page, ':today')).toBe(0)
+  })
+
   test('another week from a tracker keeps that tracker on show, and so does coming back', async ({
     page,
   }) => {

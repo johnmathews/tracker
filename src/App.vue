@@ -519,7 +519,10 @@ watch(shown, async (now, before) => {
   if (now !== 'planner' || before === 'planner') return
   // Read before the week is drawn, whose first screen would take its place.
   const own = before === 'work' ? leftWork : before === 'programme' ? leftProgramme : null
-  if (homeward) store.showToday()
+  if (homeward) {
+    if (store.configMode) store.setConfigMode(false)
+    store.showToday()
+  }
   const has = (id: string | null) => id !== null && trackers.screenIds.includes(id)
   const first = trackers.screenIds[0] ?? null
   const to = homeward ? first : ([addedTracker, own, currentTracker.value, first].find(has) ?? null)
@@ -766,13 +769,16 @@ function restOnShown(id: string): void {
 }
 // Today comes and goes with the days on show (K432), over the trackers: the tracker on show stays
 // where it was in the window. Focus in Today goes on to the first tracker's heading, not lost.
+// Edit plan, which leaves Today out, sees to its own place above: held here as well, the page would
+// go back to where Edit plan was scrolled, on to the next tracker.
 let heldScreen: HTMLElement | null = null
 let heldTop = 0
 let focusLeft = false
 watch(
-  () => trackers.todayShows,
-  () => {
-    heldScreen = screens.value ? screenInView() : null
+  [() => trackers.todayShows, () => store.configMode],
+  ([shows, editing], [showed, edited]) => {
+    if (shows === showed) return
+    heldScreen = editing === edited && screens.value ? screenInView() : null
     heldTop = heldScreen?.getBoundingClientRect().top ?? 0
     const today = document.querySelector(`[data-planner-screen][data-tracker="${TODAY_SCREEN}"]`)
     focusLeft = today?.contains(document.activeElement) ?? false

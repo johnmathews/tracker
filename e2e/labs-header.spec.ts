@@ -852,6 +852,25 @@ for (const { name, viewport, touch } of [
       await pressE(page, false)
       expect((await onShowNow(page)).id, 'back on the week').toBe('cardio')
     })
+
+    test('scrolled down in Edit plan, it is back on the week at its top, Today over it (K115, K432)', async ({
+      page,
+    }) => {
+      test.skip(touch, 'a scroll partway snaps to a screen’s top on a touch screen')
+      await openApp(page, { seed: TALL })
+      await page.mouse.move(viewport.width / 2, viewport.height / 2)
+      await restOn(page, 'cardio')
+      await pressE(page, true)
+      await page.mouse.wheel(0, 120)
+      await settle(page)
+      await page.waitForTimeout(400)
+      const inEdit = await onShowNow(page)
+      expect(inEdit.id).toBe('cardio')
+      expect(inEdit.top, 'scrolled in Edit plan').not.toBe(0)
+      await pressE(page, false)
+      await page.waitForTimeout(600)
+      expect(await onShowNow(page), 'back on the week').toEqual({ id: 'cardio', top: 0 })
+    })
   })
 
 // On a phone Menu at the band's start, and Save at its end in Edit plan, stay whole and pressable
