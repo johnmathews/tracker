@@ -3,7 +3,7 @@
 **Question:** two. Where a person sees what is planned for today across every tracker, and how a tracker
 shows a colour of its own. The week's grid, its marks and the band stay as they are.
 
-**Status:** decided, 2026-12-29: 1A and 2A
+**Status:** decided, 2026-12-29: 1A (K432, K433) and 2A (K434, K435)
 
 **Link:** https://claude.ai/artifact/NgcB4P6J42ZeALi75HCX4V (slug `af979864-3928-4ebf-b0c9-187d72bac73a`)
 
