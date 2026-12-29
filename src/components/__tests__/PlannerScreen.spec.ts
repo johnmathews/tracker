@@ -11,7 +11,7 @@ import { signedIn } from '@/lib/__tests__/signedIn'
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
-import { showScreen } from '@/lib/__tests__/showScreen'
+import { TRACKER_SCREENS, showScreen, startOnTracker } from '@/lib/__tests__/showScreen'
 import { openSidebar, pickInSidebar, sidebarItem } from '@/lib/__tests__/sidebarKit'
 
 const NOW = new Date(2026, 9, 23, 18, 0)
@@ -23,6 +23,7 @@ function mountApp(): VueWrapper {
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+  startOnTracker()
   return wrapper
 }
 
@@ -33,7 +34,7 @@ const editing = () => wrapper.get('[data-testid="edit-plan-button"]').text() ===
 const screens = () => document.documentElement.classList.contains('planner-screens')
 const editScreens = () => document.documentElement.classList.contains('edit-screens')
 /** The first day cell of the week, a button that toggles its mark on click. */
-const dayCell = () => wrapper.get('[data-slot="day-mark-button"]')
+const dayCell = () => wrapper.get('[role="grid"] [data-slot="day-mark-button"]')
 /** Edit plan on, from the sidebar's item (K369). */
 const enterEditPlan = () => pickInSidebar('sidebar-edit-plan')
 /** The open sidebar closed by its Close. */
@@ -393,8 +394,8 @@ describe('the planner’s screens (K24–K27)', () => {
       const band = document.querySelector<HTMLElement>('[data-slot="week-band"]')!
       band.getBoundingClientRect = () => ({ height: 69, width: 1000 }) as DOMRect
       const order = ['exercise', 'cardio', 'diet']
-      document.querySelectorAll<HTMLElement>('[data-planner-screen]').forEach((s, i) => {
-        const top = (i - order.indexOf(shown)) * 800
+      document.querySelectorAll<HTMLElement>('[data-planner-screen]').forEach((s) => {
+        const top = (order.indexOf(s.dataset.tracker!) - order.indexOf(shown)) * 800
         s.getBoundingClientRect = () =>
           ({
             top,
@@ -540,7 +541,7 @@ describe('the planner’s screens (K24–K27)', () => {
       await flushPromises()
     }
 
-    it('H goes to the week from another page, and leaves Edit plan on the week (K399)', async () => {
+    it('H goes to Today from another page, and out of Edit plan (K399, K432)', async () => {
       try {
         mountApp()
         await goTo('#/programmes')
@@ -548,7 +549,8 @@ describe('the planner’s screens (K24–K27)', () => {
         // The week, at its own address: #/home is never left in it.
         await vi.waitFor(() => expect(location.hash).toBe('#/'))
         await flushPromises()
-        expect(document.querySelector('[data-testid="exercise-grid"]')).not.toBeNull()
+        expect(document.querySelector('[data-testid="today-screen"]')).not.toBeNull()
+        expect(wrapper.get('[data-testid="band-name"]').text()).toBe('Today')
         await press('e')
         expect(editing()).toBe(true)
         await press('h')
@@ -723,11 +725,12 @@ describe('the planner’s screens (K24–K27)', () => {
   })
 
   it('keeps focus on Menu as it moves between the band and the bar', async () => {
-    // jsdom lays nothing out: Menu has a box, as it does where it is drawn.
+    // jsdom lays nothing out: Menu has a box, as it does where it is drawn. A tracker's line has
+    // its own on a short screen only.
     vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return (this.matches('[data-slot="sidebar-toggle"]')
+      return (this.matches('[data-slot="sidebar-toggle"]:not([data-place="line"])')
         ? [{ width: 44, height: 44 }]
         : []) as unknown as DOMRectList
     })
@@ -829,7 +832,7 @@ describe('the planner’s screens (K24–K27)', () => {
     stubShort()
     try {
       mountApp()
-      const sections = () => wrapper.findAll('section[data-planner-screen]')
+      const sections = () => wrapper.findAll(TRACKER_SCREENS)
       const lineMenu = (i: number) =>
         sections()[i]!.get('[data-slot="section-header"] [data-slot="sidebar-toggle"]')
       const weeks = () => wrapper.findAll('[data-slot="bar-pull"]')

@@ -14,7 +14,11 @@ async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14
 /** Each of the first two trackers' first row: its day cell's height and its box's size. */
 function sizes(page: Page): Promise<{ row: number; box: number }[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll('section[data-planner-screen][aria-labelledby]')]
+    [
+      ...document.querySelectorAll(
+        'section[data-planner-screen][aria-labelledby]:not([data-tracker=":today"])',
+      ),
+    ]
       .slice(0, 2)
       .map((s) => ({
         row: s.querySelector('tr[data-row-kind] td')!.getBoundingClientRect().height,

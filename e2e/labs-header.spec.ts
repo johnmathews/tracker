@@ -172,7 +172,7 @@ for (const { width, height } of [
       const outOfSight = (await bar(page).boundingBox())!.height
       expect(Math.abs(outOfSight - before.band.height), 'bar out of sight').toBeLessThanOrEqual(0.5)
       // The sidebar (K369): from the left edge, full height, over the scrim; three groups.
-      await page.getByTestId('band-sidebar-toggle').click()
+      await openSidebar(page)
       await expect(sidebar(page)).toBeVisible()
       await expect(page.getByTestId('band-sidebar-toggle')).toHaveAttribute('aria-expanded', 'true')
       // The foot's group has no heading on screen (K372).
@@ -267,7 +267,9 @@ for (const { width, height } of [
       expect(Math.abs(before.name.centre - width / 2), 'centred on the week').toBeLessThanOrEqual(1)
       const gap = await gapCentre(page)
       expect(Math.abs(after.name.centre - gap), 'centred in the gap').toBeLessThanOrEqual(1)
-      expect(after.days).toEqual(before.days)
+      // Where the page rests a tracker after Today is within a pixel: it scrolls by whole ones (K432).
+      expect({ ...after.days, y: 0 }).toEqual({ ...before.days, y: 0 })
+      expect(Math.abs(after.days.y - before.days.y)).toBeLessThan(1)
       expect(after.band).toEqual(before.band)
       await expect(barName(page)).toHaveText('Strength')
       // Edit plan's day names stick under the bar, which is the band's height.
@@ -290,20 +292,18 @@ for (const { width, height } of [
       page,
     }) => {
       await openApp(page, { ask: true, seed: seed() })
-      const toggle = page.getByTestId('band-sidebar-toggle')
-      await toggle.click()
+      await openSidebar(page)
       await page.getByTestId('sidebar-close').click()
       await expect(sidebar(page)).toHaveCount(0)
-      await toggle.click()
+      await openSidebar(page)
       await page.keyboard.press('Escape')
       await expect(sidebar(page)).toHaveCount(0)
       // Escape left Edit plan as it was.
       await expect(page.locator('html.planner-screens')).toHaveCount(1)
-      await toggle.click()
-      await sidebarSettled(page)
+      await openSidebar(page)
       await page.mouse.click(width - 40, height / 2)
       await expect(sidebar(page)).toHaveCount(0)
-      await toggle.click()
+      await openSidebar(page)
       await page.getByTestId('sidebar-progress').click()
       await expect(page).toHaveURL(/#\/work\/exercise/)
       await expect(sidebar(page)).toHaveCount(0)
@@ -336,7 +336,10 @@ for (const { width, height } of [
       page,
     }) => {
       await openApp(page, { ask: true, seed: seed() })
-      await page.getByTestId('band-sidebar-toggle').focus()
+      // As Tab lands on it, scrolling nothing (a script's focus scrolls a sticky line's page).
+      await page
+        .getByTestId('band-sidebar-toggle')
+        .evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
       await page.keyboard.press('Enter')
       await expect(sidebar(page)).toBeVisible()
       // The panel has the focus, with no ring; Tab's first stop is Close (K376).
@@ -434,7 +437,7 @@ for (const { width, height } of [
         return b.x + b.width / 2
       }
       const from = await centreOf(bandName(page))
-      await page.getByTestId('band-sidebar-toggle').click()
+      await openSidebar(page)
       const slide = await page.evaluate(async () => {
         document.querySelector<HTMLElement>('[data-testid="sidebar-edit-plan"]')!.click()
         await new Promise((resolve) => requestAnimationFrame(resolve))
@@ -554,7 +557,7 @@ for (const [name, press, close] of [
     page,
   }) => {
     await openApp(page, { ask: true, seed: seed() })
-    const box = page.locator('[data-planner-screen] [data-slot="day-mark-button"]').first()
+    const box = screenOf(page, 'exercise').locator('[data-slot="day-mark-button"]').first()
     await box.focus()
     await page.keyboard.press('m')
     await expect(sidebar(page)).toBeFocused()

@@ -112,13 +112,11 @@ test.describe('on a laptop', () => {
     }
   })
 
-  test('H goes to the first tracker, from another tracker and from another page (K399)', async ({
-    page,
-  }) => {
+  test('H goes to Today, from a tracker and from another page (K399, K432)', async ({ page }) => {
     await openApp(page)
     await restOnCardio(page)
     await page.keyboard.press('h')
-    await expect(band(page)).toHaveText('Strength')
+    await expect(band(page)).toHaveText('Today')
     await settle(page)
     await restOnCardio(page)
     await page.keyboard.press('p')
@@ -126,7 +124,7 @@ test.describe('on a laptop', () => {
     await page.keyboard.press('h')
     await settle(page)
     await expect(page).toHaveURL(/\/#\/$/)
-    await expect(band(page)).toHaveText('Strength')
+    await expect(band(page)).toHaveText('Today')
     // The same from the sidebar.
     await restOnCardio(page)
     await page.keyboard.press('p')
@@ -134,7 +132,7 @@ test.describe('on a laptop', () => {
     await page.keyboard.press('m')
     await sidebar(page).getByTestId('sidebar-home').click()
     await settle(page)
-    await expect(band(page)).toHaveText('Strength')
+    await expect(band(page)).toHaveText('Today')
   })
 
   test('M opens and closes the sidebar on another page, and its items work there (K398)', async ({
@@ -179,13 +177,13 @@ test.describe('on a laptop', () => {
     await page.goto('/#/programmes')
     await expect(title(page)).toHaveText('Programmes')
     await page.keyboard.press('h')
-    await expect(band(page)).toHaveText('Strength')
+    await expect(band(page)).toHaveText('Today')
     await settle(page)
     await page.keyboard.press('b')
     await expect(title(page)).toHaveText('Programmes')
     await wayBack(page).click()
     await expect(page).toHaveURL(/\/#\/$/)
-    await expect(band(page)).toHaveText('Strength')
+    await expect(band(page)).toHaveText('Today')
   })
 
   test('the way back goes to the week it names after H and B, not to the page before (K397, K399)', async ({
@@ -197,14 +195,14 @@ test.describe('on a laptop', () => {
     await page.keyboard.press('p')
     await expect(title(page)).toHaveText('Programmes')
     await page.keyboard.press('h')
-    await expect(band(page)).toHaveText('Strength')
+    await expect(band(page)).toHaveText('Today')
     await settle(page)
     await page.keyboard.press('b')
     await expect(title(page)).toHaveText('Programmes')
-    await expect(wayBack(page)).toHaveText('Strength')
+    await expect(wayBack(page)).toHaveText('Today')
     await wayBack(page).click()
     await expect(page).toHaveURL(/\/#\/$/)
-    await expect(band(page)).toHaveText('Strength')
+    await expect(band(page)).toHaveText('Today')
   })
 
   test('picking the page on screen in the sidebar puts focus back on Menu (K398)', async ({

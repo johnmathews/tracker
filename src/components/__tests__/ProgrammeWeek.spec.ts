@@ -17,7 +17,7 @@ import type { Run } from '@/lib/programmes'
 import type { Weekday } from '@/lib/storage'
 import type { Tracker } from '@/lib/trackers'
 import { USER, emptySection, emptyState, signedIn } from '@/lib/__tests__/signedIn'
-import { showScreen } from '@/lib/__tests__/showScreen'
+import { showScreen, startOnTracker } from '@/lib/__tests__/showScreen'
 import { openSidebar, pickInSidebar, sidebarItem } from '@/lib/__tests__/sidebarKit'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { withProgrammes, type Call } from './programmesApi'
@@ -108,6 +108,7 @@ async function mountWeek(
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+  startOnTracker()
   await settle()
 }
 

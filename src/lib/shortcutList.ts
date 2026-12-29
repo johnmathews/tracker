@@ -50,7 +50,7 @@ export function shortcutList(has: {
     {
       title: 'Go to',
       rows: [
-        { name: 'Home, your first tracker', keys: ['H'] },
+        { name: 'Home, Today', keys: ['H'] },
         { name: 'Menu', keys: ['M', 'Q'] },
         ...(has.ask ? [{ name: 'Ask', keys: ['C'] }] : []),
         { name: 'New tracker', keys: ['T'] },

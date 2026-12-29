@@ -31,14 +31,18 @@ const store = usePlannerStore()
 const trackers = useTrackersStore()
 
 /**
- * The tracker the way back goes to (App rests the week on it): the page's own, else the one on show
- * as the page opened, which stays current while no week is on screen, else the first.
+ * The screen the way back goes to (App rests the week on it): the page's own tracker, else the one
+ * on show as the page opened, which stays current while no week is on screen, else the first, which
+ * is Today while it shows (K432).
  */
 const name = computed(() => {
   if (props.programmes) return 'Programmes'
-  const find = (id: string | null | undefined) => trackers.shown.find((t) => t.id === id)
+  const { screenName, screenIds } = trackers
   return (
-    (find(props.tracker) ?? find(currentTracker.value) ?? trackers.shown[0])?.name ?? 'the week'
+    screenName(props.tracker) ??
+    screenName(currentTracker.value) ??
+    screenName(screenIds[0]) ??
+    'the week'
   )
 })
 

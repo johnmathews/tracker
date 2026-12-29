@@ -110,7 +110,7 @@ describe('the Profile page (K106)', () => {
     }))
     await openProfile()
     expect(doc().find('[data-slot="page-dialog"]').exists()).toBe(false)
-    expect(page().get('a').attributes('aria-label')).toBe('Back to Strength')
+    expect(page().get('a').attributes('aria-label')).toBe('Back to Today')
     expect(page().get('a').attributes('href')).toBe('#/')
     expect(page().get('h1').text()).toBe('Profile')
     expect(document.activeElement).toBe(page().get('h1').element)

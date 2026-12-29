@@ -11,10 +11,12 @@ const tokens = JSON.parse(
     'utf8',
   ),
 ) as { color: { tokens: { name: string; value: { light: string } }[] } }
+/** The print block itself, at the stylesheet's top level: a rule may have a small one of its own. */
+const PRINT = '\n@media print {'
 const light = new Map(tokens.color.tokens.map((t) => [t.name, t.value.light]))
 
 function printRoles(): Map<string, string> {
-  const from = css.indexOf('@media print {')
+  const from = css.indexOf(PRINT)
   expect(from).toBeGreaterThanOrEqual(0)
   const block = css.slice(from, css.indexOf('\n  }', css.indexOf(':root,', from)))
   return new Map([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]))
@@ -48,7 +50,7 @@ describe('print', () => {
   })
 
   it('prints paper on a pen in the light canvas: a stamped symbol and a count (K202)', () => {
-    const block = css.slice(css.indexOf('@media print {'))
+    const block = css.slice(css.indexOf(PRINT))
     for (const selector of [
       "[data-slot='day-mark-symbol'][data-stamped='true']",
       "[data-slot='day-mark-count']",

@@ -6,6 +6,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
   useTemplateRef,
   watch,
   watchEffect,
@@ -17,6 +18,8 @@ import WeekHeader from '@/components/WeekHeader.vue'
 import SettingsPage from '@/components/SettingsPage.vue'
 import ProfilePage from '@/components/ProfilePage.vue'
 import AskPage from '@/components/AskPage.vue'
+import TodayScreen from '@/components/TodayScreen.vue'
+import PlannerMessages from '@/components/PlannerMessages.vue'
 import TrackerSection from '@/components/TrackerSection.vue'
 import NewTrackerPage from '@/components/NewTrackerPage.vue'
 import ArrangeTrackersPage from '@/components/ArrangeTrackersPage.vue'
@@ -34,14 +37,15 @@ import EmailStatus from '@/components/EmailStatus.vue'
 import DemoStatus from '@/components/DemoStatus.vue'
 import KeepAccountDialog from '@/components/KeepAccountDialog.vue'
 import SyncStatus from '@/components/SyncStatus.vue'
-import ImportPrompt from '@/components/ImportPrompt.vue'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { PageDialog } from '@/components/ui/dialog'
 import { dismissConfirm } from '@/composables/useConfirm'
+import { IMPORT_ANSWER, type ImportAnswer } from '@/composables/importAnswer'
 import { OPEN_KEEP_ACCOUNT } from '@/composables/keepAccount'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import {
   currentTracker,
+  focusHeading,
   focusOnScreen,
   restOnScreen,
   holdTracker,
@@ -103,7 +107,7 @@ import ItemPage from '@/components/ItemPage.vue'
 import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
-import { EMPTY_ADD, addIn } from '@/lib/screens'
+import { EMPTY_ADD, TODAY_SCREEN, addIn, screenHeadingId } from '@/lib/screens'
 
 const store = usePlannerStore()
 const trackers = useTrackersStore()
@@ -111,6 +115,9 @@ const session = useSessionStore()
 const sync = useSyncStore()
 // The keep dialog, opened from the demo notice on any page (DemoStatus) and mounted once, below.
 const keeping = ref(false)
+/** Where the import question stands, whichever screen has the messages (K432). */
+const importAnswer = shallowRef<ImportAnswer | null>(null)
+provide(IMPORT_ANSWER, importAnswer)
 provide(OPEN_KEEP_ACCOUNT, () => (keeping.value = true))
 // Made here, not on the Ask page, so it forgets its conversation on any sign-out or user change.
 useAskStore()
@@ -188,7 +195,7 @@ function dropHash(): void {
 }
 // An item address naming no section or no good id opens the week (ItemPage card).
 if (isItemHash(location.hash) && !parseItemHash(location.hash)) dropHash()
-/** The address was Home's (K399): the week opens on its first tracker, at its own address. */
+/** The address was Home's (K399): the week opens on its first screen, at its own address. */
 function takeHome(): boolean {
   if (location.hash !== HOME_HREF) return false
   history.replaceState(history.state, '', '#/')
@@ -196,7 +203,7 @@ function takeHome(): boolean {
 }
 takeHome()
 markSeen()
-/** Home was asked for from another page: the week rests on its first tracker once it is drawn. */
+/** Home was asked for from another page: the week rests on Today once it is drawn (K432). */
 let homeward = false
 /**
  * Folded (a phone, an iPad held upright; main.css's `folded:`): New tracker, Arrange trackers,
@@ -332,19 +339,20 @@ function onHash(): void {
   }
 }
 /**
- * Home on the week (K399): out of Edit plan, whose changes are saved as they are made, and on to
- * the first tracker, as the arrows go. The week on screen stays.
+ * Home on the week (K399, K432): out of Edit plan, whose changes are saved as they are made, back
+ * to today's week, and on to Today, the first screen, as the arrows go.
  */
 async function homeOnWeek(): Promise<void> {
-  const first = trackers.shown[0]?.id
   const editing = store.configMode
   if (editing) store.setConfigMode(false)
+  store.showToday()
   await nextTick()
+  const first = trackers.screenIds[0]
   if (first === undefined) return
   if (editing) restOnTracker(first)
-  else sprintToScreen(`tracker-${first}-heading`)
+  else sprintToScreen(screenHeadingId(first))
 }
-/** H (K399): the week on its first tracker, from any page. */
+/** H (K399): the Today screen, from any page. */
 function goHome(): void {
   if (shown.value === 'planner') void homeOnWeek()
   else location.hash = HOME_HREF
@@ -452,13 +460,13 @@ function clearSheet(): void {
 // PageDialog's own return is sheetClosed's.
 /** A tracker's Add button on the week, found by its section's heading (TrackerSection). */
 function addButton(id: string): HTMLElement | null {
-  return addIn(document.querySelector(`[aria-labelledby="tracker-${id}-heading"]`))
+  return addIn(document.querySelector(`[aria-labelledby="${screenHeadingId(id)}"]`))
 }
 const weekHeader = useTemplateRef<InstanceType<typeof WeekHeader>>('weekHeader')
 const navbar = useTemplateRef<InstanceType<typeof AppNavbar>>('navbar')
 /**
- * Menu for tracker `id`, focus's place back from a page the sidebar opened: the page rests on the
- * tracker's screen and the band, or Edit plan's line, names it, so Menu is that tracker's. On a
+ * Menu for tracker `id`, or Today (K432), focus's place back from a page the sidebar opened: the
+ * page rests on its screen and the band, or Edit plan's line, names it, so Menu is that tracker's. On a
  * short screen, the tracker's own line's Menu (TrackerSection, K374). With no tracker, the Menu in
  * sight, as on any other page (K397).
  */
@@ -467,7 +475,7 @@ async function menuFor(id: string | null): Promise<HTMLElement | null> {
   if (shortScreen.value) {
     const line = id
       ? document.querySelector<HTMLElement>(
-          `[aria-labelledby="tracker-${id}-heading"] [data-slot="sidebar-toggle"]`,
+          `[aria-labelledby="${screenHeadingId(id)}"] [data-slot="sidebar-toggle"]`,
         )
       : null
     return line ?? sidebarToggle()
@@ -511,8 +519,9 @@ watch(shown, async (now, before) => {
   if (now !== 'planner' || before === 'planner') return
   // Read before the week is drawn, whose first screen would take its place.
   const own = before === 'work' ? leftWork : before === 'programme' ? leftProgramme : null
-  const has = (id: string | null) => id !== null && trackers.shown.some((t) => t.id === id)
-  const first = trackers.shown[0]?.id ?? null
+  if (homeward) store.showToday()
+  const has = (id: string | null) => id !== null && trackers.screenIds.includes(id)
+  const first = trackers.screenIds[0] ?? null
   const to = homeward ? first : ([addedTracker, own, currentTracker.value, first].find(has) ?? null)
   homeward = false
   await nextTick()
@@ -573,10 +582,18 @@ async function sheetClosed(event: Event): Promise<void> {
   else if (shown.value === 'planner' && lastSheet === 'item' && leftItem) {
     const href = itemHref(leftItem.section, leftItem.id)
     // In a screen: a copy beyond an end is inert, and on a touch screen the copy of the last
-    // tracker comes before the first (K100), so it would take nothing.
-    target = [
+    // tracker comes before the first (K100), so it would take nothing. Today lists an activity the
+    // tracker has too (K432): the screen on show's is the one that opened it.
+    const links = [
       ...document.querySelectorAll<HTMLElement>('[data-planner-screen] [data-slot="item-link"]'),
-    ].find((a) => a.getAttribute('href') === href)
+    ].filter((a) => a.getAttribute('href') === href)
+    target = links.find(
+      (a) =>
+        a.closest<HTMLElement>('[data-planner-screen]')?.dataset.tracker === currentTracker.value,
+    )
+    // Off Today's lists now (its goal went to 0, say): Today's Menu, not a row out of sight.
+    // Elsewhere, its own tracker's, which comes after Today's.
+    target ??= currentTracker.value === TODAY_SCREEN ? await menuFor(TODAY_SCREEN) : links.at(-1)
   }
   if (!target && opener) target = opener
   target?.focus({ preventScroll: true })
@@ -686,6 +703,9 @@ watch(
 watch(
   () => store.configMode,
   (entering) => {
+    // Opened from Today, which Edit plan leaves out: it opens on the first tracker (K432).
+    if (entering && onShow && !onShow.isConnected)
+      onShow = document.querySelector<HTMLElement>('[data-planner-screen]')
     if (onShow?.isConnected && screens.value !== editScreens.value) restOnScreen(onShow)
     // The bar eases in and out instead of jumping, and the page with it (K210): both play from
     // where they were before the switch to where the new layout and the rest above put them.
@@ -739,6 +759,45 @@ useScreenSprint(
   computed(() => screens.value || editScreens.value),
   computed(() => store.wheelClicks),
 )
+/** Rest on the screen that was on show, or on the first tracker's once Today has gone (K432). */
+function restOnShown(id: string): void {
+  const gone = id === TODAY_SCREEN && !trackers.todayShows
+  restOnTracker(gone ? (trackers.shown[0]?.id ?? id) : id)
+}
+// Today comes and goes with the days on show (K432), over the trackers: the tracker on show stays
+// where it was in the window. Focus in Today goes on to the first tracker's heading, not lost.
+let heldScreen: HTMLElement | null = null
+let heldTop = 0
+let focusLeft = false
+watch(
+  () => trackers.todayShows,
+  () => {
+    heldScreen = screens.value ? screenInView() : null
+    heldTop = heldScreen?.getBoundingClientRect().top ?? 0
+    const today = document.querySelector(`[data-planner-screen][data-tracker="${TODAY_SCREEN}"]`)
+    focusLeft = today?.contains(document.activeElement) ?? false
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => trackers.todayShows,
+  () => {
+    // To a place, not by an amount: where the page snaps, a scroll by even a fraction of a pixel
+    // goes on to the next snap point that way, a whole screen off.
+    if (heldScreen?.isConnected)
+      window.scrollTo({
+        top: window.scrollY + heldScreen.getBoundingClientRect().top - heldTop,
+        behavior: 'auto',
+      })
+    else if (heldScreen) restOnShown(TODAY_SCREEN)
+    heldScreen = null
+    const first = trackers.shown[0]
+    const heading = focusLeft && first && document.getElementById(screenHeadingId(first.id))
+    if (heading) focusHeading(heading)
+    focusLeft = false
+  },
+  { flush: 'post' },
+)
 // Another week keeps the tracker on show, its top under the band (K234): the band changes height
 // with "View current week" (K130) and the screens with the week's rows. Noted before the change,
 // rested on once the new week is drawn.
@@ -753,7 +812,7 @@ watch(
 watch(
   () => store.monday.getTime(),
   () => {
-    if (trackerOnShow) restOnTracker(trackerOnShow)
+    if (trackerOnShow) restOnShown(trackerOnShow)
   },
   { flush: 'post' },
 )
@@ -797,7 +856,7 @@ watch(
 )
 
 // The keys of every page, signed in (K105, K399): B back, as the browser's own button does; H the
-// first tracker; M and Q the sidebar; C Ask, T New tracker, R Arrange trackers (K431), P
+// Today screen (K432); M and Q the sidebar; C Ask, T New tracker, R Arrange trackers (K431), P
 // Programmes, S Settings, and L its Labs tab (K396). The week's own keys are AppNavbar's.
 function signedInHere(): boolean {
   return session.status === 'signed-in' && !link.value && !confirmLink.value && !connectId.value
@@ -980,6 +1039,7 @@ watch(
   () => {
     dismissConfirm()
     shortcutsOpen.value = false
+    importAnswer.value = null
   },
   { flush: 'sync' },
 )
@@ -1132,6 +1192,10 @@ onBeforeUnmount(() => {
       <template v-else-if="sync.loaded">
         <!-- The week, the page's title: fixed above the screens as they move under it (K88). -->
         <WeekHeader ref="weekHeader" />
+        <!-- Today first, while the days on show include it (K432). -->
+        <TodayScreen v-if="trackers.todayShows" :next="trackers.shown[0]!">
+          <PlannerMessages />
+        </TodayScreen>
         <!-- One screen per tracker shown in the week, in position order (K123): a deleted
              tracker still shows in the weeks before its end (K122). -->
         <TrackerSection
@@ -1141,39 +1205,14 @@ onBeforeUnmount(() => {
           :prev="trackers.shown[i - 1] ?? null"
           :next="trackers.shown[i + 1] ?? null"
         >
-          <template v-if="i === 0">
-            <DemoStatus />
-            <SyncStatus />
-            <EmailStatus />
-            <ImportPrompt
-              v-if="session.user && !session.isGuest"
-              :key="session.user"
-              :user="session.user"
-            />
+          <template v-if="i === 0 && !trackers.todayShows">
+            <PlannerMessages />
           </template>
         </TrackerSection>
         <!-- A week with no tracker shows the messages alone. -->
-        <template v-if="trackers.shown.length === 0">
-          <DemoStatus />
-          <SyncStatus />
-          <EmailStatus />
-          <ImportPrompt
-            v-if="session.user && !session.isGuest"
-            :key="session.user"
-            :user="session.user"
-          />
-        </template>
+        <PlannerMessages v-if="trackers.shown.length === 0" />
       </template>
-      <template v-else>
-        <DemoStatus />
-        <SyncStatus />
-        <EmailStatus />
-        <ImportPrompt
-          v-if="session.user && !session.isGuest"
-          :key="session.user"
-          :user="session.user"
-        />
-      </template>
+      <PlannerMessages v-else />
     </main>
     <!-- An item's page, the new item page and, on a laptop, New tracker, Arrange trackers,
          Settings and Profile (K319, K322, K339, K431; mockups 261217-modals-and-fields, 261218-settings-profile-modals): a

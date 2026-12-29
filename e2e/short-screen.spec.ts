@@ -7,7 +7,15 @@
 // width) and the green Save. 760px or wider the line is above the grid too, with five rows under
 // it.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { leaveSettings, openApp, rowPitch, rowsOnScreen, settle, sidebarSettled } from './support'
+import {
+  leaveSettings,
+  openApp,
+  rowPitch,
+  rowsOnScreen,
+  settle,
+  sidebarSettled,
+  toTracker,
+} from './support'
 
 /** Settings › Appearance › Week view, then back to the week. */
 async function pickView(page: Page, name: 'Mon–Sun' | 'Last 7 days' | 'Last 14 days') {
@@ -102,7 +110,8 @@ for (const { name, viewport } of [
       for (const [i, v] of view.entries()) expect(edit[i], `row ${i + 1}`).toBeCloseTo(v, 0)
       // The same screen: the first row where the view has it, and as many rows wholly in view.
       const editAt = await rowsOnScreen(page, 'exercise')
-      expect(editAt.top).toBeCloseTo(viewAt.top, 0)
+      // Within a pixel: the page scrolls by whole ones, and a tracker after Today starts at a part of one.
+      expect(Math.abs(editAt.top - viewAt.top)).toBeLessThan(1)
       expect(editAt.whole).toBe(viewAt.whole)
     })
 
@@ -355,6 +364,7 @@ test.describe('a phone on its side on a Monday, 750×340', () => {
       await pickView(page, 'Last 14 days')
       await page.reload()
       await settle(page)
+      await toTracker(page)
       if (upright) {
         await page.setViewportSize({ width: 750, height: 340 })
         await settle(page)

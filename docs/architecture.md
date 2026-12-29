@@ -78,7 +78,7 @@ App checks the tracker against the loaded trackers once sync has loaded. `NEW_TR
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have. `HOME_HREF` (`#/home`, K399) is Home's address: App writes the week's own in its place
-at once, and rests the week on the first tracker. `PROFILE_HREF` and `isProfileHash` are Profile's address. On a laptop App opens
+at once, and rests the week on its Today screen (K432). `PROFILE_HREF` and `isProfileHash` are Profile's address. On a laptop App opens
 Settings and Profile in the PageDialog over the page they were opened from (K339; an activity's has
 no × on a laptop, `closeFoldedOnly`, K404, unless the page has no Save and asks for it back with the injected `keepClose`), with the same
 `markPanelOver` and `panelOver` as an item's page. `workHref` and `parseWorkHash` write and read a plain tracker's Work page,
@@ -275,7 +275,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       Escape and Cancel too (K318, K322)
 ├── AppPageHead.vue     every other page's top line (K397): ui/page-head's PageHead with Menu
 │                       (SidebarToggle) and the way back, named by the page's own tracker, else
-│                       `currentTracker`, else the first
+│                       `currentTracker`, else the first screen, "Today" while it shows (K432)
 ├── ProgrammesPage.vue  the Programmes page, at #/programmes (§8, K147, K161): the Started,
 │                       Library and Add tabs; Preview and start opens in place in the library
 ├── ProgrammeBuilder.vue  the programme builder, at #/programmes/new and #/programmes/<id>/edit
@@ -305,6 +305,12 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       (K365, K368); Menu opens AppSidebar, the ui/sidebar drawer of the
 │                       tracker's actions, Manage trackers and the person's (K369, K372, K375, K376, K383; M or Q toggles it), its open state shared in
 │                       composables/sidebar.ts
+├── PlannerMessages.vue the four messages above, at the top of the planner's first screen: Today's,
+│                       or the first tracker's in Edit plan and another week (K432)
+├── TodayScreen.vue     the TodayScreen card (K432, K433), before the trackers while the days on
+│   │                   show include today: Planned for today, with its count, and Any day this week
+│   └── TodayGroup.vue  a tracker's activities in one list: its name, a button to its screen, over
+│                       its colour's line, and a row each with today's DayMark
 └── TrackerSection.vue  one per tracker the week shows, in position order (K123): its
     │                   SectionHeader with the tracker's name; in Edit plan the title as a
     │                   TitleField that renames the tracker (Enter or a press away saves,
@@ -433,7 +439,9 @@ in Last 7 and Last 14 days, today is off screen, and it reads "View today", K246
 `label` (the band's and print's title: `dates`, or "Week 46" by `weekTitle`; K131), `barLabel`
 (the same without a year), `rolling`, `weeks`, `nowLabel` and `days` (`name` "Thu", `date` "22",
 `full` "Thursday 22 October" for the DayMarks' names, `key`, `week` and `index`, `isToday`, and
-`isFuture` for days still to come).
+`isFuture` for days still to come). `today` is today as a `Day`, whatever is on screen;
+`todayOnShow` says whether the week, not Edit plan, has it on show (on a phone's strip, the days it
+rests on), and `showToday` brings it back for Home (K432).
 
 **The columns (K243).** `days` are the grid's columns. With Week view on `week`, or in Edit plan,
 they are the week Mon–Sun. With `last7` or `last14` and outside Edit plan (`rolling`), they are
@@ -1326,7 +1334,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   `overscroll-behavior-x: none` on the root while the week is mounted), so Back and Forward don't
   fire, and `SidewaysSwipe` moves one week a swipe once it has gone 40px, ignoring its momentum
   with screenSprint's `MomentumWatch` by speed alone (`clicks` false: a late step merged while
-  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H for the first tracker, B for back, M and Q for the sidebar, C, T, R, P and S for their pages (K399, K431), L for Settings on Labs (K396)
+  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H for the Today screen (K432), B for back, M and Q for the sidebar, C, T, R, P and S for their pages (K399, K431), L for Settings on Labs (K396)
   and ? for the list of every shortcut (`ShortcutsDialog`, its content `shortcutList` in
   `src/lib/shortcutList.ts`, K383), signed in, on every page. `ownedElsewhere` leaves a key alone in a field,
   with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. In a dialog, App's Q and X press its ×, or, where the activity modal on a laptop has none, PageDialog's unseen close in its place (`dialogForKey`, `closeDialog`, K395, K404); a dialog with neither gets an Escape. Esc goes
@@ -1357,7 +1365,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   click there. `disabled` would drop keyboard focus mid-press. The store still clamps as a backstop.
 - **Today refreshes.** A one-minute tick and `visibilitychange` both call `refreshNow`, which
   updates `now` only when the date has changed. A tab left open past midnight moves today (its tab
-  stop and screen-reader name) within a minute.
+  stop and screen-reader name) within a minute, and the Today screen's lists with it.
 - **Export and import live in Settings.** Before accounts, data lived in one browser and the export
   file was the only way to move it or back it up. It is still each person's own copy of their data.
   Import is additive by design: restoring an old backup over newer data cannot lose the newer
@@ -1387,7 +1395,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   tab order. Held upright under 1000px wide,
   or on any screen under 760px wide, the grids fold (K26): each row's name line spans the seven
   days above its boxes, so nothing scrolls sideways down to 320px. A phone opens on the week, like
-  every other screen. This supersedes the phone's Today list and the sticky name column (K5).
+  every other screen, on its Today screen (K432). This supersedes the phone's Today list and the
+  sticky name column (K5).
 
 ## 6. Styling and the design system
 
@@ -1615,6 +1624,9 @@ week's sideways swipe (K272). Nothing moves on while a sprint runs (K96). `moveO
 (`rest`) both ways, or wraps round (K92); the wrap rests on a screen's top in both directions too.
 A scroll the wheel didn't make (a fling, an uncancellable step, a scrollbar drag, the keyboard)
 still goes through `sprintTarget`, which sends a move up to the earlier screen's top (K116).
+A scroll that keyboard focus made (Tab to a control out of sight, `restOnFocus`) rests on that
+control's own screen with the control in sight, never on the next screen or on a tall one's top
+(K432): Today has tab stops on every row.
 The screens scroll the wheel themselves (K108): a step they let through is cancelled and scrolled
 by `window.scrollBy`, because Chrome lets a page cancel only a scroll sequence's first wheel event
 and sends the rest uncancellable once that one goes through, which left a swipe's momentum free to
@@ -1874,6 +1886,30 @@ K284), where each tracker's title is a line above its grid whether the week fold
   drawer opened from the end of the top line. `#/ask` shows the week while `session.ask` is not
   `true`, and drops the address once it is `false`; signing out on either page drops it too.
 
+**The Today screen (K432, K433).** `TodayScreen` is one more `[data-planner-screen]` before the
+trackers, so the sprint, the wrap, the snaps and their copies, the arrows and focus need no case for
+it. Its `data-tracker` is `TODAY_SCREEN` (`:today`, `src/lib/screens.ts`). A tracker's id never has a
+colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `today-heading` or
+`tracker-<id>-heading`.
+
+- **When it shows.** The trackers store's `todayShows`: `todayOnShow` and at least one tracker.
+  `screenIds` lists the screens in order, and `screenName` is what the band and the way back call one.
+- **No tracker on show.** `useTrackerOnShow` returns `screen`, the screen on show, and `onShow`, its
+  tracker, null on Today. The sidebar's group, A and D read `onShow`; the band reads `screen`.
+- **Coming and going.** As `todayShows` changes, App keeps the tracker on show where it was in the
+  window, or rests on the first tracker when Today was on show and has gone. Edit plan opened from
+  Today rests on the first tracker. Focus that was in Today goes to the first tracker's heading.
+- **The messages** move between Today and the first tracker, so App keeps where the import question
+  stands (`useImportAnswer`, `src/composables/importAnswer.ts`): put off, under way, or just added.
+- **The lists.** `src/lib/today.ts` is the rule, over `weekGoal`, `totalFor` and `recommendedLeft`:
+  `todayStanding` takes today's mark out of the week before it asks them, so a marked row keeps its
+  list. `doneToday` says when a row is done, `plannedText` and `standingText` write the words. The
+  rule reads the recommended days whatever their Labs colour.
+- **The marks.** `useDayMarks` (`src/composables/dayMarks.ts`) gives what a tracker's DayMarks show
+  and do on a list of days. TrackerSection passes the week's columns and TodayGroup today alone, so
+  a mark is the same in both.
+- **An activity's page** opened from either closes back to the row on the screen on show.
+
 ### 6.7 Print
 
 The `@media print` block in `main.css` gives a landscape sheet in the light theme's colours on
@@ -1882,7 +1918,7 @@ literal colours the system allows (`src/styles/__tests__/print.spec.ts` holds th
 `tokens.json`): words, boxes and marks keep their light colours, chips are outlined, and `--canvas`,
 `--panel` and `--tile` go transparent. Shadows and transitions are off.
 
-- Anything marked `data-noprint` is hidden: the navbar, the week band's Menu, a short screen's line's Menu and Save, the arrows between the screens, the sync status,
+- Anything marked `data-noprint` is hidden: the Today screen (K432), the navbar, the week band's Menu, a short screen's line's Menu and Save, the arrows between the screens, the sync status,
   the import prompt, Edit plan's controls and Add buttons, and a section's hint line if it has one. Dialogs, the
   popover and Banners carry `print:hidden`.
 - Each tracker prints on a page of its own (`print:break-before-page` on every screen after the

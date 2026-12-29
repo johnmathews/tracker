@@ -241,9 +241,16 @@ test.describe('no sideways scroll at 375px', () => {
 
 test('every cell of the folded week is in view as the keyboard walks it', async ({ page }) => {
   await openApp(page)
-  // The skip link lands on today's first mark; then the grid keys (gridNav) walk the week.
+  // The skip link lands on Today's first mark (K432).
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
+  const today = page.locator('[data-planner-screen][data-tracker=":today"]')
+  await expect(today.locator('[data-slot="day-mark-button"]').first()).toBeFocused()
+  // From today's first mark in the week, the grid keys (gridNav) walk it.
+  await page
+    .getByTestId('exercise-grid')
+    .locator('[data-slot="day-mark-button"][tabindex="0"]')
+    .focus()
   const keys = ['Home', ...Array<string>(8).fill('ArrowRight'), 'ArrowDown', 'End', 'ArrowUp']
   // The heading row's day names (K223): Up from the first row, along them, and back down.
   keys.push('ArrowUp', 'Home', ...Array<string>(7).fill('ArrowRight'), 'End', 'ArrowDown')
@@ -251,8 +258,8 @@ test('every cell of the folded week is in view as the keyboard walks it', async 
   keys.push('ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp')
 
   const steps: string[] = []
-  for (const key of ['(skip link)', ...keys]) {
-    if (key !== '(skip link)') await page.keyboard.press(key)
+  for (const key of ['(start)', ...keys]) {
+    if (key !== '(start)') await page.keyboard.press(key)
     await page.evaluate(() => new Promise(requestAnimationFrame))
     const at = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement

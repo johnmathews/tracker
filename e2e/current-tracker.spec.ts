@@ -6,7 +6,7 @@
 // names show, and the tracker the band names. The fixture's trackers are Strength (`exercise`),
 // Cardio and Food (`diet`).
 import { expect, test, type Page } from '@playwright/test'
-import { callUpBar, openApp, settle } from './support'
+import { callUpBar, openApp, settle, toTracker } from './support'
 
 /** How long a tracker takes to fade in (FADE_MS; out in 100ms, FADE_OUT_MS). */
 const FADE_MS = 150
@@ -494,7 +494,10 @@ test.describe('a phone held upright, 390×844', () => {
   test('round the wrap, a pull swaps to the copy of the last tracker at the threshold, which stays current through the lift (K92, K100, K356)', async ({
     page,
   }) => {
-    // Down the window from Strength's top: up the page, onto the copy of Food above it.
+    // Down the window from the top of Today, the first screen (K432): up the page, onto the copy of
+    // Food above it.
+    await toTracker(page, ':today')
+    await restsOn(page, ':today')
     await watch(page)
     await finger(page, 200, steps(300, 620))
     await still(page)
@@ -503,11 +506,11 @@ test.describe('a phone held upright, 390×844', () => {
     const first = seen.findIndex((l) => l.tag === 'pull:280')
     for (const l of seen.slice(0, first)) {
       expect(hidden(l.all.diet), l.tag).toBe(true)
-      expect(l.name, l.tag).toBe('exercise')
+      expect(l.name, l.tag).toBe(':today')
     }
     expect(seen.slice(first).every((l) => l.name === 'diet')).toBe(true)
     expect(seen[lifted - 1]!.shows.diet).toBe(1)
-    expect(hidden(seen[lifted - 1]!.all.exercise)).toBe(true)
+    expect(hidden(seen[lifted - 1]!.all[':today'])).toBe(true)
     expect(others(seen)).toEqual([])
     await restsOn(page, 'diet')
   })
@@ -634,7 +637,7 @@ test.describe('a laptop, 1280×800', () => {
     await restsOn(page, 'cardio')
   })
 
-  test('round the wrap the copy of the first tracker shows, current from the second click (K92, K356)', async ({
+  test('round the wrap the copy of Today, the first screen, shows, current from the second click (K92, K356)', async ({
     page,
   }) => {
     await page.getByTestId('to-cardio').click()
@@ -646,10 +649,10 @@ test.describe('a laptop, 1280×800', () => {
     await push(page, 100)
     await still(page)
     const seen = await looks(page)
-    const look = seen.find((l) => l.name === 'exercise')!
+    const look = seen.find((l) => l.name === ':today')!
     expect(look.tag).toBe('click 2')
     expect(others(seen)).toEqual([])
-    await restsOn(page, 'exercise')
+    await restsOn(page, ':today')
   })
 
   test('a scroll no one sprints (a scrollbar drag) shows the tracker showing most, switching where that does (K115, K356)', async ({

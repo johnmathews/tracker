@@ -293,9 +293,16 @@ test.describe('a laptop, 1280×800', () => {
     const view = await place()
     await toggleEditPlan(page, true)
     await expect(screen(page)).toHaveAttribute('data-tight', '')
-    expect(await place()).toEqual(view)
+    // Less than a pixel: the page scrolls in whole ones, and Today above ends on a fraction (K432).
+    const expectSame = async () => {
+      const now = await place()
+      expect(now.map(({ h, box }) => ({ h, box }))).toEqual(view.map(({ h, box }) => ({ h, box })))
+      for (const [i, r] of now.entries())
+        expect(Math.abs(r.top - view[i]!.top), `row ${i + 1}`).toBeLessThan(1)
+    }
+    await expectSame()
     await toggleEditPlan(page, false)
-    expect(await place()).toEqual(view)
+    await expectSame()
   })
 
   test('the mark never flips back and forth: 800, 1000 and 800 tall again', async ({ page }) => {

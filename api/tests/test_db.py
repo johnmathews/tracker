@@ -2676,8 +2676,8 @@ def test_wheel_clicks_migration_keeps_every_saved_setting_and_leaves_the_clicks_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Step 36 adds `settings.wheel_clicks` (K420), nullable and with no CHECK. A database at schema
-    35 keeps every row of every table, saved settings read with no `wheelClicks` (the app's default), a
-    count reads back once set, and one out of range reads as not set."""
+    35 keeps every row of every table, saved settings read with no `wheelClicks` (the app's
+    default), a count reads back once set, and one out of range reads as not set."""
     from tracker_api.data import load_settings
 
     c = before_header_labs(tmp_path / "f.db", monkeypatch)

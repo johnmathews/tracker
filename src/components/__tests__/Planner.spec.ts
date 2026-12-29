@@ -7,6 +7,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import App from '@/App.vue'
+import { TRACKER_SCREENS, startOnTracker } from '@/lib/__tests__/showScreen'
 import { emptyState, signedIn } from '@/lib/__tests__/signedIn'
 import { usePlannerStore } from '@/stores/planner'
 import type { SyncState } from '@/stores/sync'
@@ -22,6 +23,7 @@ function mountApp(cache?: SyncState): VueWrapper {
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+  startOnTracker()
   return wrapper
 }
 
@@ -33,7 +35,7 @@ async function mountConfig(cache?: SyncState): Promise<VueWrapper> {
 
 const ex = () => wrapper.get('[data-testid="exercise-grid"]')
 const diet = () => wrapper.get('[data-testid="diet-grid"]')
-const marks = (name: string) => wrapper.findAll(`button[aria-label^="${name},"]`)
+const marks = (name: string) => wrapper.findAll(`[role="grid"] button[aria-label^="${name},"]`)
 
 describe('the planner grids (W10)', () => {
   beforeEach(() => {
@@ -269,7 +271,22 @@ describe('the planner grids (W10)', () => {
 
     it('stops on the skip link, Edit plan, the Header, then each grid once, with the arrows between', () => {
       mountApp()
-      expect(tabStops().map(name)).toEqual([
+      const today = wrapper.get('[data-testid="today-screen"]').element
+      const [onToday, others] = [true, false].map((on) =>
+        tabStops()
+          .filter((el) => today.contains(el) === on)
+          .map(name),
+      )
+      // Today comes first (K432): each row's mark, then its name, and the arrow on.
+      expect(onToday!.slice(0, 5)).toEqual([
+        'Menu',
+        'Strength',
+        'Push-ups, Friday 23 October, today',
+        'Push-ups',
+        'Pull-ups, Friday 23 October, today',
+      ])
+      expect(onToday!.at(-1)).toBe('Go to Strength')
+      expect(others).toEqual([
         'Skip to today',
         // Out of sight until it has focus (K82): the keyboard's way to Edit plan.
         'Edit plan',
@@ -399,8 +416,13 @@ describe('the planner grids (W10)', () => {
 
     it('gives each section an h2 and no hint line', () => {
       mountApp()
-      const sections = wrapper.findAll('section[aria-labelledby]')
-      expect(sections.map((s) => s.get('h2').text())).toEqual(['Strength', 'Cardio', 'Food'])
+      const sections = wrapper.findAll('section[data-planner-screen]')
+      expect(sections.map((s) => s.get('h2').text())).toEqual([
+        'Today',
+        'Strength',
+        'Cardio',
+        'Food',
+      ])
       expect(wrapper.find('[data-slot="section-hint"]').exists()).toBe(false)
     })
 
@@ -420,7 +442,7 @@ describe('the planner grids (W10)', () => {
 
     it('prints each section on a page of its own, under the week (K97)', () => {
       mountApp()
-      const sections = wrapper.findAll('section[data-planner-screen]')
+      const sections = wrapper.findAll(TRACKER_SCREENS)
       expect(sections.map((s) => s.attributes('aria-labelledby'))).toEqual([
         'tracker-exercise-heading',
         'tracker-cardio-heading',

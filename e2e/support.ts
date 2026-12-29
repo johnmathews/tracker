@@ -389,6 +389,9 @@ function askReply(method: string, path: string): { json?: unknown; body?: string
  * week above, tracker, plan, mark, details and rest day writes are kept (`trackerReply`), and
  * every other write succeeds. With `ask`, the planner answers questions: the bar has
  * Ask, and /api/ask answers from the history and the answer above.
+ *
+ * The app opens on its Today screen (K432). Most specs are about the trackers, so this goes on to
+ * the first one; `today` stays on Today.
  */
 export async function openApp(
   page: Page,
@@ -403,6 +406,7 @@ export async function openApp(
     exercises = [],
     groups = {},
     seed,
+    today = false,
   }: {
     theme?: Theme
     /** The account's email is not confirmed yet, so the confirm banner shows. */
@@ -423,6 +427,8 @@ export async function openApp(
     groups?: Record<string, string>
     /** Changes to the account before it loads: earlier weeks, settings (the activity modal). */
     seed?: (s: MockState) => void
+    /** Stay on the Today screen, where the app opens. */
+    today?: boolean
   } = {},
 ): Promise<{ settings: Settings | null }> {
   await page.clock.setFixedTime(TODAY)
@@ -504,7 +510,24 @@ export async function openApp(
   await page.goto('/')
   await page.waitForSelector('[data-testid="exercise-grid"]')
   await settle(page)
+  if (!today) await toTracker(page)
   return s
+}
+
+/**
+ * Rests the page on tracker `id`'s screen, or the first tracker's: past Today, where a fresh open
+ * and a reload land (K432).
+ */
+export async function toTracker(page: Page, id?: string): Promise<void> {
+  await page
+    .locator(
+      id
+        ? `[data-planner-screen][data-tracker="${id}"]`
+        : '[data-planner-screen]:not([data-tracker=":today"])',
+    )
+    .first()
+    .evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'start' }))
+  await settle(page)
 }
 
 /**

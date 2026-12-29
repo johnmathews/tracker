@@ -1,6 +1,7 @@
 // Arrange trackers (K431): the sidebar's item and R open it, a modal on a laptop and a page on a
-// phone. A tracker is moved by its grip, with a mouse, a finger or the keyboard; the app opens on
-// the first one. Each has a colour, picked from its swatches (K435).
+// phone. A tracker is moved by its grip, with a mouse, a finger or the keyboard; the first one
+// comes right after Today, which the app opens on (K432).
+// Each has a colour, picked from its swatches (K435).
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   THEMES,
@@ -19,7 +20,7 @@ const names = (page: Page) =>
     .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-arrange-row')))
 const screens = (page: Page) =>
   page
-    .locator('[data-planner-screen]')
+    .locator('[data-planner-screen]:not([data-tracker=":today"])')
     .evaluateAll((all) => all.map((s) => s.getAttribute('data-tracker')))
 const grip = (page: Page, name: string) =>
   list(page).getByRole('button', { name: `Move ${name}`, exact: true })
@@ -45,7 +46,7 @@ async function middle(l: Locator): Promise<{ x: number; y: number }> {
 test.describe('a laptop', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('a drag puts a tracker first, the week stays on its tracker, and the app then opens on the new first one', async ({
+  test('a drag puts a tracker first, the week stays on its tracker, and the new first one then comes right after Today', async ({
     page,
   }) => {
     await openApp(page)
@@ -82,11 +83,8 @@ test.describe('a laptop', () => {
 
     await page.goto('/')
     await page.reload()
-    await expect(page.locator('[data-planner-screen]').first()).toHaveAttribute(
-      'data-tracker',
-      'diet',
-    )
-    await expect(band(page)).toContainText('Food')
+    await expect(band(page)).toContainText('Today')
+    await expect.poll(() => screens(page)).toEqual(order)
   })
 
   test('R opens it; the keyboard moves a tracker, Escape puts it back and leaves it open', async ({

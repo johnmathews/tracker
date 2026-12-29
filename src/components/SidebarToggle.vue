@@ -13,7 +13,7 @@ const props = defineProps<{
   place: 'band' | 'bar' | 'line' | 'page'
   /** Names under the icons (K336): "Menu" under the three lines, else in its Tooltip. */
   named: boolean
-  /** A title line's tracker: the sidebar acts on it, so Menu names it the one on show first. */
+  /** A title line's tracker, or Today (K432): the sidebar acts on it, so Menu names it the one on show first. */
   tracker?: string
 }>()
 

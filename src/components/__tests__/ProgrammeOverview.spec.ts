@@ -144,7 +144,7 @@ describe('the programme overview (spec §9.2)', () => {
     await openOverview()
     expect(wrapper.find('[data-slot="bar"]').exists()).toBe(false)
     // This run's tracker isn't in the week's, so the way back goes to the first one's.
-    expect(byTestId('back-to-week').attributes('aria-label')).toBe('Back to Strength')
+    expect(byTestId('back-to-week').attributes('aria-label')).toBe('Back to Today')
     expect(overview().text()).toContain('Programme')
     expect(overview().get('h1').text()).toBe('Beginner 5×5')
     expect(byTestId('programme-meta').text()).toBe(

@@ -17,6 +17,7 @@ import {
   openApp,
   openSidebar,
   settle,
+  toTracker,
 } from './support'
 
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
@@ -101,7 +102,8 @@ for (const { name, viewport, touch } of [
     test('the band: Menu alone at its start, at the week’s size, level with the name, its name in a Tooltip (K368, K369, K336)', async ({
       page,
     }) => {
-      await openApp(page)
+      // From the top: further down, Chrome's scroll for the focused Menu closes its Tooltip.
+      await openApp(page, { today: true })
       const menu = bandMenu(page)
       await expect(band(page).locator('[data-slot="band-start"] :is(a, button)')).toHaveCount(1)
       // A laptop's is a 30px icon in a 48px target; a phone's 26px in 44px.
@@ -181,7 +183,7 @@ for (const { name, viewport, touch } of [
     test('with Names under the icons, Menu and Save show their names, the arrows none (K336)', async ({
       page,
     }) => {
-      await openApp(page, { seed: namesOn })
+      await openApp(page, { seed: namesOn, today: true })
       const laptop = viewport.width > 1000
       const [icon, text] = laptop ? [30, 14] : [26, 16]
       const menu = bandMenu(page)
@@ -226,6 +228,7 @@ for (const { name, viewport, touch } of [
       }
       await page.keyboard.press('Escape')
       // In Edit plan, Menu is the band's width, and Save shows its name whole.
+      await toTracker(page) // the sidebar on Today has no Edit plan (K432)
       await callUpBar(page)
       const bar = barOf(page)
       const barMenu = bar.getByTestId('bar-sidebar-toggle')

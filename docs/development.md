@@ -154,6 +154,9 @@ GitHub runs the whole suite on every push to `main`. Run it all locally only for
 reaches every screen, such as `e2e/support.ts`, `playwright.config.ts`, the tokens or a dependency
 upgrade.
 
+The app opens on its Today screen (K432). `openApp` goes on to the first tracker, which most specs are
+about; `openApp(page, { today: true })` stays on Today. After a reload, `toTracker(page)` does the same.
+
 `/api` is mocked with `page.route` and the clock
 is fixed to Wednesday 21 October 2026, so every run sees the same week. The mock
 (`e2e/support.ts`) answers `GET /api/state` with details by item and week (`detailsByWeek`, K194) and keeps the tracker, plan,
@@ -241,6 +244,17 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day". At six
   widths from 320px to 2240px the goal's sentence sits under Measure, each half on one line inside
   the tile (K428).
+- `today.spec.ts`: the Today screen (K432, K433). At 1280 × 800 the app opens on it, today's plan and
+  any day side by side, 1.12 to 1, by tracker. A mark made here shows in the tracker and one made
+  there shows here, under the same name. It says when nothing is planned. Another week and Edit plan
+  leave it out, H brings it back, and a tracker on show stays put as it comes and goes. A push moves
+  on from it and wraps round over it, and its arrow and a tracker's name go to the tracker. By
+  keyboard, Skip to today, then each row's mark and name; closing an activity goes back to the row.
+  Tab goes down every row to the first tracker and back up, each stop in sight.
+  The sidebar has no tracker's group on it, A and D do nothing and E opens the first tracker. On a
+  phone it is one column with marks of 44px and no sideways scroll at 375px, and it goes as the strip
+  scrolls today away. At 800 × 380 its own line has Menu and its title. All three sizes pass axe,
+  the laptop and the phone in both themes.
 - `plan-press.spec.ts`: a press straight after typing in a plan's box (K430). On an exercise, a food and
   a cardio item a day and Save don't move under the button held down, and both the press and the new
   goal are kept. The same for Change day after the reps or the sets. A goal over its limit still says
@@ -641,7 +655,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   both themes.
 - `arrange-trackers.spec.ts`: Arrange trackers (K431). On a laptop a modal: a mouse drag puts a
   tracker first, the week behind stays on its tracker, and after a
-  reload the app opens on the new first one; R opens it, and the keyboard moves, puts back and puts
+  reload the new first one comes right after Today; R opens it, and the keyboard moves, puts back and puts
   down. On a phone a page, moved by a finger with the page still. The colours (K435): a click and the
   arrow keys pick one, saved at once and there after a reload, with a drag still working after it; the
   swatches' targets, and no sideways scroll at 375px. axe in both themes, at rest and with a tracker
@@ -1050,6 +1064,10 @@ listed in [api.md](api.md) §10):
   on the list untightened, so a tightened list that fits stays tight, and one that fits again at
   today's sizes is unmarked; nothing decided in Edit plan or for a screen with no grid or height;
   and `useTightList` deciding as it mounts, when its rows change and when the window changes size.
+- `src/lib/__tests__/today.spec.ts`: the Today screen's rule (K433): which list an activity is in, or
+  neither, through a met goal, a goal of 0, a rest day, a day its programme isn't running it, days
+  gone by and days left; today's own mark never moving a row; when a row is done for each kind; and
+  the words of the count and of how a week stands.
 - `src/lib/__tests__/screens.spec.ts`: a tracker's Add button (K104, K109, K284): the one on
   show, else the worded one, else none.
 - `src/composables/__tests__/openGroups.spec.ts`: which groups are open, per device, in
@@ -1378,7 +1396,7 @@ listed in [api.md](api.md) §10):
   with a modifier, repeating or under a dialog; K91; A opening the new item page of the tracker on
   show in both modes, "New food" on a food tracker, nothing on a programme tracker, and on a short
   screen adding to the screen showing most, K318,
-  K346), B back (K105) and L Settings on Labs (K396) on every page, H to the week and out of Edit plan, M's sidebar on another page, and T and S there while the week's own keys do nothing (K398, K399); Menu at the band's left end (key M, at
+  K346), B back (K105) and L Settings on Labs (K396) on every page, H to the Today screen and out of Edit plan, M's sidebar on another page, and T and S there while the week's own keys do nothing (K398, K399); Menu at the band's left end (key M, at
   the week's size, in ink-secondary, before the name, on the screens only) opening the sidebar,
   whose Edit plan opens Edit plan with the bar's own Menu, the name as its field and the green Save
   (`save` variant, key E), the item then reading Finish editing, and Save closing it, focus moving
@@ -1390,6 +1408,13 @@ listed in [api.md](api.md) §10):
   Save, which leaves Edit plan (K295, K374); the first tracker's line repeating the bar's title for
   the eye (K285); Escape taking focus out of the floating bar, and the four arrows between the
   three screens, named for where they go and each sprinting to its screen (K42, K90).
+- `src/components/__tests__/TodayScreen.spec.ts`: the Today screen in the mounted app (K432, K433):
+  first of the screens, its two lists by tracker with how each week stands, a mark made here showing
+  in the tracker and the other way round, the count, the same names as the tracker's marks, the
+  lists the same with no recommended colour, nothing planned, a rest day, midnight; gone in another
+  week, in Edit plan and with no tracker; the messages moving with it; no tracker's group, A or D,
+  and E opening the first tracker; H from another week and Edit plan; and the way back named Today
+  or the tracker left.
 - `src/components/__tests__/TrackerSection.spec.ts`: one TrackerSection per tracker in the
   mounted app (K123): the first three in order with their heading ids (`tracker-<id>-heading`),
   grids (`<id>-grid`), arrows (`to-<id>`, `back-to-<id>`) and kinds; four trackers, a new one
@@ -1411,7 +1436,7 @@ listed in [api.md](api.md) §10):
   (K122: asking first, Cancel keeping it with focus on Menu, gone from this week and the weeks
   after, the week before keeping it with its marks, the page resting on the tracker before when
   the last goes, focus on Menu each time, and nothing ended when the week changes while it asks);
-  the skip link going to the first tracker; New tracker (K124, K125, K322, K369: the first item of
+  the skip link going to the first screen, Today; New tracker (K124, K125, K322, K369: the first item of
   the sidebar's Manage trackers group on the week and in Edit plan, a link to `#/new-tracker` drawing
   Lucide's `layers-plus` and not a bare + (K362); a modal over Edit plan titled "New tracker", the
   trackers list with each tracker's kind and size, a programme's run as "a programme, week 3 of

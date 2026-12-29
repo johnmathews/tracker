@@ -156,7 +156,7 @@ test.describe('on an iPad held upright', () => {
     const week = page.getByTestId('week-label')
     await expect(week).toHaveText('19–25 October')
     // The first swipe starts on a day box: back on this week, the box is as it was, not marked.
-    const day = page.locator('[data-slot="day-mark-button"]').nth(6)
+    const day = page.getByTestId('exercise-grid').locator('[data-slot="day-mark-button"]').nth(6)
     const label = await day.getAttribute('aria-label')
     const box = (await day.boundingBox())!
     const on: [number, number] = [box.x + box.width / 2, box.y + box.height / 2]
@@ -167,8 +167,10 @@ test.describe('on an iPad held upright', () => {
       await page.waitForTimeout(400)
       return page.evaluate(() => {
         const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
-        const screen = document.querySelector('[data-planner-screen]')!.getBoundingClientRect()
-        return Math.round(screen.top - band.bottom)
+        const screen = document
+          .querySelector('[data-planner-screen][data-tracker="exercise"]')!
+          .getBoundingClientRect()
+        return Math.abs(Math.round(screen.top - band.bottom))
       })
     }
     expect(await rests()).toBe(0)
@@ -268,12 +270,15 @@ test('a tap on the band’s Menu opens the sidebar, a tap on its Edit plan opens
    */
   const screen = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('section[data-planner-screen]')].findIndex((s) => {
-        const r = s.getBoundingClientRect()
-        return r.top <= innerHeight / 4 && r.bottom > innerHeight / 4
-      }),
+      [...document.querySelectorAll<HTMLElement>('section[data-planner-screen]')]
+        .filter((s) => {
+          const r = s.getBoundingClientRect()
+          return r.top <= innerHeight / 4 && r.bottom > innerHeight / 4
+        })
+        .map((s) => s.dataset.tracker),
     )
   const before = await screen()
+  expect(before).toEqual(['exercise'])
   await tapOn(t)
   await sidebarSettled(page)
   await tapOn((await sidebar.getByTestId('sidebar-edit-plan').boundingBox())!)
@@ -297,14 +302,14 @@ test('a tap on the band’s Menu opens the sidebar, a tap on its Edit plan opens
   expect(Math.abs(field!.y + field!.height / 2 - (m!.y + m!.height / 2))).toBeLessThan(6)
   expect(Math.abs(field!.x + field!.width / 2 - 195)).toBeLessThan(2)
   // The tracker on show stays (K115).
-  expect(await screen()).toBe(before)
+  expect(await screen()).toEqual(before)
   await holdAt(6, 600)
   await expect(editing).toHaveCount(1)
   await tapOn(d!)
   await expect(editing).toHaveCount(0)
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await settle(page)
-  expect(await screen()).toBe(before)
+  expect(await screen()).toEqual(before)
 })
 
 /**
@@ -334,9 +339,10 @@ async function pullAndWatch(
           f,
           n,
           t: performance.now(),
-          tops: [...document.querySelectorAll('[data-planner-screen]')].map(
-            (s) => s.getBoundingClientRect().top,
-          ),
+          // The trackers' alone: Today is above them (K432).
+          tops: [
+            ...document.querySelectorAll('[data-planner-screen]:not([data-tracker=":today"])'),
+          ].map((s) => s.getBoundingClientRect().top),
         })
       const fire = (type: string, y: number) => {
         const target = document.elementFromPoint(x, y) ?? document.body
@@ -426,7 +432,9 @@ test('a pull past an edge moves on smoothly, however far: never back, never a ju
     innerHeight,
   ])
   const foot = await page.evaluate(() => {
-    const ex = document.querySelector('[data-planner-screen]')!.getBoundingClientRect()
+    const ex = document
+      .querySelector('[data-planner-screen][data-tracker="exercise"]')!
+      .getBoundingClientRect()
     return Math.round(ex.bottom + scrollY - innerHeight)
   })
   await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), foot)
@@ -454,7 +462,9 @@ test('a pull’s move on carries on from where it was when the phone draws late 
     innerHeight,
   ])
   const foot = await page.evaluate(() => {
-    const ex = document.querySelector('[data-planner-screen]')!.getBoundingClientRect()
+    const ex = document
+      .querySelector('[data-planner-screen][data-tracker="exercise"]')!
+      .getBoundingClientRect()
     return Math.round(ex.bottom + scrollY - innerHeight)
   })
   await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), foot)
@@ -507,13 +517,13 @@ async function replay(page: Page, at: number, x = 200): Promise<boolean[]> {
 test.describe('in the window John’s iPhone had once its address bar went (K345)', () => {
   test.use({ viewport: { width: phone.window.width, height: phone.window.height } })
 
-  /** The tops of the screens in the window, and the band's foot. */
+  /** The tops of the trackers' screens in the window, and the band's foot. */
   const tops = (page: Page) =>
     page.evaluate(() => ({
       band: document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect().bottom,
-      tops: [...document.querySelectorAll('[data-planner-screen]')].map(
-        (s) => s.getBoundingClientRect().top,
-      ),
+      tops: [
+        ...document.querySelectorAll('[data-planner-screen]:not([data-tracker=":today"])'),
+      ].map((s) => s.getBoundingClientRect().top),
     }))
   /** Rest the page on the second tracker, which fits the window. */
   async function onSecond(page: Page): Promise<void> {
@@ -521,7 +531,9 @@ test.describe('in the window John’s iPhone had once its address bar went (K345
     await settle(page)
     await page.evaluate(() => {
       const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
-      const second = document.querySelectorAll('[data-planner-screen]')[1]!
+      const second = document.querySelectorAll(
+        '[data-planner-screen]:not([data-tracker=":today"])',
+      )[1]!
       const box = second.getBoundingClientRect()
       if (box.height > innerHeight - band.bottom + 1) throw new Error('the second doesn’t fit')
       window.scrollTo({ top: box.top + scrollY - band.bottom, behavior: 'instant' })
@@ -848,7 +860,7 @@ test.describe('the day names under the band, which names the tracker on show (K3
     test.slow() // three pulls, each watched until the page is still, and WebKit's first load
     await openApp(page)
     await settle(page)
-    // Down the window from Exercises' top: up round the wrap, the copy of the last tracker coming
+    // Down the window from the top of Today, the first screen (K432): up round the wrap, the copy of the last tracker coming
     // down from above, onto the last tracker.
     await page.evaluate(() => {
       const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
@@ -857,7 +869,7 @@ test.describe('the day names under the band, which names the tracker on show (K3
     })
     await page.waitForTimeout(800)
     const seen = await bandOverScreens(page, [200, 300, 650])
-    // Up the window from there: down round the wrap onto Exercises.
+    // Up the window from there: down round the wrap onto Today.
     await page.waitForTimeout(300)
     seen.push(...(await bandOverScreens(page, [200, 650, 300])))
     // And from Cardio on to the tracker after it, no end in the way.

@@ -9,6 +9,11 @@
 
 ## 1. What it does
 
+- **Today.** The app opens on Today, the screen before your trackers. **Planned for** today lists
+  the activities with today among their recommended days, and says how many are done. **Any day
+  this week** lists those with no recommended days, and those whose day went by with too few left
+  for the goal. An activity whose goal the other days already meet is on neither list. Each row has
+  today's box, the same one as in the tracker. A press on a tracker's name goes to that tracker.
 - **Trackers.** The week holds your trackers, one screen each. A new account has three:
   Strength, Cardio and Food. Each tracker has a name and a kind, set when it is made: Strength,
   Cardio, Food, Mobility or Habits. The kind decides what an item records and how a day is marked.
@@ -55,7 +60,7 @@
   with a preview first; the days before yesterday stay locked, so the record of the past never
   moves. See [docs/programmes.md](docs/programmes.md).
 - **Normal mode and config mode.** The app opens in normal mode, where you only mark cells. The
-  week stays fixed at the top centre as the page's title, and the trackers move under it,
+  week stays fixed at the top centre as the page's title, and Today and the trackers move under it,
   one screen at a time, each a step smaller under the week.
   **Edit plan** in the sidebar (or **E**) turns on config mode, for changing the plan. Its line
   keeps Menu at the start, the tracker's name in the middle and a green **Save** at the end (a tick on a phone);
@@ -90,7 +95,7 @@
     a phone: a name, a kind with a line saying what it records, and your trackers listed beside
     it (under it on a phone), the new one last, filling in as you type. **Esc** closes it;
   - **Arrange trackers** in the sidebar, or **R**, lists your trackers in order. Drag one by its
-    grip, or press Space, then ↑ or ↓, then Space. The app opens on the first one. Each can have
+    grip, or press Space, then ↑ or ↓, then Space. Today comes before them. Each can have
     a colour, a line under its name;
   - pressing a name opens that item's page, where everything about it changes, in either mode:
     a click on its name renames it, its notes edit where they stand, formatted, with a bar for
@@ -139,7 +144,7 @@
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
   plan, **F** is full screen, **A** adds to the tracker on show, in Edit plan too, and **D** removes it.
   On every page, **M** or **Q** opens the sidebar, **C** Ask, **T** a new tracker, **R** Arrange trackers, **P** Programmes,
-  **S** Settings and **L** its Labs tab. **H** goes to your first tracker, and **B** goes back, as the
+  **S** Settings and **L** its Labs tab. **H** goes to Today, the first screen, and **B** goes back, as the
   browser's button does. **?** lists the shortcuts, with the ones that need a tracker greyed on other
   pages. **Q** or **X** closes the dialog
   that is open. The other keys do nothing while you type in a field or

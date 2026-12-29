@@ -178,7 +178,7 @@ export function nextPosition(list: readonly Pick<TrackerInfo, 'position'>[]): nu
 /**
  * The positions that put the trackers `ids` names first, in that order, and every other one after
  * them in the order it has (Arrange trackers, K431). The others are the ended ones: a rolling
- * window can still show one, and it must not come before the tracker the app opens on. The
+ * window can still show one, and it must not come before a tracker that is running. The
  * positions in use are dealt out again, so only the trackers that move are saved; when two are the
  * same, or none is left between them, they are counted afresh from 0.
  */

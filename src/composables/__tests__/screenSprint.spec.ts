@@ -3438,10 +3438,9 @@ describe('useScreenSprint', () => {
               const wrapper = holder(ref(true), ref(needed))
               layout(HEIGHT)
               restAt(0)
-              if (needed > 1) {
-                expect(replay(spin.slice(0, needed - 1)), `${needed - 1} of ${needed}`).toBe(0)
-                vi.advanceTimersByTime(EDGE_RESET_MS + 1)
-              }
+              const short = needed > 1 ? replay(spin.slice(0, needed - 1)) : 0
+              expect(short, `${needed - 1} of ${needed}`).toBe(0)
+              vi.advanceTimersByTime(EDGE_RESET_MS + 1)
               expect(replay(spin.slice(0, needed)), `${needed} of ${needed}`).toBe(1)
               wrapper.unmount()
             }

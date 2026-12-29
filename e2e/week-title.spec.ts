@@ -75,7 +75,7 @@ test.describe('desktop, 1280 wide', () => {
     await page.keyboard.press('ArrowLeft')
     await expect(bandTitle(page)).toHaveText('12–18 October')
     // In a grid the arrows move between the cells.
-    await page.locator('[data-slot="day-mark-button"]').first().focus()
+    await page.getByTestId('exercise-grid').locator('[data-slot="day-mark-button"]').first().focus()
     await page.keyboard.press('ArrowRight')
     await expect(bandTitle(page)).toHaveText('12–18 October')
   })
