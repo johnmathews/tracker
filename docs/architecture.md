@@ -1051,8 +1051,7 @@ Files exported under the earlier names carry
 as storage, so a hand-edited file loads the way a hand-edited `localStorage` value would. Missing
 `settings`, or settings that are not an object, mean "no settings".
 
-An import **merges and never deletes** (`mergeTracked`, `mergeSettings`; the API's `import_data`
-applies the same rules):
+An import **merges and never deletes**. The app posts the file, and the API's `import_data` merges it:
 
 - A week that already has a plan keeps it; a week with no plan takes the file's.
 - Per week, item and day, a marked day keeps its mark and an empty one takes the file's, so an
