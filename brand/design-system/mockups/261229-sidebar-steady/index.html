@@ -1,0 +1,46 @@
+<title>The sidebar: Manage trackers in one place</title>
+<meta name="claude:search" content="A design mockup for the sidebar menu of a weekly tracker app. Three ways to keep the Manage trackers group in the same place on every screen, drawn side by side, and three new names for the Arrange trackers page. Buttons switch the name in every picture.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="proto.css">
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1380px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h3, .q h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  .q { display: grid; gap: 12px; max-width: 70ch; border-top: 1px solid var(--ink); padding-top: 24px; } .q p { margin: 0; }
+  .names { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+  .names > div { display: grid; gap: 8px; align-content: start; } .names p, .names h3 { margin: 0; }
+</style>
+<main class="mockup-page">
+<header class="mockup-head"><p class="caption mockup-meta">Mockup, 29 December 2026. The trackers are samples.</p>
+<h1 class="title-1">The sidebar: Manage trackers in one place</h1>
+<p class="body">Two questions: how Manage trackers stays put, and what Arrange trackers is called now that it also sets the colours.</p></header>
+<section class="q"><h2 class="title-1">1. How Manage trackers stays put</h2><p class="body">Each option shows the sidebar on four screens. Look along the row at the Manage trackers heading.</p></section><section class="option" id="now" aria-labelledby="now-h"><div class="option-head"><h3 class="title-2" id="now-h">As it is now</h3><span class="label option-tag">For comparison</span></div><p class=body>Manage trackers is at a different height on each of these four screens. It moves even between two trackers, because a programme has one item fewer. Ask moves too: it goes to the foot on Today.</p><div class="pane" data-theme="light"><div class="frames" data-frames="now"></div></div></section><section class="option" id="a" data-recommended aria-labelledby="a-h"><div class="option-head"><h3 class="title-2" id="a-h">The first group always keeps its place</h3><span class="label option-tag">A</span></div><p class=body>Manage trackers stays in the middle, at the same height on every screen. The space above it is always four items tall, the most a tracker has.</p><p class=body>Today gets a group of its own there with Ask in it, so Ask no longer moves to the foot. On Today there is empty space under it.</p><div class="pane" data-theme="light"><div class="frames" data-frames="A"></div></div><div class="panes"><div class="pane" data-theme="dark"><p class="caption pane-label">Dark</p><div class="frames" data-frames="A" data-views="today"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">A phone</p><div class="frames" data-frames="A" data-views="today" data-phone></div></div></div></section><section class="option" id="b" aria-labelledby="b-h"><div class="option-head"><h3 class="title-2" id="b-h">Ask always at the foot, and a gap on Today</h3><span class="label option-tag">B</span></div><p class=body>Ask leaves the tracker’s group and stays at the foot everywhere. The space above Manage trackers is then three items tall, and Today leaves it empty.</p><div class="pane" data-theme="light"><div class="frames" data-frames="B"></div></div></section><section class="option" id="c" aria-labelledby="c-h"><div class="option-head"><h3 class="title-2" id="c-h">Manage trackers first</h3><span class="label option-tag">C</span></div><p class=body>Manage trackers moves to the top and never moves. The tracker’s own group comes second, so there is no gap in the middle. Edit plan and Ask are further down than they are now.</p><div class="pane" data-theme="light"><div class="frames" data-frames="C"></div></div></section><section class="q"><h2 class="title-1">2. A new name for Arrange trackers</h2><p class="body">The page sets the order and the colours, and may do more later. R still opens it. The icon becomes a palette, so the colours are hinted at before the page is open. Press a name to see it in every picture above.</p><div class="seg" role="group" aria-label="The page’s name"><button type="button" data-name="customise">Customise trackers</button><button type="button" data-name="order">Order and colours</button><button type="button" data-name="setup">Set up trackers</button></div></section>
+<div class="names"><div><h3 class="title-2">Customise trackers</h3><p class="caption mockup-meta">Recommended</p><p class="body">Covers order and colour, and has room for anything added later.</p></div>
+<div><h3 class="title-2">Order and colours</h3><p class="body">Says exactly what is on the page today. It would need a new name if the page does more.</p></div>
+<div><h3 class="title-2">Set up trackers</h3><p class="body">Has room for more too, but sounds like something you do once, and is close to New tracker.</p></div></div>
+</main>
+<script src="proto.js"></script>
