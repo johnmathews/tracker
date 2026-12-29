@@ -998,20 +998,20 @@ describe('sync', () => {
     })
   })
 
-  describe('Today screen’s layout (K438)', () => {
+  describe('Width of Today (K440)', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
 
-    it('sends the layout once picked and caches it; another device then reads it', async () => {
+    it('sends the width once picked and caches it; another device then reads it', async () => {
       const { sync, planner } = await start(emptyState())
-      planner.setTodayLayout('above')
+      planner.setTodayWidth(50)
       await settle()
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, todayLayout: 'above', itemSections: {} })
-      expect(cached().settings).toEqual({ ...PICKS, todayLayout: 'above' })
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, todayWidth: 50, itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, todayWidth: 50 })
       sync.stop()
       localStorage.clear()
       setActivePinia(createPinia())
       const other = await start()
-      expect(other.planner.todayLayout).toBe('above')
+      expect(other.planner.todayWidth).toBe(50)
     })
   })
 
@@ -2503,12 +2503,12 @@ describe('diff', () => {
     expect(diff(on, structuredClone(on))).toEqual([])
   })
 
-  it('finds a changed Today layout, and a first pick (K438)', () => {
+  it('finds a changed width of Today, and a first pick (K440)', () => {
     const on = empty()
-    on.settings.todayLayout = 'above'
+    on.settings.todayWidth = 50
     expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
     const base = empty()
-    base.settings.todayLayout = 'beside'
+    base.settings.todayWidth = 100
     expect(diff(base, on)).toEqual([{ kind: 'settings' }])
     expect(diff(on, structuredClone(on))).toEqual([])
   })

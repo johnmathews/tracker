@@ -321,6 +321,8 @@ order of the trackers is set.
 On 2026-12-29 (K432, K433, mockup `261229-today-and-colours`) the planner got its first screen, Today:
 what is planned for today across the trackers, and what can be done any day this week, each marked
 with the tracker's own DayMark. The app opens on it, and H goes to it.
+Each tracker with something there has a tile, as wide as its longest row (K439, mockup
+`261229-today-tiles`). The tiles are left uneven, as notes on a whiteboard are.
 The same day (K434, K435, mockup `261229-today-and-colours`) each tracker could have a colour, a line
 under its name, picked from the ColourSwatches on Arrange trackers.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)

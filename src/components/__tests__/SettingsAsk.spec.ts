@@ -363,7 +363,7 @@ describe('Labs in Settings', () => {
     expect(page.findAll('[role="tab"]').at(-1)!.text()).toBe('Labs')
     expect(page.findAll('h2').map((h) => h.text())).toEqual(['Labs'])
     expect(page.findAll('[data-slot="segmented-control-label"]').map((l) => l.text())).toEqual([
-      'Today screen',
+      'Width of Today',
       'Activity sections',
       'Activity group',
     ])
@@ -726,33 +726,33 @@ describe('Text sizes in Labs (K391)', () => {
   })
 })
 
-describe('Today screen in Labs (K438)', () => {
+describe('Width of Today in Labs (K440)', () => {
   const button = (name: string) =>
     doc()
-      .get('[data-testid="today-layout-control"]')
+      .get('[data-testid="today-width-control"]')
       .findAll('button')
       .find((b) => b.text() === name)!
   const picked = () =>
-    ['Names beside', 'Names above'].filter((n) => button(n).attributes('aria-pressed') === 'true')
+    ['50%', '75%', '100%'].filter((n) => button(n).attributes('aria-pressed') === 'true')
 
-  it('has Names beside chosen, with its hint, and sends nothing until a press', async () => {
+  it('has 100% chosen, with its hint, and sends nothing until a press', async () => {
     await openSettings({ tab: 'labs' })
-    expect(picked()).toEqual(['Names beside'])
-    expect(doc().get('[data-testid="today-layout-hint"]').text()).toBe(
-      'Where each tracker’s name goes. Above on an upright phone.',
+    expect(picked()).toEqual(['100%'])
+    expect(doc().get('[data-testid="today-width-hint"]').text()).toBe(
+      'The most of the page its tiles take. All of it on an upright phone.',
     )
     expect(puts()).toEqual([])
   })
 
   it('saves a pick with the account, and back again', async () => {
     await openSettings({ tab: 'labs' })
-    await button('Names above').trigger('click')
+    await button('50%').trigger('click')
     await settle()
-    expect(picked()).toEqual(['Names above'])
-    expect(puts().at(-1)).toMatchObject({ todayLayout: 'above' })
-    await button('Names beside').trigger('click')
+    expect(picked()).toEqual(['50%'])
+    expect(puts().at(-1)).toMatchObject({ todayWidth: 50 })
+    await button('100%').trigger('click')
     await settle()
-    expect(api.accounts.get(USER)!.settings).toMatchObject({ todayLayout: 'beside' })
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ todayWidth: 100 })
   })
 })
 

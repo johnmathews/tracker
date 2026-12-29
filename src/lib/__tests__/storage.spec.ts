@@ -9,9 +9,9 @@ import {
   TODAY_BORDERS,
   normaliseWeekdays,
   DEFAULT_RECOMMENDED_COLOUR,
-  DEFAULT_TODAY_LAYOUT,
+  DEFAULT_TODAY_WIDTH,
   RECOMMENDED_COLOURS,
-  TODAY_LAYOUTS,
+  TODAY_WIDTHS,
   DEFAULT_NAME_SIZE,
   DEFAULT_WHEEL_CLICKS,
   MAX_WHEEL_CLICKS,
@@ -496,18 +496,20 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
   })
 
-  it('keeps todayLayout only as beside or above, beside by default (K438)', () => {
-    expect(TODAY_LAYOUTS).toEqual(['beside', 'above'])
-    expect(DEFAULT_TODAY_LAYOUT).toBe('beside')
-    for (const layout of TODAY_LAYOUTS) {
-      expect(normalisePortableSettings({ ...base, todayLayout: layout })).toEqual({
+  it('keeps todayWidth only as 50, 75 or 100, 100 by default (K440)', () => {
+    expect(TODAY_WIDTHS).toEqual([50, 75, 100])
+    expect(DEFAULT_TODAY_WIDTH).toBe(100)
+    for (const width of TODAY_WIDTHS) {
+      expect(normalisePortableSettings({ ...base, todayWidth: width })).toEqual({
         ...base,
-        todayLayout: layout,
+        todayWidth: width,
       })
     }
-    for (const other of [undefined, null, 'Beside', 'below', '', 1, true, [], {}]) {
-      expect(normalisePortableSettings({ ...base, todayLayout: other })).toEqual(base)
+    for (const other of [undefined, null, 0, 60, 125, '75', 'above', true, [], {}]) {
+      expect(normalisePortableSettings({ ...base, todayWidth: other })).toEqual(base)
     }
+    // The names' place, which it replaced (K438), is left out.
+    expect(normalisePortableSettings({ ...base, todayLayout: 'above' })).toEqual(base)
   })
 
   it('keeps wheelClicks only as a whole number from 1 to 6, two by default (K420, K436)', () => {

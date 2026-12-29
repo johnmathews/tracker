@@ -22,7 +22,7 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_SECTION_LOOK,
   DEFAULT_GROUP_LAYOUT,
-  DEFAULT_TODAY_LAYOUT,
+  DEFAULT_TODAY_WIDTH,
   DEFAULT_TODAY_BORDER,
   DEFAULT_RECOMMENDED_COLOUR,
   DEFAULT_WEEK_VIEW,
@@ -41,7 +41,7 @@ import {
   type WeekTitle,
   type SectionLook,
   type GroupLayout,
-  type TodayLayout,
+  type TodayWidth,
   type TodayBorder,
   type RecommendedColour,
   DEFAULT_NAME_SIZE,
@@ -172,9 +172,9 @@ export const usePlannerStore = defineStore('planner', () => {
   const groupLayout = ref<GroupLayout>(DEFAULT_GROUP_LAYOUT)
   /** Whether `groupLayout` is known, as `sectionLookKnown`: the name line until then, and not sent. */
   const groupLayoutKnown = ref(false)
-  /** Where the Today screen has each tracker's name (Settings › Labs, K438), the same way. */
-  const todayLayout = ref<TodayLayout>(DEFAULT_TODAY_LAYOUT)
-  const todayLayoutKnown = ref(false)
+  /** The most of the page Today's tiles take, in percent (Settings › Labs, K440), the same way. */
+  const todayWidth = ref<TodayWidth>(DEFAULT_TODAY_WIDTH)
+  const todayWidthKnown = ref(false)
   /**
    * Names under the icons (Settings › Labs, K336): the bar's and the week band's icons show their
    * names under them. Off, each is an icon alone with its name in a Tooltip.
@@ -586,9 +586,9 @@ export const usePlannerStore = defineStore('planner', () => {
       groupLayout.value = settings.groupLayout
       groupLayoutKnown.value = true
     }
-    if (settings?.todayLayout !== undefined) {
-      todayLayout.value = settings.todayLayout
-      todayLayoutKnown.value = true
+    if (settings?.todayWidth !== undefined) {
+      todayWidth.value = settings.todayWidth
+      todayWidthKnown.value = true
     }
     if (settings?.iconNames !== undefined) {
       iconNames.value = settings.iconNames
@@ -651,8 +651,8 @@ export const usePlannerStore = defineStore('planner', () => {
     sectionLookKnown.value = false
     groupLayout.value = DEFAULT_GROUP_LAYOUT
     groupLayoutKnown.value = false
-    todayLayout.value = DEFAULT_TODAY_LAYOUT
-    todayLayoutKnown.value = false
+    todayWidth.value = DEFAULT_TODAY_WIDTH
+    todayWidthKnown.value = false
     iconNames.value = false
     iconNamesKnown.value = false
     todayBorder.value = DEFAULT_TODAY_BORDER
@@ -744,11 +744,11 @@ export const usePlannerStore = defineStore('planner', () => {
     groupLayoutKnown.value = true
     settingsSaved.value = true
   }
-  /** Where the Today screen has each tracker's name, from Settings › Labs; it syncs. */
-  function setTodayLayout(next: TodayLayout): void {
-    if (todayLayoutKnown.value && next === todayLayout.value) return
-    todayLayout.value = next
-    todayLayoutKnown.value = true
+  /** The most of the page Today's tiles take, from Settings › Labs; it syncs. */
+  function setTodayWidth(next: TodayWidth): void {
+    if (todayWidthKnown.value && next === todayWidth.value) return
+    todayWidth.value = next
+    todayWidthKnown.value = true
     settingsSaved.value = true
   }
   /** Shade even weeks, from Settings; it syncs. */
@@ -840,7 +840,7 @@ export const usePlannerStore = defineStore('planner', () => {
       ...(shadeWeeksKnown.value ? { shadeWeeks: shadeWeeks.value } : {}),
       ...(sectionLookKnown.value ? { sectionLook: sectionLook.value } : {}),
       ...(groupLayoutKnown.value ? { groupLayout: groupLayout.value } : {}),
-      ...(todayLayoutKnown.value ? { todayLayout: todayLayout.value } : {}),
+      ...(todayWidthKnown.value ? { todayWidth: todayWidth.value } : {}),
       ...(iconNamesKnown.value ? { iconNames: iconNames.value } : {}),
       ...(todayBorderKnown.value ? { todayBorder: todayBorder.value } : {}),
       ...(recommendedColourKnown.value ? { recommendedColour: recommendedColour.value } : {}),
@@ -924,9 +924,9 @@ export const usePlannerStore = defineStore('planner', () => {
     groupLayout,
     groupLayoutKnown,
     setGroupLayout,
-    todayLayout,
-    todayLayoutKnown,
-    setTodayLayout,
+    todayWidth,
+    todayWidthKnown,
+    setTodayWidth,
     iconNames,
     iconNamesKnown,
     setIconNames,

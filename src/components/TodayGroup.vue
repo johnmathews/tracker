@@ -20,8 +20,6 @@ const props = defineProps<{
 }>()
 
 const planner = usePlannerStore()
-/** The name beside the rows, not above (Settings › Labs › Today screen, K438). Folded, it is above. */
-const beside = computed(() => planner.todayLayout === 'beside')
 const today = computed(() => planner.today)
 /** Today's DayMark is the tracker's own: what it shows and does is the week's (K432). */
 const marks = useDayMarks(
@@ -45,28 +43,18 @@ const shown = computed(() =>
 </script>
 
 <!--
-  A tracker's activities in one of the Today screen's lists (TodayScreen card, K432): its name, a
-  button that goes to its screen, over its colour's line (K434) while it has one; then a row each:
-  today's DayMark, the name, its plan's chips and how the week stands. Beside its rows (K438), the
-  name is level with the first of them. Folded, it is over them, and how the week stands goes under
-  the activity's name.
+  A tracker's tile in one of the Today screen's lists (TodayScreen card, K432, K439), as wide as its
+  longest row: the tracker's name, a button that goes to its screen, over its colour's line (K434)
+  while it has one; then a row for each activity: today's DayMark, the name, its plan's chips and
+  how the week stands. Folded, how the week stands goes under the activity's name.
 -->
 <template>
   <section
-    class="folded:mt-6"
-    :class="
-      beside
-        ? 'grid grid-cols-[calc(var(--u)*362)_minmax(0,1fr)] border-b border-line folded:block folded:border-b-0'
-        : 'mt-[calc(var(--u)*24)]'
-    "
+    class="max-w-full min-w-0 rounded-lg border border-line bg-panel px-[max(12px,calc(var(--u)*20))] pt-[max(12px,calc(var(--u)*20))] pb-1 folded:px-3.5 folded:pt-3 folded:pb-0.5"
+    data-testid="today-tile"
   >
     <h4
-      :class="
-        beside
-          ? 'flex min-h-[calc(var(--u)*74)] items-center self-start pr-[calc(var(--u)*24)] folded:mb-1 folded:block folded:min-h-0 folded:pr-0'
-          : 'mb-1'
-      "
-      class="title-1 text-[max(20px,calc(var(--u)*26))] leading-[1.3] text-ink folded:text-(length:--fs-section)"
+      class="title-1 mb-1 text-[max(20px,calc(var(--u)*26))] leading-[1.3] text-ink folded:text-(length:--fs-section)"
     >
       <button
         type="button"
@@ -82,8 +70,7 @@ const shown = computed(() =>
       <li
         v-for="row in shown"
         :key="row.item.id"
-        :class="beside && 'last:border-b-0 folded:last:border-b'"
-        class="grid min-h-[calc(var(--u)*74)] grid-cols-[max(44px,calc(var(--u)*62))_minmax(0,1fr)_auto] items-center gap-x-[calc(var(--u)*14)] border-b border-line py-0.5 folded:min-h-[72px] folded:grid-cols-[calc(var(--n)*44)_minmax(0,1fr)] folded:gap-x-3.5 folded:py-1.5"
+        class="grid min-h-[calc(var(--u)*74)] grid-cols-[max(44px,calc(var(--u)*62))_minmax(0,1fr)_auto] items-center gap-x-[calc(var(--u)*14)] border-b border-line py-0.5 last:border-b-0 folded:min-h-[72px] folded:grid-cols-[calc(var(--n)*44)_minmax(0,1fr)] folded:gap-x-3.5 folded:py-1.5"
         data-testid="today-row"
       >
         <!-- The DayMark fills its cell as in the week (`fill`), so the cell is a size container:
@@ -132,7 +119,7 @@ const shown = computed(() =>
           >
         </span>
         <span
-          class="text-(length:--detail-text) leading-[1.35] whitespace-nowrap text-ink-secondary tabular-nums folded:col-start-2"
+          class="ps-[calc(var(--u)*24)] text-(length:--detail-text) leading-[1.35] whitespace-nowrap text-ink-secondary tabular-nums folded:col-start-2 folded:ps-0"
           data-testid="today-standing"
           >{{ row.stands }}</span
         >

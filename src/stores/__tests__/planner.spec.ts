@@ -366,20 +366,20 @@ describe('planner store', () => {
     ])
   })
 
-  it('has Today’s names beside until the account’s layout is known, and sends only a known one (K438)', () => {
+  it('has Today at its full width until the account’s is known, and sends only a known one (K440)', () => {
     const s = usePlannerStore()
-    expect([s.todayLayout, s.todayLayoutKnown]).toEqual(['beside', false])
-    expect('todayLayout' in s.portableSettings()).toBe(false)
-    s.setTodayLayout('above')
-    expect(s.savedSettings()).toMatchObject({ todayLayout: 'above' })
+    expect([s.todayWidth, s.todayWidthKnown]).toEqual([100, false])
+    expect('todayWidth' in s.portableSettings()).toBe(false)
+    s.setTodayWidth(50)
+    expect(s.savedSettings()).toMatchObject({ todayWidth: 50 })
     // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
     s.adopt({ accent: '#30d158', goals: '', limits: '' })
-    expect(s.todayLayout).toBe('above')
-    s.adopt({ accent: '#30d158', goals: '', limits: '', todayLayout: 'beside' })
-    expect(s.todayLayout).toBe('beside')
-    s.setTodayLayout('above')
+    expect(s.todayWidth).toBe(50)
+    s.adopt({ accent: '#30d158', goals: '', limits: '', todayWidth: 100 })
+    expect(s.todayWidth).toBe(100)
+    s.setTodayWidth(50)
     s.clear()
-    expect([s.todayLayout, s.todayLayoutKnown]).toEqual(['beside', false])
+    expect([s.todayWidth, s.todayWidthKnown]).toEqual([100, false])
   })
 
   it('has two wheel clicks until the account’s are known, sends only known ones, and takes none out of range (K420, K436)', () => {

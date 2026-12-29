@@ -49,8 +49,8 @@ export type Settings = {
   uiSize?: number
   /** Settings › Labs › Wheel clicks to change tracker (K420); left out while unpicked (2, K436). */
   wheelClicks?: number
-  /** Settings › Labs › Today screen (K438); left out while unpicked (`beside`). */
-  todayLayout?: 'beside' | 'above'
+  /** Settings › Labs › Width of Today (K440); left out while unpicked (100). */
+  todayWidth?: 50 | 75 | 100
 }
 
 /** The account's settings with Names under the icons on (K336), for `openApp`'s `seed`. */

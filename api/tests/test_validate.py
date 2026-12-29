@@ -9,7 +9,7 @@ from tracker_api.types import CARDIO, MOBILITY, STRENGTH
 from tracker_api.validate import (
     RECOMMENDED_COLOURS,
     TODAY_BORDERS,
-    TODAY_LAYOUTS,
+    TODAY_WIDTHS,
     Invalid,
     PlanDaysInvalid,
     SectionData,
@@ -276,18 +276,19 @@ def test_wheel_clicks_are_kept_only_as_a_whole_number_in_range() -> None:
     assert kept is not None and kept.get("wheelClicks") == 2
 
 
-def test_today_layout_is_kept_only_as_one_of_its_two() -> None:
-    """The Today screen's layout (K438): `beside` or `above`. Anything else, or nothing, leaves the
-    key out. A file carries it through."""
-    assert list(TODAY_LAYOUTS) == ["beside", "above"]
-    for layout in TODAY_LAYOUTS:
-        assert normalise_portable({"todayLayout": layout}).get("todayLayout") == layout
-    others: list[Any] = [None, "Beside", "below", "", 1, True, [], {}]
+def test_today_width_is_kept_only_as_one_of_its_three() -> None:
+    """The most of the page Today's tiles take (K440): 50, 75 or 100. Anything else, or nothing,
+    leaves the key out, a `todayLayout` from before it too. A file carries it through."""
+    assert list(TODAY_WIDTHS) == [50, 75, 100]
+    for width in TODAY_WIDTHS:
+        assert normalise_portable({"todayWidth": width}).get("todayWidth") == width
+    assert "todayLayout" not in normalise_portable({"todayLayout": "above"})
+    others: list[Any] = [None, 0, 60, 125, 75.5, "75", "above", "", True, [], {}]
     for other in others:
-        assert "todayLayout" not in normalise_portable({"todayLayout": other}), other
-    file = {"format": "tracker-export", "version": 7, "settings": {"todayLayout": "above"}}
+        assert "todayWidth" not in normalise_portable({"todayWidth": other}), other
+    file = {"format": "tracker-export", "version": 7, "settings": {"todayWidth": 75}}
     kept = parse_export(json.dumps(file))["settings"]
-    assert kept is not None and kept.get("todayLayout") == "above"
+    assert kept is not None and kept.get("todayWidth") == 75
 
 
 def test_recommended_colour_is_kept_only_as_one_of_its_choices() -> None:

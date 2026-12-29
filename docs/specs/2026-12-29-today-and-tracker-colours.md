@@ -3,7 +3,7 @@
 > Purpose
 >
 > The Today screen, which lists what is planned today across every tracker, and the colour a tracker
-> can have. It is the authority for K432 to K435.
+> can have. It is the authority for K432 to K435, K439 and K440.
 
 **Status:** John picked 1A and 2A on 2026-12-29, on the mockup
 [`261229-today-and-colours`](../../brand/design-system/mockups/261229-today-and-colours/README.md).
@@ -22,15 +22,16 @@ person scrolls through every tracker and matches the days by eye.
 - The band names it "Today", with no colour. No tracker is on show there, so the sidebar leaves out the
   tracker's own group, and the keys that act on a tracker do nothing, except E: Edit plan opens on the
   first tracker.
-- **Planned for Tue 29 Dec** is over **Any day this week**, both as wide as a tracker's week (K438; two
-  columns at first). Each tracker's name is beside its activities, or above them, as Settings › Labs ›
-  Today screen says. Folded it is always above.
-- Each list groups its activities under their tracker's name, a button that goes to that tracker's
+- **Planned for Tue 29 Dec** is over **Any day this week** (K438).
+- In each list a tracker has a tile, as wide as its longest row (K439). Tiles stand side by side and wrap,
+  uneven as they are, in one centred block. Settings › Labs › Width of Today is the most of the page the
+  block takes: 50%, 75% or 100% (K440). Folded, the tiles are one column.
+- A tile has the tracker's name over its activities, a button that goes to that tracker's
   screen. An activity in a group of its tracker is listed on its own.
 - A row is today's DayMark, the name (a link to the activity's page), its plan's chips, and how the week
   stands ("1 of 3 this week"). The DayMark is the tracker's own: the same press, count, keys, animation
   and store action, so a mark made in either place shows in both.
-- The Planned heading ends with how many are left: "Four to do", "Two of four done", "All four done".
+- Beside the Planned heading is how many are left: "Four to do", "Two of four done", "All four done".
 - Nothing planned: "Nothing planned for today." with no guilt and no suggestion to do more. An empty Any
   day list is left out.
 - The messages at the top of the first screen (demo, sync, email, import) move to Today when it shows.

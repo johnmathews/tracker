@@ -385,7 +385,7 @@ end to end.
 | [docs/specs/2026-12-05-visitor-demo.md](docs/specs/2026-12-05-visitor-demo.md)         | The visitor demo spec: guests, caps, keeping, screens (K212–K217)                                                            |
 | [docs/specs/2026-12-16-plan-changes-from-a-day.md](docs/specs/2026-12-16-plan-changes-from-a-day.md) | Plan changes that count from a day: day values, the week's goal, the screens, the readers, the Work page (K286–K291) |
 | [docs/specs/2026-12-28-recommended-days.md](docs/specs/2026-12-28-recommended-days.md) | Recommended days: which boxes take the colour, where the days are kept, programmes and MCP (K415–K418) |
-| [docs/specs/2026-12-29-today-and-tracker-colours.md](docs/specs/2026-12-29-today-and-tracker-colours.md) | Today and a tracker's colour: what Today lists, its rows, and where the colour shows (K432–K435, K438) |
+| [docs/specs/2026-12-29-today-and-tracker-colours.md](docs/specs/2026-12-29-today-and-tracker-colours.md) | Today and a tracker's colour: what Today lists, its rows, and where the colour shows (K432–K435, K438–K440) |
 | [design_handoff_exercise_planner/](design_handoff_exercise_planner/README.md)          | The original design spec and HTML prototype                                                                                  |
 
 Development history lives in [`journal/`](journal/).

@@ -245,8 +245,10 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   widths from 320px to 2240px the goal's sentence sits under Measure, each half on one line inside
   the tile (K428).
 - `today.spec.ts`: the Today screen (K432, K433). At 1280 × 800 the app opens on it, today's plan
-  over any day, both between the edges of a tracker's week, by tracker. Labs › Today screen puts each
-  tracker's name beside its rows or above them, and a reload keeps the pick (K438). A mark made here shows in the tracker and one made
+  over any day, with a tile for each tracker, each as wide as its longest row, in a centred block (K439).
+  At 2000, 1280 and 1024px wide the block keeps within 50%, 75% or 100% of the page and cuts nothing
+  off. Labs › Width of Today changes it, and a reload keeps the pick (K440). A tile that no longer fits
+  a narrower window goes to the next line. A mark made here shows in the tracker and one made
   there shows here, under the same name. It says when nothing is planned. Another week and Edit plan
   leave it out, H brings it back, from Edit plan by way of another page too, and a tracker on show stays put as it
   comes and goes. A push moves
@@ -1233,8 +1235,8 @@ listed in [api.md](api.md) §10):
   reload, and an on in the cache shows while the server is out of reach. Labs' Interface size (K410)
   is first, at 100%; each press shows at once and the page resizes 600ms after the last, in one write;
   closing Settings applies a press still waiting, unless the account has changed. Labs' Wheel clicks
-  to change tracker (K420) is at 2 (K436), saves each press, and stops at 1 and 6. Labs' Today screen
-  (K438) has Names beside chosen, with its hint, and sends nothing until a press; a pick is saved. Then Export and Import with Ask's history (the server's conversations in the file, none
+  to change tracker (K420) is at 2 (K436), saves each press, and stops at 1 and 6. Labs' Width of Today
+  (K440) has 100% chosen, with its hint, and sends nothing until a press; a pick is saved. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,

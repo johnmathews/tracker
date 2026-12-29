@@ -2126,6 +2126,15 @@ mockup `261229-today-sections`.
 | ---- | -------- | --- |
 | K438 | Today's lists are one over the other, **Planned for** today first, both as wide as a tracker's week. Settings › Labs has **Today screen**, a SegmentedControl: **Names beside** (`beside`, the default) puts each tracker's name to the left of its activities, and **Names above** (`above`) puts it over them. It is saved with the account (`settings.today_layout`, migration 38). Folded, the name is always above. Amends K432's two columns | John asked for A (above) and C (beside) of the mockup, with a Labs setting to try both. Beside is the default because it is the shorter, and leaves the least space between an activity and how its week stands |
 
+**A tile for each tracker.** On 2026-12-29 John saw the full-width lists on a wide desktop: "i hate the
+super wide single column with a big blank gap in the middle". The options are in mockup
+`261229-today-tiles`.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K439 | In both of Today's lists each tracker has a tile, as wide as its longest row, its name always over its activities. Tiles stand side by side and wrap when the next doesn't fit, and their widths and heights are not evened out. The two lists are one block, centred, as wide as its longest line of tiles. Folded, the tiles are one column. The count stands beside "Planned for". Amends K438: the lists are no longer as wide as a tracker's week, and Names beside, Names above are gone. `settings.today_layout` stays in the database, unused, so the code before this can run on it again | John's pick of A, for the uneven fit: "its organic and more like how something might be written onto a whiteboard" |
+| K440 | Settings › Labs has **Width of Today**: 50%, 75% or 100% of the page, the most its tiles take together. It is saved with the account (`settings.today_width`, migration 39), and 100% until the account has a pick. It is never less than 520u, and folded it changes nothing | John asked for the setting, to try the widths on a wide screen. 100% is the picture John picked from. Half of a small laptop's page is too narrow for a row, hence the least width |
+
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
 recorded the wheel and tried several settings.

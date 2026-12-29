@@ -3,11 +3,13 @@ The planner's first screen: what is planned for today across the trackers, and w
 ## Use
 
 - **A planner screen like the trackers'** (K432, mockup `261229-today-and-colours`, 1A; PlannerScreen). It comes before the first tracker, and the app opens on it. The band names it "Today". The edge push, the wrap round, the snaps on touch and the arrow at its foot treat it as one more screen. It shows while the days on show include today and at least one tracker shows, so another week and Edit plan have the trackers alone.
-- **Two lists.** **Planned for Tue 29 Dec** has the activities whose recommended days include today. **Any day this week** has those with no recommended days, and those whose recommended day went by with too few left for the goal (K433). Neither lists an activity whose goal the other days already meet, one with a goal of 0, one on its tracker's rest day, or one a programme isn't running today. Planned is over Any day (K438, mockup `261229-today-sections`), 48u apart, 32px folded, and both are as wide as a tracker's week.
-- **A list's heading** is one line in `ink-secondary` at max(16px, 18u), 18px folded, over a 1px rule in `ink`. Planned ends with its count: "Four to do", "Two of four done", "All four done".
-- **Where a tracker's name goes** is Settings › Labs › Today screen (K438). **Names beside**, the default: in a column of 362u to the left, level with its first activity, with a 1px `line` under the whole group and between its rows. **Names above**: over its activities, 24u under what is before it. Folded, it is always above.
-- **A tracker's name** heads its activities: `title-1` at max(20px, 26u), 24n folded. It is a button that goes to the tracker's screen, as the arrows go. It is underlined 3u thick in the tracker's colour, and has no line without one (K434). An activity in a group of its tracker is listed on its own.
-- **A row** is today's DayMark, the name, the plan's Chips and how the week stands, "1 of 3 this week", with a 1px `line` under it. A late one says "0 of 2, planned for Mon", naming the last recommended day that went by. The name links to the activity's page. Rows are at least 74u tall, with a 62u DayMark, never under 44px. Folded they are 72px, with a 44n DayMark and the week under the name.
+- **Two lists.** **Planned for Tue 29 Dec** has the activities whose recommended days include today. **Any day this week** has those with no recommended days, and those whose recommended day went by with too few left for the goal (K433). Neither lists an activity whose goal the other days already meet, one with a goal of 0, one on its tracker's rest day, or one a programme isn't running today. Planned is over Any day (K438), 48u apart, 32px folded.
+- **A tile for each tracker** (K439, mockup `261229-today-tiles`, A), in both lists: `panel`, a 1px `line`, `radius-lg`, 20u of padding, 4px under the last row. A tile is as wide as its longest row, no wider. Tiles stand side by side, 20u apart, top to top, and wrap when the next doesn't fit. Their widths and heights are never evened out: the uneven fit is the look, as notes on a whiteboard.
+- **The block** of both lists is as wide as its longest line of tiles, and is centred on the page. **At most** it takes 50%, 75% or 100% of the page: Settings › Labs › Width of Today (K440), 100% until the account has a pick. On a small screen that is never less than 520u, so a tile has room for its rows.
+- **Folded**, the tiles are one column as wide as the page, 12px apart, whatever the setting.
+- **A list's heading** is one line in `ink-secondary` at max(16px, 18u), 18px folded, with no rule under it. Planned has its count 20u after it, in `ink` at 600: "Four to do", "Two of four done", "All four done".
+- **A tracker's name** is at the top of its tile: `title-1` at max(20px, 26u), 24n folded. It is a button that goes to the tracker's screen, as the arrows go. It is underlined 3u thick in the tracker's colour, and has no line without one (K434). An activity in a group of its tracker is listed on its own.
+- **A row** is today's DayMark, the name, the plan's Chips and how the week stands, "1 of 3 this week", 24u or more after the plan, with a 1px `line` under every row but the tile's last. A late one says "0 of 2, planned for Mon", naming the last recommended day that went by. The name links to the activity's page. Rows are at least 74u tall, with a 62u DayMark, never under 44px. Folded they are 72px, with a 44n DayMark and the week under the name.
 - **The DayMark is the tracker's own:** the same press, count, keys, press animation, mark set and recommended colour. A mark made here shows in the tracker, and one made there shows here. A marked row stays where it is.
 - **Messages** (Banner) stand at the top of this screen while it shows (PlannerScreen).
 - **No tracker is on show here.** The Sidebar leaves out the tracker's own group and Delete tracker, and A and D do nothing. E opens Edit plan on the first tracker.
@@ -17,12 +19,12 @@ The planner's first screen: what is planned for today across the trackers, and w
 
 | State | Look |
 | --- | --- |
-| Something planned | the list under its heading, the count at the heading's end |
+| Something planned | the tiles under their heading, the count beside it |
 | Nothing planned | "Nothing planned for today." in `ink-secondary` under the heading, and no count |
 | Nothing for any day | that list is left out, and Planned stands alone |
 | A row done | its DayMark filled; the row keeps its place and its words |
 | Short (540px tall or less) | no band, so "Today" is on a line of its own after Menu (SectionHeader); no arrow |
-| Folded | one column, how the week stands under the name |
+| Folded | one column of tiles, how the week stands under the name |
 
 ## Accessibility
 

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
 import { useProgrammesStore } from '@/stores/programmes'
 import { sprintToScreen } from '@/composables/screenSprint'
+import { useHugTiles } from '@/composables/hugTiles'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { offDays } from '@/lib/programmes'
 import { SCREEN, TODAY_NAME, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
@@ -73,15 +74,22 @@ const count = computed(() => {
 
 /** A short screen has no band, so its title is on a line of its own, after Menu (K284, K374). */
 const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+/** The tiles, and so the lists, are as wide as their longest line (K439). */
+const lists = useTemplateRef<HTMLElement>('lists')
+useHugTiles(lists)
 const HEAD =
-  'flex justify-between gap-3 border-b border-ink pb-2.5 text-[max(16px,calc(var(--u)*18))] leading-[1.35] font-normal text-ink-secondary folded:text-[18px]'
+  'flex flex-wrap gap-x-[calc(var(--u)*20)] pb-[calc(var(--u)*12)] text-[max(16px,calc(var(--u)*18))] leading-[1.35] font-normal text-ink-secondary folded:gap-x-5 folded:pb-3 folded:text-[18px]'
+const TILES =
+  'flex flex-wrap items-start gap-[max(12px,calc(var(--u)*20))] folded:grid folded:grid-cols-[minmax(0,1fr)] folded:gap-3'
 </script>
 
 <!--
   The planner's first screen (brand/design-system/project/components/TodayScreen, K432, mockup
   261229-today-and-colours, 1A): what is planned for today across the trackers, and what can be done
-  any day this week, each by tracker (TodayGroup). One list over the other, both as wide as a
-  tracker's week (K438, mockup 261229-today-sections). It is a planner screen like the trackers'
+  any day this week, one list over the other (K438). Each tracker has a tile of its own (TodayGroup,
+  K439, mockup 261229-today-tiles, A): side by side, wrapping when the next doesn't fit, and centred
+  as one block. Settings › Labs has the most of the page they take (K440); on a small screen that
+  is never less than 520u, so a tile keeps room for its rows. Folded, they are one column. It is a planner screen like the trackers'
   (`data-planner-screen`), under an id of its own, so the edge push, the wrap, the snaps, the arrows
   and focus treat it as one. It doesn't print.
 -->
@@ -116,20 +124,30 @@ const HEAD =
       </template>
     </SectionHeader>
     <div
-      class="flex flex-col gap-y-[calc(var(--u)*48)] pt-[calc(var(--u)*16)] folded:gap-y-8 folded:pt-4 short:pt-0"
+      ref="lists"
+      class="mx-auto flex w-(--hug,fit-content) max-w-[min(100%,max(calc(var(--u)*520),var(--today-width)))] flex-col gap-y-[calc(var(--u)*48)] pt-[calc(var(--u)*16)] folded:mx-0 folded:w-auto folded:max-w-none folded:gap-y-8 folded:pt-4 short:pt-0"
+      :style="{ '--today-width': `${planner.todayWidth}%` }"
+      data-testid="today-lists"
     >
       <section class="min-w-0" aria-labelledby="today-planned" data-testid="today-planned">
         <h3 id="today-planned" :class="HEAD">
-          <span>Planned for {{ shortDate(planner.now) }}</span
+          <span data-hug>Planned for {{ shortDate(planner.now) }}</span
           >{{ ' '
-          }}<span v-if="count" class="text-right" data-testid="today-count">{{ count }}</span>
+          }}<span v-if="count" data-hug class="font-semibold text-ink" data-testid="today-count">{{
+            count
+          }}</span>
         </h3>
-        <TodayGroup v-for="g in planned" :key="g.tracker.id" :tracker="g.tracker" :rows="g.rows" />
-        <p
-          v-if="!planned.length"
-          class="pt-[calc(var(--u)*24)] text-(length:--detail-text) text-ink-secondary folded:pt-5"
-        >
-          Nothing planned for today.
+        <div v-if="planned.length" :class="TILES">
+          <TodayGroup
+            v-for="g in planned"
+            :key="g.tracker.id"
+            :tracker="g.tracker"
+            :rows="g.rows"
+            data-hug
+          />
+        </div>
+        <p v-else class="text-(length:--detail-text) text-ink-secondary">
+          <span data-hug>Nothing planned for today.</span>
         </p>
       </section>
       <section
@@ -138,8 +156,16 @@ const HEAD =
         aria-labelledby="today-any-day"
         data-testid="today-any-day"
       >
-        <h3 id="today-any-day" :class="HEAD">Any day this week</h3>
-        <TodayGroup v-for="g in anyDay" :key="g.tracker.id" :tracker="g.tracker" :rows="g.rows" />
+        <h3 id="today-any-day" :class="HEAD"><span data-hug>Any day this week</span></h3>
+        <div :class="TILES">
+          <TodayGroup
+            v-for="g in anyDay"
+            :key="g.tracker.id"
+            :tracker="g.tracker"
+            :rows="g.rows"
+            data-hug
+          />
+        </div>
       </section>
     </div>
     <!-- The way on (PlannerScreen card, K42): to the first tracker. -->
