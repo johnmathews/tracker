@@ -74,7 +74,7 @@ sets it as `--tracker` and paints with `bg-tracker`, `border-tracker` or the cla
 **The item page.** `src/lib/routes.ts` reads and writes the item page's address,
 `#/item/<tracker>/<id>`, and a new item's, `#/new/<tracker>` (the same page, K259); both open in the PageDialog over the page they were opened from (K313, K319: `isPanelHash`, and `markPanelOver` and `panelOver`, which note that page's address on the dialog's history entry under the marker `trackerPanelOver`); it checks their shape only, and
 App checks the tracker against the loaded trackers once sync has loaded. `NEW_TRACKER_HREF`
-(`#/new-tracker`, K124) is New tracker's address, and `CUSTOMISE_TRACKERS_HREF` (`#/customise-trackers`, K431) Customise trackers': in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
+(`#/new-tracker`, K124) is New tracker's address, and `CUSTOMISE_TRACKERS_HREF` (`#/customise-trackers`, K431; the old address `#/arrange-trackers` still opens it, K442) Customise trackers': in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have. `HOME_HREF` (`#/home`, K399) is Home's address: App writes the week's own in its place
@@ -1731,6 +1731,7 @@ the layout, all screen-only so paper keeps the table: `screen:` (the WeekGrid is
 `full:`, `edit:` (Edit plan's screens, K99), `folded:` (upright under 1000px wide, or under 760px
 wide) and `short:` (landscape, 540px tall or less, on the week's screens and Edit plan's alike,
 K284), where each tracker's title is a line above its grid whether the week folds or not (K298).
+`low:` is `short:`'s query on every page, for the sidebar's columns (K441).
 
 - **Sizes follow the screen.** `--u` in main.css is 1 at 1280×800, clamped between 0.75 and 1.6.
   On a laptop or desktop it is then multiplied by Interface size (`--ui-share`, K410), never under

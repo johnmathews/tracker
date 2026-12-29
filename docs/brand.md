@@ -259,7 +259,8 @@ activity and New tracker open in the Dialog card's Page size, 960u wide over the
 Customise trackers opens in the narrow one, 720u. Folded they cover the screen. On an activity's page the sections sit in rows of two columns
 (K320), and each field's label sits in a column at its left, `--label-col` wide (K321). The Kind control lists the registry's kinds:
 Strength, Cardio, Food, Mobility and Habits; main.css's `screen:`, `full:`, `folded:` and
-`short:` variants and its `--u` sizes carry that layout. The week's icons (the band's, Edit plan's
+`short:` variants and its `--u` sizes carry that layout, and `low:`, the short screen on every page,
+carries the sidebar's columns (K441). The week's icons (the band's, Edit plan's
 bar, a tracker's title line and the pages' Menu) share one size, IconButton's `week`: 30px in
 48px targets on a laptop, a phone's 26px in 44px (K305). An icon-only control whose name is worth
 showing gets a Tooltip (K312).

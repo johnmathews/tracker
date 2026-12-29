@@ -26,10 +26,13 @@ Order and colours and Set up trackers.
 - The address is `#/customise-trackers`. `#/arrange-trackers` still opens the page, for a bookmark or a
   tab left open.
 - Names inside the code that are about moving things (`arrangeTrackers`, `listArrange.ts`) keep "arrange".
-
 - The first push failed CI on a test that has nothing to do with the sidebar: it opened four pages in turn,
   had taken 2.6 to 4.7s in the six runs before, and passed the 5s limit on a slower runner. It is split, with
   the two others that came within 0.6s of the limit. The limit itself is unchanged.
+- The wrap-up's docs audit found seven gaps, all wording: `low:` was in no doc, six older decisions and
+  three cards did not mention K441 or K442, and the style guide's Sidebar section still had the groups
+  from before K375 and the 660px width. The section now also opens the sidebar as on Today. Measured in
+  Chromium at four window sizes, Manage trackers was at the same height in both.
 
 ## 4. What is deliberately not done
 

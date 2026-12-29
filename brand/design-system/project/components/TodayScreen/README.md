@@ -12,7 +12,7 @@ The planner's first screen: what is planned for today across the trackers, and w
 - **A row** is today's DayMark, the name, the plan's Chips and how the week stands, "1 of 3 this week", 24u or more after the plan, with a 1px `line` under every row but the tile's last. A late one says "0 of 2, planned for Mon", naming the last recommended day that went by. The name links to the activity's page. Rows are at least 74u tall, with a 62u DayMark, never under 44px. Folded they are 72px, with a 44n DayMark and the week under the name.
 - **The DayMark is the tracker's own:** the same press, count, keys, press animation, mark set and recommended colour. A mark made here shows in the tracker, and one made there shows here. A marked row stays where it is.
 - **Messages** (Banner) stand at the top of this screen while it shows (PlannerScreen).
-- **No tracker is on show here.** The Sidebar leaves out the tracker's own group and Delete tracker, and A and D do nothing. E opens Edit plan on the first tracker.
+- **No tracker is on show here.** The Sidebar leaves out the tracker's own group and Delete tracker, and A and D do nothing. In that group's place is one named "Today", with Ask in it, so Manage trackers stays where it is (K441). E opens Edit plan on the first tracker.
 - **Not printed.** Paper has the trackers.
 
 ## States
