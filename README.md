@@ -359,6 +359,11 @@ Try the demo is on by default too, with its own cap: 20 live demo accounts, and 
 client (`MAX_GUESTS`, `GUESTS_PER_CLIENT_HOUR`). Demo accounts don't count towards `MAX_USERS`.
 Set `MAX_GUESTS` to `'0'` to turn the demo off.
 
+Behind a proxy such as Cloudflare, set `CLIENT_IP_HEADER` and `TRUSTED_PROXIES` on the API
+([docs/deployment.md](docs/deployment.md) §1). Without them every visitor counts as one client: five wrong
+passwords from anyone lock that account for everyone, its owner included, for 15 minutes, and 3 demos an
+hour serve everybody.
+
 Serve it over HTTPS: the session cookie is `Secure`. For a plain-http trial, set
 `COOKIE_SECURE: 'false'` on the API. Update with `docker compose pull && docker compose up -d`.
 `GET /healthz` (nginx) and `GET /api/healthz` (the API) both return 200.
@@ -366,7 +371,7 @@ Serve it over HTTPS: the session cookie is `Secure`. For a plain-http trial, set
 `http://localhost:8083` (its `PUBLIC_ORIGIN`), and `scripts/compose-smoke.sh` checks the whole path
 end to end.
 
-[docs/deployment.md](docs/deployment.md) covers the images, nginx and CI, and
+[docs/deployment.md](docs/deployment.md) covers the images, nginx, CI and restoring a backup, and
 [docs/api.md](docs/api.md) the API, accounts, backups and `tracker-admin`.
 
 ## 4. Documentation
