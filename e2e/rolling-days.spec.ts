@@ -202,7 +202,11 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   /** The finger drags the days from `x0` to `x1` across the first day box, then lifts. */
-  async function drag(page: Page, x0: number, x1: number): Promise<void> {
+  /**
+   * A finger's swipe across the days. Lifted while still moving, the strip glides on by as much as the
+   * machine's timing gives it; with `still`, the finger stops first, so the days rest where it left them.
+   */
+  async function drag(page: Page, x0: number, x1: number, still = false): Promise<void> {
     const cdp = await page.context().newCDPSession(page)
     const box = (await strength(page)
       .locator('[data-slot="day-mark-button"]')
@@ -216,6 +220,10 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
         touchPoints: [{ x: x0 + ((x1 - x0) * i) / 10, y }],
       })
       await page.waitForTimeout(16)
+    }
+    if (still) {
+      await page.waitForTimeout(150)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1, y }] })
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await page.waitForTimeout(600)
@@ -343,7 +351,7 @@ test.describe('a phone’s strip of days, 390 wide (K252)', () => {
     await expect(label).toHaveText('19–25 October')
     await expect(link).toHaveCount(0)
     // Swiped back five or six days, today (Wednesday 21st) is off the screen, and Monday is not.
-    await drag(page, 40, 305)
+    await drag(page, 40, 305, true)
     await expect(label).toHaveText(/^1[34]–(19|20) October$/)
     await expect(link).toHaveCount(0)
     // A week further back, none are.
