@@ -2,6 +2,7 @@
 src/lib/__tests__/insights-parity.spec.ts runs too), then the readers over a real database."""
 
 import json
+import re
 import sqlite3
 from collections.abc import Mapping
 from datetime import date
@@ -623,21 +624,22 @@ def test_week_items_are_copies() -> None:
     assert insights.week_items("exercise", {}, "2026-10-26")[0]["target"] == 4
 
 
-def test_default_items_match_the_web_app() -> None:
-    """storage.ts's defaultExercises and defaultFoods, field for field."""
-    assert insights.default_items("exercise") == [
-        {"id": "pu", "name": "Push-ups", "reps": 10, "target": 4},
-        {"id": "pl", "name": "Pull-ups", "reps": 3, "target": 4},
-        {"id": "sq", "name": "Squats", "reps": 15, "target": 4},
-        {"id": "be", "name": "Back extensions", "reps": 12, "target": 3},
-        {"id": "kh", "name": "Kettlebell halos", "reps": 8, "perSide": True, "target": 3},
-    ]
-    assert insights.default_items("diet") == [
-        {"id": "veg", "name": "Vegetables", "target": 7},
-        {"id": "fruit", "name": "Fruit", "target": 5},
-        {"id": "fish", "name": "Fish", "target": 2},
-        {"id": "nuts", "name": "Nuts", "target": 3},
-    ]
+@pytest.mark.parametrize(
+    ("tracker", "function"),
+    [("exercise", "defaultExercises"), ("diet", "defaultFoods"), ("cardio", "defaultCardio")],
+)
+def test_default_items_match_the_web_app(tracker: str, function: str) -> None:
+    """storage.ts's own default lists, read from the file, field for field."""
+    storage = Path(__file__).resolve().parents[2] / "src" / "lib" / "storage.ts"
+    found = re.search(
+        rf"^export function {function}\(\)[^{{]*{{\n  return (\[.*?\])\n}}",
+        storage.read_text(encoding="utf-8"),
+        re.DOTALL | re.MULTILINE,
+    )
+    assert found, f"{function} isn't a plain list in storage.ts any more"
+    # The literal as JSON: quoted keys, double quotes, no comma before a closing bracket.
+    text = re.sub(r"(\w+): ", r'"\1": ', found[1]).replace("'", '"')
+    assert insights.default_items(tracker) == json.loads(re.sub(r",(\s*\])", r"\1", text))
 
 
 def test_a_short_days_list_counts_its_days_only() -> None:

@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from tracker_api import auth, data, mcp_server, oauth
+from tracker_api import auth, data, edits, insights, mcp_server, oauth
 from tracker_api.app import MAX_BODY, create_app
 from tracker_api.config import Config
 from tracker_api.data import create_tracker, end_tracker, put_settings
@@ -1163,6 +1163,7 @@ def test_a_run_marks_recovery_days_and_the_readers_report_them(
     }
     run_id = run["item"]["id"]
     out = tool(agent, writer, "mark_day", item_id=run_id, recovery_days=0, mark=None)
+    assert out["measure"] == "run"
     assert (out["after"], out["recovery_days"], "counts" in out) == (
         "great-solid",
         [None, None, None, None, 0, None, None],
@@ -1181,6 +1182,7 @@ def test_a_run_marks_recovery_days_and_the_readers_report_them(
     )
     history = tool(agent, writer, "item_history", item_id=run_id, weeks=1)
     assert history["weeks"][0]["recovery_days"] == [3, None, None, None, 0, None, None]
+    assert history["weeks"][0]["measure"] == "run"
     (strength,) = [t for t in tool(agent, writer, "goals")["trackers"] if t["id"] == "exercise"]
     assert [it["measure"] for it in strength["items"] if it["id"] == run_id] == ["run"]
     login = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
@@ -1650,6 +1652,53 @@ def test_a_week_at_the_calendars_end_is_refused_by_name(
     assert OUT_OF_RANGE in tool_error(agent, token, arguments["name"], **arguments["arguments"])
 
 
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("add_item", {"name": "Dips", "week": "9999-12-27"}),
+        ("update_item", {"item_id": "sq", "times_a_week": 5, "week": "9999-12-27"}),
+        ("mark_day", {"item_id": "sq", "mark": "great", "date": "9999-12-31"}),
+        ("set_rest_day", {"rest": True, "date": "9999-12-31"}),
+    ],
+)
+def test_a_write_at_the_calendars_end_works_or_is_refused_by_name(
+    agent: TestClient, writer: str, name: str, arguments: dict[str, Any]
+) -> None:
+    """Never an unexplained error: the week ends past the last date there is."""
+    r = result(call(agent, "tools/call", {"name": name, "arguments": arguments}, token=writer))
+    if r.get("isError"):
+        assert OUT_OF_RANGE in r["content"][0]["text"]
+
+
+def test_a_read_across_midnight_gives_the_date_it_was_read_for(
+    agent: TestClient, token: str, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`today` and `this_week` go with the rows beside them, such as which days are `future`,
+    even when Sunday turns to Monday while the call runs."""
+    # Sunday 23:59:59 in Amsterdam, an hour later in UTC once summer time ends that night.
+    clock.advance(2 * 86_400 + 14 * 3600 + 3599)
+    sunday = ("2026-10-25", THIS_WEEK)
+    for reader, name, arguments in (
+        ("trackers", "list_trackers", {}),
+        ("week_summary", "week_summary", {}),
+        ("weeks", "weeks", {}),
+        ("item_history", "item_history", {"item_id": "sq"}),
+        ("goals", "goals", {}),
+        ("consistency", "consistency", {}),
+    ):
+        read = getattr(insights, reader)
+
+        def late(*args: Any, read: Any = read) -> Any:
+            out = read(*args)
+            clock.advance(1)
+            return out
+
+        monkeypatch.setattr(insights, reader, late)
+        out = tool(agent, token, name, **arguments)
+        assert (out["today"], out["this_week"]) == sunday, name
+        clock.advance(-1)
+
+
 def test_the_resource_metadata_url_answers_the_protected_resource_document(
     agent: TestClient, uid: int
 ) -> None:
@@ -1980,7 +2029,7 @@ def test_a_full_account_previews_a_change_but_applies_nothing(
     preview = change(client, token, "x1", body)
     arguments = {"tracker": "x1", "change": body, "confirm": True, "rev": preview["rev"]}
     text = refused(client, token, "change_programme", arguments)
-    assert text == "quota: the account is full, so nothing was changed"
+    assert text == f"quota: {edits.account_full('changed')}"
     run = data.read_run(conn, uid, "x1", when)
     assert run is not None
     assert run["log"] == []
@@ -2899,7 +2948,7 @@ def test_a_full_account_restarts_nothing(
     assert preview["restart"]["oldEndsFrom"] == NEXT_MONDAY
     arguments = {"tracker": "x1", "start": NEXT_MONDAY, "confirm": True, "rev": preview["rev"]}
     text = refused(client, token, "restart_programme", arguments)
-    assert text == "quota: the account is full, so nothing was restarted"
+    assert text == f"quota: {edits.account_full('restarted')}"
     run = data.read_run(conn, uid, "x1", when)
     assert run is not None
     assert (run["ended"], run["log"]) == (None, [])
@@ -3408,7 +3457,7 @@ def test_a_full_account_reopens_nothing(
     preview = reopen(client, token, "x1")
     arguments = {"tracker": "x1", "confirm": True, "rev": preview["rev"]}
     text = refused(client, token, "reopen_programme", arguments)
-    assert text == "quota: the account is full, so nothing was re-opened"
+    assert text == f"quota: {edits.account_full('re-opened')}"
     run = data.read_run(conn, uid, "x1", when)
     assert run is not None
     assert (run["status"], len(run["log"])) == ("ended", 1)
@@ -3542,7 +3591,7 @@ def test_copy_programme_refuses_past_the_library_cap_and_the_quota(
     small = replace(config, user_quota_bytes=1)
     with TestClient(create_app(small, run_backups=False), base_url=ORIGIN) as tight:
         text = refused(tight, writer, "copy_programme", {"programme": shared_id})
-    assert text == "quota: the account is full, so nothing was copied"
+    assert text == f"quota: {edits.account_full('copied')}"
     assert len(data.list_programmes(conn, uid)) == 1
 
 

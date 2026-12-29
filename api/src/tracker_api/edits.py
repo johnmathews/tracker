@@ -112,6 +112,7 @@ from .validate import (
     RECOVERY_MAX,
     WEEKDAYS,
     YES_MEASURE,
+    AnswerMeasure,
     Counts,
     Days,
     DayValues,
@@ -119,6 +120,7 @@ from .validate import (
     Item,
     Mark,
     MarkKind,
+    Measure,
     PlanDays,
     Tracked,
     Tracker,
@@ -220,6 +222,15 @@ class EditError(ValueError):
         self.field = field
 
 
+def account_full(done: str) -> str:
+    """Why a write past the account's quota was refused, and what frees space (`data.usage`):
+    `done` is what it would have done, such as "changed"."""
+    return (
+        f"the account is full, so nothing was {done}. To free space, delete old Ask conversations "
+        "or library programmes in the app, or shorten long notes"
+    )
+
+
 class Owned(TypedDict):
     """A week's own plan, in stored keys, and its `rev`."""
 
@@ -276,6 +287,9 @@ class MarkEdit(TypedDict):
     days: Days
     rev: int
     copied_from: str | None
+    #: The item's measure, when it has one (`insights.measure_of`): what `counts` or
+    #: `recovery_days` count, or that the marks are a traffic light's.
+    measure: NotRequired[Measure | AnswerMeasure]
     #: A programme tracker's mark only: whether it was entered the day after the day it marks.
     late: NotRequired[bool]
     #: The item's sets counted each day of the week (K198), or a count's number (K424), Monday
@@ -592,7 +606,7 @@ def _put(
             raw_days=days,
         )
     except QuotaExceeded:
-        raise EditError("quota", "the account is full, so nothing was changed") from None
+        raise EditError("quota", account_full("changed")) from None
 
 
 def _own_plan(
@@ -741,7 +755,7 @@ def _edit_plan(
                         **detail_changes,
                     )
         except QuotaExceeded:
-            raise EditError("quota", "the account is full, so nothing was changed") from None
+            raise EditError("quota", account_full("changed")) from None
         except DetailsTooLarge:
             raise EditError(
                 "note", "is too long to save, over 32 KB as stored; shorten it"
@@ -1072,7 +1086,7 @@ def mark_day(
             sets=sets or 0,
         )
     except QuotaExceeded:
-        raise EditError("quota", "the account is full, so nothing was changed") from None
+        raise EditError("quota", account_full("changed")) from None
     except LockedDay as e:
         raise EditError(
             "date",
@@ -1091,6 +1105,8 @@ def mark_day(
         "rev": owned["rev"],
         "copied_from": owned["copied_from"],
     }
+    if "measure" in on_day:
+        edit["measure"] = on_day["measure"]
     if any(counts):
         if found["kind"] in COUNTED_KINDS and is_recovery(on_day):
             edit["recovery_days"] = recovery_days(counts)
@@ -1135,7 +1151,7 @@ def set_rest_day(
             when=When(config.clock(), config.timezone),
         )
     except QuotaExceeded:
-        raise EditError("quota", "the account is full, so nothing was changed") from None
+        raise EditError("quota", account_full("changed")) from None
     except LockedDay as e:
         raise EditError(
             "date",

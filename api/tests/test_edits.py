@@ -1107,7 +1107,11 @@ def test_set_rest_day_refuses_and_writes_nothing(
     full = replace(config, user_quota_bytes=data.usage(conn, uid))
     with pytest.raises(edits.EditError) as e:
         edits.set_rest_day(conn, full, uid, "exercise", FRIDAY, True)
-    assert error(e) == ("quota", "quota: the account is full, so nothing was changed")
+    assert error(e) == (
+        "quota",
+        "quota: the account is full, so nothing was changed. To free space, delete old Ask "
+        "conversations or library programmes in the app, or shorten long notes",
+    )
     assert rest_rows(conn) == []
 
 

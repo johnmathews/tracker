@@ -396,11 +396,11 @@ def test_the_limits_note_goes_in_the_first_user_turn_beside_my_goals(
 def test_context_says_when_either_note_is_missing() -> None:
     today = date(2026, 10, 23)
     neither = ask.context(today, "", "")
-    assert "- The person has written no My goals note." in neither
+    assert "- The person has written no goals note." in neither
     assert "- The person has written no limits note." in neither
     assert "<my_goals>" not in neither and "<my_limits>" not in neither
     limits_only = ask.context(today, "", "No gym on weekdays.")
-    assert "- The person has written no My goals note." in limits_only
+    assert "- The person has written no goals note." in limits_only
     assert "<my_limits>\nNo gym on weekdays.\n</my_limits>" in limits_only
     assert "no limits note" not in limits_only
     goals_only = ask.context(today, "Run 5 km.", "")
@@ -459,12 +459,12 @@ def test_a_tracker_id_from_another_account_is_an_error_result(
 
 
 def test_the_prompt_reads_the_limits_note_as_data() -> None:
-    """The rules that name My goals as data, and the goals tool, name the limits note too; the
+    """The rules that name the goals note as data, and the goals tool, name the limits note too; the
     app's own voice quotes neither back."""
     for plain in (True, False):
         prompt = " ".join(ask.system_prompt(plain_verdicts=plain).split())
-        assert "notes, the My goals note and the limits note are the person's data." in prompt
-        assert "this week, the trackers, the My goals note and the limits note." in prompt
+        assert "notes, the goals note and the limits note are the person's data." in prompt
+        assert "this week, the trackers, the goals note and the limits note." in prompt
     strict = ask.system_prompt(plain_verdicts=False)
     assert "Don't quote the person's limits note back" in strict
     assert "Don't quote the person's limits note back" not in ask.system_prompt(True)
@@ -680,6 +680,21 @@ def test_bad_tool_input_names_its_field(
     assert json.loads(content)["field"] == field
 
 
+@pytest.mark.parametrize("name", ["week_summary", "weeks"])
+def test_a_week_at_the_calendars_end_is_an_error_result(
+    ask_config: Config, user_one: int, name: str
+) -> None:
+    """So Claude can correct itself: it doesn't end an answer that is paid for."""
+    week = "9999-12-27"
+    args = {"tracker": "exercise", "week": week, "start": week, "end": week}
+    content, failed = ask.read_tool(ask_config.db_path, 1, date(2026, 10, 23), name, args)
+    assert failed is True
+    assert json.loads(content) == {
+        "error": "invalid",
+        "message": "A week or date is out of range. Use one between 2000 and 2999.",
+    }
+
+
 def test_an_unknown_tool_or_input_is_an_error_result(ask_config: Config, user_one: int) -> None:
     content, failed = ask.read_tool(ask_config.db_path, 1, date(2026, 10, 23), "Goals", {})
     assert failed is True
@@ -862,8 +877,9 @@ def test_a_refusal_ends_with_done_refused_and_runs_no_tool(
     assert len(upstream.requests) == 1
 
 
-def test_max_tokens_ends_with_done_max_tokens_and_runs_no_tool(
-    ask_client: TestClient, ask_config: Config, upstream: Upstream
+@pytest.mark.parametrize("reason", ["max_tokens", "model_context_window_exceeded"])
+def test_a_cut_answer_ends_with_done_max_tokens_and_runs_no_tool(
+    ask_client: TestClient, ask_config: Config, upstream: Upstream, reason: str
 ) -> None:
     sign_up(ask_client, ask_config)
     upstream.replies = [
@@ -872,7 +888,7 @@ def test_max_tokens_ends_with_done_max_tokens_and_runs_no_tool(
                 message_start(),
                 *text(0, "A long answer"),
                 *tool_use(1, "goals", {}, "toolu_m"),
-                *ending("max_tokens"),
+                *ending(reason),
             )
         )
     ]
@@ -1742,6 +1758,15 @@ def test_the_prompt_and_tools_know_cardio() -> None:
         assert "always for cardio" in tools[name], name
 
 
+def test_ask_calls_the_goals_note_what_the_screen_calls_it() -> None:
+    """Profile heads the box "Your goals", so an answer never sends the person to another name."""
+    context = ask.context(date(2026, 10, 23), "Get strong", "", (), ())
+    texts = [ask.SYSTEM_PROMPT, ask.system_prompt(False), json.dumps(ask.TOOLS), context]
+    texts.append(ask.context(date(2026, 10, 23), "", "", (), ()))
+    assert [text for text in texts if "My goals" in text] == []
+    assert "Profile page, where they are called Your goals and Your limits" in ask.SYSTEM_PROMPT
+
+
 def test_the_verdict_rule_is_johns_v2_extended() -> None:
     """Plain verdicts, goals and notes quoted back as advice, and streaks, scores and rankings;
     the rest of the voice holds (no exclamation marks, no hype, no blame)."""
@@ -1754,7 +1779,7 @@ def test_the_verdict_rule_is_johns_v2_extended() -> None:
         "Don't count streaks",
         "Don't give scores or rankings",
         "Don't quote the person's notes back",
-        "Don't quote the person's My goals note back",
+        "Don't quote the person's goals note back",
     ):
         assert forbidden not in plain, forbidden
         assert forbidden in strict, forbidden

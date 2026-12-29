@@ -342,8 +342,8 @@ class HistoryWeek(TypedDict):
     distance_km: NotRequired[int | float]
     weight_kg: NotRequired[int | float]
     per_side: NotRequired[bool]
-    #: A food's or a habit's measure (K424), as ItemWeek's; an exercise's isn't given here.
-    measure: NotRequired[AnswerMeasure]
+    #: As ItemWeek's.
+    measure: NotRequired[Measure | AnswerMeasure]
     per_day: NotRequired[int]
     unit: NotRequired[str]
     changes: NotRequired[list[Stretch]]
@@ -417,7 +417,7 @@ class Goals(TypedDict):
     trackers: list[GoalTracker]
     #: Daily goal's setting: false says why there are no daily targets.
     daily_goal: bool
-    #: The "My goals" note; "" when there is none.
+    #: The "Your goals" note; "" when there is none.
     note: str
     #: The limits note (K107): what the person has to work around; "" when there is none.
     limits: str
@@ -951,7 +951,7 @@ def item_history(
             "in_plan": True,
             "target": shown["target"],
             **{k: v for k, v in shown.items() if k in HISTORY_AMOUNTS},
-            **(measure_of(item) if found["kind"] in MEASURED_KINDS else {}),
+            **measure_of(item),
             "marks": shown["marks"],
             "done": shown["done"],
             "great": shown["great"],
@@ -1015,7 +1015,7 @@ def _goal_tracker(
 
 def goals(conn: sqlite3.Connection, user_id: int, today: date) -> Goals:
     """What today's week asks for, per tracker the week shows: each item's weekly goal and the
-    tracker's daily target (None while Daily goal is off; cardio has none). Then the "My goals"
+    tracker's daily target (None while Daily goal is off; cardio has none). Then the "Your goals"
     note and the limits note."""
     week = monday_of(today).isoformat()
     settings = load_settings(conn, user_id)
@@ -1042,7 +1042,8 @@ def consistency(
     """How steady the last `weeks` weeks were, today's included: the share of days that met the
     daily target, the share of weekly goals met in the finished weeks, the current runs, and the
     rest days. While Daily goal is off there is no target, so the met-day fields are None. Only
-    the weeks the tracker shows in count.
+    the weeks the tracker shows in count, so for one that was deleted the runs are those it had
+    when its last week ended.
 
     A day is kept when it is met or a rest day (K219), one rule for `days_met`, the rate and the
     run: a rest day adds 1 to the run rather than being stepped over, today's counts at once, and

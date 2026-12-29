@@ -269,6 +269,13 @@ class WhoAmI(TypedDict):
     scope: auth.TokenScope
 
 
+class Dates(TypedDict):
+    """The account's current week and date, as a read's result gives them."""
+
+    this_week: str
+    today: str
+
+
 class TrackerListResult(insights.TrackerList):
     this_week: str
     today: str
@@ -292,7 +299,7 @@ class ItemHistoryResult(insights.ItemHistory):
 
 
 class GoalsResult(insights.Goals):
-    """`note` is the "My goals" note and `limits` the limits note, each "" when there is none."""
+    """`note` is the "Your goals" note and `limits` the limits note, each "" when there is none."""
 
     this_week: str
     today: str
@@ -832,7 +839,8 @@ def _ref(tracker: str | None, section: Section | None) -> str:
 
 def _writing[T](config: Config, write: Callable[[sqlite3.Connection, int], T]) -> T:
     """Run an edits operation for the caller, if their token may write. A read token, and an
-    `EditError`, become a ToolError whose text says what to do: `field: message`."""
+    `EditError`, become a ToolError whose text says what to do: `field: message`. So does a week
+    near the year 9999, as in `_reading`."""
     user = caller()
     if "write" not in SCOPES[user.scope]:
         raise ToolError(NEEDS_WRITE)
@@ -841,21 +849,32 @@ def _writing[T](config: Config, write: Callable[[sqlite3.Connection, int], T]) -
             return write(conn, user.user_id)
     except edits.EditError as e:
         raise ToolError(str(e)) from e
+    except OverflowError as e:
+        raise ToolError(OUT_OF_RANGE) from e
 
 
-def _reading[T](config: Config, read: Callable[[sqlite3.Connection, int, date], T]) -> T:
-    """Run an insights reader for the caller, with their `today`. An `InsightsError` becomes a
-    ToolError, which the SDK reports as `isError: true` with this text: `field: message`, and so
-    does a week near the year 1 or 9999 (`OverflowError`). Any other exception is a crash, whose
-    text the SDK keeps on the server."""
+def _reading[T](
+    config: Config, read: Callable[[sqlite3.Connection, int, date], T], today: date | None = None
+) -> T:
+    """Run an insights reader for the caller, with their `today`. A tool that puts the date in its
+    result reads it once and gives it here, so the two agree when a call runs past midnight.
+
+    An `InsightsError` becomes a ToolError, which the SDK reports as `isError: true` with this
+    text: `field: message`, and so does a week near the year 1 or 9999 (`OverflowError`). Any
+    other exception is a crash, whose text the SDK keeps on the server."""
     user = caller()
     try:
         with connection(config) as conn:
-            return read(conn, user.user_id, config.today())
+            return read(conn, user.user_id, today or config.today())
     except insights.InsightsError as e:
         raise ToolError(str(e)) from e
     except OverflowError as e:
         raise ToolError(OUT_OF_RANGE) from e
+
+
+def _dates(today: date) -> Dates:
+    """The date a read was for and its week, as its result gives them."""
+    return {"this_week": insights.monday_of(today).isoformat(), "today": today.isoformat()}
 
 
 def _when(config: Config) -> data.When:
@@ -941,7 +960,8 @@ def _unreadable(tracker: Tracker, e: data.RunUnreadable, *, changing: bool) -> T
     )
 
 
-QUOTA = "quota: the account is full, so nothing was {}"
+def _quota(done: str) -> ToolError:
+    return ToolError(f"quota: {edits.account_full(done)}")
 
 
 def _add_tools(server: MCPServer, config: Config) -> None:
@@ -970,8 +990,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         annotations=READ_ONLY,
     )
     def list_trackers() -> TrackerListResult:
-        out = _reading(config, insights.trackers)
-        return {**out, "this_week": config.this_week(), "today": config.today().isoformat()}
+        today = config.today()
+        return {**_reading(config, insights.trackers, today), **_dates(today)}
 
     @server.tool(
         title="Week summary",
@@ -990,20 +1010,16 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         week: WeekArg = None,
         section: SectionArg = None,
     ) -> WeekSummaryResult:
-        this_week = config.this_week()
+        today = config.today()
+        shown = week or insights.monday_of(today).isoformat()
         ref = _ref(tracker, section)
 
         def read(c: sqlite3.Connection, uid: int, today: date) -> tuple[str, insights.WeekSummary]:
             found = insights.tracker_of(c, uid, ref)
-            return found["id"], insights.week_summary(c, uid, found["id"], week or this_week, today)
+            return found["id"], insights.week_summary(c, uid, found["id"], shown, today)
 
-        tracker_id, out = _reading(config, read)
-        return {
-            **out,
-            "tracker": tracker_id,
-            "this_week": this_week,
-            "today": config.today().isoformat(),
-        }
+        tracker_id, out = _reading(config, read, today)
+        return {**out, "tracker": tracker_id, **_dates(today)}
 
     @server.tool(
         title="Weeks",
@@ -1030,7 +1046,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         ] = None,
         section: SectionArg = None,
     ) -> WeeksResult:
-        this_week = config.this_week()
+        today = config.today()
+        this_week = insights.monday_of(today).isoformat()
         last = end or this_week
         ref = _ref(tracker, section)
 
@@ -1046,8 +1063,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             )
             return insights.weeks(c, uid, ref, first, last, today)
 
-        out = _reading(config, read)
-        return {**out, "this_week": this_week, "today": config.today().isoformat()}
+        return {**_reading(config, read, today), **_dates(today)}
 
     @server.tool(
         title="Item history",
@@ -1067,11 +1083,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         section: SectionArg = None,
     ) -> ItemHistoryResult:
         ref = _ref(tracker, section)
+        today = config.today()
         out = _reading(
             config,
             lambda c, uid, today: insights.item_history(c, uid, ref, item_id, weeks, today),
+            today,
         )
-        return {**out, "this_week": config.this_week(), "today": config.today().isoformat()}
+        return {**out, **_dates(today)}
 
     @server.tool(
         title="Goals",
@@ -1081,7 +1099,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         f"or a habit with its measure). {ANSWERS_HELP} An "
         "item's goal is this week's: when it changes during the week, it counts each day's goal, "
         "their sum over 7, rounded up. An exercise's sets, reps and weight are in `week_summary`. "
-        "Then `daily_goal`, the 'My goals' note (`note`) and the limits note (`limits`: what the "
+        "Then `daily_goal`, the 'Your goals' note (`note`) and the limits note (`limits`: what the "
         "person has to work around, such as injuries, equipment, time or food), each in the "
         "person's own words and '' when there is none. While Daily goal is off, `daily_goal` is "
         "false and every daily target is null: say nothing about a number a day or met days. "
@@ -1090,13 +1108,14 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         annotations=READ_ONLY,
     )
     def goals() -> GoalsResult:
-        out = _reading(config, insights.goals)
-        return {**out, "this_week": config.this_week(), "today": config.today().isoformat()}
+        today = config.today()
+        return {**_reading(config, insights.goals, today), **_dates(today)}
 
     @server.tool(
         title="Consistency",
         description="How steady one tracker has been: the share of days that met the daily "
-        "target, the share of weekly goals met in finished weeks, and the current streaks. "
+        "target, the share of weekly goals met in finished weeks, and the current streaks (for a "
+        "tracker that was deleted, the streaks it had when its last week ended). "
         "While Daily goal is off, and always for a cardio tracker, the daily target and every "
         "met-day field are null. Call it for 'am I consistent' or 'how long a streak do I "
         "have'. Counts the last weeks, this week included, up to today; weeks the tracker "
@@ -1112,10 +1131,11 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         section: SectionArg = None,
     ) -> ConsistencyResult:
         ref = _ref(tracker, section)
+        today = config.today()
         out = _reading(
-            config, lambda c, uid, today: insights.consistency(c, uid, ref, weeks, today)
+            config, lambda c, uid, today: insights.consistency(c, uid, ref, weeks, today), today
         )
-        return {**out, "this_week": config.this_week()}
+        return {**out, **_dates(today)}
 
     # --- programmes: the format, the library and the runs (programmes spec §11.3) ---
 
@@ -1151,8 +1171,10 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         annotations=READ_ONLY,
     )
     def list_programmes() -> ProgrammeList:
+        when = _when(config)
+
         def read(c: sqlite3.Connection, uid: int, today: date) -> ProgrammeList:
-            summaries = data.run_summaries(c, uid, _when(config))
+            summaries = data.run_summaries(c, uid, when)
             runs: list[RunListed] = [
                 {"tracker": t["id"], "trackerName": t["name"], **summaries[t["id"]]}  # type: ignore[typeddict-item]
                 for t in data.load_trackers(c, uid)
@@ -1161,11 +1183,10 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             return {
                 "programmes": data.list_programmes(c, uid),
                 "runs": runs,
-                "this_week": insights.monday_of(today).isoformat(),
-                "today": today.isoformat(),
+                **_dates(today),
             }
 
-        return _reading(config, read)
+        return _reading(config, read, when.today)
 
     @server.tool(
         title="Get programme",
@@ -1547,7 +1568,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             except data.TooManyProgrammes:
                 raise _library_full("doc") from None
             except data.QuotaExceeded:
-                raise ToolError(QUOTA.format("saved")) from None
+                raise _quota("saved") from None
             if result is None:
                 raise _no_programme(programme)
             if isinstance(result, data.ProgrammeConflict):
@@ -1589,7 +1610,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             except data.TooManyProgrammes:
                 raise _library_full("programme") from None
             except data.QuotaExceeded:
-                raise ToolError(QUOTA.format("copied")) from None
+                raise _quota("copied") from None
             if record is None:
                 raise _no_shared(programme)
             return {"programme": record}
@@ -1648,7 +1669,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             except data.TooManyTrackers:
                 raise _too_many_trackers(c, uid) from None
             except data.QuotaExceeded:
-                raise ToolError(QUOTA.format("started")) from None
+                raise _quota("started") from None
             if started is None:
                 raise _no_programme(programme)
             return {"tracker": started.tracker, "run": _upcoming(started.run, when.today)}
@@ -1742,7 +1763,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                     "it is now: show it, then confirm with this rev.",
                 )
             except data.QuotaExceeded:
-                raise ToolError(QUOTA.format("changed")) from None
+                raise _quota("changed") from None
             except data.RunUnreadable as e:
                 raise _unreadable(found, e, changing=True) from None
             if out is None:
@@ -1927,7 +1948,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             except data.TooManyTrackers:
                 raise _too_many_trackers(c, uid) from None
             except data.QuotaExceeded:
-                raise ToolError(QUOTA.format("restarted")) from None
+                raise _quota("restarted") from None
             except data.RunUnreadable as e:
                 raise _unreadable(found, e, changing=True) from None
             if out is None:
@@ -2028,7 +2049,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             except data.StaleRun as e:
                 return _reopen_previewed(name, e.preview, stale=True)
             except data.QuotaExceeded:
-                raise ToolError(QUOTA.format("re-opened")) from None
+                raise _quota("re-opened") from None
             except data.RunUnreadable as e:
                 raise _unreadable(found, e, changing=True) from None
             if out is None:

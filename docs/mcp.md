@@ -46,11 +46,11 @@ starts empty.
 | `week_summary`  | How one week of one tracker went, item by item: each item's amounts, `changes` when they change during the week, its marks against its goal, and each day's `rest`. |
 | `weeks`         | Several weeks of one tracker side by side, for a trend, each as `week_summary` gives it. |
 | `item_history`  | One item over the last weeks, with its goal, amounts and `changes` each week, and this week's whole note. |
-| `goals`         | This week's goals and daily target per tracker, and the My goals and limits notes. A goal changed during the week counts each day's. |
+| `goals`         | This week's goals and daily target per tracker, and the goals and limits notes. A goal changed during the week counts each day's. |
 | `consistency`   | The share of days and goals met in one tracker, the current runs, and `rest_days`. A rest day counts as met. |
 
-The "My goals" and limits notes are the person's own words: what they are working towards, and
-what they have to work around. Any agent connected to the account reads them through `goals`, as
+The goals and limits notes are the person's own words, from Your goals and Your limits on Profile:
+what they are working towards, and what they have to work around. Any agent connected to the account reads them through `goals`, as
 Ask does in the app.
 
 **Write tools** change plans, items' notes, marks, rest days and daily targets as the app does. Only a `write` token or a Read and change connection may call them.
@@ -99,8 +99,8 @@ out for yes or no. A `unit` is a word: "3" is refused (K428). On these two kinds
 item on a strength or mobility tracker with 1 or more sets on that day in that week's plan. The count sets the mark:
 `great-solid` once it reaches the item's sets that day, and `partial-solid` below them, so `mark` can be
 null. `mark` is still required: a call without it is refused. A `mark` given beside the count
-must be that mark, or the call is refused with a sentence naming both. Any other item refuses
-`sets`. A mark without `sets` keeps no count for the day, so it clears one the day had.
+must be that mark, or the call is refused with a sentence naming both. A food or a habit that is a
+count takes its number as `sets` too (the table above). Any other item refuses `sets`. A mark without `sets` keeps no count for the day, so it clears one the day had.
 
 A run (`measure: "run"`, K239, K240) counts days of recovery instead: give `recovery_days`, 0
 to 3, and the day is `great-solid` with that count. A run refuses `sets`, and any other item
@@ -166,14 +166,14 @@ from Wednesday, 3 sets counted on Monday make Monday `great-solid`.
 - Left out, `from_date` is today in the current week and Monday in any other week. Monday changes
   the whole week.
 - The fields given that follow the day take their new values from that day to Sunday: sets, reps,
-  seconds, per-side, weight, distance and `times_a_week`. The days before keep theirs, so 15 reps
+  seconds, per-side, weight, distance, `per_day` and `times_a_week`. The days before keep theirs, so 15 reps
   from a Wednesday leaves Monday's and Tuesday's 12.
 - A field the call leaves out keeps each day's own value, so a change made earlier in the week from
   another day stays.
 - Giving `reps` sets seconds to 0 from that day, and giving `seconds` sets reps to 0, so no day has
   both.
-- The name, group and measure are the week's whatever the day, and a note goes to the current
-  week.
+- The name, group, measure and unit are the week's whatever the day, and a note goes to the current
+  week. A change of measure makes `per_day` the whole week's too.
 - A date outside the week is refused with the week's dates: `from_date: 2026-10-26 is not in the
   week of 2026-10-19 to 2026-10-25; give a day from 2026-10-19 (Monday, the whole week) to
   2026-10-25, or leave from_date out`.
@@ -609,7 +609,7 @@ from the same day, its result's `from` (§1).
 | "is locked" in a `mark_day` or `set_rest_day` error                                  | The tracker follows a programme, and its days before yesterday are a record. Only today's, yesterday's and later days take a mark or a rest day.                                                                                                                                                                                        |
 | "is a programme tracker" in an item tool's error                                     | Its plan comes from its programme. Change it with `change_programme`, which previews the change first.                                                                                                                                                                                                                    |
 | `stale: true` from `change_programme` or another programme tool                      | The programme changed since the preview, so nothing changed. Show the fresh preview, then confirm with its `rev`.                                                                                                                                                                                                         |
-| `quota` in a tool error                                                              | The account is full (5 MiB). Remove old plans or marks in the app, then retry.                                                                                                                                                                                                                                            |
+| `quota` in a tool error                                                              | The account is full (5 MiB). Delete old Ask conversations or library programmes in the app, or shorten long notes, then retry.                                                                                                                                                                                                                                            |
 | 405                                                                                  | The client sent a GET or a `DELETE`. The server accepts POST only, so use a client that supports it.                                                                                                                                                                                                                      |
 | 503 `busy`                                                                           | The server could not check the token because its database was busy or failing. This is not a bad token. Retry in a few seconds; the API log has the error.                                                                                                                                                                |
 | claude.ai, Claude Code or ChatGPT cannot connect                                     | Cloudflare may block the sign-in requests before the tracker sees them. From outside your network, `curl -i https://<public host>/.well-known/oauth-authorization-server` must answer JSON, not a Cloudflare error page ([deployment.md](deployment.md) §5). claude.ai keeps its copy of these documents about 5 minutes. |

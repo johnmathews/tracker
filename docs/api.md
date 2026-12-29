@@ -759,14 +759,14 @@ default arrangement is left out. `{}` stores the default; the state and the expo
 out then. Reading a stored or exported arrangement never refuses: a type this version's registry
 lacks is dropped, so a newer version's value still reads.
 
-`goals` is My goals: the person's own words about what they are aiming for. Ask and the MCP
+`goals` is the goals note, Your goals on Profile: the person's own words about what they are aiming for. Ask and the MCP
 (Claude connections) read it, through `insights.goals`. It is trimmed of spaces, tabs and line breaks at its ends and cut to 1,000
 characters, counted as code points (`normalise_goals`); blank goals are `""`. Goals that aren't a
 string count as not sent, so only a string, `""` included, replaces them. The web app never sends
 goals it hasn't read (`architecture.md` §7).
 
 `limits` is the limits note (K107): what the person has to work around, such as injuries,
-equipment, time or food. Ask and the MCP read it beside My goals. It follows every rule of
+equipment, time or food. Ask and the MCP read it beside the goals note. It follows every rule of
 `goals`: the same trim, the 1,000 code-point cut (`normalise_limits`), `""` when blank, and a
 value that isn't a string counts as not sent.
 
@@ -1140,7 +1140,8 @@ A token of either scope may call a `read` tool. Only a `write` token may call a 
 
 **Read tools.** Each wraps the reader of the same name in `insights.py` (§1.1; `list_trackers`
 wraps `trackers`; the programme tools are below) and returns its result unchanged, with `this_week` (the Monday of today's week)
-and `today` added, both in the account's timezone, so the agent knows "now". `week_summary` also
+and `today` added, both in the account's timezone, so the agent knows "now". The date is read once a
+call, so they agree with the rows even when it runs past midnight. `week_summary` also
 adds `tracker`, the id it read. Every read tool has `readOnlyHint`. The server
 passes `today` to the reader, since `insights.py` never reads the clock. A week is a Monday
 written `YYYY-MM-DD`.
@@ -1159,7 +1160,7 @@ describe the person's own trackers and their kinds.
 | `weeks`         | `tracker` (`exercise`), `start` (3 weeks before `end`), `end` (this week) | `week_summary` for each week from `start` to `end` that shows the tracker, 26 at most, each day with its `rest`                    |
 | `item_history`  | `item_id`, `tracker` (`exercise`), `weeks` (8)                            | One item's goal, amounts (with `changes`) and marks over the last `weeks` weeks, and its whole note                                |
 | `goals`         | none                                                                      | This week's goals per tracker the week shows (a goal changed during the week counts each day's), each tracker's daily target, and both notes |
-| `consistency`   | `tracker` (`exercise`), `weeks` (8)                                       | Met-day and goal-met rates over the last `weeks` weeks that show the tracker, the current runs; a rest day counts as met, and `rest_days` counts them |
+| `consistency`   | `tracker` (`exercise`), `weeks` (8)                                       | Met-day and goal-met rates over the last `weeks` weeks that show the tracker, the current runs (a deleted tracker's are those it had when its last week ended); a rest day counts as met, and `rest_days` counts them |
 
 `week_summary`, `weeks` and `goals` cut each item's `notes` at 500 characters, a longer note
 ending in "…", and their descriptions say so. Each gives the note of the week it describes.
@@ -1177,7 +1178,9 @@ each key a reader gives is declared there.
 A refused argument (a `week` that is not a Monday or doesn't show the tracker, an unknown
 `tracker`, a `weeks` outside 1 to 26) returns a tool result with `isError: true` whose text names the field, as `week: must be a
 Monday, written YYYY-MM-DD`. It is not a JSON-RPC error. A week so near the year 1 or 9999 that
-the weeks around it can't be counted gets `date: a week or date is out of range`.
+the weeks around it can't be counted gets `date: a week or date is out of range`, from a write tool
+too. A write past the account's quota gets `quota: the account is full`, with what frees space
+(`edits.account_full`).
 
 **Write tools.** These change John's plans, marks, rest days and daily targets as the app does. Each needs a
 `write` token or connection. A `read` one gets a tool error, "this connection is read-only", which
@@ -1190,7 +1193,7 @@ endpoints and limits are unchanged.
 | `add_item`          | `name`, `tracker` (`exercise`), `week` (this week), the item fields below                              | not idempotent    |
 | `update_item`       | `item_id`, `tracker` (`exercise`), `week` (this week), `from_date` (below), the fields to change       | `idempotentHint`  |
 | `remove_item`       | `item_id`, `tracker` (`exercise`), `week` (this week)                                                  | `destructiveHint` |
-| `mark_day`          | `item_id`, `mark` (null), `tracker` (`exercise`), `date` (today), `sets`                               | `idempotentHint`  |
+| `mark_day`          | `item_id`, `mark` (required, null allowed), `tracker` (`exercise`), `date` (today), `sets`, `recovery_days` | `idempotentHint`  |
 | `set_rest_day`      | `rest`, `tracker` (`exercise`), `date` (today)                                                         | `idempotentHint`  |
 | `set_daily_targets` | `tracker` with `daily_target`; or `exercises_a_day`, `foods_a_day` (each left as it is when not given) | `idempotentHint`  |
 
@@ -1238,7 +1241,8 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   A new exercise's `times_a_week` is 3, as is a new cardio item's and a new food's. A new habit's
   is 7.
 - **`mark_day` counts sets** (K198, K207). `sets`, 1 to 20, is for a strength or mobility item
-  with 1 or more sets on that day in that week's plan; any other item refuses it by name. The count sets the mark:
+  with 1 or more sets on that day in that week's plan, and for a food or a habit that is a count
+  (below); any other item refuses it by name. The count sets the mark:
   `great-solid` once it reaches the item's sets that day (§3, Day values), `partial-solid` below them. `mark` may then be
   null, but it is still required. A `mark` sent beside the count must be that mark, or the call
   is refused with both named. Without `sets` the day keeps no count, so a mark alone clears one.
@@ -1467,7 +1471,7 @@ no-store` and `X-Accel-Buffering: no`, so nginx passes each event on at once. Ea
   and one that would take the account over its quota is not saved.
 - Each question sends Claude the conversation's earlier turns from the database, oldest first,
   as alternating text-only user and assistant turns, then the new question. The context (today,
-  this week, the trackers, My goals, the limits note, the programme runs) opens the first user turn, as for a new conversation. A turn with an
+  this week, the trackers, the goals and limits notes, the programme runs) opens the first user turn, as for a new conversation. A turn with an
   empty answer is left out whole, since its question alone would put two user turns in a row.
   Only the newest turns go: at most 20, with at most 40,000 characters of questions and answers
   together; the first turn that doesn't fit, and every turn before it, stays out.
@@ -1511,7 +1515,7 @@ changed during the week (`changes`, §1.1: earlier days keep their own amounts, 
 instructions, tools before judgement, no medical advice, short markdown with no
 headings, tables or images, and the voice. It holds nothing that varies, so it caches; the cache
 breakpoint is on it, and the tools render before it. Today, this week, the trackers today's week
-shows (`<trackers>`, one a line: `id | kind | name`, from `ask.shown_trackers`), the My goals note
+shows (`<trackers>`, one a line: `id | kind | name`, from `ask.shown_trackers`), the goals note
 (`<my_goals>`) and the limits note (`<my_limits>`) open the first user turn instead, each named
 as data. A week with no tracker says so. Each programme tracker the week shows adds a
 `<programme>` block (`ask.programme_runs`). The question's `today` picks the week for both, so a
@@ -2405,7 +2409,7 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
   `temporarily_unavailable` until they expire. Nothing else is harmed. The request fetches a
   client document only from an allow-listed host, so it is no open fetcher.
 - **Ask sends a person's data to Anthropic.** A question goes to Anthropic's API with the
-  conversation so far, the person's My goals and limits notes, and whatever the tools read for it: the plans,
+  conversation so far, the person's goals and limits notes, and whatever the tools read for it: the plans,
   marks, item names, notes and goals of the weeks Claude asks about. The logs hold none of it
   (§6). Anthropic's own retention applies to what it receives. A person's names
   and notes can't steer the answer to anyone else, because every tool reads only the asker's data.
