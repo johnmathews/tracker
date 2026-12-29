@@ -1,4 +1,7 @@
+import shutil
 import sqlite3
+import subprocess
+import sys
 import time
 from contextlib import closing
 from pathlib import Path
@@ -228,3 +231,39 @@ def test_copies_before_a_migration_go_after_the_same_days(
     backup_once(config.db_path, config.backup_dir, START + 7 * DAY, keep=7)
     assert not before.exists()
     assert len(list(config.backup_dir.glob("fitness-*.db"))) == 7
+
+
+#: Adds accounts and dies as a killed container does: what it wrote is still in `fitness.db-wal`.
+KILLED_WRITER = """
+import os, sqlite3, sys
+conn = sqlite3.connect(sys.argv[1], autocommit=True)
+conn.execute("PRAGMA wal_autocheckpoint = 0")
+for i in range(500):
+    conn.execute("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'h', 0)", (i,))
+os._exit(9)
+"""
+
+
+def test_a_backup_restores_after_a_crash(config: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The restore steps of docs/deployment.md §4.1, from a copy one version old: the API starts on
+    it, and brings it to the newest version."""
+    old_database(config, monkeypatch)
+    backup_copy = backup_once(config.db_path, config.backup_dir, config.clock(), keep=7)
+    assert backup_copy is not None
+    subprocess.run([sys.executable, "-c", KILLED_WRITER, str(config.db_path)])  # noqa: S603
+    left = sorted(config.data_dir.glob("fitness.db*"))
+    assert [p.name for p in left] == ["fitness.db", "fitness.db-shm", "fitness.db-wal"]
+
+    aside = config.data_dir / "aside"
+    aside.mkdir()
+    for path in left:
+        path.rename(aside / path.name)
+    shutil.copy(backup_copy, config.db_path)
+
+    app = create_app(config, run_backups=False)
+    with TestClient(app) as client:
+        assert client.get("/api/healthz").json() == {"ok": True}
+    assert version_of(config.db_path) == len(db.MIGRATIONS)
+    with closing(sqlite3.connect(config.db_path)) as conn:
+        assert conn.execute("SELECT username FROM users").fetchall() == [("a",)]
+        assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)

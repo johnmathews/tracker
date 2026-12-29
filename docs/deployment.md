@@ -153,7 +153,7 @@ All headers are set once at server level; `Cache-Control` varies through a `map`
 
 | Workflow                           | Trigger                           | Does                                                                                                                                                                                                                                                                                                    |
 | ---------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml` `check` | pull request, push to `main`      | lint, format, types, tests with coverage, build, no style guide in the build, the design-system gate, "tokens.css is current" (`npm run tokens`, then `git diff --exit-code src/styles/tokens.css`) and "App icon is current" (`python3 scripts/app_icon.py --check`)                                   |
+| `.github/workflows/ci.yml` `check` | pull request, push to `main`      | `npm audit --omit=dev` (what the app ships), lint, format, types, tests with coverage, build, no style guide in the build, the design-system gate, "tokens.css is current" (`npm run tokens`, then `git diff --exit-code src/styles/tokens.css`) and "App icon is current" (`python3 scripts/app_icon.py --check`)                                   |
 | `.github/workflows/ci.yml` `e2e`   | pull request, push to `main`      | four shards, each installing Chromium and running a quarter of `npm run test:e2e` (Playwright with axe, §3.3 of [development.md](development.md)): a 15-minute timeout, one retry for a failing test, and `test-results/` uploaded as the `playwright-traces-<shard>` artifact (kept 7 days) on failure |
 | `.github/workflows/ci.yml` `api`   | pull request, push to `main`      | ruff, mypy, pytest with coverage on four workers, `pip-audit`                                                                                                                                                                                                                                           |
 | `.github/workflows/docker.yml`     | pull request, CI passed on `main` | `build` and `compose` on PRs. After CI succeeds on a push to `main`: `publish` (once per image), `start` (once per architecture), then `latest`                                                                                                                                                         |
@@ -242,7 +242,9 @@ The release that gives Notes and Details their week (K194 in [decisions.md](deci
   item's current-week document, and the old `PUT /api/details/{section}/{item}` writes the current
   week.
 - **Rolling back** needs `db.REVERT_WEEK_DETAILS` run in one transaction before the older API
-  starts. It keeps each item's latest week's row, so edits made to earlier weeks since are lost.
+  starts. It keeps each item's latest week's row, so edits made to earlier weeks since are lost. It
+  fits a database at version 20 only. On a later one it leaves the later columns behind, and the
+  current API then can't start on it: restore a copy instead (§4.1).
 - **Server pins (K195) need no order.** An older API ignores `pin` and answers `{rev}`, and the
   app then sends its own pins as before. A tab on the older app sends no `pin`, and the new API
   stores only the week it is sent.
@@ -316,6 +318,55 @@ checks what is live:
 WEB_IMAGE=ghcr.io/johnmathews/tracker:latest API_IMAGE=ghcr.io/johnmathews/tracker-api:latest \
   scripts/compose-smoke.sh
 ```
+
+### 4.1 Restoring a backup
+
+For a database that is damaged, or that a migration filled with wrong data. Everything written since the
+copy was made is lost.
+
+**The copies** are in the data directory's `backup/` ([api.md](api.md) §7):
+
+- `fitness-YYYYMMDD.db`: one a day, made just after midnight UTC or at the first start of that day.
+- `before-migration-YYYYMMDD-vN.db`: made as a new version of the API started, before it changed anything.
+
+**Steps.** Run them where the compose file is. `DATA` is the directory mounted at `/data`.
+
+1. If a new version did the damage, put the older image's `sha-` tag in the compose file first, for both
+   services. Otherwise the same migration runs again.
+2. Don't push to `main` until the restore is done: a deploy starts the API again.
+3. Restore:
+
+```bash
+DATA=./fitness-data
+COPY=fitness-20261229.db                 # the copy to go back to
+ASIDE=aside-$(date +%Y%m%d-%H%M%S)
+
+docker compose stop fitness-api
+sudo sh -ec "
+  cd '$DATA'
+  test -f 'backup/$COPY'
+  mkdir '$ASIDE'
+  mv fitness.db* '$ASIDE/'
+  cp 'backup/$COPY' fitness.db
+  chown 10001:10001 fitness.db
+"
+docker compose up -d
+docker compose logs --since 1m fitness-api     # ends with "Application startup complete."
+docker compose exec fitness-api tracker-admin users
+```
+
+**`mv fitness.db*` matters.** It moves `fitness.db-wal` and `fitness.db-shm` as well, which a crash
+leaves behind. SQLite would play that old log onto the copy, and the API would stop with `database disk
+image is malformed`. Keep the files in the `aside-` folder until everything is checked.
+
+**Afterwards**
+
+- People who signed in after the copy was made sign in again.
+- What was undone since is back: a revoked token or connection works again, a changed password is the old
+  one, and a deleted account is there. Revoke or delete those again.
+
+These steps were run on a throwaway stack on 2026-12-29, after killing the API in the middle of writing.
+`test_backup.py` runs the same steps on every push, from a copy one version old.
 
 ## 5. Connecting Claude and ChatGPT (OAuth and Cloudflare)
 

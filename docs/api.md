@@ -307,7 +307,9 @@ item details don't change. To roll back, run `db.REVERT_TRACKERS` in one transac
 starting the older API: it moves the key back, drops the trigger and the table, and sets the
 version to 15. The daily targets need nothing, since the settings kept them in step. Rows of
 trackers made since stay in `plans`, `ticks` and `item_details`, where older code never reads them.
-`REVERT_TRACKERS` undoes step 16 only, so on a later version each later step is undone first.
+`REVERT_TRACKERS` fits a database at version 16 only. No script undoes the later steps, and running it on
+a later version leaves a database the current API can't start on. From a later version, restore a copy
+instead ([deployment.md](deployment.md) §4.1).
 
 Version 17 adds the week title (K131): `settings.week_title`, `'dates'` or `'number'` with a CHECK,
 default `'dates'`, so saved settings read as dates. It only adds a column, so rolling the code back
@@ -341,7 +343,8 @@ it showed before. The step can run again from a partial state. While the old tab
 leftover `item_details_new` is emptied and filled again. Once the old table is gone, the copy is
 renamed into place. To roll back, run `db.REVERT_WEEK_DETAILS` in one transaction before starting
 the older API. It keeps each item's latest week's row, puts the old key back and sets the version
-to 19. Edits made since to an item's earlier weeks are lost.
+to 19. Edits made since to an item's earlier weeks are lost. It fits a database at version 20
+only: from a later version, restore a copy instead, as for `REVERT_TRACKERS`.
 
 Version 21 adds counted sets (K198): `ticks.counts` (default 0) and `mark_events.sets`
 (nullable). Every stored row reads as having no count, and every stored event as recording none.
@@ -2309,6 +2312,9 @@ database is at.
 - A `tracker-admin` command migrates too, but makes no copy. Run it with `docker exec`, as §5 does: the
   API has already started there, so nothing is pending.
 
+**Restoring** a copy has its own steps, since copying it over `fitness.db` can leave a database that
+doesn't open: [deployment.md](deployment.md) §4.1.
+
 A deleted guest (§4), like any deleted data, stays in the copies until they roll off, up to
 `BACKUP_KEEP` days.
 
@@ -2351,7 +2357,9 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
 - **Lockout reveals which emails have accounts.** Five wrong passwords lock a real account for
   that client, but an unknown email never locks, so guessing shows which emails have accounts.
   Emails are easier to guess than the invite usernames accounts once had. Because the lock is
-  per client (§4), it keeps out only the client that guessed. Guesses spread over many addresses
+  per client (§4), it keeps out only the client that guessed. Behind a proxy that needs
+  `CLIENT_IP_HEADER` and `TRUSTED_PROXIES` (§6): without them every visitor is one client, and the lock
+  keeps the account's owner out too. Guesses spread over many addresses
   stop at the account budget, 50 an hour. Past it, a stranger can keep a new device of the
   account's owner out for the rest of the hour, until that device signs in with a session it
   already has or the owner signs in from a device that signed in since the last restart.
@@ -2642,7 +2650,8 @@ Tests sit in `api/tests/`:
   and `REVERT_WEEK_DETAILS` giving back version 19, and step 21's counted sets: every tick row
   reading 0 and every mark event NULL, every other row and table kept), configuration from the environment (`TIMEZONE`, and the
   week turning over at local midnight), daily copies, the copy before a migration (K468: made first, or
-  nothing migrates; one per version; gone after `BACKUP_KEEP` days), `tracker-admin` (`admin` and `admin --off`
+  nothing migrates; one per version; gone after `BACKUP_KEEP` days), the API starting on a
+  copy restored after a crash, `tracker-admin` (`admin` and `admin --off`
   with `users` showing the flag included). For guests: step 24 adds `guest_until` and
   `guest_client` as NULL on every account, with an index and every other row and table kept; a
   nested `transaction` is a savepoint, so a guest's creation and seed commit as one; the hourly
