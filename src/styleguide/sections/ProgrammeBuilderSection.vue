@@ -81,7 +81,7 @@ function toggle(i: number): void {
       </div>
     </StateExample>
     <StateExample
-      state="Before any plan, or while the draft can’t be expanded (a problem other than a week over a limit): the line over the weeks, which keep the last plan with no problems."
+      state="While the draft can’t be expanded (a problem other than a week over a limit): the line over the weeks, which keep the last plan with no problems. Before any plan there is no line (K479)."
       class="w-full"
     >
       <InlineMessage id="sg-programme-builder-kept" tone="info"

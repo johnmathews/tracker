@@ -852,7 +852,7 @@ const SECTION_BUTTON = 'h-[max(44px,calc(var(--u)*52))] text-(length:--set-label
           Weeks by number, at the default values.
           <span class="lg:hidden">Swipe for later weeks.</span>
         </p>
-        <InlineMessage v-if="kept || !plan" tone="info" data-testid="builder-kept"
+        <InlineMessage v-if="kept && plan" tone="info" data-testid="builder-kept"
           >These weeks are from the last version without problems.</InlineMessage
         >
         <ProgrammeGrid

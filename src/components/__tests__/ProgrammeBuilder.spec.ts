@@ -259,9 +259,8 @@ describe('a new programme (spec B1)', () => {
     // The first check runs at once: an empty programme has two problems, and no plan yet.
     expect(drafts()).toHaveLength(1)
     expect(save().text()).toBe('Save to library')
-    expect(wrapper.get('[data-testid="builder-kept"]').text()).toBe(
-      'These weeks are from the last version without problems.',
-    )
+    // With no weeks to show, no line speaks of them (K479).
+    expect(wrapper.find('[data-testid="builder-kept"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="programme-grid"]').exists()).toBe(false)
   })
 
