@@ -1,0 +1,45 @@
+/* Every window is drawn at the app's sizes at u = 1 and scaled to its column (proto.js). */
+:root, [data-theme="light"] { --candidate-accent-teal: #0f8a8a; --candidate-accent-violet: #7a4fc4; --candidate-accent-pink: #c2407f; --candidate-accent-yellow: #b58100; --candidate-accent-none: transparent; }
+[data-theme="dark"] { --candidate-accent-teal: #4fc4c4; --candidate-accent-violet: #b394f0; --candidate-accent-pink: #f083b4; --candidate-accent-yellow: #f0c040; }
+.fit { position: relative; width: 100%; overflow: hidden; }
+.win { position: absolute; top: 0; left: 0; transform-origin: 0 0; box-sizing: border-box; overflow: hidden auto; scrollbar-width: none; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.win * { box-sizing: border-box; }
+.win ul { list-style: none; margin: 0; padding: 0; }
+.win h3, .win h4, .win p { margin: 0; }
+.win :focus-visible, .win:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.band { position: sticky; top: 0; z-index: 2; display: grid; justify-items: center; gap: 12px; padding: 16px 0 18px; background: var(--canvas); }
+.menu { position: absolute; left: 22px; top: 28px; display: grid; gap: 7px; }
+.menu i { width: 20px; height: 1.5px; background: var(--ink-secondary); }
+.win h3 { font: 600 36px/44px var(--font-serif); }
+.dots { display: flex; gap: 16px; }
+.dots i { width: 9px; height: 9px; border: 1.5px solid var(--ink); border-radius: 50%; }
+.dots .on { background: var(--ink); }
+.lists { margin: 0 auto; padding: 20px 0 48px; }
+.win .ch { padding-bottom: 12px; font-size: 18px; line-height: 24px; color: var(--ink-secondary); white-space: nowrap; }
+.win .any { margin-top: 48px; }
+.none { font-size: 17px; line-height: 23px; color: var(--ink-secondary); }
+.tiles { position: relative; }
+.laptop .tg { position: absolute; width: max-content; }
+.tg { padding: 20px 20px 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.win h4 { width: fit-content; margin-bottom: 4px; border-bottom: 3px solid transparent; font: 600 26px/34px var(--font-serif); }
+.tg li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; min-height: 74px; border-bottom: 1px solid var(--line); }
+.tg li:last-child { border-bottom: 0; }
+.tn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.tn b { font-size: 24px; line-height: 29px; font-weight: 600; }
+.pl, .wk { font-size: 17px; line-height: 23px; color: var(--ink-secondary); }
+.wk { padding-left: 24px; white-space: nowrap; }
+.win .mk { display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer; touch-action: manipulation; }
+.mk svg { width: 58px; height: 58px; overflow: visible; }
+.mk .bx { fill: none; stroke: var(--control-border); stroke-width: 1.75; }
+.mk:hover .bx { stroke: var(--ink); }
+.mk .full { fill: var(--pen); }
+.mk .part { fill: var(--pen-partial); }
+.mk text { font: 700 11px var(--font-serif); fill: var(--canvas); text-anchor: middle; }
+.phone .lists { padding: 12px 16px 32px; }
+.phone .tiles { display: grid; gap: 12px; }
+.phone .tg { padding: 12px 14px 2px; }
+.phone .tg li { grid-template-columns: 44px minmax(0, 1fr); min-height: 72px; padding: 6px 0; }
+.phone .mk { grid-row: 1 / span 2; width: 44px; height: 44px; }
+.phone .mk svg { width: 43px; height: 43px; }
+.phone .tn b { font-size: 20px; line-height: 26px; }
+.phone .wk { grid-column: 2; padding: 0; font-size: 16px; }

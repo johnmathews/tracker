@@ -2132,7 +2132,7 @@ super wide single column with a big blank gap in the middle". The options are in
 
 | ID   | Decision | Why |
 | ---- | -------- | --- |
-| K439 | In both of Today's lists each tracker has a tile, as wide as its longest row, its name always over its activities. Tiles stand side by side and wrap when the next doesn't fit, and their widths and heights are not evened out. The two lists are one block, centred, as wide as its longest line of tiles. Folded, the tiles are one column. The count stands beside "Planned for". Amends K438: the lists are no longer as wide as a tracker's week, and Names beside, Names above are gone. `settings.today_layout` stays in the database, unused, so the code before this can run on it again | John's pick of A, for the uneven fit: "its organic and more like how something might be written onto a whiteboard" |
+| K439 | (Amended by K501: they fit together as a brick wall.) In both of Today's lists each tracker has a tile, as wide as its longest row, its name always over its activities. Tiles stand side by side and wrap when the next doesn't fit, and their widths and heights are not evened out. The two lists are one block, centred, as wide as its longest line of tiles. Folded, the tiles are one column. The count stands beside "Planned for". Amends K438: the lists are no longer as wide as a tracker's week, and Names beside, Names above are gone. `settings.today_layout` stays in the database, unused, so the code before this can run on it again | John's pick of A, for the uneven fit: "its organic and more like how something might be written onto a whiteboard" |
 | K440 | Settings › Labs has **Width of Today**: 50%, 75% or 100% of the page, the most its tiles take together. It is saved with the account (`settings.today_width`, migration 39), and 75% until the account has a pick. It is never less than 520u, and folded it changes nothing | John asked for the setting, to try the widths on a wide screen. John chose the 75% start. Half of a small laptop's page is too narrow for a row, hence the least width |
 
 **The sidebar holds still.** On 2026-12-29 John saw that Manage trackers jumps up on Today: "lets keep it in
@@ -2232,3 +2232,11 @@ are in mockup `261229-dots-room`.
 | ID   | Decision | Why |
 | ---- | -------- | --- |
 | K499 | In an unfolded window **1100px tall or more the dots have 36u** of the band, not 24u, and the rows start 12u lower. From 900px they keep 24u. In both they stand midway between the tracker's colour line and the hairline. Edit plan's bar has the same room. Amends K444 | John: "for the dots - B". That window already had the 24u, but the dots were 9px from the colour line (K434) and 20px from the hairline. B makes it 22px each side. Below 1100px the rows need the height; that number was proposed on the mockup |
+
+**Panels that fit together.** John saw Food start a new line under a tall tile, with room left under Cardio: "i want
+them to be arranged to take as little vertical space as possible ... i want the "brick wall" effect where panels try to
+teselate a bit, like on an real whiteboard." The options are in mockup `261229-today-brick-wall`.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K501 | Each of Today's lists is placed **as short as it can be**. A tile goes in the highest place it fits, and the leftmost of those, 20u from the others. The tiles are placed in the order that makes the list shortest, and the trackers' own order stays unless another is shorter. With more than six trackers the search stops after 2,000 tries and keeps the best it has. Tiles keep their own width and height, and folded they are one column. Tab and a screen reader follow the trackers' order, wherever the tiles stand. Amends K439 | John's pick of B over A, which kept the trackers' order. Both take John's three panels from 1042 to 672 at u = 1. On a day with five trackers B is 820 and A is 1055, no better than before. A tracker can change place from one day to the next |

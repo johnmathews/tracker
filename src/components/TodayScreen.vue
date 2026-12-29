@@ -74,21 +74,22 @@ const count = computed(() => {
 
 /** A short screen has no band, so its title is on a line of its own, after Menu (K284, K374). */
 const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
-/** The tiles, and so the lists, are as wide as their longest line (K439). */
+/** The tiles' places (K501), and the lists as wide as they reach (K439). */
 const lists = useTemplateRef<HTMLElement>('lists')
 useHugTiles(lists)
 const HEAD =
   'flex flex-wrap gap-x-[calc(var(--u)*20)] pb-[calc(var(--u)*12)] text-[max(16px,calc(var(--u)*18))] leading-[1.35] font-normal text-ink-secondary folded:gap-x-5 folded:pb-3 folded:text-[18px]'
 const TILES =
-  'flex flex-wrap items-start gap-[max(12px,calc(var(--u)*20))] folded:grid folded:grid-cols-[minmax(0,1fr)] folded:gap-3'
+  'relative gap-[max(12px,calc(var(--u)*20))] folded:grid folded:grid-cols-[minmax(0,1fr)] folded:gap-3'
 </script>
 
 <!--
   The planner's first screen (brand/design-system/project/components/TodayScreen, K432, mockup
   261229-today-and-colours, 1A): what is planned for today across the trackers, and what can be done
   any day this week, one list over the other (K438). Each tracker has a tile of its own (TodayGroup,
-  K439, mockup 261229-today-tiles, A): side by side, wrapping when the next doesn't fit, and centred
-  as one block. Settings › Labs has the most of the page they take (K440); on a small screen that
+  K439, mockup 261229-today-tiles, A), and they fit together as a brick wall, as short as they can be
+  (K501, mockup 261229-today-brick-wall, B), centred as one block. They stay in the trackers' order for
+  Tab and a screen reader, wherever they stand. Settings › Labs has the most of the page they take (K440); on a small screen that
   is never less than 520u, so a tile keeps room for its rows. Folded, they are one column. It is a planner screen like the trackers'
   (`data-planner-screen`), under an id of its own, so the edge push, the wrap, the snaps, the arrows
   and focus treat it as one. It doesn't print.
@@ -125,7 +126,7 @@ const TILES =
     </SectionHeader>
     <div
       ref="lists"
-      class="mx-auto flex w-(--hug,fit-content) max-w-[min(100%,max(calc(var(--u)*520),var(--today-width)))] flex-col gap-y-[calc(var(--u)*48)] pt-[calc(var(--u)*16)] folded:mx-0 folded:w-auto folded:max-w-none folded:gap-y-8 folded:pt-4 short:pt-0"
+      class="mx-auto flex w-(--hug,100%) max-w-[min(100%,max(calc(var(--u)*520),var(--today-width)))] flex-col gap-y-[calc(var(--u)*48)] pt-[calc(var(--u)*16)] folded:mx-0 folded:w-auto folded:max-w-none folded:gap-y-8 folded:pt-4 short:pt-0"
       :style="{ '--today-width': `${planner.todayWidth}%` }"
       data-testid="today-lists"
     >
@@ -137,7 +138,7 @@ const TILES =
             count
           }}</span>
         </h3>
-        <div v-if="planned.length" :class="TILES">
+        <div v-if="planned.length" :class="TILES" data-wall>
           <TodayGroup
             v-for="g in planned"
             :key="g.tracker.id"
@@ -157,7 +158,7 @@ const TILES =
         data-testid="today-any-day"
       >
         <h3 id="today-any-day" :class="HEAD"><span data-hug>Any day this week</span></h3>
-        <div :class="TILES">
+        <div :class="TILES" data-wall>
           <TodayGroup
             v-for="g in anyDay"
             :key="g.tracker.id"

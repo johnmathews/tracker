@@ -88,7 +88,8 @@ function expectHugged({ block, planned, anyDay, week }: Layout): void {
   expect(Math.abs(block.left + block.right - (week.left + week.right))).toBeLessThan(2)
   expect(block.right - Math.max(...tiles.map((t) => t.right))).toBeLessThan(2)
   for (const t of tiles) expect(t.right).toBeLessThanOrEqual(block.right + 0.5)
-  for (const list of [planned, anyDay]) expect(Math.abs(list[0]!.left - block.left)).toBeLessThan(1)
+  for (const list of [planned, anyDay].filter((l) => l.length))
+    expect(Math.abs(Math.min(...list.map((t) => t.left)) - block.left)).toBeLessThan(1)
 }
 const bandName = (page: Page) => page.locator('[data-slot="band-name"]')
 /** How far the top of a screen is from the band's foot. */
@@ -269,6 +270,77 @@ test.describe('a laptop, 1280×800', () => {
     await settle(page)
     const back = await layout(page)
     expect(back.block.width).toBeCloseTo(wide.block.width, 0)
+  })
+
+  test('a tile stands under a shorter one, not on a new line, and Tab keeps the trackers’ order (K501)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 2304, height: 1145 })
+    await openApp(page, {
+      today: true,
+      seed: (s) => {
+        s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, todayWidth: 75 }
+      },
+    })
+    const at = await layout(page)
+    expectHugged(at)
+    expect(at.anyDay.length).toBeGreaterThan(2)
+    const gap = 20 * Math.min(2304 / 1280, 1145 / 800, 1.6)
+    // No two overlap, and the closest stand the gap apart.
+    const apart = (a: Layout['block'], b: Layout['block']) =>
+      Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom)
+    for (const [i, a] of at.anyDay.entries())
+      for (const b of at.anyDay.slice(i + 1)) expect(apart(a, b)).toBeGreaterThan(gap - 1)
+    // One starts beside a taller tile's side, where a new line would have put it under its foot.
+    const first = Math.min(...at.anyDay.map((t) => t.top))
+    const tucked = at.anyDay.filter(
+      (t) => t.top > first + 1 && at.anyDay.some((o) => o.top < t.top && o.bottom > t.top + 1),
+    )
+    expect(tucked.length).toBeGreaterThan(0)
+    // The list is as tall as its lowest tile, so nothing after it runs into one.
+    const foot = Math.max(...at.anyDay.map((t) => t.bottom))
+    expect(Math.abs(at.block.bottom - foot)).toBeLessThan(2)
+    const names = await anyDay(page).locator('h4').allTextContents()
+    const trackers = await page
+      .locator('[data-planner-screen]')
+      .evaluateAll((all) => all.map((s) => (s as HTMLElement).dataset.tracker))
+    const shown = await anyDay(page)
+      .locator('h4 button')
+      .evaluateAll((all) =>
+        all.map((b) => (b as HTMLElement).dataset.testid!.replace('today-go-', '')),
+      )
+    expect(names).toHaveLength(shown.length)
+    expect(shown).toEqual(trackers.filter((t) => shown.includes(t!)))
+  })
+
+  test('its tiles are in place before Edit plan closes on a tracker: the page goes there at once (K501)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openApp(page)
+    // Chromium moves the page when something over what is on show grows. Not every browser does.
+    await page.addStyleTag({ content: '* { overflow-anchor: none !important }' })
+    const from = await page.evaluate(() => window.scrollY)
+    await page.keyboard.press('e')
+    await expect(today(page)).toHaveCount(0)
+    // Where the page is at each frame, from the first with Today back.
+    await page.evaluate(() => {
+      const seen: number[] = []
+      Object.assign(window, { seen })
+      const look = () => {
+        if (document.querySelector('[data-tracker=":today"]')) seen.push(window.scrollY)
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    await page.keyboard.press('e')
+    await expect(today(page)).toHaveCount(1)
+    await settle(page)
+    await page.waitForTimeout(400)
+    const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen)
+    expect(seen.length).toBeGreaterThan(5)
+    expect(from).toBeGreaterThan(0)
+    expect([...new Set(seen)]).toEqual([from])
   })
 
   test('nothing planned says so, over what can be done any day', async ({ page }) => {

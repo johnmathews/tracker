@@ -250,7 +250,9 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   over any day, with a tile for each tracker, each as wide as its longest row, in a centred block (K439).
   At 2000, 1280 and 1024px wide the block keeps within 50%, 75% or 100% of the page and cuts nothing
   off. Labs › Width of Today changes it, and a reload keeps the pick (K440). A tile that no longer fits
-  a narrower window goes to the next line. A mark made here shows in the tracker and one made
+  beside another in a narrower window goes under it. At 2304 × 1145 a tile stands under a shorter one, 20u
+  from the others, in the trackers' order for Tab, and closing Edit plan on a tracker goes there at once, with
+  the tiles in place (K501). A mark made here shows in the tracker and one made
   there shows here, under the same name. It says when nothing is planned. Another week and Edit plan
   leave it out, H brings it back, from Edit plan by way of another page too, and a tracker on show stays put as it
   comes and goes. A push moves

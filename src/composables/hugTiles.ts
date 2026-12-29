@@ -1,16 +1,19 @@
 /**
- * A block of tiles that wrap, as wide as its widest line (Today, K439). CSS makes a block that
- * wraps as wide as it may be, so its tiles would stand to the left of a blank strip and not in the
- * middle of the page. The width goes on the block as `--hug`, which its classes read.
+ * Places Today's tiles as a brick wall (K501, lib/brickWall.ts), and makes the block that holds them
+ * as wide as they reach (K439), so they stand in the middle of the page and not to the left of a blank
+ * strip. The width goes on the block as `--hug`, which its classes read; a tile's place is its `left`
+ * and `top`, in a list as tall as its lowest tile.
  *
- * It is always measured without that width, before the browser paints. A tile that didn't fit on a
- * line doesn't fit on it in a block as wide as the longest one either, so the width never moves a
- * tile to another line.
+ * It is always measured without that width, before the browser paints. Folded, the tiles are one
+ * column that CSS lays out, and are left alone.
  */
-import { onBeforeUnmount, onMounted, onUpdated, type Ref } from 'vue'
+import { onBeforeUnmount, onUpdated, watch, type Ref } from 'vue'
+import { brickWall } from '@/lib/brickWall'
 
 /** What the block has to be wide enough for: its tiles, and its headings' words. */
 export const HUGGED = '[data-hug]'
+/** A list whose children are placed as a wall. */
+export const WALL = '[data-wall]'
 
 /**
  * The width that holds every one of `boxes` in a block that starts at `left`, in whole pixels and
@@ -22,13 +25,38 @@ export function hugWidth(left: number, boxes: readonly { right: number }[]): num
   return widest > 0 ? Math.floor(widest) + 1 : 0
 }
 
-/** Keeps `block`'s `--hug` as its tiles, their words or the page's width change. */
+/** Puts a list's tiles in their places, at most `most` across. */
+function build(wall: HTMLElement, most: number): void {
+  const tiles = [...wall.children] as HTMLElement[]
+  if (!tiles[0] || getComputedStyle(tiles[0]).position !== 'absolute') {
+    wall.style.removeProperty('height')
+    return
+  }
+  // In whole pixels, so a part of one never puts a tile on another's edge.
+  const sizes = tiles.map((tile) => {
+    const { width, height } = tile.getBoundingClientRect()
+    return { width: Math.ceil(width), height: Math.ceil(height) }
+  })
+  const { places, height } = brickWall(sizes, most, parseFloat(getComputedStyle(wall).columnGap))
+  tiles.forEach((tile, i) => {
+    tile.style.left = `${places[i]!.x}px`
+    tile.style.top = `${places[i]!.y}px`
+  })
+  wall.style.height = `${height}px`
+}
+
+/**
+ * Keeps the tiles in their places, and `block`'s `--hug` right, as the tiles, their words or the page's
+ * width change.
+ */
 export function useHugTiles(block: Ref<HTMLElement | null>): void {
   const watched = new WeakSet<Element>()
   function measure(): void {
     const el = block.value
     if (!el) return
     el.style.removeProperty('--hug')
+    const most = el.getBoundingClientRect().width
+    for (const wall of el.querySelectorAll<HTMLElement>(WALL)) build(wall, most)
     const held = [...el.querySelectorAll(HUGGED)]
     const width = hugWidth(
       el.getBoundingClientRect().left,
@@ -43,7 +71,9 @@ export function useHugTiles(block: Ref<HTMLElement | null>): void {
     }
   }
   const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
-  onMounted(measure)
+  // As the block's ref is set, before any mounted hook or watcher: App puts the page back on a tracker
+  // in one when Edit plan closes, and until the tiles are placed Today is too short for that.
+  watch(block, measure, { flush: 'sync' })
   onUpdated(measure)
   onBeforeUnmount(() => sizes?.disconnect())
 }

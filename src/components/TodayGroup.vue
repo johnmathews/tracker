@@ -50,7 +50,7 @@ const shown = computed(() =>
 -->
 <template>
   <section
-    class="max-w-full min-w-0 rounded-lg border border-line bg-panel px-[max(12px,calc(var(--u)*20))] pt-[max(12px,calc(var(--u)*20))] pb-1 folded:px-3.5 folded:pt-3 folded:pb-0.5"
+    class="absolute w-max max-w-full min-w-0 rounded-lg border border-line bg-panel px-[max(12px,calc(var(--u)*20))] pt-[max(12px,calc(var(--u)*20))] pb-1 folded:static folded:w-auto folded:px-3.5 folded:pt-3 folded:pb-0.5"
     data-testid="today-tile"
   >
     <h4
