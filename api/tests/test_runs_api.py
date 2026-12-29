@@ -2492,6 +2492,24 @@ def future_runs(client: TestClient, config: Config, clock: Clock, n: int) -> dic
     return file
 
 
+def test_an_import_keeps_a_days_count_after_the_activity_ends(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """The week's plan no longer holds the activity, and an undo brings it back with its sets."""
+    tracker = alices_run(client, config, clock)["tracker"]["id"]
+    monday = (date.fromisoformat(NEXT_MONDAY) + timedelta(weeks=1)).isoformat()
+    go_to(clock, monday)
+    path = f"/api/ticks/{tracker}/{monday}/squat/0"
+    assert client.put(path, json={"mark": "partial", "sets": 2}).status_code == 200
+    apply(client, tracker, {"type": "end-activity", "activity": "squat"}, monday)
+    file = client.get("/api/export").json()
+    assert file["sections"][tracker]["counts"] == {monday: {"squat": [2, 0, 0, 0, 0, 0, 0]}}
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["runs"] == 1
+        assert bob.get("/api/export").json()["sections"] == file["sections"]
+
+
 def test_an_import_counts_the_weeks_ahead_before_it_reads_the_next_run(
     client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -4585,6 +4585,7 @@ def import_data(
     ours = {t["id"] for t in load_trackers(conn, user_id)}
     new = {t["id"]: t["kind"] for t in _new_trackers(ours, data)}
     ready = _file_runs(full.get("runs", []), new, when, quota)
+    with_run = {r.run["tracker"] for r in ready}
     with transaction(conn):
         before = usage(conn, user_id)
         had = {t["id"] for t in load_trackers(conn, user_id)}
@@ -4602,8 +4603,9 @@ def import_data(
             }
             # A day's count goes with the mark it keeps (K198). The file's counts stay only on an
             # item that counts sets on that day in the plan its week shows once merged: the
-            # account's plan and day values for a week it has, else the file's (K200, D6). The
-            # account's own counts are never filtered, so an import deletes nothing.
+            # account's plan and day values for a week it has, else the file's (K200, D6). A
+            # stored run keeps them on an activity that has ended since, too. The account's own
+            # counts are never filtered, so an import deletes nothing.
             merged_days = {
                 w: d for w, d in incoming.get("planDays", {}).items() if w not in existing["plans"]
             } | load_plan_days(conn, user_id, section, kinds[section], existing["plans"])
@@ -4614,6 +4616,7 @@ def import_data(
                     kinds[section],
                     {**incoming["plans"], **existing["plans"]},
                     merged_days,
+                    gone=section in with_run,
                 ),
             }
             counts = merge_counts(existing, file_side)

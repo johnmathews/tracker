@@ -1561,14 +1561,26 @@ def recovery_days(counts: Sequence[int]) -> list[int | None]:
 
 
 def keep_counted(
-    counts: CountLog, kind: str, plans: Plans, plan_days: PlanDaysByWeek | None = None
+    counts: CountLog,
+    kind: str,
+    plans: Plans,
+    plan_days: PlanDaysByWeek | None = None,
+    *,
+    gone: bool = False,
 ) -> CountLog:
     """`counts` left only on items that count sets (`counted_sets`) in the plan each week shows
     (`plan_source`), as a tick write keeps them (JOH-15), and on a run only from 1 to
     MAX_RECOVERY_COUNT (`keeps_count`). Each day is judged by the item as it stands that day
     (`day_items`, D6), with the week's own day values in `plan_days`, by week: a week carried
     forward has none. A week with no plan shows the defaults, which have no sets, so it keeps
-    none. A row or week left with nothing drops out."""
+    none. A row or week left with nothing drops out.
+
+    `gone` is for a programme's run: a count also stays on an item that day's plan doesn't hold,
+    since an activity can end after its day was marked, and an undo brings it back."""
+
+    def stays(item: Mapping[str, object] | None, n: int) -> bool:
+        return (gone and item is None) or keeps_count(kind, item, n)
+
     out: CountLog = {}
     for week, rows in counts.items():
         source = plan_source(plans, week)
@@ -1581,9 +1593,7 @@ def keep_counted(
         ]
         kept: dict[str, Counts] = {}
         for i, row in rows.items():
-            days = [
-                n if keeps_count(kind, by_day[day].get(i), n) else 0 for day, n in enumerate(row)
-            ]
+            days = [n if stays(by_day[day].get(i), n) else 0 for day, n in enumerate(row)]
             if any(days):
                 kept[i] = days
         if kept:

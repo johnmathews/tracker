@@ -524,6 +524,12 @@ def test_keep_counted_reads_each_weeks_plan_source() -> None:
     }
     assert keep_counted(counts, "food", plans) == {}
     assert keep_counted(counts, "strength", {}) == {}
+    # A programme's activity can end after its day was marked: `gone` keeps what no plan judges.
+    assert keep_counted(counts, "strength", plans, gone=True) == {
+        "2026-10-05": {"pu": row},
+        "2026-10-19": {"pu": row},
+        "2026-10-26": {"pu": row, "sq": row},
+    }
 
 
 # --- steps and run (K238-K241) -------------------------------------------------------------------
