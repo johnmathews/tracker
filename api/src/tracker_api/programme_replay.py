@@ -112,6 +112,7 @@ from .programme import (
     ProgrammeInvalid,
     Resolved,
     Series,
+    add_problem,
     as_decimal,
     fits_rate,
     is_rest,
@@ -1071,7 +1072,7 @@ class _Check:
     errors: list[ProgrammeError] = field(default_factory=list)
 
     def error(self, path: str, message: str) -> None:
-        self.errors.append(ProgrammeError(path, message))
+        add_problem(self.errors, ProgrammeError(path, message))
 
     @property
     def kind(self) -> str:
@@ -1378,7 +1379,10 @@ def check_change(
     if body.get("type") not in CHANGE_TYPES:
         return [ProgrammeError("type", f"give one of {', '.join(CHANGE_TYPES)}.")]
     check = _Check(run, changes, body, from_date, today, sealed)
-    check.check()
+    try:
+        check.check()
+    except ProgrammeInvalid as e:  # more problems than a check gives
+        return list(e.errors)
     return check.errors
 
 

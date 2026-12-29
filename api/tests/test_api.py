@@ -3,16 +3,27 @@
 import asyncio
 import copy
 import json
+import time
 from collections.abc import MutableMapping
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from httpx2 import ASGITransport, AsyncClient
 
-from tracker_api import auth, data
-from tracker_api.app import create_app
+from tracker_api import app as app_module
+from tracker_api import auth, data, oauth_api
+from tracker_api.app import (
+    LARGE_BODY,
+    MAX_BODY,
+    MAX_IMPORT_PARSED,
+    MAX_OPEN_BODY,
+    create_app,
+    parsed_size,
+)
 from tracker_api.config import Config
 from tracker_api.db import connect
 from tracker_api.validate import MARKS, RECOMMENDED_COLOURS, Mark, first_week
@@ -157,13 +168,113 @@ def test_writes_need_a_json_body(client: TestClient) -> None:
     assert (r.status_code, r.json()) == (400, {"error": "invalid"})
 
 
-def test_bodies_over_a_mebibyte_are_refused(client: TestClient) -> None:
-    big = json.dumps({"username": "a", "password": "x" * (1 << 20)})
-    r = client.post("/api/auth/login", content=big, headers={"Content-Type": "application/json"})
+#: The writes anyone may send, with no session. Every other one needs a session.
+OPEN_WRITES = {
+    "/api/auth/login",
+    "/api/auth/signup",
+    "/api/auth/guest",
+    "/api/auth/logout",
+    "/api/auth/forgot",
+    "/api/auth/confirm",
+    "/api/invites/lookup",
+    "/api/invites/redeem",
+    "/api/oauth/requests/{request_id}/approve",
+}
+
+
+#: A write that takes no body at all.
+NO_BODY = "/api/oauth/requests/{request_id}/deny"
+
+
+def write_routes(client: TestClient) -> list[tuple[str, str]]:
+    """Every JSON write as (method, path template). A DELETE sends no body, and OAuth's two form
+    routes have a limit of their own."""
+    app: Any = client.app
+    return [
+        (method, route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        for method in sorted((route.methods or set()) & {"POST", "PUT", "PATCH"})
+        if route.path not in oauth_api.FORM_PATHS and route.path != NO_BODY
+    ]
+
+
+def test_a_write_reads_no_body_before_it_knows_who_is_asking(client: TestClient) -> None:
+    """A body that isn't JSON gets 401 without a session, so it was never read; only the open
+    writes read it and say so."""
+    routes = write_routes(client)
+    assert {path for _, path in routes} >= OPEN_WRITES
+    for method, path in routes:
+        url = path.replace("{day}", "0")
+        r = client.request(method, url, content="{", headers={"Content-Type": "application/json"})
+        want = (400, {"error": "json"}) if path in OPEN_WRITES else (401, {"error": "auth"})
+        assert (r.status_code, r.json()) == want, (method, path)
+
+
+def test_an_open_write_takes_only_a_small_body(client: TestClient) -> None:
+    """The open writes hold an email, a password or a link's token, so a few KiB hold them all."""
+    for method, path in write_routes(client):
+        if path not in OPEN_WRITES:
+            continue
+        big = json.dumps({"username": "a", "password": "x" * MAX_OPEN_BODY})
+        r = client.request(method, path, content=big, headers={"Content-Type": "application/json"})
+        assert (r.status_code, r.json()) == (413, {"error": "too-large"}), path
+
+
+def test_the_longest_email_and_password_still_sign_in(client: TestClient) -> None:
+    """The small body has room for the longest of each, every character escaped."""
+    email, password = "é" * auth.MAX_EMAIL, "é" * auth.MAX_PASSWORD
+    r = client.post("/api/auth/login", json={"username": email, "password": password})
+    assert (r.status_code, r.json()) == (401, {"error": "invalid"})
+
+
+def test_bodies_over_the_limit_are_refused(client: TestClient, config: Config) -> None:
+    sign_up(client, config)
+    big = json.dumps({"goals": "x" * MAX_BODY})
+    r = client.put("/api/settings", content=big, headers={"Content-Type": "application/json"})
     assert (r.status_code, r.json()) == (413, {"error": "too-large"})
 
 
-def test_a_chunked_body_over_a_mebibyte_is_refused(client: TestClient) -> None:
+def test_large_bodies_are_handled_one_at_a_time(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A body over LARGE_BODY waits until the one before it is answered, so the memory they take
+    doesn't add up. A small write doesn't wait for them."""
+    sign_up(client, config)
+    running = 0
+    most = {"large": 0, "small": 0}
+
+    def check(doc: Any) -> list[Any]:
+        nonlocal running
+        running += 1
+        most[doc["size"]] = max(most[doc["size"]], running)
+        time.sleep(0.1)
+        running -= 1
+        return []
+
+    monkeypatch.setattr(data, "programme_problems", check)
+
+    async def send(size: str, count: int) -> list[int]:
+        pad = "x" * (LARGE_BODY if size == "large" else 0)
+        async with AsyncClient(
+            transport=ASGITransport(client.app),
+            base_url=ORIGIN,
+            headers={"Origin": ORIGIN},
+            cookies=dict(client.cookies),
+        ) as http:
+            sends = [
+                http.post("/api/programmes/validate", json={"doc": {"size": size, "pad": pad}})
+                for _ in range(count)
+            ]
+            return [r.status_code for r in await asyncio.gather(*sends)]
+
+    assert asyncio.run(send("large", 4)) == [200] * 4
+    assert most["large"] == 1
+    assert asyncio.run(send("small", 4)) == [200] * 4
+    assert most["small"] > 1
+
+
+def test_a_chunked_body_over_the_limit_is_refused(client: TestClient) -> None:
     """No Content-Length to check up front, so the body's own size is checked after reading."""
 
     def chunks() -> Any:
@@ -208,12 +319,13 @@ def test_a_chunked_body_stops_being_read_at_the_limit(config: Config) -> None:
     }
     asyncio.run(app(scope, receive, send))
     assert sent[0]["status"] == 413
-    assert pulled <= 1025  # stopped just past 1 MiB, not after all 64 MiB
+    assert pulled <= MAX_OPEN_BODY // 1024 + 1  # stopped just past the limit, not after 64 MiB
 
 
-def test_deeply_nested_json_is_a_400(client: TestClient) -> None:
+def test_deeply_nested_json_is_a_400(client: TestClient, config: Config) -> None:
+    sign_up(client, config)
     deep = "[" * 100_000 + "]" * 100_000
-    r = client.post("/api/auth/login", content=deep, headers={"Content-Type": "application/json"})
+    r = client.put("/api/settings", content=deep, headers={"Content-Type": "application/json"})
     assert (r.status_code, r.json()) == (400, {"error": "json"})
     assert r.headers["cache-control"] == "no-store"
 
@@ -2218,7 +2330,7 @@ def padded_export(size: int) -> str:
 
 def test_an_import_may_be_up_to_six_mebibytes(client: TestClient, config: Config) -> None:
     """A full account (5 MiB quota) must round-trip through Export and Import, so /api/import
-    takes up to 6 MiB; every other write stays at 1 MiB."""
+    takes up to 6 MiB; every other write takes far less."""
     sign_up(client, config)
     r = post_import(client, padded_export(3 << 20))
     assert r.status_code == 200
@@ -2241,6 +2353,56 @@ def test_an_import_over_six_mebibytes_is_refused(client: TestClient, config: Con
     sign_up(client, config)
     r = post_import(client, padded_export(6 << 20))
     assert (r.status_code, r.json()) == (413, {"error": "too-large"})
+
+
+def test_an_import_has_a_limit_on_the_memory_it_takes_once_parsed(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_up(client, config)
+    sample = json.dumps(read_fixture("sample/export.json"))
+    size = parsed_size(sample, MAX_IMPORT_PARSED)
+    monkeypatch.setattr(app_module, "MAX_IMPORT_PARSED", size - 1)
+    r = post_import(client, sample)
+    assert (r.status_code, r.json()) == (413, {"error": "too-large"})
+    monkeypatch.setattr(app_module, "MAX_IMPORT_PARSED", size)
+    assert post_import(client, sample).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("text", "size"),
+    [
+        ("[]", 110),
+        ('{"a":[{}]}', 230 + 60 + 63 + 110 + 230),
+        ('["ab","cd"]', 110 + 8 + 2 * 64),
+        ("[1000,1.5,-7]", 110 + 2 * 8 + 3 * 32),
+        ("[null,true,false,7, 7 ,0]", 110 + 5 * 8),
+        # A key written again takes only its place.
+        ('[{"a":0},{"a" :0}]', 110 + 8 + 2 * 230 + 2 * 60 + 63),
+        # Each of many keys counts, whatever its value.
+        ('{"a":0,"b":0,"c":0}', 230 + 2 * 8 + 3 * (60 + 63)),
+        # Nothing inside a string counts as anything but its characters.
+        ('["0] [{ 12 \\" 0]"]', 110 + 60 + 16),
+        ('["é"]', 110 + 60 + 3 * 4),
+        ('["\\u00e9"]', 110 + 60 + 8 * 4),
+        ('["no end', 110 + 60 + 7),
+    ],
+)
+def test_the_parsed_size_counts_each_part_that_takes_memory(text: str, size: int) -> None:
+    assert parsed_size(text, 10_000) == size
+
+
+def test_the_parsed_size_stops_soon_after_the_most() -> None:
+    assert 1000 < parsed_size("[" * 1_000_000, 1000) < 1200
+
+
+def test_twenty_years_of_fifty_activities_is_under_that_limit() -> None:
+    """A week holds two lists for each activity, its marks and its counted sets."""
+    marks = {
+        f"item-{i}": [None, "great", "great-solid", None, "okay", None, None] for i in range(50)
+    }
+    counts = {f"item-{i}": [0, 3, 12, 0, 2, 0, 0] for i in range(50)}
+    weeks = {f"week-{i}": {"marks": marks, "counts": counts} for i in range(20 * 52)}
+    assert parsed_size(json.dumps(weeks), 2 * MAX_IMPORT_PARSED) < MAX_IMPORT_PARSED
 
 
 def test_sample_import_then_export_round_trips(client: TestClient, config: Config) -> None:

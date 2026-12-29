@@ -25,7 +25,8 @@ import json
 import math
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from contextlib import suppress
+from dataclasses import dataclass, field, replace
 from decimal import (
     ROUND_HALF_EVEN,
     ROUND_HALF_UP,
@@ -37,7 +38,7 @@ from decimal import (
     localcontext,
 )
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal, TypeGuard, cast
 
 from .types import TYPES
 from .validate import (
@@ -80,6 +81,11 @@ MAX_SPAN = 52
 MAX_DESCRIPTION = 2000
 MAX_PARAMS = 20
 MAX_ACTIVITIES = 30
+#: The most problems a check gives. A programme that is only over the week limits has fewer: at
+#: most one for each of four fields of each activity.
+MAX_PROBLEMS = 200
+#: A problem's path and message are cut to this: a key in them can be as long as the document.
+_MAX_PROBLEM_TEXT = 500
 MAX_KEY = 40
 MAX_PARAM_LABEL = 60
 MAX_UNIT = 20
@@ -275,6 +281,20 @@ class ProgrammeInvalid(ValueError):
         count = len(self.errors)
         noun = "problem" if count == 1 else "problems"
         super().__init__(f"{count} {noun}: " + "; ".join(str(e) for e in self.errors))
+
+
+def add_problem(errors: list[ProgrammeError], error: ProgrammeError) -> None:
+    """Append a problem. One past MAX_PROBLEMS stops the check instead: it raises
+    `ProgrammeInvalid` with those found, and a last one that says there are more."""
+    if len(errors) >= MAX_PROBLEMS:
+        more = f"there are more problems than these {MAX_PROBLEMS}. Fix these first."
+        errors.append(ProgrammeError("", more))
+        raise ProgrammeInvalid(errors)
+    errors.append(replace(error, path=_cut(error.path), message=_cut(error.message)))
+
+
+def _cut(text: str) -> str:
+    return text if len(text) <= _MAX_PROBLEM_TEXT else f"{text[:_MAX_PROBLEM_TEXT]}…"
 
 
 # ---- The parsed programme ----
@@ -603,7 +623,7 @@ class _Checker:
     check_ranges: bool = True
 
     def error(self, path: str, message: str, limit: Limit | None = None) -> None:
-        self.errors.append(ProgrammeError(path, message, limit))
+        add_problem(self.errors, ProgrammeError(path, message, limit))
 
     def unknown_keys(self, raw: Mapping[Any, Any], allowed: Sequence[str], path: str) -> None:
         for key in raw:
@@ -700,9 +720,10 @@ class _Checker:
         if not isinstance(raw, Mapping):
             self.error("params", "give the parameters as an object.")
             return params
-        self.known = set()
         if len(raw) > MAX_PARAMS:
             self.error("params", f"a programme has at most {MAX_PARAMS} parameters.")
+            return params
+        self.known = set()
         for key, value in raw.items():
             path = json_path("params", key)
             if not isinstance(key, str) or not KEY_RE.fullmatch(key):
@@ -749,9 +770,8 @@ class _Checker:
 
     def activities(self, doc: Mapping[str, Any], kind: Kind | None) -> list[_Draft]:
         raw = doc.get("activities")
-        if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_ACTIVITIES:
+        if not _countable(raw):
             self.error("activities", f"give 1 to {MAX_ACTIVITIES} activities.")
-        if not isinstance(raw, list):
             return []
         drafts: list[_Draft] = []
         first: dict[str, int] = {}
@@ -910,8 +930,12 @@ class _Checker:
         if not isinstance(raw, list):
             self.error("overrides", "give a list of overrides.")
             return []
+        # A week has at most one, so more than this can't all be right.
+        if len(raw) > MAX_WEEKS:
+            self.error("overrides", f"a programme has at most {MAX_WEEKS} overrides.")
+            return []
         acts = {d.key: d for d in reversed(drafts) if d.key is not None}
-        check_keys = isinstance(doc.get("activities"), list)
+        check_keys = _countable(doc.get("activities"))
         owner: dict[int, int] = {}
         parsed: list[Override] = []
         for i, item in enumerate(raw):
@@ -942,6 +966,9 @@ class _Checker:
         if not isinstance(raw, list) or not raw:
             self.error(f"{path}.weeks", "give a list of programme weeks.")
             return []
+        if len(raw) > MAX_WEEKS:
+            self.error(f"{path}.weeks", f"give at most {MAX_WEEKS} weeks.")
+            return []
         weeks: list[int] = []
         for j, value in enumerate(raw):
             week = whole_in(value, 1, last)
@@ -971,6 +998,9 @@ class _Checker:
         changes: dict[str, dict[Field, OverrideValue]] = {}
         if not isinstance(raw, Mapping) or not raw:
             self.error(path, f'give the activities it changes, by key or "{ALL}".')
+            return changes
+        if len(raw) > MAX_ACTIVITIES + 1:
+            self.error(path, f'give at most {MAX_ACTIVITIES} activities and "{ALL}".')
             return changes
         for key, fields in raw.items():
             where = json_path(path, key)
@@ -1017,6 +1047,11 @@ class _Checker:
             self.error(path, f"give {rule.domain}, or a scale.")
             return None
         return rule.name, n
+
+
+def _countable(activities: object) -> TypeGuard[list[Any]]:
+    """Whether a document's activities are a list of a length the format takes."""
+    return isinstance(activities, list) and 1 <= len(activities) <= MAX_ACTIVITIES
 
 
 def fits_rate(n: Decimal) -> bool:
@@ -1154,9 +1189,11 @@ def resolve_activity(
 
 
 def check_programme(doc: object) -> list[ProgrammeError]:
-    """Every problem with a document, in document order; [] when it is a valid programme."""
+    """Every problem with a document, in document order; [] when it is a valid programme. Past
+    MAX_PROBLEMS, the first of them and a last one that says there are more."""
     checker = _Checker()
-    checker.document(doc)
+    with suppress(ProgrammeInvalid):
+        checker.document(doc)
     return checker.errors
 
 
@@ -1396,6 +1433,7 @@ def _override_schema(kind: Kind) -> dict[str, Any]:
             "weeks": {
                 "type": "array",
                 "minItems": 1,
+                "maxItems": MAX_WEEKS,
                 "uniqueItems": True,
                 "items": {"type": "integer", "minimum": 1, "maximum": MAX_WEEKS},
             },
@@ -1403,6 +1441,7 @@ def _override_schema(kind: Kind) -> dict[str, Any]:
             "activities": {
                 "type": "object",
                 "minProperties": 1,
+                "maxProperties": MAX_ACTIVITIES + 1,
                 "propertyNames": {"pattern": rf"^(\{ALL}|{KEY_PATTERN})$"},
                 "additionalProperties": fields,
             },
@@ -1490,7 +1529,7 @@ def programme_schema() -> dict[str, Any]:
                 "additionalProperties": {"$ref": "#/$defs/param"},
             },
             "activities": {"type": "array", "minItems": 1, "maxItems": MAX_ACTIVITIES},
-            "overrides": {"type": "array"},
+            "overrides": {"type": "array", "maxItems": MAX_WEEKS},
         },
         "allOf": by_kind,
         "$defs": defs,

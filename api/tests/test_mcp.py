@@ -5,7 +5,9 @@ guard exemption that widened past /api/mcp fails here (docs/api.md §3.1)."""
 import copy
 import json
 import sqlite3
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any
@@ -15,12 +17,12 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from tracker_api import auth, data, edits, insights, mcp_server, oauth
-from tracker_api.app import MAX_BODY, create_app
+from tracker_api.app import LARGE_BODY, MAX_BODY, create_app
 from tracker_api.config import Config
 from tracker_api.data import create_tracker, end_tracker, put_settings
 from tracker_api.edits import new_id
 from tracker_api.mcp_server import MCP_PATH, OUT_OF_RANGE, caller
-from tracker_api.programme import FORMAT, check_programme, programme_schema
+from tracker_api.programme import FORMAT, ProgrammeError, check_programme, programme_schema
 from tracker_api.programme_replay import CHANGE_KEYS, CHANGE_TYPES
 
 from .conftest import ORIGIN, START, Clock
@@ -313,7 +315,7 @@ def test_content_type_is_left_to_the_sdk(agent: TestClient, token: str) -> None:
     assert (r.status_code, r.json()) == (415, {"error": "content-type"})
 
 
-def test_a_body_over_a_mebibyte_gets_413(agent: TestClient, token: str) -> None:
+def test_a_body_over_the_limit_gets_413(agent: TestClient, token: str) -> None:
     padding = "x" * MAX_BODY
     body = {"jsonrpc": "2.0", "id": 1, "method": "ping", "params": {"pad": padding}}
     sent = {"Accept": ACCEPT, "Authorization": f"Bearer {token}"}
@@ -321,7 +323,7 @@ def test_a_body_over_a_mebibyte_gets_413(agent: TestClient, token: str) -> None:
     assert (r.status_code, r.json()) == (413, {"error": "too-large"})
 
 
-def test_a_chunked_body_over_a_mebibyte_is_cut_off(agent: TestClient, token: str) -> None:
+def test_a_chunked_body_over_the_limit_is_cut_off(agent: TestClient, token: str) -> None:
     """No Content-Length for the guard, so the SDK's own limit, set to the same size, stops it."""
 
     def chunks() -> Iterator[bytes]:
@@ -337,6 +339,53 @@ def test_a_chunked_body_over_a_mebibyte_is_cut_off(agent: TestClient, token: str
     }
     r = agent.post(MCP_PATH, content=chunks(), headers=sent)
     assert r.status_code == 413
+
+
+def test_large_calls_are_handled_one_at_a_time(
+    agent: TestClient, writer: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As REST's large bodies are, so the memory they take doesn't add up. A small call doesn't
+    wait for them."""
+    running = 0
+    most = {"large": 0, "small": 0}
+
+    def check(doc: Any) -> list[Any]:
+        nonlocal running
+        running += 1
+        most[doc["size"]] = max(most[doc["size"]], running)
+        time.sleep(0.1)
+        running -= 1
+        return [ProgrammeError("", "no.")]
+
+    monkeypatch.setattr(data, "programme_problems", check)
+
+    def send(size: str) -> int:
+        doc = {"size": size, "pad": "x" * (LARGE_BODY if size == "large" else 0)}
+        params = {"name": "save_programme", "arguments": {"doc": doc}}
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+        sent = {"Accept": ACCEPT, "Authorization": f"Bearer {writer}"}
+        return agent.post(MCP_PATH, json=body, headers=sent).status_code
+
+    # One nobody signed in for is refused without a turn.
+    taken = 0
+
+    def collect() -> int:
+        nonlocal taken
+        taken += 1
+        return 0
+
+    monkeypatch.setattr("tracker_api.app.gc.collect", collect)
+    pad = json.dumps({"pad": "x" * LARGE_BODY})
+    sent = {"Accept": ACCEPT, "Authorization": "Bearer trk_no", "Content-Type": "application/json"}
+    assert agent.post(MCP_PATH, content=pad, headers=sent).status_code == 401
+    assert taken == 0
+
+    for size in ("large", "small"):
+        with ThreadPoolExecutor(4) as pool:
+            assert list(pool.map(send, [size] * 4)) == [200] * 4
+    assert taken == 4
+    assert most["large"] == 1
+    assert most["small"] > 1
 
 
 @pytest.mark.parametrize("method", ["GET", "DELETE", "PUT", "HEAD"])

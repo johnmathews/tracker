@@ -1,9 +1,12 @@
 """The HTTP layer: routes, the write checks, and error mapping (docs/api.md §3)."""
 
+import asyncio
+import gc
 import logging
+import re
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
 from typing import Annotated, Any
 
@@ -11,8 +14,11 @@ from anthropic import AsyncAnthropic
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import Message as AsgiMessage
 
 from . import ask, auth, data, oauth, oauth_api, outbox, seed, work
 from .backup import BackupThread, migrate_with_copy
@@ -51,14 +57,80 @@ from .validate import (
 
 #: The package's logger; `create_app_from_env` gives it a handler.
 log = logging.getLogger("tracker_api")
-MAX_BODY = 1 << 20
-#: An import file may hold a whole account (the 5 MiB quota) with room for JSON's overhead, so
-#: /api/import alone takes up to 6 MiB; every other write stays at MAX_BODY.
+#: The most a write's body may hold (K463). The largest thing one carries is a programme document,
+#: 128 KiB as stored; an agent may send it as a string with every letter escaped, about 3.5 times
+#: that. A parsed body takes up to 25 times its size in memory, and the container has 192 MiB.
+MAX_BODY = 512 << 10
+#: The most a sign-in write's body may hold: those routes take one from anybody.
+MAX_OPEN_BODY = 8 << 10
+OPEN_PATHS = ("/api/auth/", "/api/invites/", "/api/oauth/requests/")
+#: An import file may hold a whole account (the 5 MiB quota) with room for JSON's overhead.
 MAX_IMPORT_BODY = 6 << 20
+#: The most memory an import file may take once parsed, as `parsed_size` counts it. Fifty
+#: activities marked and counted every week for twenty years come to 37 MB.
+MAX_IMPORT_PARSED = 42_000_000
+#: A body over this is parsed and handled one at a time, so the memory they take doesn't add up.
+LARGE_BODY = 32 << 10
+
+
+#: The parts of a JSON text that take memory of their own: a string (with the colon after it when
+#: it is a key), a list, an object, and a number of more than one character. A string is read whole,
+#: so nothing inside it counts, and one with no end runs to the end of the text.
+_PART = re.compile(r'("(?:[^"\\]|\\.)*+"?)(\s*+:)?|(\[)|(\{)|[-\d][-+.\deE]++', re.DOTALL)
+
+
+def parsed_size(text: str, most: int) -> int:
+    """About how many bytes a JSON text takes once parsed, counted before it is. It stops soon after
+    `most`. A key is held once however often it is written, as Python does."""
+    size = 8 * text.count(",")
+    keys: set[str] = set()
+    for part in _PART.finditer(text):
+        if size > most:
+            break
+        string, key, a_list, an_object = part.groups()
+        if string is None:
+            size += 110 if a_list else 230 if an_object else 32
+            continue
+        if key:
+            size += 60
+            if string in keys:
+                continue
+            keys.add(string)
+        # One character outside Latin makes every character of its string wider.
+        wide = not string.isascii() or "\\u" in string
+        size += 60 + len(string) * (4 if wide else 1)
+    return size
+
+
+class LargeCalls:
+    """Takes a turn for an agent's large call. The SDK calls it once the token is checked and the
+    whole body has been read, so nobody holds the turn while sending one."""
+
+    def __init__(
+        self, app: ASGIApp, turn: Callable[[int], AbstractAsyncContextManager[None]]
+    ) -> None:
+        self.app = app
+        self.turn = turn
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        first: AsgiMessage | None = await receive()
+
+        async def replay() -> AsgiMessage:
+            nonlocal first
+            if first is None:
+                return await receive()
+            message, first = first, None
+            return message
+
+        assert first is not None
+        async with self.turn(len(first.get("body", b""))):
+            await self.app(scope, replay, send)
 
 
 def body_limit(path: str) -> int:
-    return MAX_IMPORT_BODY if path == "/api/import" else MAX_BODY
+    if path == "/api/import":
+        return MAX_IMPORT_BODY
+    return MAX_OPEN_BODY if path.startswith(OPEN_PATHS) else MAX_BODY
 
 
 WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -151,7 +223,24 @@ def create_app(
         # The key is passed explicitly, so the SDK reads no credentials from the environment.
         ask_client = AsyncAnthropic(api_key=config.anthropic_api_key)
 
+    one_large = asyncio.Semaphore(1)
+    imports = asyncio.Semaphore(1)
+
+    @asynccontextmanager
+    async def turn(size: int) -> AsyncIterator[None]:
+        """Held while a body is parsed and its write runs. One over LARGE_BODY waits for the one
+        before. A refused request's exception keeps its parsed body until a garbage collection, so
+        what the last one left goes first."""
+        if size <= LARGE_BODY:
+            yield
+            return
+        async with one_large:
+            gc.collect()
+            yield
+
     mcp = build_mcp(config, MAX_BODY)
+    limiter = mcp.server.session_manager.asgi_app
+    limiter.app = LargeCalls(limiter.app, turn)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -324,29 +413,6 @@ def create_app(
 
     Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
 
-    async def body_text(request: Request) -> str:
-        # Counted as it arrives: a chunked body has no Content-Length for the guard to check, and
-        # reading it whole first would let one request exhaust the container's memory.
-        raw = bytearray()
-        limit = body_limit(request.url.path)
-        async for chunk in request.stream():
-            raw += chunk
-            if len(raw) > limit:
-                raise ApiError(413, "too-large")
-        try:
-            # utf-8-sig drops a byte-order mark, as the browser's File.text() does.
-            return raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            raise ApiError(400, "json") from None
-
-    async def json_object(text: Annotated[str, Depends(body_text)]) -> dict[str, Any]:
-        parsed = parse_json(text)
-        if not isinstance(parsed, dict):
-            raise ApiError(400, "json")
-        return parsed
-
-    Body = Annotated[dict[str, Any], Depends(json_object)]
-
     def set_session_cookie(response: Response, token: str, guest_until: int | None = None) -> None:
         """The session cookie, kept `session_days`, or for a guest only until it ends (§4)."""
         max_age = config.session_days * auth.DAY
@@ -377,6 +443,52 @@ def create_app(
         return user
 
     User = Annotated[auth.SessionUser, Depends(current_user)]
+
+    async def body_text(request: Request) -> str:
+        # Counted as it arrives: a chunked body has no Content-Length for the guard to check, and
+        # reading it whole first would let one request exhaust the container's memory.
+        raw = bytearray()
+        limit = body_limit(request.url.path)
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > limit:
+                raise ApiError(413, "too-large")
+        try:
+            # utf-8-sig drops a byte-order mark, as the browser's File.text() does.
+            return raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise ApiError(400, "json") from None
+
+    def json_object(text: str) -> dict[str, Any]:
+        parsed = parse_json(text)
+        if not isinstance(parsed, dict):
+            raise ApiError(400, "json")
+        return parsed
+
+    async def open_json(request: Request) -> dict[str, Any]:
+        return json_object(await body_text(request))
+
+    async def signed_in_json(request: Request, _: User) -> AsyncIterator[dict[str, Any]]:
+        text = await body_text(request)
+        async with turn(len(text)):
+            yield json_object(text)
+
+    async def import_text(request: Request, user: User) -> AsyncIterator[str]:
+        need_member(user)
+        # One file at a time from here: unread, the next one takes no memory while it waits. nginx
+        # reads a whole body before it passes it on, so a slow sender doesn't hold this.
+        async with imports:
+            text = await body_text(request)
+            if await run_in_threadpool(parsed_size, text, MAX_IMPORT_PARSED) > MAX_IMPORT_PARSED:
+                raise ApiError(413, "too-large")
+            async with turn(len(text)):
+                yield text
+
+    # A write's body. `Body` needs a session, checked before any of the body is read. `OpenBody`
+    # is for the writes anybody may send. "function" gives the turn back once the route returns,
+    # so an answer Ask streams doesn't hold it.
+    Body = Annotated[dict[str, Any], Depends(signed_in_json, scope="function")]
+    OpenBody = Annotated[dict[str, Any], Depends(open_json)]
 
     def strings(body: dict[str, Any], *names: str) -> list[str]:
         values = [body.get(n) for n in names]
@@ -434,7 +546,7 @@ def create_app(
 
     @app.post("/api/auth/login")
     def login(
-        body: Body, response: Response, background: BackgroundTasks, conn: Conn
+        body: OpenBody, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         username, password = strings(body, "username", "password")
         who = auth.login(conn, config, username, password)
@@ -445,7 +557,7 @@ def create_app(
 
     @app.post("/api/auth/signup")
     def signup(
-        body: Body, response: Response, background: BackgroundTasks, conn: Conn
+        body: OpenBody, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         email, password = strings(body, "email", "password")
         uid = auth.signup(conn, config, email, password)
@@ -454,7 +566,7 @@ def create_app(
         return account(conn, uid)
 
     @app.post("/api/auth/guest", status_code=201)
-    def guest(_: Body, response: Response, conn: Conn) -> dict[str, Any]:
+    def guest(_: OpenBody, response: Response, conn: Conn) -> dict[str, Any]:
         """A guest account filled with the demo data, and its session (§4). The account, its seed
         and its session commit together, so a failure part way leaves no guest behind."""
         with transaction(conn):
@@ -486,7 +598,7 @@ def create_app(
         return account(conn, user.id)
 
     @app.post("/api/auth/logout", status_code=204)
-    def logout(_: Body, request: Request, response: Response, conn: Conn) -> None:
+    def logout(_: OpenBody, request: Request, response: Response, conn: Conn) -> None:
         """Ends this session. A guest's sign-out deletes the guest, since nobody could reach it
         again (§4)."""
         token = request.cookies.get(config.cookie_name)
@@ -565,7 +677,7 @@ def create_app(
         }
 
     @app.post("/api/auth/forgot", status_code=202)
-    def forgot(body: Body, background: BackgroundTasks, conn: Conn) -> dict[str, str]:
+    def forgot(body: OpenBody, background: BackgroundTasks, conn: Conn) -> dict[str, str]:
         need_mail()
         (email,) = strings(body, "email")
         message = outbox.reset(conn, config, email)
@@ -574,7 +686,7 @@ def create_app(
         return {}
 
     @app.post("/api/auth/confirm")
-    def confirm(body: Body, request: Request, conn: Conn) -> dict[str, Any]:
+    def confirm(body: OpenBody, request: Request, conn: Conn) -> dict[str, Any]:
         """Anyone may use a link, signed in or out, but not from a live guest's session (§4)."""
         session = request.cookies.get(config.cookie_name)
         if session and auth.session_guest(conn, config, session):
@@ -591,7 +703,7 @@ def create_app(
         return {}
 
     @app.post("/api/invites/lookup")
-    def lookup(body: Body, conn: Conn) -> dict[str, str]:
+    def lookup(body: OpenBody, conn: Conn) -> dict[str, str]:
         (token,) = strings(body, "token")
         info = auth.link_info(conn, config, token)
         if info is None:
@@ -600,7 +712,7 @@ def create_app(
 
     @app.post("/api/invites/redeem")
     def redeem(
-        body: Body, response: Response, background: BackgroundTasks, conn: Conn
+        body: OpenBody, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         token, password = strings(body, "token", "password")
         who = auth.redeem(conn, config, token, password)
@@ -805,8 +917,9 @@ def create_app(
         return file
 
     @app.post("/api/import")
-    def import_(text: Annotated[str, Depends(body_text)], user: User, conn: Conn) -> dict[str, Any]:
-        need_member(user)
+    def import_(
+        text: Annotated[str, Depends(import_text, scope="function")], user: User, conn: Conn
+    ) -> dict[str, Any]:
         try:
             # A file from before details had weeks puts a tracker's documents at this week when
             # the tracker has no plans or log (D3).
@@ -1233,7 +1346,7 @@ def create_app(
         app,
         config,
         oauth.ClientResolver(config.oauth_client_hosts, config.clock, fetch),
-        oauth_api.Routing(conn=get_conn, user=current_user, body=json_object, fail=ApiError),
+        oauth_api.Routing(conn=get_conn, user=current_user, body=open_json, fail=ApiError),
     )
 
     # The exact path: a Mount would answer `/api/mcp` with a 307 to `/api/mcp/`, whose Location

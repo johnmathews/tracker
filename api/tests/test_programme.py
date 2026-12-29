@@ -17,7 +17,12 @@ from jsonschema import Draft202012Validator
 from tracker_api import validate
 from tracker_api.programme import (
     FORMAT,
+    MAX_ACTIVITIES,
+    MAX_KEY,
+    MAX_PARAMS,
+    MAX_PROBLEMS,
     MAX_REPS,
+    MAX_WEEKS,
     SCHEMA_PATH,
     Limit,
     ProgrammeError,
@@ -650,6 +655,111 @@ def test_weeks_outside_the_programme_are_refused(programme_week: int, activity_w
         expand_activity(
             resolved, "squat", programme_week=programme_week, activity_week=activity_week
         )
+
+
+# ---- The check stops at the format's limits ----
+
+
+@pytest.mark.parametrize("count", [0, MAX_ACTIVITIES + 1, 5000])
+def test_the_wrong_number_of_activities_is_the_one_problem(count: int) -> None:
+    """The activities past the count aren't read, and an override that names one of them is no
+    second problem."""
+    doc = spec_example()
+    doc["activities"] = [{}] * count
+    assert errors_of(doc) == [("activities", "give 1 to 30 activities.")]
+
+
+def test_too_many_parameters_are_the_one_problem() -> None:
+    doc = spec_example()
+    doc["params"] |= {f"p{i}": {} for i in range(MAX_PARAMS)}
+    assert errors_of(doc) == [("params", "a programme has at most 20 parameters.")]
+
+
+def test_a_programme_has_at_most_one_override_for_each_week_it_can_have() -> None:
+    doc = spec_example()
+    doc["overrides"] = [{}] * (MAX_WEEKS + 1)
+    assert errors_of(doc) == [("overrides", "a programme has at most 156 overrides.")]
+
+
+def test_an_override_names_at_most_the_weeks_a_programme_can_have() -> None:
+    doc = spec_example()
+    doc["overrides"] = [{"weeks": [4] * (MAX_WEEKS + 1), "activities": {"*": {"sets": 2}}}]
+    assert errors_of(doc) == [("overrides[0].weeks", "give at most 156 weeks.")]
+
+
+def test_an_override_changes_at_most_the_activities_a_programme_can_have() -> None:
+    doc = spec_example()
+    many = {f"a{i}": {"sets": 2} for i in range(MAX_ACTIVITIES + 2)}
+    doc["overrides"] = [{"weeks": [4], "activities": many}]
+    assert errors_of(doc) == [("overrides[0].activities", 'give at most 30 activities and "*".')]
+
+
+def test_every_week_can_have_an_override_that_names_every_activity() -> None:
+    """The counts refuse nothing the format allows."""
+    activities = [{"key": f"a{i}", "name": f"A {i}", "sets": 3} for i in range(MAX_ACTIVITIES)]
+    each = {"*": {"sets": 2}} | {a["key"]: {"sets": 1} for a in activities}
+    doc = {
+        "format": FORMAT,
+        "name": "Full",
+        "kind": "strength",
+        "weeks": MAX_WEEKS,
+        "activities": activities,
+        "overrides": [{"weeks": [w], "activities": each} for w in range(1, MAX_WEEKS + 1)],
+    }
+    assert check_programme(doc) == []
+
+
+def test_the_check_gives_the_first_problems_and_says_there_are_more() -> None:
+    doc = {**spec_example(), **{f"extra-{i}": i for i in range(MAX_PROBLEMS + 50)}}
+    errors = check_programme(doc)
+    assert len(errors) == MAX_PROBLEMS + 1
+    assert errors[0].path == "extra-0"
+    assert errors[-1] == ProgrammeError(
+        "", f"there are more problems than these {MAX_PROBLEMS}. Fix these first."
+    )
+    with pytest.raises(ProgrammeInvalid) as raised:
+        parse_programme(doc)
+    assert list(raised.value.errors) == errors
+
+
+def test_parameter_values_stop_at_the_same_number_of_problems() -> None:
+    given = {f"extra-{i}": 1 for i in range(MAX_PROBLEMS + 50)}
+    with pytest.raises(ProgrammeInvalid) as raised:
+        resolve(parse_programme(spec_example()), given)
+    assert len(raised.value.errors) == MAX_PROBLEMS + 1
+
+
+def test_a_full_programme_over_a_limit_in_every_field_gives_each_problem() -> None:
+    """The builder marks every week over a limit (S2), so the most fields a programme can have
+    must fit under the number of problems."""
+    rising = {"start": 1, "add": 20, "step": 1}
+    fields = {"sets": rising, "reps": {"start": 1000, "add": 1}, "weight": {"start": 500, "add": 1}}
+    activities = [
+        {"key": f"a{i}", "name": f"A {i}", "target": {"start": 7, "add": 1}, **fields}
+        for i in range(MAX_ACTIVITIES)
+    ]
+    doc = {
+        "format": FORMAT,
+        "name": "Over",
+        "kind": "strength",
+        "weeks": 8,
+        "activities": activities,
+    }
+    errors = check_programme(doc)
+    assert len(errors) == 4 * MAX_ACTIVITIES
+    assert all(e.limit is not None for e in errors)
+
+
+def test_a_long_key_is_cut_short_in_its_problem() -> None:
+    key = "k" * 10_000
+    doc = spec_example()
+    doc[key] = 1
+    doc["overrides"] = [{"weeks": [4], "activities": {key: {"sets": 2}}}]
+    top, override = check_programme(doc)
+    assert top.path.startswith("k" * MAX_KEY) and top.path.endswith("…")
+    assert override.path.startswith("overrides[0].activities.kkk")
+    assert override.message.startswith("there is no activity called kkk")
+    assert all(len(text) <= 501 for e in (top, override) for text in (e.path, e.message))
 
 
 # ---- Week limits, for the builder's draft (docs/specs/2026-11-20-programme-builder.md S2) ----

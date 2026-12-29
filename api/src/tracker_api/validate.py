@@ -2026,6 +2026,27 @@ def _reject_constant(name: str) -> None:
     raise ValueError(name)
 
 
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+_SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")
+
+
+def _has_surrogate(parsed: object) -> bool:
+    """Whether any text in parsed JSON, a key included, holds a lone surrogate. An escaped pair has
+    been read as the one character it stands for."""
+    left = [parsed]
+    while left:
+        v = left.pop()
+        if isinstance(v, str):
+            if _SURROGATE.search(v):
+                return True
+        elif isinstance(v, list):
+            left.extend(v)
+        elif isinstance(v, dict):
+            left.extend(v)
+            left.extend(v.values())
+    return False
+
+
 def parse_json(text: str) -> object:
     """`JSON.parse`, which has no NaN or Infinity; None for anything that is not JSON.
 
@@ -2035,8 +2056,10 @@ def parse_json(text: str) -> object:
     """
     try:
         parsed = json.loads(text, parse_constant=_reject_constant)
-        json.dumps(parsed, ensure_ascii=False).encode("utf-8")
     except (ValueError, RecursionError):
+        return None
+    # Only an escape can make one, or text that never was UTF-8.
+    if (_SURROGATE_ESCAPE.search(text) or _SURROGATE.search(text)) and _has_surrogate(parsed):
         return None
     return parsed
 
