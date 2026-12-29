@@ -384,7 +384,8 @@ The API logs `backup written: fitness-YYYYMMDD.db` once a day and `backup failed
 site stays up either way, so the first line needs an alert in Grafana (K470). It fires when a day's copy fails, and
 when the API or its backup thread has stopped.
 
-The rule is added by hand, on the Loki datasource:
+The rule is live since 2026-12-29 as "Tracker: no daily backup", and sends to Pushover. Its export and notes are in the
+home-server repo (`documentation/grafana-alerting.md`, note 29). It runs on the Loki datasource:
 
 - **Query** (instant): `sum(count_over_time({service_name="fitness-api"} |= "backup written" [26h])) or vector(0)`
 - **Condition:** the last value is below 1
