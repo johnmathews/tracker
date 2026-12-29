@@ -41,41 +41,26 @@ import { PageDialog } from '@/components/ui/dialog'
 import { dismissConfirm } from '@/composables/useConfirm'
 import { IMPORT_ANSWER, type ImportAnswer } from '@/composables/importAnswer'
 import { OPEN_KEEP_ACCOUNT } from '@/composables/keepAccount'
+import { useAccountLook } from '@/composables/accountLook'
+import { useAppKeys } from '@/composables/appKeys'
+import { useLinkScreens } from '@/composables/linkScreens'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useStaysOnShow } from '@/composables/staysOnShow'
+import { useSyncTriggers } from '@/composables/syncTriggers'
 import {
   currentTracker,
-  focusHeading,
   focusOnScreen,
-  restOnScreen,
-  holdTracker,
   restOnTracker,
-  screenInView,
   sprintToScreen,
-  trackerInView,
   useScreenSprint,
 } from '@/composables/screenSprint'
-import { closeDialog, dialogForKey, dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
-import { FOLDED, SHORT } from '@/lib/folded'
-import { shortcutList } from '@/lib/shortcutList'
+import { FOLDED } from '@/lib/folded'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
-import { useEscapeBack } from '@/composables/escapeBack'
-import { holdRing } from '@/composables/focusRing'
-import {
-  openSidebarByKey,
-  sidebarHasFocus,
-  sidebarReturn,
-  sidebarToggle,
-} from '@/composables/sidebar'
-import { isDark } from '@/lib/theme'
-import { playEditBarMotion } from '@/lib/editBarMotion'
-import { forgetViewRows, rememberViewRows } from '@/lib/viewRows'
+import { sidebarToggle } from '@/composables/sidebar'
+import { forgetViewRows } from '@/lib/viewRows'
 import { useAskStore } from '@/stores/ask'
 import {
-  CUSTOMISE_TRACKERS_HREF,
-  ASK_HREF,
   HOME_HREF,
-  NEW_TRACKER_HREF,
-  PROGRAMMES_HREF,
   isCustomiseTrackersHash,
   isItemHash,
   isNewTrackerHash,
@@ -99,8 +84,8 @@ import {
   parseSettingsHash,
   parseWorkHash,
   resetEntry,
-  settingsHref,
   type ItemRoute,
+  type Page,
 } from '@/lib/routes'
 import { itemExists, useItemSource } from '@/composables/itemSource'
 import ItemPage from '@/components/ItemPage.vue'
@@ -126,35 +111,12 @@ useAskStore()
 // shows their cached data straight away instead of flashing the sign-in screen.
 void session.init()
 
-/** An invite or reset link (`#/invite/<token>`, `#/reset/<token>`): its token, else null. */
-function linkToken(): string | null {
-  return /^#\/(?:invite|reset)\/([A-Za-z0-9_-]+)$/.exec(location.hash)?.[1] ?? null
-}
-const link = ref(linkToken())
-/** `#/signup`, the create-an-account form: shown only while nobody is signed in. */
-function isSignup(): boolean {
-  return location.hash === '#/signup'
-}
-const signup = ref(isSignup())
-/** `#/forgot`, the ask-for-a-reset-link form: shown only while nobody is signed in. */
-function isForgot(): boolean {
-  return location.hash === '#/forgot'
-}
-const forgot = ref(isForgot())
-/** A confirm-your-email link (`#/confirm/<token>`): its token, else null. Works signed in or out. */
-function confirmToken(): string | null {
-  return /^#\/confirm\/([A-Za-z0-9_-]+)$/.exec(location.hash)?.[1] ?? null
-}
-const confirmLink = ref(confirmToken())
-/**
- * The connect screen's address (`#/connect/<id>`, from the API's `/api/oauth/authorize`): the
- * pending request's id, else null. A link route like the confirm link: it shows signed in or out,
- * and a sign-out doesn't drop it, so a person arriving from Claude never loses the request (F10).
- */
-function connectRequest(): string | null {
-  return /^#\/connect\/([A-Za-z0-9_-]+)$/.exec(location.hash)?.[1] ?? null
-}
-const connectId = ref(connectRequest())
+const links = useLinkScreens()
+const { link, signup, forgot, confirmLink, connectId } = links
+/** Signed in, with no link's screen in front. */
+const signedInHere = computed(() => session.status === 'signed-in' && !links.inFront.value)
+
+const { reducedMotion, shortScreen } = useAccountLook()
 
 /**
  * The page an address asks for: Settings at `#/settings` and its tabs' `#/settings/<tab>` (K119),
@@ -167,17 +129,6 @@ const connectId = ref(connectRequest())
  * tracker (K322), Customise trackers (`#/customise-trackers`, K431), Settings and Profile (K339) on a laptop; folded (a phone, an iPad held upright)
  * each stays a page.
  */
-type Page =
-  | 'planner'
-  | 'settings'
-  | 'profile'
-  | 'ask'
-  | 'new-tracker'
-  | 'customise-trackers'
-  | 'programmes'
-  | 'programme'
-  | 'builder'
-  | 'work'
 function pageFor(hash: string): Page {
   if (parseSettingsHash(hash)) return 'settings'
   if (isProgrammesHash(hash)) return 'programmes'
@@ -293,11 +244,7 @@ function onHash(): void {
   // opened: only a new one takes the marks below, from the page it was opened from.
   const fresh = !entrySeen()
   homeward = takeHome()
-  link.value = linkToken()
-  confirmLink.value = confirmToken()
-  connectId.value = connectRequest()
-  signup.value = isSignup()
-  forgot.value = isForgot()
+  links.read()
   if (isItemHash(location.hash) && !parseItemHash(location.hash)) dropHash()
   closing = false
   const before = page.value
@@ -386,13 +333,7 @@ const sheet = computed<Sheet | null>(() =>
           : pageSheet.value,
 )
 const sheetOpen = computed(
-  () =>
-    sheet.value !== null &&
-    session.status === 'signed-in' &&
-    !link.value &&
-    !confirmLink.value &&
-    !connectId.value &&
-    (sync.loaded || pageSheet.value !== null),
+  () => sheet.value !== null && signedInHere.value && (sync.loaded || pageSheet.value !== null),
 )
 /** An activity's page or the new one: the compact modal in the account's section look (K330). */
 const activitySheet = computed(() => sheet.value === 'item' || sheet.value === 'new')
@@ -638,117 +579,17 @@ watchEffect(() => {
   if (trackers.has(newSection.value) && !trackers.isProgramme(newSection.value)) return
   dropSheet()
 })
-/** Drop the token from the address bar and history, where a used or dead one has no place. */
-function forgetToken(): void {
-  history.replaceState(null, '', location.pathname + location.search)
-}
-function closeLink(): void {
-  forgetToken()
-  link.value = null
-}
-function closeConfirm(): void {
-  forgetToken()
-  confirmLink.value = null
-}
-function closeConnect(): void {
-  forgetToken()
-  connectId.value = null
-}
-function closeSignup(): void {
-  history.replaceState(null, '', location.pathname + location.search)
-  signup.value = false
-}
-function closeForgot(): void {
-  history.replaceState(null, '', location.pathname + location.search)
-  forgot.value = false
-}
-// Signed in, by this form or otherwise, the address no longer names a screen that applies.
-watch(
-  () => session.status === 'signed-in' && (signup.value || forgot.value),
-  (stale) => {
-    if (!stale) return
-    if (signup.value) closeSignup()
-    if (forgot.value) closeForgot()
-  },
-  { immediate: true },
-)
-
-// Edit plan on or off keeps the tracker on show (K115): the bar docks or hides, so the same scroll
-// position would land partway into the tracker before. The screen is noted the moment the mode
-// flips, before anything re-renders, and the page rests on its top once the new layout is in.
-// Opening Edit plan also notes each tracker's row height in the view, which Edit plan keeps
-// (K281, src/lib/viewRows.ts).
-let onShow: HTMLElement | null = null
-// Where the tracker on show (or the page) sat on screen before the switch, for the bar's motion.
-let shownTop: number | null = null
-/** What the eye follows through the switch: the tracker on show's heading, or the page. */
-function shownMark(): HTMLElement | null {
-  const screen = onShow?.isConnected ? onShow : null
-  return screen?.querySelector<HTMLElement>('h2') ?? screen ?? mainEl.value
-}
-watch(
-  () => store.configMode,
-  (entering) => {
-    if (entering && document.documentElement.matches('.planner-screens')) rememberViewRows()
-    else if (!entering) forgetViewRows()
-    onShow = document.documentElement.matches('.planner-screens, .edit-screens')
-      ? screenInView()
-      : null
-    shownTop = shownMark()?.getBoundingClientRect().top ?? null
-  },
-  { flush: 'sync' },
-)
-watch(
-  () => store.configMode,
-  (entering) => {
-    // Opened from Today, which Edit plan leaves out: it opens on the first tracker (K432).
-    if (entering && onShow && !onShow.isConnected)
-      onShow = document.querySelector<HTMLElement>('[data-planner-screen]')
-    if (onShow?.isConnected && screens.value !== editScreens.value) restOnScreen(onShow)
-    // The bar eases in and out instead of jumping, and the page with it (K210): both play from
-    // where they were before the switch to where the new layout and the rest above put them.
-    const bar = document.querySelector<HTMLElement>('[data-slot="bar"]')
-    const shown = shownMark()
-    if (bar && mainEl.value && shown && shownTop !== null) {
-      playEditBarMotion({
-        bar,
-        page: mainEl.value,
-        entering,
-        moved: shownTop - shown.getBoundingClientRect().top,
-        reduced: reducedMotion.value,
-        // On a short screen the bar stays out of sight in Edit plan too (K284).
-        barStays: shortScreen.value,
-      })
-    }
-    onShow = null
-    shownTop = null
-  },
-  { flush: 'post' },
-)
+links.leaveOnceSignedIn()
 
 // The planner's screens (PlannerScreen card, K24–K27): outside Edit plan and the other pages each
 // section fills the screen, the page sprints between them and the bar keeps out of sight. The
 // class on <html> turns on main.css's `full:` variant.
-const screens = computed(
-  () =>
-    session.status === 'signed-in' &&
-    !link.value &&
-    !confirmLink.value &&
-    !connectId.value &&
-    shown.value === 'planner' &&
-    !store.configMode,
-)
+const screens = computed(() => signedInHere.value && shown.value === 'planner' && !store.configMode)
 watchEffect(() => document.documentElement.classList.toggle('planner-screens', screens.value))
 // Edit plan shows one tracker per screen too, under its sticky bar (K99). The class on <html> turns
 // on main.css's `edit:` variant.
 const editScreens = computed(
-  () =>
-    session.status === 'signed-in' &&
-    !link.value &&
-    !confirmLink.value &&
-    !connectId.value &&
-    shown.value === 'planner' &&
-    store.configMode,
+  () => signedInHere.value && shown.value === 'planner' && store.configMode,
 )
 watchEffect(() => document.documentElement.classList.toggle('edit-screens', editScreens.value))
 // The page never rests showing part of two screens: it sprints from one to the next (K38, K99),
@@ -757,207 +598,24 @@ useScreenSprint(
   computed(() => screens.value || editScreens.value),
   computed(() => SCROLLING_CLICKS[scrollingOf(store.wheelClicks)]),
 )
-/** Rest on the screen that was on show, or on the first tracker's once Today has gone (K432). */
-function restOnShown(id: string): void {
-  const gone = id === TODAY_SCREEN && !trackers.todayShows
-  restOnTracker(gone ? (trackers.shown[0]?.id ?? id) : id)
-}
-// Today comes and goes with the days on show (K432), over the trackers: the tracker on show stays
-// where it was in the window. Focus in Today goes on to the first tracker's heading, not lost.
-// Edit plan, which leaves Today out, sees to its own place above: held here as well, the page would
-// go back to where Edit plan was scrolled, on to the next tracker.
-let heldScreen: HTMLElement | null = null
-let heldTop = 0
-let focusLeft = false
-watch(
-  [() => trackers.todayShows, () => store.configMode],
-  ([shows, editing], [showed, edited]) => {
-    if (shows === showed) return
-    heldScreen = editing === edited && screens.value ? screenInView() : null
-    heldTop = heldScreen?.getBoundingClientRect().top ?? 0
-    const today = document.querySelector(`[data-planner-screen][data-tracker="${TODAY_SCREEN}"]`)
-    focusLeft = today?.contains(document.activeElement) ?? false
+useStaysOnShow({
+  screens,
+  editScreens,
+  page: mainEl,
+  reducedMotion,
+  shortScreen,
+  reordered: (id) => {
+    if (sheet.value === 'arrange') arrangedOn = id
   },
-  { flush: 'sync' },
-)
-watch(
-  () => trackers.todayShows,
-  () => {
-    // To a place, not by an amount: where the page snaps, a scroll by even a fraction of a pixel
-    // goes on to the next snap point that way, a whole screen off.
-    if (heldScreen?.isConnected)
-      window.scrollTo({
-        top: window.scrollY + heldScreen.getBoundingClientRect().top - heldTop,
-        behavior: 'auto',
-      })
-    else if (heldScreen) restOnShown(TODAY_SCREEN)
-    heldScreen = null
-    const first = trackers.shown[0]
-    const heading = focusLeft && first && document.getElementById(screenHeadingId(first.id))
-    if (heading) focusHeading(heading)
-    focusLeft = false
-  },
-  { flush: 'post' },
-)
-// Another week keeps the tracker on show, its top under the band (K234): the band changes height
-// with "View current week" (K130) and the screens with the week's rows. Noted before the change,
-// rested on once the new week is drawn.
-let trackerOnShow: string | null = null
-watch(
-  () => store.monday.getTime(),
-  () => {
-    trackerOnShow = screens.value || editScreens.value ? trackerInView() : null
-  },
-  { flush: 'sync' },
-)
-watch(
-  () => store.monday.getTime(),
-  () => {
-    if (trackerOnShow) restOnShown(trackerOnShow)
-  },
-  { flush: 'post' },
-)
-// Another order of the trackers (Customise trackers over the week, K431, or a sync from another
-// device) keeps the tracker on show too, wherever it has moved to.
-let trackerKept: string | null = null
-watch(
-  () => trackers.shown.map((t) => t.id),
-  (now, before) => {
-    const moved = now.length === before.length && now.some((id, i) => id !== before[i])
-    if (!moved || !before.every((id) => now.includes(id))) return
-    trackerKept ??= screens.value || editScreens.value ? trackerInView() : null
-  },
-  { flush: 'sync' },
-)
-watch(
-  () => trackers.shown.map((t) => t.id).join(),
-  () => {
-    if (trackerKept) restOnTracker(trackerKept)
-    if (sheet.value === 'arrange') arrangedOn = trackerKept
-    trackerKept = null
-  },
-  { flush: 'post' },
-)
-// The same as a phone's strip rests on other weeks, whose rows can make a screen shorter (K389).
-let trackerRead: string | null = null
-const stripRows = () => (store.strip ? store.rowWeeks.join() : null)
-watch(
-  stripRows,
-  (now, before) => {
-    trackerRead = screens.value && now && before ? trackerInView() : null
-  },
-  { flush: 'sync' },
-)
-watch(
-  stripRows,
-  () => {
-    if (trackerRead) holdTracker(trackerRead)
-  },
-  { flush: 'post' },
-)
+})
 
-// The keys of every page, signed in (K105, K399): B back, as the browser's own button does; H the
-// Today screen (K432); M and Q the sidebar; C Ask, T New tracker, R Customise trackers (K431), P
-// Programmes, S Settings, and L its Labs tab (K396). The week's own keys are AppNavbar's.
-function signedInHere(): boolean {
-  return session.status === 'signed-in' && !link.value && !confirmLink.value && !connectId.value
-}
-/** Settings' Labs tab. */
-const LABS = '#/settings/labs'
-// ? lists every shortcut (K383), on every page too.
-const shortcutsOpen = ref(false)
-/** Pressed with the sidebar open: focus goes back where the sidebar would have put it (K376). */
-let shortcutsReturn: HTMLElement | null = null
-function onShortcutsClosed(event: Event): void {
-  const to = shortcutsReturn
-  shortcutsReturn = null
-  if (!to?.isConnected) return
-  event.preventDefault()
-  to.focus({ preventScroll: true })
-}
-const shortcuts = computed(() =>
-  shortcutList({
-    ask: session.ask === true,
-    fullscreen: document.fullscreenEnabled === true,
-    week: shown.value === 'planner',
-  }),
-)
-/** M and Q (K376): the sidebar, with focus off what a press left it on, so it never comes back. */
-function menuByKey(): boolean {
-  dropPointerFocus()
-  return openSidebarByKey()
-}
-/** Ask (K383), once the API answers questions; until then C does nothing. */
-function askByKey(): boolean {
-  if (session.ask !== true) return false
-  location.hash = ASK_HREF
-  return true
-}
-function goTo(address: string): () => void {
-  return () => {
-    location.hash = address
-  }
-}
-useShortcuts(() =>
-  signedInHere()
-    ? {
-        b: () => history.back(),
-        h: goHome,
-        m: menuByKey,
-        q: menuByKey,
-        c: askByKey,
-        t: goTo(NEW_TRACKER_HREF),
-        r: goTo(CUSTOMISE_TRACKERS_HREF),
-        p: goTo(PROGRAMMES_HREF),
-        s: goTo(settingsHref()),
-        l: goTo(LABS),
-        '?': () => {
-          shortcutsReturn = sidebarHasFocus() ? sidebarReturn() : null
-          shortcutsOpen.value = true
-        },
-      }
-    : {},
-)
-// In a dialog (K395): Q and X press its ×, as Esc closes it; L goes to Labs in the Settings dialog
-// (K396). The page's own shortcuts leave every key alone while one is open (K91).
-function onDialogKey(event: KeyboardEvent): void {
-  const key = event.key.toLowerCase()
-  if (key !== 'q' && key !== 'x' && key !== 'l') return
-  const dialog = dialogForKey(event)
-  if (!dialog) return
-  if (key !== 'l') {
-    if (!closeDialog(dialog)) return
-    event.preventDefault()
-    holdRing()
-    return
-  }
-  const labs = dialog.querySelector<HTMLElement>('[data-testid="settings-tab-labs"]')
-  if (!labs) return
-  event.preventDefault()
-  // As a press on the tab: its address takes the place of the open tab's (K119).
-  settingsTab.value = 'labs'
-  history.replaceState(history.state, '', LABS)
-  labs.focus()
-  holdRing()
-}
-onMounted(() => window.addEventListener('keydown', onDialogKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onDialogKey))
-// Esc goes back, as each page's own Back does (K323): from Settings, Profile, Ask, New tracker,
-// Customise trackers, Programmes, a programme's overview, the builder and a Work page, one step, with focus landing where that Back
-// leaves it. A nested page steps back one level, as its Back does: the builder and an overview
-// opened from Programmes go back there. The PageDialog closes on Esc itself (K319); the week and Edit plan keep their own Esc.
-const ESCAPE_BACK: readonly Page[] = [
-  'settings',
-  'profile',
-  'ask',
-  'new-tracker',
-  'customise-trackers',
-  'programmes',
-  'programme',
-  'builder',
-  'work',
-]
-useEscapeBack(() => signedInHere() && !sheetOpen.value && ESCAPE_BACK.includes(shown.value))
+const { shortcutsOpen, shortcuts, onShortcutsClosed } = useAppKeys({
+  signedIn: signedInHere,
+  page: shown,
+  sheetOpen,
+  goHome,
+  openLabs: () => (settingsTab.value = 'labs'),
+})
 
 /**
  * A page of its own, over the week: it has its own sidebar (K398), and, but for Ask, the messages
@@ -970,66 +628,6 @@ const pageMessages = computed(
     shown.value !== 'ask' &&
     (sync.loaded || !['new-tracker', 'customise-trackers', 'work'].includes(shown.value)),
 )
-
-// matchMedia is missing in some environments (jsdom), so "System" falls back to light there.
-const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
-watchEffect(() =>
-  document.documentElement.classList.toggle('dark', isDark(store.theme, systemDark.value)),
-)
-// Rest days and Rest day colour (K218) on <html>, always there: Band and Green until the account's
-// are known. main.css maps `data-rest-colour` to the rest roles; the week reads `data-rest-look`.
-watchEffect(() => {
-  document.documentElement.setAttribute('data-rest-look', store.restLook)
-  document.documentElement.setAttribute('data-rest-colour', store.restColour)
-})
-// Settings › Labs › Today's highlight (K363; the setting's key is still `todayBorder`) on <html>,
-// as the rest days' are: `data-today-border` always, None until the account's is known, and
-// main.css fills today's day name with a colour, and draws nothing for None.
-watchEffect(() => {
-  document.documentElement.setAttribute('data-today-border', store.todayBorder)
-})
-// Settings › Labs › Recommended days (K416) on <html> the same way: main.css points a recommended
-// box's border at the colour. None colours nothing, since the week then names no day (TrackerSection).
-watchEffect(() => {
-  document.documentElement.setAttribute('data-recommended-colour', store.recommendedColour)
-})
-// Settings › Labs › Activity names and Sidebar text (K391) on <html>, each as a share of the size
-// the text had: main.css reads them on a laptop or desktop only.
-watchEffect(() => {
-  document.documentElement.style.setProperty('--name-share', String(store.nameSize / 100))
-  document.documentElement.style.setProperty('--side-share', String(store.sidebarSize / 100))
-})
-// Settings › Labs › Interface size (K410) on <html>, a share too: main.css multiplies the page's
-// unit, `--u`, by it on a laptop or desktop only.
-watchEffect(() => {
-  document.documentElement.style.setProperty('--ui-share', String(store.uiSize / 100))
-})
-// How many days the view's columns hold (K243): 7, or 14 for Last 14 days. main.css divides the
-// width by it for the rows' tallest height and, in Edit plan, which shows the Mon–Sun week, for
-// the rows' and boxes' size, so they keep the view's (K281).
-watchEffect(() =>
-  document.documentElement.style.setProperty('--view-days', String(store.windowLength ?? 7)),
-)
-// Whether the device asks for reduced motion: unpicked, the press animation is None then (K205).
-const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-watchEffect(() => {
-  store.reducedMotion = reducedMotion.value
-})
-// A phone (K252): a touch screen with the week folded, upright under 600px wide or on its side
-// under 541px tall. Its days are one strip that scrolls sideways; a laptop, an iPad and a narrow
-// window keep the week or the window. On its side Last 14 days shows all fourteen (K251).
-const phone = useMediaQuery(
-  '(pointer: coarse) and (orientation: portrait) and (width < 600px), (pointer: coarse) and (orientation: landscape) and (height <= 540px) and (width < 760px)',
-)
-const landscape = useMediaQuery('(orientation: landscape)')
-// A short screen (a phone on its side, main.css's `short:`): the bar stays out of sight in Edit plan
-// too, brought down by each tracker's week button, so Edit plan's rows have the view's screen
-// (K284, K295).
-const shortScreen = useMediaQuery(SHORT)
-watchEffect(() => {
-  store.stripScreen = phone.value
-  store.landscape = landscape.value
-})
 
 // An open question (useConfirm) was about the signed-in user's data. When another tab signs in as
 // someone else, or out, the stores change under it, so it closes unanswered rather than letting
@@ -1045,30 +643,6 @@ watch(
   { flush: 'sync' },
 )
 
-function onVisible(): void {
-  if (document.visibilityState !== 'visible') return
-  store.refreshNow()
-  void sync.refresh()
-}
-function onFocus(): void {
-  void sync.refresh()
-}
-function onOnline(): void {
-  void sync.flush()
-  // The flag may not have loaded yet (offline at start), and the key may have changed meanwhile.
-  void session.loadOptions()
-}
-function onStorage(ev: StorageEvent): void {
-  if (ev.storageArea !== localStorage) return
-  void session.onStorage(ev.key)
-  sync.onStorage(ev.key)
-}
-function onTick(): void {
-  store.refreshNow()
-  // Another device's changes arrive within a minute even in a tab that is never refocused.
-  if (document.visibilityState === 'visible') void sync.refresh()
-}
-
 // A window that changes width in Edit plan lets main.css size its rows again (K281): the view's,
 // measured as it opened, were for the old width. Its height alone changes as a phone's toolbar
 // comes and goes, which moves no row.
@@ -1079,27 +653,14 @@ function onResize(): void {
   forgetViewRows()
 }
 
-// The minute tick catches midnight in a tab that stays visible (e.g. a wall display);
-// visibilitychange catches it immediately when a backgrounded tab returns.
-let tick: ReturnType<typeof setInterval> | undefined
+useSyncTriggers()
 onMounted(() => {
-  document.addEventListener('visibilitychange', onVisible)
-  window.addEventListener('focus', onFocus)
-  window.addEventListener('online', onOnline)
-  window.addEventListener('storage', onStorage)
   window.addEventListener('hashchange', onHash)
   window.addEventListener('resize', onResize)
-  tick = setInterval(onTick, 60_000)
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('visibilitychange', onVisible)
-  window.removeEventListener('focus', onFocus)
-  window.removeEventListener('online', onOnline)
-  window.removeEventListener('storage', onStorage)
   window.removeEventListener('hashchange', onHash)
   window.removeEventListener('resize', onResize)
-  clearInterval(tick)
-  sync.stop()
 })
 </script>
 
@@ -1108,23 +669,23 @@ onBeforeUnmount(() => {
     v-if="connectId"
     :key="connectId"
     :request-id="connectId"
-    @spent="forgetToken"
-    @leave="closeConnect"
+    @spent="links.forgetToken"
+    @leave="links.closeConnect"
   />
   <ConfirmEmail
     v-else-if="confirmLink"
     :key="confirmLink"
     :token="confirmLink"
-    @spent="forgetToken"
-    @leave="closeConfirm"
+    @spent="links.forgetToken"
+    @leave="links.closeConfirm"
   />
   <PasswordForm
     v-else-if="link"
     :key="link"
     :token="link"
-    @done="closeLink"
-    @spent="forgetToken"
-    @leave="closeLink"
+    @done="links.closeLink"
+    @spent="links.forgetToken"
+    @leave="links.closeLink"
   />
   <template v-else-if="session.status === 'signed-in'">
     <!-- The bar, the page and its dialog are keyed by person: another tab can sign in as someone
@@ -1280,8 +841,8 @@ onBeforeUnmount(() => {
       @close-auto-focus="onShortcutsClosed"
     />
   </template>
-  <SignupForm v-else-if="session.status === 'signed-out' && signup" @leave="closeSignup" />
-  <ForgotForm v-else-if="session.status === 'signed-out' && forgot" @leave="closeForgot" />
+  <SignupForm v-else-if="session.status === 'signed-out' && signup" @leave="links.closeSignup" />
+  <ForgotForm v-else-if="session.status === 'signed-out' && forgot" @leave="links.closeForgot" />
   <LoginForm v-else-if="session.status === 'signed-out'" />
   <!-- The one host for useConfirm(): removing a row and copying over next week's plan ask here. -->
   <ConfirmHost />

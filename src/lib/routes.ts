@@ -307,3 +307,16 @@ export function webHost(text: string): string | null {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
   return url.hostname.replace(/^www\./, '')
 }
+
+/** The pages of the app, each at an address of its own (App.vue). */
+export type Page =
+  | 'planner'
+  | 'settings'
+  | 'profile'
+  | 'ask'
+  | 'new-tracker'
+  | 'customise-trackers'
+  | 'programmes'
+  | 'programme'
+  | 'builder'
+  | 'work'
