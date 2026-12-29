@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=520 subtitle="Bold, Italic, lists, Link and Code for the selected notes: over the selection, or above a phone's keyboard (K255, K256)" -->
+<!-- @dsCard group="Forms" height=620 subtitle="Bold, Italic, lists, Link and Code for the selected notes: over the selection, or above a phone's keyboard (K255, K256)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -20,6 +20,11 @@
   .input { display: flex; align-items: center; width: 260px; max-width: 60vw; height: 44px; padding: 0 12px; border: 1px solid var(--control-border);
            border-radius: var(--radius-md); background: var(--panel); color: var(--ink-secondary); font-size: 16px; }
   .add { padding: 0 14px; height: 44px; display: inline-flex; align-items: center; font-weight: 600; border-radius: var(--radius-md); }
+  .refused { display: block; }
+  .refused .link { display: flex; }
+  .refused .input { border-color: var(--error-ink); color: var(--ink); }
+  .refused .msg { display: flex; align-items: flex-start; gap: var(--space-2); width: 0; min-width: 100%; margin: 0; padding: 4px 8px 4px 4px; box-sizing: border-box; color: var(--error-ink); }
+  .refused .msg svg { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   /* Docked above a phone's keyboard. */
   .phone { width: 100%; max-width: 390px; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
   .docked { display: flex; justify-content: space-between; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); }
@@ -38,6 +43,9 @@
     </div></div>
   <div class="cell"><p class="caption state">Link</p>
     <div class="bar"><span class="link"><span class="input">Paste a link</span><span class="add">Add</span></span></div></div>
+  <div class="cell"><p class="caption state">Link, with an address it can’t use</p>
+    <div class="bar"><div class="refused"><span class="link"><span class="input">squat video</span><span class="add">Add</span></span>
+      <p class="caption msg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>That isn’t a web address. Paste another.</span></p></div></div></div>
   <div class="cell"><p class="caption state">On a phone: docked above the keyboard</p>
     <div class="phone">
       <div class="docked" role="toolbar" aria-label="Format">

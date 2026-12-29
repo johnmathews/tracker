@@ -261,6 +261,14 @@ function onPointerDown(): void {
   byPointer.value = true
 }
 
+/** The bar grows by a line when its link can't be used (K480): it moves up, off the words. */
+watch(barEl, (bar, _was, onCleanup) => {
+  if (!bar || typeof ResizeObserver === 'undefined') return
+  const size = new ResizeObserver(placeBar)
+  size.observe(bar.$el as HTMLElement)
+  onCleanup(() => size.disconnect())
+})
+
 const onViewport = () => placeBar()
 window.addEventListener('scroll', onViewport, true)
 window.addEventListener('resize', onViewport)

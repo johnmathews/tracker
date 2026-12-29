@@ -3,7 +3,7 @@
 **Question:** what the FormatBar does when Add is pressed with an address it can't use. Today it does
 nothing and says nothing. The bar's place, its field and Add stay as they are.
 
-**Status:** open
+**Status:** decided, 2026-12-29: A (K480)
 
 **Link:** https://claude.ai/artifact/WnGBwR5FKgMkmWMrsbfvcz (private)
 
@@ -16,7 +16,7 @@ nothing and says nothing. The bar's place, its field and Add stay as they are.
 
 ## Decision
 
-Pending.
+**A.** John (2026-12-29), asked with A recommended: "yes to all". Built in FormatBar as K480.
 
 ## Rounds
 

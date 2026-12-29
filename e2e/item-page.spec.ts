@@ -141,6 +141,42 @@ test.describe('desktop', () => {
     await expect(note.locator('strong')).toHaveText('Knees')
   })
 
+  test('an address that can’t be a link says so, the bar clear of the words (K480)', async ({
+    page,
+  }) => {
+    await openApp(page)
+    await nameOf(page, 'Squats').click()
+    const field = page.getByRole('textbox', { name: 'Notes' })
+    await field.click()
+    await field.pressSequentially('Knees out, chest up.')
+    await field.getByText('Knees out, chest up.').dblclick({ position: { x: 4, y: 8 } })
+    const bar = page.getByRole('toolbar', { name: 'Format' })
+    await bar.getByRole('button', { name: 'Link' }).click()
+    const before = (await bar.boundingBox())!
+    const address = bar.getByRole('textbox', { name: 'Link' })
+    await address.fill('squat video')
+    await bar.getByRole('button', { name: 'Add' }).click()
+    await expect(bar.getByRole('alert')).toHaveText('That isn’t a web address. Paste another.')
+    await expect(address).toBeFocused()
+    // It grows upwards by the message's line, no wider, and never over the words it is for.
+    await expect
+      .poll(async () => {
+        const box = (await bar.boundingBox())!
+        return Math.round(box.y + box.height - before.y - before.height)
+      })
+      .toBe(0)
+    const after = (await bar.boundingBox())!
+    expect(after.height).toBeGreaterThan(before.height + 12)
+    expect(after.width).toBeCloseTo(before.width, 0)
+    await address.fill('youtube.com/squat')
+    await expect(bar.getByRole('alert')).toHaveCount(0)
+    await address.press('Enter')
+    await expect(field.getByRole('link', { name: 'Knees' })).toHaveAttribute(
+      'href',
+      'https://youtube.com/squat',
+    )
+  })
+
   test('the name is its field: a click, a new name, Enter, and the week shows it (K257)', async ({
     page,
   }) => {
@@ -390,6 +426,20 @@ test.describe('phone, touch', () => {
     await bar.getByRole('button', { name: 'Bold' }).tap()
     await expect(field.locator('strong')).toHaveText('Brace')
     await expect(field).toBeFocused()
+    await expectNoSidewaysScroll(page)
+    // An address that can't be a link (K480): one line more, over the bar's own foot.
+    await bar.getByRole('button', { name: 'Link' }).tap()
+    // The field takes all the bar's width but Add's.
+    const address = (await bar.getByRole('textbox', { name: 'Link' }).boundingBox())!
+    const add = (await bar.getByRole('button', { name: 'Add' }).boundingBox())!
+    expect(add.x - address.x - address.width).toBeLessThan(6)
+    await bar.getByRole('textbox', { name: 'Link' }).fill('squat video')
+    await bar.getByRole('button', { name: 'Add' }).tap()
+    await expect(bar.getByRole('alert')).toHaveText('That isn’t a web address. Paste another.')
+    const grown = (await bar.boundingBox())!
+    expect(grown.width).toBe(390)
+    expect(grown.height).toBeGreaterThan(box.height + 12)
+    expect(Math.round(grown.y + grown.height)).toBe(844)
     await expectNoSidewaysScroll(page)
   })
 })

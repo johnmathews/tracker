@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { safeLink } from '@/lib/notesEditor'
+import { InlineMessage } from '@/components/ui/inline-message'
 import { FORMATS, type FormatKey } from '.'
 
 /**
@@ -26,12 +27,16 @@ const emit = defineEmits<{
 
 const linking = ref(false)
 const address = ref('')
+/** Why the address can't be used, under the field until its words change (K480). */
+const error = ref('')
+const errorId = useId()
 const field = useTemplateRef<HTMLInputElement>('field')
 
 async function press(key: FormatKey): Promise<void> {
   if (key === 'link' && !props.active?.link) {
     linking.value = true
     address.value = ''
+    error.value = ''
     await nextTick()
     field.value!.focus()
     return
@@ -39,10 +44,13 @@ async function press(key: FormatKey): Promise<void> {
   emit('format', key)
 }
 
-/** Enter or Add: a web address becomes the link; anything else waits for a better one. */
+/** Enter or Add: a web address becomes the link; anything else gets a message, and the field stays. */
 function addLink(): void {
   const url = safeLink(address.value)
   if (!url) {
+    error.value = address.value.trim()
+      ? 'That isn’t a web address. Paste another.'
+      : 'Paste a web address first.'
     field.value?.focus()
     return
   }
@@ -92,29 +100,42 @@ function keepFocus(ev: Event): void {
         <component :is="f.icon" :stroke-width="1.5" aria-hidden="true" />
       </button>
     </template>
-    <div v-else class="flex w-full min-w-0 items-center gap-1">
-      <input
-        ref="field"
-        v-model="address"
-        type="url"
-        inputmode="url"
-        autocomplete="off"
-        aria-label="Link"
-        placeholder="Paste a link"
-        class="h-11 w-[260px] max-w-full min-w-0 flex-1 rounded-md border border-control-border bg-panel px-3 text-base text-ink placeholder:text-ink-secondary hover:border-ink"
-        data-testid="format-link-field"
-        @keydown.enter.prevent="addLink"
-        @keydown.esc.prevent.stop="cancelLink"
-      />
-      <button
-        type="button"
-        class="h-11 shrink-0 rounded-md px-3.5 text-base font-semibold text-ink hover:bg-tile"
-        data-testid="format-link-add"
-        @mousedown="keepFocus"
-        @click="addLink"
+    <div v-else class="w-full min-w-0">
+      <div class="flex items-center gap-1">
+        <input
+          ref="field"
+          v-model="address"
+          type="url"
+          inputmode="url"
+          autocomplete="off"
+          aria-label="Link"
+          placeholder="Paste a link"
+          class="h-11 w-[260px] max-w-full min-w-0 flex-1 rounded-md border border-control-border bg-panel px-3 text-base text-ink placeholder:text-ink-secondary hover:border-ink aria-invalid:border-error-ink"
+          :aria-invalid="error ? 'true' : undefined"
+          :aria-describedby="error ? errorId : undefined"
+          data-testid="format-link-field"
+          @input="error = ''"
+          @keydown.enter.prevent="addLink"
+          @keydown.esc.prevent.stop="cancelLink"
+        />
+        <button
+          type="button"
+          class="h-11 shrink-0 rounded-md px-3.5 text-base font-semibold text-ink hover:bg-tile"
+          data-testid="format-link-add"
+          @mousedown="keepFocus"
+          @click="addLink"
+        >
+          Add
+        </button>
+      </div>
+      <!-- As wide as the row above it, which it never widens. -->
+      <InlineMessage
+        v-if="error"
+        :id="errorId"
+        tone="error"
+        class="w-0 min-w-full py-1 pr-2 pl-1"
+        >{{ error }}</InlineMessage
       >
-        Add
-      </button>
     </div>
   </div>
 </template>

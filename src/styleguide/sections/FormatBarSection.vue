@@ -5,7 +5,7 @@ import StateExample from '../parts/StateExample.vue'
 </script>
 
 <!-- The card's states (components/FormatBar/preview.html). The bar only draws and reports; the
-     NotesEditor places it and applies the format. Press Link for its field. -->
+     NotesEditor places it and applies the format. Press Link for its field, and Add with nothing in it for its message (K480). -->
 <template>
   <ExampleGroup>
     <StateExample state="Over a selection (laptop)">

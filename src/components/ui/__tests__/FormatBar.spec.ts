@@ -83,6 +83,51 @@ describe('FormatBar (K255)', () => {
     expect(wrapper!.find('input[aria-label="Link"]').exists()).toBe(true)
   })
 
+  describe('an address it can’t use (K480)', () => {
+    async function refuse(address: string): Promise<HTMLInputElement> {
+      mountBar()
+      await button('Link').trigger('click')
+      const field = wrapper!.get<HTMLInputElement>('input[aria-label="Link"]')
+      expect(field.attributes('aria-invalid')).toBeUndefined()
+      await field.setValue(address)
+      await wrapper!.get('[data-testid="format-link-add"]').trigger('click')
+      return field.element
+    }
+    const message = () => wrapper!.find('[role="alert"]')
+
+    it('says so under the field, tied to it, with the field keeping focus and its words', async () => {
+      const field = await refuse('squat video')
+      expect(message().text()).toBe('That isn’t a web address. Paste another.')
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect(field.getAttribute('aria-describedby')).toBe(message().attributes('id'))
+      expect(document.activeElement).toBe(field)
+      expect(field.value).toBe('squat video')
+    })
+
+    it('asks for one first when the field is empty', async () => {
+      await refuse('  ')
+      expect(message().text()).toBe('Paste a web address first.')
+    })
+
+    it('goes as the words change, and Enter adds the better one', async () => {
+      const field = await refuse('squat video')
+      const input = wrapper!.get('input[aria-label="Link"]')
+      await input.setValue('youtube.com/squat')
+      expect(message().exists()).toBe(false)
+      expect(field.hasAttribute('aria-invalid')).toBe(false)
+      expect(field.hasAttribute('aria-describedby')).toBe(false)
+      await input.trigger('keydown', { key: 'Enter' })
+      expect(wrapper!.emitted('link')).toEqual([['https://youtube.com/squat']])
+    })
+
+    it('is gone when Link is pressed again after Escape', async () => {
+      await refuse('squat video')
+      await wrapper!.get('input[aria-label="Link"]').trigger('keydown', { key: 'Escape' })
+      await button('Link').trigger('click')
+      expect(message().exists()).toBe(false)
+    })
+  })
+
   it('goes back to the buttons on Escape, adding nothing', async () => {
     mountBar()
     await button('Link').trigger('click')
