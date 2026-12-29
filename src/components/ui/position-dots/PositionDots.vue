@@ -32,7 +32,9 @@ const CELL = {
   row: 'h-(--position-dot-target) w-(--position-dot-step)',
   column: 'h-(--position-dot-step) w-full',
 } as const
-const fill = (id: string) => (id === props.current ? 'bg-ink' : 'bg-canvas')
+/** Forced colours drop the background and keep the line, so there the line fills the ring. */
+const FILLED = 'bg-ink forced-colors:border-[length:calc(var(--position-dot)/2)]'
+const fill = (id: string) => (id === props.current ? FILLED : 'bg-canvas')
 </script>
 
 <!--

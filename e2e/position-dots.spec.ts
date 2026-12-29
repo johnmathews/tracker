@@ -291,3 +291,24 @@ test.describe('a phone on its side, 844×390', () => {
     await expect(dots(page)).toHaveCount(0)
   })
 })
+
+test.describe('forced colours, where a browser drops every background', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, forcedColors: 'active' })
+
+  test('the line fills the dot on show, at the same size, and no other', async ({ page }) => {
+    await openApp(page, { today: true })
+    await expect(filled(page)).toHaveAccessibleName('Today')
+    const rings = await dots(page)
+      .locator('[data-slot="position-dot"] > span')
+      .evaluateAll((all) =>
+        all.map((el) => ({
+          width: el.getBoundingClientRect().width,
+          inside: el.clientWidth,
+        })),
+      )
+    expect(rings).toHaveLength(4)
+    expect(new Set(rings.map((r) => r.width)).size).toBe(1)
+    expect(rings[0]!.inside).toBe(0)
+    for (const r of rings.slice(1)) expect(r.inside).toBeGreaterThan(0)
+  })
+})

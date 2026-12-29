@@ -25,6 +25,7 @@ A ring for each screen in a list, the one on show filled, so it is plain where y
 | Hover (not on show) | a second ring, 2px outside it; the name in a Tooltip after 400ms |
 | Keyboard focus | solid 2px `focus` outline at 2px offset around the target; the name in a Tooltip at once |
 | Only showing the position | the same dots, taking no press |
+| Forced colours (high contrast) | the browser drops every background, so the line of the one on show thickens to fill it |
 
 ## Accessibility
 
