@@ -795,6 +795,23 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     conn.execute("COMMIT")
 
 
+@contextmanager
+def reading(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """One read transaction, so every statement in it sees the database at the same moment. In
+    autocommit mode each statement sees its own, and another device's save can land between two.
+    It takes no write lock, so nothing waits for it. It is for reads only: a write that must follow
+    a read belongs in `transaction`. Inside a transaction already, the reads are part of that
+    one."""
+    if conn.in_transaction:
+        yield conn
+        return
+    conn.execute("BEGIN")
+    try:
+        yield conn
+    finally:
+        conn.execute("ROLLBACK")  # it wrote nothing: this only lets go of the snapshot
+
+
 def _use_wal(conn: sqlite3.Connection, attempts: int = 50) -> None:
     """Switch the file to WAL. The switch needs an exclusive lock that the busy timeout does not
     wait for, so a connection racing another one at startup retries briefly."""

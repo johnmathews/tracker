@@ -2,15 +2,20 @@
 endpoints, the state, the quota, export version 7, the import merge and the version 4 lift."""
 
 import json
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 
 from tracker_api.config import Config
-from tracker_api.data import put_details, stored_items
-from tracker_api.db import connect
+from tracker_api.data import When, export_file, put_details, put_plan, stored_items
+from tracker_api.data import state as read_state
+from tracker_api.db import connect, reading, transaction
 from tracker_api.insights import details_source
 from tracker_api.validate import (
     MAX_DETAILS_BYTES,
@@ -949,3 +954,86 @@ def test_import_counts_details_towards_the_quota(client: TestClient, config: Con
         assert (r.status_code, r.json()) == (413, {"error": "quota"})
     assert usage(config) == 0
     assert state(client)["exercise"]["detailRevs"] == {}
+
+
+# --- one read, one moment: what a read returns was all stored at the same time --------------------
+
+
+@contextmanager
+def saves_between_reads(
+    conn: sqlite3.Connection, config: Config, user_id: int
+) -> Iterator[Callable[[], int]]:
+    """While open, another device saves before every statement `conn` runs: each save writes the
+    plan and the note of WEEK in one transaction, both at the next revision and both saying it.
+    Yields how many saves there have been."""
+    phone = connect(config.db_path)
+    saves = 0
+
+    def save(_: str = "") -> None:
+        nonlocal saves
+        text = f"v{saves + 1}"
+        with transaction(phone):
+            put_plan(
+                phone, user_id, "exercise", WEEK, [PUSHUPS | {"name": text}], saves, quota=100_000
+            )
+            put_details(
+                phone, user_id, "exercise", "pu", {"notes": text}, saves, quota=100_000, week=WEEK
+            )
+        saves += 1
+
+    save()
+    conn.set_trace_callback(save)
+    try:
+        yield lambda: saves
+    finally:
+        conn.set_trace_callback(None)
+        phone.close()
+
+
+def test_a_state_read_pairs_each_document_with_its_own_revision(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """A device sends back the revision it read with its next edit. An old note under a newer
+    revision would pass the conflict check and overwrite the newer note."""
+    sign_up(client, config)
+    conn = connect(config.db_path)
+    uid = conn.execute("SELECT id FROM users").fetchone()["id"]
+    with saves_between_reads(conn, config, uid) as saves:
+        s = read_state(conn, uid, When(clock.now, ZoneInfo("UTC")))
+        assert saves() > 5
+    assert not conn.in_transaction
+    conn.close()
+    section = s["sections"]["exercise"]
+    note = s["detailsByWeek"]["exercise"]["pu"][WEEK]["notes"]
+    assert note == f"v{s['detailRevsByWeek']['exercise']['pu'][WEEK]}"
+    assert section["plans"][WEEK][0]["name"] == f"v{section['revs'][WEEK]}"
+    # Saved together, so read together.
+    assert note == section["plans"][WEEK][0]["name"]
+
+
+def test_an_export_holds_one_moment(client: TestClient, config: Config, clock: Clock) -> None:
+    """A plan and a note saved together are in the file together, or neither is."""
+    sign_up(client, config)
+    conn = connect(config.db_path)
+    uid = conn.execute("SELECT id FROM users").fetchone()["id"]
+    with saves_between_reads(conn, config, uid) as saves:
+        file = export_file(conn, uid, clock.now)
+        assert saves() > 5
+    assert not conn.in_transaction
+    conn.close()
+    plan = file["sections"]["exercise"]["plans"][WEEK][0]["name"]
+    assert file["details"]["exercise"]["pu"][WEEK]["notes"] == plan
+
+
+def test_reading_joins_the_transaction_it_is_in(config: Config, client: TestClient) -> None:
+    """Inside a write transaction, a read sees that transaction's own writes and leaves it open.
+    On its own, it ends its transaction, a failed read too."""
+    conn = connect(config.db_path)
+    with transaction(conn):
+        with reading(conn):
+            pass
+        assert conn.in_transaction
+    with pytest.raises(ZeroDivisionError), reading(conn):
+        1 / 0  # noqa: B018
+    assert not conn.in_transaction
+    conn.close()

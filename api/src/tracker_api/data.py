@@ -16,7 +16,7 @@ from typing import Any, Literal, NamedTuple, NotRequired, TypedDict, cast
 from zoneinfo import ZoneInfo
 
 from .config import DEFAULT_TIMEZONE
-from .db import transaction
+from .db import reading, transaction
 from .item_sections import normalise_item_sections, with_old_keys
 from .programme import (
     Activity,
@@ -843,51 +843,56 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
     item with rows in other weeks only: what `PUT /api/details/{section}/{item}` compares. The
     first three trackers' data also goes under the keys of version 5 (`exercise`, `cardio`,
     `diet`, each `{plans, log, details, revs, detailRevs}`), and an arrangement of the strength
-    kind's pages under its old key too, so a tab still running that code keeps working."""
+    kind's pages under its old key too, so a tab still running that code keeps working.
+
+    Everything but the runs is read at one moment (`reading`), so a document always comes with its
+    own revision. The runs are read before it, since the day's first read of them writes; a change
+    between the two shows in the runs at the next read."""
     when = when or When(int(time.time()), ZoneInfo(DEFAULT_TIMEZONE))
     week = this_week(when)
     runs = run_summaries(conn, user_id, when)
-    trackers = load_trackers(conn, user_id)
-    ids = [t["id"] for t in trackers]
-    kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
-    kinds.update({t["id"]: t["kind"] for t in trackers})
-    out: dict[str, Any] = {
-        "trackers": trackers,
-        "sections": {},
-        "detailsByWeek": {},
-        "detailRevsByWeek": {},
-        "details": {},
-        "detailRevs": {},
-    }
-    for tracker_id in ids + [s for s in SECTIONS if s not in ids]:
-        rows = load_details(conn, user_id, tracker_id)
-        revs, detail_revs = _revs(conn, user_id, tracker_id)
-        plans = _load_plans(conn, user_id, tracker_id)
-        out["sections"][tracker_id] = {
-            "plans": plans,
-            "log": load_log(conn, user_id, tracker_id),
-            "revs": revs,
-            "rest": load_rest(conn, user_id, tracker_id),
+    with reading(conn):
+        trackers = load_trackers(conn, user_id)
+        ids = [t["id"] for t in trackers]
+        kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
+        kinds.update({t["id"]: t["kind"] for t in trackers})
+        out: dict[str, Any] = {
+            "trackers": trackers,
+            "sections": {},
+            "detailsByWeek": {},
+            "detailRevsByWeek": {},
+            "details": {},
+            "detailRevs": {},
         }
-        counts = load_counts(conn, user_id, tracker_id)
-        if counts:
-            out["sections"][tracker_id]["counts"] = counts
-        days = load_plan_days(conn, user_id, tracker_id, kinds[tracker_id], plans)
-        if days:
-            out["sections"][tracker_id]["days"] = days
-        out["detailsByWeek"][tracker_id] = rows
-        out["detailRevsByWeek"][tracker_id] = detail_revs
-        out["details"][tracker_id] = details_in(rows, week)
-        out["detailRevs"][tracker_id] = {
-            item_id: weeks.get(week, 0) for item_id, weeks in detail_revs.items()
-        }
-    for section in SECTIONS:
-        out[section] = {
-            **out["sections"][section],
-            "details": out["details"][section],
-            "detailRevs": out["detailRevs"][section],
-        }
-    out["settings"] = for_older_tabs(load_settings(conn, user_id))
+        for tracker_id in ids + [s for s in SECTIONS if s not in ids]:
+            rows = load_details(conn, user_id, tracker_id)
+            revs, detail_revs = _revs(conn, user_id, tracker_id)
+            plans = _load_plans(conn, user_id, tracker_id)
+            out["sections"][tracker_id] = {
+                "plans": plans,
+                "log": load_log(conn, user_id, tracker_id),
+                "revs": revs,
+                "rest": load_rest(conn, user_id, tracker_id),
+            }
+            counts = load_counts(conn, user_id, tracker_id)
+            if counts:
+                out["sections"][tracker_id]["counts"] = counts
+            days = load_plan_days(conn, user_id, tracker_id, kinds[tracker_id], plans)
+            if days:
+                out["sections"][tracker_id]["days"] = days
+            out["detailsByWeek"][tracker_id] = rows
+            out["detailRevsByWeek"][tracker_id] = detail_revs
+            out["details"][tracker_id] = details_in(rows, week)
+            out["detailRevs"][tracker_id] = {
+                item_id: weeks.get(week, 0) for item_id, weeks in detail_revs.items()
+            }
+        for section in SECTIONS:
+            out[section] = {
+                **out["sections"][section],
+                "details": out["details"][section],
+                "detailRevs": out["detailRevs"][section],
+            }
+        out["settings"] = for_older_tabs(load_settings(conn, user_id))
     out["today"] = when.today.isoformat()
     out["runs"] = runs
     return out
@@ -4231,48 +4236,50 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
     tracker's plans and log under `sections` and its items' details under `details`, both by
     tracker id; the settings; Ask's conversations, which only the server holds; and, when the
     account has any, the programme library (`programmes`) and the runs (`runs`), each with its
-    log, sealed days and mark events. Seal the runs first (`seal_runs`): an export is a read.
+    log, sealed days and mark events. Seal the runs first (`seal_runs`): an export is a read, all of
+    it at one moment (`reading`).
 
     Version 7 holds every row of each item's details by week (`load_details`), a cleared week's
     `{}` included, without revisions."""
-    trackers: list[TrackerInfo] = []
-    sections: dict[str, Any] = {}
-    details: dict[str, DetailsMap] = {}
-    for t in load_trackers(conn, user_id):
-        info: dict[str, Any] = {k: v for k, v in t.items() if k != "rev"}
-        trackers.append(info)  # type: ignore[arg-type]
-        plans = _load_plans(conn, user_id, t["id"])
-        sections[t["id"]] = {"plans": plans, "log": load_log(conn, user_id, t["id"])}
-        # Counted sets (K198) take no new version: only a section with any carries them. Rest
-        # days (K218) and the plans' day values (`planDays`) likewise.
-        counts = load_counts(conn, user_id, t["id"])
-        if counts:
-            sections[t["id"]]["counts"] = counts
-        rest = load_rest(conn, user_id, t["id"])
-        if rest:
-            sections[t["id"]]["rest"] = rest
-        plan_days = load_plan_days(conn, user_id, t["id"], t["kind"], plans)
-        if plan_days:
-            sections[t["id"]]["planDays"] = plan_days
-        details[t["id"]] = load_details(conn, user_id, t["id"])
-    file: dict[str, Any] = {
-        "format": EXPORT_FORMAT,
-        "version": EXPORT_VERSION,
-        # JavaScript's toISOString shape, milliseconds included.
-        "exportedAt": datetime.fromtimestamp(now, UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-        "trackers": trackers,
-        "sections": sections,
-        "details": details,
-        "settings": load_settings(conn, user_id),
-        "conversations": load_conversations(conn, user_id),
-    }
-    # The library and the runs come with no new version, and only when the account has any, so
-    # a file without them reads as it did.
-    programmes, runs = _export_programmes(conn, user_id), _export_runs(conn, user_id)
-    if programmes:
-        file["programmes"] = programmes
-    if runs:
-        file["runs"] = runs
+    with reading(conn):
+        trackers: list[TrackerInfo] = []
+        sections: dict[str, Any] = {}
+        details: dict[str, DetailsMap] = {}
+        for t in load_trackers(conn, user_id):
+            info: dict[str, Any] = {k: v for k, v in t.items() if k != "rev"}
+            trackers.append(info)  # type: ignore[arg-type]
+            plans = _load_plans(conn, user_id, t["id"])
+            sections[t["id"]] = {"plans": plans, "log": load_log(conn, user_id, t["id"])}
+            # Counted sets (K198) take no new version: only a section with any carries them. Rest
+            # days (K218) and the plans' day values (`planDays`) likewise.
+            counts = load_counts(conn, user_id, t["id"])
+            if counts:
+                sections[t["id"]]["counts"] = counts
+            rest = load_rest(conn, user_id, t["id"])
+            if rest:
+                sections[t["id"]]["rest"] = rest
+            plan_days = load_plan_days(conn, user_id, t["id"], t["kind"], plans)
+            if plan_days:
+                sections[t["id"]]["planDays"] = plan_days
+            details[t["id"]] = load_details(conn, user_id, t["id"])
+        file: dict[str, Any] = {
+            "format": EXPORT_FORMAT,
+            "version": EXPORT_VERSION,
+            # JavaScript's toISOString shape, milliseconds included.
+            "exportedAt": datetime.fromtimestamp(now, UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "trackers": trackers,
+            "sections": sections,
+            "details": details,
+            "settings": load_settings(conn, user_id),
+            "conversations": load_conversations(conn, user_id),
+        }
+        # The library and the runs come with no new version, and only when the account has any, so
+        # a file without them reads as it did.
+        programmes, runs = _export_programmes(conn, user_id), _export_runs(conn, user_id)
+        if programmes:
+            file["programmes"] = programmes
+        if runs:
+            file["runs"] = runs
     return file
 
 

@@ -547,7 +547,9 @@ account while mail is off, has no such key. A guest's carries `guest: {until}`, 
 account ends (§4); a member's has no such key.
 
 `GET /state` returns `{trackers, sections, detailsByWeek, detailRevsByWeek, details, detailRevs,
-settings, today, runs}`, plus the keys of the version 5 state, below:
+settings, today, runs}`, plus the keys of the version 5 state, below. Everything but `runs` is read
+in one transaction (`db.reading`), so a plan or a note always comes with its own revision, even
+while another device saves. `runs` is read just before, since the first read of a day seals:
 
 - `trackers` is the account's trackers, ended ones included, in the week's order (§3, Trackers).
 - `sections` maps each tracker id to `{plans, log, revs, rest, counts?, days?}`. `plans` and `log`
@@ -988,7 +990,8 @@ changes, days, marks}`: the run's copy and parameters, its log as
 `{date, item, mark, enteredAt, source, late, sets?}`. `sets` is there only for an event that
 recorded a count. They took no new version either: a reader from
 before them drops the keys, and a run's tracker then reads as an ordinary one, with its plans and
-marks. `GET /export` seals every run up to yesterday first.
+marks. `GET /export` seals every run up to yesterday first, then reads the whole file in one
+transaction, so it holds the account as it was at one moment.
 Version 6 had the same keys, with one document per item in `details` instead of rows by week.
 Version 5 kept the first three trackers under fixed keys (`exercise`, `cardio`, `diet`), each
 `{plans, log, details}`. Its `cardio` section (K90) took no new version: a file without it has
@@ -2587,7 +2590,9 @@ Tests sit in `api/tests/`:
   or without `pin`, a `pin` that isn't a boolean or a `current` that isn't a Monday
   (`check_details_body`), `put_details` refusing to pin
   without the current week, the quota counting them, and JOH-9's stale device keeping the newer
-  note.
+  note. Reads at one moment (`db.reading`): with another device saving a plan and its note
+  together before every statement, the state pairs each document with its own revision, an export
+  holds both or neither, and a read inside a transaction leaves it open.
 - `test_types.py`: the registry against `fixtures/types/registry.json`, the `Section` literal,
   `validate.py` reading it, the `strength` kind, cardio having no daily pick or target, and
   mobility as strength without weight (a hold and reps, the weight dropped, reps or seconds not
