@@ -7,7 +7,7 @@ import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
-import { showScreen } from '@/lib/__tests__/showScreen'
+import { showScreen, startOnTracker } from '@/lib/__tests__/showScreen'
 import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { CACHE_PREFIX, OLD_CACHE_PREFIXES, type SyncState } from '@/stores/sync'
 import {
@@ -56,6 +56,7 @@ function mountApp(cache?: SyncState): VueWrapper {
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+  startOnTracker()
   return wrapper
 }
 
@@ -75,7 +76,7 @@ function diet() {
 }
 
 function rowCells(name: string) {
-  return wrapper.findAll(`button[aria-label^="${name},"]`)
+  return wrapper.findAll(`[role="grid"] button[aria-label^="${name},"]`)
 }
 
 /** Lets Reka's queued work (focus-outside checks, presence, nextTick chains) settle. */
@@ -1906,12 +1907,11 @@ describe('config mode and weekly plans', () => {
     expect(title.attributes('data-slot')).toBe('week-band-title')
     expect(title.classes()).toContain('sr-only')
     // On screen the band names the tracker on show, after Menu (K350, K373).
+    await nextTick()
     band.get('[data-testid="band-sidebar-toggle"]')
     expect(band.get('[data-testid="band-name"]').text()).toBe('Strength')
     // Before the screens, so it is not bound inside the first one.
-    expect(band.element.nextElementSibling?.getAttribute('aria-labelledby')).toBe(
-      'tracker-exercise-heading',
-    )
+    expect(band.element.nextElementSibling?.getAttribute('aria-labelledby')).toBe('today-heading')
     expect(band.classes()).toEqual(
       expect.arrayContaining([
         'full:sticky',

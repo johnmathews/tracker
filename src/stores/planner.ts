@@ -418,37 +418,45 @@ export const usePlannerStore = defineStore('planner', () => {
         : weekRange(monday.value)
   })
 
-  const days = computed<Day[]>(() => {
-    const todayKey = dateKey(now.value)
-    return columnDates.value.map((d) => ({
+  /** A date as a column of the week. */
+  function dayOf(d: Date): Day {
+    const [key, todayKey] = [dateKey(d), dateKey(now.value)]
+    return {
       name: dayName(d),
       date: String(d.getDate()),
       full: fullDate(d),
-      key: dateKey(d),
+      key,
       week: dateKey(mondayOf(d)),
       index: (d.getDay() + 6) % 7,
       shade:
         shadeWeeks.value && (rolling.value || strip.value) && isoWeek(mondayOf(d)).week % 2 === 0,
-      isToday: dateKey(d) === todayKey,
+      isToday: key === todayKey,
       // Keys are YYYY-MM-DD, so they compare as dates.
-      isFuture: dateKey(d) > todayKey,
-    }))
-  })
+      isFuture: key > todayKey,
+    }
+  }
+  const days = computed<Day[]>(() => columnDates.value.map(dayOf))
+  /** Today, whichever days are on show: the Today screen's one day (K432). */
+  const today = computed<Day>(() => dayOf(now.value))
   /** The weeks the columns fall in, earliest first: one, or two or three for a window. */
   const weeks = computed(() => [...new Set(days.value.map((d) => d.week))])
+  /** The days on show: the columns, or those a phone's strip rests on. */
+  const daysOnShow = computed(() => {
+    if (!strip.value) return days.value
+    const at = days.value.findIndex((d) => d.key === stripLast.value)
+    const end = at < 0 ? days.value.length : at + 1
+    return days.value.slice(Math.max(0, end - stripShown.value), end)
+  })
   /**
    * The weeks whose plans give the grid its rows (K244, K386), earliest first: those of the days on
    * show. A phone's strip holds weeks more than it shows, and an activity only one of those plans
    * would be a row with no box in sight; its row comes once the strip rests on a week that has it.
    */
-  const rowWeeks = computed(() => {
-    if (!strip.value) return weeks.value
-    const keys = days.value.map((d) => d.key)
-    const at = stripLast.value === null ? -1 : keys.indexOf(stripLast.value)
-    const end = at < 0 ? keys.length : at + 1
-    const shown = days.value.slice(Math.max(0, end - stripShown.value), end)
-    return [...new Set(shown.map((d) => d.week))]
-  })
+  const rowWeeks = computed(() =>
+    strip.value ? [...new Set(daysOnShow.value.map((d) => d.week))] : weeks.value,
+  )
+  /** Whether the week, not Edit plan, has today on show: the Today screen's place (K432). */
+  const todayOnShow = computed(() => !configMode.value && daysOnShow.value.some((d) => d.isToday))
 
   /** Where the strip stood when Edit plan opened from it: the week, and the last day on show. */
   let editFrom: { offset: number; last: string | null } | null = null
@@ -506,6 +514,11 @@ export const usePlannerStore = defineStore('planner', () => {
   }
   function thisWeek(): void {
     if (strip.value) ask(null)
+    else moveTo(0)
+  }
+  /** Today on show at once, whatever the week or the strip was on: Home's (K432). */
+  function showToday(): void {
+    if (strip.value) setStripRest(null)
     else moveTo(0)
   }
   /** Moves "today" only when the calendar date has changed, so periodic calls are free. */
@@ -918,6 +931,9 @@ export const usePlannerStore = defineStore('planner', () => {
     rolling,
     weeks,
     rowWeeks,
+    today,
+    todayOnShow,
+    showToday,
     nowLabel,
     shift,
     dates,

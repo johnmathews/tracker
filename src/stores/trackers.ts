@@ -38,6 +38,7 @@ import {
   sameOrder,
   type Arranged,
 } from '@/lib/rowOrder'
+import { TODAY_NAME, TODAY_SCREEN } from '@/lib/screens'
 import * as tracker from '@/lib/tracker'
 import {
   SECTIONS,
@@ -207,6 +208,22 @@ export const useTrackersStore = defineStore('trackers', () => {
   const shown = computed(() =>
     ordered.value.filter((t) => planner.weeks.some((week) => showsIn(t, week))),
   )
+
+  /**
+   * Whether the Today screen comes before the trackers (K432): in the week, not Edit plan, while the
+   * days on show include today and a tracker shows.
+   */
+  const todayShows = computed(() => planner.todayOnShow && shown.value.length > 0)
+  /** The planner's screens in order, by id: Today while it shows, then the trackers. */
+  const screenIds = computed(() => [
+    ...(todayShows.value ? [TODAY_SCREEN] : []),
+    ...shown.value.map((t) => t.id),
+  ])
+  /** What the band and the way back call a planner screen; undefined for one that isn't there. */
+  function screenName(id: string | null | undefined): string | undefined {
+    if (id === TODAY_SCREEN) return todayShows.value ? TODAY_NAME : undefined
+    return shown.value.find((t) => t.id === id)?.name
+  }
 
   /**
    * The trackers that aren't gone by today's week, in the week's order: what New tracker and Arrange
@@ -745,6 +762,9 @@ export const useTrackersStore = defineStore('trackers', () => {
     programmes,
     ordered,
     shown,
+    todayShows,
+    screenIds,
+    screenName,
     live,
     get,
     has,

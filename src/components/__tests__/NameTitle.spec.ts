@@ -17,7 +17,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { fitBandName } from '@/composables/barReveal'
 import { playEditBarMotion } from '@/lib/editBarMotion'
-import { showScreen } from '@/lib/__tests__/showScreen'
+import { showScreen, startOnTracker } from '@/lib/__tests__/showScreen'
 import { typeTitle } from '@/components/ui/__tests__/notesKit'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
@@ -48,6 +48,7 @@ async function mountApp(ask = false): Promise<VueWrapper> {
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+  startOnTracker()
   await flushPromises()
   return wrapper
 }
@@ -558,7 +559,7 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     '%s over the sidebar gives the focus back where the keyboard had it (K376)',
     async (k) => {
       await mountApp()
-      const box = wrapper.get<HTMLElement>('[data-slot="day-mark-button"]').element
+      const box = wrapper.get<HTMLElement>('[role="grid"] [data-slot="day-mark-button"]').element
       box.focus()
       await key('m')
       expect(document.activeElement).toBe(sidebar())

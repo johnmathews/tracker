@@ -19,8 +19,8 @@ const under = computed(() => y.value > 0)
 /** "View current week" shows in the band: another week, in the week view (K130). */
 const showButton = computed(() => store.otherWeek && !store.configMode)
 
-/** The tracker on show (K115), whose name is the band's title, followed as it moves. */
-const { onShow, show } = useTrackerOnShow()
+/** The screen on show (K115), a tracker's or Today's (K432), whose name is the band's title. */
+const { screen, show } = useTrackerOnShow()
 /**
  * Names under the icons (Settings › Labs, K336): Menu shows its name under it. Off, it is an icon
  * alone, its name in a Tooltip.
@@ -37,8 +37,8 @@ const trackers = useTrackersStore()
 const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
 /** The band names the tracker on show; the week is its h1 for a screen reader. */
 const nameBand = computed(() => !short.value)
-/** The tracker on show's name, the band's title. */
-const bandName = computed(() => trackers.shown.find((t) => t.id === onShow.value)?.name ?? '')
+/** The tracker on show's name, or "Today" (K432), the band's title. */
+const bandName = computed(() => trackers.screenName(screen.value) ?? '')
 /** The band's own: one line, sticky at the top on the planner's screens, the week's h1 in it. */
 const BAND =
   'pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:h-(--week-band) full:border-b full:border-transparent full:bg-canvas full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:data-under:border-line motion-safe:full:transition-colors short:sr-only'

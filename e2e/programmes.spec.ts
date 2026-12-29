@@ -23,6 +23,7 @@ import {
   settle,
   sidebarSettled,
   type Theme,
+  toTracker,
 } from './support'
 
 /** A reply saved by generate.py, as the API sent it. */
@@ -180,6 +181,8 @@ async function openStory(
       : '[data-testid="exercise-grid"]',
   )
   await settle(page)
+  // The week opens on Today (K432); these stories are about the trackers.
+  if (!hash) await toTracker(page)
   return sent
 }
 
@@ -766,8 +769,9 @@ for (const viewport of [
     test('Edit plan keeps a programme tracker’s rows where the view has them', async ({ page }) => {
       await openStory(page, { phase: 'paused', programmeFirst: true })
       // The screen itself, not the copy the screens wrap round to.
-      const grid = page.locator(`section[aria-labelledby] [data-testid="${TRACKER}-grid"]`)
-      await expect(page.locator('section[aria-labelledby]').first()).toHaveAttribute(
+      const grid = page.locator(`[data-planner-screen] [data-testid="${TRACKER}-grid"]`)
+      // First of the trackers, after Today (K432).
+      await expect(page.locator('[data-planner-screen]').nth(1)).toHaveAttribute(
         'data-tracker',
         TRACKER,
       )
@@ -782,7 +786,8 @@ for (const viewport of [
       await expect(grid.getByTestId('item-detail').first()).toBeHidden()
       for (const note of await grid.getByTestId('item-note').all()) await expect(note).toBeHidden()
       const edit = await rowsOnScreen(page, TRACKER)
-      expect(edit.top).toBeCloseTo(view.top, 0)
+      // Within a pixel: the page scrolls by whole ones, and a tracker after Today starts at a part of one.
+      expect(Math.abs(edit.top - view.top)).toBeLessThan(1)
       expect(edit.whole).toBe(view.whole)
       const editPitch = await rowPitch(grid)
       expect(editPitch).toHaveLength(viewPitch.length)

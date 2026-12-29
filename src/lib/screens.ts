@@ -11,6 +11,20 @@ export const SCREEN =
   'full:flex full:min-h-[calc(100dvh-var(--week-band))] full:flex-col full:px-(--screen-pad-x) full:pt-(--screen-gap-top) full:pb-(--screen-pad-bottom) short:pt-2 short:pb-1.5 edit:mt-0 edit:flex edit:min-h-[calc(100dvh-var(--bar-height,0px))] edit:flex-col edit:border-0 edit:pt-(--edit-screen-top) edit:pb-(--screen-pad-bottom)'
 
 /**
+ * The Today screen's id among the planner's screens (K432), where a tracker's screen has its
+ * tracker's id: `data-tracker`, the current tracker, `screenIds`. A tracker's id never has a colon
+ * (`isTrackerId`).
+ */
+export const TODAY_SCREEN = ':today'
+/** What the band, the way back and the arrows call it. */
+export const TODAY_NAME = 'Today'
+
+/** The id of a screen's heading, which labels the screen: a tracker's, or Today's. */
+export function screenHeadingId(id: string): string {
+  return id === TODAY_SCREEN ? 'today-heading' : `tracker-${id}-heading`
+}
+
+/**
  * The WeekGrid on a screen: it takes the height the SectionHeader leaves. Edit plan's too, so its
  * rows share the screen and stop where the view's do (K281).
  */

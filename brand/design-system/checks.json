@@ -37,6 +37,7 @@
     "SectionHeader",
     "Chip",
     "PlannerScreen",
+    "TodayScreen",
     "NoteMark",
     "NoteEditor",
     "YearStrip",

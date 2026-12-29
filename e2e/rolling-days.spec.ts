@@ -148,13 +148,16 @@ test.describe('an even week’s shade and the sliding days (K248–K250)', () =>
     await openApp(page)
     await pickView(page, 'Last 7 days')
     const name = strength(page).locator('tbody th').first()
-    const at = await name.boundingBox()
+    const at = (await name.boundingBox())!
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('ArrowLeft')
     const box = page.locator('section[data-tracker="exercise"] [data-slot="day-slide"]')
     await expect(box.locator('table')).toHaveCount(2)
     await expect(strength(page)).toHaveAttribute('data-sliding')
-    expect(await name.boundingBox()).toEqual(at)
+    const now = (await name.boundingBox())!
+    // Where the page rests a tracker after Today is within a pixel: it scrolls by whole ones (K432).
+    expect({ ...now, y: 0 }).toEqual({ ...at, y: 0 })
+    expect(Math.abs(now.y - at.y)).toBeLessThan(1)
     await expect(box).toHaveCount(0)
     await expect(strength(page)).not.toHaveAttribute('data-sliding')
     await expect(bandTitle(page)).toHaveText('8–14 October')

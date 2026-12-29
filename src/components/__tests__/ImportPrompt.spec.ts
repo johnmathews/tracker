@@ -103,9 +103,9 @@ describe('the first-login import prompt', () => {
     expect(prompt().get('[role="status"]').text()).toContain('now in your account')
     // The earlier week and the settings show at once, from the server's merged state.
     await wrapper.get('button[aria-label="Previous week"]').trigger('click')
-    expect(wrapper.findAll('button[aria-label^="Squats,"]')[0]!.attributes('aria-pressed')).toBe(
-      'true',
-    )
+    expect(
+      wrapper.findAll('[role="grid"] button[aria-label^="Squats,"]')[0]!.attributes('aria-pressed'),
+    ).toBe('true')
     expect(usePlannerStore().accent).toBe('#bf5af2')
     await button('Close').trigger('click')
     expect(prompt().exists()).toBe(false)
@@ -135,6 +135,9 @@ describe('the first-login import prompt', () => {
     await button('Later').trigger('click')
     expect(prompt().exists()).toBe(false)
     expect(marker()).toBeNull()
+    // Another week has the messages on the first tracker, not on Today (K432): not asked there.
+    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
+    expect(prompt().exists()).toBe(false)
     await mountApp()
     expect(prompt().exists()).toBe(true)
   })

@@ -1,6 +1,7 @@
 // The planner's screens (PlannerScreen card, K24): with more rows than fit, a section scrolls
 // as usual, but the page never comes to rest showing part of two sections at once. There are
-// one per tracker; a new account's are Strength, Cardio and Food (K90, K123).
+// one per tracker, after Today (K432, today.spec); a new account's are Strength, Cardio and Food
+// (K90, K123). openApp goes on to the first tracker unless a test asks for Today.
 import { expect, test, type Page } from '@playwright/test'
 import {
   closeActivity,
@@ -9,6 +10,7 @@ import {
   openSidebar,
   settle,
   sidebarSettled,
+  toTracker,
   type MockState,
 } from './support'
 
@@ -182,7 +184,7 @@ test('a click past a tall tracker’s foot rests at the foot (K345)', async ({ p
   await page.mouse.move(640, 400)
   const ex = await reach(page, 'exercise')
   // 40px clicks from the top: the one that crosses the foot stops there.
-  const at = await clicks(page, Math.ceil(ex.foot / 40), 40)
+  const at = await clicks(page, Math.ceil((ex.foot - ex.rest) / 40), 40)
   expect(at.at(-2)).toBeLessThan(ex.foot)
   expect(at.at(-1)).toBe(ex.foot)
   await page.waitForTimeout(700)
@@ -204,7 +206,7 @@ test('from a tall tracker’s foot, two clicks hold and the third moves on (K345
   await page.mouse.move(640, 400)
   const ex = await reach(page, 'exercise')
   const cardio = await reach(page, 'cardio')
-  await clicks(page, Math.ceil(ex.foot / 100), 100)
+  await clicks(page, Math.ceil((ex.foot - ex.rest) / 100), 100)
   expect(await scrollTop(page)).toBe(ex.foot)
   expect(await clicks(page, 2, 100)).toEqual([ex.foot, ex.foot])
   await clicks(page, 1, 100)
@@ -240,6 +242,7 @@ test('Settings › Labs › Wheel clicks to change tracker sets the count, kept 
   await page.goto('/')
   await page.reload()
   await settle(page)
+  await toTracker(page)
   await page.mouse.move(640, 400)
   const ex = await reach(page, 'exercise')
   const cardio = await reach(page, 'cardio')
@@ -385,8 +388,7 @@ test('Menu at the band’s left opens the sidebar, whose Edit plan opens Edit pl
 
   // A press opens the sidebar; its Edit plan: Edit plan, the bar sticky, its Menu where the
   // band's was and Save at its end.
-  await menu.click()
-  await sidebarSettled(page)
+  await openSidebar(page)
   await sidebar.getByTestId('sidebar-edit-plan').click()
   await expect(editing).toHaveCount(1)
   await expect(sidebar).toHaveCount(0)
@@ -433,7 +435,8 @@ test('Menu at the band’s left opens the sidebar, whose Edit plan opens Edit pl
 
   // By keyboard, focus follows Menu between the band and the bar: Edit plan picked by a key puts
   // it on Edit plan's Menu (K369), and Save by a key on the week's (K371).
-  await menu.focus()
+  // As Tab lands on it, scrolling nothing (a script's focus scrolls a sticky line's page).
+  await menu.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
   await page.keyboard.press('Enter')
   await sidebarSettled(page)
   await sidebar.getByTestId('sidebar-edit-plan').focus()
@@ -455,7 +458,10 @@ async function place(page: Page) {
   }))
 }
 
-/** Where each screen rests: Exercises at the top, Cardio under the fixed week, Food at the foot. */
+/**
+ * Where each screen rests: Today at the top (K432), Exercises and Cardio under the fixed week, Food
+ * at the foot.
+ */
 async function rests(page: Page): Promise<number[]> {
   return page.evaluate(() => {
     const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect().height
@@ -470,7 +476,7 @@ test('the screens wrap round: past the last the first comes up, above the first 
 }) => {
   await openApp(page)
   await page.mouse.move(640, 400)
-  const [, cardio] = await rests(page)
+  const [, , cardio] = await rests(page)
   // A push of three clicks a screen (K345, K420).
   for (const expected of [cardio, 'foot'] as const) {
     await push(page, 120)
@@ -530,15 +536,15 @@ test('the week’s keys: E in and out of Edit plan, Esc out, S to Settings (K91)
 test('a wrap turns straight back too: a push the other way at an end wraps back, never swallowed (K89, K92, K345)', async ({
   page,
 }) => {
-  await openApp(page)
+  await openApp(page, { today: true })
   await page.mouse.move(640, 400)
   const top = () => page.evaluate(() => Math.round(window.scrollY))
-  // Up past Exercises: a push of three clicks wraps to Food, the page's foot (K345).
+  // Up past Today: a push of three clicks wraps to Food, the page's foot (K345).
   await push(page, -120)
   const food = await top()
   expect(food).toBe((await place(page)).max)
   // On down past Food, a fast spin (a click, then steps too close to be clicks: 240px, past 0.30 of
-  // the window, K345), the wheel still busy as the wrap lands on Exercises…
+  // the window, K345), the wheel still busy as the wrap lands on Today…
   await wheelSteps(page, Array<number>(3).fill(120))
   await page.waitForTimeout(300)
   expect(await top()).toBe(0)
@@ -551,16 +557,18 @@ test('a wrap turns straight back too: a push the other way at an end wraps back,
 test('each push the same way moves one screen, and keeps going round (K94, K345)', async ({
   page,
 }) => {
+  // Tall enough for all of Today: a push through a taller screen scrolls to its foot first.
+  await page.setViewportSize({ width: 1280, height: 1400 })
   await openApp(page)
   await page.mouse.move(640, 400)
-  const [ex, cardio, food] = await rests(page)
+  const [today, ex, cardio, food] = await rests(page)
   // A push of three clicks of a mouse wheel, 200ms apart: a screen each.
   const down: number[] = []
-  for (let i = 0; i < 4; i++) down.push(await push(page, 120))
-  expect(down).toEqual([cardio, food, ex, cardio])
+  for (let i = 0; i < 5; i++) down.push(await push(page, 120))
+  expect(down).toEqual([cardio, food, today, ex, cardio])
   const up: number[] = []
-  for (let i = 0; i < 4; i++) up.push(await push(page, -120))
-  expect(up).toEqual([ex, food, cardio, ex])
+  for (let i = 0; i < 5; i++) up.push(await push(page, -120))
+  expect(up).toEqual([ex, today, food, cardio, ex])
 })
 
 /** A swipe: the finger speeding up to `peak`, then momentum fading by `fade` a step, `n` steps. */
@@ -576,7 +584,7 @@ test('two swipes move twice, the second made while the first still coasts (K95)'
   page,
 }) => {
   await openApp(page)
-  const [ex, cardio, food] = await rests(page)
+  const [, ex, cardio, food] = await rests(page)
   // The second swipe cuts the first one's momentum off about a third of a second in.
   await wheelSteps(page, [...swipe(40, 0.98, 15), ...swipe(40, 0.98, 80)])
   await page.waitForTimeout(700)
@@ -593,7 +601,7 @@ test('three clicks of a mouse wheel move once, six twice; one made mid-sprint is
 }) => {
   await openApp(page)
   await page.mouse.move(640, 400)
-  const [ex, cardio, food] = await rests(page)
+  const [today, ex, cardio, food] = await rests(page)
   expect(await push(page, 100)).toBe(cardio)
   expect(await push(page, 100)).toBe(food)
   // Three clicks up, and a fourth 80ms after the third: it lands mid-sprint and is let go, so it
@@ -606,14 +614,15 @@ test('three clicks of a mouse wheel move once, six twice; one made mid-sprint is
   await page.waitForTimeout(500)
   expect(await scrollTop(page)).toBe(cardio)
   expect(await clicks(page, 2, -100, 200)).toEqual([cardio, cardio])
-  expect(ex).toBe(0)
+  expect(today).toBe(0)
+  expect(ex).toBeLessThan(cardio!)
 })
 
 test('a small scroll moves one screen, though its momentum comes merged mid-sprint (K96)', async ({
   page,
 }) => {
   await openApp(page, { noCardio: true })
-  const [, cardio] = await rests(page)
+  const [, , cardio] = await rests(page)
   // The finger moves a little; then, while the page sprints, the browser sends the momentum late,
   // every third frame carrying four steps' worth after 64ms.
   const steps: [number, number][] = [
@@ -645,16 +654,17 @@ test('prints each tracker on a page of its own, the week over each (K97)', async
   await openApp(page)
   await page.emulateMedia({ media: 'print' })
   // However many trackers the week shows: a new account's three here.
-  const screens = await page.locator('[data-planner-screen]').count()
+  // Today isn't on paper (K432).
+  await expect(page.getByTestId('today-screen').first()).toBeHidden()
+  const trackers = '[data-planner-screen]:not([data-tracker=":today"])'
+  const screens = await page.locator(trackers).count()
   expect(screens).toBeGreaterThan(1)
   const weeks = page.locator('[data-slot="section-week"]')
   await expect(weeks).toHaveCount(screens)
   for (const week of await weeks.all()) await expect(week).toBeVisible()
-  const breaks = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-planner-screen]')].map(
-      (el) => getComputedStyle(el).breakBefore,
-    ),
-  )
+  const breaks = await page
+    .locator(trackers)
+    .evaluateAll((all) => all.map((el) => getComputedStyle(el).breakBefore))
   expect(breaks).toEqual(['auto', ...Array<string>(screens - 1).fill('page')])
   const pdf = (await page.pdf({ format: 'A4' })).toString('latin1')
   expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(screens)
@@ -916,7 +926,9 @@ test('Edit plan: the bar takes the band’s place in a frame, nothing sliding or
     page.evaluate(async () => {
       const bar = document.querySelector<HTMLElement>('[data-slot="bar"]')!
       const screen = () =>
-        document.querySelector('[data-planner-screen]')!.getBoundingClientRect().top
+        document
+          .querySelector('[data-planner-screen][data-tracker="exercise"]')!
+          .getBoundingClientRect().top
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }))
       const out: { bar: number; screen: number; opacity: number }[] = []
       for (let i = 0; i < 30; i++) {

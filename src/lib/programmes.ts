@@ -764,6 +764,11 @@ export function weekOf(grid: Grid, day: string): GridWeek | null {
   return grid.weeks.find((w) => w.monday <= day && day <= addDays(w.monday, 6)) ?? null
 }
 
+/** The days an activity isn't running in the calendar week holding `day` (K419): none by default. */
+export function offDays(grid: Grid, activity: string, day: string): readonly Weekday[] {
+  return weekOf(grid, day)?.cells[activity]?.off ?? []
+}
+
 /** The programme week `day` falls in, as the server's grid has it. */
 export function programmeWeekOn(grid: Grid, day: string): number | null {
   return weekOf(grid, day)?.days.find((d) => d.date === day)?.programmeWeek ?? null

@@ -158,7 +158,7 @@ describe('the Ask page', () => {
     const heading = page().get('h1')
     expect(heading.text()).toBe('Ask')
     expect(document.activeElement).toBe(heading.element)
-    expect(page().get('a[href="#/"]').attributes('aria-label')).toBe('Back to Strength')
+    expect(page().get('a[href="#/"]').attributes('aria-label')).toBe('Back to Today')
     expect(page().get('[data-slot="side-panel-panel"]').attributes('aria-label')).toBe(
       'Conversation history',
     )

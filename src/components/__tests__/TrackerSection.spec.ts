@@ -17,7 +17,7 @@ import type { RunSummary } from '@/lib/programmes'
 import type { Weekday } from '@/lib/storage'
 import { MAX_TRACKERS, type Tracker } from '@/lib/trackers'
 import { trackerView } from '@/lib/__tests__/trackerView'
-import { showScreen } from '@/lib/__tests__/showScreen'
+import { TRACKER_SCREENS, showScreen, startOnTracker } from '@/lib/__tests__/showScreen'
 import type { FakeApi } from '@/lib/__tests__/fakeApi'
 import { openSidebar, pickInSidebar, sidebarItem, sidebarToggle } from '@/lib/__tests__/sidebarKit'
 import { sidebarOpen } from '@/composables/sidebar'
@@ -92,6 +92,7 @@ function mountApp(cache: SyncState = emptyState()): VueWrapper {
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
+  startOnTracker()
   return wrapper
 }
 
@@ -150,7 +151,7 @@ function cells(id: string, name: string) {
 
 /** The screens' headings, in the week's order. */
 function headings(): string[] {
-  return wrapper.findAll('section[data-planner-screen] h2').map((h) => h.text())
+  return wrapper.findAll(`${TRACKER_SCREENS} h2`).map((h) => h.text())
 }
 
 /** Lets the hash change and the page it opens settle. */
@@ -328,7 +329,7 @@ describe('TrackerSection: the week (K123)', () => {
   it('shows each tracker by its name, in position order, with its heading id', () => {
     mountApp()
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food'])
-    const ids = wrapper.findAll('section[data-planner-screen]').map((s) => s.attributes())
+    const ids = wrapper.findAll(TRACKER_SCREENS).map((s) => s.attributes())
     expect(ids.map((a) => a['aria-labelledby'])).toEqual([
       'tracker-exercise-heading',
       'tracker-cardio-heading',
@@ -496,7 +497,7 @@ describe('TrackerSection: four trackers', () => {
   it('goes from each tracker to the next, named for where the arrow goes, and back with the line (K42)', () => {
     mountApp(withFour())
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food', 'Upper body'])
-    const screens = () => wrapper.findAll('section[data-planner-screen]')
+    const screens = () => wrapper.findAll(TRACKER_SCREENS)
     const arrows = () =>
       screens().map((s) =>
         s
@@ -1033,11 +1034,14 @@ describe('TrackerSection: Delete tracker (K122)', () => {
 })
 
 describe('the skip link (F15)', () => {
-  it('points at the first tracker the week shows', async () => {
+  it('points at Today, and at the first tracker of a week without it (K432)', async () => {
     const cache = emptyState()
     cache.trackers[0]!.endWeek = WEEK
     mountApp(cache)
+    expect(byId('skip-to-today').attributes('href')).toBe('#today-heading')
+    await wrapper.get('button[aria-label="Next week"]').trigger('click')
     expect(byId('skip-to-today').attributes('href')).toBe('#tracker-cardio-heading')
+    await wrapper.get('button[aria-label="Previous week"]').trigger('click')
     await wrapper.get('button[aria-label="Previous week"]').trigger('click')
     expect(byId('skip-to-today').attributes('href')).toBe('#tracker-exercise-heading')
   })

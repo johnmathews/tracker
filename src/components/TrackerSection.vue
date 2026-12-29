@@ -9,29 +9,20 @@ import { useSyncStore } from '@/stores/sync'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
-import { countedSets, isRecovery, metDays as daysMet, recommendedLeft } from '@/lib/tracker'
-import { MAX_DAILY_PICK, MIN_DAILY_PICK, WEEKDAYS, type Mark } from '@/lib/storage'
+import { metDays as daysMet } from '@/lib/tracker'
+import { MAX_DAILY_PICK, MIN_DAILY_PICK } from '@/lib/storage'
 import { MAX_TRACKER_NAME, showsIn, type TrackerInfo } from '@/lib/trackers'
-import {
-  TRACKER_TYPES,
-  changedDetails,
-  dayLogOf,
-  type ChipText,
-  type DayLog,
-  type Item,
-} from '@/lib/trackerTypes'
-import { planChanges } from '@/lib/plans'
-import { durationText } from '@/lib/words'
-import type { Exercise } from '@/lib/storage'
-import { EMPTY_ADD, SCREEN, SCREEN_GRID } from '@/lib/screens'
+import { TRACKER_TYPES, type ChipText, type Item } from '@/lib/trackerTypes'
+import { EMPTY_ADD, SCREEN, SCREEN_GRID, screenHeadingId } from '@/lib/screens'
 import { viewRowStyle } from '@/lib/viewRows'
 import { newItemHref } from '@/lib/routes'
+import { useDayMarks } from '@/composables/dayMarks'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTightList } from '@/composables/tightList'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { FOLDED } from '@/components/ui/side-panel'
 import { dayText, reasonText, weekOf } from '@/lib/programmes'
-import type { Press, Tracked } from '@/lib/tracker'
+import type { Tracked } from '@/lib/tracker'
 import { SectionHeader } from '@/components/ui/section-header'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
@@ -44,7 +35,10 @@ import type { PausedLine } from '@/components/TrackerRow.vue'
 const props = defineProps<{
   /** The tracker this screen shows (K123). */
   tracker: TrackerInfo
-  /** The tracker shown before it in the week, for the arrow back; null on the first screen. */
+  /**
+   * The tracker shown before it in the week, for the arrow back; null on the first, which starts
+   * the printed pages and carries a short screen's page title, with Today before it too (K432).
+   */
   prev: TrackerInfo | null
   /** The tracker shown after it, for the arrow on; null on the last screen. */
   next: TrackerInfo | null
@@ -63,7 +57,7 @@ const first = computed(() => props.prev === null)
 
 /** The heading's id, which the section, the arrows and the skip link point at. */
 function headingId(t: TrackerInfo): string {
-  return `tracker-${t.id}-heading`
+  return screenHeadingId(t.id)
 }
 
 /* ---- The week: marks, notes and the daily target (K30, K56, K57). ---- */
@@ -105,98 +99,26 @@ const metDays = computed(() => {
   return planner.days.map((d) => byWeek.get(d.week)![d.index]!)
 })
 
-function marksFor(item: string): (Mark | null)[] {
-  return planner.days.map((d) => trackers.markOf(id.value, item, d.index, d.week))
-}
-
-/** The sets counted on each day of an item (K198), Monday first; 0 for none. */
-function countsFor(item: string): number[] {
-  return planner.days.map((d) => trackers.countOf(id.value, item, d.index, d.week))
-}
+/** What each column's DayMark shows and does, by its own day (K432 shares it with Today). */
+const {
+  marksFor,
+  countsFor,
+  setsFor,
+  logsFor,
+  recoveryFor,
+  recommendedFor,
+  chipsFor,
+  amountsFor,
+  toggle,
+} = useDayMarks(
+  () => id.value,
+  () => planner.days,
+)
 
 /** Whether each day's week plans the item (K244): a rolling window's only, else every day. */
 function plannedFor(item: Tracked): boolean[] {
   return planner.days.map((d) => trackers.plannedIn(id.value, item.id, d.week))
 }
-
-/**
- * Each column's items as they stand on its day, by id: the day's own week and its day values, so a
- * change from a day of the week, and each week of a rolling window, read right (F13).
- */
-const columnItems = computed(() =>
-  planner.days.map(
-    (d) => new Map(trackers.dayItemsOf(id.value, d.index, d.week).map((it) => [it.id, it])),
-  ),
-)
-
-/**
- * An item's sets on each column's day, which that day's count reads against: "1 of 2 sets" (K198),
- * or a food's or a habit's target for the day, "3 of 5 cups" (K424).
- */
-function setsFor(item: Tracked): number[] {
-  const food = type.value.plan === 'food'
-  return columnItems.value.map((on) => {
-    const it = on.get(item.id) as Item | undefined
-    return food ? countedSets(type.value.id, it) : ((it as Exercise | undefined)?.sets ?? 0)
-  })
-}
-
-/** What an item of a food or habit tracker records on each column's day (K424), as its week has it. */
-function logsFor(item: Tracked): (DayLog | undefined)[] | undefined {
-  if (type.value.plan !== 'food') return undefined
-  return columnItems.value.map((on) => dayLogOf(on.get(item.id) ?? item))
-}
-
-/** Whether an item is a run on each column's day, whose counted days are days of recovery (K240). */
-function recoveryFor(item: Tracked): boolean[] {
-  return columnItems.value.map((on) =>
-    isRecovery(type.value.id, on.get(item.id) as Item | undefined),
-  )
-}
-
-/**
- * The recommended days an item is still to be done on (K415), by column: today or later, in a week
- * whose goal isn't met, each week by its own plan, marks and days. A programme's activity has none on
- * a day it isn't running: before the start, paused, ended (K419). None while Settings › Labs ›
- * Recommended days is None (K416).
- */
-function recommendedFor(item: Tracked): boolean[] {
-  if (planner.recommendedColour === 'none') return planner.days.map(() => false)
-  const left = new Map(
-    planner.weeks.map((w) => {
-      const planned = trackers.itemsOf(id.value, w).find((it) => it.id === item.id)
-      return [
-        w,
-        planned &&
-          recommendedLeft(
-            type.value.id,
-            planned,
-            trackers.weekOf(id.value, w),
-            trackers.daysOf(id.value, w),
-            details.recommendedDaysOf(id.value, item.id, w),
-            trackers.restDays(id.value, w),
-          ),
-      ]
-    }),
-  )
-  const run = programmes.byTracker[id.value]
-  return planner.days.map((d) => {
-    if (!(d.isToday || d.isFuture) || !left.get(d.week)?.[d.index]) return false
-    const off = run ? weekOf(run.grid, d.key)?.cells[item.id]?.off : undefined
-    return !off?.includes(WEEKDAYS[d.index]!)
-  })
-}
-
-/** Each week on show's changes in its plan (K287), by item: none for a week the same every day. */
-const weekChanges = computed(
-  () =>
-    new Map(
-      planner.weeks.map((w) => [
-        w,
-        planChanges(trackers.itemsOf(id.value, w), trackers.daysOf(id.value, w)),
-      ]),
-    ),
-)
 
 /** The week whose plan a row's chips read: the latest of the rows' weeks that plans the item. */
 function rowWeek(item: Tracked): string {
@@ -204,42 +126,9 @@ function rowWeek(item: Tracked): string {
   return weeks.find((w) => trackers.plannedIn(id.value, item.id, w)) ?? weeks[0]!
 }
 
-/**
- * The chips under a row's name: the kind's, or in a week whose plan changed on a day, the change
- * (K287), "2 × 12 → 15 from Wed", against the day before the last change of a chip's field.
- */
+/** The chips under a row's name, by the week its row reads. */
 function detailsFor(item: Tracked): ChipText[] {
-  const week = rowWeek(item)
-  const changes = (weekChanges.value.get(week)?.[item.id] ?? []).filter((c) => c.field !== 'target')
-  if (!changes.length) return type.value.details(item)
-  const from = Math.max(...changes.map((c) => c.from))
-  const find = (items: readonly Tracked[]) => items.find((it) => it.id === item.id)
-  const before = find(trackers.dayItemsOf(id.value, from - 1, week))
-  const after = find(trackers.itemsOf(id.value, week))
-  if (!before || !after) return type.value.details(item)
-  return changedDetails(type.value.id, before, after, from)
-}
-
-/**
- * An item's amount on each column's day, in a week whose reps, steps or time changed on a day
- * (K287): "12 reps", which a counted day's name says after its sets. None otherwise.
- */
-function amountsFor(item: Tracked): (string | undefined)[] | undefined {
-  const amounts = planner.days.map((d, i) => {
-    const changed = weekChanges.value.get(d.week)?.[item.id] ?? []
-    if (!changed.some((c) => c.field === 'reps' || c.field === 'duration')) return undefined
-    const it = columnItems.value[i]!.get(item.id) as Exercise | undefined
-    if (!it || it.measure === 'run') return undefined
-    if (it.duration) return durationText(it.duration)
-    return it.reps ? `${it.reps} ${it.measure === 'steps' ? 'steps' : 'reps'}` : undefined
-  })
-  return amounts.some((a) => a !== undefined) ? amounts : undefined
-}
-
-/** A press on a column: the day's own week, at its place in that week. */
-function toggle(item: string, column: number, press: Press = 'add'): void {
-  const d = planner.days[column]!
-  trackers.toggle(id.value, item, d.index, press, d.week)
+  return chipsFor(item, rowWeek(item))
 }
 
 /** Each day's rest flag (K218), from its own week: the grid shows each as rest, with the band. */

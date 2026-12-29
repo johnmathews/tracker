@@ -1,0 +1,39 @@
+The planner's first screen: what is planned for today across the trackers, and what can be done any day this week, each activity with its own mark for today.
+
+## Use
+
+- **A planner screen like the trackers'** (K432, mockup `261229-today-and-colours`, 1A; PlannerScreen). It comes before the first tracker, and the app opens on it. The band names it "Today". The edge push, the wrap round, the snaps on touch and the arrow at its foot treat it as one more screen. It shows while the days on show include today and at least one tracker shows, so another week and Edit plan have the trackers alone.
+- **Two lists.** **Planned for Tue 29 Dec** has the activities whose recommended days include today. **Any day this week** has those with no recommended days, and those whose recommended day went by with too few left for the goal (K433). Neither lists an activity whose goal the other days already meet, one with a goal of 0, one on its tracker's rest day, or one a programme isn't running today. A laptop has the lists side by side, 1.12 to 1, 56u apart and 1232u wide at most. Folded they stack, 32px apart.
+- **A list's heading** is one line in `ink-secondary` at max(16px, 18u), 18px folded, over a 1px rule in `ink`. Planned ends with its count: "Four to do", "Two of four done", "All four done".
+- **A tracker's name** heads its activities: `title-1` at max(20px, 26u), 24n folded. It is a button that goes to the tracker's screen, as the arrows go. It is underlined 3u thick in the tracker's colour, and has no line without one (K434). An activity in a group of its tracker is listed on its own.
+- **A row** is today's DayMark, the name, the plan's Chips and how the week stands, "1 of 3 this week", with a 1px `line` under it. A late one says "0 of 2, planned for Mon", naming the last recommended day that went by. The name links to the activity's page. Rows are at least 74u tall, with a 62u DayMark, never under 44px. Folded they are 72px, with a 44n DayMark and the week under the name.
+- **The DayMark is the tracker's own:** the same press, count, keys, press animation, mark set and recommended colour. A mark made here shows in the tracker, and one made there shows here. A marked row stays where it is.
+- **Messages** (Banner) stand at the top of this screen while it shows (PlannerScreen).
+- **No tracker is on show here.** The Sidebar leaves out the tracker's own group and Delete tracker, and A and D do nothing. E opens Edit plan on the first tracker.
+- **Not printed.** Paper has the trackers.
+
+## States
+
+| State | Look |
+| --- | --- |
+| Something planned | the list under its heading, the count at the heading's end |
+| Nothing planned | "Nothing planned for today." in `ink-secondary` under the heading, and no count |
+| Nothing for any day | that list is left out, and Planned stands alone, centred, 660u wide at most |
+| A row done | its DayMark filled; the row keeps its place and its words |
+| Short (540px tall or less) | no band, so "Today" is on a line of its own after Menu (SectionHeader); no arrow |
+| Folded | one column, how the week stands under the name |
+
+## Accessibility
+
+- A `<section>` named by its `<h2>`, "Today", which only a screen reader gets off a short screen. Each list is a `<section>` named by its `<h3>`, count included, and each tracker's name an `<h4>` holding its button. The rows are a `<ul>`.
+- Tab goes through a row as it reads: the mark, then the name. The page follows it down a long Today and back up, the control in sight. The mark's name is the week's: "Push-ups, Tuesday 29 December, today, recommended, empty".
+- "Skip to today" goes to the first mark here.
+- The tracker's colour adds no meaning: its name is always there in words.
+- A tracker's button has a 44px target.
+- When Today goes, with another week or Edit plan, focus that was in it moves to the first tracker's heading.
+
+## You provide
+
+- Today's date, and each tracker's activities in each list, in the planner's order: the activity, its chips, today's mark and count, and how its week stands.
+- How many of the planned ones are done. A row is done when every set of a counted activity is marked, on a food's or a habit's great day, or with any mark on the rest.
+- The first tracker, for the arrow, and the messages to show, if any.

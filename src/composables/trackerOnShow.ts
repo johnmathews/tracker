@@ -1,6 +1,7 @@
 import { computed, nextTick, onMounted, watch, type Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useTrackersStore } from '@/stores/trackers'
+import { TODAY_SCREEN } from '@/lib/screens'
 import { currentTracker, followCurrent, showTracker } from '@/composables/screenSprint'
 
 /**
@@ -13,28 +14,33 @@ import { currentTracker, followCurrent, showTracker } from '@/composables/screen
  * week band's name, Add and Work (W2) and Edit plan's bar's Add and Delete tracker (K316) act on
  * it. Every caller shares it.
  *
+ * On the Today screen (K432) no tracker is on show: `onShow` is null, and `screen` is Today's id.
+ *
  * `show(id)` names it at once, where the app has just rested the page on its screen, before the
  * scroll event says so (focus coming back to the band's or the bar's Add, K104, K302).
  */
 export function useTrackerOnShow(): {
   onShow: Readonly<Ref<string | null>>
+  /** The screen on show, by its id: the tracker's, or Today's (`TODAY_SCREEN`). */
+  screen: Readonly<Ref<string | null>>
   show: (id: string) => void
 } {
   const trackers = useTrackersStore()
-  const onShow = computed(() => {
-    const ids = trackers.shown.map((t) => t.id)
+  const screen = computed(() => {
+    const ids = trackers.screenIds
     const id = currentTracker.value
     return id !== null && ids.includes(id) ? id : (ids[0] ?? null)
   })
+  const onShow = computed(() => (screen.value === TODAY_SCREEN ? null : screen.value))
 
   useEventListener(window, 'scroll', followCurrent, { passive: true })
   useEventListener(window, 'resize', followCurrent, { passive: true })
   onMounted(followCurrent)
   // A tracker added or deleted moves the screens: read again once they are drawn.
   watch(
-    () => trackers.shown.map((t) => t.id).join(),
+    () => trackers.screenIds.join(),
     () => void nextTick(followCurrent),
   )
 
-  return { onShow, show: showTracker }
+  return { onShow, screen, show: showTracker }
 }

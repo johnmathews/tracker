@@ -27,7 +27,7 @@ test.describe('a laptop, 1440×900', () => {
     page,
   }) => {
     await openApp(page)
-    const box = page.locator('button[aria-label^="Push-ups,"]').first()
+    const box = page.getByTestId('exercise-grid').locator('button[aria-label^="Push-ups,"]').first()
     await keyboardFocus(page, box)
     await page.keyboard.press('s')
     const dialog = page.getByRole('dialog', { name: 'Settings' })
@@ -160,7 +160,11 @@ test.describe('a laptop, 1440×900', () => {
     await page.route('**/api/**', (route) =>
       route.request().method() === 'GET' ? route.fallback() : route.abort(),
     )
-    await page.locator('button[aria-label^="Push-ups,"]').first().click()
+    await page
+      .getByTestId('exercise-grid')
+      .locator('button[aria-label^="Push-ups,"]')
+      .first()
+      .click()
     await pickInSidebar(page, 'sidebar-profile')
     const profile = page.getByRole('dialog', { name: 'Profile' })
     await profile.getByRole('button', { name: 'Sign out' }).click()

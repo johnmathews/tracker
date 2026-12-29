@@ -54,7 +54,7 @@ export function parseNewHash(hash: string): string | null {
 }
 
 /**
- * Home's address (K399): the week on its first tracker. The sidebar's Home, on every page but the
+ * Home's address (K399): the week on its Today screen (K432). The sidebar's Home, on every page but the
  * week, and H open it; App writes the week's own address in its place.
  */
 export const HOME_HREF = '#/home'

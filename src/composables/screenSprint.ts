@@ -1154,12 +1154,19 @@ function focusAlong(): void {
     ;(active as HTMLElement).blur()
     return
   }
+  focusHeading(heading)
+}
+
+/** Focus on a screen's heading, which takes it for as long as it stays there, scrolling nothing. */
+export function focusHeading(heading: HTMLElement): void {
   if (!heading.hasAttribute('tabindex')) {
     heading.setAttribute('tabindex', '-1')
     heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true })
   }
   heading.focus({ preventScroll: true })
 }
+/** A scroll this soon after focus moved is the browser bringing the control into sight. */
+const FOCUS_MS = 200
 /** A screen of the week's (a copy beyond an end is inert, and holds no focus). */
 const SCREEN = '[data-planner-screen]'
 
@@ -1641,6 +1648,9 @@ export function useScreenSprint(
   let touchMoving = false
   /** The finger down is on a row's grip (K276): the carry's, not the screens'. */
   let onGrip = false
+  /** When focus last moved, and whether that scrolled the page (restOnFocus). */
+  let focusedAt = -Infinity
+  let byFocus = false
   /** Whether the page scrolled since the last finger came down, tracked or not. */
   let scrolledThisTouch = false
   /**
@@ -1985,7 +1995,31 @@ export function useScreenSprint(
       timer = setTimeout(settle, REST_MS)
       return
     }
-    if (enabled.value && !finger && !sprinting() && !touchSnaps()) go(1)
+    const focused = byFocus
+    byFocus = false
+    if (!enabled.value || finger || sprinting() || touchSnaps()) return
+    if (!focused || !restOnFocus()) go(1)
+  }
+
+  /**
+   * Keyboard focus scrolled the page (Tab to a control out of sight): it rests on the screen focus
+   * is in, as near as that screen reaches, so the control stays in sight (K432). Going on to the
+   * next screen, or to this one's top, would hide it and take focus along (focusAlong), and Today,
+   * with a tab stop on every row, could not be tabbed through. False where focus is in no screen in
+   * the window.
+   */
+  function restOnFocus(): boolean {
+    const el = document.activeElement
+    const screen = el?.closest<HTMLElement>(SCREEN)
+    if (!el || !screen) return false
+    const band = bandHeight()
+    const box = el.getBoundingClientRect()
+    if (box.bottom <= band || box.top >= window.innerHeight) return false
+    const at = reach(band).find((r) => r.el === screen)
+    if (!at) return false
+    const target = Math.min(at.foot, Math.max(at.rest, window.scrollY))
+    if (Math.abs(target - window.scrollY) >= 1) begin(target)
+    return true
   }
 
   function onScroll(): void {
@@ -2005,6 +2039,7 @@ export function useScreenSprint(
     if (now !== last) direction = now > last ? 1 : -1
     last = now
     clearTimeout(timer)
+    if (performance.now() - focusedAt < FOCUS_MS) byFocus = true
     // A wheel or a fling sprints at once; a scrollbar drag or the keyboard waits for rest (K45).
     const t = performance.now()
     const moving = t - wheelAt < WHEEL_MS || (!finger && t - liftAt < FLING_MS)
@@ -2514,6 +2549,7 @@ export function useScreenSprint(
     if (enabled.value && touchSnaps()) rest()
   }
   function onFocusIn(event: FocusEvent): void {
+    focusedAt = performance.now()
     if (event.target instanceof Element) focusInto(event.target)
   }
   onMounted(() => {

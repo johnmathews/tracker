@@ -5,6 +5,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
 import { FOLDED } from '@/components/ui/side-panel'
+import { TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
 import { MAX_TRACKER_NAME } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
 import { InlineMessage } from '@/components/ui/inline-message'
@@ -107,12 +108,11 @@ async function leaveByDone(ev: MouseEvent): Promise<void> {
 /*
  * The tracker on show (K115): the screen showing most of itself under the band or the bar,
  * followed as the screens move. Edit plan's line names it, and A adds to it. While the one named
- * has just gone from the week, the first tracker stands in.
+ * has just gone from the week, the first tracker stands in. None on the Today screen (K432), where
+ * A does nothing.
  */
 const { onShow, show } = useTrackerOnShow()
-const here = computed(
-  () => trackers.shown.find((t) => t.id === onShow.value) ?? trackers.shown[0] ?? null,
-)
+const here = computed(() => trackers.shown.find((t) => t.id === onShow.value) ?? null)
 const hereLinks = useTrackerLinks(() => here.value?.id ?? null)
 
 /* ---- The tracker's name as the title (K350, mockup 261219-name-title; everyone's, K373). ---- */
@@ -265,10 +265,10 @@ defineExpose({
   show,
 })
 
-/** The skip link's address: the first tracker the week shows (K123). */
+/** The skip link's address: the first screen, Today (K432) or the first tracker (K123). */
 const firstHeading = computed(() => {
-  const first = trackers.shown[0]
-  return first ? `#tracker-${first.id}-heading` : '#'
+  const first = trackers.screenIds[0]
+  return first ? `#${screenHeadingId(first)}` : '#'
 })
 
 /**
@@ -330,11 +330,16 @@ useWeekSwipe((way) => {
 })
 
 /**
- * Today's cell in the first grid that shows today (the first tracker's, or the next one's when it
- * has no rows); in another week, the first day; with no rows anywhere, the first grid's tab stop.
+ * Today's first mark on the Today screen (K432), or in the first grid that shows today (the first
+ * tracker's, or the next one's when it has no rows); in another week, the first day; with no rows
+ * anywhere, the first grid's tab stop.
  */
 function skipToToday(): void {
-  const grids = [...document.querySelectorAll<HTMLElement>('[role="grid"]')]
+  const grids = [
+    ...document.querySelectorAll<HTMLElement>(
+      `[data-planner-screen][data-tracker="${TODAY_SCREEN}"], [role="grid"]`,
+    ),
+  ]
   const first = (selector: string) =>
     grids.map((g) => g.querySelector<HTMLElement>(selector)).find((el) => el !== null)
   ;(
