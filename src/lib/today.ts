@@ -46,8 +46,8 @@ export type TodayStanding = {
  * a programme isn't running it list nothing.
  *
  * - `planned`: today is a recommended day, and the other days don't meet the goal.
- * - `any`: the other days don't meet the goal, and it has no recommended days, or one has gone by
- *   and fewer are left after today than the goal still needs.
+ * - `any`: the other days don't meet the goal, and it has no recommended days, or fewer are left
+ *   after today than the goal still needs, whether or not one has gone by (K478).
  */
 export function todayStanding(a: TodayActivity): TodayStanding | null {
   const { kind, item, days, week, rest, off, today } = a
@@ -67,7 +67,7 @@ export function todayStanding(a: TodayActivity): TodayStanding | null {
   if (!recommended.length) return { list: 'any', ...stands, passed: null }
   const gone = WEEKDAYS.slice(0, today).filter((day) => recommended.includes(day))
   const later = left.filter((on, day) => on && day > today).length
-  if (!gone.length || later >= goal - before) return null
+  if (later >= goal - before) return null
   const missed = gone.filter((day) => (week[item.id]?.[WEEKDAYS.indexOf(day)] ?? null) === null)
   return { list: 'any', ...stands, passed: missed.at(-1) ?? null }
 }

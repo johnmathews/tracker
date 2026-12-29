@@ -180,10 +180,16 @@ describe('the Today screen (K432, K433)', () => {
   })
 
   it('says nothing is planned, and leaves out an empty Any day', async () => {
-    await mountApp({ pu: ['sat'], sq: ['sat', 'sun'], cy: ['sat', 'sun'] })
+    await mountApp({ pu: ['sat', 'sun'], sq: ['sat', 'sun'], cy: ['sat', 'sun'] })
     expect(byId('today-planned').text()).toContain('Nothing planned for today.')
     expect(has('today-count')).toBe(false)
     expect(has('today-any-day')).toBe(false)
+  })
+
+  it('lists under Any day what its days still to come can’t finish (K478)', async () => {
+    // Push-ups needs two days, and Saturday is one.
+    await mountApp({ pu: ['sat'], sq: ['sat', 'sun'], cy: ['sat', 'sun'] })
+    expect(rows('today-any-day')).toEqual(['Strength: Push-ups, 0 of 2 this week'])
   })
 
   it('leaves out a tracker on its rest day', async () => {

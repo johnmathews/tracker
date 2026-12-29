@@ -43,8 +43,8 @@ isn't running.
 
 - **Planned:** today is one of its recommended days, and the week's goal isn't met by the other days.
 - **Any day this week:** the goal isn't met by the other days, and either it has no recommended days, or
-  one of them has gone by this week and fewer are left after today than the goal still needs. Such a row
-  says "0 of 2, planned for Mon", naming the last recommended day that went by without a mark.
+  fewer are left after today than the goal still needs, whether or not one has gone by (K478). When one
+  went by without a mark, the row names the last of them: "0 of 2, planned for Mon".
 
 "The other days" leave today out, so a row stays in place once it is marked. A row is done when today's
 mark is full: every set of a counted activity, a food's or a habit's great day, or any mark on the rest.

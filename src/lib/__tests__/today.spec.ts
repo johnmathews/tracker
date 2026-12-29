@@ -74,8 +74,28 @@ describe('todayStanding (K433)', () => {
     expect(standing(EMPTY, ['mon', 'thu', 'sat'])).toBeNull()
     // Monday was done, and Saturday makes two.
     expect(standing(['great', _, _, _, _, _, _], ['mon', 'sat'])).toBeNull()
-    // None has gone by yet, few as they are.
-    expect(standing(EMPTY, ['thu'])).toBeNull()
+  })
+
+  it('lists an activity whose recommended days can’t meet the goal, before any has gone by (K478)', () => {
+    const five = { item: { ...item, target: 5 } }
+    for (const today of [0, 1, 2, 3, 4]) {
+      expect(standing(EMPTY, ['sat', 'sun'], { ...five, today })).toEqual({
+        list: 'any',
+        total: 0,
+        goal: 5,
+        passed: null,
+      })
+    }
+    expect(standing(EMPTY, ['sat', 'sun'], { ...five, today: 5 })).toMatchObject({
+      list: 'planned',
+    })
+    // Two done leave three to do, one more than the weekend has.
+    expect(standing(['great', 'great', _, _, _, _, _], ['sat', 'sun'], five)).toMatchObject({
+      list: 'any',
+      total: 2,
+    })
+    // Three done: Saturday and Sunday make five.
+    expect(standing(['great', 'great', _, 'great', _, _, _], ['sat', 'sun'], five)).toBeNull()
   })
 
   it('names the last recommended day that went by without a mark, never one that was done', () => {
