@@ -490,7 +490,7 @@ but the same `Content-Type` header.
 | `POST /trackers`                           | session | `{name, kind, id?, week?}` → 201 the new tracker; 200 and the stored one for an id it has (below)                                                   |
 | `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?, colour?}` → the tracker; 409 `conflict` with the server copy                                                          |
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
-| `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work; 503 `busy` with `retryAfter` when 5 of the account's charts, or 30 of everyone's, are waiting (K467) |
+| `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work; 503 when the account waits for 5 large answers already (K467) |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev, days?}` → `{rev}`; 409 `conflict` with the server copy; 400 `invalid` for day values it can't take (below), or for more than 200 items (K465); a plan already over 200 can be saved with no more than it has. `section` is a tracker id; 409 `programme-tracker` for a programme tracker |
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; `sets` on an item that doesn't count sets is dropped, the mark kept (K200); 409 `locked-day` for a programme tracker's day before yesterday |
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
@@ -1072,8 +1072,9 @@ no programme with the id, up to 100, each with its times; one the format refuses
 with its log, sealed days and mark events, and only with a tracker this import adds. It is
 stored only when the app could have made it: its document passes the format with the tracker's
 kind, its parameters fit, its dates lie between 1 January 2026 and 208 weeks from today, a pause is
-1 to 52 weeks or open, a week is one of the programme's, its log has at most 2,000 changes, each
-sealed day reads and the log replays.
+1 to 52 weeks or open, a week is one of the programme's, its log has at most 2,000 changes, it
+has at most 30 activities on any day and 200 in all (K467), each sealed day reads and the log
+replays.
 Otherwise its tracker comes in as an ordinary one. The import seals the run's days up to
 yesterday and writes its weeks, so the quota counts all it stores (K459). A run
 that is stored drops any day values the file gave its tracker's plans, since a programme tracker's

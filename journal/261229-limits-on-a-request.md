@@ -27,9 +27,10 @@ to be fixed.
 - **A week's plan holds 200 items at most** (K465), and a Work chart reads each activity in its own weeks only. A plan of
   200 items over 156 weeks peaks at 152 MiB. 1,500 random plans gave the same charts before and after.
 - **Four programme changes that did something other than they said** are refused, or work (K466).
-- **A run's activities are counted on every day** a change reaches, and Work charts wait in a short queue (K467).
+- **A run's activities are counted on every day** a change reaches (K467).
 - **Programmes, imports, Work charts and agents' calls share one turn**, taken once the body is read and the account is
-  known, and given back before the answer is sent.
+  known, and given back before the answer is sent. Page loads have a line of their own. An account waits for at most 5
+  of these answers.
 - **The shared fixtures run the live code.** The merge cases go through a real import, and the expansion cases through
   the replay. The functions only the tests called are deleted. The first-day pause above came out of that: the deleted
   copy worked its week out another way.

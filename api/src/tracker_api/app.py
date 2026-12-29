@@ -106,20 +106,22 @@ def parsed_size(text: str, most: int) -> int:
 
 
 class AgentCalls:
-    """Takes the turns an agent's call needs: `turn` for a large body, then `working_out` for its
-    account. The SDK calls it once the token is checked and the whole body has been read, so nobody
-    holds a turn while sending one. An answer is one JSON message, made before any of it is sent,
-    and the turns go back then."""
+    """Takes the turns an agent's call needs, as a route does: `turn` for a large body, its
+    account's `place`, then `one_sum`. The SDK calls it once the token is checked and the whole
+    body has been read, so nobody holds a turn while sending one. An answer is one JSON message,
+    made before any of it is sent, so `turn` and `one_sum` go back then."""
 
     def __init__(
         self,
         app: ASGIApp,
         turn: Callable[[int], AbstractAsyncContextManager[None]],
-        working_out: Callable[[int], AbstractAsyncContextManager[None]],
+        place: Callable[[int], AbstractAsyncContextManager[None]],
+        one_sum: asyncio.Semaphore,
     ) -> None:
         self.app = app
         self.turn = turn
-        self.working_out = working_out
+        self.place = place
+        self.one_sum = one_sum
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         first: AsgiMessage | None = await receive()
@@ -138,10 +140,14 @@ class AgentCalls:
         assert first is not None
         size, access = len(first.get("body", b"")), scope["user"].access_token
         assert isinstance(access, TrackerAccess)
-        async with AsyncExitStack() as turns:
-            await turns.enter_async_context(self.turn(size))
-            await turns.enter_async_context(self.working_out(access.user.user_id))
-            await self.app(scope, replay, answer)
+        try:
+            async with AsyncExitStack() as kept, AsyncExitStack() as turns:
+                await turns.enter_async_context(self.turn(size))
+                await kept.enter_async_context(self.place(access.user.user_id))
+                await turns.enter_async_context(self.one_sum)
+                await self.app(scope, replay, answer)
+        except Busy:
+            await busy_response()(scope, receive, send)
 
 
 def body_limit(path: str) -> int:
@@ -189,10 +195,17 @@ AUTH_ANSWER: dict[auth.AuthCode, str] = {
 }
 
 
-#: The most Work charts that wait or are made at once, for one account and for all. Each request
-#: keeps a database connection open meanwhile, about 0.2 MB.
-MAX_OWN_CHARTS = 5
-MAX_CHARTS = 30
+#: The most large answers one account waits for at once, the one being made included.
+MAX_PLACES = 5
+
+
+class Busy(Exception):
+    """The account waits for MAX_PLACES large answers already. The 503 has no error code, which
+    the app reads as offline: it tries again by itself."""
+
+
+def busy_response() -> Response:
+    return Response("busy", 503, {"Retry-After": "5"}, media_type="text/plain")
 
 
 class ApiError(Exception):
@@ -249,9 +262,10 @@ def create_app(
     one_large = asyncio.Semaphore(1)
     imports = asyncio.Semaphore(1)
     one_sum = asyncio.Semaphore(1)
-    own_sums: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
-    #: Each account's charts that wait or are being made.
-    asked_charts: Counter[int] = Counter()
+    one_read = asyncio.Semaphore(1)
+    own_places: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
+    #: How many of its MAX_PLACES each account has taken.
+    places: Counter[int] = Counter()
 
     @asynccontextmanager
     async def turn(size: int) -> AsyncIterator[None]:
@@ -266,17 +280,27 @@ def create_app(
             yield
 
     @asynccontextmanager
-    async def working_out(user_id: int) -> AsyncIterator[None]:
-        """Held while an answer is worked out that can take much memory: a programme's weeks, a
-        Work chart, an import. One at a time, and each account has one place in the queue. It is
-        always the last turn taken: a body has its own (`turn`), and is read before it."""
-        own = own_sums.setdefault(user_id, asyncio.Semaphore(1))
-        async with own, one_sum:
-            yield
+    async def place(user_id: int) -> AsyncIterator[None]:
+        """An account's place in the queue for an answer that can take much memory: a programme's
+        weeks, a Work chart, an import, an account's whole data. Held until the answer is sent, so
+        an account has one such answer in memory at a time. Raises Busy past MAX_PLACES.
+
+        The order is always `turn`, `place`, then `one_sum` or `one_read`, so no two requests wait
+        for each other."""
+        if places[user_id] >= MAX_PLACES:
+            raise Busy
+        places[user_id] += 1
+        try:
+            async with own_places.setdefault(user_id, asyncio.Semaphore(1)):
+                yield
+        finally:
+            places[user_id] -= 1
+            if not places[user_id]:
+                del places[user_id]
 
     mcp = build_mcp(config, MAX_BODY)
     limiter = mcp.server.session_manager.asgi_app
-    limiter.app = AgentCalls(limiter.app, turn, working_out)
+    limiter.app = AgentCalls(limiter.app, turn, place, one_sum)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -355,6 +379,10 @@ def create_app(
     @app.exception_handler(ApiError)
     async def on_api_error(_: Request, e: ApiError) -> JSONResponse:
         return error_response(e.status, e.code, e.headers, **e.extra)
+
+    @app.exception_handler(Busy)
+    async def on_busy(_: Request, __: Busy) -> Response:
+        return busy_response()
 
     @app.exception_handler(auth.AuthError)
     async def on_auth_error(_: Request, e: auth.AuthError) -> JSONResponse:
@@ -520,13 +548,33 @@ def create_app(
             async with turn(len(text)):
                 yield text
 
-    async def sum_turn(user: User) -> AsyncIterator[None]:
-        async with working_out(user.id):
+    async def own_place(user: User) -> AsyncIterator[None]:
+        async with place(user.id):
             yield
 
-    # `working_out` for a whole route, given back once its answer is made and before it is sent.
-    # It comes after the route's body, so nobody holds it while sending one.
+    async def sum_turn(_: Annotated[None, Depends(own_place)]) -> AsyncIterator[None]:
+        async with one_sum:
+            yield
+
+    # For a route whose answer can take much memory: `place` until it is sent, and `one_sum`, held
+    # by one request of all, until it is made. It comes after the route's body, so nobody holds
+    # either while sending one. nginx reads an answer whole, so a slow reader holds neither.
     SumTurn = Annotated[None, Depends(sum_turn, scope="function")]
+
+    async def read_turn(_: Annotated[None, Depends(own_place)]) -> AsyncIterator[None]:
+        async with one_read:
+            yield
+
+    # `SumTurn` for the read every open page makes: a line of its own, so that nobody's page waits
+    # for somebody else's programme.
+    ReadTurn = Annotated[None, Depends(read_turn, scope="function")]
+
+    async def brief_turn(user: User) -> AsyncIterator[None]:
+        async with place(user.id), one_sum:
+            yield
+
+    # Both given back before the answer is sent: Ask's streams for as long as Claude writes.
+    BriefTurn = Annotated[None, Depends(brief_turn, scope="function")]
 
     # A write's body. `Body` needs a session, checked before any of the body is read. `OpenBody`
     # is for the writes anybody may send. "function" gives the turn back once the route returns,
@@ -766,7 +814,7 @@ def create_app(
         return account(conn, who.user_id)
 
     @app.get("/api/state")
-    def get_state(user: User, conn: Conn) -> dict[str, Any]:
+    def get_state(user: User, conn: Conn, _: ReadTurn) -> dict[str, Any]:
         return data.state(conn, user.id, now())
 
     @app.get("/api/trackers")
@@ -810,7 +858,7 @@ def create_app(
         return result.tracker
 
     @app.post("/api/trackers/{tracker_id}/end")
-    def end_tracker(tracker_id: str, body: Body, user: User, conn: Conn) -> Tracker:
+    def end_tracker(tracker_id: str, body: Body, user: User, conn: Conn, _: SumTurn) -> Tracker:
         """Delete tracker (K122): it ends from the week of `week`, the one on screen (today's
         without it), and keeps its history. A programme tracker's run ends from that Monday or
         today, whichever is later (End programme, `POST /api/runs/{tracker}/end`)."""
@@ -821,36 +869,22 @@ def create_app(
         return tracker
 
     @app.get("/api/trackers/{tracker_id}/work")
-    async def tracker_work(
+    def tracker_work(
         tracker_id: str,
         user: User,
         conn: Conn,
+        _: SumTurn,
         weeks: Annotated[int, Query(ge=1, le=work.MAX_WEEKS)] = work.DEFAULT_WEEKS,
     ) -> Response:
         """A plain tracker's work, `{total, activities}`, over its last `weeks` weeks up to this
         one (work-charts spec §7, K289). `weeks` outside 1 to 156 is 400 `invalid`; a programme
-        tracker is 409 `programme-tracker`, its work being its run's; and 503 `busy` is past the
-        most charts that wait (MAX_OWN_CHARTS, MAX_CHARTS)."""
-
-        def make() -> str:
-            found = data.tracker_work(conn, user.id, tracker_id, weeks, now())
-            if found is None:
-                raise ApiError(404, "not-found")
-            return json.dumps(found, ensure_ascii=False, separators=(",", ":"))
-
-        # One at a time, held as text once made: a large account's takes far more to make (K465).
-        # A request waits without a worker thread, and an account has one place in the queue. It
-        # keeps its database connection, so only so many wait.
-        if asked_charts[user.id] >= MAX_OWN_CHARTS or asked_charts.total() >= MAX_CHARTS:
-            raise ApiError(503, "busy", {"Retry-After": "5"}, retryAfter=5)
-        asked_charts[user.id] += 1
-        try:
-            async with working_out(user.id):
-                return Response(await run_in_threadpool(make), media_type="application/json")
-        finally:
-            asked_charts[user.id] -= 1
-            if not asked_charts[user.id]:
-                del asked_charts[user.id]
+        tracker is 409 `programme-tracker`, its work being its run's."""
+        found = data.tracker_work(conn, user.id, tracker_id, weeks, now())
+        if found is None:
+            raise ApiError(404, "not-found")
+        # Text once made: a large account's takes far more to make (K465).
+        text = json.dumps(found, ensure_ascii=False, separators=(",", ":"))
+        return Response(text, media_type="application/json")
 
     @app.put("/api/plans/{section}/{week}")
     def put_plan(section: str, week: str, body: Body, user: User, conn: Conn) -> dict[str, int]:
@@ -970,7 +1004,7 @@ def create_app(
         return data.for_older_tabs(stored) or {}
 
     @app.get("/api/export")
-    def export(user: User, conn: Conn, response: Response) -> dict[str, Any]:
+    def export(user: User, conn: Conn, response: Response, _: SumTurn) -> dict[str, Any]:
         data.seal_runs(conn, user.id, now())
         file = data.export_file(conn, user.id, config.clock())
         day = file["exportedAt"][:10]
@@ -1347,7 +1381,7 @@ def create_app(
         return {"remaining": ask.remaining(conn, config, user.id), "limit": config.ask_per_day}
 
     @app.post("/api/ask")
-    def ask_question(body: Body, user: User, conn: Conn) -> ask.EventStream:
+    def ask_question(body: Body, user: User, conn: Conn, _: BriefTurn) -> ask.EventStream:
         """Refusals come before the stream as JSON; after it starts, as an `error` event."""
         client = need_ask(user)
         try:

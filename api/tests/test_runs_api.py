@@ -6,19 +6,23 @@ import copy
 import gc
 import json
 import sqlite3
+import threading
 import time
 import weakref
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import islice
 from typing import Any
 
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
-from tracker_api import data, programme_replay
+from tracker_api import app, data, insights, programme_replay
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
@@ -28,6 +32,7 @@ from tracker_api.validate import parse_export
 from .conftest import ORIGIN, START, Clock
 from .fixtures import fixture_cases
 from .test_api import other_client, post_import, sign_up
+from .test_mcp import call
 from .test_programmes_api import add, doc
 
 #: The conftest clock's day, a Friday, and the Mondays around it.
@@ -2655,7 +2660,8 @@ def test_programmes_are_worked_out_one_request_at_a_time(
     client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A long programme's answer takes much memory while it is made, so opening, changing and
-    previewing one, an import and a Work chart share one turn. Other requests don't wait."""
+    previewing one, an import, a Work chart and an account's whole data share one turn. Other
+    requests don't wait."""
     sign_up(client, config)
     making: list[str] = []
     most: list[int] = []
@@ -2666,7 +2672,7 @@ def test_programmes_are_worked_out_one_request_at_a_time(
             most.append(len(making))
             time.sleep(0.03)
             making.remove(name)
-            return {}
+            return {"exportedAt": "2026-12-29T12:00:00.000Z"}
 
         return work
 
@@ -2674,16 +2680,144 @@ def test_programmes_are_worked_out_one_request_at_a_time(
         "read_run": ("GET", "/api/runs/p1", None),
         "change_run": ("POST", "/api/runs/p1/changes", {"change": {}, "from": "2026-12-16"}),
         "tracker_work": ("GET", "/api/trackers/exercise/work", None),
+        "export_file": ("GET", "/api/export", None),
         "import_data": ("POST", "/api/import", {"format": "tracker-export", "version": 7}),
     }
     for name in routes:
         monkeypatch.setattr(data, name, slow(name))
-    with ThreadPoolExecutor(12) as pool:
+    monkeypatch.setattr(app, "MAX_PLACES", 15)
+    with ThreadPoolExecutor(15) as pool:
         sent = [
             pool.submit(client.request, method, path, json=body)
             for method, path, body in list(routes.values()) * 3
         ]
         assert client.get("/api/trackers").status_code != 503
         assert {f.result().status_code for f in sent} == {200}
-    assert len(most) == 12
+    assert len(most) == 15
     assert max(most) == 1
+
+
+@pytest.mark.parametrize("asks", ["app", "agent"])
+def test_an_account_waits_for_at_most_5_large_answers(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch, asks: str
+) -> None:
+    """The sixth gets a 503 with no error code, which the app reads as offline and tries again.
+    Another account still gets its turn, and the places are free again after."""
+    sign_up(client, config)
+    token = client.post("/api/tokens", json={"name": "t", "scope": "read"}).json()["token"]
+    go = threading.Event()
+
+    def stuck(*_: Any, **__: Any) -> dict[str, Any]:
+        assert go.wait(20)
+        return {}
+
+    def ask() -> Response:
+        if asks == "app":
+            return client.get("/api/runs/p1")
+        return call(client, "tools/call", {"name": "goals", "arguments": {}}, token=token)
+
+    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(insights, "goals", stuck)
+    with ThreadPoolExecutor(8) as pool:
+        sent = [pool.submit(ask) for _ in range(8)]
+        try:
+            refused = [f.result() for f in islice(as_completed(sent, timeout=10), 3)]
+        finally:
+            go.set()
+        assert [(r.status_code, r.text, r.headers["Retry-After"]) for r in refused] == [
+            (503, "busy", "5")
+        ] * 3
+        assert sorted(f.result().status_code for f in sent) == [200] * 5 + [503] * 3
+    assert ask().status_code == 200
+
+
+#: The signed-in routes that work out no programme and read no account whole. A new route that
+#: does either takes `SumTurn`; one that doesn't goes here.
+WITHOUT_A_TURN = """
+GET /api/ask
+DELETE /api/ask/conversations
+GET /api/ask/conversations
+DELETE /api/ask/conversations/{conversation_id}
+GET /api/ask/conversations/{conversation_id}
+POST /api/auth/confirm/resend
+POST /api/auth/keep
+GET /api/auth/me
+GET /api/connections
+DELETE /api/connections/{grant_id}
+PUT /api/details/{section}/{item_id}
+PUT /api/details/{section}/{item_id}/{week}
+PUT /api/plans/{section}/{week}
+GET /api/programmes
+POST /api/programmes
+POST /api/programmes/validate
+DELETE /api/programmes/{programme_id}
+GET /api/programmes/{programme_id}
+PUT /api/programmes/{programme_id}
+POST /api/programmes/{programme_id}/publish
+PUT /api/rest/{section}/{week}/{day}
+PUT /api/settings
+GET /api/shared-programmes
+DELETE /api/shared-programmes/{shared_id}
+GET /api/shared-programmes/{shared_id}
+POST /api/shared-programmes/{shared_id}/copy
+PUT /api/ticks/{section}/{week}/{item_id}/{day}
+GET /api/tokens
+POST /api/tokens
+DELETE /api/tokens/{prefix}
+GET /api/trackers
+POST /api/trackers
+PATCH /api/trackers/{tracker_id}
+"""
+
+
+def test_every_route_takes_a_turn_or_is_known_not_to_need_one(client: TestClient) -> None:
+    def names(dependant: Any) -> set[str]:
+        found = {getattr(dependant.call, "__name__", "")}
+        return found.union(*(names(d) for d in dependant.dependencies))
+
+    without = set()
+    for route in client.app.routes:  # type: ignore[attr-defined]
+        if isinstance(route, APIRoute):
+            used = names(route.dependant)
+            if "current_user" in used and not used & {"sum_turn", "read_turn", "brief_turn"}:
+                without |= {f"{method} {route.path}" for method in route.methods or ()}
+    assert without == set(WITHOUT_A_TURN.strip().splitlines())
+
+
+def test_a_page_reads_its_data_while_somebody_elses_programme_is_worked_out(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Page loads have a line of their own, one at a time as well."""
+    signed_in = []
+    for email in ("alice@example.com", "bob@example.com"):
+        client.cookies.clear()
+        sign_up(client, config, email)
+        signed_in.append({"Cookie": f"{config.cookie_name}={client.cookies[config.cookie_name]}"})
+    client.cookies.clear()
+    alice, bob = signed_in
+    go = threading.Event()
+    reading = most = 0
+
+    def stuck(*_: Any, **__: Any) -> dict[str, Any]:
+        assert go.wait(20)
+        return {}
+
+    def read(*_: Any, **__: Any) -> dict[str, Any]:
+        nonlocal reading, most
+        reading += 1
+        most = max(most, reading)
+        time.sleep(0.03)
+        reading -= 1
+        return {}
+
+    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(data, "state", read)
+    with ThreadPoolExecutor(5) as pool:
+        run = pool.submit(client.get, "/api/runs/p1", headers=alice)
+        try:
+            pages = [pool.submit(client.get, "/api/state", headers=bob) for _ in range(4)]
+            assert [f.result(timeout=10).status_code for f in pages] == [200] * 4
+        finally:
+            go.set()
+        assert run.result().status_code == 200
+    assert most == 1
