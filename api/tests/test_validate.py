@@ -22,9 +22,9 @@ from tracker_api.validate import (
     js_trim,
     keep_counted,
     keeps_count,
+    merge_counts,
     merge_settings,
     merge_summary,
-    merge_tracked,
     normalise_cardio,
     normalise_count,
     normalise_counts,
@@ -661,16 +661,16 @@ def test_a_merge_takes_each_days_count_with_its_mark() -> None:
         "details": {},
         "counts": {week: {"pu": [1, 3, 3, 0, 0, 0, 0], "sq": [3, 0, 0, 0, 0, 0, 0]}},
     }
-    merged = merge_tracked(mine, theirs)
-    assert merged["log"][week]["pu"][:3] == ["great", "partial-solid", "great-solid"]
-    assert merged["counts"] == {week: {"pu": [0, 2, 3, 0, 0, 0, 0], "sq": [3, 0, 0, 0, 0, 0, 0]}}
+    assert merge_counts(mine, theirs) == {
+        week: {"pu": [0, 2, 3, 0, 0, 0, 0], "sq": [3, 0, 0, 0, 0, 0, 0]}
+    }
     assert merge_summary(mine, theirs)["ticks"] == 2
-    # Nothing counted on either side: no key.
+    # Nothing counted on either side: no week.
     plain: SectionData = {"plans": {}, "log": mine["log"], "details": {}}
-    assert "counts" not in merge_tracked(plain, plain)
+    assert merge_counts(plain, plain) == {}
     # A row whose counts all sit under the account's own uncounted marks drops.
     under: SectionData = {**theirs, "counts": {week: {"pu": [1, 0, 0, 0, 0, 0, 0]}}}
-    assert "counts" not in merge_tracked(plain, under)
+    assert merge_counts(plain, under) == {}
 
 
 def test_the_rest_look_and_colour_are_kept_only_as_their_choices() -> None:
@@ -746,20 +746,13 @@ def test_normalise_rest(raw: object, rest: dict[str, int]) -> None:
     assert normalise_rest(raw) == rest
 
 
-def test_a_merge_adds_rest_days_and_the_summary_counts_them() -> None:
-    """K218: rest days merge by OR, per week and day; the summary counts the days the file adds,
-    and has no rest count when the file carries none."""
+def test_the_summary_counts_the_rest_days_a_file_adds() -> None:
+    """K218: only the days the account hasn't; and no rest count when the file carries none."""
     mine: SectionData = {"plans": {}, "log": {}, "details": {}, "rest": {"2026-10-19": 1}}
     theirs: SectionData = {"plans": {}, "log": {}, "details": {}, "rest": {"2026-10-19": 3}}
-    assert merge_tracked(mine, theirs)["rest"] == {"2026-10-19": 3}
     assert merge_summary(mine, theirs) == {"weeks": 0, "ticks": 0, "details": 0, "rest": 1}
     plain: SectionData = {"plans": {}, "log": {}, "details": {}}
-    assert "rest" not in merge_tracked(plain, plain)
     assert "rest" not in merge_summary(mine, plain)
-    # Merging does not change either side.
-    merged = merge_tracked(mine, theirs)
-    merged["rest"]["2026-10-19"] = 0
-    assert mine["rest"] == {"2026-10-19": 1}
 
 
 def test_an_exercise_keeps_its_group_trimmed_and_drops_a_bad_one() -> None:

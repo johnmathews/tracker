@@ -5,10 +5,7 @@ import {
   downloadExport,
   emptySection,
   exportFilename,
-  mergeConversations,
-  mergeSettings,
   mergeSummary,
-  mergeTracked,
   parseExport,
   type ExportData,
 } from '@/lib/transfer'
@@ -24,6 +21,7 @@ import type { ItemSections } from '@/lib/itemSections'
 import type { PlanDaysByWeek, Plans } from '@/lib/plans'
 import type { TrackerInfo } from '@/lib/trackers'
 import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
+import { mergeConversations, mergeSettings } from './fakeApi'
 import { fixtureCases, readFixture } from './fixtures'
 
 type Tracked = {
@@ -38,7 +36,6 @@ type ParseCase = { input?: unknown; inputText?: string; week?: string; expected:
 type MergeCase = {
   existing: Tracked
   incoming: Tracked
-  expected: Tracked
   summary: { weeks: number; ticks: number; details: number; rest?: number }
 }
 type SettingsCase = { existing: unknown; incoming: unknown; expected: unknown }
@@ -69,7 +66,8 @@ describe('parseExport fixtures', () => {
   })
 })
 
-describe('mergeTracked fixtures', () => {
+// The server merges an import; the app only says beforehand what the file adds.
+describe('mergeSummary fixtures', () => {
   it('finds the fixture files', () => {
     expect(fixtureCases('merge').length).toBeGreaterThanOrEqual(5)
     // F6: a cleared row is the account's own.
@@ -78,7 +76,6 @@ describe('mergeTracked fixtures', () => {
   })
 
   it.each(fixtureCases<MergeCase>('merge'))('%s', (_, c) => {
-    expect(mergeTracked(c.existing, c.incoming)).toEqual(c.expected)
     expect(mergeSummary(c.existing, c.incoming)).toEqual(c.summary)
   })
 })
@@ -120,83 +117,6 @@ describe('mergeConversations', () => {
     const merged = mergeConversations([], incoming)
     merged[0]!.turns[0]!.answer = 'Changed'
     expect(incoming[0]!.turns[0]!.answer).toBe('A')
-  })
-})
-
-describe('mergeTracked', () => {
-  const WEEK = '2026-10-19'
-
-  it('copies what it adds, so later edits do not reach the imported data', () => {
-    const incoming: Tracked = {
-      plans: { [WEEK]: [{ id: 'pu', name: 'Push-ups', reps: 10, target: 4 }] },
-      log: { [WEEK]: { pu: ['great', null, null, null, null, null, null] } },
-      details: { pu: { [WEEK]: { notes: 'Slow.', fields: { equipment: 'Mat' } } } },
-    }
-    const merged = mergeTracked({ plans: {}, log: {}, details: {} }, incoming)
-    merged.plans[WEEK]![0]!.reps = 99
-    merged.log[WEEK]!.pu![1] = 'missed'
-    merged.details.pu![WEEK]!.fields!.equipment = 'Bar'
-    expect(incoming.plans[WEEK]![0]!.reps).toBe(10)
-    expect(incoming.log[WEEK]!.pu![1]).toBeNull()
-    expect(incoming.details.pu![WEEK]!.fields!.equipment).toBe('Mat')
-  })
-
-  it('leaves the existing data untouched', () => {
-    const existing: Tracked = {
-      plans: {},
-      log: { [WEEK]: { pu: [null, null, null, null, null, null, null] } },
-      details: { sq: { [WEEK]: { notes: 'Mine.' } } },
-    }
-    const merged = mergeTracked(existing, {
-      plans: {},
-      log: {
-        [WEEK]: { pu: ['great', 'great', 'great', 'great', 'great', 'great', 'great'] },
-      },
-      details: { pu: { [WEEK]: { notes: 'Theirs.' } } },
-    })
-    merged.details.sq![WEEK]!.notes = 'Changed.'
-    expect(existing.log[WEEK]!.pu).toEqual([null, null, null, null, null, null, null])
-    expect(existing.details).toEqual({ sq: { [WEEK]: { notes: 'Mine.' } } })
-  })
-
-  it('leaves both sides’ rest days untouched (K218)', () => {
-    const existing: Tracked = { plans: {}, log: {}, details: {}, rest: { [WEEK]: 1 } }
-    const incoming: Tracked = { plans: {}, log: {}, details: {}, rest: { [WEEK]: 2 } }
-    const merged = mergeTracked(existing, incoming)
-    expect(merged.rest).toEqual({ [WEEK]: 3 })
-    merged.rest![WEEK] = 127
-    expect(existing.rest).toEqual({ [WEEK]: 1 })
-    expect(incoming.rest).toEqual({ [WEEK]: 2 })
-  })
-
-  it('copies the day values it keeps and adds, so neither side changes (Day values)', () => {
-    const PU = { id: 'pu', name: 'Push-ups', sets: 3, reps: 15, target: 4 }
-    const NEXT = '2026-10-26'
-    const existing: Tracked = {
-      plans: { [WEEK]: [PU] },
-      log: {},
-      details: {},
-      planDays: { [WEEK]: { '0': { pu: { reps: 12 } } } },
-    }
-    const incoming: Tracked = {
-      plans: { [NEXT]: [PU] },
-      log: {},
-      details: {},
-      planDays: { [NEXT]: { '1': { pu: { reps: 13 } } } },
-    }
-    const merged = mergeTracked(existing, incoming)
-    expect(merged.planDays).toEqual({
-      [WEEK]: { '0': { pu: { reps: 12 } } },
-      [NEXT]: { '1': { pu: { reps: 13 } } },
-    })
-    merged.planDays![WEEK]!['0']!.pu!.reps = 99
-    merged.planDays![NEXT]!['1']!.pu!.reps = 99
-    expect(existing.planDays![WEEK]!['0']!.pu!.reps).toBe(12)
-    expect(incoming.planDays![NEXT]!['1']!.pu!.reps).toBe(13)
-    // Neither side with any: the key is left out.
-    expect(
-      mergeTracked({ ...existing, planDays: undefined }, { ...incoming, planDays: {} }),
-    ).not.toHaveProperty('planDays')
   })
 })
 

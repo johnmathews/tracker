@@ -34,7 +34,6 @@ from tracker_api.validate import (
     merge_conversations,
     merge_settings,
     merge_summary,
-    merge_tracked,
     normalise_mark,
     parse_export,
     recovery_days,
@@ -164,9 +163,39 @@ def test_a_runs_press_cycle_lands_on_counts_it_keeps_each_great_solid() -> None:
             assert step["mark"] is None
 
 
+def section_file(section: Any) -> ExportData:
+    """A file whose first tracker holds this data."""
+    return {"trackers": [], "sections": {"exercise": section}, "settings": None}
+
+
+def stored_section(conn: sqlite3.Connection, uid: int) -> dict[str, Any]:
+    """What the account's first tracker holds, as a fixture writes it: an empty `counts`, `rest`
+    or `planDays` left out."""
+    plans = data._load_plans(conn, uid, "exercise")
+    optional = {
+        "counts": data.load_counts(conn, uid, "exercise"),
+        "rest": data.load_rest(conn, uid, "exercise"),
+        "planDays": data.load_plan_days(conn, uid, "exercise", "strength", plans),
+    }
+    return {
+        "plans": plans,
+        "log": data.load_log(conn, uid, "exercise"),
+        "details": data.load_details(conn, uid, "exercise"),
+        **{key: value for key, value in optional.items() if value},
+    }
+
+
 @pytest.mark.parametrize(("name", "case"), MERGE, ids=[n for n, _ in MERGE])
-def test_merge(name: str, case: dict[str, Any]) -> None:
-    assert merge_tracked(case["existing"], case["incoming"]) == case["expected"]
+def test_merge(conn: sqlite3.Connection, name: str, case: dict[str, Any]) -> None:
+    """The merge a real import runs: the file into an account that holds `existing`."""
+    uid = add_user(conn)
+    existing = case["existing"]
+    data.import_data(conn, uid, section_file(existing), quota=10**9)
+    assert stored_section(conn, uid) == existing, "the account as the case starts"
+    added = data.import_data(conn, uid, section_file(case["incoming"]), quota=10**9)
+    assert stored_section(conn, uid) == case["expected"]
+    assert {k: added[k] for k in case["summary"]} == case["summary"]  # type: ignore[literal-required]
+    assert added.get("rest") == case["summary"].get("rest")
     assert merge_summary(case["existing"], case["incoming"]) == case["summary"]
 
 
@@ -274,25 +303,6 @@ def test_json_numbers_keep_their_type() -> None:
     squats = data["sections"]["exercise"]["plans"]["2026-10-12"][2]
     assert squats["weight"] == 16
     assert type(squats["weight"]) is int
-
-
-def test_merge_does_not_alias_its_inputs() -> None:
-    week = "2026-10-19"
-    incoming: Any = {
-        "plans": {week: [{"id": "pu", "name": "Push-ups", "reps": 10, "target": 4}]},
-        "log": {week: {"pu": ["great", None, None, None, None, None, None]}},
-        "details": {"pu": {week: {"notes": "Slow.", "fields": {"equipment": "Mat"}}}},
-    }
-    existing: Any = {"plans": {}, "log": {}, "details": {"sq": {week: {"notes": "Mine."}}}}
-    merged = merge_tracked(existing, incoming)
-    merged["plans"][week][0]["reps"] = 99
-    merged["log"][week]["pu"][1] = "partial"
-    merged["details"]["pu"][week]["fields"]["equipment"] = "Bench"
-    merged["details"]["sq"][week]["notes"] = "Changed."
-    assert incoming["plans"][week][0]["reps"] == 10
-    assert incoming["log"][week]["pu"][1] is None
-    assert incoming["details"]["pu"][week]["fields"]["equipment"] == "Mat"
-    assert existing["details"]["sq"][week]["notes"] == "Mine."
 
 
 @pytest.mark.parametrize(

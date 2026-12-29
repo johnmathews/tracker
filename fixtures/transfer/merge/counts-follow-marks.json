@@ -1,7 +1,9 @@
 {
-  "description": "A day's count goes with its mark (K198): a marked day keeps its own mark and count, even with no count where the file has one; an empty day takes the file's mark with its count. A count the merge leaves on no day drops its row and week.",
+  "description": "A day's count goes with its mark (K198): a marked day keeps its own mark and count, even with no count where the file has one; an empty day takes the file's mark with its count. A count the merge leaves on no day drops its row and week. The account's plan gives the item sets, so an import keeps its counts (K200).",
   "existing": {
-    "plans": {},
+    "plans": {
+      "2026-10-12": [{ "id": "dp", "name": "Dips", "sets": 3, "reps": 8, "target": 3 }]
+    },
     "log": {
       "2026-10-19": { "dp": ["partial-solid", "great", null, null, null, null, null] },
       "2026-10-12": { "dp": ["great-solid", null, null, null, null, null, null] }
@@ -24,7 +26,9 @@
     "details": {}
   },
   "expected": {
-    "plans": {},
+    "plans": {
+      "2026-10-12": [{ "id": "dp", "name": "Dips", "sets": 3, "reps": 8, "target": 3 }]
+    },
     "log": {
       "2026-10-19": {
         "dp": ["partial-solid", "great", "great-solid", "partial", null, null, null]

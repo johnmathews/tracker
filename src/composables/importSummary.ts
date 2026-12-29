@@ -85,7 +85,7 @@ export function useImportSummary() {
       details: items,
       rest,
       settings: data.settings !== null && planner.savedSettings() === null,
-      // As mergeSettings: the file's goals fill empty ones, and never replace any.
+      // As the API's `merge_settings`: the file's goals fill empty ones, and never replace any.
       goals: !!data.settings?.goals && !planner.goals,
       limits: !!data.settings?.limits && !planner.limits,
       conversations: (data.conversations ?? []).filter((c) => !here.has(c.id)).length,

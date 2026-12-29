@@ -1268,51 +1268,6 @@ def param_problem(param: Param, n: Decimal | None) -> str | None:
     return None
 
 
-def _check_week(what: str, week: int, last: int) -> None:
-    if not 1 <= week <= last:
-        raise ValueError(f"{what} {week} is outside weeks 1 to {last}")
-
-
-def expand_activity(
-    resolved: Resolved, key: str, *, programme_week: int, activity_week: int
-) -> PlanValues:
-    """One activity's plan fields for a programme week (which picks the override) and an
-    activity week (which picks the series' value)."""
-    programme = resolved.programme
-    _check_week("programme week", programme_week, programme.weeks)
-    _check_week("activity week", activity_week, programme.weeks)
-    activity = programme.activity(key)
-    rules = KIND_FIELDS[programme.kind]
-    out: PlanValues = {}
-    for name, series in resolved.series[key].items():
-        shown = series.value(activity_week, programme.override_at(programme_week, key, name))
-        out[name] = int(shown) if rules[name].is_whole else whole(float(shown))
-    if activity.per_side is not None:
-        out["perSide"] = activity.per_side
-    if activity.measure is not None:
-        out["measure"] = activity.measure
-    return out
-
-
-def expand_week(
-    resolved: Resolved, programme_week: int, activity_weeks: Mapping[str, int] | None = None
-) -> dict[str, PlanValues]:
-    """Every activity's plan fields for a programme week, keyed by activity, in the programme's
-    order. An activity's week defaults to the one a run with no pauses has in that programme
-    week (`Resolved.activity_weeks`, K192)."""
-    _check_week("programme week", programme_week, resolved.programme.weeks)
-    weeks = activity_weeks or {}
-    return {
-        a.key: expand_activity(
-            resolved,
-            a.key,
-            programme_week=programme_week,
-            activity_week=weeks.get(a.key) or resolved.activity_weeks(a.key)[programme_week - 1],
-        )
-        for a in resolved.programme.activities
-    }
-
-
 # ---- The JSON Schema ----
 
 

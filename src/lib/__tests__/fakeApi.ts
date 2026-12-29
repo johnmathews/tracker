@@ -35,14 +35,7 @@ import {
   type ItemDetails,
   type PortableSettings,
 } from '@/lib/storage'
-import {
-  EXPORT_FORMAT,
-  EXPORT_VERSION,
-  mergeConversations,
-  mergeSettings,
-  mergeSummary,
-  parseExport,
-} from '@/lib/transfer'
+import { EXPORT_FORMAT, EXPORT_VERSION, mergeSummary, parseExport } from '@/lib/transfer'
 import { addDays, dateKey, mondayOf } from '@/lib/dates'
 import { isPressAnimation } from '@/lib/pressAnimation'
 import {
@@ -73,6 +66,43 @@ import {
   type Tracker,
   type TrackerInfo,
 } from '@/lib/trackers'
+
+/**
+ * The account's conversations as they are, then the file's whose id isn't among them, in the
+ * file's order and the first of each id: an import never changes a conversation it has. Returns
+ * new objects; neither argument changes. As the API's `merge_conversations`, held to it by
+ * `fixtures/transfer/merge-conversations.json`.
+ */
+export function mergeConversations(
+  existing: Conversation[],
+  incoming: Conversation[],
+): Conversation[] {
+  const out = structuredClone(existing)
+  const seen = new Set(existing.map((c) => c.id))
+  for (const conversation of incoming) {
+    if (seen.has(conversation.id)) continue
+    seen.add(conversation.id)
+    out.push(structuredClone(conversation))
+  }
+  return out
+}
+
+/**
+ * Saved settings win; the file's apply only where none are saved (`existing` null). The
+ * exceptions are My goals and Your limits: the file's fill saved ones that are empty, and never
+ * replace ones that aren't (F17, K107). As the API's `merge_settings`,
+ * held to it by `fixtures/transfer/merge-settings.json`.
+ */
+export function mergeSettings(
+  existing: PortableSettings | null,
+  incoming: PortableSettings | null,
+): PortableSettings | null {
+  if (!existing) return incoming
+  let merged = existing
+  if (!existing.goals && incoming?.goals) merged = { ...merged, goals: incoming.goals }
+  if (!existing.limits && incoming?.limits) merged = { ...merged, limits: incoming.limits }
+  return merged
+}
 
 /** A week's plan: its items, its day values when it has any (docs/api.md §3), and its revision. */
 type Plan = { items: unknown[]; days?: PlanDays; rev: number }

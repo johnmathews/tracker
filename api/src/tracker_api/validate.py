@@ -2464,58 +2464,6 @@ def parse_export(text: str, *, week: str | None = None) -> ImportData:
 NO_DAYS: Days = [None] * 7
 
 
-def merge_tracked(existing: SectionData, incoming: SectionData) -> SectionData:
-    """Merge without deleting: existing weeks keep their plan, and per week, item and day a
-    marked day keeps its mark while an empty one takes the file's. Details merge by item: an
-    item with any rows keeps them all, and one with none takes all of the file's. A cleared row
-    (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6).
-    A day's counted sets (K198) go with its mark: a marked day keeps its count, and an empty one
-    takes the file's. `counts` is left out when no day has one. Rest days (K218) add up, per
-    week and day: a merge never clears one. `rest` is left out when there are none. Day values
-    go with their week's plan: an existing week keeps its own, none included, and a week the
-    file adds brings the file's. `planDays` is left out when there are none. Returns new
-    objects."""
-    plans = copy.deepcopy(existing["plans"])
-    for week, items in incoming["plans"].items():
-        if week not in plans:
-            plans[week] = copy.deepcopy(items)
-    details = copy.deepcopy(existing["details"])
-    for item_id, rows in incoming["details"].items():
-        if item_id not in details:
-            details[item_id] = copy.deepcopy(rows)
-    log: Log = {}
-    for week in {**existing["log"], **incoming["log"]}:
-        mine = existing["log"].get(week, {})
-        theirs = incoming["log"].get(week, {})
-        log[week] = {
-            i: [
-                a if a is not None else b
-                for a, b in zip(mine.get(i, NO_DAYS), theirs.get(i, NO_DAYS), strict=True)
-            ]
-            for i in {**mine, **theirs}
-        }
-    out: SectionData = {"plans": plans, "log": log, "details": details}
-    counts = merge_counts(existing, incoming)
-    if counts:
-        out["counts"] = counts
-    rest = merge_rest(existing, incoming)
-    if rest:
-        out["rest"] = rest
-    plan_days = copy.deepcopy(existing.get("planDays", {}))
-    for week, days in incoming.get("planDays", {}).items():
-        if week not in existing["plans"]:
-            plan_days[week] = copy.deepcopy(days)
-    if plan_days:
-        out["planDays"] = plan_days
-    return out
-
-
-def merge_rest(existing: SectionData, incoming: SectionData) -> RestLog:
-    """The rest days a merge keeps (K218): the account's and the file's, OR-ed per week."""
-    mine, theirs = existing.get("rest", {}), incoming.get("rest", {})
-    return {w: mine.get(w, 0) | theirs.get(w, 0) for w in {**mine, **theirs}}
-
-
 def merge_counts(existing: SectionData, incoming: SectionData) -> CountLog:
     """The counted sets a merge keeps (K198): each day's count comes from the side whose mark
     the day keeps, the account's when it has one, else the file's. Rows with no count drop."""

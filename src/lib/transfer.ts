@@ -1,11 +1,5 @@
 import { dateKey, mondayOf } from '@/lib/dates'
-import {
-  copyPlan,
-  normalisePlanDaysByWeek,
-  withPlanDays,
-  type PlanDaysByWeek,
-  type Plans,
-} from '@/lib/plans'
+import { normalisePlanDaysByWeek, withPlanDays, type PlanDaysByWeek, type Plans } from '@/lib/plans'
 import {
   cutText,
   isEmptyDetails,
@@ -25,8 +19,6 @@ import {
   type AskTurn,
   type Conversation,
   type Counts,
-  type Days,
-  type DetailRows,
   type DetailsByItem,
   type DetailsMap,
   type Log,
@@ -383,91 +375,7 @@ export function normaliseConversations(v: unknown[]): Conversation[] {
   return out
 }
 
-/**
- * The account's conversations as they are, then the file's whose id isn't among them, in the
- * file's order and the first of each id: an import never changes a conversation it has. Returns
- * new objects; neither argument changes. The API's `merge_conversations` does the same.
- */
-export function mergeConversations(
-  existing: Conversation[],
-  incoming: Conversation[],
-): Conversation[] {
-  const out = structuredClone(existing)
-  const seen = new Set(existing.map((c) => c.id))
-  for (const conversation of incoming) {
-    if (seen.has(conversation.id)) continue
-    seen.add(conversation.id)
-    out.push(structuredClone(conversation))
-  }
-  return out
-}
-
 const NO_DAYS: readonly (Mark | null)[] = Array<Mark | null>(7).fill(null)
-const NO_COUNTS: readonly number[] = Array<number>(7).fill(0)
-
-/**
- * Merge without deleting: a week that has a plan keeps it (an empty plan included), a week without
- * one takes the incoming plan, and per week, item and day a marked day keeps its mark while an
- * empty one takes the file's. A day's count (K198) goes with its mark: a marked day keeps its
- * own, and an empty one takes the file's with the file's mark. Details merge by item: an item with any rows keeps them all, and one
- * with none takes all of the file's. A cleared row (`{}`) is the account's own, so an item whose
- * rows are all cleared takes nothing (F6). Rest days (K218) add up per week and day, the
- * account's and the file's, and never clear one. Returns new objects; neither argument changes. As
- * the API's `merge_tracked`.
- */
-export function mergeTracked<T extends object>(
-  existing: SectionData<T>,
-  incoming: SectionData<T>,
-): SectionData<T> {
-  const plans = { ...existing.plans }
-  for (const [week, items] of Object.entries(incoming.plans)) {
-    if (!(week in plans)) plans[week] = copyPlan(items)
-  }
-  const details = JSON.parse(JSON.stringify(existing.details)) as DetailsMap
-  for (const [id, rows] of Object.entries(incoming.details)) {
-    if (!Object.hasOwn(details, id)) details[id] = JSON.parse(JSON.stringify(rows)) as DetailRows
-  }
-  const log: Log = {}
-  const counts: Counts = {}
-  for (const week of new Set([...Object.keys(existing.log), ...Object.keys(incoming.log)])) {
-    const mine = existing.log[week] ?? {}
-    const theirs = incoming.log[week] ?? {}
-    const out: Record<string, Days> = {}
-    const counted: Record<string, number[]> = {}
-    for (const id of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
-      const a = mine[id] ?? NO_DAYS
-      const b = theirs[id] ?? NO_DAYS
-      const ac = existing.counts?.[week]?.[id] ?? NO_COUNTS
-      const bc = incoming.counts?.[week]?.[id] ?? NO_COUNTS
-      out[id] = Array.from({ length: 7 }, (_, i) => a[i] ?? b[i] ?? null)
-      const row = Array.from({ length: 7 }, (_, i) => {
-        if ((a[i] ?? null) !== null) return ac[i] ?? 0
-        return (b[i] ?? null) !== null ? (bc[i] ?? 0) : 0
-      })
-      if (row.some((n) => n > 0)) counted[id] = row
-    }
-    log[week] = out
-    if (Object.keys(counted).length) counts[week] = counted
-  }
-  const rest: RestMasks = { ...existing.rest }
-  for (const [week, mask] of Object.entries(incoming.rest ?? {})) {
-    rest[week] = (rest[week] ?? 0) | mask
-  }
-  // Day values come and stay with their week's plan: a week the account has keeps its own, none
-  // included, and a week the file adds brings the file's.
-  const planDays = structuredClone(existing.planDays ?? {})
-  for (const [week, days] of Object.entries(incoming.planDays ?? {})) {
-    if (!(week in existing.plans)) planDays[week] = structuredClone(days)
-  }
-  return {
-    plans,
-    log,
-    details,
-    ...withCounts(counts),
-    ...withRest(rest),
-    ...withPlanDays(planDays),
-  }
-}
 
 /** How many days a rest mask holds. */
 function restCount(mask: number): number {
@@ -504,22 +412,6 @@ export function mergeSummary<T>(
     rest += restCount(mask & ~(existing.rest?.[week] ?? 0))
   }
   return { weeks, ticks, details, rest }
-}
-
-/**
- * Saved settings win; the file's apply only where none are saved (`existing` null). The
- * exceptions are My goals and Your limits: the file's fill saved ones that are empty, and never
- * replace ones that aren't (F17, K107). The API's `merge_settings` does the same.
- */
-export function mergeSettings(
-  existing: PortableSettings | null,
-  incoming: PortableSettings | null,
-): PortableSettings | null {
-  if (!existing) return incoming
-  let merged = existing
-  if (!existing.goals && incoming?.goals) merged = { ...merged, goals: incoming.goals }
-  if (!existing.limits && incoming?.limits) merged = { ...merged, limits: incoming.limits }
-  return merged
 }
 
 export function exportFilename(now: Date): string {

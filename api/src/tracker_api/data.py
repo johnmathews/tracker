@@ -4515,13 +4515,13 @@ def import_data(
     yesterday sealed and its weeks written here, not at the next read, so the quota counts all of
     it (K459).
 
-    Details merge by item (`merge_tracked`). An item with any rows keeps them all. A cleared row
+    Details merge by item. An item with any rows keeps them all. A cleared row
     (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6). An item
     with no rows takes every row of the file's, each at revision 1. The file's rows already have
     their weeks: `parse_export` puts a version 6 file's documents at each tracker's first week
     (D3).
 
-    Rest days (K218) add up, per week and day (`merge_tracked`): an import never clears one. The
+    Rest days (K218) add up, per week and day: an import never clears one. The
     result counts the days added under `rest` when the file carries any. Their rows count
     towards the quota, as every row the import adds does.
 
@@ -4620,7 +4620,7 @@ def import_data(
                         ),
                     )
             # An item with any rows keeps them all, a cleared one too (F6); one with none takes
-            # every row of the file's, as `merge_tracked` does.
+            # every row of the file's.
             conn.executemany(
                 "INSERT INTO item_details (user_id, section, item_id, week, details_json, rev)"
                 " VALUES (?, ?, ?, ?, ?, 1)",

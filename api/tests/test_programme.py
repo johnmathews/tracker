@@ -7,6 +7,8 @@ documents that parse, `invalid.json` each broken document with every error it mu
 """
 
 import json
+from collections.abc import Mapping
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -25,18 +27,19 @@ from tracker_api.programme import (
     MAX_WEEKS,
     SCHEMA_PATH,
     Limit,
+    PlanValues,
     ProgrammeError,
     ProgrammeInvalid,
+    Resolved,
     Scale,
     Series,
     check_programme,
-    expand_activity,
-    expand_week,
     parse_programme,
     programme_schema,
     resolve,
     round_to_step,
 )
+from tracker_api.programme_replay import Change, Run, replay
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "programmes"
 VALID = sorted((FIXTURES / "valid").glob("*.json"))
@@ -60,6 +63,29 @@ PYTHON_ONLY = {
 
 def load(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def planned(
+    resolved: Resolved, behind: Mapping[str, int] | None = None
+) -> list[dict[str, PlanValues]]:
+    """Each programme week's values, by activity, as a run of the programme shows them on its
+    Sunday. An activity in `behind` is paused for that many weeks from the start."""
+    start = date(2026, 11, 23)
+    pauses = [
+        Change(
+            seq=n,
+            from_date=start,
+            made_at=datetime(2026, 11, 23),
+            body={"type": "pause-activity", "activity": key, "weeks": weeks},
+        )
+        for n, (key, weeks) in enumerate((behind or {}).items(), start=1)
+    ]
+    weeks = replay(Run(resolved=resolved, start=start), pauses).weeks
+    assert len(weeks) == resolved.programme.weeks
+    return [
+        {key: act.values for key, act in week.days[6].activities.items() if act.values is not None}
+        for week in weeks
+    ]
 
 
 def spec_example() -> dict[str, Any]:
@@ -312,10 +338,7 @@ def test_the_engine_works_in_decimals() -> None:
 def test_spec_7_1_before_row() -> None:
     """10 kg at 10% a week, rounded to 0.5 kg: 10, 11, 12, 13.5, 14.5."""
     resolved = resolve(parse_programme(load(FIXTURES / "valid" / "ten-kg.json")))
-    weights = [
-        expand_activity(resolved, "lift", programme_week=n, activity_week=n)["weight"]
-        for n in range(1, 6)
-    ]
+    weights = [week["lift"]["weight"] for week in planned(resolved)[:5]]
     assert weights == [10, 11, 12, 13.5, 14.5]
 
 
@@ -356,7 +379,7 @@ def test_default_steps() -> None:
         "b": {"target": 1, "duration": 5, "weight": Decimal("0.5")},
         "c": {"target": 1, "weight": Decimal("0.01"), "duration": 1},
     }
-    assert expand_activity(resolved, "c", programme_week=1, activity_week=1) == {
+    assert planned(resolved)[0]["c"] == {
         "target": 2,
         "weight": 41.25,
         "duration": 33,
@@ -367,7 +390,7 @@ def test_default_steps() -> None:
 
 def test_output_values_have_the_item_shapes() -> None:
     resolved = resolve(parse_programme(load(FIXTURES / "valid" / "cardio.json")))
-    week = expand_week(resolved, 3)
+    week = planned(resolved)[2]
     run = week["run"]
     assert type(run["target"]) is int
     assert type(run["duration"]) is int
@@ -383,7 +406,7 @@ def test_output_values_have_the_item_shapes() -> None:
 def test_an_override_does_not_change_the_series() -> None:
     """The week after a deload continues as if the deload hadn't happened."""
     resolved = resolve(parse_programme(spec_example()))
-    weights = [expand_week(resolved, n)["squat"]["weight"] for n in (3, 4, 5)]
+    weights = [week["squat"]["weight"] for week in planned(resolved)[2:5]]
     assert weights == [45, 42.5, 47.5]  # 46.305 * 0.9 in week 4; 48.62 in week 5
 
 
@@ -399,7 +422,7 @@ def test_an_activity_override_beats_star_field_by_field() -> None:
 
 def test_a_star_override_skips_activities_without_the_field() -> None:
     resolved = resolve(parse_programme(spec_example()))
-    assert "weight" not in expand_week(resolved, 4)["plank"]
+    assert "weight" not in planned(resolved)[3]["plank"]
 
 
 def test_an_override_without_a_label() -> None:
@@ -509,14 +532,14 @@ def test_a_rest_stops_the_series_and_picks_up_at_the_previous_setting(
     """K192: in a week whose target an exception puts at 0, the activity week doesn't advance,
     and the week after repeats the one before the rest. Deloads still don't bend the series."""
     resolved = resolve(parse_programme(rest_doc(*overrides, **squat)))
-    weeks = [expand_week(resolved, n)["squat"] for n in range(1, 8)]
+    weeks = [week["squat"] for week in planned(resolved)[:7]]
     assert [w["weight"] for w in weeks] == weights
     assert resolved.activity_weeks("squat") == tuple(activity_weeks)
 
 
 def test_a_rest_week_shows_the_value_it_comes_back_at_with_no_sessions() -> None:
     resolved = resolve(parse_programme(rest_doc(rest(4))))
-    week = expand_week(resolved, 4)
+    week = planned(resolved)[3]
     assert week["squat"] == {"target": 0, "sets": 5, "reps": 5, "weight": 45}
     # The bench doesn't rest, so its week runs on.
     assert week["bench"] == {"target": 3, "sets": 5, "reps": 5, "weight": 37.5}
@@ -546,7 +569,7 @@ def test_parameters_default_to_the_programmes() -> None:
 def test_given_parameters_replace_the_defaults() -> None:
     resolved = resolve(parse_programme(spec_example()), {"squat": 60, "rate": 2.5})
     assert resolved.params == {"squat": Decimal(60), "rate": Decimal("2.5")}
-    assert expand_week(resolved, 2)["squat"]["weight"] == 62.5  # 61.5 → 62.5
+    assert planned(resolved)[1]["squat"]["weight"] == 62.5  # 61.5 → 62.5
 
 
 @pytest.mark.parametrize(
@@ -618,7 +641,7 @@ def test_a_bare_parameter_rounds_to_the_items_precision() -> None:
     doc["params"]["sets"] = {"label": "Sets", "unit": "sets", "default": 4.5}
     doc["activities"][0]["sets"] = "$sets"
     resolved = resolve(parse_programme(doc))
-    assert expand_week(resolved, 1)["squat"]["sets"] == 5  # 4.5, halves up
+    assert planned(resolved)[0]["squat"]["sets"] == 5  # 4.5, halves up
 
 
 # ---- Expansion ----
@@ -626,35 +649,26 @@ def test_a_bare_parameter_rounds_to_the_items_precision() -> None:
 
 @pytest.mark.parametrize("path", EXPANSIONS, ids=lambda p: p.stem)
 def test_golden_expansions(path: Path) -> None:
+    """The values a run shows, by the engine that runs it. A golden's `activityWeeks` are of an
+    activity that is weeks behind the programme, as a pause leaves it."""
     golden = load(path)
     doc = golden["document"] if "document" in golden else load(FIXTURES / golden["programme"])
     resolved = resolve(parse_programme(doc), golden["params"])
     for week in golden["weeks"]:
         n = week["programmeWeek"]
+        behind = {key: n - at for key, at in week.get("activityWeeks", {}).items() if at != n}
+        got = planned(resolved, behind)[n - 1]
         assert resolved.programme.label_at(n) == week["label"], f"week {n}"
         for key, expected in week["activities"].items():
-            activity_week = week.get("activityWeeks", {}).get(key, n)
-            got = expand_activity(resolved, key, programme_week=n, activity_week=activity_week)
-            assert got == expected, f"{key}, programme week {n}, activity week {activity_week}"
+            assert got[key] == expected, f"{key}, programme week {n}, {behind.get(key, 0)} behind"
 
 
-def test_a_whole_week_defaults_activity_weeks_to_the_programme_week() -> None:
+def test_a_week_has_every_activity_in_the_programmes_order() -> None:
     resolved = resolve(parse_programme(load(FIXTURES / "valid" / "beginner-5x5.json")))
-    week = expand_week(resolved, 6, {"deadlift": 4})
+    week = planned(resolved, {"deadlift": 2})[5]
     assert list(week) == ["squat", "bench", "row", "deadlift", "plank"]
     assert week["deadlift"]["weight"] == 75
     assert week["squat"]["weight"] == 50
-
-
-@pytest.mark.parametrize(("programme_week", "activity_week"), [(0, 1), (9, 1), (3, 0), (3, 9)])
-def test_weeks_outside_the_programme_are_refused(programme_week: int, activity_week: int) -> None:
-    """Both weeks run from 1 to the programme's last. An activity week may be ahead of the
-    programme week (a paused activity stays put when the programme goes back, spec §6.3)."""
-    resolved = resolve(parse_programme(spec_example()))
-    with pytest.raises(ValueError, match="week"):
-        expand_activity(
-            resolved, "squat", programme_week=programme_week, activity_week=activity_week
-        )
 
 
 # ---- The check stops at the format's limits ----

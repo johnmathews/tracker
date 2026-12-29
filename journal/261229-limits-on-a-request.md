@@ -22,9 +22,14 @@ to be fixed.
 - **An activity and the whole programme paused together**: resumed in the same week, the activity comes back at the week
   its pause showed. It came back a week earlier. A pause of the programme wiped the note that the activity had already
   sat out that programme week.
+- **An activity paused from the run's first day** comes back at its week 1. It came back at week 2, with week 1 never
+  done: a run's first week didn't count as one the activity sat out.
 - **A week's plan holds 200 items at most** (K465), and a Work chart reads each activity in its own weeks only. A plan of
   200 items over 156 weeks peaks at 152 MiB. 1,500 random plans gave the same charts before and after.
 - **Four programme changes that did something other than they said** are refused, or work (K466).
+- **The shared fixtures run the live code.** The merge cases go through a real import, and the expansion cases through
+  the replay. The functions only the tests called are deleted. The first-day pause above came out of that: the deleted
+  copy worked its week out another way.
 - **The replay's day has two steps**: `_settle` moves each activity's state and `_emit` reads it, so leaving a day's output
   out can't change a later day. The same 800 logs gave the same days.
 
