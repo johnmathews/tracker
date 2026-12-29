@@ -544,8 +544,8 @@ MIGRATIONS = [
     DROP TABLE item_details;
     ALTER TABLE item_details_new RENAME TO item_details;
     """,
-    # Counted sets (K198): a strength or mobility item with 2 or more sets counts one set a
-    # press. The day keeps its mark, so every reader goes on reading the masks; the count sits
+    # Counted sets (K198): a strength or mobility item with sets, 1 or more (K207), counts one set
+    # a press. The day keeps its mark, so every reader goes on reading the masks; the count sits
     # beside it in `counts`, seven 5-bit counts, day d in bits 5d to 5d + 4. Each mark event
     # records the day's count in `sets`, NULL for none. Both only add a column, so every stored
     # row reads as having no count, and older code reads the tables unchanged.
@@ -793,6 +793,13 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         conn.execute("ROLLBACK")
         raise
     conn.execute("COMMIT")
+
+
+def need_transaction(conn: sqlite3.Connection) -> None:
+    """Refuse a write that must be part of its caller's `transaction`: in autocommit mode each of
+    its statements would be saved on its own, and a failure half-way would leave the first ones."""
+    if not conn.in_transaction:
+        raise RuntimeError("this write needs its caller's transaction")
 
 
 @contextmanager

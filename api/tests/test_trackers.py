@@ -339,7 +339,10 @@ def test_delete_ends_the_tracker_from_the_week_given(client: TestClient, config:
     assert r.json() == {**tracker, "endWeek": NEXT_WEEK, "rev": 2}
     # A later week never brings a week back; an earlier one moves the end.
     assert client.post(url, json={"week": "2026-11-09"}).json()["endWeek"] == NEXT_WEEK
-    assert client.post(url, json={}).json() == {**tracker, "endWeek": THIS_WEEK, "rev": 3}
+    ended = {**tracker, "endWeek": THIS_WEEK, "rev": 3}
+    assert client.post(url, json={}).json() == ended
+    # Sent again, as after a lost reply, it changes nothing: another device's rev stays good.
+    assert client.post(url, json={}).json() == ended
     # Still listed, so its earlier weeks keep it.
     assert tracker["id"] in ids(client)
 

@@ -13,7 +13,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tracker_api.config import Config
-from tracker_api.data import When, export_file, put_details, put_plan, stored_items
+from tracker_api.data import (
+    When,
+    export_file,
+    put_details,
+    put_plan,
+    put_plan_locked,
+    put_settings,
+    set_details_locked,
+    stored_items,
+)
 from tracker_api.data import state as read_state
 from tracker_api.db import connect, reading, transaction
 from tracker_api.insights import details_source
@@ -1036,4 +1045,32 @@ def test_reading_joins_the_transaction_it_is_in(config: Config, client: TestClie
     with pytest.raises(ZeroDivisionError), reading(conn):
         1 / 0  # noqa: B018
     assert not conn.in_transaction
+    conn.close()
+
+
+def test_a_write_that_is_part_of_another_needs_its_transaction(
+    client: TestClient, config: Config
+) -> None:
+    """Without one, each statement would be saved alone, and a failure half-way would stay."""
+    sign_up(client, config)
+    conn = connect(config.db_path)
+    with pytest.raises(RuntimeError, match="transaction"):
+        put_plan_locked(conn, 1, "exercise", WEEK, [PUSHUPS], 0, quota=100_000)
+    with pytest.raises(RuntimeError, match="transaction"):
+        set_details_locked(conn, 1, "exercise", "pu", week=WEEK, quota=100_000, notes="Slow.")
+    assert client.get("/api/state").json()["exercise"]["plans"] == {}
+    conn.close()
+
+
+def test_settings_and_the_targets_are_saved_together_or_not_at_all(
+    client: TestClient, config: Config
+) -> None:
+    sign_up(client, config)
+    conn = connect(config.db_path)
+    conn.execute(
+        "CREATE TRIGGER fail BEFORE UPDATE ON trackers BEGIN SELECT raise(ABORT, 'no'); END"
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+        put_settings(conn, 1, {"accent": "#bf5af2", "dailyPick": 6})
+    assert client.get("/api/state").json()["settings"] is None
     conn.close()

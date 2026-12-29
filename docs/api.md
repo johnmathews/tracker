@@ -283,6 +283,8 @@ Version 11 adds `ask_conversations` and `ask_turns`, Ask's history (§3.2). A co
 by its account and its id, so the same id in two accounts, as after one imports the other's file,
 is two conversations.
 
+Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
+
 Version 13 adds Daily goal (K85): `settings.daily_goal`, 0 or 1 with a CHECK, default 1, so saved
 settings read as on.
 
@@ -443,8 +445,6 @@ Version 39 adds the Labs tab's Width of Today (K440): `settings.today_width`, nu
 CHECK, as version 32's. NULL, or a width that isn't 50, 75 or 100, reads as not set. It only adds a
 column, so rolling the code back leaves it unused.
 
-Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
-
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
 inserted, and no code or test names its index: `test_db.py` finds each step by its text. When two
 branches each append one, the one that merges second puts its step after the other's and
@@ -503,6 +503,7 @@ but the same `Content-Type` header.
 | `GET /programmes`                          | session | `{programmes: [...]}`, the library without its documents, the one changed last first (§3.4); an admin's carry `shared` (§3.5)                       |
 | `POST /programmes`                         | session | `{doc}` → 201 the stored programme; 400 `invalid` with every problem in `errors`                                                                    |
 | `POST /programmes/validate`                | session | `{doc}` → `{errors}`, every problem an add would refuse it for; stores nothing                                                                      |
+| `POST /programmes/draft`                   | session | `{doc}` → `{errors, plan}`: the same problems, and the weeks a start today would write (§3.4); stores nothing                                       |
 | `GET /programmes/{id}`                     | session | one programme with its document                                                                                                                     |
 | `PUT /programmes/{id}`                     | session | `{doc, rev}` → the programme at its next rev; 409 `conflict` with the server copy                                                                   |
 | `DELETE /programmes/{id}`                  | session | deletes it; 204. Runs started from it keep their copy                                                                                               |
@@ -740,7 +741,7 @@ on a recommended day, `"violet"`, `"orange"`, `"amber"`, `"ink"`, `"blue"`, `"da
 `sectionLook` is; left out, the app reads `"violet"`. Only the app reads it. A body without it, or
 with any other value, keeps the saved one, unset included.
 `itemSections` is each tracker kind's item-page arrangement, keyed by kind (`strength`, `cardio`,
-`food`, `mobility`; a kind left out has the default): `{"strength": {"order": ["history", "group", "notes", "details", "plan"], "hidden": ["details"], "left": ["plan", "history"]}}`.
+`food`, `mobility`, `habit`; a kind left out has the default): `{"strength": {"order": ["history", "group", "notes", "details", "plan"], "hidden": ["details"], "left": ["plan", "history"]}}`.
 `left` (K327) lists the sections in the left column on a laptop. It keeps the known keys once each, in the default order, and is left out when it is the plan alone, so an absent `left` means the plan at the left and the rest at the right. A `left` that is not a list is ignored. An empty list is kept: every section at the right.
 The key `exercise`, the kind's name before K123, reads as `strength`, and a `strength` key wins
 over it. The state and `PUT /settings` send the strength arrangement under both keys, so a tab on
@@ -2600,7 +2601,8 @@ Tests sit in `api/tests/`:
   without the current week, the quota counting them, and JOH-9's stale device keeping the newer
   note. Reads at one moment (`db.reading`): with another device saving a plan and its note
   together before every statement, the state pairs each document with its own revision, an export
-  holds both or neither, and a read inside a transaction leaves it open.
+  holds both or neither, and a read inside a transaction leaves it open. A write that is part of
+  another refuses to run without its transaction.
 - `test_types.py`: the registry against `fixtures/types/registry.json`, the `Section` literal,
   `validate.py` reading it, the `strength` kind, cardio having no daily pick or target, and
   mobility as strength without weight (a hold and reps, the weight dropped, reps or seconds not

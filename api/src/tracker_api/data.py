@@ -16,7 +16,7 @@ from typing import Any, Literal, NamedTuple, NotRequired, TypedDict, cast
 from zoneinfo import ZoneInfo
 
 from .config import DEFAULT_TIMEZONE
-from .db import reading, transaction
+from .db import need_transaction, reading, transaction
 from .item_sections import normalise_item_sections, with_old_keys
 from .programme import (
     MAX_SPAN,
@@ -976,6 +976,7 @@ def put_plan_locked(
     it (`keep_measures`, K427), and its saved numbers by day when `raw_days` is sent. Everything
     after reads the kept items, the conflict's comparison included. The MCP's edits send whole
     items, where no `measure` is yes or no."""
+    need_transaction(conn)
     kind = tracker_kind(conn, user_id, section)
     if has_run(conn, user_id, section):
         raise ProgrammeTracker
@@ -1155,6 +1156,7 @@ def set_details_locked(
     the write never conflicts; it moves that revision on, so a device holding the older copy gets
     a 409 on its next write and adopts this one. Returns the week's document now, and writes
     nothing when it already read so. Raises DetailsTooLarge or QuotaExceeded."""
+    need_transaction(conn)
     row = _details_row(conn, user_id, section, item_id, week)
     rows = _item_rows(conn, user_id, section, item_id)
     stored: Details = details_in({item_id: rows}, week).get(item_id, {})
@@ -1437,8 +1439,13 @@ def _locked_day_check(
 
 
 def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) -> Portable:
-    """Store the settings, and the daily targets on the `exercise` and `diet` trackers with them:
-    two writes, so the caller holds a transaction."""
+    """Store the settings, and the daily targets on the `exercise` and `diet` trackers with them,
+    in one transaction."""
+    with transaction(conn):
+        return _write_settings(conn, user_id, raw)
+
+
+def _write_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) -> Portable:
     # A daily target left out is not a change: it stays as the trackers have it, whichever device
     # or agent set it last, with or without settings saved. A missing accent keeps the saved one.
     # A tab from before arranging the item page (K66) sends no itemSections, one from before My

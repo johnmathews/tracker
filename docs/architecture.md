@@ -2202,14 +2202,11 @@ in the outbox:
   patch that replaces a queued one keeps the flag;
 - `tracker-end`: Delete tracker (K122), `POST /api/trackers/<id>/end` with the `week` that was on
   screen. The server keeps an earlier end, and so does the device;
-- `settings`: the accent, both daily picks (the `exercise` and `diet` trackers' targets, which the
-  API keeps in step with them), My goals, Your limits,
-  Daily goal, the week title, the rest look and colour (K218), the press animation and the item
-  pages' arrangement,
-  `PUT /api/settings`. The goals go only when `goalsKnown`, the limits only when `limitsKnown`,
-  and every other choice only once known: Daily goal, the week title, the rest look and colour, the press
-  animation, the week view and its shading, the section, group and Today layouts, the names under the icons, the Labs choices and
-  the sizes. A body without a key keeps the saved value on the server, so an older tab can't reset a setting
+- `settings`: every setting at once, `PUT /api/settings`. `sendSettings` holds the list. The accent,
+  both daily picks (the `exercise` and `diet` trackers' targets, which the API keeps in step with
+  them) and the item pages' arrangement always go. Every other choice goes only once this device
+  knows it: it has read it from the server, or the person has set it here. A new setting follows
+  that rule too. A body without a key keeps the saved value on the server, so an older tab can't reset a setting
   it doesn't have. After a read whose settings have no press animation, a pick this
   device kept before K206 is marked known and so goes up once (`offerDevicePressAnimation`).
   `itemSections` always goes, `{}` for the default: the API keeps the saved arrangement when the
