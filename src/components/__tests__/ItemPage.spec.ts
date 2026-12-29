@@ -1827,6 +1827,24 @@ describe('arranging the sections by their tiles (K66, K334)', () => {
     expect(usePlannerStore().itemSections).toEqual({})
   })
 
+  it('puts a carried tile back when the arrangement changes elsewhere', async () => {
+    mountPage()
+    await arrange().trigger('click')
+    grip('Notes').element.focus()
+    await press('Notes', ' ')
+    await press('Notes', 'ArrowDown')
+    const theirs = {
+      order: ['plan', 'history', 'group', 'notes', 'details'],
+      hidden: [],
+      left: ['plan', 'history'],
+    } as const
+    usePlannerStore().setArrangement('strength', structuredClone(theirs) as never)
+    await flushPromises()
+    expect(grip('Notes').attributes('aria-pressed')).toBe('false')
+    await press('Notes', 'Escape')
+    expect(usePlannerStore().arrangementFor('strength')).toEqual(theirs)
+  })
+
   it('puts a carried tile down where it is when focus leaves its grip', async () => {
     mountPage()
     await arrange().trigger('click')

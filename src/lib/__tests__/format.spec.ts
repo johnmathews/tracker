@@ -5,7 +5,12 @@ import {
   normaliseDetails,
   normaliseExercise,
   normaliseFood,
+  type Cardio,
+  type Exercise,
+  type Food,
+  type ItemDetails,
 } from '@/lib/storage'
+import type { Tracker } from '@/lib/trackers'
 import {
   CACHE_PREFIX,
   OLD_CACHE_PREFIXES,
@@ -173,14 +178,35 @@ const FORMATS: Record<string, Format> = {
   // which an older tab would strip.
   'tracker-cache-v12:': {
     marks: MARK_NAMES,
-    exercise: ['duration', 'id', 'measure', 'name', 'perSide', 'reps', 'sets', 'target', 'weight'],
+    exercise: [
+      'duration',
+      'group',
+      'id',
+      'measure',
+      'name',
+      'perSide',
+      'reps',
+      'sets',
+      'target',
+      'weight',
+    ],
     cardio: ['distance', 'duration', 'id', 'name', 'target'],
     food: ['id', 'measure', 'name', 'perDay', 'target', 'unit'],
     sections: ['sections', 'settings', 'trackers'],
     section: ['counts', 'days', 'detailRevs', 'details', 'log', 'plans', 'rest', 'revs'],
-    details: ['fields', 'notes'],
+    details: ['fields', 'notes', 'notesHidden', 'recommendedDays'],
     cachedItem: ['2026-10-19'],
-    tracker: ['dailyTarget', 'endWeek', 'id', 'kind', 'name', 'position', 'rev', 'startWeek'],
+    tracker: [
+      'colour',
+      'dailyTarget',
+      'endWeek',
+      'id',
+      'kind',
+      'name',
+      'position',
+      'rev',
+      'startWeek',
+    ],
   },
 }
 
@@ -189,7 +215,8 @@ const FORMATS: Record<string, Format> = {
  * from the same item with each of `measures` (K238): the keys any of them keeps.
  */
 function keptFields(normalise: (v: unknown) => object | null, measures: string[] = []): string[] {
-  const full = {
+  // Every key the types have, so a new field that is missing here doesn't compile.
+  const full: Record<keyof Exercise | keyof Cardio | keyof Food | 'notes' | 'probe', unknown> = {
     id: 'x',
     name: 'Squats',
     sets: 3,
@@ -200,6 +227,8 @@ function keptFields(normalise: (v: unknown) => object | null, measures: string[]
     distance: 5,
     perDay: 5,
     unit: 'cups',
+    group: 'Legs',
+    measure: undefined,
     target: 3,
     notes: 'a note',
     probe: 'not a field',
@@ -218,12 +247,26 @@ describe('the stored format (K14)', () => {
   })
 
   it('stores what the row for the current key says; a change takes a new key', () => {
-    const details = normaliseDetails({
+    const everyDetail: Record<keyof ItemDetails | 'probe', unknown> = {
       notes: 'a note',
       fields: { equipment: 'Mat' },
+      notesHidden: true,
+      recommendedDays: ['mon'],
       probe: 'not a field',
-    })
-    const tracker = { id: 'exercise', name: 'Strength', kind: 'strength', rev: 1, probe: 'x' }
+    }
+    const details = normaliseDetails(everyDetail)
+    const tracker: Record<keyof Tracker | 'probe', unknown> = {
+      colour: 'blue',
+      position: 0,
+      dailyTarget: null,
+      startWeek: null,
+      endWeek: null,
+      id: 'exercise',
+      name: 'Strength',
+      kind: 'strength',
+      rev: 1,
+      probe: 'x',
+    }
     // An item's details as a week's row and as one document: a format keeps one of the two.
     const item = { '2026-10-19': { notes: 'a week’s note' }, notes: 'a note' }
     // A counted day, so a format that keeps counts shows its key.

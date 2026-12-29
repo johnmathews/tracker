@@ -906,6 +906,23 @@ describe('the shared library on the Reference tab (K171, K177)', () => {
     expect(previewDialog()).toBeNull()
   })
 
+  it('copies once, however often the Dialog’s Copy is pressed', async () => {
+    await openPage({
+      'GET /shared-programmes': { body: SHARED_JSON },
+      [`GET /shared-programmes/${SID}/preview`]: { body: PREVIEW },
+      [`POST /shared-programmes/${SID}/copy`]: { status: 201, body: COPY },
+    })
+    await openTab('reference')
+    await byTestId('shared-preview-open').trigger('click')
+    await settle()
+    const button = previewDialog()!.get('[data-testid="shared-preview-copy"]')
+      .element as HTMLButtonElement
+    button.click()
+    button.click()
+    await settle()
+    expect(calls.filter((c) => c.path === `/shared-programmes/${SID}/copy`)).toHaveLength(1)
+  })
+
   it('copies from the Dialog without asking again, then closes it (K173)', async () => {
     await openPage({
       'GET /shared-programmes': { body: SHARED_JSON },

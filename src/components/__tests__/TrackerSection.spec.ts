@@ -1154,6 +1154,17 @@ describe('New tracker, from the sidebar, a modal over Edit plan on a laptop (K12
     expect(name.attributes('aria-invalid')).toBeUndefined()
   })
 
+  it('adds one tracker, however often Add tracker is pressed', async () => {
+    await mountConfig()
+    const page = await openNewTracker()
+    await inModal('new-tracker-name').setValue('Rides')
+    const form = page.get('form').element as HTMLFormElement
+    form.requestSubmit()
+    form.requestSubmit()
+    await flushPromises()
+    expect(useTrackersStore().list.filter((t) => t.name === 'Rides')).toHaveLength(1)
+  })
+
   it('adds the tracker last, from the week on screen, and comes back to Menu, the bar naming the new one (K318)', async () => {
     await mountConfig()
     usePlannerStore().prevWeek()

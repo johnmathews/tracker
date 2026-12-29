@@ -223,6 +223,15 @@ describe('useWeekSwipe (K231)', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
+  it('leaves a row slid right by its grip, to group it, alone (K378)', () => {
+    const go = holder()
+    page('<div id="row"><button data-slot="row-grip"><i id="dots"></i></button></div>')
+    swipe(el('dots'), 100, 400, 300, 400)
+    expect(go).not.toHaveBeenCalled()
+    swipe(el('row'), 100, 400, 300, 400)
+    expect(go).toHaveBeenCalledTimes(1)
+  })
+
   it('leaves a swipe in something that scrolls sideways to it', () => {
     const go = holder()
     page('<div id="chart" style="overflow-x: auto"><p id="plot">Weeks</p></div>')

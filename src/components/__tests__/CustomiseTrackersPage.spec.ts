@@ -126,6 +126,50 @@ describe('Customise trackers: the list', () => {
   })
 })
 
+describe('Customise trackers: a list longer than its dialog', () => {
+  /** The page in a dialog's body 160px tall, scrolled by `scrollTop`: two of the three rows show. */
+  function inDialog(): { scrollTop: () => number; frame: () => void } {
+    wrapper.unmount()
+    const body = document.createElement('div')
+    body.dataset.slot = 'page-dialog-body'
+    document.body.append(body)
+    let top = 0
+    Object.defineProperty(body, 'scrollTop', { get: () => top, set: (v: number) => (top = v) })
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === body) return { top: 0, bottom: 160, height: 160 } as DOMRect
+      const all = [...document.querySelectorAll('[data-arrange-row]')]
+      const at = Math.max(0, all.indexOf(this)) * ROW - top
+      return { top: at, bottom: at + ROW, height: ROW } as DOMRect
+    })
+    const frames: (() => void)[] = []
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f))
+    wrapper = mount(CustomiseTrackersPage, { props: { example: true }, attachTo: body })
+    return { scrollTop: () => top, frame: () => frames.shift()!() }
+  }
+  afterEach(() => document.querySelector('[data-slot="page-dialog-body"]')?.remove())
+
+  it('scrolls while a row is dragged near its foot', async () => {
+    const list = inDialog()
+    await pick('exercise', 40)
+    list.frame()
+    expect(list.scrollTop()).toBe(0)
+    await drag(155)
+    list.frame()
+    expect(list.scrollTop()).toBeGreaterThan(0)
+    pointer('pointerup', 155)
+  })
+
+  it('scrolls to keep a row a key moves in sight', async () => {
+    const list = inDialog()
+    await press('cardio', ' ')
+    await press('cardio', 'ArrowDown')
+    // Its foot is at 240 in a body 160 tall, with 8 to spare.
+    expect(list.scrollTop()).toBe(88)
+  })
+})
+
 describe('Customise trackers: a drag', () => {
   it('lifts the row, makes room, and saves on letting go', async () => {
     await pick('diet', 200)

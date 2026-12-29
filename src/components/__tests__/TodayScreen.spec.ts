@@ -105,6 +105,33 @@ describe('the Today screen (K432, K433)', () => {
     history.replaceState(null, '', location.pathname)
   })
 
+  it('reads the goal and the sets as the week’s day values have them today', async () => {
+    const state = ungrouped()
+    const items = state.sections.exercise.plans[WEEK]!
+    // Squats' target went from 1 to 5 on Friday, so the week's goal is 3: 19 over 7, rounded up.
+    // Push-ups have two sets today, both done, and four from tomorrow.
+    Object.assign(items[1]!, { target: 5 })
+    Object.assign(items[0]!, { sets: 4 })
+    const before = { sq: { target: 1 } }
+    state.sections.exercise.days = {
+      [WEEK]: { 0: before, 1: before, 2: before, 3: before, 4: { pu: { sets: 2 } } },
+    }
+    state.sections.exercise.log[WEEK]!.pu = [_, _, _, _, 'great', _, _]
+    state.sections.exercise.counts = { [WEEK]: { pu: [0, 0, 0, 0, 2, 0, 0] } }
+    await mountApp({ pu: ['fri'] }, state)
+    expect(rows('today-any-day')).toContain('Strength: Squats, 1 of 3 this week')
+    expect(byId('today-planned').get('h3').text()).toBe('Planned for Fri 23 Oct Done')
+  })
+
+  it('leaves out a tracker that ended before this week, though its days still show', async () => {
+    const state = account()
+    state.trackers.find((t) => t.id === 'cardio')!.endWeek = WEEK
+    state.settings = { ...state.settings!, weekView: 'last7' }
+    await mountApp({}, state)
+    expect(screens()).toContain('cardio')
+    expect(rows('today-any-day').filter((r) => r.startsWith('Cardio'))).toEqual([])
+  })
+
   it('comes first, with today’s plan and what can be done any day, by tracker', async () => {
     await mountApp()
     expect(screens()).toEqual([TODAY_SCREEN, 'exercise', 'cardio', 'diet'])

@@ -76,6 +76,7 @@ const scrolled = (): number =>
 /** The page's columns as ItemPage draws them, with the arranger wired to them. */
 function mountTiles(opts: { reduced?: boolean; arrangement?: Arrangement } = {}) {
   const saved: Arrangement[] = []
+  let cancel = (): void => {}
   const Harness = defineComponent({
     setup() {
       const root = ref<HTMLElement | null>(null)
@@ -95,6 +96,7 @@ function mountTiles(opts: { reduced?: boolean; arrangement?: Arrangement } = {})
         },
         announce,
       })
+      cancel = t.cancel
       // A lifted tile follows the pointer, as the page's `translate` moves it.
       const tile = (key: SectionKey) =>
         h(
@@ -128,7 +130,7 @@ function mountTiles(opts: { reduced?: boolean; arrangement?: Arrangement } = {})
     },
   })
   wrapper = mount(Harness, { attachTo: document.body })
-  return { saved }
+  return { saved, cancel: () => cancel() }
 }
 
 /** A pointer event as jsdom can make one: a MouseEvent with the pointer's type. */
@@ -199,6 +201,22 @@ describe('dragging a tile by its grip (K334)', () => {
     await flushPromises()
     expect(saved[0]!.order).toEqual(['plan', 'details', 'notes', 'history'])
     expect(said()).toBe('Notes, 2 of 3 in the right column.')
+  })
+
+  it('lets go of a dragged tile when the arrangement changes under it, saving nothing', async () => {
+    const { saved, cancel } = mountTiles()
+    pointer('pointerdown', 330, 10, grip('notes'))
+    pointer('pointermove', 40, 300)
+    await nextTick()
+    expect(state().lifted).toBe('notes')
+    cancel()
+    await nextTick()
+    expect(state()).toMatchObject({ lifted: null, dragging: false })
+    pointer('pointermove', 40, 320)
+    pointer('pointerup', 40, 320)
+    await flushPromises()
+    expect(state().lifted).toBeNull()
+    expect(saved).toEqual([])
   })
 
   it('saves nothing when it lands where it was', async () => {

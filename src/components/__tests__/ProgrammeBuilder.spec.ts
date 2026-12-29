@@ -1053,6 +1053,22 @@ describe('saving (F8)', () => {
     expect(checkLine()).toBe('One problem, in Squat. Fix it to save.')
   })
 
+  it('adds one programme, however often Save is pressed', async () => {
+    await openNew({
+      'POST /programmes': (body) => ({
+        body: { ...RECORD, id: 'p9', doc: (body as { doc: unknown }).doc },
+      }),
+      'POST /programmes/draft': { body: { errors: [], plan: START } },
+    })
+    await wrapper.get('input[data-testid="builder-name"]').setValue('Mine')
+    await checked()
+    const button = save().element
+    button.click()
+    button.click()
+    await settle()
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/programmes')).toHaveLength(1)
+  })
+
   it('waits offline: the check and Save need the server', async () => {
     await openEdit()
     window.dispatchEvent(new Event('offline'))

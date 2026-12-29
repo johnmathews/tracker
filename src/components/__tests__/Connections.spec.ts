@@ -284,7 +284,19 @@ describe('Settings › Connections', () => {
     await settle()
     await answer('Remove')
     expect(api.paths('DELETE')).toEqual(['DELETE /tokens/Xq7mPa2L'])
+    expect(api.calls.find((c) => c.method === 'DELETE')!.expectedUser).toBe(USER)
     expect(rows('tokens-list').map((r) => r[0])).toEqual(['Weekly report script'])
+  })
+
+  it('creates one token, however often Create token is pressed', async () => {
+    await openSettings()
+    await button('Create token')!.trigger('click')
+    const form = section().get<HTMLFormElement>('[data-testid="token-form"]')
+    await form.get('input').setValue('Desktop')
+    form.element.requestSubmit()
+    form.element.requestSubmit()
+    await settle()
+    expect(api.paths('POST /tokens')).toHaveLength(1)
   })
 
   it('asks before disconnecting an app, and the row goes', async () => {
@@ -297,6 +309,7 @@ describe('Settings › Connections', () => {
     expect(confirmation()!.get('h2').text()).toBe('Remove Claude Code?')
     await answer('Remove')
     expect(api.paths('DELETE')).toEqual(['DELETE /connections/g2'])
+    expect(api.calls.find((c) => c.method === 'DELETE')!.expectedUser).toBe(USER)
     expect(rows('apps-list').map((r) => r[0])).toEqual(['Claude · claude.ai'])
   })
 

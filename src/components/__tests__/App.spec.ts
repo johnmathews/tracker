@@ -552,6 +552,19 @@ describe('the addresses that name a tracker (K123, K124)', () => {
     ).toEqual(['Rows', 'Dips'])
   })
 
+  it('goes back once, however often a dialog is closed before the address changes', async () => {
+    mountApp()
+    await settle()
+    location.hash = '#/new-tracker'
+    await settle()
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+    const close = doc().get('[data-slot="page-dialog"] [aria-label="Close"]')
+    await close.trigger('click')
+    await close.trigger('click')
+    expect(back).toHaveBeenCalledTimes(1)
+    back.mockRestore()
+  })
+
   it('opens New tracker at its address as a modal over the week on a laptop (K124, K322)', async () => {
     history.replaceState(null, '', '/#/new-tracker')
     mountApp()

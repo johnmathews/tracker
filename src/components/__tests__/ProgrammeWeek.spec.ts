@@ -276,6 +276,18 @@ describe('Recommended days on a programme (K415, K419)', () => {
   })
 })
 
+describe('Today, with a programme (K433)', () => {
+  it('leaves out an activity on a day its programme isn’t running it', async () => {
+    const run = structuredClone(RUN)
+    const cells = run.grid.weeks.find((w) => w.monday === WEEK)!.cells
+    cells.deadlift = { ...cells.deadlift!, off: ['thu'] }
+    await mountWeek(run)
+    const names = wrapper.findAll('[data-testid="today-name"]').map((n) => n.text())
+    expect(names).toContain('Back squat')
+    expect(names).not.toContain('Deadlift')
+  })
+})
+
 describe('a paused activity (spec §9.5)', () => {
   it('reads its sentence in place of its boxes, its name and chips staying', async () => {
     await mountWeek()
