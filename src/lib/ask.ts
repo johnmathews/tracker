@@ -12,7 +12,7 @@ export const ASK_COPY = {
   note: 'Answers come from an AI and can be wrong. They aren’t medical advice.',
   offline: 'You’re offline. You can ask again once you’re back online.',
   /** `done.saved` false: the account is at its quota (docs/api.md §3.2). */
-  notSaved: 'Your account is full, so this answer wasn’t saved.',
+  notSaved: 'This answer wasn’t saved. Your account may be full.',
   /** The conversation went (deleted in another tab or on another device) before it was used. */
   gone: 'That conversation was removed, so this is a new one.',
   openFailed: 'That conversation couldn’t be opened. Try again when you’re online.',

@@ -105,7 +105,7 @@ The page's own words, from the mockup:
 | Daily limit reached | No questions left today. Under the box: You can ask again from 09:14 tomorrow. |
 | Network error | The answer stopped before it finished, because the AI service didn’t respond. Your question is kept. (Then a "Try again" button.) |
 | You have unsynced changes | Two changes on this device aren’t synced yet, so the answer won’t include them. |
-| Save failed: storage full | Your account is full, so this answer wasn’t saved. |
+| Save failed: storage full | This answer wasn’t saved. Your account may be full. |
 | Disclaimer: AI can make mistakes | Answers come from an AI and can be wrong. They aren’t medical advice. |
 
 On the Profile page, Your goals is "What you’re working towards", with "Ask and your connected apps read this." under it, and Your limits is "What you have to work around", with "Injuries, equipment, time and food. Ask and your connected apps read this too." With no goals, Ask says "Your goals in Profile are empty, so answers can only compare you with the times a week you set." and links "Add your goals". Removing history asks first and names the thing: "Remove “Is my diet good enough?”?", Remove; "Remove all conversations?", Remove all.
