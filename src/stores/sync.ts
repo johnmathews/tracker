@@ -883,12 +883,14 @@ export const useSyncStore = defineStore('sync', () => {
       }
       if (gen === generation) status.value = 'idle'
     })().finally(() => {
+      // A send from before `stop` or `hold` ends here too: what follows is the next one's.
+      if (gen !== generation) return
       flushing = null
       late = []
       lateRest = []
       // A refusal undid a change here, or this device's pins were stale: the server's state
       // shows what it kept.
-      if (reread && gen === generation) {
+      if (reread) {
         reread = false
         void refresh()
       }
@@ -939,7 +941,7 @@ export const useSyncStore = defineStore('sync', () => {
         capture()
       }
     })().finally(() => {
-      refreshing = null
+      if (gen === generation) refreshing = null
     })
     return refreshing
   }

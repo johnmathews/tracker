@@ -1734,6 +1734,28 @@ describe('sync, after review', () => {
     expect(sync.loaded).toBe(true)
   })
 
+  it('sends one change at a time after signing back in, whenever the old session’s send ends', async () => {
+    const { sync, trackers } = await start(stateWith({ [WEEK]: [PUSHUPS] }, { [WEEK]: 1 }))
+    api.accounts.get(USER)!.plans.exercise[WEEK] = { items: [PUSHUPS], rev: 1 }
+    const sends = () => api.calls.filter((c) => c.method === 'PUT').length
+    const releaseOld = api.holdNext('PUT', '/')
+    trackers.toggle('exercise', 'pu', 0)
+    await flushPromises()
+    sync.stop()
+    const releaseNew = api.holdNext('PUT', '/')
+    sync.start(USER, lost)
+    await flushPromises()
+    const before = sends()
+    releaseOld()
+    await flushPromises()
+    trackers.toggle('exercise', 'pu', 1)
+    await flushPromises()
+    expect(sends()).toBe(before) // the new session's first send is still out
+    releaseNew()
+    await flushPromises()
+    expect(sync.pending).toBe(0)
+  })
+
   it('treats another tab’s state as newer than a read already in flight', async () => {
     const { sync, trackers } = await start(emptyState())
     const release = api.holdNext('GET', '/state')
