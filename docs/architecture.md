@@ -1259,7 +1259,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   Bold, Italic, Bulleted list, Numbered list, Link and Code, over the selection on a laptop and,
   on a touch screen (`pointer: coarse`), full width above the keyboard for as long as the notes
   have focus, placed by the visual viewport (K256). Its buttons keep focus in the notes. Link
-  takes a web address only (`safeLink`). ⌘-click opens a link in the notes; a plain click edits.
+  takes a web address only (`safeLink`), and says so under its field when it gets anything else (K480). ⌘-click opens a link in the notes; a plain click edits.
 
   **The name and Delete** (K120, K257, K332) are the same in Edit plan and outside it, for an item in
   the week the page shows: the page is the one place an item changes. The `<h1>` (`title-1` at

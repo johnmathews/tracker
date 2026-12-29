@@ -536,7 +536,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   in the row on every week (markdown typed turning into its format), words selected get the
   FormatBar and Bold reaches the row (K255), the name renames with a click, Enter and Escape
   (K257), and on a touch phone the FormatBar sits full width along the bottom while the notes are
-  edited (K256). A plan change shows in this week's row. Recent weeks match the log, print
+  edited (K256). An address that can't be a link gets its message, the bar clear of the words (K480). A plan change shows in this week's row. Recent weeks match the log, print
   keeps the head, the notes and the details only, and at 390px the page folds to one column in the
   same order with Delete in the foot, each heading over its content, with nothing scrolling sideways, and on paper the
   modal prints alone (no ×, the week left out). Arranging (K66),
@@ -1038,7 +1038,7 @@ listed in [api.md](api.md) §10):
   builder (K183 to K192) against a fake store: building the beginner 5×5 from empty and saving it
   with no `dailyTarget`, no Exercises a day field for any kind, the check a moment after the last
   change, problems beside their fields and on closed cards, a `dailyTarget` problem at the top of
-  The programme, no problems on an untouched new programme, a Library programme saved back
+  The programme, no problems and no line about weeks (K479) on an untouched new programme, a Library programme saved back
   unchanged, a loaded `dailyTarget` kept in its place, the conflict
   Dialog closed by Escape keeping the draft, the deload and the start values, leaving, and the two addresses.
 - `src/styleguide/__tests__/builderSections.spec.ts`: the builder's style guide sections draw each
@@ -1449,7 +1449,7 @@ listed in [api.md](api.md) §10):
 - `src/components/__tests__/TodayScreen.spec.ts`: the Today screen in the mounted app (K432, K433):
   first of the screens, its two lists by tracker with how each week stands, a mark made here showing
   in the tracker and the other way round, the count, the same names as the tracker's marks, the
-  lists the same with no recommended colour, nothing planned, a rest day, midnight; gone in another
+  lists the same with no recommended colour, nothing planned, days too few for the goal (K478), a rest day, midnight; gone in another
   week, in Edit plan and with no tracker; the messages moving with it; no tracker's group, A or D,
   and E opening the first tracker; H from another week and Edit plan; and the way back named Today
   or the tracker left.

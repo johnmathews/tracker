@@ -2242,3 +2242,13 @@ teselate a bit, like on an real whiteboard." The options are in mockup `261229-t
 | ID   | Decision | Why |
 | ---- | -------- | --- |
 | K501 | Each of Today's lists is placed **as short as it can be**. A tile goes in the highest place it fits, and the leftmost of those, 20u from the others. The tiles are placed in the order that makes the list shortest, and the trackers' own order stays unless another is shorter. With more than six trackers the search stops after 2,000 tries and keeps the best it has. Tiles keep their own width and height, and folded they are one column. Tab and a screen reader follow the trackers' order, wherever the tiles stand. Amends K439 | John's pick of B over A, which kept the trackers' order. Both take John's three panels from 1042 to 672 at u = 1. On a day with five trackers B is 820 and A is 1055, no better than before. A tracker can change place from one day to the next |
+
+**What the review left for John.** The review of 2026-12-29 asked about five small things, each with a
+recommendation. John: "yes to all". The link's message is in mockup `261229-link-refused`.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K478 | Today lists an activity under **Any day this week** as soon as fewer recommended days are left than its goal still needs, whether or not one has gone by. Amends K433 | With a goal of 5 and only the weekend recommended, Today said nothing from Monday to Friday, when the goal could still be met |
+| K479 | The programme builder's line "These weeks are from the last version without problems." shows **only over weeks**. A new programme has none, so no line | It spoke of weeks that weren't there |
+| K480 | An address the FormatBar can't use gets **a message under the field**: "That isn’t a web address. Paste another.", or "Paste a web address first." when it is empty. It goes as the words change. The bar grows upwards by its line, clear of the selected words. Option A of two | Add did nothing and said nothing. The message says what to do, and looks like every other field's |
+| K481 | The notes editor **stays in the app's main script** | Loading it apart would save about 29% of the script, but a page left open during a deploy could then fail to load the editor |
