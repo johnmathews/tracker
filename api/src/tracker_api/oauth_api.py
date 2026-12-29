@@ -1,16 +1,16 @@
 """OAuth's HTTP surface: discovery, authorize, the consent screen's calls, token, revoke, and
-the Connections section of Settings (docs/api.md §4). The storage and every rule about codes,
+the Connections section of Settings (docs/api.md §3.3). The storage and every rule about codes,
 grants and tokens are `oauth.py`'s; this module checks what arrives and shapes what leaves.
 
 The origin of every URL here is `config.public_origin`, never the request's Host. The issuer is
-that origin exactly, with no trailing slash (F8), and the resource is `{origin}/api/mcp`.
+that origin exactly, with no trailing slash, and the resource is `{origin}/api/mcp`.
 
 Two kinds of caller:
 
 - A browser: `/authorize` (a top-level GET from claude.ai or Claude Code's browser tab), and the
   consent screen at `/#/connect/<id>`, whose approve and deny are REST writes under `guard`'s
   Origin and JSON rules. Approval proves the password through `auth.login`, so the login lockout
-  counts it, and creates no web session (D4).
+  counts it, and creates no web session (P34).
 - Claude's servers: `/token` and `/revoke`, form-encoded, with no Origin and no cookie. `guard`
   applies `form_refusal` to them instead of REST's rules, and `form_fields` reads the body with a
   counted cap.
@@ -37,6 +37,8 @@ from starlette.concurrency import run_in_threadpool
 from . import auth, oauth
 from .config import Config
 from .db import connect
+from .mcp_server import MCP_PATH
+from .mcp_server import SCOPES as HELD
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +48,7 @@ REVOKE_PATH = "/api/oauth/revoke"
 #: The endpoints Claude's servers call: form bodies, no Origin, no cookie (`form_refusal`).
 FORM_PATHS = frozenset({TOKEN_PATH, REVOKE_PATH})
 PRM_PATHS = (
-    "/.well-known/oauth-protected-resource/api/mcp",
+    "/.well-known/oauth-protected-resource" + MCP_PATH,
     "/.well-known/oauth-protected-resource",
 )
 AS_PATH = "/.well-known/oauth-authorization-server"
@@ -54,7 +56,8 @@ FORM_TYPE = "application/x-www-form-urlencoded"
 #: A token or revoke body: a code, a verifier, a client id and a redirect fit many times over.
 MAX_FORM = 8 * 1024
 MAX_FIELDS = 16
-SCOPES = ("read", "write")
+#: Every scope there is: what a write token holds.
+SCOPES = tuple(HELD["write"])
 #: A client's `state` we will carry back; longer is refused as `invalid_request`.
 MAX_STATE = 1024
 _CHALLENGE_RE = re.compile(r"[A-Za-z0-9\-._~]{43,128}")
@@ -141,7 +144,41 @@ def with_query(uri: str, params: list[tuple[str, str]]) -> str:
 
 def scope_text(scope: auth.TokenScope) -> str:
     """A grant's scope as OAuth spells it: a write grant may read too."""
-    return "read write" if scope == "write" else "read"
+    return " ".join(HELD[scope])
+
+
+_TRY_AGAIN = (
+    "The tracker could not fetch the app's description of itself. Try again from the app in a few"
+    " minutes. If it keeps failing, whoever runs this tracker has to check that its server can"
+    " reach the app's site."
+)
+#: What the page for a refused client says, after its first sentence, by `ClientRefused.reason`.
+_REFUSALS = {
+    "client-id": (
+        "The tracker does not accept connections from that app. Whoever runs this tracker decides"
+        " which apps it accepts."
+    ),
+    "unreachable": _TRY_AGAIN,
+    "status": _TRY_AGAIN,
+    "redirect": (
+        "The app asked for you to be sent back to an address it has not registered. Start again"
+        " from the app. If the same page comes back, the fault is in the app."
+    ),
+}
+#: For every other reason: the app's document was read, and does not fit.
+_UNFIT = (
+    "The app's description of itself is not one the tracker can use. The fault is in the app, so"
+    " trying again will not help."
+)
+
+
+def refusal_page(code: str, says: str) -> PlainTextResponse:
+    """The 400 a browser is shown for a client that is refused: never a redirect. The code at the
+    end is for whoever runs the tracker (docs/mcp.md §6)."""
+    return PlainTextResponse(
+        f"This connection request did not come from an app the tracker can check. {says} ({code})",
+        status_code=400,
+    )
 
 
 def with_database(config: Config, work: Callable[[sqlite3.Connection], JSONResponse]) -> Response:
@@ -183,7 +220,7 @@ def register(
 ) -> None:
     """Add the OAuth routes to the API."""
     origin = config.public_origin
-    resource = origin + "/api/mcp"
+    resource = origin + MCP_PATH
     Conn = Annotated[sqlite3.Connection, Depends(routing.conn)]
     User = Annotated[auth.SessionUser, Depends(routing.user)]
     Body = Annotated[dict[str, Any], Depends(routing.body)]
@@ -239,13 +276,6 @@ def register(
         pairs.append(("iss", origin))
         return with_query(redirect_uri, pairs)
 
-    def unknown_client(reason: str) -> PlainTextResponse:
-        return PlainTextResponse(
-            "This connection request did not come from an app the tracker can check "
-            f"({reason}). Start again from the app.",
-            status_code=400,
-        )
-
     def request_error(query: dict[str, list[str]]) -> str | None:
         """What is wrong with an authorization request from a known client, if anything."""
 
@@ -286,13 +316,16 @@ def register(
         client_ids = query.get("client_id", [])
         redirects = query.get("redirect_uri", [])
         if len(client_ids) != 1 or len(redirects) != 1:
-            return unknown_client("client_id and redirect_uri, once each")
+            return refusal_page(
+                "client_id and redirect_uri, once each",
+                "The link is not complete. Start again from the app.",
+            )
         redirect_uri = redirects[0]
         try:
             client = resolver.check(client_ids[0], redirect_uri)
         except oauth.ClientRefused as e:
             log.info("oauth authorize refused a client: %s", e.reason)
-            return unknown_client(e.reason)
+            return refusal_page(e.reason, _REFUSALS.get(e.reason, _UNFIT))
         states = query.get("state", [])
         state = states[0] if len(states) == 1 and len(states[0]) <= MAX_STATE else None
         error = request_error(query)
@@ -343,7 +376,7 @@ def register(
     @app.post("/api/oauth/requests/{request_id}/approve")
     def approve(request_id: str, body: Body, conn: Conn) -> dict[str, str]:
         """Approve with the account's email and password, even when signed in. The password
-        goes through `auth.login`, so the login lockout counts it; no session is made (D4)."""
+        goes through `auth.login`, so the login lockout counts it; no session is made (P34)."""
         email, password, write = body.get("email"), body.get("password"), body.get("write", False)
         if not isinstance(email, str) or not isinstance(password, str):
             raise fail(400, "invalid")

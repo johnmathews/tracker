@@ -527,6 +527,7 @@ def test_a_failed_token_check_is_503_not_401(
         ({"client_id": "http://claude.ai/oauth/mcp-oauth-client-metadata"}, "client-id"),
         ({"client_id": "https://claude.ai/oauth/unknown"}, "status"),
         ({"redirect_uri": "https://evil.example/callback"}, "redirect"),
+        ({"client_id": "https://["}, "client-id"),
         ({"redirect_uri": CLAUDE_AI_REDIRECT + "/x"}, "redirect"),
         ({"redirect_uri": None}, "client_id and redirect_uri"),
         ({"client_id": None}, "client_id and redirect_uri"),
@@ -541,6 +542,31 @@ def test_an_unknown_client_or_redirect_is_400_and_never_redirected(
     assert r.headers["content-type"].startswith("text/plain")
     assert reason in r.text
     assert "evil" not in r.text
+
+
+@pytest.mark.parametrize(
+    ("reason", "says"),
+    [
+        ("client-id", "does not accept connections from that app"),
+        ("unreachable", "Try again from the app"),
+        ("status", "Try again from the app"),
+        ("redirect", "an address it has not registered"),
+        ("document", "trying again will not help"),
+        ("auth", "trying again will not help"),
+    ],
+)
+def test_the_refusal_page_says_what_can_be_done(
+    config: Config, reason: str, says: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object) -> oauth.Client:
+        raise oauth.ClientRefused(reason)
+
+    monkeypatch.setattr(oauth.ClientResolver, "check", refuse)
+    with TestClient(create_app(config, run_backups=False), base_url=ORIGIN) as c:
+        r = authorize(c, pkce()[1])
+    assert r.status_code == 400
+    assert says in r.text
+    assert r.text.endswith(f"({reason})")
 
 
 def test_a_client_or_redirect_sent_twice_is_400(browser: TestClient) -> None:

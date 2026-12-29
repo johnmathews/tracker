@@ -1,5 +1,6 @@
 """OAuth connections for claude.ai, Claude Code and ChatGPT: clients, consent requests, codes,
-refresh rotation with reuse detection, access tokens, and how a connection ends (docs/api.md §4).
+refresh rotation with reuse detection, access tokens, and how a connection ends (docs/api.md
+§3.3).
 
 The HTTP surface is `oauth_api.py`; this module knows nothing about requests. It ports
 family-finances' `oauth.py` without its household-key sealing or its pre-registered client:
@@ -45,17 +46,17 @@ from .db import transaction
 
 log = logging.getLogger(__name__)
 
-#: A connection's whole life, from approval, however much it is used (D3).
+#: A connection's whole life, from approval, however much it is used (P33).
 GRANT_LIFETIME = 90 * DAY
 ACCESS_LIFETIME = 3600
 CODE_LIFETIME = 60
 #: How long a replaced refresh token still gets the pair that replaced it.
 GRACE_SECONDS = 60
-#: How long the consent screen has to approve or deny a request (D5).
+#: How long the consent screen has to approve or deny a request (P35).
 REQUEST_LIFETIME = 600
 #: Pending requests across all clients. `/authorize` needs no sign-in, so this bounds the table.
 MAX_REQUESTS = 1000
-#: Live connections one user may hold (D6); an approval waiting on its code counts.
+#: Live connections one user may hold (P36); an approval waiting on its code counts.
 MAX_GRANTS = 10
 #: A connection approved this recently is marked new in Settings.
 NEW_FOR = DAY
@@ -86,7 +87,8 @@ _VERIFIER_RE = re.compile(r"[A-Za-z0-9\-._~]{43,128}")
 
 
 class ClientRefused(Exception):
-    """A client or redirect this server will not deal with. W4 answers 400 and never redirects.
+    """A client or redirect this server will not deal with. `/authorize` answers 400 and never
+    redirects.
 
     `reason`: `client-id` (not an https URL on an allowed host), `unreachable`, `status` (not
     200), `too-large`, `document` (not a JSON object), `client-id-mismatch`, `auth` (it cannot
@@ -179,7 +181,7 @@ class AccessUser:
     user_id: int
     username: str
     scope: TokenScope
-    #: The resource the grant was issued for; the verifier compares it with its own (F5).
+    #: The resource the grant was issued for; the MCP verifier compares its own.
     resource: str
     expires_at: int
     grant_id: str
@@ -318,7 +320,10 @@ class ClientResolver:
             or any(c in client_id for c in " ?#")
         ):
             raise ClientRefused("client-id")
-        url = urlsplit(client_id)
+        try:
+            url = urlsplit(client_id)
+        except ValueError:  # such as an open bracket that never closes
+            raise ClientRefused("client-id") from None
         host = url.hostname or ""
         segments = url.path.split("/")
         if (
@@ -458,7 +463,7 @@ _wrong_secret_lock = threading.Lock()
 def _log_wrong_secret(grant_id: str, now: int) -> None:
     """A wrong secret against a real grant, logged at most once a minute per grant with a count
     of the rest. Grant ids are in Settings and in logs, so an unthrottled warning would be a log
-    anyone could flood (finances' W8 gate)."""
+    anyone could flood."""
     with _wrong_secret_lock:
         last, suppressed = _wrong_secret_log.get(grant_id, (now - WRONG_SECRET_LOG_EVERY, 0))
         if now - last < WRONG_SECRET_LOG_EVERY:
@@ -531,7 +536,7 @@ def create_request(
     """Hold an authorization request for the consent screen for REQUEST_LIFETIME seconds; returns
     its id, which only the consent screen's URL carries (the table holds its hash).
 
-    The caller has checked `response_type`, the S256 challenge, `resource` and `scope` (W4).
+    The caller has checked `response_type`, the S256 challenge, `resource` and `scope`.
     The redirect is checked again here, since a code must never go to one the client did not
     register: ClientRefused `redirect`. AuthError `busy` when MAX_REQUESTS are pending."""
     if not redirect_allowed(client, redirect_uri):
@@ -814,8 +819,8 @@ def refresh(
     client_id: str,
     resource: str,
 ) -> Issued:
-    """Rotate the pair, or raise InvalidGrant. `resource` is this server's own (W4 refuses a
-    different one the client names with `invalid_target` before calling).
+    """Rotate the pair, or raise InvalidGrant. `resource` is this server's own (the token
+    endpoint refuses a different one with `invalid_target` before calling).
 
     The current token rotates, with a compare-and-swap on the generation. The token it replaced
     gets the same new pair for GRACE_SECONDS. Any other retired token ends the grant (`reuse`),
@@ -877,7 +882,7 @@ def refresh(
 def access_user(conn: sqlite3.Connection, config: Config, token: str) -> AccessUser | None:
     """Who an access token acts as, or None for one unknown, malformed, expired, past its grant,
     or of a disabled account. It never raises on what a client sends, and checks expiry on
-    `config.clock` (F9). The grant's `last_used_at` moves at most once a minute."""
+    `config.clock`. The grant's `last_used_at` moves at most once a minute."""
     if not isinstance(token, str) or not _ACCESS_RE.fullmatch(token):
         return None
     now = config.clock()
@@ -997,7 +1002,7 @@ def _sweep(conn: sqlite3.Connection, now: int) -> int:
 def sweep(conn: sqlite3.Connection, config: Config) -> int:
     """Delete expired requests, codes and access tokens, and grants that have ended or whose code
     lapsed unredeemed; returns how many grants. It also reports wrong-secret counts that are due.
-    Requests, approvals and the Settings list call it; W4's token endpoint may too."""
+    Requests, approvals and the Settings list do the same."""
     now = config.clock()
     flush_wrong_secret_log(now)
     with transaction(conn):
