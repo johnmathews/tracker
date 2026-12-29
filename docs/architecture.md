@@ -151,7 +151,12 @@ The large files that held several jobs are split by job (moving code only); each
   `syncFormat.ts` (what is kept on the device, by version), `syncOps.ts` (the changes to send, and
   finding them), `outbox.ts` (`createOutbox`, the queue in storage), `syncUpgrade.ts` (older versions'
   caches and queues moved to today's) and `syncNotices.ts` (what it says when a change isn't kept).
-  `src/stores/syncSettings.ts` picks the settings to send.
+- **The account's settings** are in one table, `PICKS` in `src/lib/accountSettings.ts`: which values
+  each takes, and what shows until the account's is known. `src/stores/accountPicks.ts` makes the
+  planner store's state and setters from it, and reading, sending, comparing and signing out follow
+  it too. A new setting is a key in `PortableSettings`, a line in `PICKS`, a line in the API's table
+  (`api/src/tracker_api/settings.py`), a column, and a line in `fixtures/settings.json`, which holds
+  the two tables to each other.
 
 What several screens share has one home:
 

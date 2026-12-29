@@ -80,7 +80,6 @@ import {
 } from '@/lib/syncNotices'
 import { createOutbox } from '@/lib/outbox'
 import { moveOldKeys } from '@/lib/syncUpgrade'
-import { knownPicks } from '@/stores/syncSettings'
 
 /**
  * Keeps the stores and the API in step (docs/architecture.md §7).
@@ -349,13 +348,7 @@ export const useSyncStore = defineStore('sync', () => {
     return clone({
       trackers: Object.fromEntries(trackers.list.map((t) => [t.id, t])),
       sections,
-      settings: {
-        accent: planner.accent,
-        ...knownPicks(planner),
-        goals: planner.goals,
-        limits: planner.limits,
-        itemSections: planner.itemSections,
-      },
+      settings: planner.portableSettings(),
     })
   }
 
@@ -634,17 +627,13 @@ export const useSyncStore = defineStore('sync', () => {
     // The arrangement always goes, `{}` for the default: the API keeps the saved one when the
     // key is missing (an older tab), so leaving it out could never reset it. Goals go only once
     // this tab has read them or the person set them: an absent key keeps the saved ones (F1).
-    // Your limits (K107), Daily goal (K85), the week title (K132), the press animation (K206),
-    // the rest look and colour (K218) and the week view the same way. The daily picks never go:
+    // Your limits (K107) and the picks (`PICKS`) the same way. The daily picks never go:
     // they are the `exercise` and `diet` trackers' targets, a change to one is a tracker write of
     // its own, and the API keeps the setting in step (K123). This tab's copy may be older than a
     // target set on another device or by Claude, and sent here it would replace that one.
     const res = await call('PUT', '/settings', {
-      accent: planner.accent,
+      ...planner.portableSettings(),
       itemSections: planner.itemSections,
-      ...knownPicks(planner),
-      ...(planner.goalsKnown ? { goals: planner.goals } : {}),
-      ...(planner.limitsKnown ? { limits: planner.limits } : {}),
     })
     if (gen !== generation) return 'stop'
     return res.ok ? 'done' : res.error
@@ -1028,47 +1017,7 @@ export const useSyncStore = defineStore('sync', () => {
     adoptRuns(runsFromState(parseJson(readKey(runsKey()))), false)
     outbox.count()
     stopWatch = watch(
-      () => [
-        trackers.list,
-        trackers.data,
-        details.docs,
-        planner.accent,
-        planner.dailyGoal,
-        planner.weekTitle,
-        planner.pressAnimationPick,
-        planner.pressAnimationKnown,
-        planner.restLook,
-        planner.restLookKnown,
-        planner.restColour,
-        planner.restColourKnown,
-        planner.weekView,
-        planner.weekViewKnown,
-        planner.shadeWeeks,
-        planner.shadeWeeksKnown,
-        planner.sectionLook,
-        planner.sectionLookKnown,
-        planner.groupLayout,
-        planner.groupLayoutKnown,
-        planner.todayWidth,
-        planner.todayWidthKnown,
-        planner.iconNames,
-        planner.iconNamesKnown,
-        planner.todayBorder,
-        planner.todayBorderKnown,
-        planner.recommendedColour,
-        planner.recommendedColourKnown,
-        planner.nameSize,
-        planner.nameSizeKnown,
-        planner.sidebarSize,
-        planner.sidebarSizeKnown,
-        planner.uiSize,
-        planner.uiSizeKnown,
-        planner.wheelClicks,
-        planner.wheelClicksKnown,
-        planner.goals,
-        planner.limits,
-        planner.itemSections,
-      ],
+      () => [trackers.list, trackers.data, details.docs, planner.portableSettings()],
       capture,
       { deep: true },
     )
@@ -1205,7 +1154,7 @@ export const useSyncStore = defineStore('sync', () => {
     return buildExport({
       trackers: trackers.list,
       sections: data,
-      settings: { ...settings, ...picks() },
+      settings: { goals: '', limits: '', ...settings, ...picks() },
       now,
     })
   }

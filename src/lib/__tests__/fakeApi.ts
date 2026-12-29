@@ -23,23 +23,13 @@ import {
 import {
   normaliseGoals,
   normaliseLimits,
-  isRestColour,
-  isRestLook,
-  isWeekTitle,
-  isGroupLayout,
-  isTodayWidth,
-  isSectionLook,
-  isTextSize,
-  isWheelClicks,
-  isRecommendedColour,
-  isTodayBorder,
-  isWeekView,
+  givenPicks,
   normalisePortableSettings,
   type PortableSettings,
 } from '@/lib/accountSettings'
 import { EXPORT_FORMAT, EXPORT_VERSION, mergeSummary, parseExport } from '@/lib/transfer'
 import { addDays, dateKey, mondayOf } from '@/lib/dates'
-import { isPressAnimation } from '@/lib/pressAnimation'
+
 import {
   dayItems,
   detailsSource,
@@ -833,8 +823,8 @@ export class FakeApi {
     if (path === '/ask' || path.startsWith('/ask/')) return this.routeAsk(a, method, path, body)
     if (method === 'PUT' && path === '/settings') {
       const targetOf = (id: string) => a.trackers.find((t) => t.id === id)?.dailyTarget
-      // As the API: a client that sends no Daily goal (K85) or itemSections (K66) keeps the saved
-      // one; an arrangement is normalised, and left out when every page has the default.
+      // As the API: a client that sends no itemSections (K66) keeps the saved one; an arrangement
+      // is normalised, and left out when every page has the default.
       // As the API: the account's todayFill (K353) is kept, stored and returned, when a body
       // leaves it out, though the app reads it nowhere since K363 (normalisePortableSettings
       // drops it, so it is laid back on here).
@@ -843,46 +833,14 @@ export class FakeApi {
       // Its nameTitle (K350) the same way, since K373 when the app stopped sending it.
       const nameTitle = typeof body.nameTitle === 'boolean' ? body.nameTitle : saved?.nameTitle
       a.settings = normalisePortableSettings({
+        // As the API: a pick left out, or given a value it doesn't take, keeps the saved one, and
+        // stays unknown where there is none.
+        ...a.settings,
+        ...givenPicks(body),
         accent: String(body.accent),
         // A daily target left out stays as its tracker has it, with or without settings saved.
         dailyPick: Number(body.dailyPick ?? targetOf('exercise')),
         foodPick: Number(body.foodPick ?? targetOf('diet')),
-        // As the API: a client that sends no Daily goal keeps the saved one (K85).
-        dailyGoal: typeof body.dailyGoal === 'boolean' ? body.dailyGoal : a.settings?.dailyGoal,
-        // The week title the same way (K132).
-        weekTitle: isWeekTitle(body.weekTitle) ? body.weekTitle : a.settings?.weekTitle,
-        // The press animation the same way, with no default: unpicked stays unpicked (K206).
-        pressAnimation: isPressAnimation(body.pressAnimation)
-          ? body.pressAnimation
-          : a.settings?.pressAnimation,
-        // Rest days and Rest day colour (K218) the same way, each on its own (K222). The API
-        // gives them defaults on reading (`load_settings`); an account here has none unless set.
-        restLook: isRestLook(body.restLook) ? body.restLook : a.settings?.restLook,
-        restColour: isRestColour(body.restColour) ? body.restColour : a.settings?.restColour,
-        // The week view the same way; the API reads it as Mon–Sun until it is set.
-        weekView: isWeekView(body.weekView) ? body.weekView : a.settings?.weekView,
-        // Shade even weeks the same way, with no default: unknown stays unknown.
-        shadeWeeks: typeof body.shadeWeeks === 'boolean' ? body.shadeWeeks : a.settings?.shadeWeeks,
-        // The section look the same way, with no default: unknown stays unknown.
-        sectionLook: isSectionLook(body.sectionLook) ? body.sectionLook : a.settings?.sectionLook,
-        // The group layout the same way (K407, K408), with no default: unknown stays unknown.
-        groupLayout: isGroupLayout(body.groupLayout) ? body.groupLayout : a.settings?.groupLayout,
-        // The width of Today the same way (K440).
-        todayWidth: isTodayWidth(body.todayWidth) ? body.todayWidth : a.settings?.todayWidth,
-        // Names under the icons the same way, with no default: unknown stays unknown.
-        iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
-        // Today's highlight the same way, with no default.
-        todayBorder: isTodayBorder(body.todayBorder) ? body.todayBorder : a.settings?.todayBorder,
-        recommendedColour: isRecommendedColour(body.recommendedColour)
-          ? body.recommendedColour
-          : a.settings?.recommendedColour,
-        // The text sizes the same way (K391), with no default.
-        nameSize: isTextSize(body.nameSize) ? body.nameSize : a.settings?.nameSize,
-        sidebarSize: isTextSize(body.sidebarSize) ? body.sidebarSize : a.settings?.sidebarSize,
-        // The interface's size the same way (K410).
-        uiSize: isTextSize(body.uiSize) ? body.uiSize : a.settings?.uiSize,
-        // The wheel's clicks the same way (K420).
-        wheelClicks: isWheelClicks(body.wheelClicks) ? body.wheelClicks : a.settings?.wheelClicks,
         // As the API: goals that aren't a string are not sent, so the saved ones stay (F1).
         goals:
           typeof body.goals === 'string' ? normaliseGoals(body.goals) : (a.settings?.goals ?? ''),

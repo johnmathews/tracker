@@ -375,15 +375,60 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
   limits?: string
 }
 
+/** The settings the account may not have yet: each is left out until something gives it. */
+type AccountPicks = Required<
+  Omit<PortableSettings, 'accent' | 'dailyPick' | 'foodPick' | 'goals' | 'limits' | 'itemSections'>
+>
+export type AccountPick = keyof AccountPicks
+/** What the app shows for a pick; null for a press animation nobody picked (K206). */
+type Shown<K extends AccountPick> = K extends 'pressAnimation'
+  ? PressAnimation | null
+  : AccountPicks[K]
+
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
+
+/**
+ * Every pick: which values it takes, and what the app shows until the account's is known. Reading
+ * a file, a cache or a reply, the planner's state and setters, what is sent and what counts as a
+ * change all follow this table, so a new setting is a key in `PortableSettings` and a line here.
+ * `fixtures/settings.json` holds it to the API's (api/src/tracker_api/settings.py).
+ */
+export const PICKS: {
+  [K in AccountPick]: { takes: (v: unknown) => v is AccountPicks[K]; shown: Shown<K> }
+} = {
+  dailyGoal: { takes: isBoolean, shown: true },
+  weekTitle: { takes: isWeekTitle, shown: 'dates' },
+  pressAnimation: { takes: isPressAnimation, shown: null },
+  restLook: { takes: isRestLook, shown: DEFAULT_REST_LOOK },
+  restColour: { takes: isRestColour, shown: DEFAULT_REST_COLOUR },
+  weekView: { takes: isWeekView, shown: DEFAULT_WEEK_VIEW },
+  shadeWeeks: { takes: isBoolean, shown: false },
+  sectionLook: { takes: isSectionLook, shown: DEFAULT_SECTION_LOOK },
+  groupLayout: { takes: isGroupLayout, shown: DEFAULT_GROUP_LAYOUT },
+  todayWidth: { takes: isTodayWidth, shown: DEFAULT_TODAY_WIDTH },
+  iconNames: { takes: isBoolean, shown: false },
+  todayBorder: { takes: isTodayBorder, shown: DEFAULT_TODAY_BORDER },
+  recommendedColour: { takes: isRecommendedColour, shown: DEFAULT_RECOMMENDED_COLOUR },
+  nameSize: { takes: isTextSize, shown: DEFAULT_NAME_SIZE },
+  sidebarSize: { takes: isTextSize, shown: DEFAULT_SIDEBAR_SIZE },
+  uiSize: { takes: isTextSize, shown: DEFAULT_UI_SIZE },
+  wheelClicks: { takes: isWheelClicks, shown: DEFAULT_WHEEL_CLICKS },
+}
+export const PICK_KEYS = Object.keys(PICKS) as AccountPick[]
+
+/** The picks `v` gives; one it gives a value the pick doesn't take is left out, as not known. */
+export function givenPicks(v: Record<string, unknown>): Partial<AccountPicks> {
+  return Object.fromEntries(
+    PICK_KEYS.filter((key) => PICKS[key].takes(v[key])).map((key) => [key, v[key]]),
+  )
+}
+
 /**
  * Any `#rrggbb` accent, daily picks for exercises and foods clamped to 1–8, each falling back to
- * its default, Daily goal only when it is a boolean, the week title only when it is one of
- * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
- * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
- * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, the group layout only when it is one of GROUP_LAYOUTS (K407), the width of Today only when it is one of TODAY_WIDTHS (K440), Names under the icons only when it is a boolean, Today's highlight only when it is one of
- * TODAY_BORDERS, recommended days' colour only when it is one of RECOMMENDED_COLOURS (K416) (a `todayFill` is left out, K363, and a `nameTitle`, K373), My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
- * them, the text sizes each only when `isTextSize` takes it (K391), and the item pages' arrangement as
- * `normaliseItemSections` reads it, left out when every page has the default.
+ * its default, the picks as `givenPicks` reads them, My goals and Your limits as `normaliseGoals`
+ * and `normaliseLimits` do, and the item pages' arrangement as `normaliseItemSections` reads it,
+ * left out when every page has the default. The API's saved `todayFill` (K363) and `nameTitle`
+ * (K373) are left out: the app no longer reads them.
  */
 export function normalisePortableSettings(v: Record<string, unknown>): PortableSettings {
   const accent =
@@ -405,23 +450,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     accent,
     dailyPick,
     foodPick,
-    ...(typeof v.dailyGoal === 'boolean' ? { dailyGoal: v.dailyGoal } : {}),
-    ...(isWeekTitle(v.weekTitle) ? { weekTitle: v.weekTitle } : {}),
-    ...(isPressAnimation(v.pressAnimation) ? { pressAnimation: v.pressAnimation } : {}),
-    ...(isRestLook(v.restLook) ? { restLook: v.restLook } : {}),
-    ...(isRestColour(v.restColour) ? { restColour: v.restColour } : {}),
-    ...(isWeekView(v.weekView) ? { weekView: v.weekView } : {}),
-    ...(typeof v.shadeWeeks === 'boolean' ? { shadeWeeks: v.shadeWeeks } : {}),
-    ...(isSectionLook(v.sectionLook) ? { sectionLook: v.sectionLook } : {}),
-    ...(isGroupLayout(v.groupLayout) ? { groupLayout: v.groupLayout } : {}),
-    ...(isTodayWidth(v.todayWidth) ? { todayWidth: v.todayWidth } : {}),
-    ...(typeof v.iconNames === 'boolean' ? { iconNames: v.iconNames } : {}),
-    ...(isTodayBorder(v.todayBorder) ? { todayBorder: v.todayBorder } : {}),
-    ...(isRecommendedColour(v.recommendedColour) ? { recommendedColour: v.recommendedColour } : {}),
-    ...(isTextSize(v.nameSize) ? { nameSize: v.nameSize } : {}),
-    ...(isTextSize(v.sidebarSize) ? { sidebarSize: v.sidebarSize } : {}),
-    ...(isTextSize(v.uiSize) ? { uiSize: v.uiSize } : {}),
-    ...(isWheelClicks(v.wheelClicks) ? { wheelClicks: v.wheelClicks } : {}),
+    ...givenPicks(v),
     goals: normaliseGoals(v.goals),
     limits: normaliseLimits(v.limits),
     ...(Object.keys(itemSections).length ? { itemSections } : {}),

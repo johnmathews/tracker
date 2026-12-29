@@ -18,33 +18,14 @@ import {
 } from '@/lib/dates'
 import { SETTINGS_KEY, isRecord, parseJson, readKey, writeKey, type MarkSet } from '@/lib/storage'
 import {
-  DEFAULT_REST_COLOUR,
-  DEFAULT_REST_LOOK,
   DEFAULT_SETTINGS,
-  DEFAULT_SECTION_LOOK,
-  DEFAULT_GROUP_LAYOUT,
-  DEFAULT_TODAY_WIDTH,
-  DEFAULT_TODAY_BORDER,
-  DEFAULT_RECOMMENDED_COLOUR,
-  DEFAULT_WEEK_VIEW,
   normaliseGoals,
   normaliseLimits,
   parseSettings,
   type KnownSettings,
-  type RestColour,
-  type RestLook,
-  type WeekTitle,
   type SectionLook,
   type GroupLayout,
-  type TodayWidth,
   type TodayBorder,
-  type RecommendedColour,
-  DEFAULT_NAME_SIZE,
-  DEFAULT_SIDEBAR_SIZE,
-  DEFAULT_UI_SIZE,
-  DEFAULT_WHEEL_CLICKS,
-  isTextSize,
-  isWheelClicks,
   type WeekView,
   parsePressAnimation,
 } from '@/lib/accountSettings'
@@ -58,6 +39,7 @@ import {
   type ItemSections,
 } from '@/lib/itemSections'
 import type { TrackerTypeId } from '@/lib/trackerTypes'
+import { createAccountPicks } from '@/stores/accountPicks'
 import { useDetailsStore } from '@/stores/details'
 
 /**
@@ -114,6 +96,11 @@ export const usePlannerStore = defineStore('planner', () => {
   // server and exports still agree. Nothing in the app changes it now.
   const weekOffset = ref(0)
   const accent = ref(DEFAULT_SETTINGS.accent)
+  /** Whether the user has settings of their own (from the server, a change, or an import). */
+  const settingsSaved = ref(false)
+  /** The account's picks (`PICKS`): `weekTitle`, `weekTitleKnown`, `setWeekTitle` and the rest. */
+  const picks = createAccountPicks(() => (settingsSaved.value = true))
+  const { weekTitle, weekView, shadeWeeks, pressAnimationPick, pressAnimationKnown } = picks.state
   /** My goals, in the person's words; Ask and the MCP read them. */
   const goals = ref(DEFAULT_SETTINGS.goals)
   /**
@@ -126,108 +113,18 @@ export const usePlannerStore = defineStore('planner', () => {
   const limits = ref(DEFAULT_SETTINGS.limits)
   /** Whether `limits` are known, as `goalsKnown` (a tab from before them carries goals only). */
   const limitsKnown = ref(false)
-  /** Daily goal (K85): on unless the person turned it off; the daily targets are kept either way. */
-  const dailyGoal = ref(DEFAULT_SETTINGS.dailyGoal)
-  /** Whether `dailyGoal` came from the server, a cache that carried it, or the person (as goals). */
-  const dailyGoalKnown = ref(false)
-  /** The week's title, its dates or its number (K131), saved with the account (K132). */
-  const weekTitle = ref<WeekTitle>(DEFAULT_SETTINGS.weekTitle)
-  /** Whether `weekTitle` came from the server, a cache that carried it, or the person. */
-  const weekTitleKnown = ref(false)
-  /** Rest days (K218): a band down a rest day's column, or its name only; the account's. */
-  const restLook = ref<RestLook>(DEFAULT_REST_LOOK)
-  /**
-   * Whether `restLook` came from the server, a cache that carried it, or the person. Until then it
-   * is a stand-in, never sent or cached: a tab that hasn't read it would reset the saved one (F3).
-   */
-  const restLookKnown = ref(false)
-  /** Rest day colour (K218): one of the four measured pairs; the account's. */
-  const restColour = ref<RestColour>(DEFAULT_REST_COLOUR)
-  /** Whether `restColour` is known, as `restLookKnown`. */
-  const restColourKnown = ref(false)
-  /** The week view: Mon–Sun, Last 7 days or Last 14 days; the account's. */
-  const weekView = ref<WeekView>(DEFAULT_WEEK_VIEW)
-  /**
-   * Whether `weekView` came from the server, a cache that carried it, or the person. Until then it
-   * is a stand-in, never sent or cached: a tab that hasn't read it would reset the saved one.
-   */
-  const weekViewKnown = ref(false)
-  /** Shade even weeks: even-numbered weeks get a darker background in a rolling window or a strip. */
-  const shadeWeeks = ref(false)
-  /** Whether `shadeWeeks` is known, as `weekViewKnown`: off until then, and not sent. */
-  const shadeWeeksKnown = ref(false)
-  /** How the activity page sets its sections apart (Settings › Labs); tiles until it is known. */
-  const sectionLook = ref<SectionLook>(DEFAULT_SECTION_LOOK)
-  /** Whether `sectionLook` is known, as `weekViewKnown`: tiles until then, and not sent. */
-  const sectionLookKnown = ref(false)
-  /**
-   * Where the activity page shows an activity's group (Settings › Labs, Activity group): in
-   * brackets after its name (K407) or as a Group section (K408); the name line until it is known.
-   */
-  const groupLayout = ref<GroupLayout>(DEFAULT_GROUP_LAYOUT)
-  /** Whether `groupLayout` is known, as `sectionLookKnown`: the name line until then, and not sent. */
-  const groupLayoutKnown = ref(false)
-  /** The most of the page Today's tiles take, in percent (Settings › Labs, K440), the same way. */
-  const todayWidth = ref<TodayWidth>(DEFAULT_TODAY_WIDTH)
-  const todayWidthKnown = ref(false)
-  /**
-   * Names under the icons (Settings › Labs, K336): the bar's and the week band's icons show their
-   * names under them. Off, each is an icon alone with its name in a Tooltip.
-   */
-  const iconNames = ref(false)
-  /** Whether `iconNames` is known, as `weekViewKnown`: off until then, and not sent. */
-  const iconNamesKnown = ref(false)
-  /**
-   * Today's highlight (Settings › Labs, K363; the key is still `todayBorder`, K352): None, or
-   * today's day name filled in a colour. The account's `todayFill` (K353) no longer draws anything,
-   * so the app neither reads nor sends it, and the server keeps whatever it holds.
-   */
-  const todayBorder = ref<TodayBorder>(DEFAULT_TODAY_BORDER)
-  /** Whether `todayBorder` is known, as `weekViewKnown`: None until then, and not sent. */
-  const todayBorderKnown = ref(false)
-  /** Recommended days' colour (Settings › Labs, K416): Violet until the account's is known. */
-  const recommendedColour = ref<RecommendedColour>(DEFAULT_RECOMMENDED_COLOUR)
-  /** Whether `recommendedColour` is known, as `weekViewKnown`: Violet until then, and not sent. */
-  const recommendedColourKnown = ref(false)
-  /**
-   * The activity names' and the sidebar's text size on a laptop or desktop (Settings › Labs,
-   * K391), each a percent of the size it had: the default until the account's is known.
-   */
-  const nameSize = ref(DEFAULT_NAME_SIZE)
-  const sidebarSize = ref(DEFAULT_SIDEBAR_SIZE)
-  /** Whether each is known, as `weekViewKnown`: the default until then, and not sent. */
-  const nameSizeKnown = ref(false)
-  const sidebarSizeKnown = ref(false)
-  /** The whole interface's size on a laptop or desktop (Settings › Labs, K410), the same way. */
-  const uiSize = ref(DEFAULT_UI_SIZE)
-  const uiSizeKnown = ref(false)
-  /** The wheel clicks that move on to the next tracker (Settings › Labs, K420), the same way. */
-  const wheelClicks = ref(DEFAULT_WHEEL_CLICKS)
-  const wheelClicksKnown = ref(false)
   /** Each kind's item-page arrangement (K66); a kind left out shows every section in order. */
   const itemSections = ref<ItemSections>({})
   const theme = ref<Theme>(parseSettings(readKey(SETTINGS_KEY)).theme)
   const markSet = ref<MarkSet>(parseSettings(readKey(SETTINGS_KEY)).markSet)
-  /**
-   * The press animation picked (K205), the account's (K206), or null while unpicked. Until the
-   * account's is known it is the pick this device kept before K206, if any.
-   */
-  const pressAnimationPick = ref<PressAnimation | null>(parsePressAnimation(readKey(SETTINGS_KEY)))
-  /** Whether `pressAnimationPick` came from the server, a cache that carried it, or the person. */
-  const pressAnimationKnown = ref(false)
+  // Until the account's is known, the press animation is the pick this device kept before K206.
+  pressAnimationPick.value = parsePressAnimation(readKey(SETTINGS_KEY))
   /** Whether the device asks for reduced motion; App keeps it current (useMediaQuery). */
   const reducedMotion = ref(false)
   /** What a press plays (K205): the pick, else Pop, or None under reduced motion. */
   const pressAnimation = computed<PressAnimation>(() =>
     effectivePressAnimation(pressAnimationPick.value, reducedMotion.value),
   )
-  /** A pick from Settings: it is the account's and syncs (K206). */
-  function setPressAnimation(next: PressAnimation): void {
-    if (pressAnimationKnown.value && next === pressAnimationPick.value) return
-    pressAnimationPick.value = next
-    pressAnimationKnown.value = true
-    settingsSaved.value = true
-  }
   /**
    * The one-time upload (K206): after a read of an account whose saved settings carry no press
    * animation, the pick this device kept before K206 becomes known, so the next settings write
@@ -248,8 +145,6 @@ export const usePlannerStore = defineStore('planner', () => {
     }
     return true
   }
-  /** Whether the user has settings of their own (from the server, a change, or an import). */
-  const settingsSaved = ref(false)
   /** Config mode shows the plan-editing controls; normal mode only ticks cells. Not persisted. */
   const configMode = ref(false)
 
@@ -555,74 +450,7 @@ export const usePlannerStore = defineStore('planner', () => {
       limits.value = settings.limits
       limitsKnown.value = true
     }
-    if (settings?.dailyGoal !== undefined) {
-      dailyGoal.value = settings.dailyGoal
-      dailyGoalKnown.value = true
-    }
-    if (settings?.weekTitle !== undefined) {
-      weekTitle.value = settings.weekTitle
-      weekTitleKnown.value = true
-    }
-    if (settings?.pressAnimation !== undefined) {
-      pressAnimationPick.value = settings.pressAnimation
-      pressAnimationKnown.value = true
-    }
-    if (settings?.restLook !== undefined) {
-      restLook.value = settings.restLook
-      restLookKnown.value = true
-    }
-    if (settings?.restColour !== undefined) {
-      restColour.value = settings.restColour
-      restColourKnown.value = true
-    }
-    if (settings?.weekView !== undefined) {
-      weekView.value = settings.weekView
-      weekViewKnown.value = true
-    }
-    if (settings?.shadeWeeks !== undefined) {
-      shadeWeeks.value = settings.shadeWeeks
-      shadeWeeksKnown.value = true
-    }
-    if (settings?.sectionLook !== undefined) {
-      sectionLook.value = settings.sectionLook
-      sectionLookKnown.value = true
-    }
-    if (settings?.groupLayout !== undefined) {
-      groupLayout.value = settings.groupLayout
-      groupLayoutKnown.value = true
-    }
-    if (settings?.todayWidth !== undefined) {
-      todayWidth.value = settings.todayWidth
-      todayWidthKnown.value = true
-    }
-    if (settings?.iconNames !== undefined) {
-      iconNames.value = settings.iconNames
-      iconNamesKnown.value = true
-    }
-    if (settings?.todayBorder !== undefined) {
-      todayBorder.value = settings.todayBorder
-      todayBorderKnown.value = true
-    }
-    if (settings?.recommendedColour !== undefined) {
-      recommendedColour.value = settings.recommendedColour
-      recommendedColourKnown.value = true
-    }
-    if (settings?.nameSize !== undefined) {
-      nameSize.value = settings.nameSize
-      nameSizeKnown.value = true
-    }
-    if (settings?.sidebarSize !== undefined) {
-      sidebarSize.value = settings.sidebarSize
-      sidebarSizeKnown.value = true
-    }
-    if (settings?.uiSize !== undefined) {
-      uiSize.value = settings.uiSize
-      uiSizeKnown.value = true
-    }
-    if (settings?.wheelClicks !== undefined) {
-      wheelClicks.value = settings.wheelClicks
-      wheelClicksKnown.value = true
-    }
+    if (settings) picks.adopt(settings)
     itemSections.value = normaliseItemSections(settings?.itemSections)
     settingsSaved.value = settings !== null
   }
@@ -638,40 +466,8 @@ export const usePlannerStore = defineStore('planner', () => {
     goalsKnown.value = false
     limits.value = DEFAULT_SETTINGS.limits
     limitsKnown.value = false
-    dailyGoal.value = DEFAULT_SETTINGS.dailyGoal
-    dailyGoalKnown.value = false
-    weekTitle.value = DEFAULT_SETTINGS.weekTitle
-    weekTitleKnown.value = false
+    picks.clear()
     pressAnimationPick.value = parsePressAnimation(readKey(SETTINGS_KEY))
-    pressAnimationKnown.value = false
-    restLook.value = DEFAULT_REST_LOOK
-    restLookKnown.value = false
-    restColour.value = DEFAULT_REST_COLOUR
-    restColourKnown.value = false
-    weekView.value = DEFAULT_WEEK_VIEW
-    weekViewKnown.value = false
-    shadeWeeks.value = false
-    shadeWeeksKnown.value = false
-    sectionLook.value = DEFAULT_SECTION_LOOK
-    sectionLookKnown.value = false
-    groupLayout.value = DEFAULT_GROUP_LAYOUT
-    groupLayoutKnown.value = false
-    todayWidth.value = DEFAULT_TODAY_WIDTH
-    todayWidthKnown.value = false
-    iconNames.value = false
-    iconNamesKnown.value = false
-    todayBorder.value = DEFAULT_TODAY_BORDER
-    todayBorderKnown.value = false
-    recommendedColour.value = DEFAULT_RECOMMENDED_COLOUR
-    recommendedColourKnown.value = false
-    nameSize.value = DEFAULT_NAME_SIZE
-    nameSizeKnown.value = false
-    sidebarSize.value = DEFAULT_SIDEBAR_SIZE
-    sidebarSizeKnown.value = false
-    uiSize.value = DEFAULT_UI_SIZE
-    uiSizeKnown.value = false
-    wheelClicks.value = DEFAULT_WHEEL_CLICKS
-    wheelClicksKnown.value = false
     useDetailsStore().clear()
     configMode.value = false
     weekOffset.value = 0
@@ -699,118 +495,10 @@ export const usePlannerStore = defineStore('planner', () => {
     limitsKnown.value = true
     settingsSaved.value = true
   }
-  /** Daily goal on or off (K85), from Settings. The daily targets stay as they are. */
-  function setDailyGoal(on: boolean): void {
-    if (dailyGoalKnown.value && on === dailyGoal.value) return
-    dailyGoal.value = on
-    dailyGoalKnown.value = true
-    settingsSaved.value = true
-  }
-  /** The week titled by its dates or its number (K131), from Settings; it syncs (K132). */
-  function setWeekTitle(next: WeekTitle): void {
-    if (weekTitleKnown.value && next === weekTitle.value) return
-    weekTitle.value = next
-    weekTitleKnown.value = true
-    settingsSaved.value = true
-  }
-  /** Rest days, Band or Name only (K218), from Settings; it syncs. */
-  function setRestLook(next: RestLook): void {
-    if (restLookKnown.value && next === restLook.value) return
-    restLook.value = next
-    restLookKnown.value = true
-    settingsSaved.value = true
-  }
-  /** Rest day colour (K218), from Settings; it syncs. */
-  function setRestColour(next: RestColour): void {
-    if (restColourKnown.value && next === restColour.value) return
-    restColour.value = next
-    restColourKnown.value = true
-    settingsSaved.value = true
-  }
-  /** The week view, Mon–Sun, Last 7 days or Last 14 days, from Settings; it syncs. */
+  /** The week view, from Settings: another one starts at its end, with today on show. */
   function setWeekView(next: WeekView): void {
-    if (weekViewKnown.value && next === weekView.value) return
     if (next !== weekView.value) setStripRest(null)
-    weekView.value = next
-    weekViewKnown.value = true
-    settingsSaved.value = true
-  }
-  /** How the activity page sets its sections apart, from Settings › Labs; it syncs. */
-  function setSectionLook(next: SectionLook): void {
-    if (sectionLookKnown.value && next === sectionLook.value) return
-    sectionLook.value = next
-    sectionLookKnown.value = true
-    settingsSaved.value = true
-  }
-  /** Where the activity page shows an activity's group, from Settings › Labs; it syncs. */
-  function setGroupLayout(next: GroupLayout): void {
-    if (groupLayoutKnown.value && next === groupLayout.value) return
-    groupLayout.value = next
-    groupLayoutKnown.value = true
-    settingsSaved.value = true
-  }
-  /** The most of the page Today's tiles take, from Settings › Labs; it syncs. */
-  function setTodayWidth(next: TodayWidth): void {
-    if (todayWidthKnown.value && next === todayWidth.value) return
-    todayWidth.value = next
-    todayWidthKnown.value = true
-    settingsSaved.value = true
-  }
-  /** Shade even weeks, from Settings; it syncs. */
-  function setShadeWeeks(next: boolean): void {
-    if (shadeWeeksKnown.value && next === shadeWeeks.value) return
-    shadeWeeks.value = next
-    shadeWeeksKnown.value = true
-    settingsSaved.value = true
-  }
-  /** Names under the icons, from Settings › Labs; it syncs. */
-  function setIconNames(next: boolean): void {
-    if (iconNamesKnown.value && next === iconNames.value) return
-    iconNames.value = next
-    iconNamesKnown.value = true
-    settingsSaved.value = true
-  }
-  /** Today's highlight, from Settings › Labs; it syncs. */
-  function setTodayBorder(next: TodayBorder): void {
-    if (todayBorderKnown.value && next === todayBorder.value) return
-    todayBorder.value = next
-    todayBorderKnown.value = true
-    settingsSaved.value = true
-  }
-  /** Recommended days' colour, from Settings › Labs (K416); it syncs. */
-  function setRecommendedColour(next: RecommendedColour): void {
-    if (recommendedColourKnown.value && next === recommendedColour.value) return
-    recommendedColour.value = next
-    recommendedColourKnown.value = true
-    settingsSaved.value = true
-  }
-  /** The activity names' text size, from Settings › Labs (K391); it syncs. */
-  function setNameSize(next: number): void {
-    if (!isTextSize(next) || (nameSizeKnown.value && next === nameSize.value)) return
-    nameSize.value = next
-    nameSizeKnown.value = true
-    settingsSaved.value = true
-  }
-  /** The sidebar's text size, from Settings › Labs (K391); it syncs. */
-  function setSidebarSize(next: number): void {
-    if (!isTextSize(next) || (sidebarSizeKnown.value && next === sidebarSize.value)) return
-    sidebarSize.value = next
-    sidebarSizeKnown.value = true
-    settingsSaved.value = true
-  }
-  /** The whole interface's size, from Settings › Labs (K410); it syncs. */
-  function setUiSize(next: number): void {
-    if (!isTextSize(next) || (uiSizeKnown.value && next === uiSize.value)) return
-    uiSize.value = next
-    uiSizeKnown.value = true
-    settingsSaved.value = true
-  }
-  /** The wheel clicks that move on to the next tracker, from Settings › Labs (K420); it syncs. */
-  function setWheelClicks(next: number): void {
-    if (!isWheelClicks(next) || (wheelClicksKnown.value && next === wheelClicks.value)) return
-    wheelClicks.value = next
-    wheelClicksKnown.value = true
-    settingsSaved.value = true
+    picks.state.setWeekView(next)
   }
   function setTheme(next: Theme): void {
     theme.value = next
@@ -834,25 +522,7 @@ export const usePlannerStore = defineStore('planner', () => {
   function portableSettings(): PlannerSettings {
     return {
       accent: accent.value,
-      ...(dailyGoalKnown.value ? { dailyGoal: dailyGoal.value } : {}),
-      ...(weekTitleKnown.value ? { weekTitle: weekTitle.value } : {}),
-      ...(pressAnimationKnown.value && pressAnimationPick.value
-        ? { pressAnimation: pressAnimationPick.value }
-        : {}),
-      ...(restLookKnown.value ? { restLook: restLook.value } : {}),
-      ...(restColourKnown.value ? { restColour: restColour.value } : {}),
-      ...(weekViewKnown.value ? { weekView: weekView.value } : {}),
-      ...(shadeWeeksKnown.value ? { shadeWeeks: shadeWeeks.value } : {}),
-      ...(sectionLookKnown.value ? { sectionLook: sectionLook.value } : {}),
-      ...(groupLayoutKnown.value ? { groupLayout: groupLayout.value } : {}),
-      ...(todayWidthKnown.value ? { todayWidth: todayWidth.value } : {}),
-      ...(iconNamesKnown.value ? { iconNames: iconNames.value } : {}),
-      ...(todayBorderKnown.value ? { todayBorder: todayBorder.value } : {}),
-      ...(recommendedColourKnown.value ? { recommendedColour: recommendedColour.value } : {}),
-      ...(nameSizeKnown.value ? { nameSize: nameSize.value } : {}),
-      ...(sidebarSizeKnown.value ? { sidebarSize: sidebarSize.value } : {}),
-      ...(uiSizeKnown.value ? { uiSize: uiSize.value } : {}),
-      ...(wheelClicksKnown.value ? { wheelClicks: wheelClicks.value } : {}),
+      ...picks.sent.value,
       ...(goalsKnown.value ? { goals: goals.value } : {}),
       ...(limitsKnown.value ? { limits: limits.value } : {}),
       ...(Object.keys(itemSections.value).length
@@ -881,12 +551,10 @@ export const usePlannerStore = defineStore('planner', () => {
   // kept before then stays in the key until `offerDevicePressAnimation` sends it, once.
 
   return {
+    ...picks.state,
     markSet,
     pressAnimation,
-    pressAnimationPick,
-    pressAnimationKnown,
     reducedMotion,
-    setPressAnimation,
     offerDevicePressAnimation,
     weekOffset,
     numberedWeek,
@@ -906,53 +574,7 @@ export const usePlannerStore = defineStore('planner', () => {
     goalsKnown,
     limits,
     limitsKnown,
-    dailyGoal,
-    dailyGoalKnown,
-    weekTitle,
-    weekTitleKnown,
-    setWeekTitle,
-    restLook,
-    restLookKnown,
-    setRestLook,
-    restColour,
-    restColourKnown,
-    setRestColour,
-    weekView,
-    weekViewKnown,
     setWeekView,
-    shadeWeeks,
-    shadeWeeksKnown,
-    setShadeWeeks,
-    sectionLook,
-    sectionLookKnown,
-    setSectionLook,
-    groupLayout,
-    groupLayoutKnown,
-    setGroupLayout,
-    todayWidth,
-    todayWidthKnown,
-    setTodayWidth,
-    iconNames,
-    iconNamesKnown,
-    setIconNames,
-    todayBorder,
-    todayBorderKnown,
-    setTodayBorder,
-    recommendedColour,
-    recommendedColourKnown,
-    setRecommendedColour,
-    nameSize,
-    nameSizeKnown,
-    setNameSize,
-    sidebarSize,
-    sidebarSizeKnown,
-    setSidebarSize,
-    uiSize,
-    uiSizeKnown,
-    wheelClicks,
-    wheelClicksKnown,
-    setUiSize,
-    setWheelClicks,
     otherWeek,
     windowLength,
     rolling,
@@ -983,7 +605,6 @@ export const usePlannerStore = defineStore('planner', () => {
     clear,
     setGoals,
     setLimits,
-    setDailyGoal,
     setTheme,
     portableSettings,
     arrangementFor,

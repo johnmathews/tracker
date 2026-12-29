@@ -621,6 +621,26 @@ describe('sync', () => {
     expect(puts[0]!.body).toMatchObject({ [key]: value })
   })
 
+  it.each<[string, (p: Planner) => void, unknown]>([
+    ['dailyGoal', (p) => p.setDailyGoal(p.dailyGoal), true],
+    ['weekTitle', (p) => p.setWeekTitle(p.weekTitle), 'dates'],
+    ['restLook', (p) => p.setRestLook(p.restLook), 'band'],
+    ['wheelClicks', (p) => p.setWheelClicks(p.wheelClicks), 2],
+  ])('sends %s when the value picked is the one on show', async (key, pick, value) => {
+    // Saved settings from before the setting: the app shows its default, and the account has none.
+    api.accounts.get(USER)!.settings = {
+      accent: '#30d158',
+      dailyPick: 3,
+      foodPick: 2,
+      goals: '',
+      limits: '',
+    }
+    const { planner } = await start(emptyState())
+    pick(planner)
+    await settle()
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ [key]: value })
+  })
+
   it('leaves no group names on the device after signing out', async () => {
     const { sync } = await start(emptyState())
     localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(['exercise|g:bad knee']))

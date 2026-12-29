@@ -10,7 +10,7 @@ import {
   type Mark,
   type Rest,
 } from '@/lib/storage'
-import type { PortableSettings } from '@/lib/accountSettings'
+import type { KnownSettings } from '@/lib/accountSettings'
 import { detailsSource, type PlanDaysByWeek, type Plans } from '@/lib/plans'
 import { fingerprint } from '@/lib/fingerprint'
 import { isTrackerId, type TrackerInfo } from '@/lib/trackers'
@@ -104,7 +104,7 @@ export type Tracked = {
   details: DetailsMap
 }
 /** The settings the diff compares: the daily picks are the trackers' (K123). */
-export type SettingsSnapshot = Omit<PortableSettings, 'dailyPick' | 'foodPick'>
+export type SettingsSnapshot = Omit<KnownSettings, 'dailyPick' | 'foodPick'>
 export type Snapshot = {
   trackers: Record<string, TrackerInfo>
   sections: Record<string, Tracked>
@@ -233,6 +233,14 @@ export function patchPrint({ name, position, dailyTarget, colour }: TrackerInfo)
   return fingerprint([name, position, dailyTarget, colour ?? null])
 }
 
+/** Whether two sets of settings are the same: one known in only one of them is a difference. */
+function sameSettings(a: SettingsSnapshot, b: SettingsSnapshot): boolean {
+  // No arrangement and `{}` are both every page as it comes (K66).
+  const [x, y] = [a, b].map((s) => ({ ...s, itemSections: JSON.stringify(s.itemSections ?? {}) }))
+  const keys = Object.keys({ ...x, ...y }) as (keyof SettingsSnapshot)[]
+  return keys.every((key) => x![key] === y![key])
+}
+
 export const NO_TRACKED: Tracked = { plans: {}, log: {}, details: {} }
 
 /**
@@ -327,34 +335,7 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
       }
     }
   }
-  const { settings: bs } = base
-  const { settings: ls } = local
-  if (
-    bs.accent !== ls.accent ||
-    bs.dailyGoal !== ls.dailyGoal ||
-    bs.weekTitle !== ls.weekTitle ||
-    bs.pressAnimation !== ls.pressAnimation ||
-    bs.restLook !== ls.restLook ||
-    bs.restColour !== ls.restColour ||
-    bs.weekView !== ls.weekView ||
-    bs.shadeWeeks !== ls.shadeWeeks ||
-    bs.sectionLook !== ls.sectionLook ||
-    bs.groupLayout !== ls.groupLayout ||
-    bs.todayWidth !== ls.todayWidth ||
-    bs.iconNames !== ls.iconNames ||
-    bs.todayBorder !== ls.todayBorder ||
-    bs.recommendedColour !== ls.recommendedColour ||
-    bs.nameSize !== ls.nameSize ||
-    bs.sidebarSize !== ls.sidebarSize ||
-    bs.uiSize !== ls.uiSize ||
-    bs.wheelClicks !== ls.wheelClicks ||
-    bs.goals !== ls.goals ||
-    bs.limits !== ls.limits ||
-    // No key and `{}` are both every page as it comes (K66).
-    JSON.stringify(bs.itemSections ?? {}) !== JSON.stringify(ls.itemSections ?? {})
-  ) {
-    ops.push({ kind: 'settings' })
-  }
+  if (!sameSettings(base.settings, local.settings)) ops.push({ kind: 'settings' })
   return ops
 }
 

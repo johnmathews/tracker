@@ -27,7 +27,8 @@
 - The API in `api/` uses Python 3.13 with uv, FastAPI, pytest with coverage, ruff and mypy
   (strict). [api.md](api.md) §10 has its commands. Its tests run the same `fixtures/transfer/` cases
   as Vitest, so a validation rule changed in `src/lib/storage.ts` must change in
-  `api/src/tracker_api/validate.py` too, and the reverse.
+  `api/src/tracker_api/validate.py` too, and the reverse. The settings are the same way, in
+  `src/lib/accountSettings.ts`, `api/src/tracker_api/settings.py` and `fixtures/settings.json`.
 
 ## 2. Scripts
 
@@ -715,6 +716,9 @@ listed in [api.md](api.md) §10):
 - `src/lib/__tests__/dayStrip.spec.ts`: a phone's strip of days (K252): the last day on show from
   the scroll, the scroll that puts a day at the right edge, near its start within two screens, and
   the rest a moment after the last scroll where the browser has no `scrollend`.
+- `src/lib/__tests__/accountSettings.spec.ts`: every setting in `fixtures/settings.json` against the
+  app's table (`PICKS`): its values and nothing else, its default until the account's is known, its
+  setter, and signing out. `api/tests/test_settings.py` runs the API's table against the same file.
 - `src/lib/__tests__/storage.spec.ts`: v2 plan validation and round-trip, migration from the v1
   (prototype) format, log normalisation, sets and weight, diet parsing, settings parsing,
   skip-unchanged writes, storage that throws, a cardio item's time and distance and no default
