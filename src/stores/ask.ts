@@ -168,18 +168,22 @@ export const useAskStore = defineStore('ask', () => {
    * Ask `text`, or the box's words (which then leave the box). Changes waiting on this device go
    * first (F11), and the date is the browser's (F15). The answer streams into a new turn. A
    * question the server never took (no questions left, Ask off, offline, a conversation gone)
-   * goes back in the box.
+   * goes back where it was: in the box, or as the failed turn `retry` took it from (`giveBack`).
    */
-  async function ask(text?: string): Promise<void> {
+  async function ask(text?: string, giveBack?: () => void): Promise<void> {
     const question = (text ?? draft.value).trim()
     if (!question || status.value === 'asking') return
     const gen = generation
     status.value = 'asking'
     notice.value = null
     if (text === undefined) draft.value = ''
+    const restore = () => {
+      if (text === undefined) draft.value = question
+      else giveBack?.()
+    }
     const putBack = () => {
       turns.value = turns.value.filter((t) => t !== live)
-      if (text === undefined) draft.value = question
+      restore()
     }
     // Stop works from here on, so a question can be stopped while the changes go first.
     const stopping = new AbortController()
@@ -262,7 +266,7 @@ export const useAskStore = defineStore('ask', () => {
       } else if (error.kind === 'refused' && error.status === 404) {
         drop(conversationId.value!)
         reset()
-        if (text === undefined) draft.value = question
+        restore()
         notice.value = ASK_COPY.gone
       } else if (error.kind === 'refused' && !askRefused(error)) {
         settle('', 'error', ASK_COPY.rejected)
@@ -281,12 +285,15 @@ export const useAskStore = defineStore('ask', () => {
     stopper?.abort()
   }
 
-  /** Try again: ask a failed turn's question once more, in its place. */
+  /**
+   * Try again: ask a failed turn's question once more. The new turn goes last; when the server
+   * never takes the question, the failed turn goes back in its place, to try again later.
+   */
   async function retry(index: number): Promise<void> {
     const failedTurn = turns.value[index]
     if (!failedTurn || status.value === 'asking') return
     turns.value.splice(index, 1)
-    await ask(failedTurn.question)
+    await ask(failedTurn.question, () => turns.value.splice(index, 0, failedTurn))
   }
 
   function deleteProblem(error: ApiError): string {
@@ -337,7 +344,7 @@ export const useAskStore = defineStore('ask', () => {
     loadList,
     newConversation,
     open,
-    ask,
+    ask: (text?: string) => ask(text),
     stop,
     retry,
     remove,

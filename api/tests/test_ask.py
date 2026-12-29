@@ -168,6 +168,18 @@ def api_error(status: int, kind: str) -> httpx2.Response:
     )
 
 
+def dropped(error: httpx2.TransportError) -> Callable[[httpx2.Request], httpx2.Response]:
+    """A reply whose connection fails with `error` after its first words."""
+
+    async def body() -> AsyncIterator[bytes]:
+        yield sse(message_start(), *text(0, "Half"))
+        raise error
+
+    return lambda _: httpx2.Response(
+        200, headers={"content-type": "text/event-stream"}, content=body()
+    )
+
+
 class Upstream:
     """Claude's API as the tests script it: each request takes the next reply, and the requests'
     bodies are kept. With no reply left, it answers plainly."""
@@ -887,8 +899,22 @@ def test_max_tokens_ends_with_done_max_tokens_and_runs_no_tool(
             + b'event: error\ndata: {"type":"error","error":{"type":"overloaded_error",'
             b'"message":"Overloaded"}}\n\n'
         ),
+        # The connection fails after the stream began, which the SDK doesn't wrap as its own error.
+        dropped(httpx2.ReadError("reset")),
+        dropped(httpx2.ReadTimeout("slow")),
+        dropped(httpx2.RemoteProtocolError("incomplete chunked read")),
     ],
-    ids=["529", "429", "500", "connect", "timeout", "mid-stream"],
+    ids=[
+        "529",
+        "429",
+        "500",
+        "connect",
+        "timeout",
+        "mid-stream",
+        "mid-stream-read",
+        "mid-stream-timeout",
+        "mid-stream-protocol",
+    ],
 )
 def test_an_unavailable_upstream_is_busy(
     ask_client: TestClient, ask_config: Config, upstream: Upstream, reply: Reply
@@ -2213,6 +2239,59 @@ def test_a_turn_is_saved_once(ask_config: Config, monkeypatch: pytest.MonkeyPatc
 
     assert asyncio.run(run()) == [False, False]
     assert stops == ["end_turn"]
+
+
+@pytest.mark.parametrize(
+    ("reply", "last"),
+    [
+        (answer("Three of four."), ("done", {"stop": "end_turn", "saved": False})),
+        (api_error(529, "overloaded_error"), ("error", {"error": "busy"})),
+    ],
+    ids=["answered", "failed"],
+)
+def test_a_turn_that_cant_be_saved_still_ends_the_stream_and_is_logged(
+    ask_client: TestClient,
+    ask_config: Config,
+    upstream: Upstream,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    reply: Reply,
+    last: Event,
+) -> None:
+    """The answer is paid for: the person still gets it, and is told it wasn't kept."""
+    sign_up(ask_client, ask_config)
+
+    def locked(*_: object, **__: object) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(data, "save_turn", locked)
+    upstream.replies = [reply]
+    events = ask_events(ask_client)
+    assert events[-1] == last
+    (error,) = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert error.getMessage() == "ask turn not saved: OperationalError: database is locked"
+    assert QUESTION not in caplog.text
+
+
+def test_events_that_fail_end_the_stream_with_an_error_and_are_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """`done` or `error` is always the last event (docs/api.md §3.2), whatever breaks."""
+
+    async def broken() -> AsyncIterator[ask.Event]:
+        yield ("start", {"remaining": 1})
+        raise RuntimeError("QUESTION-MARKER")
+
+    async def run() -> list[str]:
+        return [frame async for frame in ask.frames(broken())]
+
+    frames = asyncio.run(run())
+    assert parse_events("".join(frames)) == [
+        ("start", {"remaining": 1}),
+        ("error", {"error": "error"}),
+    ]
+    assert "ask stream failed: RuntimeError" in caplog.text
+    assert "QUESTION-MARKER" not in caplog.text
 
 
 # --- programmes: Ask reads a run's state and log (docs/specs/2026-11-17-programmes.md §11.3) -----

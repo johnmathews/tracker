@@ -724,7 +724,8 @@ date (F15) and `conversation` left out for a new one, or after a new one's first
 `done` and `error` end the turn; a refused answer's text is discarded. A stream that ends with
 neither is a failure, as is 30 seconds with no frame (`stream`, §7). Stop aborts the stream and
 keeps what arrived. A question the server never took (429, 503 `ask-off`, offline, a deleted
-conversation's 404) leaves no turn and goes back in the box. `open(id)` shows a past conversation,
+conversation's 404) goes back where it was: the box's words to the box, and a Try again's question
+to its failed turn, in its place. After a 404 that turn opens the new conversation. `open(id)` shows a past conversation,
 `newConversation()` empties the page, and `remove(id)` and `removeAll()` delete on the server and
 return the sentence for the ConfirmDialog when they can't. Every call sends `X-Expected-User`. The
 store clears itself, with any answer still streaming, when the session signs out or changes user;

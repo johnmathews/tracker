@@ -314,7 +314,8 @@ describe('the ask store', () => {
     expect(ask.draft).toBe('Still there?')
     expect(ask.notice).toBe(ASK_COPY.gone)
 
-    // Try again in a conversation deleted meanwhile leaves the box as it is.
+    // Try again in a conversation deleted meanwhile keeps the question as its failed turn, in the
+    // new conversation, and leaves the box as it is.
     api.addConversation(USER, { id: 'again' })
     await ask.open('again')
     api.answerNext([sse('error', { error: 'busy' })])
@@ -324,6 +325,10 @@ describe('the ask store', () => {
     await ask.retry(0)
     expect(ask.draft).toBe('')
     expect(ask.notice).toBe(ASK_COPY.gone)
+    expect(ask.turns).toMatchObject([{ question: 'Q', state: 'error', message: ASK_COPY.busy }])
+    await ask.retry(0)
+    expect(lastQuestion()).toEqual({ question: 'Q', today: '2026-11-01' })
+    expect(ask.turns).toMatchObject([{ question: 'Q', state: 'done' }])
   })
 
   it('opens a kept conversation, and drops one that has gone', async () => {
@@ -449,6 +454,25 @@ describe('the ask store', () => {
     expect(ask.draft).toBe('Typed meanwhile')
     await ask.retry(5)
     expect(ask.turns).toHaveLength(1)
+  })
+
+  it.each([
+    ['offline', () => (api.offline = true)],
+    ['with no questions left', () => (api.askRemaining = 0)],
+    ['with Ask off', () => (api.ask = false)],
+  ])('keeps a failed turn in its place when Try again is pressed %s', async (_, refuse) => {
+    const { ask } = await start()
+    api.answerNext([sse('text', { delta: 'Half' }), sse('error', { error: 'busy' })])
+    await ask.ask('My long question')
+    await ask.ask('Another')
+    const before = ask.turns.map((t) => ({ ...t }))
+    expect(before.map((t) => t.state)).toEqual(['error', 'done'])
+    ask.draft = 'Typed meanwhile'
+    refuse()
+    await ask.retry(0)
+    expect(ask.turns).toEqual(before)
+    expect(ask.draft).toBe('Typed meanwhile')
+    expect(ask.status).toBe('idle')
   })
 
   it('signs out when the session has ended', async () => {

@@ -1439,15 +1439,16 @@ no-store` and `X-Accel-Buffering: no`, so nginx passes each event on at once. Ea
 - `end_turn` is a complete answer. `max_tokens` is an answer cut short: it ran out of output
   tokens, or reached the last round still wanting a tool. `refused` means Claude declined. The
   text sent before a refusal is partial and should be discarded.
-- `busy` means Anthropic was unreachable, rate limited or overloaded; asking again later can
-  work. `error` means the request was refused (a bad key, say) or something failed here.
+- `busy` means Anthropic was unreachable, rate limited or overloaded, or the connection to it
+  failed part-way through the answer; asking again later can work. `error` means the request was refused (a bad key, say) or something failed here.
 - A `text` delta of `"\n\n"` separates a new block of text from the one before, such as the text
   after a tool round.
 - During a silence of 15 seconds the stream sends the comment `: keep-alive`, so nginx's 60-second
   read timeout never fires while Claude thinks or a tool runs. Clients skip comments.
 - A client that disconnects ends the stream, and the request to Anthropic is cancelled with it.
-- `saved` says whether the turn was kept. It is false when the account is full (§3), and when
-  the conversation was deleted while the answer streamed. The answer was still streamed. When a
+- `saved` says whether the turn was kept. It is false when the account is full (§3), when
+  the conversation was deleted while the answer streamed, and when the database failed the save,
+  which is logged (`ask turn not saved`). The answer was still streamed. When a
   new conversation's first turn isn't kept, the conversation isn't either: the next question
   leaves `conversation` out.
 
@@ -2662,8 +2663,8 @@ Tests sit in `api/tests/`:
   For the history: the earlier turn in a follow-up's request, read from the database; a
   `history` or any other key refused; what each stop saves, a client that leaves included; the
   title; the 20-turn and 40,000-character caps; another account's id refused on read, delete and
-  ask; listing, deleting one and deleting all; a full account; and a conversation deleted while
-  it answers.
+  ask; listing, deleting one and deleting all; a full account; a save the database fails; and a
+  conversation deleted while it answers.
 - `test_release.py`: the order of `docker.yml`'s release jobs, and `scripts/move-latest.sh` on a
   small git history with a stand-in for `docker`: the API's tag first, an older commit moving nothing,
   a run that stopped half-way, and a commit it can't place failing (K469).

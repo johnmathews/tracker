@@ -39,6 +39,7 @@ from typing import Any, Literal, TypedDict, cast
 import anthropic
 import anyio
 import anyio.to_thread
+import httpx2  # the SDK's own HTTP client, which it installs
 from anthropic.types import (
     MessageParam,
     MetadataParam,
@@ -849,6 +850,12 @@ async def answer(
                 request_id,
             )
         yield ("error", {"error": outcome})
+    except httpx2.TransportError as e:
+        # The SDK wraps a connection that fails before the stream starts (APIConnectionError), and
+        # passes on one that fails while the answer is read.
+        outcome = "busy"
+        log.warning("ask upstream busy: %s mid-stream", type(e).__name__)
+        yield ("error", {"error": outcome})
     except Exception as e:
         outcome = "error"
         log.error("ask failed: %s", type(e).__name__)
@@ -897,7 +904,9 @@ def save_turn(
 
 def saver(config: Config, user_id: int, conversation_id: str, question: str, asked_at: int) -> Save:
     """How one question's turn is saved, once its answer ends. It saves once: a later call, such
-    as the response's own when it closes, does nothing and returns the first call's result."""
+    as the response's own when it closes, does nothing and returns the first call's result. A
+    save the database fails (locked, or its disk full) is logged and returns False: the person
+    still gets the answer, and is told it wasn't kept."""
     first: list[bool] = []
     called = False
 
@@ -906,9 +915,15 @@ def saver(config: Config, user_id: int, conversation_id: str, question: str, ask
         if called:
             return bool(first and first[0])
         called = True
-        saved = await anyio.to_thread.run_sync(
-            partial(save_turn, config, user_id, conversation_id, question, asked_at, answer, stop)
+        write = partial(
+            save_turn, config, user_id, conversation_id, question, asked_at, answer, stop
         )
+        try:
+            saved = await anyio.to_thread.run_sync(write)
+        except sqlite3.Error as e:
+            # SQLite's message names a cause, a table or a column, never a value.
+            log.error("ask turn not saved: %s: %s", type(e).__name__, e)
+            saved = False
         first.append(saved)
         return saved
 
@@ -963,13 +978,17 @@ def _frame(event: Event) -> str:
 async def frames(events: AsyncIterator[Event]) -> AsyncGenerator[str]:
     """The events as SSE frames, with a `: keep-alive` comment after KEEP_ALIVE seconds of
     silence. The events run in a task of their own, so a keep-alive can go out while a tool or
-    the model is busy. Closing the frames cancels that task, and with it the request to Claude."""
+    the model is busy. Closing the frames cancels that task, and with it the request to Claude.
+    Events that fail are logged and end in `error`, so the stream always says how it ended."""
     queue: asyncio.Queue[Event | None] = asyncio.Queue()
 
     async def pump() -> None:
         try:
             async for event in events:
                 queue.put_nowait(event)
+        except Exception as e:
+            log.error("ask stream failed: %s", type(e).__name__)
+            queue.put_nowait(("error", {"error": "error"}))
         finally:
             queue.put_nowait(None)
 
