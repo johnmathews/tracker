@@ -12,6 +12,7 @@ import { InlineMessage } from '@/components/ui/inline-message'
 import { IconButton } from '@/components/ui/icon-button'
 import { TitleField } from '@/components/ui/title-field'
 import { Tooltip, TooltipGroup } from '@/components/ui/tooltip'
+import { useSamePerson } from '@/composables/samePerson'
 import { fitBandName } from '@/composables/bandName'
 import { BAR_ID, barDown, useBarEscape } from '@/composables/barReveal'
 import { useMediaQuery } from '@/composables/useMediaQuery'
@@ -100,6 +101,8 @@ function toggleEditPlan(): void {
  */
 async function leaveByDone(ev: MouseEvent): Promise<void> {
   const focused = document.activeElement === ev.currentTarget
+  // Safari gives a pressed button no focus, so the name's field hasn't been left yet.
+  saveName()
   store.setConfigMode(false)
   if (!focused) return
   await nextTick()
@@ -206,6 +209,7 @@ watch(
     nameError.value = undefined
   },
 )
+const samePerson = useSamePerson()
 /**
  * Saves the name, trimmed and cut to the longest a tracker's name can be; an unchanged name saves
  * nothing. An empty name saves nothing either (false).
@@ -213,7 +217,7 @@ watch(
 function saveName(): boolean {
   const tracker = nameTracker.value
   const name = nameDraft.value.trim().slice(0, MAX_TRACKER_NAME)
-  if (!tracker || !name) return false
+  if (!tracker || !name || !samePerson()) return false
   nameDraft.value = name
   nameError.value = undefined
   if (name !== tracker.name) trackers.renameTracker(tracker.id, name)

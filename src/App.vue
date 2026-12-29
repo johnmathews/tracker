@@ -1126,11 +1126,14 @@ onBeforeUnmount(() => {
     @leave="closeLink"
   />
   <template v-else-if="session.status === 'signed-in'">
+    <!-- The bar, the page and its dialog are keyed by person: another tab can sign in as someone
+         else with no sign-in page between. Each has its own key, since Vue drops one put on this
+         template. -->
     <!-- The week's bar. Every other page has the tracker's top line instead, with Menu and the way
          back (AppPageHead, K397), and a sidebar of its own (K398). -->
     <AppNavbar
       v-if="shown === 'planner'"
-      ref="navbar"
+      :key="`bar-${session.person}`"
       :overlay="screens || (editScreens && shortScreen)"
     />
     <AppSidebar v-if="ownPage" :page="shown" />
@@ -1142,6 +1145,7 @@ onBeforeUnmount(() => {
          plan is the week, full width on its margins (K54). Ask fills the screen beside its side
          panel and sets its own margins. -->
     <main
+      :key="`page-${session.person}`"
       ref="mainEl"
       class="print:max-w-none print:p-0 full:max-w-none full:p-0 edit:pb-0"
       :class="[
@@ -1226,6 +1230,7 @@ onBeforeUnmount(() => {
          not yet added is added once it has a name (K259). Folded the dialog covers the screen, as
          a page. -->
     <PageDialog
+      :key="`dialog-${session.person}`"
       :open="sheetOpen"
       :title="sheetLabel"
       :kicker="activitySheet"
@@ -1267,7 +1272,7 @@ onBeforeUnmount(() => {
     </PageDialog>
     <!-- Outside the pages: keeping stops sync for its request, and the page shows "Loading"
          meanwhile, so a dialog inside it would go with it. -->
-    <KeepAccountDialog v-model:open="keeping" />
+    <KeepAccountDialog :key="`keep-${session.person}`" v-model:open="keeping" />
     <ShortcutsDialog
       v-model:open="shortcutsOpen"
       :groups="shortcuts"

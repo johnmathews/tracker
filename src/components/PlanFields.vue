@@ -253,6 +253,8 @@ function onTimesChange(): void {
     wholeNumberError(text) ?? (n > MAX_TARGET ? `Enter ${MAX_TARGET} or fewer.` : undefined)
   if (!timesError.value && n !== props.target) emit('update:target', n)
 }
+// The page is closing with the box still in use: it saves Times a week as leaving the box does.
+defineExpose({ saveTimes: onTimesChange })
 
 /* ---- Weight: Bodyweight, or In kg with the number beside the switch (K268). ---- */
 const WEIGHT_OPTIONS = [

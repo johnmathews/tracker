@@ -561,6 +561,81 @@ describe('session', () => {
       expect(localStorage.getItem(CACHE_PREFIX + 'sam@example.com')).toBeNull()
     })
 
+    it('carries on as the kept account when only the reply was lost', async () => {
+      api = fresh()
+      const session = useSessionStore()
+      await session.startDemo()
+      await flushPromises()
+      const guest = session.user!
+      api.loseNext('POST', '/auth/keep')
+      expect(await session.keep('sam@example.com', PASSWORD)).toBeNull()
+      expect(session.user).toBe('sam@example.com')
+      expect(session.isGuest).toBe(false)
+      await flushPromises()
+      expect(session.status).toBe('signed-in')
+      expect(session.demoEnded).toBe(false)
+      expect(keysOf(guest)).toEqual([])
+    })
+
+    it('finds out later when the server can’t be asked at once', async () => {
+      api = fresh()
+      const session = useSessionStore()
+      await session.startDemo()
+      await flushPromises()
+      const guest = session.user!
+      api.loseNext('POST', '/auth/keep')
+      api.loseNext('GET', '/auth/me')
+      api.loseNext('GET', '/state')
+      expect(await session.keep('sam@example.com', PASSWORD)).toMatchObject({ code: 'offline' })
+      expect(session.user).toBe(guest)
+      // Marked meanwhile, still under the guest's name.
+      useTrackersStore().toggle('exercise', 'pu', 0)
+      await flushPromises()
+      await useSyncStore().refresh()
+      await flushPromises()
+      expect(session.status).toBe('signed-in')
+      expect(session.user).toBe('sam@example.com')
+      expect(session.demoEnded).toBe(false)
+      expect(useTrackersStore().grandTotal('exercise')).toBe(1)
+      expect(useSyncStore().pending).toBe(0)
+    })
+
+    it('moves nothing to another account signed in after a keep went unanswered', async () => {
+      api = fresh()
+      api.addUser('bob@example.com')
+      const session = useSessionStore()
+      await session.startDemo()
+      await flushPromises()
+      const guest = session.user!
+      const cached = localStorage.getItem(CACHE_PREFIX + guest)
+      expect(cached).not.toBeNull()
+      api.offline = true
+      await session.keep('sam@example.com', PASSWORD)
+      // Another tab signs in as Bob, and this tab's next read comes back 401 before it hears.
+      api.offline = false
+      api.signedIn = 'bob@example.com'
+      await useSyncStore().refresh()
+      await flushPromises()
+      expect(session.user).toBeNull()
+      expect(session.demoEnded).toBe(true)
+      expect(localStorage.getItem(CACHE_PREFIX + 'bob@example.com')).toBeNull()
+    })
+
+    it('says a demo ended when it did, though a keep went unanswered before', async () => {
+      api = fresh()
+      const session = useSessionStore()
+      await session.startDemo()
+      await flushPromises()
+      api.offline = true
+      await session.keep('sam@example.com', PASSWORD)
+      api.offline = false
+      api.signedIn = null
+      await useSyncStore().refresh()
+      await flushPromises()
+      expect(session.status).toBe('signed-out')
+      expect(session.demoEnded).toBe(true)
+    })
+
     it('carries on as the guest when keeping is refused', async () => {
       api = fresh()
       const session = useSessionStore()

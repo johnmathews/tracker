@@ -1,8 +1,9 @@
 import { readProgrammeFixture } from '@/lib/__tests__/fixtures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useProgrammesStore } from '@/stores/programmes'
-import { useSessionStore } from '@/stores/session'
+import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import type { ChangePreview, ChangeRequest, Run } from '@/lib/programmes'
 import RUN_JSON from '@/lib/__tests__/programmes/run.json'
@@ -62,6 +63,89 @@ beforeEach(() => {
   useSessionStore().user = 'alice'
 })
 afterEach(() => vi.unstubAllGlobals())
+
+describe('another person signing in on the same tab', () => {
+  const PAGE = {
+    'GET /programmes': { body: LIBRARY_JSON },
+    'GET /state': { body: { today: '2026-11-12', runs: { t1: SUMMARY }, trackers: [] } },
+    'GET /runs/t1': { body: RUN },
+  }
+
+  it('keeps nothing of the last person’s', async () => {
+    serve(PAGE)
+    const store = useProgrammesStore()
+    await store.loadPage()
+    await store.loadRun('t1')
+    store.landing = 'p1'
+    expect(store.library).not.toBeNull()
+    // Another tab signed out: the session follows it.
+    await useSessionStore().onStorage(SESSION_KEY)
+    expect(store).toMatchObject({
+      library: null,
+      shared: null,
+      runs: {},
+      today: null,
+      loadFailure: null,
+      run: null,
+      byTracker: {},
+      landing: null,
+    })
+  })
+
+  it('drops an answer to the last person that comes later', async () => {
+    let answer = () => {}
+    const late = new Promise<void>((resolve) => (answer = resolve))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        await late
+        return Response.json(PAGE[`GET ${String(input).slice(4)}` as keyof typeof PAGE].body)
+      }),
+    )
+    const store = useProgrammesStore()
+    void store.loadPage()
+    void store.loadRun('t1')
+    await useSessionStore().onStorage(SESSION_KEY)
+    answer()
+    await flushPromises()
+    expect(store.library).toBeNull()
+    expect(store.run).toBeNull()
+    expect(store.loadFailure).toBeNull()
+  })
+
+  it('keeps a demo’s programmes when the demo is kept under an email', async () => {
+    serve({ ...PAGE, 'POST /auth/keep': { body: { username: 'alice@example.com' } } })
+    const store = useProgrammesStore()
+    const session = useSessionStore()
+    session.guestUntil = 2_000_000_000
+    await store.loadPage()
+    expect(await session.keep('alice@example.com', 'a long password')).toBeNull()
+    expect(store.library).toEqual(LIBRARY_JSON.programmes)
+    useSyncStore().stop()
+  })
+})
+
+describe('two overviews opened one after the other', () => {
+  it('keeps the second’s run when the first’s answer comes later', async () => {
+    let first = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        const tracker = String(input).split('/').pop()
+        if (tracker === 't1') await new Promise<void>((resolve) => (first = resolve))
+        return Response.json({ ...RUN, name: tracker })
+      }),
+    )
+    const store = useProgrammesStore()
+    const late = store.loadRun('t1')
+    await store.loadRun('t2')
+    expect(store.run!.name).toBe('t2')
+    first()
+    expect(await late).toMatchObject({ ok: true })
+    expect(store.run!.name).toBe('t2')
+    expect(store.byTracker.t1!.name).toBe('t1')
+  })
+})
 
 describe('the Programmes page’s data', () => {
   it('loads the library, and the runs and today from the state', async () => {

@@ -164,6 +164,14 @@ describe('Your goals on the Profile page', () => {
     expect(api.accounts.get(USER)!.settings!.goals).toBe('Run 5 km by May')
   })
 
+  it('saves at once when the tab is hidden, reloaded or closed', async () => {
+    await openProfile()
+    await goalsBox().setValue('Run 5 km')
+    window.dispatchEvent(new Event('pagehide'))
+    await settle()
+    expect(puts()).toEqual([{ ...SENT, goals: 'Run 5 km', limits: SAVED.limits }])
+  })
+
   it('saves at once on leaving the box, and leaves the words as typed', async () => {
     await openProfile()
     await goalsBox().setValue('Vegetables every day.\n')

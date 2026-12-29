@@ -95,6 +95,11 @@ export const useSessionStore = defineStore('session', () => {
   /** `checking` only until the first answer when no user is remembered on this device. */
   const status = ref<'checking' | 'signed-out' | 'signed-in'>('checking')
   const user = ref<string | null>(null)
+  /**
+   * Goes up when this tab passes from one person to another or to nobody, so what one of them saw
+   * can be cleared. Keeping a demo renames the account, and leaves this as it is.
+   */
+  const person = ref(0)
   /** The session ended by itself (expired or revoked), rather than by signing out. */
   const expired = ref(false)
   /** Whether the signed-in account's email is confirmed; null when that doesn't apply. */
@@ -127,8 +132,10 @@ export const useSessionStore = defineStore('session', () => {
   const demo = ref(false)
 
   function begin(name: string, account?: Account, until?: number | null): void {
+    unanswered = null
     // A different user's data must never show, even for a moment.
     if (user.value !== null && user.value !== name) {
+      person.value++
       planner.clear()
       trackers.clear()
     }
@@ -166,6 +173,8 @@ export const useSessionStore = defineStore('session', () => {
   function clearUser(): void {
     planner.clear()
     trackers.clear()
+    person.value++
+    unanswered = null
     user.value = null
     confirmed.value = null
     admin.value = false
@@ -180,8 +189,20 @@ export const useSessionStore = defineStore('session', () => {
    * here, and say the demo ended.
    */
   function lost(): void {
-    sync.stop()
     const name = user.value
+    if (name !== null && unanswered?.name === name) {
+      // The demo may be gone because it was kept: ask before saying it ended.
+      const { email } = unanswered
+      unanswered = null
+      sync.hold()
+      void keptAccount(email).then((account) => {
+        if (user.value !== name) return
+        if (account) becomeKept(name, account)
+        else lost()
+      })
+      return
+    }
+    sync.stop()
     if (guestUntil.value !== null && name !== null) {
       sync.forget(name)
       // Another tab may have signed in, or kept this demo, meanwhile: leave its session alone.
@@ -253,6 +274,31 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   /**
+   * The guest whose last keep got no answer, and the email it sent, so nobody knows whether the
+   * server did it.
+   */
+  let unanswered: { name: string; email: string } | null = null
+
+  /**
+   * The account the demo was kept as, if the server says this session is it now. Only the one with
+   * the email that was sent: another tab may have signed in as someone else meanwhile, and the
+   * demo's data must not go to them. The server stores an email trimmed and in lower case.
+   */
+  async function keptAccount(email: string): Promise<Account | null> {
+    const res = await request<Account>('GET', '/auth/me')
+    const kept = res.ok && !res.data.guest && res.data.username === email.trim().toLowerCase()
+    return kept ? res.data : null
+  }
+
+  /** The demo `name` is `account` now: this device's data and the session go on under its name. */
+  function becomeKept(name: string, account: Account): void {
+    sync.rename(name, account.username)
+    // Same data, new name: nothing to clear from the stores before the cache is read again.
+    user.value = account.username
+    begin(account.username, account)
+  }
+
+  /**
    * Keep this demo as a real account under an email and password (F4). Refused, sending nothing,
    * while changes on this device haven't reached the server (`unsent`), as signing out asks first:
    * they are queued under the guest's name. Sync holds for the call, so no read or write under the
@@ -266,6 +312,16 @@ export const useSessionStore = defineStore('session', () => {
     sync.hold()
     const res = await request<Account>('POST', '/auth/keep', { email, password })
     if (!res.ok) {
+      if (res.error.kind === 'offline' || res.error.kind === 'server') {
+        // The server may have done it and only the answer was lost.
+        const account = await keptAccount(email)
+        if (user.value !== name) return null
+        if (account) {
+          becomeKept(name, account)
+          return null
+        }
+        unanswered = { name, email }
+      }
       // Unless another tab signed out or in meanwhile, carry on as the guest.
       if (user.value === name) sync.release()
       return problem(res.error)
@@ -273,10 +329,7 @@ export const useSessionStore = defineStore('session', () => {
     // Another tab signed out or in meanwhile: it owns the session now, and the server kept the
     // account all the same, so there is nothing to move here.
     if (user.value !== name) return null
-    sync.rename(name, res.data.username)
-    // Same data, new name: nothing to clear from the stores before the cache is read again.
-    user.value = res.data.username
-    begin(res.data.username, res.data)
+    becomeKept(name, res.data)
     return null
   }
 
@@ -373,6 +426,7 @@ export const useSessionStore = defineStore('session', () => {
   return {
     status,
     user,
+    person,
     expired,
     confirmed,
     mail,

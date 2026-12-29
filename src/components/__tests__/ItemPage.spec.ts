@@ -133,6 +133,46 @@ async function type(el: { setValue(value: string): Promise<void> }, text: string
   await el.setValue(text)
 }
 
+describe('leaving with a number still being typed', () => {
+  /** The number typed, with no `change`: WebKit sends none when the focused box goes. */
+  async function typing(key: string, text: string): Promise<void> {
+    field(key).element.value = text
+    await field(key).trigger('input')
+  }
+
+  it('saves it as the page closes', async () => {
+    mountPage()
+    await typing('sets', '7')
+    expect(stored().sets).toBe(3)
+    wrapper!.unmount()
+    expect(stored().sets).toBe(7)
+  })
+
+  it('saves Times a week as the page closes', async () => {
+    mountPage()
+    await typing('target', '6')
+    wrapper!.unmount()
+    expect(stored().target).toBe(6)
+  })
+
+  it('saves a cardio item’s and a count’s too', async () => {
+    mountPage('cardio', 'ru')
+    await typing('distance', '7')
+    wrapper!.unmount()
+    expect(trackerView('cardio').plans[WEEK]![0]).toMatchObject({ id: 'ru', distance: 7 })
+  })
+
+  it('leaves the plan alone for a number that isn’t valid, or none typed', async () => {
+    const before = JSON.stringify(trackerView('exercise').plans)
+    mountPage()
+    await typing('sets', '2.5')
+    wrapper!.unmount()
+    mountPage()
+    wrapper!.unmount()
+    expect(JSON.stringify(trackerView('exercise').plans)).toBe(before)
+  })
+})
+
 describe('the head', () => {
   it('says the type and the name, with no chips beside it (K261) and no link back: the modal’s × is the way back (K319)', () => {
     mountPage()

@@ -17,6 +17,7 @@ import { Check, CircleMinus, List, Plus, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
+import { useSamePerson } from '@/composables/samePerson'
 import { useItemSource } from '@/composables/itemSource'
 import { useExerciseForm } from '@/composables/exerciseForm'
 import { useCardioForm } from '@/composables/cardioForm'
@@ -323,7 +324,7 @@ const groupValue = computed(() => {
 })
 /** Into the group named, at its top, or out of its group for "" (K280). Saved like the plan. */
 function onGroup(name: string): void {
-  if (itemId.value) trackers.setGroup(props.section, itemId.value, name)
+  if (itemId.value && samePerson()) trackers.setGroup(props.section, itemId.value, name)
 }
 /**
  * Where the group shows (Settings › Labs, Activity group): in brackets after the name (`name`,
@@ -421,6 +422,9 @@ const weekLine = computed(() => {
   return earlier ? `Notes and details for the week of ${weekName.value}. ${reach}` : ''
 })
 
+/** Every save below asks this first: a page can close because someone else signed in. */
+const samePerson = useSamePerson()
+
 const form = useExerciseForm()
 /** A cardio item's time and distance (K90). */
 const cardioForm = useCardioForm()
@@ -433,6 +437,12 @@ const newTarget = ref(type.value.newTarget)
 /** The plan item as this page last left it: a change from anywhere else reloads the controls. */
 let planSeen = ''
 const planJson = () => JSON.stringify(planItem.value)
+/** The controls as they were last loaded or saved: they differ while a number is being typed. */
+let formSeen = ''
+const formJson = () =>
+  JSON.stringify((isCardio.value ? cardioForm : isExercise.value ? form : measureForm).value())
+/** The plan's fields: a list, as every ref in the sections' loop is, of the one that shows. */
+const planFields = useTemplateRef<InstanceType<typeof PlanFields>[]>('planFields')
 
 function loadPlan(): void {
   if (planItem.value && isCardio.value) cardioForm.load(planItem.value as Cardio)
@@ -444,6 +454,7 @@ function loadPlan(): void {
   planErrors.minutes = planErrors.distance = undefined
   planErrors.perDay = planErrors.unit = undefined
   planSeen = planJson()
+  formSeen = formJson()
 }
 watch(planJson, (now) => {
   if (now !== planSeen) loadPlan()
@@ -494,12 +505,24 @@ function applyPlan(): void {
 }
 
 function onPlanChange(): void {
+  if (!samePerson()) return
   if (isCardio.value) applyCardio()
   else if (isExercise.value) applyPlan()
   else applyMeasure()
+  if (!hasPlanErrors(planErrors)) formSeen = formJson()
+}
+/**
+ * Saves the plan's numbers still being typed. A box saves on `change`, which Safari doesn't send
+ * when the box goes with its page.
+ */
+function savePlan(): void {
+  if (!inWeek.value) return
+  if (formJson() !== formSeen) onPlanChange()
+  planFields.value?.[0]?.saveTimes()
 }
 /** Times a week, through the dialog's goal action, counted from the day the page edits from. */
 function onTarget(value: number): void {
+  if (!samePerson()) return
   if (isNew.value) {
     newTarget.value = value
     return
@@ -676,6 +699,7 @@ function onNameBlur(): void {
   else leaveName()
 }
 function leaveName(): void {
+  if (!samePerson()) return
   if (isNew.value) {
     add()
     return
@@ -801,6 +825,7 @@ function newNotesProblem(text: string): string | undefined {
 
 /** The notes lost focus: saved, or for a new item checked (K259). Unchanged, nothing happens. */
 function saveNotes(): void {
+  if (!samePerson()) return
   if (isNew.value) {
     notesError.value = newNotesProblem(draft.value)
     return
@@ -903,6 +928,7 @@ function fieldLength(text: string): string | undefined {
 
 /** A field lost focus: saved, or for a new item checked (K259). Unchanged, nothing happens. */
 function saveField(key: string): void {
+  if (!samePerson()) return
   const text = fieldDrafts[key]!
   if (isNew.value) {
     fieldErrors[key] = fieldLength(text)
@@ -961,6 +987,7 @@ function add(): boolean {
   justAdded.value = true
   // The plan the form shows is the item's now: the item arriving reloads nothing.
   planSeen = planJson()
+  formSeen = formJson()
   notesSeen = storedNotes.value
   for (const [i, f] of type.value.fields.entries()) fieldsSeen[f.key] = storedFields.value[i]!
   history.replaceState(history.state, '', itemHref(props.section, id))
@@ -970,7 +997,8 @@ function add(): boolean {
 // Leaving the page with a field still focused (a link elsewhere, the tab hidden): what it holds is
 // saved, as a click away would.
 function flush(): void {
-  if (isNew.value) return
+  if (isNew.value || !samePerson()) return
+  savePlan()
   saveNotes()
   for (const f of type.value.fields) saveField(f.key)
 }
@@ -1514,6 +1542,7 @@ const filled = computed(() =>
               <div :class="BODY">
                 <PlanFields
                   v-if="inWeek || isNew"
+                  ref="planFields"
                   :kind="planKind"
                   :weighted="type.weighted"
                   :form="form"

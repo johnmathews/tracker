@@ -363,6 +363,30 @@ describe('Edit plan’s bar is the band’s line (K350, K373)', () => {
     expect(again.attributes('aria-invalid')).toBeUndefined()
   })
 
+  it('saves the name still being typed when Save is pressed', async () => {
+    await mountApp()
+    await editPlan()
+    const field = bar().get<HTMLElement>('[data-testid="name-field-exercise"]')
+    field.element.focus()
+    await typeTitle(field, 'Kettlebells')
+    await bar().get('[data-testid="bar-done"]').trigger('click')
+    await flushPromises()
+    expect(usePlannerStore().configMode).toBe(false)
+    expect(api.tracker(USER, 'exercise')!.name).toBe('Kettlebells')
+  })
+
+  it('saves the name still being typed on a short screen’s own line too', async () => {
+    screenIs(SHORT)
+    await mountApp()
+    await editPlan()
+    const field = wrapper.get<HTMLElement>('[data-testid="name-field-cardio"]')
+    field.element.focus()
+    await typeTitle(field, 'Swimming')
+    await wrapper.get('[data-testid="line-done-cardio"]').trigger('click')
+    await flushPromises()
+    expect(api.tracker(USER, 'cardio')!.name).toBe('Swimming')
+  })
+
   it('keeps the tracker it names while its field has focus, as the screens move under it', async () => {
     await mountApp()
     await editPlan()

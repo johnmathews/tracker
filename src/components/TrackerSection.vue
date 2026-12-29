@@ -6,6 +6,7 @@ import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
 import { useProgrammesStore } from '@/stores/programmes'
 import { useSyncStore } from '@/stores/sync'
+import { useSamePerson } from '@/composables/samePerson'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
@@ -247,6 +248,8 @@ async function leaveByDone(ev: MouseEvent): Promise<void> {
   const focused = document.activeElement === done
   // Found before Edit plan ends: the line's end, Save with it, goes then.
   const menu = done.closest('header')?.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')
+  // Safari gives a pressed button no focus, so the name's field hasn't been left yet.
+  saveName()
   planner.setConfigMode(false)
   if (!focused) return
   await nextTick()
@@ -327,13 +330,14 @@ watch(
   },
 )
 
+const samePerson = useSamePerson()
 /**
  * Saves the name, trimmed and cut to the longest a tracker's name can be; an unchanged name saves
  * nothing. An empty name saves nothing either (false).
  */
 function saveName(): boolean {
   const name = nameDraft.value.trim().slice(0, MAX_TRACKER_NAME)
-  if (!name) return false
+  if (!name || !samePerson()) return false
   nameDraft.value = name
   nameError.value = undefined
   if (name !== props.tracker.name) trackers.renameTracker(id.value, name)

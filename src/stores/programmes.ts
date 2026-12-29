@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { request, type ApiError, type ApiResult, type Problem } from '@/lib/api'
 import {
   copyName,
@@ -108,16 +108,39 @@ export const useProgrammesStore = defineStore('programmes', () => {
   window.addEventListener('offline', () => (online.value = false))
   const offline = computed(() => !online.value || sync.status === 'offline')
 
-  function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) {
-    return request<T>(method, path, body, { 'X-Expected-User': session.user ?? '' })
+  /** One request as the person signed in. An answer that comes after they left is dropped. */
+  async function call<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<ApiResult<T>> {
+    const person = session.person
+    const res = await request<T>(method, path, body, { 'X-Expected-User': session.user ?? '' })
+    return session.person === person ? res : { ok: false, error: { kind: 'auth' } }
   }
+
+  // Someone else, or nobody, is signed in: nothing here is theirs.
+  watch(
+    () => session.person,
+    () => {
+      library.value = shared.value = today.value = null
+      loadFailure.value = run.value = landing.value = null
+      runs.value = {}
+      byTracker.value = {}
+      reading.clear()
+      opened = null
+    },
+    { flush: 'sync' },
+  )
 
   /** The library, the runs and today, for the Programmes page. */
   async function loadPage(): Promise<void> {
+    const person = session.person
     const [list, state] = await Promise.all([
       call<{ programmes: ProgrammeSummary[] }>('GET', '/programmes'),
       call<unknown>('GET', '/state'),
     ])
+    if (session.person !== person) return
     if (!list.ok || !state.ok) {
       loadFailure.value = loadText(list.ok ? (state as { error: ApiError }).error : list.error)
       return
@@ -209,7 +232,12 @@ export const useProgrammesStore = defineStore('programmes', () => {
     const res = outcome(
       await call<{ tracker: { id: string }; run: Run }>('POST', `/programmes/${id}/start`, body),
     )
-    if (!res.ok) return res
+    if (!res.ok) {
+      // The list then shows whether it started.
+      await loadPage()
+      return res
+    }
+    opened = res.data.tracker.id
     keep(res.data.tracker.id, res.data.run)
     void sync.refresh()
     await loadPage()
@@ -218,6 +246,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
 
   /** The overview's run. A tracker with no run comes back with no problems and no message. */
   async function loadRun(tracker: string): Promise<Outcome<Run>> {
+    opened = tracker
     const res = await call<Run>('GET', `/runs/${tracker}`)
     if (!res.ok) {
       const gone = res.error.kind === 'refused' && res.error.status === 404
@@ -227,9 +256,15 @@ export const useProgrammesStore = defineStore('programmes', () => {
     return { ok: true, data: res.data }
   }
 
-  /** A run the server sent for `tracker`: the overview's, and the tracker's. */
+  /** The tracker whose run the overview shows: the last one it asked for, or just started. */
+  let opened: string | null = null
+
+  /**
+   * A run the server sent for `tracker`: the tracker's, and the overview's while it still shows
+   * that tracker. A slow answer can come after another overview has opened.
+   */
   function keep(tracker: string, next: Run): void {
-    run.value = next
+    if (opened === null || opened === tracker) run.value = next
     byTracker.value = { ...byTracker.value, [tracker]: next }
   }
 
@@ -249,7 +284,9 @@ export const useProgrammesStore = defineStore('programmes', () => {
       if (!res.ok) return { ok: false, problems: [], message: runLoadText(res.error) }
       byTracker.value = { ...byTracker.value, [tracker]: res.data }
       return { ok: true, data: res.data }
-    })().finally(() => reading.delete(tracker))
+    })().finally(() => {
+      if (reading.get(tracker) === read) reading.delete(tracker)
+    })
     reading.set(tracker, read)
     return read
   }
@@ -329,6 +366,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
       }
       return failed(res.error)
     }
+    opened = res.data.tracker.id
     keep(res.data.tracker.id, res.data.run)
     void sync.refresh()
     return { ok: true, data: res.data }

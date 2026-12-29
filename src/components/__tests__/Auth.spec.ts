@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
-import { SESSION_KEY } from '@/stores/session'
+import { typeNotes } from '@/components/ui/__tests__/notesKit'
+import { useDetailsStore } from '@/stores/details'
+import { usePlannerStore } from '@/stores/planner'
+import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import {
   CACHE_PREFIX,
@@ -13,7 +16,7 @@ import {
   useSyncStore,
 } from '@/stores/sync'
 import { FakeApi, PASSWORD } from '@/lib/__tests__/fakeApi'
-import { USER, signedIn, signedInGuest } from '@/lib/__tests__/signedIn'
+import { USER, emptyState, signedIn, signedInGuest } from '@/lib/__tests__/signedIn'
 
 const NOW = new Date(2026, 9, 23, 18, 0)
 
@@ -833,6 +836,78 @@ describe('other tabs', () => {
     expect(new DOMWrapper(document.body).get('[data-testid="signed-in-as"]').text()).toBe(
       'Signed in as bob',
     )
+  })
+
+  it('opens the page afresh when another tab signs in as someone else at once', async () => {
+    location.hash = '#/settings/connections'
+    api = signedIn()
+    const token = (name: string) =>
+      ({ name, prefix: `trk_${name}`, scope: 'read', createdAt: 1, lastUsedAt: null }) as const
+    api.accounts.get(USER)!.tokens.push(token('alice-laptop'))
+    api.addUser('bob').tokens.push(token('bob-phone'))
+    mountApp()
+    await settle()
+    expect(document.body.textContent).toContain('alice-laptop')
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ user: 'bob' }))
+    api.signedIn = 'bob'
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SESSION_KEY, storageArea: localStorage }),
+    )
+    await settle()
+    expect(document.body.textContent).toContain('bob-phone')
+    expect(document.body.textContent).not.toContain('alice-laptop')
+  })
+
+  /** Another tab signs in as bob, whose copy on this device has the same trackers and items. */
+  async function switchToBob(): Promise<void> {
+    localStorage.setItem(CACHE_PREFIX + 'bob', JSON.stringify(emptyState()))
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ user: 'bob' }))
+    api.signedIn = 'bob'
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SESSION_KEY, storageArea: localStorage }),
+    )
+    await settle()
+    // Past a note's pause and a press's grace.
+    await new Promise((resolve) => setTimeout(resolve, 700))
+  }
+  const written = () =>
+    api.calls.filter((c) => c.method !== 'GET' && c.expectedUser === 'bob').map((c) => c.path)
+
+  it('writes nothing an activity’s page still held to the next person', async () => {
+    location.hash = '#/item/exercise/pu'
+    api = signedIn()
+    api.addUser('bob')
+    mountApp()
+    await settle()
+    const body = new DOMWrapper(document.body)
+    const notes = body.get('[data-testid="item-notes-field"]').element
+    typeNotes(notes, 'Alice’s note')
+    for (const [key, text] of [
+      ['sets', '9'],
+      ['target', '6'],
+    ] as const) {
+      const input = body.get<HTMLInputElement>(`input[data-field="${key}"]`)
+      input.element.value = text
+      await input.trigger('input')
+    }
+    await switchToBob()
+    expect(useSessionStore().user).toBe('bob')
+    expect(written()).toEqual([])
+    expect(useDetailsStore().notesOf('exercise', 'pu', '2026-10-19')).toBe('')
+  })
+
+  it('writes no goals, and no tracker’s name, to the next person', async () => {
+    api = signedIn()
+    api.addUser('bob')
+    mountApp()
+    await settle()
+    await openProfile()
+    const goals = new DOMWrapper(document.body).get<HTMLTextAreaElement>('[data-testid="goals"]')
+    goals.element.value = 'Alice’s goal'
+    await goals.trigger('input')
+    await switchToBob()
+    expect(written()).toEqual([])
+    expect(usePlannerStore().goals).toBe('')
   })
 })
 
