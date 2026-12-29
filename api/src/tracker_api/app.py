@@ -386,7 +386,8 @@ def create_app(
 
     def account(conn: sqlite3.Connection, uid: int) -> dict[str, Any]:
         """Who is signed in: the username; `admin: true` for an admin only (shared library §3);
-        with mail on, whether its email is confirmed (an invited account has none, so no flag);
+        with mail on, whether its email is confirmed (no flag for an old username that is no
+        email);
         and for a guest, `guest: {until}`, when it ends (§4)."""
         row = conn.execute(
             "SELECT username, admin, guest_until FROM users WHERE id = ?", (uid,)

@@ -1063,7 +1063,8 @@ def redeem(conn: sqlite3.Connection, config: Config, token: str, password: str) 
 
 
 def confirmed(conn: sqlite3.Connection, user_id: int) -> bool | None:
-    """Whether the account's email is confirmed; None for an invited account, which has none."""
+    """Whether the account's email is confirmed; None for an old
+    account whose username is no email."""
     row = conn.execute(
         "SELECT username, email_confirmed_at FROM users WHERE id = ?", (user_id,)
     ).fetchone()

@@ -55,7 +55,7 @@ def _message(to: str, kind: MailKind, email: emails.Email) -> Message:
 
 def confirmation(conn: sqlite3.Connection, config: Config, user_id: int) -> Message:
     """The confirm-your-email message for an account, with a fresh link; or AuthError
-    `no-email` (an invited account), `confirmed`, or `too-soon`."""
+    `no-email` (a username that is no email), `confirmed`, or `too-soon`."""
     state = auth.confirmed(conn, user_id)
     if state is None:
         raise AuthError("no-email")
